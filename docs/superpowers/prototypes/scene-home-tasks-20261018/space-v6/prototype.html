@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>学海无涯 · 无卡片与纵横空间</title><link rel="icon" href="data:,"><link rel="stylesheet" href="space.css"></head><body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10.4L12 3l9 7.4v10a1 1 0 0 1-1 1h-5.2v-6.8H9.2v6.8H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M8 2.5v5m8-5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 3.8 5 3.5 2.5 4.7v14C6 17.6 9 18 12 20c3-2 6-2.4 9.5-1.3v-14C19 3.5 15 3.8 12 6zm0 0v14" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="library" viewBox="0 0 24 24"><path d="M4 3h4v18H4zM10 3h4v18h-4zm6 2.5 3.6-1 3.2 16-3.6 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4" stroke="currentColor" fill="none" stroke-width="1.8"/><path d="M3.5 21v-2.7c0-4.2 3.8-6.2 8.5-6.2s8.5 2 8.5 6.2V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="app"><div class="fit" id="fit"><main class="phone" id="phone" data-mode="home" aria-label="学海无涯首页交互原型">
+<div class="world-layer far-layer" data-depth="1700" aria-hidden="true"><div class="window-light"></div><div class="light-ray"></div></div>
+<div class="world-layer mid-layer" data-depth="1150" aria-hidden="true"><div class="room-light"></div></div>
+<div class="world-layer character-layer" data-depth="900" aria-hidden="true"><img class="character-static" src="../assets/character-original.webp" alt="" draggable="false"></div>
+<div class="world-layer foreground-layer" data-depth="480" aria-hidden="true"><div class="foreground"></div></div>
+<div class="reading-light" aria-hidden="true"></div>
+<header class="brand">学海无涯</header>
+<div class="home-content" id="homeContent">
+<button class="home-entry record-entry" data-open="record" aria-label="打开学习记录" aria-expanded="false" aria-controls="recordDetail"><span class="entry-label">学习记录 <svg><use href="#arrow"/></svg></span><span class="record-number"><b>5</b><span>天<small>本周已学习</small></span></span><span class="week-dots"><i></i><i></i><i></i><i></i><i class="today"></i><i class="future"></i><i class="future"></i></span><span class="entry-note">10月5日—11日</span></button>
+<button class="home-entry today-entry" id="todayTrigger" data-open="tasks" aria-label="打开今日学习" aria-expanded="false" aria-controls="todayDetail"><span class="entry-label">今日学习 <svg><use href="#arrow"/></svg></span><span class="task-number"><b>3</b><span>项安排</span></span><span class="entry-note">已完成 1 项</span><span class="entry-link">查看全部安排</span></button>
+<button class="home-entry mentor-entry" data-open="mentor" aria-label="打开老师建议" aria-expanded="false" aria-controls="mentorDetail"><span class="entry-label">老师 <svg><use href="#arrow"/></svg></span><span class="mentor-summary">有一项复习到期了。</span><span class="entry-link">看看老师的建议</span></button>
+<button class="home-entry continue-entry" id="continueBtn" aria-label="继续学习列表与切片"><span><span class="entry-label">继续学习</span><strong>列表与切片</strong><span class="entry-note">Python 基础 · 上次学到负数索引</span></span><span class="continue-arrow"><svg><use href="#arrow"/></svg></span></button>
+</div>
+<div class="reading-plane" id="readingPlane" aria-live="off">
+<section class="detail-content record-detail" id="recordDetail" aria-label="学习记录详情" aria-hidden="true" inert>    <div class="panel-top"><div><h2 class="panel-title">学习记录</h2></div><button type="button" class="close-btn" data-close aria-label="收起学习记录">×</button></div>
+    <div class="seg" role="group" aria-label="统计时间维度"><button type="button" data-range="day">日</button><button type="button" class="on" data-range="week">周</button><button type="button" data-range="month">月</button><button type="button" data-range="year">年</button></div>
+    <div class="big-number"><b id="recordValue">5</b><span id="recordUnit">天</span><small id="recordPeriod">10月5日—11日</small></div>
+    <div class="record-bars" id="recordBars"><div class="day"><span class="bar done" style="height:37%"></span><label>一</label></div><div class="day"><span class="bar done" style="height:53%"></span><label>二</label></div><div class="day"><span class="bar done" style="height:72%"></span><label>三</label></div><div class="day"><span class="bar done" style="height:96%"></span><label>四</label></div><div class="day"><span class="bar today" style="height:61%"></span><label>五</label></div><div class="day"><span class="bar" style="height:19%"></span><label>六</label></div><div class="day"><span class="bar" style="height:19%"></span><label>日</label></div></div>
+
+</section>
+<section class="detail-content today-detail" id="todayDetail" aria-label="今日学习详情" aria-hidden="true" inert>    <div class="panel-top"><div><h2 class="panel-title">今日学习</h2></div><button type="button" class="close-btn" data-close aria-label="收起今日学习">×</button></div>
+    <div class="task-note">已完成 1 项</div>
+    <div class="task-row major"><span class="seq">01</span><div class="task-desc"><strong>列表与切片</strong><small>Python 基础 · 继续学习</small></div><button type="button" class="task-do" data-action="继续学习 · 列表与切片">继续 ↗</button></div>
+    <div class="task-row"><span class="seq">02</span><div class="task-desc"><strong>正则表达式回访</strong><small>到期复习 · 预计10分钟</small></div><button type="button" class="task-do" data-action="开始 · 正则表达式回访">开始 ↗</button></div>
+    <div class="task-row"><span class="seq">03</span><div class="task-desc"><strong>阅读函数笔记</strong><small>16:00 · 预计20分钟</small></div><button type="button" class="task-do" data-action="开始 · 阅读函数笔记">开始 ↗</button></div>
+    <div class="finished-line"><span>✓　已完成 1 项</span><b>全部安排　↗</b></div>
+</section>
+<section class="detail-content mentor-detail" id="mentorDetail" aria-label="老师建议详情" aria-hidden="true" inert>    <div class="panel-top"><div><h2 class="panel-title">老师</h2></div><button type="button" class="close-btn" data-close aria-label="收起老师建议">×</button></div>
+    <div class="mentor-preview"><div class="mentor-word"><b>有一项复习到期了。</b><br/>可以先回顾，再继续新的内容。</div></div>
+    <button type="button" class="mentor-button" data-action="和老师聊聊">和老师聊聊 <svg class="mini-icon"><use href="#arrow"/></svg></button>
+
+</section>
+</div>
+   <nav class="bottom-nav" aria-label="底部导航">
+    <button type="button" class="nav-button active" data-nav="首页"><svg><use href="#home"/></svg><span>首页</span></button>
+    <button type="button" class="nav-button" data-nav="计划"><svg><use href="#cal"/></svg><span>计划</span></button>
+    <button type="button" class="nav-button" data-nav="学习室"><svg><use href="#book"/></svg><span>学习室</span></button>
+    <button type="button" class="nav-button" data-nav="学习库"><svg><use href="#library"/></svg><span>学习库</span></button>
+    <button type="button" class="nav-button" data-nav="我的"><svg><use href="#user"/></svg><span>我的</span></button>
+   </nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</main></div>
+<aside class="guide"><span class="eyebrow">构图与运镜试稿</span><h1>文字在空间里<br>视线随之移动</h1><p>首页与详情均取消独立卡片的底板、边框和投影。点不同入口，观察左右、上下与远近的变化。</p><div class="demo-controls"><button data-demo="home">概览</button><button data-demo="record">学习记录 · 左上</button><button data-demo="tasks">今日学习 · 右上</button><button data-demo="mentor">老师 · 下方</button></div><div class="review-links"><button id="slowToggle" aria-pressed="false">慢速观察</button><a href="compare.html">与上一版对照 ↗</a></div><p class="minor">人物为完整静态原图，仅随整体镜头变化。固定示例内容，未连接真实学习；按 Esc 返回。</p></aside></div>
+<script src="space.js"></script></body></html>
