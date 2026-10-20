@@ -1,0 +1,9 @@
+# 头型重画与面部简化
+
+内置image_gen单次编辑，输入teacher-book-face-adjusted.png，透明背景。
+
+Use case: precise-object-edit.
+Edit the supplied teacher illustration. The user rejects the HEAD SHAPE and the increasingly detailed nose and lips. Rebuild the head/face structure as a coherent MINIMAL graphic illustration, not a detailed portrait. Keep all body, clothing, book, arms, colors and composition unchanged.
+Treat the whole head as one designed silhouette: a balanced softly angular oval skull and cheek/jaw structure, a modest rounded chin rather than a pointed stretched wedge, believable connection of jaw/neck and hair mass. Keep the existing overall head scale, dark long hair, bun, white flower and red/teal ribbons. Retain a mild downward three-quarter turn toward the book, but correct the distorted face proportions and unnatural jaw/head outline; the head must feel like one simple solid volume.
+Render the facial skin with only TWO OR THREE BROAD FLAT COLOR PLANES, clean edges, no gradients, no beauty rendering. Suggest nose and mouth very lightly at anatomically coherent places on that head angle: nose merely a tiny interruption in a broad skin plane; mouth only a short subtle warm-tone dab/sliver, not shaped upper/lower lips. Features should nearly disappear at thumbnail size. No drawn nose bridge, no outlined nose tip, no nostrils, no cupid's bow, no lip shading/highlights, no cheek shading detail, no eyes, eyebrows or eyelashes. Do not paste separate triangles or polygon icons onto the face. Prioritize simple correct HEAD STRUCTURE, then restrained feature suggestions.
+Preserve the vivid red/teal/ivory palette and geometric cut-paper style of the existing costume. Preserve open book and supporting hand exactly in appearance. One character on actual transparent background. This is simplification and head-structure correction, NOT an increase in detail or realism.
