@@ -54,7 +54,8 @@ from .layouts import LayoutService
 from .learning_service import LearningService
 from .completion import CompletionService
 from .practice import PracticeService
-from .routers import practice, delayed_follow_up
+from .routers import practice, delayed_follow_up, home
+from .study_clock import StudyClock
 from .learning_setup import LearningSetupService
 from .measurements import MeasurementService
 from .review import ReviewService
@@ -209,6 +210,7 @@ def create_app(
         app.state.plan_organization = PlanOrganization(learning_service)
         app.state.learning_paths = learning_paths_service
         app.state.learning = learning_service
+        app.state.study_clock = StudyClock(learning_service)
         app.state.learning_setup = learning_setup_service
         app.state.verification = verification_service
         app.state.discussions = discussion_service
@@ -308,6 +310,7 @@ def create_app(
     app.include_router(plans.router)
     app.include_router(layouts.router)
     app.include_router(learning.router)
+    app.include_router(home.router)
     app.include_router(background_coach.router)
     app.include_router(coach_conversation.router)
     app.include_router(outcome_graph.router)

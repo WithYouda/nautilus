@@ -1,0 +1,67 @@
+import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { localAuthorizationCode } from './fact-helpers';
+
+test.use({ timezoneId: 'Asia/Shanghai' });
+test.setTimeout(60000);
+const screenshots=resolve('../tmp/formal-home-check');
+async function authorize(page:Page){await page.goto('/');await page.getByLabel('授权码',{exact:true}).fill(localAuthorizationCode());await page.getByRole('button',{name:'进入工作区'}).click();await expect(page.getByRole('navigation',{name:'主导航'})).toBeVisible();}
+async function shot(page:Page,name:string){mkdirSync(screenshots,{recursive:true});await page.evaluate(async()=>{await Promise.all(Array.from(document.images).map(i=>i.decode().catch(()=>undefined)));await Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>undefined)));});await page.screenshot({path:resolve(screenshots,`${name}.png`),fullPage:true});}
+async function seedChat(page:Page,title:string,content:string,stamp:string){
+  const created=await page.request.post('/api/ai/conversations',{data:{context_scope:'independent',title}});expect(created.ok()).toBeTruthy();const id=(await created.json()).conversation.id;
+  execFileSync(resolve('../.venv/bin/python'),['-c',`import sys,json,sqlite3,uuid
+from pathlib import Path
+value=json.load(sys.stdin)
+p=Path(value['directory']).resolve()
+assert p.parent==Path('/tmp') and p.name.startswith('nautilus-playwright.')
+with sqlite3.connect(p/'nautilus.sqlite3') as c:
+ for seq,role,content in [(1,'user','合成学习问题'),(2,'assistant',value['content'])]:
+  c.execute("INSERT INTO message(id,conversation_id,role,content,sequence,status,created_at,updated_at) VALUES (?,?,?,?,?,'complete',?,?)",(str(uuid.uuid4()),value['id'],role,content,seq,value['stamp'],value['stamp']))
+ c.execute('UPDATE conversation SET last_message_at=? WHERE id=?',(value['stamp'],value['id']))
+`],{input:JSON.stringify({directory:process.env.NAUTILUS_E2E_DATA_DIR,id,content,stamp})});return id;
+}
+
+test('formal home timing survives navigation; calendar, preferences and five entries work',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:412,height:915});await authorize(page);
+  await expect(page.locator('.scene-module').first()).toContainText('本周学习 0 天');await shot(page,'home-empty-412');
+  await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.stat-chart--week button')).toHaveCount(42);
+  await page.getByRole('button',{name:'开始计时',exact:true}).click();await expect(page.getByRole('region',{name:'学习计时'}).first()).toContainText('计时中');
+  const nav=page.getByRole('navigation',{name:'主导航'});await nav.getByRole('button',{name:'计划',exact:true}).click();await expect(page.getByRole('region',{name:'学习计时'})).toContainText('计时中');
+  await expect.poll(async()=>{const r=await page.request.get('/api/learning/home/clock');return (await r.json()).period.seconds;}).toBeGreaterThan(1);
+  await page.getByRole('button',{name:'暂停',exact:true}).click();await page.reload();await expect(page.getByRole('region',{name:'学习计时'})).toContainText('已暂停');
+  await page.getByRole('button',{name:'结束',exact:true}).click();await nav.getByRole('button',{name:'首页',exact:true}).click();await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.stat-total')).toContainText('学习 1 天');
+  await shot(page,'statistics-42-412');
+  await nav.getByRole('button',{name:'学习库',exact:true}).click();await page.getByRole('button',{name:'资料',exact:true}).click();await expect(page.getByRole('heading',{name:'资料',exact:true})).toBeVisible();
+  await nav.getByRole('button',{name:'我的',exact:true}).click();await page.getByRole('button',{name:'学习偏好与人格',exact:false}).click();await page.getByLabel('老师展示名',{exact:true}).fill('阿澜');await page.getByRole('button',{name:'保存默认设置',exact:true}).click();await expect(page.getByRole('button',{name:'保存默认设置',exact:true})).toBeDisabled();await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+  await nav.getByRole('button',{name:'首页',exact:true}).click();await expect(page.getByRole('button',{name:'阿澜',exact:true})).toBeVisible();
+  await page.setViewportSize({width:1280,height:900});await shot(page,'home-wide');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(errors).toEqual([]);
+});
+
+test('resume opens the exact conversation and new learning stays empty; long text is contained',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:360,height:800});await authorize(page);
+  await seedChat(page,'较早的一段学习','这段旧回答不应自动打开。','2026-10-20T10:00:00Z');
+  const content='这是正在学习的列表与切片。先观察索引，再看边界。\n\n```python\nitems = ["a", "b", "c"]\nprint(items[-1])\n'+`print("${'long_value_'.repeat(20)}")\n`+'```\n\n'+('解释与例子应当保留自然换行，长内容可以继续阅读。'.repeat(25));
+  const wanted=await seedChat(page,'列表、切片与负索引：长标题在手机屏幕中自然换行',content,'2026-10-21T10:00:00Z');
+  await page.reload();await page.locator('.scene-title').filter({hasText:'继续学习'}).click();await expect(page.locator('.resume-preview')).toContainText('items[-1]');await shot(page,'resume-long-360');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.getByRole('button',{name:'继续提问',exact:false}).click();await expect(page.locator('.ai-message--assistant')).toContainText('这是正在学习的列表与切片');
+  expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nautilus.ai.learning-room')!).conversationId)).toBe(wanted);
+  const nav=page.getByRole('navigation',{name:'主导航'});await expect(nav.getByRole('button',{name:'学习室',exact:true})).toHaveAttribute('aria-current','page');await shot(page,'room-360');
+  await page.getByRole('button',{name:'进入沉浸',exact:true}).click();await expect(nav).toHaveCount(0);await page.getByRole('button',{name:'退出沉浸',exact:true}).click();await expect(nav).toBeVisible();
+  await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:'新的学习',exact:false}).click();await expect(page.locator('.ai-message--assistant')).toHaveCount(0);await expect(page.getByLabel('输入学习问题',{exact:true})).toBeVisible();expect(errors).toEqual([]);
+});
+
+
+test('settled expanded scenes keep figures and controls readable',async({page})=>{
+  await page.setViewportSize({width:412,height:915});await authorize(page);
+  await seedChat(page,'列表与切片','用负索引取出列表最后一项。\n\n```python\nitems = ["a", "b", "c"]\nprint(items[-1])\n```\n\n先运行这段代码，再试着换一个索引。','2026-10-23T10:00:00Z');
+  await page.reload();
+  for(const [label,name] of [['继续学习','resume-settled-412'],['学习记录','statistics-settled-412'],['今日学习','today-settled-412'],['老师','teacher-settled-412']]){
+    if(process.env.NAUTILUS_SCENE_PREVIEW_ONLY && process.env.NAUTILUS_SCENE_PREVIEW_ONLY!==label)continue;
+    await page.locator('.scene-title').filter({hasText:label}).click();
+    await shot(page,name);
+    await expect(page.locator('.scene-standing')).toHaveCSS('opacity','0');
+    await page.getByRole('button',{name:'返回首页',exact:true}).click();
+  }
+});

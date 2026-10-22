@@ -51,7 +51,9 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
       <header className="dialog-header"><div><p className="eyebrow">NAUTILUS SETTINGS</p><h2 id="unified-settings-title">设置</h2></div><button className="icon-button" type="button" onClick={close} aria-label="关闭设置">×</button></header>
       {loading ? <p className="unified-settings-loading">正在加载设置…</p> : !loaded ? <p className="form-error unified-settings-error" role="alert">{error || '无法读取学习设置。'}请关闭后重试。</p> : <form onSubmit={event => void save(event)}>
         <div className="unified-settings-body">
-          <section><h3>学习方式</h3>
+          <section><h3>学习偏好</h3>
+            <label className="field"><span>老师展示名</span><input maxLength={40} value={draft.teacher_display_name ?? "老师"} onChange={event => setDraft(current => ({ ...current, teacher_display_name: event.target.value }))} placeholder="老师" /></label>
+            <small className="form-hint">留空恢复为“老师”。</small>
             <label className="field"><span>默认学习方式</span><select value={draft.teaching_mode} onChange={event => setDraft(current => ({ ...current, teaching_mode: event.target.value as TeachingMethod }))}>
               <option value="stepwise">分步讲解</option><option value="socratic">提问引导</option><option value="feynman">费曼复述</option><option value="practice_first">练习优先</option><option value="project">项目实践</option><option value="adaptive">个人自适应</option>
             </select></label>

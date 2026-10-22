@@ -286,6 +286,10 @@ function scopeLabel(item: AiConversation, entryScope: AiContextScope, entryTarge
 export default function AiLearningRoom({
   task,
   coachMode = false,
+  teacherName = "老师",
+  initialConversationId,
+  initialAnchor,
+  newConversation = false,
   contextScope,
   targetId,
   initialDraft,
@@ -296,6 +300,10 @@ export default function AiLearningRoom({
 }: {
   task: Task | null;
   coachMode?: boolean;
+  teacherName?: string;
+  initialConversationId?: string;
+  initialAnchor?: LearningRoomBrief["path_anchor"];
+  newConversation?: boolean;
   contextScope?: AiContextScope;
   targetId?: string | null;
   initialDraft?: string;
@@ -441,7 +449,7 @@ export default function AiLearningRoom({
   const [anchorRetry,setAnchorRetry]=useState(0);
   const [anchorRestoreFailed,setAnchorRestoreFailed]=useState(false);
   useEffect(() => {
-    const anchor=learningBrief?.path_anchor;
+    const anchor=initialAnchor ?? learningBrief?.path_anchor;
     if (!anchor?.conversation_id || anchor.conversation_id !== conversationId || !sharedState.ready) return;
     const key=`${learningBrief?.session_id}:${anchor.conversation_id}:${anchor.leaf_id ?? ''}:${anchorRetry}`;
     if (appliedPathAnchor.current===key) return;
@@ -458,7 +466,7 @@ export default function AiLearningRoom({
       if (saved) setEntryReady(true);
       else {setAnchorRestoreFailed(true);setError('原位置未能恢复。请核对后重试，或返回路径选择可用任务。');}
     });
-  },[learningBrief?.session_id,learningBrief?.path_anchor?.conversation_id,learningBrief?.path_anchor?.leaf_id,conversationId,sharedState.ready,anchorRetry]);
+  },[initialAnchor,learningBrief?.session_id,learningBrief?.path_anchor?.conversation_id,learningBrief?.path_anchor?.leaf_id,conversationId,sharedState.ready,anchorRetry]);
   const visibleMessages = replyHistory.path.map(id => detail!.messages.find(message => message.id === id)!);
   const teachingPath = replyHistory.path.join(':');
   useEffect(() => { setSelectedTeachingMode(null); }, [conversationId, teachingPath]);
@@ -745,9 +753,11 @@ export default function AiLearningRoom({
         if (anchorConversation && !room.conversation_ids.includes(anchorConversation)) {
           throw new Error('原对话位置已不可读取，请返回路径选择当前可用任务。');
         }
-        candidate=anchorConversation ?? room.conversation_id;
+        candidate=initialConversationId ?? anchorConversation ?? room.conversation_id;
       }
-      if (!room && !candidate && (!initialDraft || coachMode)) {
+      if (initialConversationId) candidate = initialConversationId;
+      if (newConversation) candidate = null;
+      if (!newConversation && !room && !candidate && (!initialDraft || coachMode)) {
         candidate = conversationItems.find((item) => conversationMatchesEntry(item, effectiveScope, effectiveTargetId))?.id ?? null;
       }
       if (candidate) {
@@ -761,7 +771,7 @@ export default function AiLearningRoom({
             else setError('上次发送结果尚未确认，请用原问题重试。');
           }
         } catch (reason) {
-          if (learningBrief?.path_anchor?.conversation_id) throw reason;
+          if (initialConversationId || learningBrief?.path_anchor?.conversation_id) throw reason;
           pendingSubmissionRef.current = null;
           pendingContentRef.current = null;
           conversationContextRef.current = null;
@@ -773,14 +783,14 @@ export default function AiLearningRoom({
         setDraft(coachMode ? initialDraft ?? "" : "");
         setStatus("idle");
       }
-      if (mountedRef.current && !learningBrief?.path_anchor?.leaf_id) setEntryReady(true);
+      if (mountedRef.current && !(initialAnchor ?? learningBrief?.path_anchor)?.leaf_id) setEntryReady(true);
     } catch (reason: unknown) {
       if (!mountedRef.current) return;
       setHistoryLoading(false);
       setStatus("failed");
       setError(reason instanceof Error ? reason.message : "学习室加载失败");
     }
-  }, [activateConversation, effectiveScope, effectiveTargetId, initialDraft, learningBrief?.session_id, learningBrief?.path_anchor?.conversation_id, learningBrief?.path_anchor?.leaf_id, coachMode, listConversations]);
+  }, [activateConversation, initialConversationId, initialAnchor, newConversation, effectiveScope, effectiveTargetId, initialDraft, learningBrief?.session_id, learningBrief?.path_anchor?.conversation_id, learningBrief?.path_anchor?.leaf_id, coachMode, listConversations]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1227,7 +1237,7 @@ export default function AiLearningRoom({
           </button>
           <div>
             <p className="eyebrow">{coachMode ? "NAUTILUS" : "LEARNING ROOM"}</p>
-            <h1>{coachMode ? "学习教练" : "AI 学习室"}</h1>
+            <h1>{coachMode ? teacherName : "学习室"}</h1>
           </div>
         </div>
         <div className="ai-room-actions">
@@ -1374,7 +1384,7 @@ export default function AiLearningRoom({
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
         value={draft} onChange={setDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
-        label={coachMode ? "和教练说说今天" : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
+        label={coachMode ? `和${teacherName}说说今天` : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
         placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
         attachments={!coachMode && <ComposerAttachments kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} onEnsure={async () => (await ensureConversation()).conversation.id} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} />}
         disabled={!canSend || Boolean(editingMessageId)} sendDisabled={attachmentBusy} suggestions={!coachMode && <HelpControls disabled={!canSend || attachmentBusy || Boolean(editingMessageId)} onChoose={(kind, label) => void submitMessage(label, true, undefined, undefined, kind)} />} tools={!coachMode && <><SearchControls value={searchSelection} onChange={searchChoice.change} onReset={searchChoice.reset} overridden={searchChoice.overridden} publicQuery={publicQuery} onPublicQueryChange={setPublicQuery} disabled={!sharedState.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={(detail?.messages ?? []).flatMap(message => message.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onEnsure={async () => (await ensureConversation()).conversation.id} onPurged={async () => { if (conversationId) { const next = await readConversation(conversationId); if (conversationIdRef.current === conversationId) { setDetail(next); await sharedState.reload(); } } }} candidates={webMaterialCandidates((detail?.messages ?? []).filter(message => message.role === 'assistant').map(message => ({ runId: message.ai_run_id, trace: message.search_trace, complete: message.status === 'complete' })))} /></>} actions={detail?.active_run && <button className="button button--danger button--with-icon" type="button" onClick={() => void handleCancel()}><Square size={14} fill="currentColor" />取消生成</button>}

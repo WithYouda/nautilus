@@ -24,7 +24,7 @@ class PreferencesService:
         with self._lock:
             raw = self.credentials.get(f"learning-preferences:{owner}")
             if raw is None:
-                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise"}
+                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师"}
             try:
                 value = json.loads(raw)
                 if not isinstance(value, dict):
@@ -37,14 +37,20 @@ class PreferencesService:
         with self._lock:
             if isinstance(payload, dict) and 'teaching_mode' not in payload:
                 payload = {**payload, 'teaching_mode': self.get(owner)['teaching_mode']}
+            if isinstance(payload, dict) and 'teacher_display_name' not in payload:
+                payload = {**payload, 'teacher_display_name': self.get(owner)['teacher_display_name']}
             value = self._validate(owner, payload)
             self.credentials.set(f"learning-preferences:{owner}", json.dumps(value, ensure_ascii=False))
             return copy.deepcopy(value)
 
     def _validate(self, owner: str, payload: dict, *, verify_service: bool = True) -> dict:
         if (not isinstance(payload, dict) or not {'conflict_policy', 'search'} <= set(payload)
-                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode'}):
+                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name'}):
             raise PreferencesError("学习设置格式不正确")
+        name = payload.get('teacher_display_name', '老师')
+        if not isinstance(name, str) or len(name.strip()) > 40:
+            raise PreferencesError('老师展示名最多40字')
+        name = name.strip() or '老师'
         teaching_mode = payload.get('teaching_mode', 'stepwise')
         if teaching_mode not in ('stepwise', 'socratic', 'feynman', 'practice_first', 'project', 'adaptive'):
             raise PreferencesError("默认学习方式不支持")
@@ -78,4 +84,4 @@ class PreferencesService:
             saved["service_id"] = service_id
             if parameters:
                 saved["parameters"] = copy.deepcopy(parameters)
-        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode}
+        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name}

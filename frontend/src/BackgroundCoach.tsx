@@ -78,7 +78,7 @@ function Signals({ scope, planId }: { scope: CoachScope; planId?: string }) {
   </div>;
 }
 
-export default function BackgroundCoach({ scope = 'global', planId }: { scope?: CoachScope; planId?: string }) {
+export default function BackgroundCoach({ scope = 'global', planId, autoCheck = true, heading = '后台教练' }: { scope?: CoachScope; planId?: string; autoCheck?: boolean; heading?: string }) {
   const [view, setView] = useState<CoachView | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [detailId, setDetailId] = useState<string | null>(null), [signalsOpen, setSignalsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [historyPage, setHistoryPage] = useState<{ items: CoachCandidate[]; next_before: number | null } | null>(null), [historyBusy, setHistoryBusy] = useState(false);
@@ -128,7 +128,7 @@ export default function BackgroundCoach({ scope = 'global', planId }: { scope?: 
   useEffect(() => {
     alive.current = true; setHistoryPage(null); setHistoryBusy(false); setView(null); setError(''); setNotice(''); setExpanded(false); attempt.current = null;
     const generation = mutation.current;
-    void read().then(value => { if (here() && generation === mutation.current && value.settings.enabled && !ongoing(value.active_run)) void check('return'); }).catch(reason => { if (here()) setError(errorText(reason)); });
+    void read().then(value => { if (here() && generation === mutation.current && autoCheck && value.settings.enabled && !ongoing(value.active_run)) void check('return'); }).catch(reason => { if (here()) setError(errorText(reason)); });
     const refresh = () => { void read().catch(reason => { if (here()) setError(errorText(reason)); }); };
     window.addEventListener('nautilus:coach-updated', refresh); window.addEventListener('nautilus:coach-settings-changed', refresh);
     return () => { alive.current = false; serial.current++; mutation.current++; window.removeEventListener('nautilus:coach-updated', refresh); window.removeEventListener('nautilus:coach-settings-changed', refresh); };
@@ -199,7 +199,7 @@ export default function BackgroundCoach({ scope = 'global', planId }: { scope?: 
     </article>;
   }
   return <section className={`background-coach${scope === 'global' ? ' background-coach--home' : ''}`} aria-label={scope === 'global' ? '后台教练' : '计划后台教练'}>
-    <div className="background-coach__heading"><h3>后台教练</h3><div className="background-coach__actions"><button className="text-button" type="button" disabled={!view || busy || ongoing(run)} onClick={() => void check('manual')}>手动复盘</button><button className="text-button" type="button" disabled={busy} onClick={() => void read().then(() => setError('')).catch(reason => setError(errorText(reason)))}>刷新</button></div></div>
+    <div className="background-coach__heading"><h3>{heading}</h3><div className="background-coach__actions"><button className="text-button" type="button" disabled={!view || busy || ongoing(run)} onClick={() => void check('manual')}>手动复盘</button><button className="text-button" type="button" disabled={busy} onClick={() => void read().then(() => setError('')).catch(reason => setError(errorText(reason)))}>刷新</button></div></div>
     {!view && !error && <p role="status">正在读取建议…</p>}
     {ongoing(run) && <div className="background-coach__run"><p role="status">{run?.status === 'queued' ? '等待模型复盘…' : '正在复盘这些记录…'}</p><button className="text-button" type="button" disabled={busy} onClick={() => void cancel()}>取消复盘</button></div>}
     {run && (run.status === 'failed' || run.status === 'canceled') && <div className="background-coach__run"><p role={run.status === 'failed' ? 'alert' : 'status'}>{run.status === 'failed' ? `这次复盘未完成：${runReason(run.reason)}` : '已取消这次复盘，原学习可继续。'}</p><button className="text-button" type="button" disabled={busy || ongoing(view?.active_run)} onClick={() => void check('manual', run.id)}>重试这次复盘</button></div>}
