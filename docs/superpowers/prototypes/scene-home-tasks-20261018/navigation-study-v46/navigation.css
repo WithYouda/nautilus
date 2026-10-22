@@ -1,0 +1,11 @@
+#navigation[data-nav-style] .nav-selection{opacity:0}
+#navigation[data-nav-style] .nav-icon{stroke:#80736C;stroke-width:1.65}
+#navigation[data-nav-style] .nav-label{fill:#80736C;font-size:12px;font-weight:500}
+.phone:not([data-mode="learning-room"]) #navigation[data-nav-style] [data-nav="首页"]>.nav-selection,
+.phone[data-mode="learning-room"] #navigation[data-nav-style] [data-nav="学习室"]>.nav-selection{opacity:1}
+.phone:not([data-mode="learning-room"]) #navigation[data-nav-style] [data-nav="首页"]>.nav-icon,
+.phone[data-mode="learning-room"] #navigation[data-nav-style] [data-nav="学习室"]>.nav-icon{stroke:#BC3D26;stroke-width:1.9}
+.phone:not([data-mode="learning-room"]) #navigation[data-nav-style] [data-nav="首页"]>.nav-label,
+.phone[data-mode="learning-room"] #navigation[data-nav-style] [data-nav="学习室"]>.nav-label{fill:#BC3D26;font-weight:700}
+.phone[data-mode="learning-room"] #navigation[data-nav-style] [data-nav="首页"]>.nav-icon{stroke:#80736C}
+.phone[data-mode="learning-room"] #navigation[data-nav-style] [data-nav="首页"]>.nav-label{fill:#80736C;font-weight:500}
