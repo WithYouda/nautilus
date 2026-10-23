@@ -50,7 +50,8 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   const teacherWidth=380,referenceWidth=teacherWidth/1.15;
   const poses={home:framePainting(270,80,334),records:centeredRest(335,300),today:centeredRest(-30,230),resume:centeredRest(-30,225),teacher:framePainting(center.x+.02*teacherWidth-(.79-.5)*referenceWidth,70+.29*teacherWidth*(1408/1117)-.245*referenceWidth*aspect,referenceWidth)};
   const point=(s:typeof original[number],a:number)=>({x:s.cx-s.r*Math.cos(a),y:s.cy*ky+s.r*Math.sin(a)});
-  const angle=(s:typeof original[number])=>Math.asin((s.nodeY-s.cy)*ky/s.r);
+  // Keep each node and its lead attached when a short viewport lifts the module.
+  const angle=(s:typeof original[number])=>{const base=bases[original.indexOf(s)];return Math.asin(((base?.y??s.headingY*ky)+(s.nodeY-s.headingY-s.cy)*ky)/s.r);};
   function railView(p:number){
     const index=original.findIndex(s=>s.name===focus),s=original[index],pin=point(s,angle(s)),base=bases[index];
     const end=point(s,angle(s)+s.travel),target={x:dest.x-(base.x-pin.x)*.90,y:dest.y+s.lift*ky-(base.y-pin.y)*.90};
@@ -112,9 +113,10 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
       const hs=selected?mix(1,(s.name==='today'?1.18:1.22)/.90,mp):1;
       if(!compositing){
         modules[i].style.transform=`translate3d(${(pos.x-base.x)*sx}px,${(pos.y-base.y)*sx}px,0) scale(${cs})`;
-        modules[i].style.opacity=String(alpha);headings[i].style.transform=`rotate(-3deg) scale(${hs})`;
+        modules[i].style.opacity=String(alpha);headings[i].style.transform=`translateX(${selected&&s.name==='today'?(176-174*1.18)/2/.90*mp*sx:0}px) scale(${hs})`;
         for(const el of bodies[i])el.style.opacity=selected?String(1-handoff):'1';
       }
+      headings[i].querySelector('text')?.setAttribute('transform',`translate(${14+(selected&&s.name==='today'?12*mp:0)} 40) skewX(-10)`);
       ctx.save();ctx.globalAlpha=selected?1-smooth(0,.12,p):alpha;
       ctx.strokeStyle='#D73520';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(pin.x,pin.y);
       const leads=[[[230,108],[220,108]],[[28,266],[28,302],[35,302]],[[28,470],[28,510],[35,510]],[[174,669],[174,715],[160,715]]][i];
@@ -130,10 +132,11 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   }
   function measure(){
     width=root.clientWidth;height=root.clientHeight;sx=width/412;ky=height/sx/915;dpr=Math.min(devicePixelRatio||1,2);
+    root.style.setProperty('--scene-unit',`${sx}px`);
     canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
     bases=modules.map((el,i)=>{
       const desired=original[i].headingY/915*height;
-      const top=i===3?Math.min(desired,height-84-el.offsetHeight-22):desired;
+      const top=i===3?Math.min(desired,height-84-el.offsetHeight):desired;
       el.style.top=`${top}px`;return{x:el.offsetLeft/sx,y:top/sx};
     });
     if(panel){
@@ -154,7 +157,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
       const pos={x:pin.x+(base.x-startPin.x)*cs,y:pin.y+(base.y-startPin.y)*cs-(selected?s.lift*ky*mp:0)};
       const handoff=selected?smooth(teacher?.22:s.name==='today'?.24:.46,teacher?.46:s.name==='today'?.44:.72,p):0;
       values.set(modules[i],{transform:`translate3d(${(pos.x-base.x)*sx}px,${(pos.y-base.y)*sx}px,0) scale(${cs})`,opacity:selected?1:1-smooth(0,.32,p)});
-      values.set(headings[i],{transform:`rotate(-3deg) scale(${selected?mix(1,(s.name==='today'?1.18:1.22)/.90,mp):1})`});
+      values.set(headings[i],{transform:`translateX(${selected&&s.name==='today'?(176-174*1.18)/2/.90*mp*sx:0}px) scale(${selected?mix(1,(s.name==='today'?1.18:1.22)/.90,mp):1})`});
       if(selected)for(const el of bodies[i])values.set(el,{opacity:1-handoff});
       if(selected&&panel){
         values.set(panel,{transform:`translate3d(${(pos.x-dest.x)*sx}px,${(pos.y-dest.y)*sx}px,0) scale(${cs/.90})`});

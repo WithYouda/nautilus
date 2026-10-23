@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { getCoach, type CoachView } from './background-coach-api';
 import BackgroundCoach from './BackgroundCoach';
@@ -9,6 +9,21 @@ import type { UserPreferences } from './preferences';
 import { getPreferences } from './preferences';
 
 import { createSceneMotion, type ScenePanel as Panel } from './scene-motion';
+// The approved v48 SVG paths and text metrics, kept together as one heading.
+function SceneTitle({label, onClick}: {label:string; onClick:()=>void}) {
+  const letters=Array.from(label),shown=letters.length>5?letters.slice(0,4).join('')+'…':label;
+  const width=Math.max(108,108+(Array.from(shown).length-2)*33),tail=width-174;
+  return <button className="scene-title" aria-label={label} title={label} onClick={onClick} style={{'--title-width':width} as CSSProperties}>
+    <svg viewBox={`0 0 ${width} 60`} aria-hidden="true">
+      <g transform="scale(1 .82)">
+        <path fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="6" d={`M0 61 L17 8 L${174+tail} 0 L${157+tail} 58 L8 72 L9 63Z`}/>
+        <path fill="#D73520" d={`M0 51 L17 8 L${174+tail} 0 L${164+tail} 25 L${160+tail} 10 L20 17Z`}/>
+        <path fill="#161B1F" d={`M0 60 L11 55 L10 63 L${154+tail} 50 L${167+tail} 40 L${158+tail} 59 L8 72 L9 63 L0 64Z`}/>
+      </g>
+      <text className="scene-heading-label" transform="translate(14 40) skewX(-10)" fontSize="30" fontWeight="700" letterSpacing="-.6">{shown}</text>
+    </svg>
+  </button>;
+}
 export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew, opening }: {
   onResume: (entry: ResumeEntry) => void; onPlans: (id?: string) => void; onReview: (id: string) => void; onCoach: () => void; onNew: () => void; opening: boolean;
 }) {
@@ -48,10 +63,10 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
     <canvas ref={canvasRef} className="scene-artwork" aria-hidden="true"/>
     <div className="scene-node-hits" aria-hidden={!!panel}>{(['records','today','resume','teacher'] as Panel[]).map((p,i)=><button key={p} data-motion-node={p} aria-label={['展开学习记录','展开今日学习','展开继续学习','展开老师'][i]} tabIndex={panel?-1:0} onClick={()=>open(p)}/>)}</div>
     <div className="scene-modules" aria-hidden={!!panel} inert={!!panel}>
-      <article className="scene-module"><button className="scene-title" onClick={()=>open('records')}><span>学习记录</span></button><p>{stats?<>本周学习 <em>{stats.days}</em> 天</>:errors.stats?'记录暂不可读':'正在读取记录…'}</p><button className="scene-link" onClick={()=>open('records')}>查看记录 <ArrowRight/></button></article>
-      <article className="scene-module"><button className="scene-title" onClick={()=>open('today')}><span>今日学习</span></button><p>{overview?<>待学 {pending.length} 项 · 完成 {completed.length} 项</>:errors.overview?'安排暂不可读':'正在读取安排…'}</p><p className="scene-summary">{pending[0]?.title??(overview?'今天还没有安排':'')}</p><button className="scene-link" onClick={()=>open('today')}>看安排 <ArrowRight/></button></article>
-      <article className="scene-module"><button className="scene-title" onClick={()=>open('resume')}><span>继续学习</span></button><p className="scene-summary">{latest?.title??(overview?'从一个问题开始':'正在寻找上次学习…')}</p>{latest?.brief?.plan_title&&<small>{latest.brief.plan_title}</small>}<button className="scene-link" disabled={opening||(!overview&&!errors.overview)} onClick={()=>latest?onResume(latest):errors.overview?open('resume'):onNew()}>{latest?'继续学习':errors.overview?'查看详情':'开始学习'} <ArrowRight/></button></article>
-      <article className="scene-module"><button className="scene-title scene-title--teacher" onClick={()=>open('teacher')}><span>{name}</span></button><p className="scene-summary">{coach?.candidates[0]?.title??(coach?'聊聊你的学习':errors.coach?'建议暂不可读':'正在读取建议…')}</p><button className="scene-link" onClick={()=>open('teacher')}>{coach?.candidates.length?'查看建议':'找老师聊聊'} <ArrowRight/></button></article>
+      <article className="scene-module"><SceneTitle label="学习记录" onClick={()=>open('records')}/><p>{stats?<>本周学习 <em>{stats.days}</em> 天</>:errors.stats?'记录暂不可读':'正在读取记录…'}</p><button className="scene-link" onClick={()=>open('records')}>查看记录 <ArrowRight/></button></article>
+      <article className="scene-module"><SceneTitle label="今日学习" onClick={()=>open('today')}/><p>{overview?<>待学 {pending.length} 项 · 完成 {completed.length} 项</>:errors.overview?'安排暂不可读':'正在读取安排…'}</p><p className="scene-summary">{pending[0]?.title??(overview?'今天还没有安排':'')}</p><button className="scene-link" onClick={()=>open('today')}>看安排 <ArrowRight/></button></article>
+      <article className="scene-module"><SceneTitle label="继续学习" onClick={()=>open('resume')}/><p className="scene-summary">{latest?.title??(overview?'从一个问题开始':'正在寻找上次学习…')}</p>{latest?.brief?.plan_title&&<small>{latest.brief.plan_title}</small>}<button className="scene-link" disabled={opening||(!overview&&!errors.overview)} onClick={()=>latest?onResume(latest):errors.overview?open('resume'):onNew()}>{latest?'继续学习':errors.overview?'查看详情':'开始学习'} <ArrowRight/></button></article>
+      <article className="scene-module"><SceneTitle label={name} onClick={()=>open('teacher')}/><p className="scene-summary">{coach?.candidates[0]?.title??(coach?'聊聊你的学习':errors.coach?'建议暂不可读':'正在读取建议…')}</p><button className="scene-link" onClick={()=>open('teacher')}>{coach?.candidates.length?'查看建议':'找老师聊聊'} <ArrowRight/></button></article>
     </div>{panel && <section ref={panelRef} tabIndex={-1} className={`scene-detail scene-detail--${panel}`} aria-label={{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}>
       <header><h2>{{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}</h2><button className="scene-close" onClick={close} aria-label="返回首页"><X size={22}/></button></header>
       {panel==='records'&&<><HomeStatistics initial={stats} timezone={zone} onTimezone={setZone}/></>}
