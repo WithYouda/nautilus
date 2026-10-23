@@ -46,6 +46,5 @@ export default function StudyClock({ compact = false }: { compact?: boolean }) {
     {state ? <><span className="clock-readout">{state.period ? <><small>{state.period.status === 'running' ? '计时中' : '已暂停'}</small> <time>{timeText(seconds)}</time></> : '准备好开始了吗？'}</span>
       <div className="clock-actions">{!state.period ? <button onClick={() => void act('start')} disabled={busy}>开始计时</button> : <><button onClick={() => void act(state.period!.status === 'running' ? 'pause' : 'resume')} disabled={busy}>{state.period.status === 'running' ? '暂停' : '继续计时'}</button><button onClick={() => void act('finish')} disabled={busy}>结束</button></>}</div></> : !error && <span>正在读取计时…</span>}
     {error && <p role="alert">{error} <button onClick={() => void refresh()}>刷新计时</button></p>}
-    {!compact && <small>结束后的有效时长计入统计，暂停不计时。</small>}
   </section>;
 }

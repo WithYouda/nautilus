@@ -46,6 +46,8 @@ Product design discussion continuity:
 - New chats receive a compact handoff with the current commit, confirmed decisions, actual validation and trial state, unresolved questions and the exact next task. Create a new chat only when the owner asks; naming/model preferences do not themselves authorize automatic creation. Compaction counts may be checked from available local session metadata; report the observed scope and keep missing records unknown. A suggested count threshold is not an adopted automatic handoff rule.
 
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.
+- **App文案边界（作者2026-10-23明确要求）：** 未经作者明确要求，不得擅自在App加入“离线首页预览”“示例数据”“不保存学习记录”等防御性说明、标语或常驻提示；限制与工程验证情况在对话和开发记录中说明，不塞进产品界面。必要的操作失败反馈保持简短、具体。首页背景采用自然白色，不擅自改回暖黄纸色。已确认HTML的遮罩、轨道与转场必须实质移植，不能用泛化淡入冒充；手机性能需依据测量，不能用桌面测试通过代替真机流畅结论。
+
 
 - **UI/UX iteration efficiency (owner confirmed 2026-10-09):** Do not regenerate AI images for every UI/UX change. Make ordinary layout, copy, spacing, and color refinements directly in the editable design (Penpot for the current design work) and export a preview. Use image generation only when the owner explicitly requests it or a meaningful visual exploration materially benefits from it; an earlier suggestion to use image generation is not a standing requirement for every iteration.
 

@@ -9,16 +9,17 @@ function label(data: Statistics, index: number) {
   if (data.kind === 'month') return dateAt(data.first, index);
   return `${data.first.slice(0,4)}-${String(index+1).padStart(2,'0')}`;
 }
-export default function HomeStatistics({ timezone, onTimezone }: { timezone: string; onTimezone: (zone: string) => void }) {
+export default function HomeStatistics({ timezone, onTimezone, initial }: { timezone: string; onTimezone: (zone: string) => void; initial?: Statistics | null }) {
   const [kind, setKind] = useState<Period>('week'), [anchor, setAnchor] = useState(() => localDate(timezone)), [zoneInput, setZoneInput] = useState(timezone);
-  const [data, setData] = useState<Statistics | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [selected, setSelected] = useState<number | null>(null), [reload, setReload] = useState(0);
+  const [data, setData] = useState<Statistics | null>(initial??null), [error, setError] = useState(''), [loading, setLoading] = useState(!initial), [selected, setSelected] = useState<number | null>(null), [reload, setReload] = useState(0);
   const serial = useRef(0);
   useEffect(() => { const update = () => setReload(n=>n+1); window.addEventListener('nautilus:clock-changed', update); return () => window.removeEventListener('nautilus:clock-changed', update); }, []);
   useEffect(() => {
+    if(reload===0&&initial&&kind==='week'&&anchor===localDate(timezone)&&initial.timezone===timezone){setData(initial);setLoading(false);setSelected(null);return;}
     const id = ++serial.current; setLoading(true); setError(''); setSelected(null);
     void getStatistics(kind, anchor, timezone).then(value => { if (serial.current === id) setData(value); }).catch(cause => { if (serial.current === id) setError(cause.message); }).finally(()=>{ if(serial.current===id)setLoading(false); });
     return () => { serial.current++; };
-  }, [kind, anchor, timezone, reload]);
+  }, [kind, anchor, timezone, reload, initial]);
   function shift(direction: number) {
     const d = new Date(`${data?.first ?? anchor}T12:00:00Z`);
     if (kind === 'year') d.setUTCFullYear(d.getUTCFullYear()+direction);

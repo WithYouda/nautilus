@@ -9,9 +9,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
 import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.view.Gravity;
 import android.view.View;
+import android.view.Display;
+import android.view.WindowManager;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -32,16 +32,19 @@ public class MainActivity extends Activity {
             while ((n = in.read(buffer)) != -1) bytes.write(buffer, 0, n);
             fixtures = new JSONObject(bytes.toString("UTF-8"));
         } catch (Exception e) { throw new IllegalStateException("Preview fixtures unavailable", e); }
-        int paper = Color.rgb(255,252,248);
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode active = display.getMode(), preferred = active;
+        for (Display.Mode candidate : display.getSupportedModes()) {
+            if (candidate.getPhysicalWidth() == active.getPhysicalWidth() && candidate.getPhysicalHeight() == active.getPhysicalHeight()
+                    && candidate.getRefreshRate() <= 120.5f && candidate.getRefreshRate() > preferred.getRefreshRate()) preferred = candidate;
+        }
+        WindowManager.LayoutParams parameters = getWindow().getAttributes();
+        parameters.preferredDisplayModeId = preferred.getModeId(); getWindow().setAttributes(parameters);
+        int paper = Color.WHITE;
         getWindow().setStatusBarColor(paper);
         getWindow().setNavigationBarColor(paper);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(paper); root.setFitsSystemWindows(true);
-        TextView label = new TextView(this);
-        label.setText("离线首页预览 · 示例数据 · 不保存学习记录");
-        label.setTextSize(11); label.setTextColor(Color.rgb(121,91,75)); label.setGravity(Gravity.CENTER);
-        int pad = (int)(6 * getResources().getDisplayMetrics().density);
-        label.setPadding(pad,pad,pad,pad); root.addView(label);
         web = new WebView(this); web.setBackgroundColor(paper);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -64,7 +67,7 @@ public class MainActivity extends Activity {
                         String anchor = request.getUrl().getQueryParameter("anchor");
                         String timezone = request.getUrl().getQueryParameter("timezone");
                         if (!fixtures.optString("preview_date").equals(anchor) || !"Asia/Shanghai".equals(timezone))
-                            return json(422, "{\"detail\":{\"message\":\"离线预览仅提供2026年10月23日及所在周、月、年的上海时区示例。\"}}");
+                            return json(422, "{\"detail\":{\"message\":\"这个日期暂时没有记录。\"}}");
                         key += ":" + kind;
                     }
                     JSONObject value = fixtures.optJSONObject(key);
@@ -73,7 +76,7 @@ public class MainActivity extends Activity {
                 }
                 String file = path.equals("/") ? "index.html" : path.substring(1);
                 String mime = file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".woff") ? "font/woff" : file.endsWith(".ttf") ? "font/ttf" : "text/html";
-                try { return new WebResourceResponse(mime, "UTF-8", getAssets().open("web/" + file)); }
+                try { return new WebResourceResponse(mime, "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", file.equals("index.html") ? "no-store" : "public, max-age=86400"), getAssets().open("web/" + file)); }
                 catch (Exception e) { return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
             }
         });
@@ -84,8 +87,14 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("application/json", "UTF-8", status, status == 200 ? "OK" : "Unavailable", Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
     }
     private WebResourceResponse denied() {
-        return json(422, "{\"detail\":{\"message\":\"这是离线首页预览包，只展示示例。计时、聊天和保存操作请在正式试用服务中进行。\"}}");
+        return json(422, "{\"detail\":{\"message\":\"此操作暂不可用。\"}}");
     }
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("(()=>{if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String handled) {
+                if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
+            }
+        });
+    }
     @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 }

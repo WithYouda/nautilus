@@ -59,9 +59,24 @@ test('settled expanded scenes keep figures and controls readable',async({page})=
   await page.reload();
   for(const [label,name] of [['继续学习','resume-settled-412'],['学习记录','statistics-settled-412'],['今日学习','today-settled-412'],['老师','teacher-settled-412']]){
     if(process.env.NAUTILUS_SCENE_PREVIEW_ONLY && process.env.NAUTILUS_SCENE_PREVIEW_ONLY!==label)continue;
-    await page.locator('.scene-title').filter({hasText:label}).click();
+    await (label==='老师'?page.locator('.scene-title').last():page.locator('.scene-title').filter({hasText:label})).click();
     await shot(page,name);
-    await expect(page.locator('.scene-standing')).toHaveCSS('opacity','0');
+    await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');await expect(page.locator('.scene-home')).toHaveAttribute('data-motion-progress','1.00000');
     await page.getByRole('button',{name:'返回首页',exact:true}).click();
   }
+});
+
+
+test('v48 wipe survives interrupted return and fits the Mi 13 available viewport',async({page})=>{
+  await page.setViewportSize({width:393,height:825});await authorize(page);
+  const home=page.locator('.scene-home');await expect(home).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await page.locator('.scene-title').filter({hasText:'今日学习'}).click();
+  await expect(home).toHaveAttribute('data-motion','true');
+  await page.waitForFunction(()=>((document.querySelector('.scene-home') as HTMLElement & {sceneMotionState:{band:number}})?.sceneMotionState.band??0)>20);
+  expect(await home.evaluate(el=>(el as HTMLElement & {sceneMotionState:{radius:number}}).sceneMotionState.radius)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');await expect(page.locator('.scene-detail')).toHaveCount(0);
+  await page.locator('.scene-title').last().click();await expect(home).toHaveAttribute('data-motion-progress','1.00000');
+  await page.getByRole('button',{name:'返回首页',exact:true}).click();await expect(page.locator('.scene-detail')).toHaveCount(0);
+  const last=await page.locator('.scene-module').last().boundingBox(),nav=await page.getByRole('navigation',{name:'主导航'}).boundingBox();
+  expect(last!.y+last!.height).toBeLessThan(nav!.y);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });

@@ -12,7 +12,8 @@ ANDROID = SDK/'platforms/android-37.0/android.jar'
 OUT = ROOT/'tmp/home-preview-android'
 OUT.mkdir(parents=True, exist_ok=True)
 ASSETS = OUT/'assets'; ASSETS.mkdir(exist_ok=True)
-shutil.copytree(ROOT/'frontend/dist', ASSETS/'web', dirs_exist_ok=True)
+if (ASSETS/'web').exists(): shutil.rmtree(ASSETS/'web')
+shutil.copytree(ROOT/'frontend/dist', ASSETS/'web')
 # Isolated defaults come from real response serializers, never from the trial.
 sys.path[:0] = [str(ROOT/'backend'), str(ROOT/'backend/tests')]
 from conftest import build_settings
@@ -37,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='nautilus-home-preview-') as directory:
         overview=client.get('/api/learning/home/overview?timezone=Asia%2FShanghai').json()
         overview['today']='2026-10-23'
         def item(i,title,at,status='planned'):
-            return dict(id=i,kind='task',title=title,plan_id=None,plan_title='Python 基础（示例）',action_id=None,due_at=at,status=status,estimate_min=15,estimate_max=25)
+            return dict(id=i,kind='task',title=title,plan_id=None,plan_title='Python 基础',action_id=None,due_at=at,status=status,estimate_min=15,estimate_max=25)
         overview['items']=[item('preview-1','阅读函数笔记','2026-10-23T01:00:00Z','completed'),item('preview-2','列表与切片练习','2026-10-23T08:00:00Z'),item('preview-3','整理今天的疑问','2026-10-23T12:00:00Z')]
         overview['overdue']=[item('preview-older','回看索引边界','2026-10-22T09:00:00Z')]
         fixtures['/api/learning/home/overview']=overview
@@ -51,7 +52,9 @@ env={**os.environ,'JAVA_HOME':str(JAVA),'PATH':str(JAVA/'bin')+os.pathsep+os.env
 def run(*args): subprocess.run([str(a) for a in args],check=True,env=env)
 run(TOOLS/'aapt2','compile','--dir',OUT/'res','-o',OUT/'resources.zip')
 run(TOOLS/'aapt2','link','-o',OUT/'unsigned.apk','--manifest',ROOT/'native/home-preview/AndroidManifest.xml','-I',ANDROID,'-A',ASSETS,OUT/'resources.zip')
-classes=OUT/'classes';classes.mkdir(exist_ok=True)
+classes=OUT/'classes'
+if classes.exists(): shutil.rmtree(classes)
+classes.mkdir()
 run(JAVA/'bin/javac','-source','8','-target','8','-bootclasspath',ANDROID,'-d',classes,ROOT/'native/home-preview/MainActivity.java')
 dex=OUT/'dex';dex.mkdir(exist_ok=True)
 run(TOOLS/'d8','--lib',ANDROID,'--min-api','26','--output',dex,*classes.rglob('*.class'))
@@ -60,7 +63,7 @@ with zipfile.ZipFile(OUT/'unsigned.apk','a',compression=zipfile.ZIP_DEFLATED) as
 run(TOOLS/'zipalign','-f','4',OUT/'unsigned.apk',OUT/'aligned.apk')
 keystore=Path.home()/'.android/debug.keystore'
 if not keystore.is_file(): raise SystemExit('Existing local development signing key is required')
-output=OUT/'nautilus-home-preview-20261023.apk'
+output=OUT/'nautilus-home-20261023-v2.apk'
 run(TOOLS/'apksigner','sign','--ks',keystore,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',output,OUT/'aligned.apk')
 run(TOOLS/'apksigner','verify','--verbose',output)
 print(json.dumps({'apk':str(output),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}))
