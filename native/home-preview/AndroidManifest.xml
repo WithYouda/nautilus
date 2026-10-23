@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nautilus.homepreview" android:versionCode="2" android:versionName="2026.10.23.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nautilus.homepreview" android:versionCode="3" android:versionName="2026.10.23.3">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
   <application android:label="学海无涯" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
