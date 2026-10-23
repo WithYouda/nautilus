@@ -39,11 +39,11 @@ export function StudyClockProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ state, seconds, busy, error, refresh, act }}>{children}</Context.Provider>;
 }
 export function useStudyClock() { const value = useContext(Context); if (!value) throw new Error('Clock provider missing'); return value; }
-export default function StudyClock({ compact = false }: { compact?: boolean }) {
+export default function StudyClock({ compact = false, allowStart = false }: { compact?: boolean; allowStart?: boolean }) {
   const { state, seconds, busy, error, act, refresh } = useStudyClock();
-  if (compact && !state?.period && !error) return null;
+  if (compact && !allowStart && !state?.period && !error) return null;
   return <section className={`study-clock${compact ? ' is-compact' : ''}`} aria-label="学习计时">
-    {state ? <><span className="clock-readout">{state.period ? <><small>{state.period.status === 'running' ? '计时中' : '已暂停'}</small> <time>{timeText(seconds)}</time></> : '准备好开始了吗？'}</span>
+    {state ? <><span className="clock-readout">{state.period ? <><small>{state.period.status === 'running' ? '计时中' : '已暂停'}</small> <time>{timeText(seconds)}</time></> : '学习计时'}</span>
       <div className="clock-actions">{!state.period ? <button onClick={() => void act('start')} disabled={busy}>开始计时</button> : <><button onClick={() => void act(state.period!.status === 'running' ? 'pause' : 'resume')} disabled={busy}>{state.period.status === 'running' ? '暂停' : '继续计时'}</button><button onClick={() => void act('finish')} disabled={busy}>结束</button></>}</div></> : !error && <span>正在读取计时…</span>}
     {error && <p role="alert">{error} <button onClick={() => void refresh()}>刷新计时</button></p>}
   </section>;

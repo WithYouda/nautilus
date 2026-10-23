@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import threading
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .credentials import CredentialStore
 from .search_adapters import SearchError
@@ -24,7 +25,7 @@ class PreferencesService:
         with self._lock:
             raw = self.credentials.get(f"learning-preferences:{owner}")
             if raw is None:
-                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师"}
+                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None}
             try:
                 value = json.loads(raw)
                 if not isinstance(value, dict):
@@ -39,14 +40,25 @@ class PreferencesService:
                 payload = {**payload, 'teaching_mode': self.get(owner)['teaching_mode']}
             if isinstance(payload, dict) and 'teacher_display_name' not in payload:
                 payload = {**payload, 'teacher_display_name': self.get(owner)['teacher_display_name']}
+            if isinstance(payload, dict) and 'statistics_timezone' not in payload:
+                payload = {**payload, 'statistics_timezone': self.get(owner)['statistics_timezone']}
             value = self._validate(owner, payload)
             self.credentials.set(f"learning-preferences:{owner}", json.dumps(value, ensure_ascii=False))
             return copy.deepcopy(value)
 
     def _validate(self, owner: str, payload: dict, *, verify_service: bool = True) -> dict:
         if (not isinstance(payload, dict) or not {'conflict_policy', 'search'} <= set(payload)
-                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name'}):
+                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone'}):
             raise PreferencesError("学习设置格式不正确")
+        timezone = payload.get('statistics_timezone')
+        if timezone is not None:
+            if not isinstance(timezone, str):
+                raise PreferencesError('请选择有效的统计时区')
+            timezone = timezone.strip()
+            try:
+                ZoneInfo(timezone)
+            except (ValueError, ZoneInfoNotFoundError):
+                raise PreferencesError('请选择有效的统计时区') from None
         name = payload.get('teacher_display_name', '老师')
         if not isinstance(name, str) or len(name.strip()) > 40:
             raise PreferencesError('老师展示名最多40字')
@@ -84,4 +96,4 @@ class PreferencesService:
             saved["service_id"] = service_id
             if parameters:
                 saved["parameters"] = copy.deepcopy(parameters)
-        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name}
+        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone}

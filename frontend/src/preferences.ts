@@ -2,7 +2,7 @@ import type { TeachingMethod } from './api';
 import type { SearchSelection } from './SearchControls';
 
 export type ConflictPolicy = 'ask' | 'balanced' | 'materials';
-export type UserPreferences = { teacher_display_name?: string; teaching_mode: TeachingMethod; conflict_policy: ConflictPolicy; search: Pick<SearchSelection, 'mode' | 'service_id' | 'parameters'> };
+export type UserPreferences = { teacher_display_name?: string; statistics_timezone?: string | null; teaching_mode: TeachingMethod; conflict_policy: ConflictPolicy; search: Pick<SearchSelection, 'mode' | 'service_id' | 'parameters'> };
 
 async function preferencesRequest(init?: RequestInit): Promise<UserPreferences> {
   let response: Response;

@@ -2,7 +2,8 @@
 Run with the repository venv; no network downloads, real records or runtime secrets.
 """
 from pathlib import Path
-from datetime import date
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import json, os, shutil, subprocess, sys, tempfile, zipfile, hashlib
 ROOT = Path(__file__).resolve().parents[2]
 SDK = Path(os.environ.get('ANDROID_HOME', Path.home()/'.local/share/nautilus-toolchains/android-sdk'))
@@ -23,27 +24,30 @@ from test_evidence_claims import authorize
 from test_home import chat
 from test_study_clock import insert
 from app.study_clock import instant
-fixtures = {'preview_date': '2026-10-23'}
+preview_date = datetime.now(ZoneInfo('Asia/Shanghai')).date()
+fixtures = {'preview_date': preview_date.isoformat()}
 with tempfile.TemporaryDirectory(prefix='nautilus-home-preview-') as directory:
     with TestClient(create_app(build_settings(Path(directory)))) as client:
         owner = authorize(client)
         service = client.app.state.study_clock; service.get(owner)
-        for start,end in [('2026-10-19T01:00:00Z','2026-10-19T01:24:00Z'),('2026-10-20T09:00:00Z','2026-10-20T09:35:00Z'),('2026-10-21T12:00:00Z','2026-10-21T12:48:00Z'),('2026-10-22T02:00:00Z','2026-10-22T02:17:00Z'),('2026-10-23T01:00:00Z','2026-10-23T01:42:00Z')]: insert(service,owner['id'],start,end)
-        cid=chat(client,owner,'列表与切片','2026-10-23T01:42:00Z')
+        for offset,hour,minutes in [(-4,1,24),(-3,9,35),(-2,12,48),(-1,2,17),(0,1,42)]:
+            day = (preview_date + timedelta(days=offset)).isoformat()
+            insert(service,owner['id'],f'{day}T{hour:02}:00:00Z',f'{day}T{hour:02}:{minutes:02}:00Z')
+        cid=chat(client,owner,'列表与切片',f'{preview_date}T01:42:00Z')
         client.app.state.conversations.database.connection.execute("UPDATE message SET content=? WHERE conversation_id=? AND role='assistant'", ('负索引从列表末尾开始计数，最后一项的索引是 `-1`。\n\n```python\nitems = ["a", "b", "c"]\nprint(items[-1])  # c\n```\n\n试着把索引换成 `-2`，看看会取到哪一项。',cid))
         paths=['/api/health','/api/auth/status','/api/preferences','/api/ai/provider','/api/learning/state','/api/learning/home/clock','/api/learning/home/conversations','/api/learning/coach','/api/learning/coach/conversations','/api/learning/coach/reminders','/api/learning/records','/api/materials/library','/api/ai/conversations']
         for path in paths:
             result=client.get(path);assert result.status_code==200,(path,result.status_code)
             fixtures[path]=result.json()
         overview=client.get('/api/learning/home/overview?timezone=Asia%2FShanghai').json()
-        overview['today']='2026-10-23'
+        overview['today']=preview_date.isoformat()
         def item(i,title,at,status='planned'):
             return dict(id=i,kind='task',title=title,plan_id=None,plan_title='Python 基础',action_id=None,due_at=at,status=status,estimate_min=15,estimate_max=25)
-        overview['items']=[item('preview-1','阅读函数笔记','2026-10-23T01:00:00Z','completed'),item('preview-2','列表与切片练习','2026-10-23T08:00:00Z'),item('preview-3','整理今天的疑问','2026-10-23T12:00:00Z')]
-        overview['overdue']=[item('preview-older','回看索引边界','2026-10-22T09:00:00Z')]
+        overview['items']=[item('preview-1','阅读函数笔记',f'{preview_date}T01:00:00Z','completed'),item('preview-2','列表与切片练习',f'{preview_date}T08:00:00Z'),item('preview-3','整理今天的疑问',f'{preview_date}T12:00:00Z')]
+        overview['overdue']=[item('preview-older','回看索引边界',f'{preview_date-timedelta(days=1)}T09:00:00Z')]
         fixtures['/api/learning/home/overview']=overview
         for kind in ('day','week','month','year'):
-            fixtures['/api/learning/home/statistics:'+kind]=service.stats(owner,kind,date(2026,10,23),'Asia/Shanghai')
+            fixtures['/api/learning/home/statistics:'+kind]=service.stats(owner,kind,preview_date,'Asia/Shanghai')
 # No cookies, credential settings, access tokens, or real data were copied.
 (ASSETS/'fixtures.json').write_text(json.dumps(fixtures,ensure_ascii=False))
 res=OUT/'res/drawable';res.mkdir(parents=True,exist_ok=True)
@@ -63,7 +67,7 @@ with zipfile.ZipFile(OUT/'unsigned.apk','a',compression=zipfile.ZIP_DEFLATED) as
 run(TOOLS/'zipalign','-f','4',OUT/'unsigned.apk',OUT/'aligned.apk')
 keystore=Path.home()/'.android/debug.keystore'
 if not keystore.is_file(): raise SystemExit('Existing local development signing key is required')
-output=OUT/'nautilus-home-20261023-v3.apk'
+output=OUT/f'nautilus-home-{preview_date:%Y%m%d}-v4.apk'
 run(TOOLS/'apksigner','sign','--ks',keystore,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',output,OUT/'aligned.apk')
 run(TOOLS/'apksigner','verify','--verbose',output)
 print(json.dumps({'apk':str(output),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}))

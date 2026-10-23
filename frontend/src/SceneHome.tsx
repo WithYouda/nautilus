@@ -35,14 +35,14 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
     let alive = true;
     setOverview(null);setStats(null);setCoach(null);setErrors({});
     const failed = (key:string,cause:unknown) => {if(alive)setErrors(old=>({...old,[key]:cause instanceof Error?cause.message:'读取失败，请重试。'}));};
-    void homeOverview(zone).then(v=>{if(alive)setOverview(v);}).catch(e=>failed('overview',e));
+    void homeOverview(deviceZone()).then(v=>{if(alive)setOverview(v);}).catch(e=>failed('overview',e));
     void getStatistics('week',localDate(zone),zone).then(v=>{if(alive)setStats(v);}).catch(e=>failed('stats',e));
     void getCoach('global').then(v=>{if(alive)setCoach(v);}).catch(e=>failed('coach',e));
-    void getPreferences().then(v=>{if(alive)setName(v.teacher_display_name||'老师');}).catch(e=>failed('name',e));
+    void getPreferences().then(v=>{if(alive){setName(v.teacher_display_name||'老师');setZone(v.statistics_timezone||deviceZone());}}).catch(e=>failed('name',e));
     return ()=>{alive=false;};
   },[zone,reload]);
   useEffect(()=>{
-    const refresh = ()=>setReload(n=>n+1), preference = (e:Event)=>setName((e as CustomEvent<UserPreferences>).detail.teacher_display_name||'老师');
+    const refresh = ()=>setReload(n=>n+1), preference = (e:Event)=>{const value=(e as CustomEvent<UserPreferences>).detail;setName(value.teacher_display_name||'老师');setZone(value.statistics_timezone||deviceZone());};
     window.addEventListener('focus',refresh);window.addEventListener('nautilus:clock-changed',refresh);window.addEventListener('nautilus:preferences-changed',preference);
     return ()=>{window.removeEventListener('focus',refresh);window.removeEventListener('nautilus:clock-changed',refresh);window.removeEventListener('nautilus:preferences-changed',preference);};
   },[]);
@@ -69,7 +69,7 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
       <article className="scene-module"><SceneTitle label={name} onClick={()=>open('teacher')}/><p className="scene-summary">{coach?.candidates[0]?.title??(coach?'聊聊你的学习':errors.coach?'建议暂不可读':'正在读取建议…')}</p><button className="scene-link" onClick={()=>open('teacher')}>{coach?.candidates.length?'查看建议':'找老师聊聊'} <ArrowRight/></button></article>
     </div>{panel && <section ref={panelRef} tabIndex={-1} className={`scene-detail scene-detail--${panel}`} aria-label={{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}>
       <header><h2>{{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}</h2><button className="scene-close" onClick={close} aria-label="返回首页"><X size={22}/></button></header>
-      {panel==='records'&&<><HomeStatistics initial={stats} timezone={zone} onTimezone={setZone}/></>}
+      {panel==='records'&&<><HomeStatistics initial={stats} timezone={zone}/></>}
       {panel==='today'&&<><div className="today-reading">{failure('overview')}{!overview&&!errors.overview?<p role="status">正在读取安排…</p>:overview&&<><p className="detail-summary">待学 {pending.length} 项 · 完成 {completed.length} 项</p>{pending.length?<ul className="home-task-list">{pending.map(item)}</ul>:<p>今天没有待学安排。可以继续上次的学习，或在计划里安排下一步。</p>}{completed.length>0&&<details><summary>已完成 · {completed.length} 项</summary><ul className="home-task-list">{completed.map(item)}</ul></details>}{overview.overdue.length>0&&<details><summary>此前未完成 · {overview.overdue.length} 项</summary><ul className="home-task-list">{overview.overdue.map(item)}</ul></details>}<button className="scene-link" onClick={()=>onPlans()}>查看计划 <ArrowRight/></button></>}</div></>}
       {panel==='resume'&&<>{failure('overview')}{!overview&&!errors.overview?<p role="status">正在读取上次学习…</p>:latest?<div className="resume-reading"><h3>{latest.title}</h3>{latest.brief?.plan_title&&<p className="detail-summary">{latest.brief.plan_title}</p>}{latest.preview?<div className="resume-preview"><LearningMarkdown>{latest.preview.content}</LearningMarkdown></div>:<p>这段对话还没有已保存的老师回复。</p>}<button className="scene-link" onClick={()=>onResume(latest)} disabled={opening}>继续提问 <ArrowRight/></button></div>:overview&&<><p>还没有可继续的学习对话。</p><button className="scene-link" onClick={onNew}>开始学习 <ArrowRight/></button></>}</>}
       {panel==='teacher'&&<><div className="teacher-reading">{failure('name')}<button className="scene-link" disabled={opening} onClick={onCoach}>和{name}聊聊 <ArrowRight/></button><BackgroundCoach autoCheck={false} heading="学习建议" /></div></>}

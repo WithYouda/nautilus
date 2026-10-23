@@ -76,3 +76,17 @@ html{background:#fff;background-image:none}
 .scene-module p,.scene-module small{margin-left:calc(9 * var(--scene-unit,1px))}
 .scene-module .scene-link{min-width:calc(138 * var(--scene-unit,1px));height:calc(32 * var(--scene-unit,1px));padding:0 calc(20 * var(--scene-unit,1px)) 0 calc(22 * var(--scene-unit,1px));gap:calc(13 * var(--scene-unit,1px));font-size:calc(15 * var(--scene-unit,1px));line-height:1}
 .scene-module .scene-link svg{width:calc(14 * var(--scene-unit,1px));height:calc(14 * var(--scene-unit,1px))}
+
+/* Historical learning stays a radial record; timer actions live in the learning room. */
+.stat-dial{position:relative;width:100%;margin:14px 0 0}
+.stat-dial>svg{display:block;width:100%;height:auto;overflow:visible}
+.dial-slot{cursor:pointer;outline:none}
+.dial-slot:focus-visible .dial-track{stroke:#d73520;stroke-width:2}
+.dial-label{font:12px 'Noto Sans CJK SC',sans-serif;fill:#756967}
+.dial-total{position:absolute;left:20%;right:20%;bottom:8px;text-align:center;pointer-events:none}
+.dial-days{display:flex;align-items:baseline;justify-content:center;gap:7px;color:#171b1e}
+.dial-days strong{font:700 52px/1 SceneGeometry,'Noto Sans CJK SC',sans-serif}
+.dial-days span{font-size:20px;color:#756967}
+.scene-detail .dial-total p{font-size:13px;line-height:1.5;margin:8px -20px 0;color:#756967}
+.dial-total b{font-size:19px;color:#171b1e;font-weight:650}
+.dial-total small{font-size:11px}

@@ -26,16 +26,27 @@ with sqlite3.connect(p/'nautilus.sqlite3') as c:
 test('formal home timing survives navigation; calendar, preferences and five entries work',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:412,height:915});await authorize(page);
   await expect(page.locator('.scene-module').first()).toContainText('本周学习 0 天');await shot(page,'home-empty-412');
-  await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.stat-chart--week button')).toHaveCount(42);
+  await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.dial-slot')).toHaveCount(42);
+  await expect(page.getByRole('button',{name:'开始计时',exact:true})).toHaveCount(0);await expect(page.getByRole('combobox',{name:'统计时区',exact:true})).toHaveCount(0);
+  await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'学习室',exact:true}).click();
   await page.getByRole('button',{name:'开始计时',exact:true}).click();await expect(page.getByRole('region',{name:'学习计时'}).first()).toContainText('计时中');
   const nav=page.getByRole('navigation',{name:'主导航'});await nav.getByRole('button',{name:'计划',exact:true}).click();await expect(page.getByRole('region',{name:'学习计时'})).toContainText('计时中');
   await expect.poll(async()=>{const r=await page.request.get('/api/learning/home/clock');return (await r.json()).period.seconds;}).toBeGreaterThan(1);
   await page.getByRole('button',{name:'暂停',exact:true}).click();await page.reload();await expect(page.getByRole('region',{name:'学习计时'})).toContainText('已暂停');
-  await page.getByRole('button',{name:'结束',exact:true}).click();await nav.getByRole('button',{name:'首页',exact:true}).click();await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.stat-total')).toContainText('学习 1 天');
+  await page.getByRole('button',{name:'结束',exact:true}).click();await nav.getByRole('button',{name:'首页',exact:true}).click();await page.getByRole('button',{name:'查看记录',exact:true}).click();await expect(page.locator('.dial-days')).toHaveText('1天');
   await shot(page,'statistics-42-412');
+  for(const [label,count] of [['日',24],['月',new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate()],['年',12]] as const){
+    await page.getByRole('button',{name:label,exact:true}).click();await expect(page.locator('.dial-slot')).toHaveCount(count);
+  }
+  await page.locator('.dial-slot').first().click();await expect(page.getByRole('region',{name:'时长明细'})).toBeVisible();
   await nav.getByRole('button',{name:'学习库',exact:true}).click();await page.getByRole('button',{name:'资料',exact:true}).click();await expect(page.getByRole('heading',{name:'资料',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'我的',exact:true}).click();await page.getByRole('button',{name:'学习偏好与人格',exact:false}).click();await page.getByLabel('老师展示名',{exact:true}).fill('阿澜');await page.getByRole('button',{name:'保存默认设置',exact:true}).click();await expect(page.getByRole('button',{name:'保存默认设置',exact:true})).toBeDisabled();await page.getByRole('button',{name:'关闭设置',exact:true}).click();
-  await nav.getByRole('button',{name:'首页',exact:true}).click();await expect(page.getByRole('button',{name:'阿澜',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'学习记录设置',exact:false}).click();
+  await page.getByRole('combobox',{name:'统计时区',exact:true}).selectOption('custom');await page.getByRole('combobox',{name:'指定时区',exact:true}).fill('America/New_York');
+  await page.getByRole('button',{name:'保存默认设置',exact:true}).click();await expect(page.getByRole('button',{name:'保存默认设置',exact:true})).toBeDisabled();await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:'学习记录设置',exact:false}).click();await expect(page.getByRole('combobox',{name:'指定时区',exact:true})).toHaveValue('America/New_York');await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+  const statsResponse=page.waitForResponse(r=>r.url().includes('/home/statistics?')&&new URL(r.url()).searchParams.get('timezone')==='America/New_York'&&r.ok());
+  await nav.getByRole('button',{name:'首页',exact:true}).click();await statsResponse;await expect(page.getByRole('button',{name:'阿澜',exact:true})).toBeVisible();
   await page.setViewportSize({width:1280,height:900});await shot(page,'home-wide');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(errors).toEqual([]);
 });
 
