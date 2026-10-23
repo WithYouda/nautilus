@@ -4,7 +4,7 @@ export type HomeItem = { id: string; kind: 'task' | 'review'; title: string; pla
 export type HomeOverview = { today: string; items: HomeItem[]; overdue: HomeItem[]; resume: ResumeEntry | null };
 export type ClockState = { revision: number; period: { id: string; status: 'running' | 'paused'; seconds: number; started_at: string } | null; server_now: string };
 export type Period = 'day' | 'week' | 'month' | 'year' | 'range';
-export type Statistics = { kind: Period; first: string; last: string; timezone: string; seconds: number; days: number; bins: { seconds: number; segments: { start: string; end: string; seconds: number }[] }[] };
+export type Statistics = { kind: Period; first: string; last: string; timezone: string; span_seconds: number; seconds: number; days: number; bins: { seconds: number; segments: { start: string; end: string; seconds: number }[] }[] };
 const base = '/api/learning/home';
 export const homeOverview = (timezone: string) => learningRequest<HomeOverview>(`${base}/overview?${new URLSearchParams({ timezone })}`, { cache: 'no-store' });
 export const resolveResume = (id: string) => learningRequest<ResumeEntry>(`${base}/resume/${encodeURIComponent(id)}`, { cache: 'no-store' });

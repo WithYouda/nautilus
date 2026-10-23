@@ -69,7 +69,7 @@ with zipfile.ZipFile(OUT/'unsigned.apk','a',compression=zipfile.ZIP_DEFLATED) as
 run(TOOLS/'zipalign','-f','4',OUT/'unsigned.apk',OUT/'aligned.apk')
 keystore=Path.home()/'.android/debug.keystore'
 if not keystore.is_file(): raise SystemExit('Existing local development signing key is required')
-output=OUT/f'nautilus-home-{preview_date:%Y%m%d}-v5.apk'
+output=OUT/f'nautilus-home-{preview_date:%Y%m%d}-v6.apk'
 run(TOOLS/'apksigner','sign','--ks',keystore,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',output,OUT/'aligned.apk')
 run(TOOLS/'apksigner','verify','--verbose',output)
 print(json.dumps({'apk':str(output),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}))

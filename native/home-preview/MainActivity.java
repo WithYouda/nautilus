@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
                     total += seconds; dates.add(local.toLocalDate()); start = next;
                 }
             }
-            return json(200,new JSONObject().put("kind",kind).put("first",first.toString()).put("last",last.toString()).put("timezone",timezone).put("seconds",total).put("days",dates.size()).put("bins",bins).toString());
+            return json(200,new JSONObject().put("kind",kind).put("first",first.toString()).put("last",last.toString()).put("timezone",timezone).put("span_seconds",(high.toEpochMilli()-low.toEpochMilli())/1000.0).put("seconds",total).put("days",dates.size()).put("bins",bins).toString());
         } catch (Exception e) { return json(422,"{\"detail\":{\"message\":\"请选择有效的起止日期。\"}}"); }
     }
     private WebResourceResponse json(int status, String body) {

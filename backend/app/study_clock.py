@@ -142,4 +142,4 @@ class StudyClock:
                 bins[index]['seconds'] += seconds
                 bins[index]['segments'].append({'start': a.astimezone(tz).isoformat(), 'end': b.astimezone(tz).isoformat(), 'seconds': seconds})
                 days.add(local.date())
-        return {'kind': kind, 'first': str(first), 'last': str(last), 'timezone': timezone_name, 'seconds': sum(b['seconds'] for b in bins), 'days': len(days), 'bins': bins}
+        return {'kind': kind, 'first': str(first), 'last': str(last), 'timezone': timezone_name, 'span_seconds': (high-low).total_seconds(), 'seconds': sum(b['seconds'] for b in bins), 'days': len(days), 'bins': bins}

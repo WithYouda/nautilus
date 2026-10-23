@@ -68,7 +68,7 @@ html:has(.formal-workspace){background:#fff;background-image:none}
 :root{background:#fff;--surface:#fff;--paper:#fff;--paper-soft:#f7f7f7}
 html{background:#fff;background-image:none}
 
-/* v48 headings: native vector contours, no rectangular button surface or extra tilt. */
+/* Closed C1 headings: shared vector contour, no tail or rectangular fill. */
 .scene-module .scene-title{display:block;position:relative;width:calc(var(--title-width) * var(--scene-unit,1px));height:calc(60 * var(--scene-unit,1px));min-width:0;max-width:none;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;transform-origin:0 0;will-change:transform;overflow:visible}
 .scene-module .scene-title::before,.scene-module .scene-title::after{content:none}
 .scene-title svg{display:block;width:100%;height:100%;overflow:visible}
@@ -85,7 +85,7 @@ html{background:#fff;background-image:none}
 .dial-label{font:12px 'Noto Sans CJK SC',sans-serif;fill:#756967}
 .dial-total{position:absolute;left:20%;right:20%;bottom:8px;text-align:center;pointer-events:none}
 .dial-days{display:flex;align-items:baseline;justify-content:center;gap:7px;color:#171b1e}
-.dial-days strong{font:700 52px/1 SceneGeometry,'Noto Sans CJK SC',sans-serif}
+.dial-days strong{font:700 58px/1 SceneGeometry,'Noto Sans CJK SC',sans-serif;display:inline-block;transform:skewX(-10deg);margin-right:3px}
 .dial-days span{font-size:20px;color:#756967}
 .scene-detail .dial-total p{font-size:13px;line-height:1.5;margin:8px -20px 0;color:#756967}
 .dial-total b{font-size:19px;color:#171b1e;font-weight:650}
@@ -115,3 +115,7 @@ html{background:#fff;background-image:none}
 .stats-calendar-days button[aria-current=date]:after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;bottom:2px;left:calc(50% - 2px)}
 .scene-detail .stats-calendar-selection{font-size:11px;text-align:center;color:#756967;line-height:1.4;margin:9px 0}
 @media(prefers-reduced-motion:reduce){.stats-calendar-expand,.stats-calendar-trigger svg{transition:none}}
+
+.learning-coverage{display:block;width:42%;height:auto;margin:5px auto 12px;overflow:visible}
+
+.angular-day-count svg{display:block;height:1em;overflow:visible}

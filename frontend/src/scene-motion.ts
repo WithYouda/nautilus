@@ -140,7 +140,8 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
     const pixelsWide=Math.round(width*dpr),pixelsHigh=Math.round((height+recordsExtra)*dpr);
     if(canvas.width!==pixelsWide||canvas.height!==pixelsHigh){canvas.width=pixelsWide;canvas.height=pixelsHigh;}
     bases=modules.map((el,i)=>{
-      const desired=original[i].headingY/915*height;
+      // Raise the stack while opening each successive gap by eight design pixels.
+      const desired=(original[i].headingY-36+i*8)/915*height;
       const top=i===3?Math.min(desired,height-84-el.offsetHeight):desired;
       el.style.top=`${top}px`;return{x:el.offsetLeft/sx,y:top/sx};
     });

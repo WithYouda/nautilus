@@ -9,7 +9,7 @@ import type { UserPreferences } from './preferences';
 import { getPreferences } from './preferences';
 
 import { createSceneMotion, type ScenePanel as Panel } from './scene-motion';
-// The approved v48 SVG paths and text metrics, kept together as one heading.
+// Closed C1 contour without a speech tail; preserve the approved text metrics.
 function SceneTitle({label, onClick}: {label:string; onClick:()=>void}) {
   const letters=Array.from(label),shown=letters.length>5?letters.slice(0,4).join('')+'…':label;
   const width=Math.max(108,108+(Array.from(shown).length-2)*33),tail=width-174;
@@ -17,8 +17,8 @@ function SceneTitle({label, onClick}: {label:string; onClick:()=>void}) {
     <svg viewBox={`0 0 ${width} 60`} aria-hidden="true">
       <g transform="scale(1 .82)">
         <path fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="6" d={`M0 61 L17 8 L${174+tail} 0 L${157+tail} 58 L8 72 L9 63Z`}/>
-        <path fill="#D73520" d={`M0 51 L17 8 L${174+tail} 0 L${164+tail} 25 L${160+tail} 10 L20 17Z`}/>
-        <path fill="#161B1F" d={`M0 60 L11 55 L10 63 L${154+tail} 50 L${167+tail} 40 L${158+tail} 59 L8 72 L9 63 L0 64Z`}/>
+        <path fill="#D73520" d={`M0 51 L17 8 L${174+tail} 0 L${158+tail} 59 L${154+tail} 50 L${167+tail} 8 L20 17Z`}/>
+        <path fill="#161B1F" d={`M0 60 L11 55 L10 63 L${154+tail} 50 L${167+tail} 25 L${158+tail} 59 L8 72 L9 63 L0 64Z`}/>
       </g>
       <text className="scene-heading-label" transform="translate(14 40) skewX(-10)" fontSize="30" fontWeight="700" letterSpacing="-.6">{shown}</text>
     </svg>

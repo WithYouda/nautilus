@@ -73,6 +73,8 @@ def test_dst_bins_preserve_real_seconds(client,zone,anchor,start,end,hour,second
     assert result['seconds']==(instant(end)-instant(start)).total_seconds()
     assert result['bins'][hour]['seconds']==seconds
     assert len(result['bins'])==24 and result['days']==1
+    expected_span={'2026-11-01':25*3600,'2026-03-08':23*3600,'2026-04-05':24.5*3600}[anchor]
+    assert result['span_seconds']==expected_span
 
 
 def test_overlap_union_month_year_and_seconds_before_rounding(client):

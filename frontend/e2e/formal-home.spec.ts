@@ -23,6 +23,25 @@ with sqlite3.connect(p/'nautilus.sqlite3') as c:
 `],{input:JSON.stringify({directory:process.env.NAUTILUS_E2E_DATA_DIR,id,content,stamp})});return id;
 }
 
+async function seedFiveLearningDates(page:Page){
+  const owner=(await (await page.request.get('/api/auth/status')).json()).identity.id;
+  execFileSync(resolve('../.venv/bin/python'),['-c',`import sys,json,sqlite3,uuid
+from pathlib import Path
+from datetime import datetime,time,timedelta,timezone
+from zoneinfo import ZoneInfo
+v=json.load(sys.stdin);p=Path(v['directory']).resolve()
+assert p.parent==Path('/tmp') and p.name.startswith('nautilus-playwright.')
+today=datetime.now(ZoneInfo('Asia/Shanghai')).date();monday=today-timedelta(days=today.weekday())
+with sqlite3.connect(p/'learning.sqlite3') as c:
+ for offset,minutes in enumerate([42,24,35,48,17]):
+  day=monday+timedelta(days=(today.weekday()+offset)%7)
+  start=datetime.combine(day,time(9),ZoneInfo('Asia/Shanghai')).astimezone(timezone.utc)
+  end=start+timedelta(minutes=minutes);pid=str(uuid.uuid4())
+  c.execute("INSERT INTO study_clock_period VALUES (?,?,'finished',?,?)",(pid,v['owner'],start.isoformat(),end.isoformat()))
+  c.execute('INSERT INTO study_clock_interval VALUES (?,?,?,?)',(str(uuid.uuid4()),pid,start.isoformat(),end.isoformat()))
+`],{input:JSON.stringify({directory:process.env.NAUTILUS_E2E_DATA_DIR,owner})});
+}
+
 test('formal home timing survives navigation; calendar, preferences and five entries work',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:412,height:915});await authorize(page);
   await expect(page.locator('.scene-module').first()).toContainText('本周学习 0 天');await shot(page,'home-empty-412');
@@ -65,16 +84,36 @@ test('resume opens the exact conversation and new learning stays empty; long tex
 
 
 test('settled expanded scenes keep figures and controls readable',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setViewportSize({width:412,height:915});await authorize(page);
   await seedChat(page,'列表与切片','用负索引取出列表最后一项。\n\n```python\nitems = ["a", "b", "c"]\nprint(items[-1])\n```\n\n先运行这段代码，再试着换一个索引。','2026-10-23T10:00:00Z');
-  await page.reload();
+  await seedFiveLearningDates(page);await page.reload();
+  await expect(page.locator('.scene-module').first()).toContainText('本周学习 5 天');
+  for(const [width,height] of [[412,915],[393,825],[360,800]]){
+    await page.setViewportSize({width,height});await shot(page,`closed-home-${width}`);
+    const boxes=await page.locator('.scene-module').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom})));
+    expect(boxes[0].top).toBeLessThan(height*.06);
+    const nav=(await page.getByRole('navigation',{name:'主导航'}).boundingBox())!;
+    expect(boxes[3].bottom).toBeLessThan(nav.y);
+    for(let i=1;i<boxes.length;i++)expect(boxes[i].top-boxes[i-1].bottom).toBeGreaterThan(14);
+  }
+  await page.setViewportSize({width:393,height:825});
   for(const [label,name] of [['继续学习','resume-settled-412'],['学习记录','statistics-settled-412'],['今日学习','today-settled-412'],['老师','teacher-settled-412']]){
     if(process.env.NAUTILUS_SCENE_PREVIEW_ONLY && process.env.NAUTILUS_SCENE_PREVIEW_ONLY!==label)continue;
     await (label==='老师'?page.locator('.scene-title').last():page.locator('.scene-title').filter({hasText:label})).click();
-    await shot(page,name);
+    await shot(page,`closed-${name}`);
+    if(label==='学习记录'){
+      await expect(page.getByRole('progressbar',{name:'学习天数占比'})).toHaveAttribute('aria-valuenow','71.43');
+      await expect(page.locator('.dial-days')).toHaveText('5天');
+      await expect(page.getByText('今天 42 分钟',{exact:true})).toHaveCount(0);
+      await page.getByRole('button',{name:'日',exact:true}).click();
+      await expect(page.getByRole('progressbar',{name:'当天学习时长占比'})).toHaveAttribute('aria-valuenow','2.92');
+      await page.getByRole('button',{name:'周',exact:true}).click();
+    }
     await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');await expect(page.locator('.scene-home')).toHaveAttribute('data-motion-progress','1.00000');
     await page.getByRole('button',{name:'返回首页',exact:true}).click();
   }
+  expect(errors).toEqual([]);
 });
 
 
