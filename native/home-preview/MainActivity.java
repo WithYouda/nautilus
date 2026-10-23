@@ -17,6 +17,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Offline rendering of the production frontend, with synthetic read-only responses. */
 public class MainActivity extends Activity {
@@ -63,12 +72,7 @@ public class MainActivity extends Activity {
                     if (!"GET".equals(request.getMethod())) return denied();
                     String key = path;
                     if (path.endsWith("/statistics")) {
-                        String kind = request.getUrl().getQueryParameter("kind");
-                        String anchor = request.getUrl().getQueryParameter("anchor");
-                        String timezone = request.getUrl().getQueryParameter("timezone");
-                        if (!fixtures.optString("preview_date").equals(anchor) || !"Asia/Shanghai".equals(timezone))
-                            return json(422, "{\"detail\":{\"message\":\"这个日期暂时没有记录。\"}}");
-                        key += ":" + kind;
+                        return statistics(request);
                     }
                     JSONObject value = fixtures.optJSONObject(key);
                     if (value == null && fixtures.optJSONArray(key) != null) return json(200, fixtures.optJSONArray(key).toString());
@@ -82,6 +86,50 @@ public class MainActivity extends Activity {
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(root);
         web.loadUrl("https://" + HOST + "/");
+    }
+    // Only the five synthetic intervals bundled with this preview are aggregated here.
+    private WebResourceResponse statistics(WebResourceRequest request) {
+        try {
+            String kind = request.getUrl().getQueryParameter("kind");
+            String timezone = request.getUrl().getQueryParameter("timezone");
+            if (!"Asia/Shanghai".equals(timezone)) return denied();
+            LocalDate anchor = LocalDate.parse(request.getUrl().getQueryParameter("anchor"));
+            LocalDate first = anchor, last;
+            int count;
+            if ("week".equals(kind)) { first = anchor.minusDays(anchor.getDayOfWeek().getValue()-1); last = first.plusDays(7); count = 42; }
+            else if ("month".equals(kind)) { first = anchor.withDayOfMonth(1); last = first.plusMonths(1); count = first.lengthOfMonth(); }
+            else if ("year".equals(kind)) { first = anchor.withDayOfYear(1); last = first.plusYears(1); count = 12; }
+            else if ("range".equals(kind)) { last = LocalDate.parse(request.getUrl().getQueryParameter("end")).plusDays(1); count = (int)ChronoUnit.DAYS.between(first,last); }
+            else if ("day".equals(kind)) { last = first.plusDays(1); count = 24; }
+            else return denied();
+            if (count < 1 || first.getYear() < 1900 || last.minusDays(1).getYear() > 9998) return denied();
+            ZoneId zone = ZoneId.of(timezone);
+            Instant low = first.atStartOfDay(zone).toInstant(), high = last.atStartOfDay(zone).toInstant();
+            JSONArray bins = new JSONArray();
+            for (int i=0;i<count;i++) bins.put(new JSONObject().put("seconds",0).put("segments",new JSONArray()));
+            Set<LocalDate> dates = new HashSet<>();
+            JSONArray intervals = fixtures.getJSONArray("preview_intervals");
+            double total = 0;
+            for (int i=0;i<intervals.length();i++) {
+                JSONObject interval = intervals.getJSONObject(i);
+                Instant start = Instant.parse(interval.getString("start")), end = Instant.parse(interval.getString("end"));
+                if (start.isBefore(low)) start = low;
+                if (end.isAfter(high)) end = high;
+                while (start.isBefore(end)) {
+                    ZonedDateTime local = start.atZone(zone);
+                    Instant next = local.truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant();
+                    if (next.isAfter(end)) next = end;
+                    int day = (int)ChronoUnit.DAYS.between(first,local.toLocalDate());
+                    int index = "day".equals(kind)?local.getHour():"week".equals(kind)?day*6+local.getHour()/4:"year".equals(kind)?local.getMonthValue()-1:day;
+                    double seconds = (next.toEpochMilli()-start.toEpochMilli())/1000.0;
+                    JSONObject bin = bins.getJSONObject(index);
+                    bin.put("seconds",bin.getDouble("seconds")+seconds);
+                    bin.getJSONArray("segments").put(new JSONObject().put("start",DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(local)).put("end",DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(next.atZone(zone))).put("seconds",seconds));
+                    total += seconds; dates.add(local.toLocalDate()); start = next;
+                }
+            }
+            return json(200,new JSONObject().put("kind",kind).put("first",first.toString()).put("last",last.toString()).put("timezone",timezone).put("seconds",total).put("days",dates.size()).put("bins",bins).toString());
+        } catch (Exception e) { return json(422,"{\"detail\":{\"message\":\"请选择有效的起止日期。\"}}"); }
     }
     private WebResourceResponse json(int status, String body) {
         return new WebResourceResponse("application/json", "UTF-8", status, status == 200 ? "OK" : "Unavailable", Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));

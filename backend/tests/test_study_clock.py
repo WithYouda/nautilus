@@ -84,3 +84,25 @@ def test_overlap_union_month_year_and_seconds_before_rounding(client):
     assert month['seconds']==year['seconds']==70
     assert len(month['bins'])==31 and len(year['bins'])==12
     assert month['days']==year['days']==1
+
+
+def test_custom_date_range_clips_inclusive_dates_preserves_dst_and_owner(client):
+    owner = authorize(client); service = client.app.state.study_clock; service.get(owner)
+    insert(service, owner['id'], '2026-10-31T03:30:00Z', '2026-10-31T04:30:00Z')
+    insert(service, owner['id'], '2026-11-01T05:00:00Z', '2026-11-01T07:00:00Z')
+    insert(service, owner['id'], '2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z')
+    insert(service, owner['id'], '2026-11-02T04:30:00Z', '2026-11-02T05:30:00Z')
+    params = {'kind': 'range', 'anchor': '2026-10-31', 'end': '2026-11-01', 'timezone': 'America/New_York'}
+    result = client.get(BASE + '/statistics', params=params)
+    assert result.status_code == 200
+    data = result.json()
+    assert data['first'] == '2026-10-31' and data['last'] == '2026-11-02'
+    assert data['days'] == 2 and data['seconds'] == 10800
+    assert [b['seconds'] for b in data['bins']] == [1800, 9000]
+    assert all('-04:00' in b['start'] or '-05:00' in b['start'] for day in data['bins'] for b in day['segments'])
+    single = client.get(BASE + '/statistics', params={**params, 'end': '2026-10-31'}).json()
+    assert len(single['bins']) == 1 and single['seconds'] == 1800
+    other = {**owner, 'id': 'range-other-owner', 'device_id': 'range-other-device'}
+    assert service.stats(other, 'range', date(2026, 10, 31), 'America/New_York', date(2026, 11, 1))['seconds'] == 0
+    for invalid in ({**params, 'end': '2026-10-30'}, {k:v for k,v in params.items() if k != 'end'}):
+        assert client.get(BASE + '/statistics', params=invalid).status_code == 422

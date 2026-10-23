@@ -86,10 +86,14 @@ class StudyClock:
             conn.execute('INSERT INTO study_clock_request VALUES (?,?,?)', (owner, key, fingerprint))
             return self._state(owner, now)
 
-    def stats(self, identity, kind, anchor, timezone_name):
+    def stats(self, identity, kind, anchor, timezone_name, end=None):
         self.learning.principal(identity)
         tz = zone(timezone_name)
-        if kind == 'week':
+        if kind == 'range':
+            if end is None or end < anchor or not (1900 <= anchor.year <= end.year <= 9998):
+                raise DomainError('invalid_date_range', 422)
+            first = anchor; last = end + timedelta(days=1)
+        elif kind == 'week':
             first = anchor - timedelta(days=anchor.weekday()); last = first + timedelta(days=7)
         elif kind == 'month':
             first = anchor.replace(day=1); last = first + timedelta(days=calendar.monthrange(first.year, first.month)[1])
@@ -102,7 +106,7 @@ class StudyClock:
         rows = self.db.fetchall("""SELECT i.* FROM study_clock_interval i JOIN study_clock_period p ON p.id=i.period_id
             WHERE p.owner_id=? AND p.status='finished' AND i.ended_at>? AND i.started_at<? ORDER BY i.started_at""", (identity['id'], low.isoformat(), high.isoformat()))
         intervals = union([(max(low, instant(r['started_at'])), min(high, instant(r['ended_at']))) for r in rows])
-        count = {'day': 24, 'week': 42, 'month': (last-first).days, 'year': 12}[kind]
+        count = {'day': 24, 'week': 42, 'month': (last-first).days, 'year': 12, 'range': (last-first).days}[kind]
         bins = [{'seconds': 0.0, 'segments': []} for _ in range(count)]
         # Valid local hour boundaries include both folds and exclude imaginary hours.
         # Offset transitions are additional boundaries for fractional-hour DST changes.
@@ -133,7 +137,7 @@ class StudyClock:
             cuts = [start, *points[bisect.bisect_right(points, start):bisect.bisect_left(points, end)], end]
             for a, b in zip(cuts, cuts[1:]):
                 local = (a + (b-a)/2).astimezone(tz)
-                index = local.hour if kind == 'day' else (local.date()-first).days*6+local.hour//4 if kind == 'week' else (local.date()-first).days if kind == 'month' else local.month-1
+                index = local.hour if kind == 'day' else (local.date()-first).days*6+local.hour//4 if kind == 'week' else (local.date()-first).days if kind in ('month', 'range') else local.month-1
                 seconds = (b-a).total_seconds()
                 bins[index]['seconds'] += seconds
                 bins[index]['segments'].append({'start': a.astimezone(tz).isoformat(), 'end': b.astimezone(tz).isoformat(), 'seconds': seconds})

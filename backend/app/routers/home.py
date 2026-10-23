@@ -15,7 +15,7 @@ def private(response: Response):
     response.headers['Cache-Control'] = 'no-store'
 
 router = APIRouter(prefix='/api/learning/home', dependencies=[Depends(private)])
-ERRORS = {'invalid_timezone': '请选择有效时区。', 'version_conflict': '计时已在另一处更新，请刷新后操作。', 'clock_state_conflict': '计时状态已变化，请刷新后操作。', 'clock_regression': '服务时间发生回退，请校准时间后重试。', 'idempotency_conflict': '重试内容已变化，请刷新后操作。'}
+ERRORS = {'invalid_date_range': '请选择有效的起止日期。', 'invalid_timezone': '请选择有效时区。', 'version_conflict': '计时已在另一处更新，请刷新后操作。', 'clock_state_conflict': '计时状态已变化，请刷新后操作。', 'clock_regression': '服务时间发生回退，请校准时间后重试。', 'idempotency_conflict': '重试内容已变化，请刷新后操作。'}
 
 def invoke(method, *args):
     try: return method(*args)
@@ -37,10 +37,10 @@ def change(payload: ClockChange, request: Request, identity=Depends(current_iden
     return invoke(request.app.state.study_clock.change, identity, payload.operation, payload.expected_revision, payload.request_key)
 
 @router.get('/statistics')
-def stats(request: Request, anchor: date, timezone: str = 'UTC', kind: Literal['day','week','month','year'] = 'week', identity=Depends(current_identity)):
+def stats(request: Request, anchor: date, timezone: str = 'UTC', kind: Literal['day','week','month','year','range'] = 'week', end: date | None = None, identity=Depends(current_identity)):
     if not 1900 <= anchor.year <= 9998:
         raise HTTPException(422, '日期超出支持范围。')
-    return invoke(request.app.state.study_clock.stats, identity, kind, anchor, timezone)
+    return invoke(request.app.state.study_clock.stats, identity, kind, anchor, timezone, end)
 
 
 def resolve(app, identity, conversation_id, preview=True):

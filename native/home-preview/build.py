@@ -25,14 +25,16 @@ from test_home import chat
 from test_study_clock import insert
 from app.study_clock import instant
 preview_date = datetime.now(ZoneInfo('Asia/Shanghai')).date()
-fixtures = {'preview_date': preview_date.isoformat()}
+fixtures = {'preview_date': preview_date.isoformat(), 'preview_intervals': []}
 with tempfile.TemporaryDirectory(prefix='nautilus-home-preview-') as directory:
     with TestClient(create_app(build_settings(Path(directory)))) as client:
         owner = authorize(client)
         service = client.app.state.study_clock; service.get(owner)
         for offset,hour,minutes in [(-4,1,24),(-3,9,35),(-2,12,48),(-1,2,17),(0,1,42)]:
             day = (preview_date + timedelta(days=offset)).isoformat()
-            insert(service,owner['id'],f'{day}T{hour:02}:00:00Z',f'{day}T{hour:02}:{minutes:02}:00Z')
+            start, end = f'{day}T{hour:02}:00:00Z', f'{day}T{hour:02}:{minutes:02}:00Z'
+            fixtures['preview_intervals'].append({'start': start, 'end': end})
+            insert(service,owner['id'],start,end)
         cid=chat(client,owner,'列表与切片',f'{preview_date}T01:42:00Z')
         client.app.state.conversations.database.connection.execute("UPDATE message SET content=? WHERE conversation_id=? AND role='assistant'", ('负索引从列表末尾开始计数，最后一项的索引是 `-1`。\n\n```python\nitems = ["a", "b", "c"]\nprint(items[-1])  # c\n```\n\n试着把索引换成 `-2`，看看会取到哪一项。',cid))
         paths=['/api/health','/api/auth/status','/api/preferences','/api/ai/provider','/api/learning/state','/api/learning/home/clock','/api/learning/home/conversations','/api/learning/coach','/api/learning/coach/conversations','/api/learning/coach/reminders','/api/learning/records','/api/materials/library','/api/ai/conversations']
@@ -67,7 +69,7 @@ with zipfile.ZipFile(OUT/'unsigned.apk','a',compression=zipfile.ZIP_DEFLATED) as
 run(TOOLS/'zipalign','-f','4',OUT/'unsigned.apk',OUT/'aligned.apk')
 keystore=Path.home()/'.android/debug.keystore'
 if not keystore.is_file(): raise SystemExit('Existing local development signing key is required')
-output=OUT/f'nautilus-home-{preview_date:%Y%m%d}-v4.apk'
+output=OUT/f'nautilus-home-{preview_date:%Y%m%d}-v5.apk'
 run(TOOLS/'apksigner','sign','--ks',keystore,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',output,OUT/'aligned.apk')
 run(TOOLS/'apksigner','verify','--verbose',output)
 print(json.dumps({'apk':str(output),'bytes':output.stat().st_size,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}))

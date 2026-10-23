@@ -90,3 +90,28 @@ html{background:#fff;background-image:none}
 .scene-detail .dial-total p{font-size:13px;line-height:1.5;margin:8px -20px 0;color:#756967}
 .dial-total b{font-size:19px;color:#171b1e;font-weight:650}
 .dial-total small{font-size:11px}
+
+/* Records: separate the raised heading from the period controls. */
+.scene-detail--records{top:calc(3.5% - 12px)}
+.scene-detail--records>header{height:92px}
+.scene-detail--records .stat-range{text-align:center}
+.statistics-calendar{position:relative;margin:10px 0 0}
+.formal-workspace .stats-calendar-trigger{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;border:0;background:none;padding:8px 0;color:#555;font-size:13px;cursor:pointer}
+.stats-calendar-trigger svg{transition:transform .22s}
+.statistics-calendar[data-open=true] .stats-calendar-trigger svg{transform:rotate(180deg)}
+.stats-calendar-expand{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .26s ease,opacity .2s}
+.statistics-calendar[data-open=true] .stats-calendar-expand{grid-template-rows:1fr;opacity:1}
+.stats-calendar-clip{overflow:hidden;min-height:0}
+.stats-calendar-panel{padding:8px 4px 0;border-top:2px solid #d73520;border-bottom:2px solid #161b1f;margin:6px 0 12px;background:#fff}
+.stats-calendar-heading{display:grid;grid-template-columns:34px 34px 1fr 34px 34px;align-items:center;gap:2px}
+.formal-workspace .stats-calendar-heading button{border:0;background:none;min-height:36px;color:#222;font-size:17px;padding:4px;cursor:pointer}
+.stats-calendar-heading strong{text-align:center;font-size:14px;font-weight:600}
+.stats-calendar-weekdays,.stats-calendar-days{display:grid;grid-template-columns:repeat(7,1fr)}
+.stats-calendar-weekdays span{text-align:center;font-size:11px;padding:7px 0;color:#81746d}
+.formal-workspace .stats-calendar-days button{position:relative;border:0;border-radius:0;background:none;height:32px;padding:0;color:#25282a;font-size:13px;cursor:pointer}
+.formal-workspace .stats-calendar-days button.is-adjacent{color:#b7b4b0}
+.formal-workspace .stats-calendar-days button[aria-pressed=true]{background:#f7e4e0;color:#9e2819}
+.formal-workspace .stats-calendar-days button.is-start,.formal-workspace .stats-calendar-days button.is-end{background:#d73520;color:#fff;font-weight:700}
+.stats-calendar-days button[aria-current=date]:after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;bottom:2px;left:calc(50% - 2px)}
+.scene-detail .stats-calendar-selection{font-size:11px;text-align:center;color:#756967;line-height:1.4;margin:9px 0}
+@media(prefers-reduced-motion:reduce){.stats-calendar-expand,.stats-calendar-trigger svg{transition:none}}

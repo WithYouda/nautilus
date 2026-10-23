@@ -91,3 +91,45 @@ test('v48 wipe survives interrupted return and fits the Mi 13 available viewport
   const last=await page.locator('.scene-module').last().boundingBox(),nav=await page.getByRole('navigation',{name:'主导航'}).boundingBox();
   expect(last!.y+last!.height).toBeLessThan(nav!.y);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
+
+
+test('records inline calendar selects an inclusive range and reflows the chart',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width:393,height:825});await authorize(page);
+  await page.getByRole('button',{name:'查看记录',exact:true}).click();
+  await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');
+  await expect(page.locator('.scene-home')).toHaveAttribute('data-artwork-ready','true');
+  await expect(page.locator('.dial-slot')).toHaveCount(42);
+  await expect(page.locator('input[type=date]')).toHaveCount(0);
+  const closedTop=(await page.locator('.stat-dial').boundingBox())!.y;
+  await shot(page,'records-framed-393');
+  await page.getByRole('button',{name:'选择统计日期范围'}).click();
+  const calendar=page.getByRole('region',{name:'统计日期范围'});
+  await expect(calendar).toBeVisible();
+  const shown=await page.locator('.stats-calendar-heading strong').innerText();
+  const [year,month]=shown.match(/\d+/g)!.map(Number);
+  await page.getByRole('button',{name:'上一年',exact:true}).click();await expect(page.locator('.stats-calendar-heading strong')).toHaveText(`${year-1}年${month}月`);
+  await page.getByRole('button',{name:'下一年',exact:true}).click();await expect(page.locator('.stats-calendar-heading strong')).toHaveText(shown);
+  await page.getByRole('button',{name:'上个月',exact:true}).click();await page.getByRole('button',{name:'下个月',exact:true}).click();await expect(page.locator('.stats-calendar-heading strong')).toHaveText(shown);
+  const prefix=`${year}-${String(month).padStart(2,'0')}`;
+  await calendar.getByRole('button',{name:`${prefix}-10`,exact:true}).click();await expect(page.locator('.stats-calendar-selection')).toContainText('选择结束日期');
+  await calendar.getByRole('button',{name:`${prefix}-09`,exact:true}).click();await expect(page.locator('.stats-calendar-selection')).toContainText('结束日期不能早于');
+  const response=page.waitForResponse(r=>r.url().includes('/statistics?')&&new URL(r.url()).searchParams.get('kind')==='range'&&r.ok());
+  await calendar.getByRole('button',{name:`${prefix}-14`,exact:true}).click();
+  const data=await (await response).json();expect(data.first).toBe(`${prefix}-10`);expect(data.last).toBe(`${prefix}-15`);
+  await expect(page.locator('.dial-slot')).toHaveCount(5);await expect(calendar.locator('.stats-calendar-days button[aria-pressed=true]')).toHaveCount(5);
+  await shot(page,'records-calendar-open-393');
+  expect((await page.locator('.stat-dial').boundingBox())!.y).toBeGreaterThan(closedTop+220);
+  const weekdays=await page.locator('.stats-calendar-weekdays span').evaluateAll(nodes=>nodes.map(n=>({x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right})));
+  expect(weekdays).toHaveLength(7);expect(weekdays[6].right).toBeLessThan(393);
+  expect(await page.locator('.scene-home').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(220);
+  await page.locator('.scene-home').evaluate(el=>{el.scrollTop=100;});
+  await page.locator('.scene-home').evaluate(el=>{el.scrollTop=0;});
+  await page.locator('.scene-detail>header').click({position:{x:5,y:5}});
+  await expect(page.getByRole('button',{name:'选择统计日期范围'})).toHaveAttribute('aria-expanded','false');
+  await shot(page,'records-range-393');
+  expect(Math.abs((await page.locator('.stat-dial').boundingBox())!.y-closedTop)).toBeLessThan(3);
+  await expect(page.locator('.stat-range')).toHaveCSS('text-align','center');
+  await page.getByRole('button',{name:'周',exact:true}).click();await expect(page.locator('.dial-slot')).toHaveCount(42);
+  expect(errors).toEqual([]);
+});

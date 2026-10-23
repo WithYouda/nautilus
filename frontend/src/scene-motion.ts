@@ -38,7 +38,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let serial=0,compositing=false;let animations:Animation[]=[];
   let imgs:Record<Painting,ImageBitmap>|null=null, frame=0, progress=0, focus:ScenePanel='records', alive=true;
-  let width=412,height=915,sx=1,ky=1,dpr=1,panel:HTMLElement|null=null;
+  let width=412,height=915,recordsExtra=0,sx=1,ky=1,dpr=1,panel:HTMLElement|null=null;
   let bases:Point[]=[],dest={x:32,y:32},readingLift=0;
   const ready=loadPictures().then(value=>{if(alive){imgs=value;draw();root.dataset.artworkReady="true";}}).catch(()=>{pictures=undefined;});
   const center={x:206,y:457.5},focal=740,aspect=742.64/334;
@@ -81,7 +81,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
     if(!alive||!bases.length)return;
     const p=progress,teacher=focus==='teacher',tp=teacher?1-(1-p)**2:p,fp=teacher?p*p*(3-2*p):p;
     const view=railView(tp),background=railView(teacher?p*p:p),rects=rectangles(fp);
-    ctx.setTransform(dpr*sx,0,0,dpr*sx,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,412,height/sx);
+    ctx.setTransform(dpr*sx,0,0,dpr*sx,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,412,(height+recordsExtra)/sx);
     original.forEach((s,i)=>{
       const selected=!!panel&&s.name===focus,rv=selected?view:background,c=screen({x:s.cx,y:s.cy*ky},rv);
       ctx.save();ctx.globalAlpha=selected?mix(1,.20,smooth(.25,1,p)):1-smooth(.1,teacher?.72:.58,p);
@@ -133,7 +133,12 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   function measure(){
     width=root.clientWidth;height=root.clientHeight;sx=width/412;ky=height/sx/915;dpr=Math.min(devicePixelRatio||1,2);
     root.style.setProperty('--scene-unit',`${sx}px`);
-    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+    recordsExtra=focus==='records'&&panel?(panel.querySelector<HTMLElement>('.stats-calendar-expand')?.offsetHeight??0):0;
+    canvas.style.height=`${height+recordsExtra}px`;
+    root.style.overflowY=recordsExtra>1?'auto':'hidden';
+    if(!panel?.querySelector('.statistics-calendar[data-open=true]'))root.scrollTop=0;
+    const pixelsWide=Math.round(width*dpr),pixelsHigh=Math.round((height+recordsExtra)*dpr);
+    if(canvas.width!==pixelsWide||canvas.height!==pixelsHigh){canvas.width=pixelsWide;canvas.height=pixelsHigh;}
     bases=modules.map((el,i)=>{
       const desired=original[i].headingY/915*height;
       const top=i===3?Math.min(desired,height-84-el.offsetHeight):desired;
@@ -181,7 +186,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   }
   return {
     async open(name:ScenePanel,element:HTMLElement){const token=++serial;focus=name;panel=element;observer.observe(element);measure();await ready;if(!alive||token!==serial)return;animate(1,()=>element.focus({preventScroll:true}));},
-    close(done:()=>void){serial++;animate(0,()=>{if(panel)observer.unobserve(panel);panel=null;draw();done();});},
+    close(done:()=>void){serial++;animate(0,()=>{if(panel)observer.unobserve(panel);panel=null;measure();done();});},
     refresh:measure,
     destroy(){alive=false;cancelAnimationFrame(frame);for(const a of animations)a.cancel();observer.disconnect();},
   };
