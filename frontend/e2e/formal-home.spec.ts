@@ -210,3 +210,38 @@ test('today history expansion keeps plans visible and restores pending items',as
   await expect(plans).toBeInViewport({ratio:1});
   await plans.click();await expect(page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'计划',exact:true})).toHaveAttribute('aria-current','page');
 });
+
+
+test('teacher suggestions refresh on return without generating a review and keep chat below',async({page})=>{
+  await page.setViewportSize({width:393,height:825});
+  let failReads=false, suggest=false, checks=0;
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',request=>{if(request.method()==='POST'&&request.url().includes('/api/learning/coach/checks'))checks++;});
+  await page.route('**/api/learning/coach?**',async route=>{
+    if(failReads){await route.fulfill({status:503,json:{detail:'建议暂时读取失败'}});return;}
+    const response=await route.fetch(),data=await response.json();
+    data.settings.enabled=true;
+    data.candidates=suggest?[{id:'visual-suggestion',run_id:'visual-run',revision:1,scope:'global',plan_id:null,status:'pending',title:'先回看索引边界',explanation:'把已经记录的问题按来源梳理，再决定下一步练习。'.repeat(8),unknowns:[],target:null,sources:[],content_available:true,created_at:'2026-10-24T00:00:00Z',decided_at:null}]:[];
+    await route.fulfill({json:data});
+  });
+  await authorize(page);failReads=true;await page.locator('.scene-title').last().click();
+  await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');
+  const panel=page.getByRole('region',{name:'老师',exact:true});
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.getByText('正在读取建议…',{exact:true})).toHaveCount(0);
+  failReads=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(panel.getByText('暂无待处理建议。',{exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'手动复盘',exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'刷新',exact:true})).toHaveCount(0);
+  const chat=panel.getByRole('button',{name:'和老师聊聊',exact:true});
+  const heading=(await panel.getByRole('heading',{name:'学习建议',exact:true}).boundingBox())!;
+  expect((await chat.boundingBox())!.y).toBeGreaterThan(heading.y+heading.height+20);
+  await expect(chat).toBeInViewport({ratio:1});await shot(page,'teacher-actions-below-393');
+  suggest=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(panel.getByRole('heading',{name:'先回看索引边界',exact:true})).toBeVisible();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await page.setViewportSize({width:360,height:800});await expect(page.getByRole('navigation',{name:'主导航'})).toBeInViewport({ratio:1});
+  const y=(await chat.boundingBox())!.y;await page.locator('.teacher-suggestions').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  expect(Math.abs((await chat.boundingBox())!.y-y)).toBeLessThan(1);await expect(chat).toBeInViewport({ratio:1});
+  await shot(page,'teacher-long-suggestion-360');expect(checks).toBe(0);expect(errors).toEqual([]);
+});

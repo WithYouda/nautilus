@@ -125,3 +125,8 @@ html{background:#fff;background-image:none}
 .today-content-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .today-primary-actions{flex:none;padding-top:12px}
 .today-primary-actions .scene-link{margin-top:0}
+
+.teacher-reading{display:flex;flex-direction:column;overflow:visible}
+.teacher-suggestions{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.teacher-reading .background-coach{padding:8px 0 0}
+.teacher-primary-actions{flex:none;padding-top:14px}

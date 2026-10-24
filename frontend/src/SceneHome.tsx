@@ -88,7 +88,10 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
       </div>}
 
       {panel==='resume'&&<>{failure('overview')}{!overview&&!errors.overview?<p role="status">正在读取上次学习…</p>:latest?<div className="resume-reading"><h3>{latest.title}</h3>{latest.brief?.plan_title&&<p className="detail-summary">{latest.brief.plan_title}</p>}{latest.preview?<div className="resume-preview"><LearningMarkdown>{latest.preview.content}</LearningMarkdown></div>:<p>这段对话还没有已保存的老师回复。</p>}<button className="scene-link" onClick={()=>onResume(latest)} disabled={opening}>继续提问 <ArrowRight/></button></div>:overview&&<><p>还没有可继续的学习对话。</p><button className="scene-link" onClick={onNew}>开始学习 <ArrowRight/></button></>}</>}
-      {panel==='teacher'&&<><div className="teacher-reading">{failure('name')}<button className="scene-link" disabled={opening} onClick={onCoach}>和{name}聊聊 <ArrowRight/></button><BackgroundCoach autoCheck={false} heading="学习建议" /></div></>}
+      {panel==='teacher'&&<div className="teacher-reading">
+        <div className="teacher-suggestions">{failure('name')}<BackgroundCoach autoCheck={false} heading="学习建议" showHeaderActions={false} refreshOnReturn /></div>
+        <div className="teacher-primary-actions"><button className="scene-link" disabled={opening} onClick={onCoach}>和{name}聊聊 <ArrowRight/></button></div>
+      </div>}
     </section>}
   </section>;
 }

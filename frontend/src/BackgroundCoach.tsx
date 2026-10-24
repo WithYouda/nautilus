@@ -78,9 +78,10 @@ function Signals({ scope, planId }: { scope: CoachScope; planId?: string }) {
   </div>;
 }
 
-export default function BackgroundCoach({ scope = 'global', planId, autoCheck = true, heading = '后台教练' }: { scope?: CoachScope; planId?: string; autoCheck?: boolean; heading?: string }) {
+export default function BackgroundCoach({ scope = 'global', planId, autoCheck = true, heading = '后台教练', showHeaderActions = true, refreshOnReturn = false }: { scope?: CoachScope; planId?: string; autoCheck?: boolean; heading?: string; showHeaderActions?: boolean; refreshOnReturn?: boolean }) {
   const [view, setView] = useState<CoachView | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [detailId, setDetailId] = useState<string | null>(null), [signalsOpen, setSignalsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [readError, setReadError] = useState('');
   const [historyPage, setHistoryPage] = useState<{ items: CoachCandidate[]; next_before: number | null } | null>(null), [historyBusy, setHistoryBusy] = useState(false);
   const listId = useId();
   const identity = `${scope}:${planId ?? ''}`, current = useRef(identity); current.current = identity;
@@ -90,9 +91,9 @@ export default function BackgroundCoach({ scope = 'global', planId, autoCheck = 
   const run = view?.active_run ?? view?.latest_run ?? null;
   const runRef = useRef(run); runRef.current = run;
   const here = () => alive.current && current.current === identity;
-  async function read() {
+  async function read(preserveHistory = false) {
     const sequence = ++serial.current, generation = mutation.current, next = await getCoach(scope, planId);
-    if (here() && sequence === serial.current && generation === mutation.current) { setView(next); setHistoryPage(null); }
+    if (here() && sequence === serial.current && generation === mutation.current) { setView(next); setReadError(''); if (!preserveHistory) setHistoryPage(null); }
     return next;
   }
   async function moreHistory() {
@@ -126,13 +127,22 @@ export default function BackgroundCoach({ scope = 'global', planId, autoCheck = 
     finally { if (here() && generation === mutation.current) setBusy(false); }
   }
   useEffect(() => {
-    alive.current = true; setHistoryPage(null); setHistoryBusy(false); setView(null); setError(''); setNotice(''); setExpanded(false); attempt.current = null;
+    alive.current = true; setReadError(''); setHistoryPage(null); setHistoryBusy(false); setView(null); setError(''); setNotice(''); setExpanded(false); attempt.current = null;
     const generation = mutation.current;
-    void read().then(value => { if (here() && generation === mutation.current && autoCheck && value.settings.enabled && !ongoing(value.active_run)) void check('return'); }).catch(reason => { if (here()) setError(errorText(reason)); });
-    const refresh = () => { void read().catch(reason => { if (here()) setError(errorText(reason)); }); };
+    void read().then(value => { if (here() && generation === mutation.current && autoCheck && value.settings.enabled && !ongoing(value.active_run)) void check('return'); }).catch(reason => { if (here()) setReadError(errorText(reason)); });
+    const refresh = () => { void read().catch(reason => { if (here()) setReadError(errorText(reason)); }); };
     window.addEventListener('nautilus:coach-updated', refresh); window.addEventListener('nautilus:coach-settings-changed', refresh);
     return () => { alive.current = false; serial.current++; mutation.current++; window.removeEventListener('nautilus:coach-updated', refresh); window.removeEventListener('nautilus:coach-settings-changed', refresh); };
   }, [identity]);
+  useEffect(() => {
+    if (!refreshOnReturn) return;
+    const refresh = () => {
+      if (!document.hidden) void read(true).catch(reason => { if (here()) setReadError(errorText(reason)); });
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [identity, refreshOnReturn]);
   useEffect(() => {
     if (!ongoing(run)) return;
     let active = true, timer: number | undefined;
@@ -199,11 +209,11 @@ export default function BackgroundCoach({ scope = 'global', planId, autoCheck = 
     </article>;
   }
   return <section className={`background-coach${scope === 'global' ? ' background-coach--home' : ''}`} aria-label={scope === 'global' ? '后台教练' : '计划后台教练'}>
-    <div className="background-coach__heading"><h3>{heading}</h3><div className="background-coach__actions"><button className="text-button" type="button" disabled={!view || busy || ongoing(run)} onClick={() => void check('manual')}>手动复盘</button><button className="text-button" type="button" disabled={busy} onClick={() => void read().then(() => setError('')).catch(reason => setError(errorText(reason)))}>刷新</button></div></div>
-    {!view && !error && <p role="status">正在读取建议…</p>}
+    <div className="background-coach__heading"><h3>{heading}</h3>{showHeaderActions&&<div className="background-coach__actions"><button className="text-button" type="button" disabled={!view || busy || ongoing(run)} onClick={() => void check('manual')}>手动复盘</button><button className="text-button" type="button" disabled={busy} onClick={() => void read().then(() => setError('')).catch(reason => setError(errorText(reason)))}>刷新</button></div>}</div>
+    {!view && !error && !readError && <p role="status">正在读取建议…</p>}
     {ongoing(run) && <div className="background-coach__run"><p role="status">{run?.status === 'queued' ? '等待模型复盘…' : '正在复盘这些记录…'}</p><button className="text-button" type="button" disabled={busy} onClick={() => void cancel()}>取消复盘</button></div>}
     {run && (run.status === 'failed' || run.status === 'canceled') && <div className="background-coach__run"><p role={run.status === 'failed' ? 'alert' : 'status'}>{run.status === 'failed' ? `这次复盘未完成：${runReason(run.reason)}` : '已取消这次复盘，原学习可继续。'}</p><button className="text-button" type="button" disabled={busy || ongoing(view?.active_run)} onClick={() => void check('manual', run.id)}>重试这次复盘</button></div>}
-    {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="background-coach__notice" role="status">{notice}</p>}
+    {(error || readError) && <p className="form-error" role="alert">{error || readError}</p>}{notice && <p className="background-coach__notice" role="status">{notice}</p>}
     {view && view.candidates.length > 0 && <p className="background-coach__count">{view.candidates.length} 条待处理建议</p>}
     <div id={listId} className="background-coach__list">{(expanded ? view?.candidates : view?.candidates.slice(0, 1))?.map(candidate => card(candidate))}</div>
     {view && view.candidates.length > 1 && <button className="text-button background-coach__expand" type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)}>{expanded ? '收起其余建议' : `查看其余建议（${view.candidates.length - 1}）`}</button>}
