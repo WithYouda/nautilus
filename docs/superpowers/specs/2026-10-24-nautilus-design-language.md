@@ -2,7 +2,7 @@
 
 日期：2026-10-24。作者要求由Agent整理统一设计语言、作者指导修订。以已接受的正式首页为基准，供学习室及后续页面复用；本文新增尺寸与组件规则仍待审阅，不自动改写已有页面。
 
-[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [学习室新稿](../prototypes/learning-room-ui-20261024/room-arknights.html) · [上一版对照](../prototypes/learning-room-ui-20261024/index.html)
+[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [学习室第三版](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
 
 ## 核心方向
 
@@ -112,3 +112,5 @@
 本次转化为四项具体排版：页头信息分列并以细线组织；正文/代码/输入共用水平对齐边线；代码块用窄黑标题栏区分操作与正文；消息及输入容器收紧为平直轮廓，颜色以白、灰、黑及必要朱红为主。没有加入游戏编号、无意义英文或角色素材。
 
 C1框包裹对话名、播放运行图标、单条无箭头建议可直接发送、建议态发送黑描边，以及五入口规则保持。具体新稿视觉仍待作者审阅；本节不把容器轮廓与字级数值提前固化为全站标准。
+
+作者随后要求进一步加强文字层级、黑白块面与整体排版，并再次明确不改正式App。第三版room-arknights-bold.html独立保留：对话名扩大至约30px，提问采用约20px白色粗字/深色块，归属与计时进入整条黑色信息栏；老师正文保持白底，示例回复的首句以较高字级展示，代码区采用浅标题栏与深色正文。示例中的文字强调用于演示层级，不新增强制AI回复模板。已确认的功能入口与建议规则保持；第三版仍是视觉探索，未替代正式UI或全局规范。
