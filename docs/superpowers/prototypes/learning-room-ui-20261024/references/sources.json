@@ -1,0 +1,47 @@
+[
+  {
+    "file": "arknights-chapters.jpg",
+    "image_url": "https://img.qieyou.com/editor/67f33c10129c4.jpg",
+    "source_url": "https://www.qieyou.com/content/119448",
+    "title": "明日方舟 章节网格界面",
+    "credit": "切游网攻略配图",
+    "retrieved": "2026-10-24",
+    "bytes": 68259
+  },
+  {
+    "file": "arknights-operator.jpg",
+    "image_url": "https://media.9game.cn/gamebase/2021/5/19/227197920.jpg",
+    "source_url": "https://www.9game.cn/mrfz/5153273.html",
+    "title": "明日方舟 干员信息界面",
+    "credit": "九游攻略配图",
+    "retrieved": "2026-10-24",
+    "bytes": 195376
+  },
+  {
+    "file": "arknights-event.jpg",
+    "image_url": "https://ak.hycdn.cn/announce/images/20230710/c17eb7138a3c51740348f6e828daa342.jpg",
+    "source_url": "https://ak.hypergryph.com/news/2023075237",
+    "title": "明日方舟 绿野幻梦活动公告",
+    "credit": "鹰角官网",
+    "retrieved": "2026-10-24",
+    "bytes": 339359
+  },
+  {
+    "file": "persona5-menu.jpg",
+    "image_url": "https://tech4gamers.com/wp-content/uploads/2024/04/persona5Menu.jpg",
+    "source_url": "https://tech4gamers.com/why-i-think-persona-5-royal-sets-a-new-standard-for-jrpgs/",
+    "title": "P5R 主菜单",
+    "credit": "Tech4Gamers评测配图",
+    "retrieved": "2026-10-24",
+    "bytes": 162275
+  },
+  {
+    "file": "persona3-menu.jpg",
+    "image_url": "https://www.famitsu.com/images/000/325/647/y_6565605bcae6b.jpg",
+    "source_url": "https://www.famitsu.com/news/202311/29325647.html",
+    "title": "P3R 菜单（开发者采访配图）",
+    "credit": "Famitsu开发者采访配图",
+    "retrieved": "2026-10-24",
+    "bytes": 222080
+  }
+]
