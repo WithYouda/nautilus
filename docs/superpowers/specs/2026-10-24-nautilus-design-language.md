@@ -2,7 +2,7 @@
 
 日期：2026-10-24。作者要求由Agent整理统一设计语言、作者指导修订。以已接受的正式首页为基准，供学习室及后续页面复用；本文新增尺寸与组件规则仍待审阅，不自动改写已有页面。
 
-[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [B方向红线三案](../prototypes/learning-room-ui-20261024/room-b-red-options.html) · [初组对照](../prototypes/learning-room-ui-20261024/room-container-options.html) · [第四版浅底基线](../prototypes/learning-room-ui-20261024/room-arknights-light.html) · [第三版历史对照（黑底方向已否定）](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
+[标题轮廓延伸新稿](../prototypes/learning-room-ui-20261024/room-title-frame-options.html) · [设计语言与外部参考](../prototypes/learning-room-ui-20261024/design-language.html) · [前组历史对照（已否定）](../prototypes/learning-room-ui-20261024/room-b-red-options.html)
 
 ## 核心方向
 
@@ -140,4 +140,10 @@ C1框包裹对话名、播放运行图标、单条无箭头建议可直接发送
 
 作者反馈B不错，但装饰略乱，要求继续衍生红线、多案由本人选择。保留B的错位轮廓，统一成一层前框和3px偏移的淡后框，去掉填色阴影及零散黑/红短线。每个方案在气泡和输入框上只使用同一种红线规则：B1左上折角、B2左侧短括线、B3后层下边缘的短红线。
 
-三个红线版本都待作者选择。本轮仅审阅稿，未把B方向授权扩大为正式App实施或全局组件定稿。
+这三个局部红线版本随后被作者否定，保留为历史对照。B方向授权未扩大为正式App实施或全局组件定稿。
+
+## 以标题容器为造型来源的重做
+
+作者明确否定上一组局部红线变化，要求参照标题容器设计。小折角/短括线/后层短下划线不再作为待选方案；装饰应从标题的斜切轮廓、红色上沿、黑色下沿及错位关系形成一个完整容器，而非孤立短线。
+
+本轮参考实际SceneTitle闭合C1路径，形成三案：1同形斜框，保留上下错位及斜向收边；2平直切角，主体平直并以红上黑下收边；3错层斜框，将同源斜框与此前B的错位层次结合。边框按实际宽高生成，文字/按钮不倾斜，背景继续浅色。具体新稿仍待作者反馈，不自动成为已确认的全局组件。
