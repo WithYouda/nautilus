@@ -64,3 +64,16 @@ PYTHONPATH=backend .venv/bin/python native/home-preview/build.py
 老师页不再显示学习建议标题旁手动复盘/刷新，打开、返回应用及既有建议变更时自动读取已有结果，不自动生成AI复盘。聊天入口移到建议下方的独立操作区，长内容滚动时仍可见。首次读取失败后的恢复和提示状态已处理；其他页面的手动入口保持。
 
 定向浏览器流程验证动态读取/首次失败恢复/无checks POST、393/360尺寸按钮位置与长列表滚动；主Agent查看原生老师页。只读样本保持，不把模拟器截图当真实模型结果验证。签名v2/v3、对齐、版本8/零权限、69个最终Web文件与复制字节一致通过，已安装模拟器。交付`Downloads/Nautilus/学海无涯-20261024-v8.apk`，8223658字节，SHA256 `94d3ce5208f1020d3a0d212a987198a374abde1bd76529e1aace0cf56ab45d66`。旧v7已移除，原v3占用保留；独立版及应用数据保持。
+
+## 模拟器连接现有试用服务（2026-10-24）
+
+正式学习室设计阶段使用模拟器Chrome访问现有trial。原v8 APK仍为离线首页预览，两者用途不同。本次已通过Windows本机5188端口连通WSL服务并完成浏览器设备授权，能读取现有首页、对话列表及对话。未发送新消息或启动计时。
+
+trial启动后，在Windows PowerShell运行以下命令即可重新建立模拟器通道并打开页面：
+
+```powershell
+& 'F:\Android\Sdk\platform-tools\adb.exe' -s emulator-5554 reverse tcp:5188 tcp:5188
+& 'F:\Android\Sdk\platform-tools\adb.exe' -s emulator-5554 shell am start -a android.intent.action.VIEW -d 'http://127.0.0.1:5188' -p com.android.chrome
+```
+
+此方式依赖Windows能访问`http://127.0.0.1:5188/api/health`，模拟器重启后可能需要重新建立通道。无需向局域网新增端口规则；WSL服务继续绑定0.0.0.0，本次实际IP为172.17.253.105。授权码只从本机trial运行目录读取，不写入文档、URL或启动脚本。该连接不是小米13真机验证，也未改变离线预览包权限。
