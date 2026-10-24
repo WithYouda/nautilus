@@ -2,7 +2,7 @@
 
 日期：2026-10-24。作者要求由Agent整理统一设计语言、作者指导修订。以已接受的正式首页为基准，供学习室及后续页面复用；本文新增尺寸与组件规则仍待审阅，不自动改写已有页面。
 
-[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [学习室第四版](../prototypes/learning-room-ui-20261024/room-arknights-light.html) · [第三版历史对照（黑底方向已否定）](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
+[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [气泡与输入框三案](../prototypes/learning-room-ui-20261024/room-container-options.html) · [第四版浅底基线](../prototypes/learning-room-ui-20261024/room-arknights-light.html) · [第三版历史对照（黑底方向已否定）](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
 
 ## 核心方向
 
@@ -125,3 +125,13 @@ C1框包裹对话名、播放运行图标、单条无箭头建议可直接发送
 第四版room-arknights-light.html采用白色信息栏/输入框、极浅灰蓝提问/代码底色，并去除老师标签和附件按钮的小块黑底；保留字级、对齐、细线、C1框与已确认交互。小面积主要发送按钮及建议态黑描边沿既有确认，不改变主要内容背景。当前颜色和实际效果仍待作者审阅。
 
 代码块的独立主题设置已明确记为后续设计需求。本轮不增加主题选择入口或实施主题功能；主题预设、默认值与保存范围以后另行讨论。
+
+## 气泡与输入框的三案审阅
+
+作者认为浅底第四版容器仍太素，要求更贴近参考风格、不要过头，并提供多案由作者选择。三案只围绕气泡/输入框的局部细节，保持相同消息、字号、标题、代码、导航与交互，支持局部及整页切换。
+
+- A：角标细线。对角短线加强轮廓，浅底和轻边线保留。
+- B：错位描边。后方细轮廓仅错开4px，以低饱和浅色形成轻层次。
+- C：侧边切角。6–7px浅蓝窄侧边、短红/黑标记和小切角统一方向。
+
+三案均未采用深色大底；角标、叠线、侧边不承担新业务含义，也不遮挡输入与操作。Agent个人偏向C的结构感，但作者尚未选定；任何一案均不是已确认的全局组件规范。
