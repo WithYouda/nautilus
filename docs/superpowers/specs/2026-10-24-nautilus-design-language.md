@@ -2,7 +2,7 @@
 
 日期：2026-10-24。作者要求由Agent整理统一设计语言、作者指导修订。以已接受的正式首页为基准，供学习室及后续页面复用；本文新增尺寸与组件规则仍待审阅，不自动改写已有页面。
 
-[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [气泡与输入框三案](../prototypes/learning-room-ui-20261024/room-container-options.html) · [第四版浅底基线](../prototypes/learning-room-ui-20261024/room-arknights-light.html) · [第三版历史对照（黑底方向已否定）](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
+[可视化审阅页](../prototypes/learning-room-ui-20261024/design-language.html) · [B方向红线三案](../prototypes/learning-room-ui-20261024/room-b-red-options.html) · [初组对照](../prototypes/learning-room-ui-20261024/room-container-options.html) · [第四版浅底基线](../prototypes/learning-room-ui-20261024/room-arknights-light.html) · [第三版历史对照（黑底方向已否定）](../prototypes/learning-room-ui-20261024/room-arknights-bold.html) · [第二版](../prototypes/learning-room-ui-20261024/room-arknights.html) · [初稿](../prototypes/learning-room-ui-20261024/index.html)
 
 ## 核心方向
 
@@ -134,4 +134,10 @@ C1框包裹对话名、播放运行图标、单条无箭头建议可直接发送
 - B：错位描边。后方细轮廓仅错开4px，以低饱和浅色形成轻层次。
 - C：侧边切角。6–7px浅蓝窄侧边、短红/黑标记和小切角统一方向。
 
-三案均未采用深色大底；角标、叠线、侧边不承担新业务含义，也不遮挡输入与操作。Agent个人偏向C的结构感，但作者尚未选定；任何一案均不是已确认的全局组件规范。
+三案均未采用深色大底；角标、叠线、侧边不承担新业务含义，也不遮挡输入与操作。作者随后选择B方向继续细化，认为装饰仍乱；A/C保留为历史对照，B原稿也尚不是最终组件规范。
+
+## B方向的红线细化
+
+作者反馈B不错，但装饰略乱，要求继续衍生红线、多案由本人选择。保留B的错位轮廓，统一成一层前框和3px偏移的淡后框，去掉填色阴影及零散黑/红短线。每个方案在气泡和输入框上只使用同一种红线规则：B1左上折角、B2左侧短括线、B3后层下边缘的短红线。
+
+三个红线版本都待作者选择。本轮仅审阅稿，未把B方向授权扩大为正式App实施或全局组件定稿。
