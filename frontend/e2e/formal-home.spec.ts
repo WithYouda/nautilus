@@ -172,3 +172,41 @@ test('records inline calendar selects an inclusive range and reflows the chart',
   await page.getByRole('button',{name:'周',exact:true}).click();await expect(page.locator('.dial-slot')).toHaveCount(42);
   expect(errors).toEqual([]);
 });
+
+
+test('today history expansion keeps plans visible and restores pending items',async({page})=>{
+  await page.setViewportSize({width:393,height:825});
+  const date='2026-10-24';
+  const task=(id:string,title:string,status='planned')=>({id,kind:'task',title,plan_id:null,plan_title:'Python 基础',action_id:null,due_at:`${date}T09:00:00Z`,status,estimate_min:15,estimate_max:25});
+  await page.route('**/api/learning/home/overview?**',route=>route.fulfill({json:{today:date,resume:null,items:[task('p1','列表与切片练习'),task('p2','整理今天的疑问'),task('c1','阅读函数笔记','completed')],overdue:Array.from({length:5},(_,i)=>task(`o${i}`,`回看索引边界与练习记录 ${i+1}`))}}));
+  await authorize(page);await page.getByRole('button',{name:'看安排',exact:true}).click();
+  await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');
+  const today=page.getByRole('region',{name:'今日学习',exact:true});
+  const plans=page.getByRole('button',{name:'查看计划',exact:true});
+  await today.getByText('已完成 · 1 项',{exact:true}).click();
+  await expect(plans).toBeInViewport({ratio:1});
+  await expect(today.getByText('列表与切片练习',{exact:true})).toBeHidden();
+  await shot(page,'today-completed-fixed-393');
+  await today.getByText('已完成 · 1 项',{exact:true}).click();
+  await expect(today.getByText('列表与切片练习',{exact:true})).toBeVisible();
+  await today.getByText('此前未完成 · 5 项',{exact:true}).click();
+  await expect(plans).toBeInViewport({ratio:1});
+  await expect(today.getByText('列表与切片练习',{exact:true})).toBeHidden();
+  const top=(await plans.boundingBox())!.y;
+  await page.locator('.today-content-scroll').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  expect(Math.abs((await plans.boundingBox())!.y-top)).toBeLessThan(1);
+  await page.setViewportSize({width:360,height:800});
+  await expect(page.getByRole('navigation',{name:'主导航'})).toBeInViewport({ratio:1});
+  await shot(page,'today-overdue-fixed-360');
+  await expect(plans).toBeInViewport({ratio:1});
+  const nav=(await page.getByRole('navigation',{name:'主导航'}).boundingBox())!;
+  expect((await plans.boundingBox())!.y+(await plans.boundingBox())!.height).toBeLessThan(nav.y);
+  await page.locator('.today-content-scroll').evaluate(el=>{el.scrollTop=0;});
+  await today.getByText('已完成 · 1 项',{exact:true}).click();
+  await today.getByText('此前未完成 · 5 项',{exact:true}).click();
+  await expect(today.getByText('列表与切片练习',{exact:true})).toBeHidden();
+  await today.getByText('已完成 · 1 项',{exact:true}).click();
+  await expect(today.getByText('列表与切片练习',{exact:true})).toBeVisible();
+  await expect(plans).toBeInViewport({ratio:1});
+  await plans.click();await expect(page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'计划',exact:true})).toHaveAttribute('aria-current','page');
+});

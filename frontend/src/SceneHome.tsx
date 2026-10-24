@@ -29,6 +29,8 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
 }) {
   const [panel,setPanel] = useState<Panel | null>(null), [zone,setZone] = useState(deviceZone), [overview,setOverview] = useState<HomeOverview | null>(null), [stats,setStats] = useState<Statistics | null>(null), [coach,setCoach] = useState<CoachView | null>(null);
   const [name,setName] = useState('老师'), [errors,setErrors] = useState<Record<string,string>>({}), [reload,setReload] = useState(0);
+  const [todayHistory,setTodayHistory] = useState({completed:false,overdue:false});
+  const todayScrollRef=useRef<HTMLDivElement>(null);
   const rootRef=useRef<HTMLElement>(null),canvasRef=useRef<HTMLCanvasElement>(null),motion=useRef<ReturnType<typeof createSceneMotion>|null>(null);
   const panelRef = useRef<HTMLElement>(null), trigger = useRef<HTMLElement | null>(null);
   useEffect(()=>{
@@ -50,10 +52,12 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
   useLayoutEffect(()=>{if(panel&&panelRef.current)void motion.current?.open(panel,panelRef.current);},[panel]);
   useLayoutEffect(()=>{motion.current?.refresh();},[overview,stats,coach,name]);
   useEffect(()=>{const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&panel)close();};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[panel]);
-  function open(value:Panel){ if(panel)return;trigger.current=document.activeElement as HTMLElement;setPanel(value); }
+  function open(value:Panel){ if(panel)return;trigger.current=document.activeElement as HTMLElement;if(value==='today')setTodayHistory({completed:false,overdue:false});setPanel(value); }
   function close(){motion.current?.close(()=>{setPanel(null);requestAnimationFrame(()=>trigger.current?.focus());});}
   const latest = overview?.resume;
   const pending = overview?.items.filter(i=>i.status!=='completed') ?? [], completed = overview?.items.filter(i=>i.status==='completed') ?? [];
+  const historyOpen=(completed.length>0&&todayHistory.completed)||((overview?.overdue.length??0)>0&&todayHistory.overdue);
+  useLayoutEffect(()=>{if(panel==='today'&&todayScrollRef.current)todayScrollRef.current.scrollTop=0;},[panel,historyOpen]);
   const failure = (key:string) => errors[key] ? <p className="scene-error" role="alert">{errors[key]} <button onClick={()=>setReload(n=>n+1)}>重试</button></p> : null;
   function item(row:HomeItem){
     const same = row.kind==='task' && latest?.brief?.action_id===row.action_id;
@@ -70,7 +74,19 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
     </div>{panel && <section ref={panelRef} tabIndex={-1} className={`scene-detail scene-detail--${panel}`} aria-label={{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}>
       <header><h2>{{records:'学习记录',today:'今日学习',resume:'继续学习',teacher:name}[panel]}</h2><button className="scene-close" onClick={close} aria-label="返回首页"><X size={22}/></button></header>
       {panel==='records'&&<><HomeStatistics initial={stats} timezone={zone}/></>}
-      {panel==='today'&&<><div className="today-reading">{failure('overview')}{!overview&&!errors.overview?<p role="status">正在读取安排…</p>:overview&&<><p className="detail-summary">待学 {pending.length} 项 · 完成 {completed.length} 项</p>{pending.length?<ul className="home-task-list">{pending.map(item)}</ul>:<p>今天没有待学安排。可以继续上次的学习，或在计划里安排下一步。</p>}{completed.length>0&&<details><summary>已完成 · {completed.length} 项</summary><ul className="home-task-list">{completed.map(item)}</ul></details>}{overview.overdue.length>0&&<details><summary>此前未完成 · {overview.overdue.length} 项</summary><ul className="home-task-list">{overview.overdue.map(item)}</ul></details>}<button className="scene-link" onClick={()=>onPlans()}>查看计划 <ArrowRight/></button></>}</div></>}
+      {panel==='today'&&<div className="today-reading">
+        <div ref={todayScrollRef} className="today-content-scroll">
+          {failure('overview')}
+          {!overview&&!errors.overview?<p role="status">正在读取安排…</p>:overview&&<>
+            <p className="detail-summary">待学 {pending.length} 项 · 完成 {completed.length} 项</p>
+            {!historyOpen&&(pending.length?<ul className="home-task-list">{pending.map(item)}</ul>:<p>今天没有待学安排。可以继续上次的学习，或在计划里安排下一步。</p>)}
+            {completed.length>0&&<details open={todayHistory.completed} onToggle={event=>{const opened=event.currentTarget.open;setTodayHistory(current=>({...current,completed:opened}));}}><summary>已完成 · {completed.length} 项</summary><ul className="home-task-list">{completed.map(item)}</ul></details>}
+            {overview.overdue.length>0&&<details open={todayHistory.overdue} onToggle={event=>{const opened=event.currentTarget.open;setTodayHistory(current=>({...current,overdue:opened}));}}><summary>此前未完成 · {overview.overdue.length} 项</summary><ul className="home-task-list">{overview.overdue.map(item)}</ul></details>}
+          </>}
+        </div>
+        {overview&&<div className="today-primary-actions"><button className="scene-link" onClick={()=>onPlans()}>查看计划 <ArrowRight/></button></div>}
+      </div>}
+
       {panel==='resume'&&<>{failure('overview')}{!overview&&!errors.overview?<p role="status">正在读取上次学习…</p>:latest?<div className="resume-reading"><h3>{latest.title}</h3>{latest.brief?.plan_title&&<p className="detail-summary">{latest.brief.plan_title}</p>}{latest.preview?<div className="resume-preview"><LearningMarkdown>{latest.preview.content}</LearningMarkdown></div>:<p>这段对话还没有已保存的老师回复。</p>}<button className="scene-link" onClick={()=>onResume(latest)} disabled={opening}>继续提问 <ArrowRight/></button></div>:overview&&<><p>还没有可继续的学习对话。</p><button className="scene-link" onClick={onNew}>开始学习 <ArrowRight/></button></>}</>}
       {panel==='teacher'&&<><div className="teacher-reading">{failure('name')}<button className="scene-link" disabled={opening} onClick={onCoach}>和{name}聊聊 <ArrowRight/></button><BackgroundCoach autoCheck={false} heading="学习建议" /></div></>}
     </section>}

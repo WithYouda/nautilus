@@ -119,3 +119,9 @@ html{background:#fff;background-image:none}
 .learning-coverage{display:block;width:42%;height:auto;margin:5px auto 12px;overflow:visible}
 
 .angular-day-count svg{display:block;height:1em;overflow:visible}
+
+/* Keep the primary destination outside the expanding history scroller. */
+.today-reading{display:flex;flex-direction:column;overflow:visible}
+.today-content-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.today-primary-actions{flex:none;padding-top:12px}
+.today-primary-actions .scene-link{margin-top:0}
