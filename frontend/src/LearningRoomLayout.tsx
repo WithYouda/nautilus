@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
-import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
+import { ArrowUp, Bot, Check, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken }: {
@@ -163,10 +163,6 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     {input}
     <div className="scene-composer-toolbar">
       {modelSelector}{sendSettings}
-      <details className="scene-composer-tools">
-        <summary>工具<ChevronDown size={13} /></summary>
-        <div className="scene-tools-panel">{suggestions}</div>
-      </details>
       {tools}
       {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className="scene-send" type="submit" disabled={disabled || sendDisabled || !value.trim()} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}

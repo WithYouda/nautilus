@@ -96,10 +96,9 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await page.getByRole('button', { name: '发送问题', exact: true }).click();
   await finish(page);
   await expect(page.locator('.ai-message--user').last()).toContainText('room-check.txt');
-  await page.locator('.scene-composer-tools > summary').click();
-  await expect(page.getByRole('button', { name: '给个提示', exact: true })).toBeVisible();
-  await shot(page, 'tools-412');
-  await page.locator('.scene-composer-tools > summary').click();
+  await expect(page.locator('.scene-composer-tools')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '本次对话资料', exact: true })).toBeVisible();
+  await expect(page.locator('.scene-composer .search-picker-trigger')).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await fit(page);
