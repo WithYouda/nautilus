@@ -158,6 +158,7 @@ def _quote_identifier(name: str) -> str:
 def validate_schema_coverage(
     connection: sqlite3.Connection, partition: str,
     registry: Mapping[str, Any] | None = None,
+    *, with_sync_metadata: bool = False,
 ) -> Coverage:
     """Check an already-open connection, including columns hidden by table_info.
 
@@ -170,10 +171,14 @@ def validate_schema_coverage(
     except KeyError:
         raise SyncRegistryError("unknown_partition") from None
     expected = definition["tables"]
+    metadata = frozenset()
+    if with_sync_metadata:
+        from .sync_storage import validate_sync_schema
+        metadata = validate_sync_schema(connection)
     actual = {
         row[0]: row[1] for row in connection.execute(
             "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
-        ) if not row[0].startswith("sqlite_")
+        ) if not row[0].startswith("sqlite_") and row[0] not in metadata
     }
     if set(actual) - set(expected):
         raise SyncRegistryError("unclassified_table", partition)
