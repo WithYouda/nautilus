@@ -1,3 +1,5 @@
+import './styles/native-client.css';
+import { isAndroidClient, openServiceConnection } from './native-client';
 import { FormEvent, useEffect, useState } from "react";
 import { Compass } from "lucide-react";
 import {
@@ -62,7 +64,7 @@ function App() {
 
 function LoadingScreen() {
   return (
-    <main className="shell shell--center">
+    <main className={`shell shell--center${isAndroidClient ? " shell--android" : ""}`}>
       <div className="signal-loader" aria-label="正在连接本地服务" />
       <p className="eyebrow">NAUTILUS / LOCAL SERVICE</p>
       <h1>正在连接学海无涯</h1>
@@ -72,13 +74,14 @@ function LoadingScreen() {
 
 function ErrorScreen({ message }: { message: string }) {
   return (
-    <main className="shell shell--center">
+    <main className={`shell shell--center${isAndroidClient ? " shell--android" : ""}`}>
       <p className="eyebrow">NAUTILUS / CONNECTION</p>
-      <h1>本地服务未响应</h1>
+      <h1>{isAndroidClient ? "服务未响应" : "本地服务未响应"}</h1>
       <p className="lead">{message}</p>
       <button className="button button--dark" onClick={() => window.location.reload()}>
         重新连接
       </button>
+      {isAndroidClient && <button className="text-button" onClick={openServiceConnection}>更换服务地址</button>}
     </main>
   );
 }
@@ -112,27 +115,27 @@ function AuthorizationScreen({
   }
 
   return (
-    <main className="shell shell--auth">
+    <main className={`shell shell--auth${isAndroidClient ? " shell--android" : ""}`}>
       <header className="masthead">
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true"><Compass size={22} strokeWidth={1.7} /></span>
           <div><p className="eyebrow">NAUTILUS</p><p className="brand-name">学海无涯</p></div>
         </div>
-        <ServiceBadge health={health} />
+        {!isAndroidClient && <ServiceBadge health={health} />}
       </header>
       <section className="auth-layout">
         <div className="auth-intro">
           <p className="eyebrow">LOCAL WORKSPACE</p>
           <h1>授权此设备，继续学习。</h1>
-          <p className="lead">在运行服务的本地主机读取本次启动生成的授权码，再手动输入。授权成功后，除非主动登出，否则无需重复授权。</p>
+          <p className="lead">{isAndroidClient ? "输入服务端提供的授权码。授权后可直接继续学习。" : "在运行服务的本地主机读取本次启动生成的授权码，再手动输入。授权成功后，除非主动登出，否则无需重复授权。"}</p>
         </div>
         <div className="auth-stack">
-          <section className="auth-code-card" aria-label="获取授权码">
+          {!isAndroidClient && <section className="auth-code-card" aria-label="获取授权码">
             <div className="auth-code-card__heading">
               <div><p className="eyebrow">LOCAL ACCESS</p><h2>在服务主机获取授权码</h2></div>
             </div>
             <p>在运行 Nautilus 的 WSL2 终端，读取启动脚本显示的授权码文件路径；默认路径为 <code>tmp/access-token</code>。授权码仅保存在服务主机，请在下方手动输入。</p>
-          </section>
+          </section>}
 
           <form className="auth-form" onSubmit={handleSubmit}>
             <div className="form-heading"><p className="eyebrow">DEVICE ACCESS</p><h2>输入授权码</h2></div>
@@ -142,13 +145,13 @@ function AuthorizationScreen({
               type="password"
               value={accessToken}
               onChange={(event) => setAccessToken(event.target.value)}
-              placeholder="粘贴或手动输入本地主机读取的授权码"
+              placeholder={isAndroidClient ? "输入授权码" : "粘贴或手动输入本地主机读取的授权码"}
               autoComplete="off"
               required
             />
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="button button--accent" disabled={submitting}>{submitting ? "正在授权" : "进入工作区"}</button>
-            <p className="form-hint">服务每次启动都会轮换授权码；主动登出后需要重新授权。</p>
+            {isAndroidClient ? <button type="button" className="text-button" onClick={openServiceConnection}>更换服务地址</button> : <p className="form-hint">服务每次启动都会轮换授权码；主动登出后需要重新授权。</p>}
           </form>
         </div>
       </section>

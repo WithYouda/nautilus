@@ -1,3 +1,4 @@
+import { isAndroidClient, openServiceConnection } from './native-client';
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, Home, Library, UserRound, Maximize2, Minimize2 } from 'lucide-react';
@@ -92,7 +93,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   function learning(initialDraft:string,learningBrief?:LearningRoomBrief){openRoom({scope:'independent',targetId:null,initialDraft,learningBrief});}
   const newLearning=()=>openRoom({scope:'independent',targetId:null,newConversation:true});
   function openSettings(section:SettingsSection){setSettingsSection(section);setSettingsOpen(true);}
-  return <main className={`formal-workspace${room?' has-room':''}${immersive?' is-immersive':''}`}>
+  return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}${immersive?' is-immersive':''}`}>
     {error&&<div className="workspace-alert" role="alert">{error}<button onClick={()=>setError('')}>关闭提示</button></div>}
     {room?.coach&&<header className="formal-room-header"><span>{room.coach?teacher:'学习室'}</span><StudyClock compact allowStart/><button aria-label={immersive?'退出沉浸':'进入沉浸'} onClick={()=>setImmersive(!immersive)}>{immersive?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button></header>}
     {!room&&view!=='home'&&<StudyClock compact allowStart={view==='room'}/>}
@@ -102,7 +103,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
       :view==='plans'?<LearningPlans key={pageKey} onCreate={planId=>{choose('home');setCreation({planId});}} onOpenRecord={id=>choose('records',{record:id})} onLearning={brief=>learning('',brief)}/>
       :view==='room'?<ConversationHub key={pageKey} onOpen={openConversation} onNew={newLearning} busy={opening}/>
       :view==='records'?<LearningLibrary key={pageKey} onClose={()=>choose('home')} onLearning={brief=>learning('',brief)}/>
-      :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries"><button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>window.dispatchEvent(new Event('nautilus:open-diagnostics'))}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
+      :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries">{isAndroidClient && <button onClick={openServiceConnection}><strong>连接服务</strong><span>{window.location.origin}</span></button>}<button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>window.dispatchEvent(new Event('nautilus:open-diagnostics'))}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
     </div>
     {!immersive&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
     <Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>

@@ -1,46 +1,29 @@
 package com.nautilus.homepreview;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
-import android.webkit.WebChromeClient;
-import android.widget.LinearLayout;
+import android.net.Uri;
+import android.os.Bundle;
 import android.view.View;
 import android.view.Display;
 import android.view.WindowManager;
+import android.webkit.*;
+import android.widget.*;
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import org.json.JSONObject;
-import org.json.JSONArray;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
-import java.time.format.DateTimeFormatter;
-import java.util.HashSet;
-import java.util.Set;
+import java.net.URI;
 
-/** Offline rendering of the production frontend, with synthetic read-only responses. */
+/** Android client for the user's selected Nautilus service. */
 public class MainActivity extends Activity {
     private WebView web;
-    private JSONObject fixtures;
-    private static final String HOST = "preview.nautilus.local";
+    private LinearLayout root, connection;
+    private String service = "";
+    private ValueCallback<Uri[]> files;
+    private static final int PICK_FILES = 41;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        try (InputStream in = getAssets().open("fixtures.json")) {
-            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[8192]; int n;
-            while ((n = in.read(buffer)) != -1) bytes.write(buffer, 0, n);
-            fixtures = new JSONObject(bytes.toString("UTF-8"));
-        } catch (Exception e) { throw new IllegalStateException("Preview fixtures unavailable", e); }
         Display display = getWindowManager().getDefaultDisplay();
         Display.Mode active = display.getMode(), preferred = active;
         for (Display.Mode candidate : display.getSupportedModes()) {
@@ -49,100 +32,143 @@ public class MainActivity extends Activity {
         }
         WindowManager.LayoutParams parameters = getWindow().getAttributes();
         parameters.preferredDisplayModeId = preferred.getModeId(); getWindow().setAttributes(parameters);
-        int paper = Color.WHITE;
-        getWindow().setStatusBarColor(paper);
-        getWindow().setNavigationBarColor(paper);
+        getWindow().setStatusBarColor(Color.WHITE); getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(paper); root.setFitsSystemWindows(true);
-        web = new WebView(this); web.setBackgroundColor(paper);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
-        web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebChromeClient(new WebChromeClient());
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
+        web = new WebView(this); web.setBackgroundColor(Color.WHITE);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setUserAgentString(settings.getUserAgentString() + " NautilusAndroid/9");
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm()).setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm()).setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
+                EditText input = new EditText(MainActivity.this); input.setText(value);
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(message).setView(input)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm(input.getText().toString())).setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (files != null) files.onReceiveValue(null);
+                files = callback;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                java.util.ArrayList<String> types = new java.util.ArrayList<>();
+                for (String type : params.getAcceptTypes()) if (type.contains("/")) types.add(type);
+                if (!types.isEmpty()) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivityForResult(intent, PICK_FILES); }
+                catch (android.content.ActivityNotFoundException e) { files.onReceiveValue(null); files = null; Toast.makeText(MainActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show(); }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !HOST.equals(request.getUrl().getHost()) || !"https".equals(request.getUrl().getScheme());
+                Uri uri = request.getUrl();
+                if ("nautilus".equals(uri.getScheme())) {
+                    if (request.isForMainFrame() && "connection".equals(uri.getHost())) showConnection("");
+                    return true;
+                }
+                if (sameOrigin(uri)) return false;
+                if (request.isForMainFrame() && request.hasGesture() && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (android.content.ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "无法打开链接", Toast.LENGTH_SHORT).show(); }
+                }
+                return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                String path = request.getUrl().getPath();
-                if (!"https".equals(request.getUrl().getScheme()) || !HOST.equals(request.getUrl().getHost()) || path == null || path.contains("..")) return denied();
-                if (path.startsWith("/api/")) {
-                    if (!"GET".equals(request.getMethod())) return denied();
-                    String key = path;
-                    if (path.endsWith("/statistics")) {
-                        return statistics(request);
-                    }
-                    JSONObject value = fixtures.optJSONObject(key);
-                    if (value == null && fixtures.optJSONArray(key) != null) return json(200, fixtures.optJSONArray(key).toString());
-                    return value == null ? denied() : json(200, value.toString());
-                }
-                String file = path.equals("/") ? "index.html" : path.substring(1);
-                String mime = file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".woff2") ? "font/woff2" : file.endsWith(".woff") ? "font/woff" : file.endsWith(".ttf") ? "font/ttf" : "text/html";
-                try { return new WebResourceResponse(mime, "UTF-8", 200, "OK", Collections.singletonMap("Cache-Control", file.equals("index.html") ? "no-store" : "public, max-age=86400"), getAssets().open("web/" + file)); }
-                catch (Exception e) { return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
+                if ("http".equals(request.getUrl().getScheme()) && !sameOrigin(request.getUrl()))
+                    return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                return null;
             }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) showConnection("连接失败，请检查地址和网络后重试。");
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 400) showConnection("服务暂时无法打开，请稍后重试。");
+            }
+            @Override public void onPageFinished(WebView view, String url) { CookieManager.getInstance().flush(); }
         });
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1)); setContentView(root);
-        web.loadUrl("https://" + HOST + "/");
+        service = getPreferences(MODE_PRIVATE).getString("service", "");
+        if (service.isEmpty()) showConnection(""); else web.loadUrl(service + "/");
     }
-    // Only the five synthetic intervals bundled with this preview are aggregated here.
-    private WebResourceResponse statistics(WebResourceRequest request) {
-        try {
-            String kind = request.getUrl().getQueryParameter("kind");
-            String timezone = request.getUrl().getQueryParameter("timezone");
-            if (!"Asia/Shanghai".equals(timezone)) return denied();
-            LocalDate anchor = LocalDate.parse(request.getUrl().getQueryParameter("anchor"));
-            LocalDate first = anchor, last;
-            int count;
-            if ("week".equals(kind)) { first = anchor.minusDays(anchor.getDayOfWeek().getValue()-1); last = first.plusDays(7); count = 42; }
-            else if ("month".equals(kind)) { first = anchor.withDayOfMonth(1); last = first.plusMonths(1); count = first.lengthOfMonth(); }
-            else if ("year".equals(kind)) { first = anchor.withDayOfYear(1); last = first.plusYears(1); count = 12; }
-            else if ("range".equals(kind)) { last = LocalDate.parse(request.getUrl().getQueryParameter("end")).plusDays(1); count = (int)ChronoUnit.DAYS.between(first,last); }
-            else if ("day".equals(kind)) { last = first.plusDays(1); count = 24; }
-            else return denied();
-            if (count < 1 || first.getYear() < 1900 || last.minusDays(1).getYear() > 9998) return denied();
-            ZoneId zone = ZoneId.of(timezone);
-            Instant low = first.atStartOfDay(zone).toInstant(), high = last.atStartOfDay(zone).toInstant();
-            JSONArray bins = new JSONArray();
-            for (int i=0;i<count;i++) bins.put(new JSONObject().put("seconds",0).put("segments",new JSONArray()));
-            Set<LocalDate> dates = new HashSet<>();
-            JSONArray intervals = fixtures.getJSONArray("preview_intervals");
-            double total = 0;
-            for (int i=0;i<intervals.length();i++) {
-                JSONObject interval = intervals.getJSONObject(i);
-                Instant start = Instant.parse(interval.getString("start")), end = Instant.parse(interval.getString("end"));
-                if (start.isBefore(low)) start = low;
-                if (end.isAfter(high)) end = high;
-                while (start.isBefore(end)) {
-                    ZonedDateTime local = start.atZone(zone);
-                    Instant next = local.truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant();
-                    if (next.isAfter(end)) next = end;
-                    int day = (int)ChronoUnit.DAYS.between(first,local.toLocalDate());
-                    int index = "day".equals(kind)?local.getHour():"week".equals(kind)?day*6+local.getHour()/4:"year".equals(kind)?local.getMonthValue()-1:day;
-                    double seconds = (next.toEpochMilli()-start.toEpochMilli())/1000.0;
-                    JSONObject bin = bins.getJSONObject(index);
-                    bin.put("seconds",bin.getDouble("seconds")+seconds);
-                    bin.getJSONArray("segments").put(new JSONObject().put("start",DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(local)).put("end",DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(next.atZone(zone))).put("seconds",seconds));
-                    total += seconds; dates.add(local.toLocalDate()); start = next;
-                }
-            }
-            return json(200,new JSONObject().put("kind",kind).put("first",first.toString()).put("last",last.toString()).put("timezone",timezone).put("span_seconds",(high.toEpochMilli()-low.toEpochMilli())/1000.0).put("seconds",total).put("days",dates.size()).put("bins",bins).toString());
-        } catch (Exception e) { return json(422,"{\"detail\":{\"message\":\"请选择有效的起止日期。\"}}"); }
+    private boolean sameOrigin(Uri uri) {
+        Uri base = Uri.parse(service);
+        return equal(base.getScheme(), uri.getScheme()) && equal(base.getHost(), uri.getHost()) && port(base) == port(uri);
     }
-    private WebResourceResponse json(int status, String body) {
-        return new WebResourceResponse("application/json", "UTF-8", status, status == 200 ? "OK" : "Unavailable", Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+    private static boolean equal(String a, String b) { return a != null && a.equalsIgnoreCase(b); }
+    private static int port(Uri uri) { return uri.getPort() >= 0 ? uri.getPort() : "https".equals(uri.getScheme()) ? 443 : 80; }
+    // Never permit public cleartext endpoints or credentials embedded in an address.
+    static String normalizeService(String input) throws Exception {
+        URI uri = new URI(input.trim());
+        String scheme = uri.getScheme(), host = uri.getHost();
+        if (host == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
+                || (uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath()))
+                || uri.getPort() == 0 || uri.getPort() > 65535) throw new Exception();
+        if (!"https".equals(scheme) && !("http".equals(scheme) && privateHost(host))) throw new Exception();
+        return new URI(scheme, null, host, uri.getPort(), null, null, null).toString();
     }
-    private WebResourceResponse denied() {
-        return json(422, "{\"detail\":{\"message\":\"此操作暂不可用。\"}}");
+    private static boolean privateHost(String host) {
+        if ("localhost".equalsIgnoreCase(host) || "[::1]".equals(host)) return true;
+        String[] pieces = host.split("\\.");
+        if (pieces.length != 4) return false;
+        int[] ip = new int[4];
+        try { for (int i=0; i<4; i++) { if (!pieces[i].matches("[0-9]{1,3}") || (pieces[i].length()>1 && pieces[i].startsWith("0"))) return false; ip[i]=Integer.parseInt(pieces[i]); if (ip[i]>255) return false; } }
+        catch (NumberFormatException e) { return false; }
+        return ip[0]==127 || ip[0]==10 || (ip[0]==192 && ip[1]==168) || (ip[0]==172 && ip[1]>=16 && ip[1]<=31);
+    }
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void showConnection(String message) {
+        if (connection != null) root.removeView(connection);
+        web.setVisibility(View.GONE);
+        connection = new LinearLayout(this); connection.setOrientation(LinearLayout.VERTICAL); connection.setPadding(dp(24), dp(48), dp(24), dp(24));
+        TextView title = new TextView(this); title.setText("连接学海无涯"); title.setTextSize(26); title.setTextColor(Color.BLACK); connection.addView(title);
+        TextView label = new TextView(this); label.setText("服务地址"); label.setPadding(0, dp(32), 0, dp(8)); connection.addView(label);
+        EditText address = new EditText(this); address.setSingleLine(true); address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint("https://…"); address.setContentDescription("服务地址");
+        boolean emulator = android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk_gphone");
+        address.setText(service.isEmpty() && emulator ? "http://127.0.0.1:5188" : service); connection.addView(address);
+        TextView error = new TextView(this); error.setTextColor(0xffb52727); error.setText(message); connection.addView(error);
+        Button connect = new Button(this); connect.setText("连接"); connection.addView(connect);
+        connect.setOnClickListener(v -> {
+            try {
+                String next = normalizeService(address.getText().toString());
+                web.stopLoading(); service = next; getPreferences(MODE_PRIVATE).edit().putString("service", service).apply();
+                root.removeView(connection); connection = null; web.setVisibility(View.VISIBLE);
+                ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(), 0);
+                web.loadUrl(service + "/"); web.clearHistory();
+            } catch (Exception e) { error.setText("请输入有效的 HTTPS 地址，或局域网 HTTP 地址。"); }
+        });
+        if (!service.isEmpty()) { Button cancel = new Button(this); cancel.setText("返回"); connection.addView(cancel); cancel.setOnClickListener(v -> { root.removeView(connection); connection=null; web.setVisibility(View.VISIBLE); }); }
+        root.addView(connection, new LinearLayout.LayoutParams(-1, -1));
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files=null; }
     }
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(()=>{if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", new android.webkit.ValueCallback<String>() {
-            @Override public void onReceiveValue(String handled) {
-                if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
-            }
+        if (connection != null) { if (service.isEmpty()) finish(); else { root.removeView(connection); connection=null; web.setVisibility(View.VISIBLE); } return; }
+        web.evaluateJavascript("(()=>{const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
+            if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
         });
     }
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
+    @Override protected void onDestroy() { if(files!=null)files.onReceiveValue(null); if(web!=null)web.destroy(); super.onDestroy(); }
 }

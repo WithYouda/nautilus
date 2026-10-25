@@ -1,7 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nautilus.homepreview" android:versionCode="8" android:versionName="2026.10.24.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nautilus.homepreview" android:versionCode="9" android:versionName="2026.10.25.9">
+  <uses-permission android:name="android.permission.INTERNET" />
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
-  <application android:label="学海无涯" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false">
-    <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+  <application android:label="学海无涯" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="true">
+    <activity android:name="com.nautilus.homepreview.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
   </application>

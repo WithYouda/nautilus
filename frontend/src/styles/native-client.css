@@ -1,0 +1,15 @@
+.shell.shell--android { width: 100%; max-width: none; min-height: 100dvh; margin: 0; padding: 24px; background: #fff; }
+.shell--android .eyebrow { display: none; }
+.shell--android .auth-layout { display: block; flex: none; max-width: 480px; width: 100%; margin: 0 auto; padding: 40px 0; }
+.shell--android .auth-intro { margin-bottom: 28px; }
+.shell--android .auth-intro h1, .shell--android.shell--center h1 { margin: 0 0 16px; font-size: 28px; line-height: 1.35; }
+.shell--android .lead { font-size: 16px; line-height: 1.65; }
+.shell--android .auth-form { padding: 0; border: 0; border-radius: 0; background: #fff; box-shadow: none; }
+.shell--android .form-heading { display: none; }
+.shell--android .auth-form > label { font-size: 14px; }
+.shell--android .auth-form input { background: #fff; }
+.shell--android .auth-form > .button { display: block; width: 100%; }
+.shell--android .text-button { display: block; margin-top: 20px; }
+
+.formal-workspace.is-android:not(.is-immersive) .diagnostic-launcher { bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (min-width: 700px) { .formal-workspace.is-android:not(.is-immersive) .diagnostic-launcher { bottom: calc(92px + env(safe-area-inset-bottom)); } }
