@@ -14,7 +14,7 @@ import AdaptiveLearningSettings from './AdaptiveLearningSettings';
 import BackgroundCoachSettings from './BackgroundCoachSettings';
 import CoachReminderSettings from './CoachReminderSettings';
 
-export type SettingsSection = 'general' | 'search' | 'provider' | 'coach' | 'reminders' | 'statistics';
+export type SettingsSection = 'general' | 'search' | 'provider' | 'coach' | 'reminders' | 'statistics' | 'diagnostics';
 const initial: UserPreferences = { teaching_mode: 'stepwise', conflict_policy: 'ask', search: { mode: 'off' } };
 
 export default function Settings({ open, section, provider, onClose, onOpenSearchSettings, onOpenProviderSettings }: {
@@ -37,7 +37,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [open]);
-  useEffect(() => { if (open && loaded) { const id = {coach:'background-coach-settings', reminders:'coach-reminder-settings', statistics:'statistics-settings', provider:'auxiliary-model-settings'}[section as 'coach' | 'reminders' | 'statistics' | 'provider']; if(id) document.getElementById(id)?.scrollIntoView({ block: 'start' }); } }, [open, loaded, section]);
+  useEffect(() => { if (open && loaded) { const id = {coach:'background-coach-settings', reminders:'coach-reminder-settings', statistics:'statistics-settings', provider:'auxiliary-model-settings', diagnostics:'diagnostic-settings'}[section as 'coach' | 'reminders' | 'statistics' | 'provider' | 'diagnostics']; if(id) document.getElementById(id)?.scrollIntoView({ block: 'start' }); } }, [open, loaded, section]);
   if (!open) return null;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const close = () => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) onClose(); };
@@ -100,7 +100,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
             })}
           </section>
           <section className={section === 'provider' ? 'is-target' : ''}><h3>AI 提供方</h3><p>配置模型、协议与凭据。</p><button className="button button--quiet" type="button" onClick={onOpenProviderSettings}>打开提供方设置</button></section>
-          <section><DiagnosticSettings onOpen={() => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { onClose(); window.dispatchEvent(new Event('nautilus:open-diagnostics')); } }} /></section>
+          <section id="diagnostic-settings"><DiagnosticSettings expanded={section === 'diagnostics'} onOpen={() => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { onClose(); window.dispatchEvent(new Event('nautilus:open-diagnostics')); } }} /></section>
           <ImageModelSettings />
           <ObsidianSettings />
         </div>

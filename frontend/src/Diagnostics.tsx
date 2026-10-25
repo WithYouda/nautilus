@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { Bug, Minus, Maximize2, Minimize2, Grip, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
-import { clearDiagnostics, getDiagnosticEntries, getDiagnosticStatus, setDiagnosticEnabled, type DiagnosticEntry, type DiagnosticStatus } from './diagnostics';
+import { getFloatingLog, setFloatingLog, floatingLogEvent, clearDiagnostics, getDiagnosticEntries, getDiagnosticStatus, setDiagnosticEnabled, type DiagnosticEntry, type DiagnosticStatus } from './diagnostics';
 import DialogPortal from './DialogPortal';
 import './styles/diagnostics.css';
 
-export function DiagnosticSettings({ onOpen }: { onOpen: () => void }) {
+function useFloatingLog() {
+  const [shown, setShown] = useState(getFloatingLog);
+  useEffect(() => {
+    const update = () => setShown(getFloatingLog());
+    window.addEventListener(floatingLogEvent, update); window.addEventListener('storage', update);
+    return () => { window.removeEventListener(floatingLogEvent, update); window.removeEventListener('storage', update); };
+  }, []);
+  return shown;
+}
+
+export function DiagnosticSettings({ onOpen, expanded = false }: { onOpen: () => void; expanded?: boolean }) {
+  const floating = useFloatingLog();
   const [status, setStatus] = useState<DiagnosticStatus | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,9 +31,11 @@ export function DiagnosticSettings({ onOpen }: { onOpen: () => void }) {
     catch (cause) { setError(cause instanceof Error ? cause.message : '日志设置未保存。'); }
     finally { setBusy(false); }
   }
-  return <details className="diagnostic-settings"><summary>高级设置</summary>
+  return <details className="diagnostic-settings" open={expanded || undefined}><summary>高级设置</summary>
     <label className="diagnostic-toggle"><input type="checkbox" checked={status?.enabled ?? false} disabled={!status || busy} onChange={event => void toggle(event.target.checked)} />开启诊断日志</label>
-    <p>开启后，右下角显示“日志”入口，可拖动窗口、调整大小或最大化，最小化后回到“日志”按钮。设置立即生效；关闭后停止新增，已记录内容保留，可再次开启后查看或清空。</p>
+    <p>关闭日志记录后停止新增，已有内容保留。</p>
+    <label className="diagnostic-toggle"><input type="checkbox" checked={floating} onChange={event => { try { setFloatingLog(event.target.checked); setError(''); } catch { setError('无法保存当前设备的悬浮窗设置。'); } }} />显示日志悬浮窗</label>
+    <p>仅在当前设备保存，隐藏悬浮窗不影响日志记录。</p>
     <p>仅记录操作结果、错误类别与关联编号，不记录资料、对话正文或凭据。本机自动轮转保留最近约 4 MiB，窗口显示最近 500 条；服务重启后仍可查看。</p>
     {status?.storage_error && <p role="alert">日志文件暂时无法读写，请检查本机存储。</p>}
     {status?.enabled && <button type="button" className="button button--quiet" onClick={onOpen}>打开日志窗口</button>}
@@ -138,8 +151,10 @@ function LogLauncher({ open, onOpen, buttonRef }: { open: boolean; onOpen: () =>
 }
 
 export default function Diagnostics() {
+  const floating = useFloatingLog();
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (!floating) setOpen(false); }, [floating]);
   const [maximized, setMaximized] = useState(false);
   const [bounds, setBounds] = useState<WindowBounds>(() => fitWindow({ x: Math.max(16, (window.innerWidth - 760) / 2), y: 80, width: 760, height: 420 }));
   const panel = useRef<HTMLElement>(null);
@@ -212,7 +227,7 @@ export default function Diagnostics() {
   }
   const visible = entries.filter(entry => (level === 'all' || entry.level === level) && (module === 'all' || entry.module === module));
   return <>
-    <LogLauncher buttonRef={trigger} open={open} onOpen={() => setOpen(true)} />
+    {floating && <LogLauncher buttonRef={trigger} open={open} onOpen={() => setOpen(true)} />}
     {open && <DialogPortal><section ref={panel} tabIndex={-1} role="dialog" aria-modal="false" className={`diagnostic-panel${maximized ? ' is-maximized' : ''}`} style={maximized ? { left: 0, top: 0, width: '100vw', height: '100dvh' } : { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }} aria-label="诊断日志" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); } }}>
       <header className="diagnostic-titlebar" onPointerDown={event => startGesture(event, false)} onPointerMove={moveGesture} onPointerUp={stopGesture} onPointerCancel={stopGesture} onLostPointerCapture={stopGesture}>
         <strong tabIndex={0} title="拖动标题栏移动窗口；方向键微调位置" onKeyDown={event => { if (!maximized && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); setBounds(value => fitWindow({ ...value, x: value.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: value.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) })); } }}>诊断日志</strong>

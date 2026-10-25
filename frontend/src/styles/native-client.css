@@ -11,5 +11,5 @@
 .shell--android .auth-form > .button { display: block; width: 100%; }
 .shell--android .text-button { display: block; margin-top: 20px; }
 
-.formal-workspace.is-android:not(.is-immersive) .diagnostic-launcher { bottom: calc(84px + env(safe-area-inset-bottom)); }
-@media (min-width: 700px) { .formal-workspace.is-android:not(.is-immersive) .diagnostic-launcher { bottom: calc(92px + env(safe-area-inset-bottom)); } }
+.formal-workspace:not(.is-immersive) .diagnostic-launcher { bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (min-width: 700px) { .formal-workspace:not(.is-immersive) .diagnostic-launcher { bottom: calc(92px + env(safe-area-inset-bottom)); } }

@@ -46,3 +46,13 @@ export async function setDiagnosticEnabled(enabled: boolean) {
   return value;
 }
 export const clearDiagnostics = () => diagnosticRequest<{ cleared: boolean }>('', { method: 'DELETE' });
+
+const floatingKey = 'nautilus.diagnostics.floating';
+export const floatingLogEvent = 'nautilus:diagnostic-floating-changed';
+export function getFloatingLog() {
+  try { return localStorage.getItem(floatingKey) === 'true'; } catch { return false; }
+}
+export function setFloatingLog(value: boolean) {
+  localStorage.setItem(floatingKey, String(value));
+  window.dispatchEvent(new Event(floatingLogEvent));
+}

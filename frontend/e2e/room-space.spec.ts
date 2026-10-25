@@ -1,0 +1,93 @@
+import { expect, test } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { authorize } from './fact-helpers';
+
+test('log floating visibility is device-local and independent from recording', async ({ page, browser }) => {
+  test.setTimeout(60000); page.setDefaultTimeout(15000);
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 393, height: 825 });
+  await authorize(page);
+  expect((await page.request.put('/api/diagnostics/settings', { data: { enabled: true } })).ok()).toBeTruthy();
+  await page.reload(); await page.waitForLoadState('networkidle');
+  const launcher = page.getByRole('button', { name: '日志', exact: true });
+  await expect(launcher).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: '主导航' });
+  async function logSettings() {
+    await nav.getByRole('button', { name: '我的', exact: true }).click();
+    await page.getByRole('button', { name: /^诊断/ }).click();
+    return page.getByRole('dialog', { name: '设置', exact: true });
+  }
+  let settings = await logSettings();
+  await expect(settings.getByLabel('开启诊断日志')).toBeChecked();
+  await expect(settings.getByLabel('显示日志悬浮窗')).not.toBeChecked();
+  await settings.getByLabel('显示日志悬浮窗').check();
+  await settings.getByRole('button', { name: '关闭设置', exact: true }).click();
+  await expect(launcher).toBeVisible();
+  await page.reload(); await expect(launcher).toBeVisible();
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const otherPage = await other.newPage(); await authorize(otherPage); await otherPage.waitForLoadState('networkidle');
+  await expect(otherPage.getByRole('button', { name: '日志', exact: true })).toHaveCount(0);
+  await other.close();
+  settings = await logSettings(); await settings.getByLabel('显示日志悬浮窗').uncheck();
+  await expect(settings.getByLabel('开启诊断日志')).toBeChecked();
+  await settings.getByRole('button', { name: '打开日志窗口' }).click();
+  await expect(page.getByRole('dialog', { name: '诊断日志' })).toBeVisible();
+  await page.getByRole('button', { name: '最小化日志', exact: true }).click();
+  await expect(launcher).toHaveCount(0);
+  expect((await (await page.request.get('/api/diagnostics/settings')).json()).enabled).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('compact room menu preserves readable titles, clock controls and immersion', async ({ page }) => {
+  test.setTimeout(60000); page.setDefaultTimeout(15000);
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 393, height: 825 });
+  await authorize(page);
+  const nav = page.getByRole('navigation', { name: '主导航' });
+  expect((await page.request.put('/api/ai/provider', { data: { display_name: '空间检查', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL, model: 'mock-success', api_key: 'synthetic-space-key', enabled: true, request_timeout_seconds: 20 } })).ok()).toBeTruthy();
+  await page.reload(); await nav.getByRole('button', { name: '学习室', exact: true }).click();
+  await page.getByRole('button', { name: /新的学习/ }).click();
+  const sent = page.waitForResponse(r => /\/api\/ai\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
+  await page.getByLabel('输入学习问题', { exact: true }).fill('请讲解分数通分。');
+  await page.getByRole('button', { name: '发送问题', exact: true }).click();
+  const cid = (await (await sent).json()).run.conversation_id;
+  await expect(page.getByRole('button', { name: '编辑建议' })).toBeVisible({ timeout: 25000 });
+  const shortTitle = '分数通分练习方法总结';
+  expect((await page.request.patch(`/api/ai/conversations/${cid}`, { data: { title: shortTitle } })).ok()).toBeTruthy();
+  await page.reload(); await expect(page.locator('.room-conversation-title')).toHaveText(shortTitle);
+  await expect(page.locator('.room-context-row')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '当前对话信息' })).not.toBeVisible();
+  mkdirSync('../tmp/room-space-check', { recursive: true });
+  for (const width of [393, 360]) {
+    await page.setViewportSize({ width, height: 825 });
+    await expect.poll(() => page.locator('.room-conversation-title > span').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBeTruthy();
+    const size = await page.locator('.room-conversation-title > span').evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeGreaterThanOrEqual(20); expect(size).toBeLessThanOrEqual(30);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: `../tmp/room-space-check/room-${width}.png` });
+  }
+  const longTitle = '这是用户手动保留的完整长标题用于核对显示和可读下限';
+  expect((await page.request.patch(`/api/ai/conversations/${cid}`, { data: { title: longTitle } })).ok()).toBeTruthy();
+  await page.reload();
+  await expect.poll(() => page.locator('.room-conversation-title > span').evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
+  await page.getByLabel('对话更多操作', { exact: true }).click();
+  const menu = page.locator('.room-more-panel'); await expect(menu.getByText(longTitle, { exact: true })).toBeVisible();
+  await expect(menu.getByText('独立对话', { exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: '当前对话信息' }).click();
+  await expect(page.locator('#ai-conversation-context-panel')).toBeVisible();
+  await page.getByRole('button', { name: '关闭当前对话信息' }).click();
+  await menu.getByRole('button', { name: '开始计时' }).click();
+  await expect(menu.getByRole('button', { name: '暂停', exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: '暂停', exact: true }).click();
+  await expect(menu.getByRole('button', { name: '继续计时' })).toBeVisible();
+  await page.screenshot({ path: '../tmp/room-space-check/menu-360.png' });
+  await menu.getByRole('button', { name: '结束', exact: true }).click();
+  await menu.getByRole('button', { name: '进入沉浸', exact: true }).click();
+  await expect(nav).toHaveCount(0);
+  await page.getByLabel('对话更多操作', { exact: true }).click();
+  await menu.getByRole('button', { name: '退出沉浸', exact: true }).click();
+  await expect(nav).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: '../tmp/room-space-check/room-wide.png' });
+  expect(errors).toEqual([]);
+});

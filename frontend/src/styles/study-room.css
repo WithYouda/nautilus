@@ -25,7 +25,7 @@
   gap: 0;
   flex: none;
   margin: 0;
-  padding: max(20px, env(safe-area-inset-top)) 20px 0;
+  padding: max(20px, env(safe-area-inset-top)) 20px 12px;
   border: 0;
   z-index: 20;
   background: #fff;
@@ -36,13 +36,13 @@
 .scene-study-room .ai-room-heading > button span { display: none; }
 .scene-study-room .room-conversation-title { position: relative; display: flex; align-items: center; width: max-content; min-width: 0; max-width: 100%; height: 60px; padding: 0 22px 4px 18px; margin: 0; }
 .room-conversation-title > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.room-conversation-title > span { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #161b1f; font: 700 30px/1.4 SceneGeometry,'Microsoft YaHei',sans-serif; letter-spacing: -.5px; transform: skew(-9deg); }
+.room-conversation-title > span { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #161b1f; --room-title-size: 30px; font: 700 var(--room-title-size)/1.4 SceneGeometry,'Microsoft YaHei',sans-serif; letter-spacing: -.5px; transform: skew(-9deg); }
 .room-more { align-self: center; }
 .room-more > summary, .room-clock > summary { list-style: none; cursor: pointer; }
 .room-more > summary::-webkit-details-marker, .room-clock > summary::-webkit-details-marker, .scene-composer-tools > summary::-webkit-details-marker { display: none; }
 .room-more > summary { display: grid; place-items: center; width: 44px; height: 44px; color: #6d7c85; }
 .room-more[open] > summary { color: #d73520; background: #f5f8fa; }
-.room-more-panel { position: absolute; z-index: 40; top: 85px; right: 20px; width: min(320px, calc(100vw - 40px)); max-height: calc(100dvh - 200px); overflow: auto; background: #fff; border: 1px solid #bdced9; padding: 10px; box-shadow: 0 12px 35px #1c33431c; }
+.room-more-panel { position: absolute; z-index: 40; top: calc(100% - 4px); right: 20px; width: min(320px, calc(100vw - 40px)); max-height: calc(100dvh - 200px); overflow: auto; background: #fff; border: 1px solid #bdced9; padding: 10px; box-shadow: 0 12px 35px #1c33431c; }
 .scene-study-room .ai-room-actions { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
 .scene-study-room .ai-room-actions > button, .scene-study-room .ai-room-actions > .ai-room-layer-anchor > button, .scene-study-room .branch-map-trigger { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: #fff; color: #3d5e72; font-size: 13px; font-weight: 400; gap: 8px; }
 .scene-study-room .ai-room-actions button > span { display: inline; }
@@ -123,7 +123,7 @@
   .scene-study-room .scene-composer { margin-right: 48px; margin-left: 40px; }
 }
 @media (max-width: 370px) {
-  .room-conversation-title > span { font-size: 26px; }
+  .room-conversation-title > span { --room-title-size: 26px; }
   .scene-study-room .scene-composer { padding-left: 16px; padding-right: 12px; }
   .scene-study-room .scene-composer .reasoning-quick { font-size: 11px; gap: 3px; }
   .scene-study-room .ai-message--user { padding: 18px 18px 8px; }
@@ -131,8 +131,20 @@
 @media (max-height: 620px) {
   .scene-study-room .ai-room-header { padding-top: max(8px, env(safe-area-inset-top)); }
   .scene-study-room .room-conversation-title { height: 44px; }
-  .room-conversation-title > span { font-size: 24px; }
+  .room-conversation-title > span { --room-title-size: 24px; }
   .room-context-row { margin-top: 6px; }
   .scene-study-room .scene-composer { margin-bottom: 12px; padding-top: 7px; }
   .scene-study-room .scene-composer textarea { min-height: 42px; max-height: 90px; padding-bottom: 6px; }
 }
+
+.room-menu-title { margin: 0 0 8px; padding: 8px 12px; color: #21323d; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.scene-study-room .room-more-panel > .ai-room-layer-anchor > button,
+.scene-study-room .room-more-panel > .room-immersive { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: #fff; color: #3d5e72; font-size: 13px; text-align: left; }
+.scene-study-room .room-more-panel > .room-immersive:hover { background: #eef4f8; }
+.scene-study-room .room-more-panel .study-clock { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 6px 0; padding: 12px; border-block: 1px solid #e2e9ee; background: #fff; }
+.scene-study-room .room-more-panel .clock-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.scene-study-room .room-more-panel .clock-actions button { min-height: 40px; padding: 6px 10px; color: #3d5e72; background: #f5f8fa; border: 0; }
+
+.scene-study-room .room-more-panel .ai-context-trigger span { display: inline; }
+.scene-study-room .room-more-panel .clock-readout { font-size: 14px; }
+.scene-study-room .room-more-panel .clock-readout small { font-size: 13px; }

@@ -1397,9 +1397,8 @@ export default function AiLearningRoom({
         </div>
         {scene ? <details className="room-more">
           <summary aria-label="对话更多操作" title="对话更多操作"><MoreHorizontal size={22}/></summary>
-          <div className="room-more-panel">{roomActions}</div>
+          <div className="room-more-panel"><p className="room-menu-title">{conversationTitle}</p>{contextControl}{sceneControls}{roomActions}</div>
         </details> : roomActions}
-        {scene && <div className="room-context-row">{contextControl}{sceneControls}</div>}
 
       </header>
 

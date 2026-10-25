@@ -6,11 +6,28 @@ export default function ConversationTitle({ title }: { title: string }) {
   const [width, setWidth] = useState(240);
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node) return;
-    const observer = new ResizeObserver(() => setWidth(node.getBoundingClientRect().width));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+    const text = node?.querySelector('span');
+    if (!node || !text) return;
+    let active = true;
+    const fit = () => {
+      if (!active) return;
+      const base = parseFloat(getComputedStyle(text).getPropertyValue('--room-title-size')) || 30;
+      text.style.fontSize = `${base}px`;
+      const available = text.clientWidth;
+      if (available > 0 && text.scrollWidth > available) {
+        let size = Math.max(20, Math.floor(base * available / text.scrollWidth));
+        text.style.fontSize = `${size}px`;
+        while (size > 20 && text.scrollWidth > text.clientWidth) text.style.fontSize = `${--size}px`;
+      }
+      setWidth(node.getBoundingClientRect().width);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(node.parentElement ?? node);
+    window.addEventListener('resize', fit);
+    void document.fonts.ready.then(fit);
+    fit();
+    return () => { active = false; observer.disconnect(); window.removeEventListener('resize', fit); };
+  }, [title]);
   return <h1 ref={ref} className="room-conversation-title" title={title}>
     <svg viewBox={`0 0 ${width} 60`} preserveAspectRatio="none" aria-hidden="true">
       <g transform="scale(1 .82)">
