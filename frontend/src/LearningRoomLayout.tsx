@@ -161,8 +161,8 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     <label htmlFor={id}>{label}</label>
     {attachments}
     {input}
-    <div className="scene-composer-model-row">{modelSelector}{sendSettings}</div>
     <div className="scene-composer-toolbar">
+      {modelSelector}{sendSettings}
       <details className="scene-composer-tools">
         <summary>工具<ChevronDown size={13} /></summary>
         <div className="scene-tools-panel">{suggestions}</div>

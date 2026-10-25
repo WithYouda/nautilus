@@ -140,7 +140,7 @@ export default function ReasoningControl({ control, disabled = false, contextKey
   const shownChoice = savedIndex < 0 && !previewChanged ? effective?.reasoning : current;
   const shownLabel = savedIndex < 0 && !previewChanged && (!shownChoice || shownChoice.mode === 'default') ? '请选择强度' : reasoningLabel(shownChoice);
   return <>
-    <button ref={trigger} type="button" className="reasoning-quick" aria-label="思考设置" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={() => void show()}><ReasoningIcon choice={effective?.reasoning} size={13} />思考：{triggerLabel}<ChevronDown size={11} /></button>
+    <button ref={trigger} type="button" className="reasoning-quick" aria-label="思考设置" title={`思考：${triggerLabel}`} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={() => void show()}><ReasoningIcon choice={effective?.reasoning} size={13} /><span className="reasoning-trigger-label">思考：{triggerLabel}</span><ChevronDown className="reasoning-trigger-chevron" size={11} /></button>
     {open && <DialogPortal><section id={id} ref={popup} role="dialog" aria-label="思考设置" className="reasoning-popover" style={position}>
       <header><strong>思考强度</strong><button type="button" className="icon-button" aria-label="关闭思考设置" onClick={() => close()}><X size={14} /></button></header>
       {!target || !config || target !== scope ? <p role="status">正在准备当前对话…</p> : !choices.length ? <p>{capability?.state === 'unsupported' ? '这个模型不提供思考调节。' : '请在提供方设置中确认这个模型的思考规格。'}</p> : budget ? <>
