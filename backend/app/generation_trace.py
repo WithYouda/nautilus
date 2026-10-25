@@ -38,6 +38,22 @@ class GenerationRecorder:
         self.active = None
         self.beginnings = {}
         self.native = None
+        self.usage_requests = {}
+
+    def record_usage(self, sequence, fields, elapsed_ms):
+        if self.trace['status'] != 'running':
+            return
+        request = self.usage_requests.setdefault(sequence, {})
+        request.update(fields)
+        request['generation_ms'] = max(request.get('generation_ms', 0), round(elapsed_ms))
+        requests = list(self.usage_requests.values())
+        # A missing step is not zero; never present a partial sum as a full-answer total.
+        self.trace['usage'] = {
+            key: sum(item[key] for item in requests) if all(key in item for item in requests) else None
+            for key in ('input_tokens', 'output_tokens', 'cached_tokens')
+        }
+        self.trace['usage'].update(generation_ms=sum(item['generation_ms'] for item in requests), requests=len(requests))
+        self.flush(force=True)
 
     def _new(self, kind, **fields):
         ensure_capacity((len(self.trace['parts']) + 1) * 1024)

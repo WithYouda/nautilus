@@ -14,7 +14,7 @@ def service(tmp_path):
 
 def test_owner_defaults_are_private_and_persist(tmp_path):
     preferences, store, search = service(tmp_path)
-    assert preferences.get("owner-a") == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None}
+    assert preferences.get("owner-a") == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False}
     service_id = search.get("owner-a")["selected_service_id"]
     saved = preferences.save("owner-a", {"conflict_policy": "materials", "search": {"mode": "external", "service_id": service_id}})
     assert saved == preferences.get("owner-a")
@@ -40,8 +40,8 @@ def test_preferences_route_requires_identity_and_saves_owner_defaults(client):
     assert client.get("/api/preferences").status_code == 401
     token = client.app.state.settings.runtime_token_path.read_text(encoding="utf-8")
     assert client.post("/api/auth/authorize", json={"access_token": token}).status_code == 200
-    assert client.get("/api/preferences").json() == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None}
-    updated = {"conflict_policy": "balanced", "search": {"mode": "native"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None}
+    assert client.get("/api/preferences").json() == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False}
+    updated = {"conflict_policy": "balanced", "search": {"mode": "native"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False}
     assert client.put("/api/preferences", json=updated).json() == updated
     assert client.get("/api/preferences").json() == updated
     assert client.put("/api/preferences", json={**updated, "unknown": True}).status_code == 422
@@ -74,3 +74,14 @@ def test_statistics_timezone_persists_without_changing_other_owner_or_legacy_sav
             preferences.save('owner-a', {**saved, 'statistics_timezone': invalid})
         assert preferences.get('owner-a')['statistics_timezone'] == 'America/New_York'
     assert preferences.save('owner-a', {**saved, 'statistics_timezone': None})['statistics_timezone'] is None
+
+
+def test_answer_metrics_setting_is_private_persistent_and_preserved_by_older_clients(tmp_path):
+    preferences, store, search = service(tmp_path)
+    saved = preferences.save('one', {**preferences.get('one'), 'show_answer_metrics': True})
+    assert PreferencesService(store, search).get('one')['show_answer_metrics'] is True
+    assert preferences.get('two')['show_answer_metrics'] is False
+    saved.pop('show_answer_metrics')
+    assert preferences.save('one', saved)['show_answer_metrics'] is True
+    with pytest.raises(PreferencesError):
+        preferences.save('one', {**saved, 'show_answer_metrics': 'true'})

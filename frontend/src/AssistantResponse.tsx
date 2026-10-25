@@ -16,6 +16,7 @@ type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeRefer
 export type GenerationTrace = {
   version: 1; status: ProcessStatus; started_at: string; finished_at?: string;
   elapsed_ms: number; parts: ProcessPart[];
+  usage?: { input_tokens: number | null; output_tokens: number | null; cached_tokens: number | null; generation_ms: number; requests: number };
 };
 
 function formatDuration(ms: number) {

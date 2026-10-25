@@ -122,6 +122,15 @@ class ProviderDiagnostics:
     started_at: float = field(default_factory=time.monotonic)
     timings: dict = field(default_factory=dict)
     on_timing: Callable[[str, float], None] | None = None
+    on_generation: Callable[[int, dict, float], None] | None = None
+    generation_started: float = 0
+
+    def capture_usage(self, event):
+        if self.on_generation:
+            from .generation_usage import usage_fields
+            fields = usage_fields(event, self.provider_kind)
+            if fields:
+                self.on_generation(self.request_seq, fields, max(0, (time.monotonic() - self.generation_started) * 1000))
 
     def mark(self, name):
         if self.on_timing is None:
@@ -160,10 +169,13 @@ class ProviderDiagnostics:
 
 
 class _ObservedStream(httpx.AsyncByteStream):
-    def __init__(self, stream, context, metadata, started, deadline=None, idle_timeout=None):
+    def __init__(self, stream, context, metadata, started, deadline=None, idle_timeout=None, generation=False):
         self.stream, self.context, self.metadata, self.started = stream, context, metadata, started
         self.deadline = deadline
         self.idle_timeout = idle_timeout
+        self.generation = generation
+        self.closed = False
+        self.last_received = started
 
     async def __aiter__(self):
         from .content_resources import ensure_capacity
@@ -181,6 +193,8 @@ class _ObservedStream(httpx.AsyncByteStream):
                             break
                         except TimeoutError as error:
                             raise ProviderIdleTimeout(self.idle_timeout) from error
+                        if chunk:
+                            self.last_received = time.monotonic()
                         if chunk and self.context:
                             self.context.mark('provider_first_chunk')
                         size += len(chunk)
@@ -205,7 +219,12 @@ class _ObservedStream(httpx.AsyncByteStream):
             raise error
 
     async def aclose(self):
-        await self.stream.aclose()
+        try:
+            await self.stream.aclose()
+        finally:
+            if not self.closed and self.generation and self.context and self.context.on_generation:
+                self.context.on_generation(self.metadata['request_seq'], {}, max(0, (self.last_received - self.started) * 1000))
+            self.closed = True
 
 
 class ProviderHTTPClient(httpx.AsyncClient):
@@ -225,6 +244,10 @@ class ProviderHTTPClient(httpx.AsyncClient):
             context.request_seq += 1
             context.last_error = {}
         started = time.monotonic()
+        generation = stream and request.method == 'POST'
+        if generation and context and context.on_generation:
+            context.generation_started = started
+            context.on_generation(context.request_seq, {}, 0)
         timeout = self.total_timeout if self.total_timeout is not None else self.timeout.read
         deadline = started + timeout if timeout is not None else None
         for attempt in range(1, maximum + 1):
@@ -272,7 +295,7 @@ class ProviderHTTPClient(httpx.AsyncClient):
                     context.record('provider.recovered', **metadata, result='connected',
                                    status=response.status_code,
                                    duration_ms=round((time.monotonic() - started) * 1000))
-            response.stream = _ObservedStream(response.stream, context, metadata, started, deadline, self.timeout.read)
+            response.stream = _ObservedStream(response.stream, context, metadata, started, deadline, self.timeout.read, generation)
             if not stream:
                 try:
                     await response.aread()

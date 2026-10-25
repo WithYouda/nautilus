@@ -72,15 +72,15 @@ export function CopyMessageButton({ content, label = '复制' }: { content: stri
   </>;
 }
 
-export function LearningReplyActions({ content, onRetry, retryDisabled, onBranch, branchDisabled, version, more, hideBranch = false }: {
-  content: string; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; version?: MessageVersion; more?: ReactNode; hideBranch?: boolean;
+export function LearningReplyActions({ content, onRetry, retryDisabled, onBranch, branchDisabled, version, more, info, hideBranch = false }: {
+  content: string; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; version?: MessageVersion; more?: ReactNode; info?: ReactNode; hideBranch?: boolean;
 }) {
   return <div className="ai-reply-actions" role="group" aria-label="回复操作">
     <MessageVersions version={version} label="回答" />
     <CopyMessageButton content={content} />
     <button className="icon-button" type="button" aria-label="重新生成" disabled={retryDisabled || !onRetry} onClick={onRetry} title="重新生成"><RefreshCw size={15} /></button>
     {!hideBranch && <button className="icon-button" type="button" aria-label={onBranch ? '从这里创建独立对话' : '分支（尚未实现）'} disabled={branchDisabled || !onBranch} title={onBranch ? '从这里创建独立对话' : '分支（尚未实现）'} onClick={onBranch}><GitBranch size={15} /></button>}
-    {more}
+    {info}{more}
   </div>;
 }
 
@@ -138,8 +138,8 @@ export function LearningUserMessage({ content, automatic, editing, onStartEdit, 
   return <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop }: {
-  scene?: boolean; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector }: {
+  scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
   textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode; tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
@@ -161,12 +161,13 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     <label htmlFor={id}>{label}</label>
     {attachments}
     {input}
+    <div className="scene-composer-model-row">{modelSelector}{sendSettings}</div>
     <div className="scene-composer-toolbar">
       <details className="scene-composer-tools">
         <summary>工具<ChevronDown size={13} /></summary>
-        <div className="scene-tools-panel">{tools}{suggestions}</div>
+        <div className="scene-tools-panel">{suggestions}</div>
       </details>
-      {sendSettings}
+      {tools}
       {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className="scene-send" type="submit" disabled={disabled || sendDisabled || !value.trim()} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
     </div>

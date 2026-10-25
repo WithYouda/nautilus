@@ -25,7 +25,7 @@ class PreferencesService:
         with self._lock:
             raw = self.credentials.get(f"learning-preferences:{owner}")
             if raw is None:
-                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None}
+                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False}
             try:
                 value = json.loads(raw)
                 if not isinstance(value, dict):
@@ -42,14 +42,19 @@ class PreferencesService:
                 payload = {**payload, 'teacher_display_name': self.get(owner)['teacher_display_name']}
             if isinstance(payload, dict) and 'statistics_timezone' not in payload:
                 payload = {**payload, 'statistics_timezone': self.get(owner)['statistics_timezone']}
+            if isinstance(payload, dict) and 'show_answer_metrics' not in payload:
+                payload = {**payload, 'show_answer_metrics': self.get(owner)['show_answer_metrics']}
             value = self._validate(owner, payload)
             self.credentials.set(f"learning-preferences:{owner}", json.dumps(value, ensure_ascii=False))
             return copy.deepcopy(value)
 
     def _validate(self, owner: str, payload: dict, *, verify_service: bool = True) -> dict:
         if (not isinstance(payload, dict) or not {'conflict_policy', 'search'} <= set(payload)
-                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone'}):
+                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics'}):
             raise PreferencesError("学习设置格式不正确")
+        show_metrics = payload.get('show_answer_metrics', False)
+        if not isinstance(show_metrics, bool):
+            raise PreferencesError('回答生成信息显示设置必须是开关值')
         timezone = payload.get('statistics_timezone')
         if timezone is not None:
             if not isinstance(timezone, str):
@@ -96,4 +101,4 @@ class PreferencesService:
             saved["service_id"] = service_id
             if parameters:
                 saved["parameters"] = copy.deepcopy(parameters)
-        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone}
+        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone, "show_answer_metrics": show_metrics}

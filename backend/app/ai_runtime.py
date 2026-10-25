@@ -223,6 +223,7 @@ class AiRunManager:
                 state.status = "running"
                 diagnostic.mark('generation_started')
                 state.recorder = GenerationRecorder(lambda trace: self._publish_generation(state, trace))
+                diagnostic.on_generation = state.recorder.record_usage
                 async with asyncio.timeout(float(config.timeout_seconds)) as deadline:
                     def active():
                         if state.finished or state.cancel_requested:

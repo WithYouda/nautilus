@@ -1,3 +1,4 @@
+import { AnswerMetricsProvider } from './AnswerInfo';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, Home, Library, UserRound, Maximize2, Minimize2 } from 'lucide-react';
 import { getAiProvider, getReturnReview, chooseReturnReview, getLearningRoom, type Health, type Identity, type AiProvider, type AiContextScope, type LearningRoomBrief } from './api';
@@ -42,7 +43,7 @@ function restoredRoom(): RoomEntry | null {
 function closeStoredRoom(){try{for(const key of [ROOM_KEY,COACH_SESSION_KEY]){const raw=sessionStorage.getItem(key);if(raw)sessionStorage.setItem(key,JSON.stringify({...JSON.parse(raw),open:false}));}}catch{/* Navigation works without browser storage. */}}
 
 export default function Workspace(props: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
-  return <StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider>;
+  return <AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider>;
 }
 function WorkspaceContent({ identity, onLogout }: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
   const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0),[immersive,setImmersive]=useState(false);

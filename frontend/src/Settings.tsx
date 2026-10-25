@@ -70,6 +70,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
             <AdaptiveLearningSettings />
             <TeachingRecordSettings provider={provider} />
           </section>
+          <section><h3>对话显示</h3><label className="answer-metrics-setting"><input type="checkbox" checked={Boolean(draft.show_answer_metrics)} onChange={event => setDraft(current => ({ ...current, show_answer_metrics: event.target.checked }))}/>在每条回答底部显示生成信息</label></section>
           <PersonaSettings />
           <PythonSettings />
           <CoachReminderSettings />

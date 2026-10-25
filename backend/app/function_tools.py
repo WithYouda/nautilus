@@ -248,6 +248,9 @@ class ToolSession:
                         count += 1
                         if count > 20_000:
                             raise _bad("提供方流式事件过多")
+                        diagnostic = getattr(provider, 'diagnostics', None)
+                        if diagnostic:
+                            diagnostic.capture_usage(event)
                         yield event
         except httpx.TimeoutException as error:
             raise ProviderError("提供方响应超时", kind="timeout") from error
@@ -255,7 +258,7 @@ class ToolSession:
             raise ProviderError(f"无法连接提供方：{type(error).__name__}", kind="network_error") from error
 
     async def _chat(self, tools: list[dict], allow_tools: bool) -> AsyncIterator[ProviderChunk | ToolTurn]:
-        payload = {"model": self.provider.config.model, "messages": self._history, "stream": True,
+        payload = {"model": self.provider.config.model, "messages": self._history, "stream": True, "stream_options": {"include_usage": True},
                    "tools": [{"type": "function", "function": t} for t in tools],
                    "tool_choice": "auto" if allow_tools else "none"}
         apply_json_output(payload, self.kind, self.messages)

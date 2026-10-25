@@ -714,7 +714,11 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 STATE.chunk_delivered(scenario)
                 time.sleep(delay)
-            self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+            self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+            if payload.get('stream_options', {}).get('include_usage'):
+                usage = {'choices': [], 'usage': {'prompt_tokens': 128, 'completion_tokens': 32, 'prompt_tokens_details': {'cached_tokens': 64}}}
+                self.wfile.write(('data: ' + json.dumps(usage) + '\n\n').encode())
+            self.wfile.write(b'data: [DONE]\n\n')
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             STATE.disconnected(scenario)

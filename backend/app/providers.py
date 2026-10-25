@@ -259,6 +259,7 @@ class OpenAICompatibleProvider:
             "model": self.config.model,
             "messages": encode_messages(messages, "openai_compatible"),
             "stream": True,
+            "stream_options": {"include_usage": True},
         }
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
@@ -277,6 +278,12 @@ class OpenAICompatibleProvider:
                     saw_content = False
                     think_parser = _ThinkStreamParser(_teaching_opening(messages))
                     async for line in response.aiter_lines():
+                        diagnostic = getattr(self, 'diagnostics', None)
+                        if diagnostic and line.strip().startswith('data:'):
+                            try:
+                                diagnostic.capture_usage(json.loads(line.strip()[5:].strip()))
+                            except (ValueError, TypeError):
+                                pass
                         chunks, line_terminal, line_finish = self._parse_stream_event(
                             line, secret=self.config.api_key, include_error_detail=include_error_detail
                         )
@@ -425,6 +432,8 @@ class OpenAICompatibleProvider:
                 kind="upstream_error",
             )
         choices = event.get("choices")
+        if choices == [] and isinstance(event.get("usage"), dict):
+            return [], False, None
         if not isinstance(choices, list) or not choices:
             raise ProviderError("提供方返回了无效的流数据", kind="protocol_error")
         choice = choices[0]

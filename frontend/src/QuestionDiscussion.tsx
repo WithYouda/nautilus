@@ -1,7 +1,8 @@
+import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
 import { PythonContext } from "./PythonCode";
 import useConversationState, { isStateConflict, isStateRejected } from './useConversationState';
 import ConversationStateNotice from './ConversationStateNotice';
-import { ModelControlEditor, ModelControlNotice, ModelConfigHistory, useModelControl } from './ModelControl';
+import { ModelControlEditor, ModelControlNotice, useModelControl } from './ModelControl';
 import ReasoningControl from './ReasoningControl';
 import BranchMap from './BranchMap';
 import MergedConversationContext from './MergedConversationContext';
@@ -304,8 +305,8 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
               {turn.status === 'failed' && <div role="status"><p>{turn.reason === 'cancelled' ? '已取消生成，已收到的内容保留。' : '这次回复未完成，问题和已收到的内容已保存。'}</p></div>}
               {!turn.branch_conclusion && turn.status === 'succeeded' && turn.sources.length === 0 && <p className="form-hint">{turn.history_searched ? '本轮检索没有找到匹配的历史记录。' : '本轮依据这道题和当前讨论回答，未检索其他历史。'}</p>}
               {turn.sources.length > 0 && <DiscussionSources sources={turn.sources} />}
-              <ModelConfigHistory config={turn.model_config} />
-              <LearningReplyActions more={<MaterialUse scope={turn.source_scope} versions={materialVersions} kind="discussion" scopeId={id} />} content={turn.assistant_content ?? ''} retryDisabled={Boolean(turn.branch_conclusion) || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !turn.user_content}
+              <AnswerMetrics trace={turn.generation_trace} />
+              <LearningReplyActions info={<AnswerInfo config={turn.model_config} trace={turn.generation_trace}/>} more={<MaterialUse scope={turn.source_scope} versions={materialVersions} kind="discussion" scopeId={id} />} content={turn.assistant_content ?? ''} retryDisabled={Boolean(turn.branch_conclusion) || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !turn.user_content}
                 onRetry={() => void send(turn.user_content ?? '', requestId(), false, true, turn.id)}
                 onBranch={() => void branch(turn.id)} branchDisabled={!searchChoice.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || turn.status === 'running' || Boolean(turn.source_scope?.purged)}
                 version={{ disabled: busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId), index: discussion.turns.filter(item => item.question_id === turn.question_id).findIndex(item => item.id === turn.id), count: discussion.turns.filter(item => item.question_id === turn.question_id).length,

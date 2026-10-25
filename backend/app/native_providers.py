@@ -152,6 +152,9 @@ class _NativeProvider:
                                         raise ProviderError("提供方流式事件无法解析", kind="protocol_error") from error
                                     if not isinstance(parsed, dict):
                                         raise ProviderError("提供方流式事件格式不正确", kind="protocol_error")
+                                    diagnostic = getattr(self, 'diagnostics', None)
+                                    if diagnostic:
+                                        diagnostic.capture_usage(parsed)
                                     yield event_name, parsed
                                 count += 1
                             event_name, data_lines, size = "", [], 0

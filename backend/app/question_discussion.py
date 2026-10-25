@@ -589,7 +589,7 @@ class QuestionDiscussionService:
         self.recorders[turn_id] = recorder
         stream = None
         diagnostic = ProviderDiagnostics(getattr(self.chats, 'diagnostics', None), owner,
-                                         attempt_id, 'discussion', '', phase='initial_response')
+                                         attempt_id, 'discussion', '', phase='initial_response', on_generation=recorder.record_usage)
         failure = None
         def check_running():
             with self.db._lock:

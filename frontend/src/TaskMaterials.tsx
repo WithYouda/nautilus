@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { Files } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import useChatPopover from './useChatPopover';
 import type { SearchTrace } from './SearchResults';
 import { getMaterialLibrary, getMaterialPurge, getMaterials, purgeLibraryMaterial, purgeMaterial, removeMaterialFromLibrary, saveMaterial, storeMaterialInLibrary, uploadMaterial, useMaterialFromLibrary, type MaterialKind, type MaterialVersion, type PurgeReport, type SourceScope } from './api';
 import { getPreferences, type ConflictPolicy } from './preferences';
@@ -35,8 +37,8 @@ function latestActive(versions: MaterialVersion[]) {
   return [...new Map(versions.filter(item => !item.purged_at).sort((a, b) => a.version - b.version).map(item => [item.material_id, item])).values()];
 }
 
-export default function TaskMaterials({ kind, id, identity, scope, onChange, candidates, disabled, onEnsure, onPurged, onVersions, evidenceVersionIds = [] }: {
-  kind: MaterialKind; id: string | null; identity: string | null; scope: SourceScope;
+export default function TaskMaterials({ kind, id, identity, scope, onChange, candidates, disabled, onEnsure, onPurged, onVersions, evidenceVersionIds = [], compact = false }: {
+  compact?: boolean; kind: MaterialKind; id: string | null; identity: string | null; scope: SourceScope;
   /** Returns the real result of persisting the current-conversation scope (false = not confirmed). */
   onChange: (scope: SourceScope) => Promise<boolean> | void;
   candidates: WebMaterialCandidate[]; disabled?: boolean; onEnsure?: () => Promise<string>; onPurged: () => Promise<void>; onVersions?: (versions: MaterialVersion[]) => void; evidenceVersionIds?: string[];
@@ -75,6 +77,13 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
   // operation or context change has replaced it.
   const panelOpen = useRef(false);
   const selectionOperation = useRef(0);
+  const triggerRef = useRef<HTMLButtonElement>(null), panelRef = useRef<HTMLElement>(null);
+  const closePanel = useCallback(() => {
+    if (confirmation || preview || ocrReview) return;
+    panelOpen.current = false; selectionOperation.current++; setOpen(false);
+  }, [confirmation, preview, ocrReview]);
+  const panelPosition = useChatPopover(compact && open, triggerRef, panelRef, closePanel, true);
+  const PanelHost = compact ? DialogPortal : Fragment;
   const libraryRequest = useRef(0);
   const materialRequest = useRef(0);
   purgeBusy.current = busy;
@@ -313,7 +322,7 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
   const confirmationHasObsidianSource = confirmation?.action === 'purge'
     && [...versions, ...libraryVersions].some(item => item.material_id === confirmation.materialId && obsidianSource(item));
   return <div className="task-materials">
-    <button className="button button--quiet" type="button" aria-expanded={open} onClick={() => {
+    <button ref={triggerRef} className={`button button--quiet${compact ? " composer-materials-trigger" : ""}${scope.version_ids.length || scope.knowledge_base ? " is-active" : ""}`} type="button" aria-label={compact ? "本次对话资料" : undefined} title={compact ? "本次对话资料" : undefined} aria-pressed={Boolean(scope.version_ids.length || scope.knowledge_base)} aria-expanded={open} onClick={() => {
       const current = epoch.current;
       const next = !open;
       panelOpen.current = next;
@@ -321,8 +330,8 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
       setOpen(next);
       if (id) void refresh(id, current).catch(() => { if (epoch.current === current) setError('资料列表加载失败'); });
       else if (onEnsure) void onEnsure().catch(reason => { if (epoch.current === current) setError(reason instanceof Error ? reason.message : '无法创建对话'); });
-    }}>资料{scope.mode !== 'unspecified' ? ` · ${selected.length}${scope.knowledge_base ? ' + 知识库' : ''}` : ''}</button>
-    {open && <section className="task-materials-panel" aria-label="本对话资料" onKeyDown={event => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
+    }}>{compact ? <Files size={18}/> : "资料"}{!compact && scope.mode !== 'unspecified' ? ` · ${selected.length}${scope.knowledge_base ? ' + 知识库' : ''}` : ''}</button>
+    {open && <PanelHost><section ref={panelRef} tabIndex={compact ? -1 : undefined} role={compact ? "dialog" : undefined} style={compact ? panelPosition : undefined} className={`task-materials-panel${compact ? " chat-materials-panel chat-light-panel" : ""}`} aria-label="本对话资料" onKeyDown={event => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
       <h3>本对话资料</h3>
       {purgeNotice && <p className="task-material-purge-notice" role="status">{purgeNotice}</p>}
       {retryGroups.map(group => <p className="task-material-purge-retry" role="alert" key={group.material_id}>“{group.title || '资料'}”{purgeHints[group.material_id] === 'pending' ? '的清除仍在处理中。' : '有部分内容未能清除。'}<button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmation({ action: 'purge', source: 'scope', materialId: group.material_id }); setPurgeNotice(''); }}>重试清除</button></p>)}
@@ -378,7 +387,7 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
       </div>
       {candidates.length > 0 && <details><summary>从本对话已取得内容的网页结果保存</summary><ul>{candidates.map(item => <li key={`${item.runId}:${item.itemIndex}`}><strong>{item.title}</strong><p>{item.text.slice(0, 200)}{item.text.length > 200 ? '…' : ''}</p><button type="button" className="text-button" disabled={busy || disabled || !id} onClick={() => void save({ title: item.title, web_run_id: item.runId, web_item_index: item.itemIndex })}>保存此网页内容</button></li>)}</ul><p>搜索取得内容不代表已核实网页真伪。</p></details>}
       {error && <p className="form-error" role="alert">{error}</p>}{unselected && <button type="button" className="text-button" disabled={busy || disabled} onClick={() => void selectSaved(unselected)}>重试参考已保存版本</button>}
-    </section>}
+    </section></PanelHost>}
     {id && preview && <AttachmentPreview key={`${id}:${preview.id}`} kind={kind} id={id} version={preview} onClose={() => setPreview(null)} />}
     {id && ocrReview && <AttachmentOcrReview key={`${id}:${ocrReview.id}`} kind={kind} id={id} version={ocrReview} onClose={() => setOcrReview(null)} onConfirmed={async version => { const current = epoch.current; await refresh(id, current); if (epoch.current !== current) return false; return selectSaved(version); }} />}
     {confirmation && <DialogPortal><div className="dialog-backdrop task-material-purge-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setConfirmation(null); }}><section ref={purgeDialog} className="task-material-purge-dialog" role="dialog" aria-modal="true" aria-labelledby="task-material-purge-title" onKeyDown={event => event.stopPropagation()}><h2 id="task-material-purge-title">{confirmation.action === 'remove' ? '从资料库移除这份资料？' : '清除这份资料？'}</h2><p>{confirmation.action === 'remove' ? '已有对话中的资料引用和回答将保留。这不会彻底清除资料文件。' : <>这会永久清除这份资料的所有版本和原件，包括资料库中的共享资料；所有选用它的对话、讨论及相关回答内容都可能受影响，同一次检索保存的其他资料也可能一并清除。无法撤销。已下载到设备的副本不会受影响。{confirmationHasObsidianSource && <><br />清除的是 Nautilus 保存的这份资料及相关内容；不会删除 Obsidian 原文或其云端备份。</>}</>}</p>{busy && <p role="status">{confirmation.action === 'remove' ? '正在移除…' : '正在清除…'}</p>}{error && <p className="form-error" role="alert">{error}</p>}<div className="task-material-purge-actions"><button ref={purgeCancel} type="button" className="button button--quiet" disabled={busy} onClick={() => setConfirmation(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => confirmation.action === 'remove' ? void removeFromLibrary(confirmation.materialId) : void purge()}>{busy ? '处理中' : confirmation.action === 'remove' ? '确认移除' : '确认清除'}</button></div></section></div></DialogPortal>}
