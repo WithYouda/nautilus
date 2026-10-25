@@ -113,10 +113,11 @@ class CapturePartition:
 class CaptureRuntime:
     """Attach only to an explicitly provisioned workspace with empty history.
 
-    New app startup, remote inbox and the remaining registry domains are not
-    enabled by this class. A production capability gate must still reject them.
+    The receiver is available only through explicit host authorization. Global
+    application startup and the remaining registry domains are not enabled;
+    the production capability gate must still reject complete-sync claims.
     """
-    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None):
+    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None, receive_authorizer=None):
         self.materials = materials
         self.databases = {"main":materials.conversations.database, "learning":materials.db}
         self.owner_mapping = dict(owner_mapping)
@@ -145,9 +146,22 @@ class CaptureRuntime:
                         raise SyncStorageError("sync_baseline_preview_required")
                 self.stores[partition] = SyncStore(db, cipher, workspace_id=workspace_id, actor_id=actor_id, device_id=device_id, partition=partition)
                 validate_schema_coverage(db.connection,partition,with_sync_metadata=True)
-                if db.fetchone("SELECT 1 FROM sync_group WHERE state='planned' LIMIT 1"):
-                    raise SyncStorageError("sync_work_unit_recovery_required")
+                if partition=='learning':
+                    for kind,table in (('study_clock_period','study_clock_period'),('reminder_preferences','learning_coach_reminder_settings')):
+                        if not db.fetchone('SELECT 1 FROM sync_capture_scope WHERE kind=?',(kind,)) and db.fetchone(f'SELECT 1 FROM {table} LIMIT 1'):
+                            raise SyncStorageError('sync_baseline_preview_required')
+                for pending in db.fetchall("SELECT group_id FROM sync_group WHERE state='planned'"):
+                    if not self.stores['main'].db.fetchone("SELECT 1 FROM sync_receive_group WHERE group_id=? AND state='applying'", (pending[0],)):
+                        raise SyncStorageError("sync_work_unit_recovery_required")
                 with db.transaction(immediate=True) as c:
+                    if partition=='learning':
+                        c.executemany('INSERT OR IGNORE INTO sync_capture_scope VALUES (?)',[('study_clock_period',),('reminder_preferences',)])
+                    for local_owner in self.owner_mapping:
+                        identity=self.databases['main'].fetchone('SELECT * FROM local_identity WHERE id=?',(local_owner,))
+                        if identity is None:
+                            raise SyncStorageError('sync_local_owner_missing')
+                        if partition=='learning':
+                            c.execute('INSERT OR IGNORE INTO local_identity(id,device_id,display_name,timezone,created_at,updated_at) VALUES (?,?,?,?,?,?)',tuple(identity))
                     previous=dict(c.execute("SELECT local_owner,workspace_owner FROM sync_owner_map"))
                     if previous and previous!=self.owner_mapping:
                         raise SyncStorageError("sync_owner_mapping_changed")
@@ -167,6 +181,9 @@ class CaptureRuntime:
                 self._load_fences()
             materials.sync_capture = self
             self.recover_purges()
+            from .sync_receive import Receiver
+            self.receiver = Receiver(self, receive_authorizer or (lambda workspace, peer: set()))
+            self.receiver.recover()
         except BaseException:
             if self._originals:
                 # Recovery may already have changed one partition. An attachment
@@ -242,18 +259,27 @@ class CaptureRuntime:
             return 1
         c.create_function("sync_write_allowed",0,write_allowed)
         if partition=="learning":
-            definitions={"learning_task_material":("material", "{row}.id"),"learning_material_original":("material","{row}.version_id")}
+            definitions={"learning_task_material":("material", "{row}.id"),"learning_material_original":("material","{row}.version_id"),
+                         "study_clock_period":("clock","{row}.id"),"study_clock_interval":("clock","{row}.period_id"),
+                         "learning_coach_reminder_settings":("reminders","{row}.owner_id")}
         else:
             definitions={"conversation":("conversation","{row}.id"),"ai_run":("answer","{row}.id")}
         for table,(kind,identifier) in definitions.items():
             for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+                def mark(version):
+                    ident=identifier.format(row=version)
+                    # The outer statement's UPSERT conflict policy can override
+                    # INSERT OR IGNORE inside a trigger. Avoid the collision
+                    # altogether, including OLD==NEW and repeated row updates.
+                    return f"INSERT INTO sync_dirty SELECT '{kind}',{ident} WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE kind='{kind}' AND object_id={ident});"
+                old_dirty=mark('OLD') if action=='UPDATE' else ''
                 c.execute(f"""CREATE TEMP TRIGGER sync_capture_{table}_{action} AFTER {action} ON main.{table}
-                    BEGIN SELECT sync_write_allowed(); INSERT OR IGNORE INTO sync_dirty VALUES ('{kind}',{identifier.format(row=row)}); END""")
+                    BEGIN SELECT sync_write_allowed(); {mark(row)} {old_dirty} END""")
         if partition=="main":
             for table,condition in (("message","request_message_id={row}.id OR response_message_id={row}.id"),("context_snapshot","context_snapshot_id={row}.id")):
                 for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
                     c.execute(f"""CREATE TEMP TRIGGER sync_capture_{table}_{action} AFTER {action} ON main.{table}
-                        BEGIN SELECT sync_write_allowed(); INSERT OR IGNORE INTO sync_dirty SELECT 'answer',id FROM ai_run WHERE {condition.format(row=row)}; END""")
+                        BEGIN SELECT sync_write_allowed(); INSERT INTO sync_dirty SELECT 'answer',id FROM ai_run WHERE ({condition.format(row=row)}) AND NOT EXISTS (SELECT 1 FROM sync_dirty WHERE kind='answer' AND object_id=ai_run.id); END""")
 
     def _load_fences(self):
         self.fences=[]
@@ -274,6 +300,8 @@ class CaptureRuntime:
     def purge_access(self):
         # MaterialService holds its existing lock; all connections share the
         # workspace lock, so the dual-store erase cannot expose its half-state.
+        if not self.internal_active:
+            self.require_ready()
         with self.internal():
             self.gate.ready=False
             try:
@@ -296,7 +324,7 @@ class CaptureRuntime:
             self._load_fences()
             if any(f.get("status")!="complete" for f in self.fences):
                 raise SyncStorageError("sync_purge_recovery_incomplete")
-            self.gate.ready=True
+            self.gate.ready=not self.databases['main'].fetchone("SELECT 1 FROM sync_receive_group WHERE state='applying' LIMIT 1")
 
     def _reference(self, partition, kind, object_id, role, owner):
         store=self.stores[partition]
@@ -330,9 +358,19 @@ class CaptureRuntime:
             old=parse(store.cipher.open(c.execute("SELECT revision_cipher FROM sync_revision WHERE revision_id=?",(parents[0],)).fetchone()[0]))
             if all(old[k]==revision[k] for k in ("payload","refs","lineage","operation")):
                 return None
+        elif len(parents)>1:
+            selected=c.execute('SELECT revision_id FROM sync_selected WHERE kind=? AND object_id=?',(kind,object_id)).fetchone()
+            if selected:
+                previous=c.execute('SELECT revision_cipher FROM sync_revision WHERE revision_id=?',(selected[0],)).fetchone()
+                if previous:
+                    old=parse(store.cipher.open(previous[0]))
+                    if all(old[k]==revision[k] for k in ('payload','refs','lineage','operation')):
+                        return None
+            raise SyncStorageError('sync_conflict_resolution_required')
         change=store.change(Projection(kind,partition,revision,payload,{}),group,store.next_seq())
         store.capture(c,change,payload)
         rid=change["revision_id"]
+        c.execute("INSERT INTO sync_selected VALUES (?,?,?) ON CONFLICT(kind,object_id) DO UPDATE SET revision_id=excluded.revision_id",(kind,object_id,rid))
         c.execute("INSERT OR IGNORE INTO sync_object_owner VALUES (?,?,?)",(kind,object_id,owner))
         for root in change["revision"]["lineage"]:
             c.execute("INSERT OR IGNORE INTO sync_lineage VALUES (?,?,?,?)",(rid,owner,root["kind"],root["object_id"]))
@@ -371,9 +409,12 @@ class CaptureRuntime:
         c.execute("DELETE FROM temp.sync_dirty")
         self.fault("before_capture_commit")
 
-    def export_range(self, partition, first, last):
+    def export_range(self, partition, first, last, *, actor=None):
         with self.access():
-            result=self.stores[partition].published_range(self.actor,partition,first,last)
+            cursor=self.stores[partition].db.fetchone('SELECT quarantined FROM sync_cursor WHERE actor_id=? AND partition=?',(actor or self.actor,partition))
+            if cursor and cursor[0]:
+                raise SyncStorageError('sync_receive_stream_quarantined')
+            result=self.stores[partition].published_range(actor or self.actor,partition,first,last)
             for change in result:
                 r=change["revision"]
                 owner=self.databases[partition].fetchone("SELECT owner_id FROM sync_object_owner WHERE kind=? AND object_id=?",(r["kind"],r["object_id"]))
@@ -381,6 +422,14 @@ class CaptureRuntime:
                     raise SyncStorageError("sync_owner_unmapped")
                 self.check_revision(r,owner[0])
             return result
+
+    def _capture_clock(self, c, group, object_id):
+        from .sync_clock import capture
+        return capture(self,c,group,object_id)
+
+    def _capture_reminders(self, c, group, object_id):
+        from .sync_reminders import capture
+        return capture(self,c,group,object_id)
 
     @staticmethod
     def _fields(row, names, excluded=()):
@@ -436,7 +485,7 @@ class CaptureRuntime:
         if scope.get("purged"):
             raise SyncStorageError("sync_content_purged")
         ids=set(scope.get("version_ids",[]))|set(scope.get("image_version_ids",[]))|set(snapshot.get("attachment_version_ids",[]))
-        ids.update(item["version_id"] for item in scope.get("materials",[]) if item.get("version_id"))
+        ids.update(item.get("id") or item.get("version_id") for item in scope.get("materials",[]) if item.get("id") or item.get("version_id"))
         refs=[];roots=[]
         for version in sorted(ids):
             ref,lineage=self._reference("learning","material_version",version,"content",owner)

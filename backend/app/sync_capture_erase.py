@@ -17,11 +17,14 @@ def erase_capture(connection, owner, material_ids, *, source_run_ids=(), source_
         return 0
     if not c.in_transaction:
         raise SyncStorageError("sync_erase_requires_transaction")
-    if (c.execute("SELECT 1 FROM sync_inbox LIMIT 1").fetchone()
+    if (c.execute("SELECT 1 FROM sync_inbox WHERE applied=0 LIMIT 1").fetchone()
             or c.execute("SELECT 1 FROM sync_group WHERE state='planned' LIMIT 1").fetchone()
             or c.execute("SELECT 1 FROM sync_payload_use WHERE finalized=0 LIMIT 1").fetchone()
             or c.execute("SELECT 1 FROM sync_payload p WHERE NOT EXISTS (SELECT 1 FROM sync_payload_use u WHERE u.sha256=p.sha256) LIMIT 1").fetchone()):
         raise SyncStorageError("sync_pending_data_purge_unimplemented")
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_receive_group'").fetchone():
+        if c.execute("SELECT 1 FROM sync_receive_group WHERE state!='applied' LIMIT 1").fetchone() or c.execute("SELECT 1 FROM sync_receive_blob LIMIT 1").fetchone():
+            raise SyncStorageError("sync_pending_data_purge_unimplemented")
     has_index=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_lineage'").fetchone()
     if not has_index:
         if c.execute("SELECT 1 FROM sync_revision LIMIT 1").fetchone():
@@ -66,6 +69,8 @@ def erase_capture(connection, owner, material_ids, *, source_run_ids=(), source_
         hashes.update(row[0] for row in c.execute("SELECT sha256 FROM sync_payload_use WHERE revision_id=?",(rid,)))
         c.execute("DELETE FROM sync_payload_use WHERE revision_id=?",(rid,))
         c.execute("DELETE FROM sync_head WHERE revision_id=?",(rid,))
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_selected'").fetchone():
+            c.execute("DELETE FROM sync_selected WHERE revision_id=?",(rid,))
         c.execute("DELETE FROM sync_revision WHERE revision_id=?",(rid,))
         c.execute("DELETE FROM sync_lineage WHERE revision_id=?",(rid,))
     for sha in hashes:

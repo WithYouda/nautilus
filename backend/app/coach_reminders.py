@@ -178,6 +178,11 @@ class CoachReminders:
         if not settings['enabled']: return items,active,quiet
         local=now.astimezone(ZoneInfo(settings['timezone']));settings_row=c.execute('SELECT settings_json,updated_at FROM learning_coach_reminder_settings WHERE owner_id=?',(owner,)).fetchone()
         activated=parse(json.loads(settings_row['settings_json']).get('activated_at',settings_row['updated_at']))
+        sync_cutoff=None
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_reminder_fence'").fetchone():
+            fence=c.execute('SELECT not_before FROM sync_reminder_fence WHERE owner_id=?',(owner,)).fetchone()
+            if fence:
+                sync_cutoff=parse(fence[0])
         schedule={}
         for item in items:
             if item['future_due_at']:
@@ -190,7 +195,10 @@ class CoachReminders:
                 hour,minute=map(int,slot['time'].split(':'));due=day.replace(hour=hour,minute=minute,second=0,microsecond=0)
                 if due.astimezone(timezone.utc)>=activated: schedule[iso(due)]=True
         for scheduled,fixed in sorted(schedule.items()):
-            due=parse(scheduled);source=self._source(items,due,fixed)
+            due=parse(scheduled)
+            if sync_cutoff is not None and due<sync_cutoff:
+                continue
+            source=self._source(items,due,fixed)
             if source is None: continue
             occurrence=digest({'owner':owner,'scheduled_at':scheduled})
             for stage,when in [('initial',due),('followup',due+timedelta(minutes=settings['followup_delay_minutes']))]:
