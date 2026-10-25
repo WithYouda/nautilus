@@ -20,7 +20,7 @@ RETRY_DELAYS = (0.5, 1.0)
 ERROR_TYPES = frozenset({
     'ConnectError', 'ConnectTimeout', 'ReadError', 'ReadTimeout', 'WriteError', 'WriteTimeout',
     'PoolTimeout', 'ProxyError', 'RemoteProtocolError', 'LocalProtocolError', 'ProtocolError',
-    'TimeoutError', 'CancelledError', 'gaierror', 'SSLError', 'SSLCertVerificationError',
+    'TimeoutError', 'CancelledError', 'gaierror', 'SSLError', 'SSLEOFError', 'SSLCertVerificationError',
     'OSError', 'ConnectionRefusedError', 'ConnectionResetError', 'BrokenPipeError',
     'ProviderError', 'DomainError', 'ValueError', 'RuntimeError',
 })
@@ -88,6 +88,10 @@ def error_details(error: BaseException) -> dict:
         code, stage = ('dns_temporary' if number == socket.EAI_AGAIN or 'temporary failure' in text else 'dns_not_found'), 'dns'
     elif any(isinstance(item, ssl.SSLCertVerificationError) for item in chain) or 'certificate_verify_failed' in text:
         code, stage = 'tls_certificate', 'tls'
+    elif (any(isinstance(item, ssl.SSLEOFError) for item in chain)
+          or 'unexpected_eof_while_reading' in text
+          or (number == ssl.SSL_ERROR_EOF and (any(isinstance(item, ssl.SSLError) for item in chain) or '[ssl:' in text))):
+        code, stage = 'tls_eof', 'tls'
     elif any(isinstance(item, ssl.SSLError) for item in chain) or '[ssl:' in text:
         code, stage = 'tls_error', 'tls'
     elif isinstance(error, httpx.ConnectTimeout):
@@ -269,7 +273,8 @@ class ProviderHTTPClient(httpx.AsyncClient):
             except httpx.HTTPError as error:
                 details = error_details(error)
                 retry = (isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout))
-                         and details['error_stage'] not in {'tls'} and attempt < maximum)
+                         and (details['error_stage'] != 'tls' or details['code'] == 'tls_eof')
+                         and attempt < maximum)
                 if context:
                     context.last_error = details
                     context.record('provider.retry' if retry else 'provider.failed',

@@ -280,3 +280,55 @@ def test_title_retry_and_final_outcome_are_logged_separately_from_answer(tmp_pat
         assert [r['event'] for r in title] == ['provider.retry', 'provider.recovered', 'ai.run_finished']
         assert title[-1]['result'] == 'succeeded' and title[-1]['run_id'] != run['id']
         assert 'Private title inputs' not in json.dumps(rows) and 'private title error' not in json.dumps(rows)
+
+
+@pytest.mark.parametrize('cause', [
+    ssl.SSLEOFError(ssl.SSL_ERROR_EOF, 'private EOF marker'),
+    ssl.SSLError(ssl.SSL_ERROR_EOF, 'private EOF marker'),
+    OSError('[SSL: UNEXPECTED_EOF_WHILE_READING] private EOF marker'),
+])
+async def test_tls_early_disconnect_retries_only_before_http_response(tmp_path, cause):
+    calls=[]
+    def handler(request):
+        calls.append(request.content)
+        if len(calls)==1:raise httpx.ConnectError('private connection marker') from cause
+        return httpx.Response(200,json={'ok':True})
+    diagnostic=context(tmp_path)
+    async with ProviderHTTPClient(transport=httpx.MockTransport(handler),diagnostics=diagnostic) as client:
+        assert (await client.post('https://provider.example',json={'private':'body-marker'})).status_code==200
+    assert len(calls)==2 and calls[0]==calls[1]
+    rows=diagnostic.service.read('owner')['entries']
+    assert rows[0]['event']=='provider.retry' and rows[0]['code']=='tls_eof'
+    assert rows[1]['event']=='provider.recovered' and rows[1]['attempt']==2
+    assert 'private' not in json.dumps(rows) and 'body-marker' not in json.dumps(rows)
+    diagnostic.service.close()
+
+
+@pytest.mark.parametrize('cause,expected', [
+    (ssl.SSLEOFError(ssl.SSL_ERROR_EOF,'EOF'),3),
+    (ssl.SSLCertVerificationError(1,'certificate_verify_failed'),1),
+    (ssl.SSLError(1,'WRONG_VERSION_NUMBER'),1),
+])
+async def test_tls_retries_remain_bounded_and_do_not_retry_certificates_or_protocol(tmp_path,cause,expected):
+    attempts=[]
+    def handler(request):
+        attempts.append(1)
+        raise httpx.ConnectError('synthetic') from cause
+    async with ProviderHTTPClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(httpx.ConnectError):await client.post('https://provider.example')
+    assert len(attempts)==expected
+
+
+async def test_tls_eof_after_response_headers_does_not_replay_request(tmp_path):
+    attempts=[]
+    class Broken(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'partial'
+            raise httpx.ConnectError('body failure') from ssl.SSLEOFError(ssl.SSL_ERROR_EOF,'EOF')
+    def handler(request):attempts.append(1);return httpx.Response(200,stream=Broken())
+    diagnostic=context(tmp_path)
+    async with ProviderHTTPClient(transport=httpx.MockTransport(handler),diagnostics=diagnostic) as client:
+        with pytest.raises(httpx.ConnectError):await client.post('https://provider.example')
+    assert len(attempts)==1
+    assert diagnostic.service.read('owner')['entries'][-1]['code']=='read_error'
+    diagnostic.service.close()

@@ -90,11 +90,15 @@ class OutboundReview:
                     result = 'public'
                 elif value.get('decision') == 'confirm' and value.get('reason') in REASONS:
                     result = value['reason']
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as cause:
+            error = cause
+            result = 'canceled'
             raise
         except Exception as cause:
             error = cause
             result = 'review_failed'
         finally:
-            diagnostic.finish('failed' if error else 'succeeded', error)
+            diagnostic.record('outbound.review_decided', code=result,
+                result='public' if result == 'public' else 'canceled' if result == 'canceled' else 'confirmation')
+            diagnostic.finish('canceled' if result == 'canceled' else 'failed' if error else 'succeeded', error)
         return result

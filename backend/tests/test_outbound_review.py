@@ -259,3 +259,28 @@ async def test_discussion_public_query_uses_same_review_before_external_service(
     assert len([p for url,p in calls if url==SEARCH_URL])==1
     assert len([p for _,p in calls if MARKER in str(p)])==1
     assert not service.outbound.pending
+
+
+def test_transient_tls_disconnect_during_review_does_not_show_confirmation(tmp_path,monkeypatch):
+    import ssl
+    monkeypatch.setattr('app.provider_network.RETRY_DELAYS',(0,0))
+    normal,calls=handler('上海天气');review_attempts=[]
+    def flaky(request):
+        if MARKER in request.content.decode():
+            review_attempts.append(1)
+            if len(review_attempts)==1:
+                raise httpx.ConnectError('synthetic disconnect') from ssl.SSLEOFError(ssl.SSL_ERROR_EOF,'EOF')
+        return normal(request)
+    with make_client(tmp_path,flaky) as client:
+        cid=_setup(client)
+        client.put('/api/diagnostics/settings',json={'enabled':True})
+        accepted=send(client,cid)
+        events=read_sse(client,accepted['id'])
+        assert events[-1][0]=='done'
+        assert len(review_attempts)==2
+        assert sum(url==SEARCH_URL for url,_ in calls)==1
+        assert not client.get(f'/api/outbound/requests?kind=conversation&scope_id={cid}').json()['items']
+        logs=client.get('/api/diagnostics').json()['entries']
+        verdicts=[e for e in logs if e['event']=='outbound.review_decided']
+        assert len(verdicts)==1 and verdicts[0]['code']=='public'
+        assert not any('上海天气' in json.dumps(e,ensure_ascii=False) for e in logs)
