@@ -34,6 +34,7 @@ class QuestionDiscussionService:
         self.tasks = {}
         self.recorders = {}
         self.current_state = None
+        self.suggestions = None
         self.model_control = getattr(self.chats, 'model_control', None)
         self.outbound = getattr(self.chats, "outbound", None) or OutboundApprovals()
 
@@ -769,6 +770,8 @@ class QuestionDiscussionService:
                         (json.dumps(current_snapshot, ensure_ascii=False), turn_id))
                 from .branch_maps import name_new_discussion_turn
                 name_new_discussion_turn(c, discussion_id, turn_id)
+            if self.suggestions:
+                self.suggestions.schedule(owner, 'discussion', discussion_id, turn_id)
         except BaseException as error:
             failure = error
             try:

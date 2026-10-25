@@ -90,6 +90,7 @@ class AiRunManager:
         self._runs: "OrderedDict[str, RunState]" = OrderedDict()
         self._provider_slots = asyncio.Semaphore(MAX_CONCURRENT_PROVIDER_RUNS)
         self._title_tasks: set[asyncio.Task] = set()
+        self.suggestions = None
         self.outbound = getattr(conversations, "outbound", None) or OutboundApprovals()
 
     # ------------------------------------------------------------------
@@ -301,6 +302,8 @@ class AiRunManager:
             self._finish(state, "canceled" if state.cancel_requested else "succeeded")
             if state.status == "succeeded":
                 self._schedule_automatic_title(state, config)
+                if self.suggestions:
+                    self.suggestions.schedule(state.identity_id, 'conversation', state.conversation_id, state.response_message_id)
         except asyncio.CancelledError as error:
             failure = error
             self._finish(state, "canceled")
@@ -376,7 +379,7 @@ class AiRunManager:
             self._execute_title_run(
                 prepared["run"]["id"],
                 prepared["inputs"],
-                config,
+                prepared["provider_config"],
             )
         )
         self._track_title_task(task)
@@ -418,13 +421,7 @@ class AiRunManager:
                 if not active:
                     raise asyncio.CancelledError()
             diagnostic.check = check_title
-            title_config = ProviderConfig(
-                base_url=config.base_url,
-                model=config.model,
-                api_key=config.api_key,
-                timeout_seconds=max(5, min(int(config.timeout_seconds), 30)),
-                provider_kind=config.provider_kind,
-            )
+            title_config = replace(config, timeout_seconds=max(5, min(int(config.timeout_seconds), 30)), web_search=False)
             provider = build_provider(title_config, transport=self.transport)
             provider.diagnostics = diagnostic
             prompt = self.conversations.build_title_prompt(inputs)

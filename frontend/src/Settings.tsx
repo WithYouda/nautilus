@@ -1,7 +1,7 @@
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AiProvider, TeachingMethod } from './api';
+import { listAiProviders, type AiProvider, type TeachingMethod } from './api';
 import DialogPortal from './DialogPortal';
 import SearchControls from './SearchControls';
 import { getPreferences, savePreferences, type ConflictPolicy, type UserPreferences } from './preferences';
@@ -21,6 +21,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
   open: boolean; section: SettingsSection; provider: AiProvider | null; onClose: () => void;
   onOpenSearchSettings: () => void; onOpenProviderSettings: () => void;
 }) {
+  const [providers, setProviders] = useState<AiProvider[]>([]);
   const [draft, setDraft] = useState<UserPreferences>(initial);
   const [baseline, setBaseline] = useState<UserPreferences>(initial);
   const [loading, setLoading] = useState(false);
@@ -31,12 +32,12 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
     if (!open) return;
     let active = true;
     setLoading(true); setLoaded(false); setError('');
-    void getPreferences().then(value => { if (active) { setDraft(value); setBaseline(value); setLoaded(true); } })
+    void Promise.all([getPreferences(), listAiProviders()]).then(([value, models]) => { if (active) { setDraft(value); setBaseline(value); setProviders(models); setLoaded(true); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : '无法读取学习设置。'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [open]);
-  useEffect(() => { if (open && loaded) { const id = {coach:'background-coach-settings', reminders:'coach-reminder-settings', statistics:'statistics-settings'}[section as 'coach' | 'reminders' | 'statistics']; if(id) document.getElementById(id)?.scrollIntoView({ block: 'start' }); } }, [open, loaded, section]);
+  useEffect(() => { if (open && loaded) { const id = {coach:'background-coach-settings', reminders:'coach-reminder-settings', statistics:'statistics-settings', provider:'auxiliary-model-settings'}[section as 'coach' | 'reminders' | 'statistics' | 'provider']; if(id) document.getElementById(id)?.scrollIntoView({ block: 'start' }); } }, [open, loaded, section]);
   if (!open) return null;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const close = () => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) onClose(); };
@@ -83,6 +84,20 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
           <section className={section === 'search' ? 'is-target' : ''}><h3>联网搜索</h3><p>上传或选用资料不会自动关闭联网。这里设置未单独调整的对话所用默认模式；对话中仍可单独调整。</p>
             <div className="unified-search-choice"><span>默认模式</span><SearchControls value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} providerKind={provider?.api_protocol} onOpenSettings={onOpenSearchSettings} /></div>
             <button className="button button--quiet" type="button" onClick={onOpenSearchSettings}>管理搜索服务与高级设置</button>
+          </section>
+          <section id="auxiliary-model-settings"><h3>功能模型</h3>
+            {(['suggestion_model', 'title_model'] as const).map(key => {
+              const selected = draft[key];
+              const value = selected ? `${selected.provider_profile_id}:${selected.provider_model_id}` : '';
+              const exists = providers.some(p => p.models?.some(m => `${p.id}:${m.id}` === value));
+              return <label className="field" key={key}><span>{key === 'suggestion_model' ? '建议生成模型' : '标题生成模型'}</span>
+                <select value={value} onChange={event => { const [provider_profile_id, provider_model_id] = event.target.value.split(':'); setDraft(current => ({ ...current, [key]: event.target.value ? { provider_profile_id, provider_model_id } : null })); }}>
+                  <option value="">跟随当前对话模型</option>
+                  {value && !exists && <option value={value} disabled>原模型已不可用</option>}
+                  {providers.map(p => <optgroup key={p.id} label={p.display_name}>{p.models?.map(m => <option key={m.id} value={`${p.id}:${m.id}`} disabled={!p.enabled || !p.has_api_key || !m.enabled || m.discovery_status === 'unavailable'}>{m.display_name || m.model_id}</option>)}</optgroup>)}
+                </select>
+              </label>;
+            })}
           </section>
           <section className={section === 'provider' ? 'is-target' : ''}><h3>AI 提供方</h3><p>配置模型、协议与凭据。</p><button className="button button--quiet" type="button" onClick={onOpenProviderSettings}>打开提供方设置</button></section>
           <section><DiagnosticSettings onOpen={() => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { onClose(); window.dispatchEvent(new Event('nautilus:open-diagnostics')); } }} /></section>

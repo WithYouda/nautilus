@@ -309,15 +309,19 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 self._json(401, {"error": {"message": "Synthetic temporary teaching-check rejection"}})
                 return
         scenario = model if model in {"mock-success", "mock-first-response", "mock-python", "mock-reasoning", "mock-refresh", "mock-slow", "mock-evidence", "mock-error", "mock-math", "mock-review", "mock-search-tools", "mock-process-tools", "mock-knowledge-tools"} else "mock-success"
-        is_title_request = payload.get("stream") is not True and int(payload.get("max_tokens") or 0) >= 256
-        STATE.requested(f"title:{scenario}" if is_title_request else scenario)
+        system_prompt = str(payload.get('messages', [{}])[0].get('content', ''))
+        is_suggestion = payload.get('stream') is not True and '后续消息建议' in system_prompt
+        is_title_request = payload.get('stream') is not True and '你为学习对话生成简短标题' in system_prompt
+        STATE.requested(f"suggestion:{scenario}" if is_suggestion else f"title:{scenario}" if is_title_request else scenario)
 
         if scenario == "mock-error":
             self._json(401, {"error": {"message": "Mock provider rejected the API key"}})
             return
         if payload.get("stream") is not True:
             prompt = " ".join(str(message.get('content', '')) for message in payload.get('messages', []))
-            if 'output_schema' in prompt and 'goal_title' in prompt:
+            if is_suggestion:
+                content = '我想试着解释一下 words[-2] 的含义。'
+            elif 'output_schema' in prompt and 'goal_title' in prompt:
                 content = json.dumps(dict(goal_title='解释一个日志匹配', goal_description='合成学习目标',
                     plan_title='一次小练习', plan_description='合成学习安排', action_title='解释日志样例',
                     context_key='synthetic-continuity', outcome_object='日志样例', outcome_behavior='解释匹配过程',

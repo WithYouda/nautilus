@@ -2308,12 +2308,22 @@ class ConversationService:
             {"role": "user", "content": transcript},
         ]
 
+    def auxiliary_runtime(self, owner, kind, scope_id, feature):
+        choice = self.preferences.get(owner).get(f'{feature}_model') if self.preferences else None
+        if choice is not None:
+            return self.model_control.runtime(owner, 'global', 'default', {'model': choice})
+        return self.model_control.runtime(owner, kind, scope_id)
+
     def prepare_automatic_title_run(
         self,
         identity_id: str,
         conversation_id: str,
         trigger_ai_run_id: str,
     ) -> dict[str, Any] | None:
+        current = self.owned_conversation(identity_id, conversation_id)
+        if current['title_generation_status'] != 'pending':
+            return None
+        profile, config, snapshot = self.auxiliary_runtime(identity_id, 'conversation', conversation_id, 'title')
         now = _now()
         title_run_id = _id()
         try:
@@ -2354,13 +2364,13 @@ class ConversationService:
                         identity_id,
                         conversation_id,
                         trigger_ai_run_id,
-                        trigger["provider_profile_id"],
-                        trigger["provider_model_id"],
-                        trigger["provider_kind"],
-                        trigger["model"],
-                        trigger["snapshot_schema_version"] or 1,
-                        trigger["config_snapshot_json"],
-                        trigger["credential_version"],
+                        profile["id"],
+                        snapshot["model"]["id"],
+                        config.provider_kind,
+                        config.model,
+                        1,
+                        json.dumps(snapshot, ensure_ascii=False),
+                        snapshot["credential"]["version"],
                         conversation["title_revision"],
                         json.dumps([item["id"] for item in inputs]),
                         now,
@@ -2378,14 +2388,14 @@ class ConversationService:
             return None
         row = self.database.fetchone("SELECT * FROM conversation_title_run WHERE id = ?", (title_run_id,))
         assert row is not None
-        return {"run": self._title_run_public(row), "inputs": inputs}
+        return {"run": self._title_run_public(row), "inputs": inputs, "provider_config": config}
 
     def prepare_manual_title_run(
         self,
         identity_id: str,
         conversation_id: str,
     ) -> dict[str, Any]:
-        profile, config, snapshot = self.runtime_for_conversation(identity_id, conversation_id)
+        profile, config, snapshot = self.auxiliary_runtime(identity_id, 'conversation', conversation_id, 'title')
         now = _now()
         title_run_id = _id()
         try:

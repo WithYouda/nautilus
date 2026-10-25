@@ -20,12 +20,13 @@ class PreferencesService:
         self.credentials = credentials
         self.search = search
         self._lock = threading.RLock()
+        self.model_control = None
 
     def get(self, owner: str) -> dict:
         with self._lock:
             raw = self.credentials.get(f"learning-preferences:{owner}")
             if raw is None:
-                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False}
+                return {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None}
             try:
                 value = json.loads(raw)
                 if not isinstance(value, dict):
@@ -44,14 +45,28 @@ class PreferencesService:
                 payload = {**payload, 'statistics_timezone': self.get(owner)['statistics_timezone']}
             if isinstance(payload, dict) and 'show_answer_metrics' not in payload:
                 payload = {**payload, 'show_answer_metrics': self.get(owner)['show_answer_metrics']}
+            previous = self.get(owner)
+            if isinstance(payload, dict):
+                payload = {**{key: previous[key] for key in ('suggestion_model', 'title_model')}, **payload}
             value = self._validate(owner, payload)
+            for key in ('suggestion_model', 'title_model'):
+                if value[key] is not None and value[key] != previous[key] and self.model_control is not None:
+                    self.model_control.runtime(owner, 'global', 'default', {'model': value[key]})
             self.credentials.set(f"learning-preferences:{owner}", json.dumps(value, ensure_ascii=False))
             return copy.deepcopy(value)
 
     def _validate(self, owner: str, payload: dict, *, verify_service: bool = True) -> dict:
         if (not isinstance(payload, dict) or not {'conflict_policy', 'search'} <= set(payload)
-                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics'}):
+                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics', 'suggestion_model', 'title_model'}):
             raise PreferencesError("学习设置格式不正确")
+        models = {}
+        for key in ('suggestion_model', 'title_model'):
+            choice = payload.get(key)
+            if choice is not None and (not isinstance(choice, dict)
+                    or set(choice) != {'provider_profile_id', 'provider_model_id'}
+                    or any(not isinstance(v, str) or not v.strip() for v in choice.values())):
+                raise PreferencesError('请选择有效的功能模型')
+            models[key] = copy.deepcopy(choice)
         show_metrics = payload.get('show_answer_metrics', False)
         if not isinstance(show_metrics, bool):
             raise PreferencesError('回答生成信息显示设置必须是开关值')
@@ -101,4 +116,4 @@ class PreferencesService:
             saved["service_id"] = service_id
             if parameters:
                 saved["parameters"] = copy.deepcopy(parameters)
-        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone, "show_answer_metrics": show_metrics}
+        return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone, "show_answer_metrics": show_metrics, **models}

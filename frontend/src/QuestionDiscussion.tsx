@@ -1,3 +1,4 @@
+import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
 import { PythonContext } from "./PythonCode";
 import useConversationState, { isStateConflict, isStateRejected } from './useConversationState';
@@ -92,6 +93,9 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
 
   const replyHistory = useReplyHistory(`discussion:${id}`, (discussion?.turns ?? []).map(turn => ({id:turn.id, parentId:turn.parent_turn_id, groupId:turn.question_id})), runningTurn?.id, { leaf: sharedState.snapshot.leaf_id, paths: sharedState.snapshot.paths, ready: sharedState.ready, select: (leaf_id, paths) => sharedState.save({ leaf_id, paths }) });
   const visibleTurns = replyHistory.path.map(turnId => discussion!.turns.find(turn => turn.id === turnId)!);
+  const lastAnswer = visibleTurns.at(-1);
+  const nextSuggestion = useNextSuggestion('discussion', id, lastAnswer?.status === 'succeeded' ? lastAnswer.id : null,
+    sharedState.ready && !sharedState.blocked && !busy && !branchBusy && !running && !pending && !editingTurnId && !discussion?.purged, JSON.stringify(sourceScope));
   const teachingPath = replyHistory.path.join(':');
   useEffect(() => { setSelectedTeachingMode(null); }, [id, teachingPath]);
   useEffect(() => {
@@ -248,11 +252,11 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     <details className="model-control-entry" ref={modelEntry}><summary>模型配置</summary><ModelControlEditor control={modelControl} allowOnce disabled={busy || Boolean(pending) || Boolean(editingTurnId)} /></details>
     <LearningChatPanel title={discussion?.title ?? "讨论这道题"} autoFollow={!editingTurnId && (replyHistory.following || busy) && Boolean(discussion?.turns.length || pending)} followToken={`${id}:${(discussion?.turns.length ?? 0) + (pending ? 1 : 0)}`}
       notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={running} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
-      composer={discussion && !discussion.purged && <LearningComposer
+      composer={discussion && !discussion.purged && <LearningComposer nextSuggestion={nextSuggestion}
         sendSettings={<ReasoningControl control={modelControl} contextKey={id} disabled={sharedState.blocked || busy || branchBusy || Boolean(pending) || Boolean(editingTurnId)} />}
         id="question-discussion-input" label="继续提问或回答拓展问题" value={content}
         onChange={value => { setContent(value); drafts.current.set(id, value); key.current = requestId(); }}
-        onSubmit={event => { event.preventDefault(); void send(); }}
+        onSubmit={event => { event.preventDefault(); void send(content.trim() || nextSuggestion); }}
         placeholder={discussion.turns.some(turn => turn.branch_conclusion && turn.status !== 'purged') ? "基于合并内容，继续提问…" : "输入关于这道题的问题，或回答拓展问题"}
         disabled={sharedState.blocked || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)}
         attachments={<ComposerAttachments kind="discussion" id={id} identity={discussion.identity_id ?? discussion.verification_id} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} />}

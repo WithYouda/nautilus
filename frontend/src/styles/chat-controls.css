@@ -49,7 +49,7 @@ body .search-picker-panel select, body .search-picker-panel input, body .search-
   .reasoning-popover button[aria-label="关闭思考设置"], .search-picker-panel button[aria-label="关闭搜索选择"] { display: none; }
 }
 @media (max-height: 620px) {
-  .scene-study-room .scene-composer > textarea { min-height: 36px; max-height: 70px; }
+  .scene-study-room .scene-composer textarea { min-height: 36px; max-height: 70px; }
   .scene-study-room .scene-composer .reasoning-quick, .scene-study-room .conversation-model-trigger { min-height: 32px; }
 }
 

@@ -1,3 +1,4 @@
+import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
 import ConversationModelPicker from './ConversationModelPicker';
 import ConversationTitle from './ConversationTitle';
@@ -494,6 +495,10 @@ export default function AiLearningRoom({
     });
   },[initialAnchor,learningBrief?.session_id,learningBrief?.path_anchor?.conversation_id,learningBrief?.path_anchor?.leaf_id,conversationId,sharedState.ready,anchorRetry]);
   const visibleMessages = replyHistory.path.map(id => detail!.messages.find(message => message.id === id)!);
+  const lastAnswer = visibleMessages.at(-1);
+  const nextSuggestion = useNextSuggestion('conversation', conversationId,
+    lastAnswer?.role === 'assistant' && lastAnswer.status === 'complete' && !lastAnswer.source_scope?.purged ? lastAnswer.id : null,
+    entryReady && sharedState.ready && !sharedState.blocked && !branchBusy && !currentRun && !editingMessageId && !pendingSubmissionRef.current && !['loading', 'submitting', 'streaming', 'reconnecting'].includes(status), JSON.stringify(sourceScope));
   const teachingPath = replyHistory.path.join(':');
   useEffect(() => { setSelectedTeachingMode(null); }, [conversationId, teachingPath]);
   useEffect(() => {
@@ -901,7 +906,7 @@ export default function AiLearningRoom({
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await submitMessage(draft.trim());
+    await submitMessage(draft.trim() || nextSuggestion);
   }
 
   async function submitMessage(content: string, preserveDraft = false, regenerateMessageId?: string, editMessageId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null): Promise<boolean> {
@@ -1035,7 +1040,7 @@ export default function AiLearningRoom({
       event.nativeEvent.isComposing ||
       event.nativeEvent.keyCode === 229 ||
       !canSend ||
-      !draft.trim()
+      (!draft.trim() && !nextSuggestion)
     ) {
       return;
     }
@@ -1417,7 +1422,7 @@ export default function AiLearningRoom({
           {status === "failed" && !pendingSubmissionRef.current && !editingMessageId && detail?.messages.some((message) => message.role === "user") && (
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
-      </>} composer={<LearningComposer modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
+      </>} composer={<LearningComposer nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
         sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}

@@ -543,7 +543,7 @@ def test_successful_first_reply_generates_title_once_with_redacted_snapshot(tmp_
     def title_handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         calls.append(payload)
-        if payload.get("stream") is False:
+        if payload.get("stream") is False and "后续消息建议" not in str(payload.get("messages")):
             return httpx.Response(200, json={"choices": [{"message": {"content": "矩阵乘法学习步骤。"}}]})
         return streaming_handler(request)
 
@@ -577,9 +577,9 @@ def test_successful_first_reply_generates_title_once_with_redacted_snapshot(tmp_
         assert "api_key" not in title_run["config_snapshot_json"]
         assert "请解释矩阵乘法" not in title_run["config_snapshot_json"]
         assert json.loads(title_run["input_message_ids_json"])
-        title_calls = [payload for payload in calls if payload.get("stream") is False]
+        title_calls = [payload for payload in calls if payload.get("stream") is False and "后续消息建议" not in str(payload.get("messages"))]
         assert len(title_calls) == 1
-        assert title_calls[0]["max_tokens"] >= 256
+        assert title_calls[0].get("max_tokens") is None  # Preserve provider/model output policy.
 
         second = client.post(
             f"/api/ai/conversations/{conversation_id}/messages",
@@ -597,10 +597,10 @@ def test_reasoning_model_title_request_leaves_budget_for_final_content(tmp_path)
 
     def reasoning_title_handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
-        if payload.get("stream") is False:
-            budget = int(payload.get("max_tokens") or 0)
+        if payload.get("stream") is False and "后续消息建议" not in str(payload.get("messages")):
+            budget = payload.get("max_tokens")
             title_budgets.append(budget)
-            if budget <= 48:
+            if budget is not None and budget <= 48:
                 return httpx.Response(
                     200,
                     json={
@@ -646,7 +646,7 @@ def test_reasoning_model_title_request_leaves_budget_for_final_content(tmp_path)
                 break
             time.sleep(0.02)
 
-        assert title_budgets and title_budgets[0] >= 256
+        assert title_budgets and (title_budgets[0] is None or title_budgets[0] >= 256)
         assert detail["conversation"]["title"] == "矩阵乘法理解与练习"
         assert detail["conversation"]["title_source"] == "ai"
 
@@ -657,7 +657,7 @@ def test_title_failure_keeps_fallback_and_manual_regeneration_can_recover(tmp_pa
     def title_handler(request: httpx.Request) -> httpx.Response:
         nonlocal title_attempts
         payload = json.loads(request.content)
-        if payload.get("stream") is False:
+        if payload.get("stream") is False and "后续消息建议" not in str(payload.get("messages")):
             title_attempts += 1
             if title_attempts == 1:
                 return httpx.Response(500, json={"error": {"message": "temporary title failure"}})

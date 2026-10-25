@@ -138,25 +138,29 @@ export function LearningUserMessage({ content, automatic, editing, onStartEdit, 
   return <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector }: {
-  scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector, nextSuggestion = '' }: {
+  nextSuggestion?: string; scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
   textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode; tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
 }) {
   const localRef = useRef<HTMLTextAreaElement>(null);
   const ref = textareaRef ?? localRef;
+  const suggested = !value.trim() && Boolean(nextSuggestion) && !disabled;
+  const suggestionRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const input = ref.current;
-    if (input) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; }
-  }, [value, ref]);
-  const input = (<textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
+    if (input) { input.style.height = 'auto'; input.style.height = `${Math.max(input.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + 12 : 0)}px`; }
+  }, [value, ref, suggested, nextSuggestion]);
+  const input = (<div className="next-suggestion-input"><textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
       onKeyDown={onKeyDown ?? (event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
           event.preventDefault();
-          if (!disabled && !sendDisabled && value.trim()) event.currentTarget.form?.requestSubmit();
+          if (!disabled && !sendDisabled && (value.trim() || suggested)) event.currentTarget.form?.requestSubmit();
         }
-      })} placeholder={placeholder} rows={1} maxLength={maxLength} disabled={disabled} />);
+      })} placeholder={suggested ? '' : placeholder} rows={1} maxLength={maxLength} disabled={disabled} />
+      {suggested && <button ref={suggestionRef} className="next-suggestion-text" type="button" aria-label="编辑建议" onClick={() => { onChange(nextSuggestion); ref.current?.focus(); }}>{nextSuggestion}</button>}
+    </div>);
   if (scene) return <form className="ai-composer scene-composer" onSubmit={onSubmit}>
     <label htmlFor={id}>{label}</label>
     {attachments}
@@ -165,7 +169,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
       {modelSelector}{sendSettings}
       {tools}
       {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
-        : <button className="scene-send" type="submit" disabled={disabled || sendDisabled || !value.trim()} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
+        : <button className={`scene-send${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
     </div>
   </form>;
   return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
@@ -174,7 +178,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     <div className={`ai-composer-input${attachments ? "" : " ai-composer-input--plain"}`}>{attachments}
     {input}</div>
     <div className="ai-composer-actions"><span>Enter 发送 · Shift+Enter 换行</span>
-      <div>{tools}{actions}{sendSettings}<button className="button button--accent button--with-icon" type="submit" disabled={disabled || sendDisabled || !value.trim()}><Send size={14} />{sendLabel}</button></div>
+      <div>{tools}{actions}{sendSettings}<button className={`button button--accent button--with-icon${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested}><Send size={14} />{sendLabel}</button></div>
     </div>
   </form>;
 }

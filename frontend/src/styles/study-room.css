@@ -101,7 +101,8 @@
 .scene-study-room .ai-message--failed { border-left: 2px solid #d73520; padding-left: 12px; }
 .scene-study-room .ai-chat-notice { flex: none; max-height: 24dvh; overflow: auto; font-size: 13px; }
 .scene-study-room .scene-composer { display: grid; grid-template-columns: 44px minmax(0, 1fr); flex: none; gap: 0; margin: 4px 28px 20px 20px; padding: 15px 20px 9px 24px; }
-.scene-study-room .scene-composer > textarea { grid-row: 2; grid-column: 1 / -1; height: auto; min-height: 65px; max-height: min(160px, 22dvh); width: 100%; border: 0; outline: none; padding: 4px 0 12px; background: none; font-size: 14px; line-height: 1.8; color: #2b4656; }
+.scene-study-room .scene-composer > .next-suggestion-input { grid-row: 2; grid-column: 1 / -1; }
+.scene-study-room .scene-composer textarea { grid-row: 2; grid-column: 1 / -1; height: auto; min-height: 65px; max-height: min(160px, 22dvh); width: 100%; border: 0; outline: none; padding: 4px 0 12px; background: none; font-size: 14px; line-height: 1.8; color: #2b4656; }
 .scene-study-room .scene-composer textarea::placeholder { color: #688598; }
 .scene-study-room .scene-composer:focus-within:after { border-right-color: #52768c; border-bottom-color: #52768c; }
 .scene-composer .composer-attachment-cards { grid-row: 1; max-height: 18dvh; margin-bottom: 8px; }
@@ -133,5 +134,5 @@
   .room-conversation-title > span { font-size: 24px; }
   .room-context-row { margin-top: 6px; }
   .scene-study-room .scene-composer { margin-bottom: 12px; padding-top: 7px; }
-  .scene-study-room .scene-composer > textarea { min-height: 42px; max-height: 90px; padding-bottom: 6px; }
+  .scene-study-room .scene-composer textarea { min-height: 42px; max-height: 90px; padding-bottom: 6px; }
 }

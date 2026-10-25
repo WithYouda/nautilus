@@ -152,6 +152,7 @@ def create_app(
         discussion_service = QuestionDiscussionService(verification_service)
         model_control_service = ModelControlService(learning_service, conversation_service)
         conversation_service.model_control = model_control_service
+        preferences_service.model_control = model_control_service
         discussion_service.model_control = model_control_service
         current_state = CurrentConversationState(material_service, conversation_service, discussion_service, search_service)
         conversation_service.current_state = current_state
@@ -163,6 +164,11 @@ def create_app(
         if interrupted_title_runs:
             logger.warning("Recovered %s interrupted conversation title runs.", interrupted_title_runs)
         ai_run_manager = AiRunManager(conversation_service, transport=provider_transport)
+        from .next_suggestion import NextSuggestionService
+        suggestions = NextSuggestionService(conversation_service, discussion_service, ai_run_manager)
+        ai_run_manager.suggestions = suggestions
+        discussion_service.suggestions = suggestions
+        app.state.next_suggestions = suggestions
         persona_service = PersonaService(conversation_service, transport=provider_transport, slots=ai_run_manager._provider_slots)
         conversation_service.personas = persona_service
         learning_service.personas = persona_service
@@ -256,6 +262,7 @@ def create_app(
             await graph_service.shutdown()
             await discussion_service.shutdown()
             await ai_run_manager.shutdown()
+            await suggestions.shutdown()
             await ocr_service.shutdown()
             diagnostic_service.record(identity['id'], module='system', event='service.stopped')
             logging.getLogger('nautilus').removeHandler(runtime_handler)
@@ -328,6 +335,8 @@ def create_app(
     app.include_router(materials.router)
     app.include_router(material_ocr.router)
     app.include_router(obsidian.router)
+    from .routers import next_suggestion
+    app.include_router(next_suggestion.router)
     app.include_router(preferences.router)
     app.include_router(adaptive_preferences.router)
     app.include_router(personas.router)
