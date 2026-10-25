@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
-import { Bot, Check, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, UserRound } from 'lucide-react';
+import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken }: {
@@ -39,7 +39,7 @@ function MessageVersions({ version, label }: { version?: MessageVersion; label: 
   </div>;
 }
 
-function CopyMessageButton({ content }: { content: string }) {
+export function CopyMessageButton({ content, label = '复制' }: { content: string; label?: string }) {
   const [copyState, setCopyState] = useState('');
   useEffect(() => {
     if (!copyState) return;
@@ -67,7 +67,7 @@ function CopyMessageButton({ content }: { content: string }) {
     } catch { setCopyState('复制失败，请手动选择正文复制'); }
   }
   return <>
-    <button className="icon-button" type="button" aria-label="复制" disabled={!content} onClick={() => void copy()} title={copyState || '复制'}>{copyState === '已复制' ? <Check size={15} /> : <Copy size={15} />}</button>
+    <button className="icon-button" type="button" aria-label={label} disabled={!content} onClick={() => void copy()} title={copyState || label}>{copyState === '已复制' ? <Check size={15} /> : <Copy size={15} />}</button>
     {copyState && <span className={copyState === '已复制' ? 'reply-sr-only' : ''} role="status">{copyState}</span>}
   </>;
 }
@@ -138,8 +138,8 @@ export function LearningUserMessage({ content, automatic, editing, onStartEdit, 
   return <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题' }: {
-  id: string; label?: string; value: string; onChange: (value: string) => void;
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop }: {
+  scene?: boolean; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
   textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode; tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
@@ -150,17 +150,32 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     const input = ref.current;
     if (input) { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; }
   }, [value, ref]);
-  return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
-    {suggestions && <div className="ai-composer-suggestions">{suggestions}</div>}
-    <label htmlFor={id}>{label}</label>
-    <div className={`ai-composer-input${attachments ? "" : " ai-composer-input--plain"}`}>{attachments}
-    <textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
+  const input = (<textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
       onKeyDown={onKeyDown ?? (event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
           event.preventDefault();
           if (!disabled && !sendDisabled && value.trim()) event.currentTarget.form?.requestSubmit();
         }
-      })} placeholder={placeholder} rows={1} maxLength={maxLength} disabled={disabled} /></div>
+      })} placeholder={placeholder} rows={1} maxLength={maxLength} disabled={disabled} />);
+  if (scene) return <form className="ai-composer scene-composer" onSubmit={onSubmit}>
+    <label htmlFor={id}>{label}</label>
+    {attachments}
+    {input}
+    <div className="scene-composer-toolbar">
+      <details className="scene-composer-tools">
+        <summary>工具<ChevronDown size={13} /></summary>
+        <div className="scene-tools-panel">{tools}{suggestions}</div>
+      </details>
+      {sendSettings}
+      {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
+        : <button className="scene-send" type="submit" disabled={disabled || sendDisabled || !value.trim()} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
+    </div>
+  </form>;
+  return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
+    {suggestions && <div className="ai-composer-suggestions">{suggestions}</div>}
+    <label htmlFor={id}>{label}</label>
+    <div className={`ai-composer-input${attachments ? "" : " ai-composer-input--plain"}`}>{attachments}
+    {input}</div>
     <div className="ai-composer-actions"><span>Enter 发送 · Shift+Enter 换行</span>
       <div>{tools}{actions}{sendSettings}<button className="button button--accent button--with-icon" type="submit" disabled={disabled || sendDisabled || !value.trim()}><Send size={14} />{sendLabel}</button></div>
     </div>

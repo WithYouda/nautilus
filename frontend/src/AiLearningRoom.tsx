@@ -1,3 +1,5 @@
+import ConversationTitle from './ConversationTitle';
+import './styles/study-room.css';
 import { recordAiDisplayTiming, type AiRunProgress } from './api';
 import { PythonContext } from "./PythonCode";
 import { COACH_SESSION_KEY, coachKey, getCoachConversation, listCoachConversations, openCoachConversation, type CoachConversationDetail, type CoachMessageContext } from './coach-conversation-api';
@@ -14,7 +16,7 @@ import { LearningChatPanel, LearningComposer, LearningMessage, LearningUserMessa
 import QuestionDiscussion from "./QuestionDiscussion";
 import { setReviewLocation } from "./LearningRecords";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
-import { ArrowLeft, Bot, Check, CircleAlert, History, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
 import SearchControls, { type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
@@ -287,6 +289,7 @@ export default function AiLearningRoom({
   task,
   coachMode = false,
   teacherName = "老师",
+  sceneControls,
   initialConversationId,
   initialAnchor,
   newConversation = false,
@@ -301,6 +304,7 @@ export default function AiLearningRoom({
   task: Task | null;
   coachMode?: boolean;
   teacherName?: string;
+  sceneControls?: ReactNode;
   initialConversationId?: string;
   initialAnchor?: LearningRoomBrief["path_anchor"];
   newConversation?: boolean;
@@ -312,6 +316,7 @@ export default function AiLearningRoom({
   onBack: () => void;
   onProviderOpen: () => void;
 }) {
+  const scene = Boolean(sceneControls) && !coachMode;
   const storageKey = coachMode ? COACH_SESSION_KEY : SESSION_KEY;
   const readCurrentSession = () => readSession(storageKey);
   const readConversation = useCallback((id: string) => coachMode ? getCoachConversation(id) : getAiConversation(id), [coachMode]);
@@ -381,6 +386,7 @@ export default function AiLearningRoom({
   const configLayerRef = useRef<HTMLDivElement | null>(null);
   const historyLayerRef = useRef<HTMLDivElement | null>(null);
   const contextLayerRef = useRef<HTMLDivElement | null>(null);
+  const roomRef = useRef<HTMLDivElement | null>(null);
   const deleteDialogRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // Only identifiers survive a refresh. Keep the question itself in memory
@@ -407,6 +413,24 @@ export default function AiLearningRoom({
   useDismissibleLayer(openLayer === "config", [configLayerRef], dismissLayer);
   useDismissibleLayer(openLayer === "history" && !historyDismissSuspended, [historyLayerRef, deleteDialogRef], dismissLayer);
   useDismissibleLayer(openLayer === "context", [contextLayerRef], dismissLayer);
+  useEffect(() => {
+    if (!scene) return;
+    const disclosures = () => Array.from(roomRef.current?.querySelectorAll<HTMLDetailsElement>('details.room-more[open], details.room-clock[open], details.scene-composer-tools[open]') ?? []);
+    const outside = (event: PointerEvent) => {
+      // Dialogs are portaled; preserve the disclosure that owns their return-focus target.
+      if (document.querySelector('[role="dialog"]')) return;
+      for (const node of disclosures()) if (!node.contains(event.target as Node)) node.open = false;
+    };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || openLayer || document.querySelector('[role="dialog"]')) return;
+      const node = disclosures().at(-1);
+      if (node) { event.preventDefault(); node.open = false; node.querySelector<HTMLElement>('summary')?.focus(); }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [scene, openLayer]);
+
 
   useEffect(() => {
     creationEpoch.current++; creatingConversation.current = null;
@@ -1206,41 +1230,41 @@ export default function AiLearningRoom({
   ) && !["loading", "submitting", "streaming", "reconnecting"].includes(status);
   const teaching = <TeachingState
     key={conversationId ?? 'new'} kind="conversation" scopeId={conversationId ?? ''} pathKey={teachingPath}
-    entries={conversationTeachingEntries(visibleMessages)} standalone={!learningBrief} showImmediate={!learningBrief}
+    entries={conversationTeachingEntries(visibleMessages)} standalone={!learningBrief} showImmediate={!learningBrief && !scene}
     defaultMode={sharedState.teachingDefault} selectedMode={pendingSubmissionRef.current ? pendingSubmissionRef.current.teachingMode ?? null : selectedTeachingMode} onModeChange={setSelectedTeachingMode}
     onAction={(action, label) => void submitMessage(label, true, undefined, undefined, undefined, action)}
     disabled={!entryReady || attachmentBusy || sharedState.blocked || branchBusy || Boolean(currentRun) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
     onUpdated={(answerId, record) => setDetail(previous => previous?.conversation.id === conversationId
       ? { ...previous, messages: previous.messages.map(message => message.id === answerId ? { ...message, teaching: record } : message) } : previous)} />;
 
-  return (
-    <>
-      {learningBrief?.action_id && learningBrief.delegation_id && <div className="verification-scroll" hidden={!verificationOpen || Boolean(discussionId)}>
-      <LearningVerification
-        brief={learningBrief}
-        reviewRefreshKey={String(discussionReviewVersion)}
-        onBack={() => setVerificationOpen(false)}
-        onDiscuss={id => { setDiscussionId(id); setReviewLocation("discussion", id); }}
-        onCompleted={() => { setVerificationCompleted(true); onBack(); }}
-      />
-      </div>}
-    {discussionId && <QuestionDiscussion id={discussionId} onNavigate={id => { setDiscussionId(id); setReviewLocation("discussion", id); }} onBack={() => { setDiscussionId(null); setReviewLocation("discussion", null); setDiscussionReviewVersion(value => value + 1); setVerificationOpen(true); }} />}
-    {learningBrief?.delegation_id && !learningBrief.history_only && <div className="verification-scroll" hidden={!completionOpen || verificationOpen || Boolean(discussionId)}><div className="verification-page">
-      <button className="button button--quiet" type="button" onClick={() => setCompletionOpen(false)}>返回学习室</button>
-      <LearningCompletion key={learningBrief.delegation_id} delegationId={learningBrief.delegation_id} onCompleted={onBack} />
-    </div></div>}
-    <div className={`ai-room${coachMode ? " coach-room" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
-      <header className="ai-room-header">
-        <div className="ai-room-heading">
-          <button className="button button--quiet button--compact button--with-icon" onClick={onBack} disabled={branchBusy} aria-label="返回工作区">
-            <ArrowLeft size={15} /><span>返回工作区</span>
-          </button>
-          <div>
-            <p className="eyebrow">{coachMode ? "NAUTILUS" : "LEARNING ROOM"}</p>
-            <h1>{coachMode ? teacherName : "学习室"}</h1>
-          </div>
-        </div>
-        <div className="ai-room-actions">
+  const contextControl = (<div className="ai-room-layer-anchor" ref={contextLayerRef}>
+            <button
+              className={`ai-room-tool-trigger ai-context-trigger${openLayer === "context" ? " is-open" : ""}`}
+              type="button"
+              aria-label="当前对话信息"
+              title="当前对话信息"
+              aria-expanded={openLayer === "context"}
+              aria-controls="ai-conversation-context-panel"
+              onClick={() => setOpenLayer((value) => value === "context" ? null : "context")}
+            >
+              <MapPin size={14} /><span>{contextTitle}</span>
+            </button>
+            {openLayer === "context" && <div id="ai-conversation-context-panel" className="ai-layer-panel ai-context-panel">
+              <div className="ai-layer-heading"><div><small>{displayScope.toUpperCase()} CONTEXT</small><strong>{contextTitle}</strong></div><button className="icon-button" type="button" onClick={() => setOpenLayer(null)} aria-label="关闭当前对话信息"><X size={15} /></button></div>
+              <p className="ai-context-panel-route">{learningContextRoute(displayContext, displayScope)}</p>
+              {coachMode ? <p className="coach-context-summary">{(detail as CoachConversationDetail | null)?.coach_context?.summary ?? "打开对话后可核对当前学习安排。"}</p> : displayContext ? <ContextFacts context={displayContext} /> : learningBrief ? <LearningRoomBriefDetails brief={learningBrief} /> : <p>本次对话不自动注入计划数据。</p>}
+            </div>}
+          </div>);
+  const branchMap = (!coachMode && conversationId && <BranchMap kind="conversation" id={conversationId} revision={`${detail?.conversation.title}:${detail?.messages.at(-1)?.status}:${detail?.messages.length}`} disabled={branchBusy || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
+        onNavigate={async (id, source) => { await handleConversationSwitch(id); if (source) setMapLocation({ id, source }); }}
+        onRenamed={async () => { const [next, list] = await Promise.all([readConversation(conversationId), listConversations()]); if (conversationIdRef.current === conversationId) { setDetail(next); setConversations(list); } }} />);
+  const learningControls = (<>{learningBrief && <><LearningRoomBriefCard brief={learningBrief} conversationId={conversationId} visibleMessages={visibleMessages} teaching={teaching} chatBusy={Boolean(currentRun) || status === "submitting" || status === "streaming" || status === "reconnecting"} /><div className="return-room-actions">
+        <button className="button button--quiet" disabled={branchBusy} onClick={async () => { try { const card = await getReturnReview(); if (card) await chooseReturnReview(card.id, "stop_for_now", `room-stop:${card.id}`); onBack(); } catch (reason) { setError(reason instanceof Error ? reason.message : "暂停未保存"); } }}>今天先停</button>
+        {learningBrief.delegation_id && !learningBrief.history_only && <button className="button button--quiet" type="button" aria-expanded={completionOpen} onClick={() => setCompletionOpen(value => !value)}>记录本次完成</button>}
+        {learningBrief.continuity_review_id && <button className="text-button" onClick={async () => { try { await chooseReturnReview(learningBrief.continuity_review_id!, "corrected", `corrected:${learningBrief.continuity_review_id}`); onBack(); } catch { setError("纠正未保存，请重试"); } }}>恢复错了，重新选择</button>}
+      </div></>}
+      {!coachMode && !learningBrief && teaching}</>);
+  const roomActions = (<div className="ai-room-actions">
           {!coachMode && <button ref={helpHistoryTriggerRef} className="ai-room-tool-trigger" type="button" aria-label="当前对话帮助记录" title="帮助记录" aria-haspopup="dialog" onClick={() => { setOpenLayer(null); setHelpHistoryOpen(true); }}>
             <ListChecks size={14} /><span>帮助记录</span>
           </button>}
@@ -1305,24 +1329,7 @@ export default function AiLearningRoom({
               </div>
             </div>}
           </div>
-          <div className="ai-room-layer-anchor" ref={contextLayerRef}>
-            <button
-              className={`ai-room-tool-trigger ai-context-trigger${openLayer === "context" ? " is-open" : ""}`}
-              type="button"
-              aria-label="当前对话信息"
-              title="当前对话信息"
-              aria-expanded={openLayer === "context"}
-              aria-controls="ai-conversation-context-panel"
-              onClick={() => setOpenLayer((value) => value === "context" ? null : "context")}
-            >
-              <MapPin size={14} /><span>{contextTitle}</span>
-            </button>
-            {openLayer === "context" && <div id="ai-conversation-context-panel" className="ai-layer-panel ai-context-panel">
-              <div className="ai-layer-heading"><div><small>{displayScope.toUpperCase()} CONTEXT</small><strong>{contextTitle}</strong></div><button className="icon-button" type="button" onClick={() => setOpenLayer(null)} aria-label="关闭当前对话信息"><X size={15} /></button></div>
-              <p className="ai-context-panel-route">{learningContextRoute(displayContext, displayScope)}</p>
-              {coachMode ? <p className="coach-context-summary">{(detail as CoachConversationDetail | null)?.coach_context?.summary ?? "打开对话后可核对当前学习安排。"}</p> : displayContext ? <ContextFacts context={displayContext} /> : learningBrief ? <LearningRoomBriefDetails brief={learningBrief} /> : <p>本次对话不自动注入计划数据。</p>}
-            </div>}
-          </div>
+          {!scene && contextControl}
           <div className="ai-room-layer-anchor" ref={configLayerRef}>
             <button
               className={`ai-config-trigger${openLayer === "config" ? " is-open" : ""}`}
@@ -1350,24 +1357,53 @@ export default function AiLearningRoom({
               {learningBrief?.action_id && learningBrief.delegation_id && <button className="button button--accent button--compact button--with-icon" type="button" disabled={branchBusy} aria-label={verificationCompleted ? "查看验证结果" : "进入验证"} onClick={() => setVerificationOpen(true)}>
             <ShieldCheck size={15} /><span>{verificationCompleted ? "查看验证结果" : "进入验证"}</span>
           </button>}
-          <button className="icon-button icon-button--bordered" onClick={handleNewConversation} disabled={!entryReady || branchBusy} title="新建对话" aria-label="新建对话"><Plus size={16} /></button>
+          <button className="icon-button icon-button--bordered" onClick={handleNewConversation} disabled={!entryReady || branchBusy} title="新建对话" aria-label="新建对话"><Plus size={16} />{scene && <span>新建对话</span>}</button>
+        {scene && <>{branchMap}<details className="room-learning-details"><summary>学习方式与安排</summary>{learningControls}</details></>}
+        </div>);
+
+  return (
+    <>
+      {learningBrief?.action_id && learningBrief.delegation_id && <div className="verification-scroll" hidden={!verificationOpen || Boolean(discussionId)}>
+      <LearningVerification
+        brief={learningBrief}
+        reviewRefreshKey={String(discussionReviewVersion)}
+        onBack={() => setVerificationOpen(false)}
+        onDiscuss={id => { setDiscussionId(id); setReviewLocation("discussion", id); }}
+        onCompleted={() => { setVerificationCompleted(true); onBack(); }}
+      />
+      </div>}
+    {discussionId && <QuestionDiscussion id={discussionId} onNavigate={id => { setDiscussionId(id); setReviewLocation("discussion", id); }} onBack={() => { setDiscussionId(null); setReviewLocation("discussion", null); setDiscussionReviewVersion(value => value + 1); setVerificationOpen(true); }} />}
+    {learningBrief?.delegation_id && !learningBrief.history_only && <div className="verification-scroll" hidden={!completionOpen || verificationOpen || Boolean(discussionId)}><div className="verification-page">
+      <button className="button button--quiet" type="button" onClick={() => setCompletionOpen(false)}>返回学习室</button>
+      <LearningCompletion key={learningBrief.delegation_id} delegationId={learningBrief.delegation_id} onCompleted={onBack} />
+    </div></div>}
+    <div ref={roomRef} className={`ai-room${coachMode ? " coach-room" : ""}${scene ? " scene-study-room" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
+      <header className="ai-room-header">
+        <div className="ai-room-heading">
+          <button className="button button--quiet button--compact button--with-icon" onClick={onBack} disabled={branchBusy} aria-label="返回工作区">
+            <ArrowLeft size={15} /><span>返回工作区</span>
+          </button>
+          {scene ? <ConversationTitle title={conversationTitle}/> : <div>
+            <p className="eyebrow">{coachMode ? "NAUTILUS" : "LEARNING ROOM"}</p>
+            <h1>{coachMode ? teacherName : "学习室"}</h1>
+          </div>}
         </div>
+        {scene ? <details className="room-more">
+          <summary aria-label="对话更多操作" title="对话更多操作"><MoreHorizontal size={22}/></summary>
+          <div className="room-more-panel">{roomActions}</div>
+        </details> : roomActions}
+        {scene && <div className="room-context-row">{contextControl}{sceneControls}</div>}
+
       </header>
 
     <ModelControlNotice control={modelControl} onOpen={openModelConfig} />
-    {learningBrief && <><CoachImmediateSignal signal={conversationTeachingEntries(visibleMessages).at(-1)?.teaching?.assignment_signal} /><LearningRoomBriefCard brief={learningBrief} conversationId={conversationId} visibleMessages={visibleMessages} teaching={teaching} chatBusy={Boolean(currentRun) || status === "submitting" || status === "streaming" || status === "reconnecting"} /><div className="return-room-actions">
-        <button className="button button--quiet" disabled={branchBusy} onClick={async () => { try { const card = await getReturnReview(); if (card) await chooseReturnReview(card.id, "stop_for_now", `room-stop:${card.id}`); onBack(); } catch (reason) { setError(reason instanceof Error ? reason.message : "暂停未保存"); } }}>今天先停</button>
-        {learningBrief.delegation_id && !learningBrief.history_only && <button className="button button--quiet" type="button" aria-expanded={completionOpen} onClick={() => setCompletionOpen(value => !value)}>记录本次完成</button>}
-        {learningBrief.continuity_review_id && <button className="text-button" onClick={async () => { try { await chooseReturnReview(learningBrief.continuity_review_id!, "corrected", `corrected:${learningBrief.continuity_review_id}`); onBack(); } catch { setError("纠正未保存，请重试"); } }}>恢复错了，重新选择</button>}
-      </div></>}
-      {!coachMode && !learningBrief && teaching}
+    {(learningBrief || scene) && <CoachImmediateSignal signal={learningBrief || conversationTeachingEntries(visibleMessages).at(-1)?.teaching?.status === 'applied' ? conversationTeachingEntries(visibleMessages).at(-1)?.teaching?.assignment_signal : null} />}
+    {!scene && learningControls}
 
       <div className="ai-chat-with-map">
       <ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: detail?.messages.filter(message => !message.source_scope?.purged).at(-1)?.id ?? null, paths: {} }); }} />
       {anchorRestoreFailed && <button className="text-button" type="button" disabled={sharedState.busy} onClick={() => {void sharedState.reload().then(()=>{setError('');setAnchorRetry(value=>value+1);});}}>重试恢复原位置</button>}
-      {!coachMode && conversationId && <BranchMap kind="conversation" id={conversationId} revision={`${detail?.conversation.title}:${detail?.messages.at(-1)?.status}:${detail?.messages.length}`} disabled={branchBusy || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
-        onNavigate={async (id, source) => { await handleConversationSwitch(id); if (source) setMapLocation({ id, source }); }}
-        onRenamed={async () => { const [next, list] = await Promise.all([readConversation(conversationId), listConversations()]); if (conversationIdRef.current === conversationId) { setDetail(next); setConversations(list); } }} />}
+      {!scene && branchMap}
       <LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} notice={<>
           {status==='submitting' && <p role="status">准备请求…</p>}
           <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun)} />
@@ -1379,7 +1415,7 @@ export default function AiLearningRoom({
           {status === "failed" && !pendingSubmissionRef.current && !editingMessageId && detail?.messages.some((message) => message.role === "user") && (
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
-      </>} composer={<LearningComposer id="ai-learning-question" textareaRef={composerRef}
+      </>} composer={<LearningComposer scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
         sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
@@ -1395,7 +1431,7 @@ export default function AiLearningRoom({
                 ? detail!.messages.filter(item => item.role === 'user' && (item.question_version_id ?? item.id) === (message.question_version_id ?? message.id))
                 : detail!.messages.filter(item => item.role === 'assistant' && item.parent_message_id === message.parent_message_id);
               const versionIndex = versions.findIndex(item => item.id === message.id);
-              return <div key={message.id}><MessageBubble phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
+              return <div key={message.id}><MessageBubble assistantLabel={scene ? teacherName : undefined} phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
                 onHelpDisplay={async characters => {
                   try {
                     const record = await recordAiHelpDisplay(message.conversation_id, message.id, characters);
@@ -1619,8 +1655,8 @@ function ConversationDeleteDialog({
   );
 }
 
-function MessageBubble({ message, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
-  message: AiMessage; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
+function MessageBubble({ message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
+  message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
   onHelpDisplay: (characters: number) => Promise<NonNullable<AiMessage['help_record']>>;
   version?: { disabled?: boolean; index: number; count: number; onPrevious: () => void; onNext: () => void };
   editing: boolean; editDisabled: boolean; sendDisabled: boolean; onStartEdit: () => void; onCancelEdit: () => void; onSendEdit: (text: string) => Promise<boolean>;
@@ -1632,7 +1668,7 @@ function MessageBubble({ message, phase, mergeContinued = false, onMergeNavigate
     onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSendEdit={onSendEdit}
     attachments={!coachMode && <MessageAttachments kind="conversation" id={message.conversation_id} versionIds={message.attachment_version_ids ?? []} versions={materialVersions} />} />;
   return (
-    <LearningMessage assistantLabel={coachMode ? '学习教练' : 'AI 学习伙伴'} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
+    <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
       {message.inherited_from && <small className="ai-inherited-answer">继承的历史回答</small>}
       <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
       {!coachMode && !message.inherited_from && <HelpRecord key={`help:${message.id}`} record={message.help_record} body={message.content} terminal={message.status !== 'streaming'} showDetails={false} onDisplay={onHelpDisplay} />}

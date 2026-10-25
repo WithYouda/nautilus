@@ -1,3 +1,4 @@
+import { Clock3 } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { changeClock, getClock, timeText, type ClockState } from './home-api';
 import { coachKey } from './background-coach-api';
@@ -39,9 +40,18 @@ export function StudyClockProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ state, seconds, busy, error, refresh, act }}>{children}</Context.Provider>;
 }
 export function useStudyClock() { const value = useContext(Context); if (!value) throw new Error('Clock provider missing'); return value; }
-export default function StudyClock({ compact = false, allowStart = false }: { compact?: boolean; allowStart?: boolean }) {
+export default function StudyClock({ compact = false, allowStart = false, popover = false }: { compact?: boolean; allowStart?: boolean; popover?: boolean }) {
   const { state, seconds, busy, error, act, refresh } = useStudyClock();
   if (compact && !allowStart && !state?.period && !error) return null;
+  if (popover) return <details className="room-clock">
+    <summary aria-label="学习计时" title="学习计时"><Clock3 size={17}/><span>{state?.period ? timeText(seconds) : '计时'}</span></summary>
+    <div className="room-clock-panel">
+      {state ? <>{state.period && <p>{state.period.status === 'running' ? '计时中' : '已暂停'} · {timeText(seconds)}</p>}
+        {!state.period ? <button type="button" onClick={() => void act('start')} disabled={busy}>开始计时</button> : <><button type="button" onClick={() => void act(state.period!.status === 'running' ? 'pause' : 'resume')} disabled={busy}>{state.period.status === 'running' ? '暂停' : '继续计时'}</button><button type="button" onClick={() => void act('finish')} disabled={busy}>结束计时</button></>}
+      </> : !error && <span>正在读取计时…</span>}
+      {error && <p role="alert">{error}<button type="button" onClick={() => void refresh()}>刷新计时</button></p>}
+    </div>
+  </details>;
   return <section className={`study-clock${compact ? ' is-compact' : ''}`} aria-label="学习计时">
     {state ? <><span className="clock-readout">{state.period ? <><small>{state.period.status === 'running' ? '计时中' : '已暂停'}</small> <time>{timeText(seconds)}</time></> : '学习计时'}</span>
       <div className="clock-actions">{!state.period ? <button onClick={() => void act('start')} disabled={busy}>开始计时</button> : <><button onClick={() => void act(state.period!.status === 'running' ? 'pause' : 'resume')} disabled={busy}>{state.period.status === 'running' ? '暂停' : '继续计时'}</button><button onClick={() => void act('finish')} disabled={busy}>结束</button></>}</div></> : !error && <span>正在读取计时…</span>}

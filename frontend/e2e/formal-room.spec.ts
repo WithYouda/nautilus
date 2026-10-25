@@ -1,0 +1,123 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { authorize } from './fact-helpers';
+
+const output = fileURLToPath(new URL('../../tmp/formal-room-check', import.meta.url));
+test.use({ actionTimeout: 10000 });
+async function configure(page: Page, model: string) {
+  const response = await page.request.put('/api/ai/provider', { data: {
+    display_name: '学习室隔离验证', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,
+    model, api_key: 'synthetic-room-key', enabled: true, request_timeout_seconds: 20,
+  } });
+  expect(response.ok()).toBeTruthy();
+}
+async function finish(page: Page) {
+  await expect(page.locator('.scene-send[aria-label="停止生成"]')).toHaveCount(0, { timeout: 25000 });
+  await expect(page.getByLabel('输入学习问题', { exact: true })).toBeEnabled();
+}
+async function shot(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready);
+  mkdirSync(output, { recursive: true });
+  await page.screenshot({ path: resolve(output, `${name}.png`) });
+}
+async function fit(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  const composer = await page.locator('.scene-composer').boundingBox();
+  const nav = await page.getByRole('navigation', { name: '主导航' }).boundingBox();
+  const messages = await page.locator('.ai-message-list').boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(nav!.y);
+  expect(messages!.height).toBeGreaterThan(100);
+}
+
+test('approved room keeps real message, attachment, edit, stop and menu flows usable', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 412, height: 915 });
+  await authorize(page);
+  await configure(page, 'mock-python');
+  await page.reload();
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
+  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  const input = page.getByLabel('输入学习问题', { exact: true });
+  await expect(input).toBeEnabled();
+  await input.fill('为什么 words[-1] 会取到最后一项？');
+  await input.press('Shift+Enter');
+  await expect(input).toHaveValue('为什么 words[-1] 会取到最后一项？\n');
+  await page.getByRole('button', { name: '发送问题', exact: true }).click();
+  await expect(page.getByRole('button', { name: '运行代码', exact: true })).toBeVisible({ timeout: 25000 });
+  await finish(page);
+  await expect(page.locator('.ai-message--user')).toContainText('words[-1]');
+  await expect(page.locator('.room-conversation-title')).not.toHaveText('学习室');
+  await fit(page);
+  await shot(page, 'reading-412');
+
+  await page.getByRole('button', { name: '复制代码', exact: true }).click();
+  await expect(page.locator('.python-block')).toContainText('已复制');
+  await page.getByRole('button', { name: '运行代码', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '运行 Python 代码' })).toBeVisible();
+  await page.getByRole('button', { name: '关闭代码运行' }).click();
+  await page.locator('.room-more > summary').click();
+  await page.getByRole('button', { name: '对话历史', exact: true }).click();
+  await expect(page.getByLabel('对话列表')).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (!await page.locator('.room-more').evaluate(node => (node as HTMLDetailsElement).open)) await page.locator('.room-more > summary').click();
+  await page.getByRole('button', { name: '当前对话帮助记录' }).click();
+  await expect(page.getByRole('dialog', { name: '帮助记录', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '关闭帮助记录' }).click();
+  await page.locator('.room-more > summary').click();
+  await page.locator('.room-clock > summary').click();
+  await expect(page.getByRole('button', { name: '开始计时', exact: true })).toBeVisible();
+  await page.locator('.room-clock > summary').click();
+  await page.getByRole('button', { name: '进入沉浸', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: '主导航' })).toHaveCount(0);
+  await page.getByRole('button', { name: '退出沉浸', exact: true }).click();
+
+  await page.locator('.ai-message--user').getByRole('button', { name: '修改', exact: true }).click();
+  await expect(page.getByLabel('修改消息内容')).toBeFocused();
+  await page.getByLabel('修改消息内容').fill('改问：如何读取倒数第二项？');
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.locator('.ai-message--user')).toContainText('words[-1]');
+  await page.locator('.ai-message--user').getByRole('button', { name: '修改', exact: true }).click();
+  await page.getByLabel('修改消息内容').fill('改问：如何读取倒数第二项？');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+  await finish(page);
+  await expect(page.locator('.ai-message--user')).toContainText('倒数第二项');
+  await expect(page.getByLabel('消息 2/2')).toBeVisible();
+
+  await page.getByRole('button', { name: '添加图片或文件' }).click();
+  await expect(page.getByRole('button', { name: '上传文件', exact: true })).toBeVisible();
+  await page.getByLabel('选择上传文件').setInputFiles({ name: 'room-check.txt', mimeType: 'text/plain', buffer: Buffer.from('合成学习资料：负数索引从末尾计算。') });
+  await expect(page.getByLabel('待发送附件')).toContainText('room-check.txt');
+  await input.fill('结合附件继续解释');
+  await shot(page, 'attachment-412');
+  await page.getByRole('button', { name: '发送问题', exact: true }).click();
+  await finish(page);
+  await expect(page.locator('.ai-message--user').last()).toContainText('room-check.txt');
+  await page.locator('.scene-composer-tools > summary').click();
+  await expect(page.getByRole('button', { name: '给个提示', exact: true })).toBeVisible();
+  await shot(page, 'tools-412');
+  await page.locator('.scene-composer-tools > summary').click();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await fit(page);
+  await shot(page, 'reading-wide');
+  await page.setViewportSize({ width: 360, height: 600 });
+  await input.fill('键盘空间检查\n第二行\n第三行');
+  await fit(page);
+  await shot(page, 'input-short-360');
+
+  await configure(page, 'mock-slow');
+  await page.reload();
+  await expect(input).toBeEnabled();
+  await input.fill('合成慢速回答，用于停止检查');
+  await input.press('Enter');
+  const stop = page.getByRole('button', { name: '停止生成', exact: true });
+  await expect(stop).toBeVisible();
+  await stop.click();
+  await finish(page);
+  await expect(page.locator('.ai-message--canceled').last()).toBeVisible();
+  expect(errors).toEqual([]);
+});

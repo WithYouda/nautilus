@@ -2,7 +2,7 @@
 
 日期：2026-10-24。作者要求由Agent整理统一设计语言、作者指导修订。以已接受的正式首页为基准，供学习室及后续页面复用；本文新增尺寸与组件规则仍待审阅，不自动改写已有页面。
 
-[标题轮廓延伸新稿](../prototypes/learning-room-ui-20261024/room-title-frame-options.html) · [设计语言与外部参考](../prototypes/learning-room-ui-20261024/design-language.html) · [前组历史对照（已否定）](../prototypes/learning-room-ui-20261024/room-b-red-options.html)
+[已认可的学习室整页](../prototypes/learning-room-ui-20261024/room-straight-full.png) · [设计语言与外部参考](../prototypes/learning-room-ui-20261024/design-language.html) · [前组历史对照（已否定）](../prototypes/learning-room-ui-20261024/room-b-red-options.html)
 
 ## 核心方向
 
@@ -151,3 +151,5 @@ C1框包裹对话名、播放运行图标、单条无箭头建议可直接发送
 ## 平直错层容器（作者选择）
 
 作者选择第三种错层框，要求取消斜边。当前采用水平/垂直前后框，保留红色上/左沿、浅蓝细边及黑色后层错位。见room-straight-frame.html/png；本轮只改气泡和输入框，不改变原对话标题C1造型或正式App。作者当前手机审阅要求直接发图，避免只给本地链接。
+
+10-25：作者认可上方平直错层容器放入整页的效果，并明确授权开始接入正式学习室。该页的自然白与浅色背景、C1对话名、平直错层用户消息/输入区和五项导航为本批实施基线；旧多案仅作历史过程。真实AI下一步建议的生成/更新/保存规则与代码独立主题仍待后续确认。

@@ -1,3 +1,5 @@
+import { Play } from 'lucide-react';
+import { CopyMessageButton } from './LearningRoomLayout';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import DialogPortal from './DialogPortal';
 import { coachKey } from './background-coach-api';
@@ -17,7 +19,7 @@ export function PythonSettings(){
 
 export function PythonCode({code}:{code:string}){
  const origin=useContext(PythonContext),[open,setOpen]=useState(false);
- return <div className="python-block"><div className="python-block-head"><span>Python</span>{origin&&<button type="button" className="text-button" onClick={()=>setOpen(true)}>运行代码</button>}</div><pre><code className="language-python">{code}</code></pre>{open&&origin&&<PythonDialog origin={origin} initial={code} close={()=>setOpen(false)}/>}</div>;
+ return <div className="python-block"><div className="python-block-head"><span>Python</span>{origin&&<button type="button" className="icon-button" aria-label="运行代码" title="运行代码" onClick={()=>setOpen(true)}><Play size={18}/></button>}<CopyMessageButton content={code} label="复制代码" /></div><pre><code className="language-python">{code}</code></pre>{open&&origin&&<PythonDialog origin={origin} initial={code} close={()=>setOpen(false)}/>}</div>;
 }
 
 function PythonDialog({origin,initial,close}:{origin:PythonOrigin;initial:string;close:()=>void}){
