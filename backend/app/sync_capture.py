@@ -57,6 +57,10 @@ class GuardedConnection:
         object.__setattr__(self, "_partition", partition)
 
     def __getattr__(self, name):
+        if name == 'iterdump':
+            # The lazy generator would execute after access() releases its lock.
+            # Only the typed group exporter and guarded SQLite backup are valid.
+            raise SyncStorageError('sync_raw_export_unimplemented')
         if name == "blobopen":
             # S3 adds a bounded, gated blob reader; do not expose an unguarded
             # long-lived SQLite Blob handle in this capture slice.
@@ -117,7 +121,7 @@ class CaptureRuntime:
     application startup and the remaining registry domains are not enabled;
     the production capability gate must still reject complete-sync claims.
     """
-    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None, receive_authorizer=None):
+    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None, receive_authorizer=None, settings_migration_digest=None, gate=None):
         self.materials = materials
         self.databases = {"main":materials.conversations.database, "learning":materials.db}
         self.owner_mapping = dict(owner_mapping)
@@ -128,11 +132,19 @@ class CaptureRuntime:
         self.connections = {}
         self.fault = lambda _: None
         main_path = self.databases["main"].database_path
-        self.gate = WorkspaceGate(directory(main_path) / "sync-v3-writer.lock")
+        existing=getattr(materials,'workspace_gate',None)
+        if existing is not None and existing.closed:
+            existing=None
+        self._borrowed_gate=gate is not None or existing is not None
+        self.gate = gate or existing or WorkspaceGate(directory(main_path) / "sync-v3-writer.lock")
+        self._previous_ready=self.gate.ready
+        self.gate.ready=False
         self.stores = {}
         self._originals = {}
         self._material_lock = materials.lock
         try:
+            from .sync_access import register_workspace
+            register_workspace(self.gate,[db.database_path for db in self.databases.values()])
             if cipher is None:
                 from .sync_keys import load_payload_cipher
                 cipher = load_payload_cipher(materials.conversations.credentials)
@@ -146,16 +158,17 @@ class CaptureRuntime:
                         raise SyncStorageError("sync_baseline_preview_required")
                 self.stores[partition] = SyncStore(db, cipher, workspace_id=workspace_id, actor_id=actor_id, device_id=device_id, partition=partition)
                 validate_schema_coverage(db.connection,partition,with_sync_metadata=True)
-                if partition=='learning':
-                    for kind,table in (('study_clock_period','study_clock_period'),('reminder_preferences','learning_coach_reminder_settings')):
-                        if not db.fetchone('SELECT 1 FROM sync_capture_scope WHERE kind=?',(kind,)) and db.fetchone(f'SELECT 1 FROM {table} LIMIT 1'):
-                            raise SyncStorageError('sync_baseline_preview_required')
+                scopes=(('conversation','conversation'),('ordinary_answer','ai_run')) if partition=='main' else (
+                    ('material_version','learning_task_material'),('study_clock_period','study_clock_period'),
+                    ('reminder_preferences','learning_coach_reminder_settings'),('learning_stream','learning_event'),
+                    ('standard_package','learning_standard_package'))
+                for kind,table in scopes:
+                    if not db.fetchone('SELECT 1 FROM sync_capture_scope WHERE kind=?',(kind,)) and db.fetchone(f'SELECT 1 FROM {table} LIMIT 1'):
+                        raise SyncStorageError('sync_baseline_preview_required')
                 for pending in db.fetchall("SELECT group_id FROM sync_group WHERE state='planned'"):
                     if not self.stores['main'].db.fetchone("SELECT 1 FROM sync_receive_group WHERE group_id=? AND state='applying'", (pending[0],)):
                         raise SyncStorageError("sync_work_unit_recovery_required")
                 with db.transaction(immediate=True) as c:
-                    if partition=='learning':
-                        c.executemany('INSERT OR IGNORE INTO sync_capture_scope VALUES (?)',[('study_clock_period',),('reminder_preferences',)])
                     for local_owner in self.owner_mapping:
                         identity=self.databases['main'].fetchone('SELECT * FROM local_identity WHERE id=?',(local_owner,))
                         if identity is None:
@@ -166,6 +179,13 @@ class CaptureRuntime:
                     if previous and previous!=self.owner_mapping:
                         raise SyncStorageError("sync_owner_mapping_changed")
                     c.executemany("INSERT OR IGNORE INTO sync_owner_map VALUES (?,?)",self.owner_mapping.items())
+            # Enroll only after both partitions pass preflight. A failed partial
+            # attachment must not turn old, uncaptured history into enrolled data.
+            for partition,db in self.databases.items():
+                kinds=('conversation','ordinary_answer') if partition=='main' else (
+                    'material_version','study_clock_period','reminder_preferences','learning_stream','standard_package')
+                with db.transaction(immediate=True) as c:
+                    c.executemany('INSERT OR IGNORE INTO sync_capture_scope VALUES (?)',[(kind,) for kind in kinds])
             # Install only after both schemas/identities are validated; no raw
             # connection reference is exposed through the capture runtime API.
             with self.internal():
@@ -180,11 +200,22 @@ class CaptureRuntime:
                     db.sync_capture = CapturePartition(self,partition)
                 self._load_fences()
             materials.sync_capture = self
-            self.recover_purges()
-            from .sync_receive import Receiver
-            self.receiver = Receiver(self, receive_authorizer or (lambda workspace, peer: set()))
-            self.receiver.recover()
+            with self.internal():
+                from .sync_settings import BusinessSettings
+                self.settings_store=BusinessSettings(self)
+                from .sync_source_unit import SourceUnits
+                self.source_units=SourceUnits(self)
+                self.source_units.install()
+                self.source_units.recover()
+                self.settings_store.attach(settings_migration_digest)
+                self.recover_purges()
+                from .sync_receive import Receiver
+                self.receiver = Receiver(self, receive_authorizer or (lambda workspace, peer: set()))
+                self.receiver.recover()
         except BaseException:
+            from .sync_access import unregister_workspace
+            if not self._borrowed_gate:
+                unregister_workspace(self.gate)
             if self._originals:
                 # Recovery may already have changed one partition. An attachment
                 # failure must not restore unguarded handles to that half-state.
@@ -192,9 +223,13 @@ class CaptureRuntime:
                 for db in self.databases.values():
                     raw=db.connection._connection if isinstance(db.connection,GuardedConnection) else db.connection
                     raw.close()
-                self.gate.close()
+                if not self._borrowed_gate:
+                    self.gate.close()
             else:
-                self.gate.close()
+                if self._borrowed_gate:
+                    self.gate.ready=self._previous_ready
+                else:
+                    self.gate.close()
             raise
 
     @property
@@ -235,6 +270,10 @@ class CaptureRuntime:
 
     def close(self):
         with self.internal():
+            if hasattr(self,'source_units'):
+                self.source_units.close()
+            if hasattr(self,'settings_store'):
+                self.settings_store.close()
             for partition,(raw,lock) in self._originals.items():
                 db=self.databases[partition]
                 db.sync_capture=None
@@ -246,7 +285,12 @@ class CaptureRuntime:
             if getattr(self.materials,"sync_capture",None) is self:
                 self.materials.sync_capture=None
             self.materials.lock = self._material_lock
-        self.gate.close()
+        from .sync_access import unregister_workspace
+        if self._borrowed_gate:
+            self.gate.ready=False
+        else:
+            unregister_workspace(self.gate)
+            self.gate.close()
 
     def _install_triggers(self, partition, c):
         # managed_purge.compact uses MEMORY too. Switching temp_store after TEMP
@@ -261,9 +305,13 @@ class CaptureRuntime:
         if partition=="learning":
             definitions={"learning_task_material":("material", "{row}.id"),"learning_material_original":("material","{row}.version_id"),
                          "study_clock_period":("clock","{row}.id"),"study_clock_interval":("clock","{row}.period_id"),
-                         "learning_coach_reminder_settings":("reminders","{row}.owner_id")}
+                         "learning_coach_reminder_settings":("reminders","{row}.owner_id"),
+                         "learning_event":("core","json_array({row}.owner_id,{row}.aggregate_type,{row}.aggregate_id)"),
+                         "learning_standard_package":("standard","{row}.id"),
+                         "learning_criterion_version":("standard","{row}.package_id")}
         else:
-            definitions={"conversation":("conversation","{row}.id"),"ai_run":("answer","{row}.id")}
+            definitions={"conversation":("conversation","{row}.id"),"ai_run":("answer","{row}.id"),
+                         "sync_business_setting":("setting","json_array({row}.owner_id,{row}.family)")}
         for table,(kind,identifier) in definitions.items():
             for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
                 def mark(version):
@@ -389,25 +437,63 @@ class CaptureRuntime:
         if not dirty:
             return
         group=str(uuid4());results=[]
-        # Parents/organization are available before completed answer capture.
-        dirty.sort(key=lambda row:(row[0]!="conversation",row[0],row[1]))
-        for kind,object_id in dirty:
-            method=getattr(self,"_capture_"+kind)
-            result=method(c,group,object_id)
-            if result:
-                results.append(result)
-        if results:
-            changes=[r[0] for r in results]
-            required={encode(p):p for _,ps in results for p in ps}
-            manifest=dict(workspace_id=self.workspace,group_id=group,members=[dict(position=dict(stream=dict(actor_id=ch["actor_id"],partition=partition),seq=ch["seq"]),revision_id=ch["revision_id"],change_digest=_hash(b"nautilus/change/3\0",ch)) for ch in changes],required_payloads=list(required.values()))
-            # Single-partition transaction: manifest + business + journal commit
-            # together. Cross-partition plans still use sync_work_unit.WorkUnits.
-            store=self.stores[partition]
-            plan=dict(manifest=manifest,capture_only=True)
-            c.execute("INSERT INTO sync_group VALUES (?,?,?,'published')",(group,_hash(b"nautilus/capture-group/3\0",plan),store.cipher.seal(encode(plan))))
-            c.execute("UPDATE sync_journal SET published=1 WHERE group_id=?",(group,))
+        results=self._capture_pending(group,[(kind,identifier,partition) for kind,identifier in dirty])
+        self._publish_captured(group,results)
         c.execute("DELETE FROM temp.sync_dirty")
         self.fault("before_capture_commit")
+
+    def _publish_captured(self,group,results):
+        if not results:
+            return
+        changes=[r[0] for r in results]
+        required={encode(p):p for _,ps in results for p in ps}
+        manifest=dict(workspace_id=self.workspace,group_id=group,members=[dict(position=dict(stream=dict(actor_id=ch['actor_id'],partition=ch['partition']),seq=ch['seq']),revision_id=ch['revision_id'],change_digest=_hash(b'nautilus/change/3\0',ch)) for ch in changes],required_payloads=list(required.values()))
+        plan=dict(manifest=manifest,capture_only=True)
+        for partition in {ch['partition'] for ch in changes}:
+            store=self.stores[partition];c=store.db.connection
+            c.execute("INSERT INTO sync_group VALUES (?,?,?,'published')",(group,_hash(b'nautilus/capture-group/3\0',plan),store.cipher.seal(encode(plan))))
+            c.execute('UPDATE sync_journal SET published=1 WHERE group_id=?',(group,))
+
+    def capture_work_unit(self,group):
+        """Freeze a single cross-store manifest before either store commits."""
+        dirty=[];results=[]
+        for partition,db in self.databases.items():
+            if not db.connection.in_transaction:
+                raise SyncStorageError('sync_source_unit_transaction_required')
+            dirty.extend((kind,identifier,partition) for kind,identifier in db.connection.execute('SELECT kind,object_id FROM temp.sync_dirty'))
+        results=self._capture_pending(group,dirty)
+        self._publish_captured(group,results)
+        for db in self.databases.values():
+            db.connection.execute('DELETE FROM temp.sync_dirty')
+        self.fault('before_capture_commit')
+
+    def _capture_pending(self,group,dirty):
+        order={'conversation':0,'standard':1,'core':2,'material':3,'answer':4}
+        pending=sorted(dirty,key=lambda value:(order.get(value[0],3),value))
+        results=[]
+        while pending:
+            deferred=[];last_error=None
+            for kind,identifier,partition in pending:
+                try:
+                    result=getattr(self,'_capture_'+kind)(self.databases[partition].connection,group,identifier)
+                except SyncStorageError as error:
+                    if not str(error).endswith('dependency_unavailable'):
+                        raise
+                    deferred.append((kind,identifier,partition));last_error=error
+                else:
+                    if result:results.append(result)
+            if len(deferred)==len(pending):
+                raise last_error
+            pending=deferred
+        return results
+
+    def _capture_core(self,c,group,identifier):
+        from .sync_learning_stream import capture_stream
+        return capture_stream(self,c,group,identifier)
+
+    def _capture_standard(self,c,group,identifier):
+        from .sync_learning_stream import capture_standard
+        return capture_standard(self,c,group,identifier)
 
     def export_range(self, partition, first, last, *, actor=None):
         with self.access():
@@ -430,6 +516,9 @@ class CaptureRuntime:
     def _capture_reminders(self, c, group, object_id):
         from .sync_reminders import capture
         return capture(self,c,group,object_id)
+
+    def _capture_setting(self,c,group,object_id):
+        return self.settings_store.capture(c,group,object_id)
 
     @staticmethod
     def _fields(row, names, excluded=()):
@@ -486,6 +575,8 @@ class CaptureRuntime:
             raise SyncStorageError("sync_content_purged")
         ids=set(scope.get("version_ids",[]))|set(scope.get("image_version_ids",[]))|set(snapshot.get("attachment_version_ids",[]))
         ids.update(item.get("id") or item.get("version_id") for item in scope.get("materials",[]) if item.get("id") or item.get("version_id"))
+        from .sync_snapshot_ext import history_dependencies
+        ids.update(history_dependencies(snapshot)['material_version_ids'])
         refs=[];roots=[]
         for version in sorted(ids):
             ref,lineage=self._reference("learning","material_version",version,"content",owner)
@@ -547,7 +638,12 @@ class CaptureRuntime:
         ref,_=self._reference("main","conversation",row["conversation_id"],"organization",row["identity_id"])
         refs=[ref];material_refs,lineage=self._material_dependencies(raw,row["identity_id"]);refs.extend(material_refs)
         # Parent/history snapshots are pinned to the exact already saved version.
-        prior_ids=set(raw.get("source_history_message_ids",[]))
+        from .sync_snapshot_ext import history_dependencies
+        dependencies=history_dependencies(snapshot)
+        for conversation in sorted(dependencies['conversation_ids']-{row['conversation_id']}):
+            ref,_=self._reference('main','conversation',conversation,'organization',row['identity_id'])
+            refs.append(ref)
+        prior_ids=set(raw.get("source_history_message_ids",[]))|dependencies['message_ids']
         parent=(raw.get("reply") or {}).get("parent_answer_id")
         if parent:
             prior_ids.add(parent)

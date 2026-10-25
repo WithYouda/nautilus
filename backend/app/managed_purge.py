@@ -119,6 +119,9 @@ class ManagedPurge:
         return {key: report[key] for key in ('status', 'files', 'external_limits', 'updated_at')}
 
     def run(self, identity, kind, object_id, online_purge):
+        if self.db.sync_capture is not None:
+            from .sync_storage import SyncStorageError
+            raise SyncStorageError('sync_domain_purge_unimplemented')
         owner = self._owner(identity, kind, object_id)
         principal = self.learning.principal(identity)
         report_path = receipt_path(self.path, owner, kind, object_id)

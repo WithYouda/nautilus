@@ -1,5 +1,7 @@
 """Manually authorized Python plugin; histories belong to existing reply snapshots."""
 from __future__ import annotations
+
+from .source_runtime import source_operation
 import asyncio
 import hashlib
 import json
@@ -143,7 +145,7 @@ class PythonExecution:
     async def start(self, owner, origin, payload):
         async with self.lock:
             history = self.history(owner,origin)
-            old = next((x for x in history if x['request_key']==payload['request_key']),None)
+            old = next((x for x in history if x.get('request_key')==payload['request_key']),None)
             if old:
                 if old['code']!=payload['code'] or old['stdin']!=payload['stdin']:
                     raise DomainError('idempotency_conflict')
@@ -158,8 +160,9 @@ class PythonExecution:
                 code=payload['code'],stdin=payload['stdin'],status='queued',created_at=utc_timestamp(),
                 finished_at=None,result=None,reason=None,
                 environment=dict(image=self.image,libraries=info['libraries'],timeout_seconds=settings['timeout_seconds'],memory_mb=settings['memory_mb']))
-            self.write(owner,origin,lambda runs:[*runs,run])
-            self.audit(owner,'PythonExecution','accepted',run['id'])
+            with source_operation(self.materials):
+                self.write(owner,origin,lambda runs:[*runs,run])
+                self.audit(owner,'PythonExecution','accepted',run['id'])
             job=dict(owner=owner,origin=origin,run=run,reason='canceled')
             job['task']=asyncio.create_task(self.execute(job))
             self.jobs[run['id']]=job
@@ -228,9 +231,10 @@ class PythonExecution:
             if reader is not None:
                 if not reader.done():reader.cancel()
                 await asyncio.gather(reader,return_exceptions=True)
-            try:self.update(job,status=status,reason=reason,result=result,finished_at=utc_timestamp())
-            except (DomainError,ConversationError):pass
-            self.audit(job['owner'],'PythonExecution',status,run['id'])
+            with source_operation(self.materials):
+                try:self.update(job,status=status,reason=reason,result=result,finished_at=utc_timestamp())
+                except (DomainError,ConversationError):pass
+                self.audit(job['owner'],'PythonExecution',status,run['id'])
             self.jobs.pop(run['id'],None)
 
     async def stop(self, job, reason):
@@ -239,9 +243,10 @@ class PythonExecution:
         await asyncio.gather(job['task'],return_exceptions=True)
         # A task canceled before its first instruction never enters finally.
         if self.jobs.pop(job['run']['id'],None) is not None:
-            try:self.update(job,status='canceled',reason=reason,finished_at=utc_timestamp())
-            except (DomainError,ConversationError):pass
-            self.audit(job['owner'],'PythonExecution','canceled',job['run']['id'])
+            with source_operation(self.materials):
+                try:self.update(job,status='canceled',reason=reason,finished_at=utc_timestamp())
+                except (DomainError,ConversationError):pass
+                self.audit(job['owner'],'PythonExecution','canceled',job['run']['id'])
 
     async def cancel(self, owner, origin, identifier):
         run=next((x for x in self.history(owner,origin) if x['id']==identifier),None)

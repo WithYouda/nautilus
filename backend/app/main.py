@@ -84,6 +84,7 @@ logger = logging.getLogger("nautilus")
 def create_app(
     settings: Settings | None = None,
     provider_transport: AsyncBaseTransport | None = None,
+    sync_runtime_factory=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -95,6 +96,26 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        from .sync_access import register_workspace,unregister_workspace
+        from .sync_work_unit import WorkspaceGate
+        from .purge_storage import directory
+        learning_path=app_settings.learning_database_path or app_settings.data_dir/'learning.sqlite3'
+        gate=WorkspaceGate(directory(app_settings.database_path)/'sync-v3-writer.lock')
+        try:
+            register_workspace(gate,[app_settings.database_path,learning_path])
+            async with service_lifespan(app,gate):
+                yield
+        finally:
+            runtime=getattr(app.state,'sync_capture',None)
+            if runtime is not None and not gate.closed:
+                runtime.close()
+            for db in getattr(app.state,'startup_databases',()):
+                db.close()
+            unregister_workspace(gate)
+            gate.close()
+
+    @asynccontextmanager
+    async def service_lifespan(app: FastAPI, workspace_gate):
         database = Database(app_settings.database_path, app_settings.migrations_dir, migrate=False)
         learning_path = app_settings.learning_database_path or app_settings.data_dir / "learning.sqlite3"
         try:
@@ -102,7 +123,13 @@ def create_app(
         except BaseException:
             database.close()
             raise
+        app.state.startup_databases=(database,learning_database)
+        database._lock=learning_database._lock=workspace_gate.lock
+        if sync_runtime_factory is None and any(db.fetchone("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_identity'") for db in (database,learning_database)):
+            from .sync_storage import SyncStorageError
+            raise SyncStorageError('sync_workspace_requires_bound_runtime')
         auth_service = AuthService(database, app_settings.session_ttl_seconds)
+        identity = auth_service.ensure_local_identity()
         plan_service = PlanService(database)
         plan_editor_service = PlanEditorService(database, plan_service)
         layout_service = LayoutService(database)
@@ -123,7 +150,13 @@ def create_app(
         adaptive_service = AdaptivePreferencesService(conversation_service, learning_database, credential_store)
         conversation_service.adaptive_preferences = adaptive_service
         material_service = MaterialService(learning_service, conversation_service, preferences_service)
+        material_service.workspace_gate=workspace_gate
         conversation_service.materials = material_service
+        app.state.sync_capture=None
+        if sync_runtime_factory is not None:
+            # Trusted host binding; never accept workspace/actor/owner authority
+            # from an HTTP request. S3 supplies the paired-peer authorizer.
+            app.state.sync_capture=sync_runtime_factory(material_service,workspace_gate,identity)
         ocr_service = MaterialOCR(material_service, credential_store, transport=provider_transport)
         ocr_service.recover()
         obsidian_service = ObsidianService(credential_store, material_service)
@@ -196,7 +229,6 @@ def create_app(
         app.state.commitments=commitments_service
         app.state.outcome_graph = graph_service
         model_discovery = ModelDiscoveryService(transport=provider_transport)
-        identity = auth_service.ensure_local_identity()
         app_settings.runtime_token_path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(app_settings.runtime_token_path.parent, 0o700)
         token_fd = os.open(
@@ -252,6 +284,7 @@ def create_app(
         logger.info("Nautilus access token generated for this process.")
         logger.info("API access: http://%s:%s", wsl_ip(), app_settings.port)
         try:
+            workspace_gate.ready=True
             coach_service.start_monitor()
             yield
         finally:
@@ -267,6 +300,9 @@ def create_app(
             diagnostic_service.record(identity['id'], module='system', event='service.stopped')
             logging.getLogger('nautilus').removeHandler(runtime_handler)
             diagnostic_service.close()
+            if app.state.sync_capture is not None:
+                app.state.sync_capture.close()
+                app.state.sync_capture=None
             learning_service.close()
             try:
                 app_settings.runtime_token_path.unlink()

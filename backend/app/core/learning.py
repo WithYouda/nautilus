@@ -611,9 +611,11 @@ class LearningCore:
                     else:
                         connection.execute(f"DELETE FROM {table} WHERE owner_id=?", (principal.owner_id,))
 
-                for row in rows:
-                    apply_event(connection, row)
-                    upsert_stream_head(connection, row)
+                from ..sync_learning_stream import historical_sessions
+                with historical_sessions(connection):
+                    for row in rows:
+                        apply_event(connection, row)
+                        upsert_stream_head(connection, row)
 
                 if connection.execute(
                     "SELECT COUNT(*) FROM learning_projection_position WHERE owner_id=?",

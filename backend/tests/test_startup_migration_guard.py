@@ -28,7 +28,10 @@ async def test_startup_rejects_missing_database_without_initializing_it(tmp_path
             pytest.fail("An incomplete database setup must not start")
 
     assert not absent.exists()
-    assert not settings.runtime_token_path.parent.exists()
+    assert not settings.runtime_token_path.exists()
+    # Writer locks precede database opening; they are not a started service or
+    # an authorization token and may remain after a rejected startup.
+    assert all(path.name=='sync-v3-writer.lock' for path in settings.runtime_token_path.parent.rglob('*') if path.is_file())
 
 
 @pytest.mark.asyncio
@@ -60,7 +63,10 @@ async def test_startup_rejects_pending_migrations_without_changing_database(tmp_
             pytest.fail("Pending migrations must not run during startup")
 
     assert {path: path.read_bytes() for path in paths} == before
-    assert not settings.runtime_token_path.parent.exists()
+    assert not settings.runtime_token_path.exists()
+    # Writer locks precede database opening; they are not a started service or
+    # an authorization token and may remain after a rejected startup.
+    assert all(path.name=='sync-v3-writer.lock' for path in settings.runtime_token_path.parent.rglob('*') if path.is_file())
 
 
 def test_schema_check_does_not_create_missing_parent_directory(tmp_path):

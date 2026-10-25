@@ -10,6 +10,7 @@ import hashlib
 import json
 
 from .learning_domain import DomainError
+from .source_runtime import source_operation
 from .learning_production import utc_timestamp
 from .obsidian import Vault, _decode, display_title, MAX_QUERY_LENGTH, _relative_parts
 
@@ -158,7 +159,7 @@ class KnowledgeRun:
                 lines = content.splitlines()
                 hit = next((i for i, line in enumerate(lines) if folded in line.casefold()), 0)
                 start, end = max(1, hit - 2), min(len(lines), hit + 4)
-                with self.materials.lock:
+                with self.materials.lock, source_operation(self.materials):
                     self.check()
                     version = self.materials.capture_obsidian(
                         self.identity, self.kind, self.scope_id,

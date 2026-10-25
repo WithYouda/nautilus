@@ -182,15 +182,15 @@ def test_source_urls_cannot_smuggle_local_paths_or_embedded_credentials():
 
 
 @pytest.mark.parametrize("section", ["branch_origin", "branch_merge", "coach", "model_turn"])
-def test_unsupported_history_is_rejected_instead_of_silently_lost(section):
+def test_unknown_history_is_rejected_instead_of_silently_lost(section):
     snapshot = synthetic_snapshot()
     snapshot[section] = {"synthetic-history": "retained-locally"}
-    with pytest.raises(SyncSnapshotError, match="^unsupported_snapshot_section$"):
+    with pytest.raises(SyncSnapshotError, match="^(unsupported_snapshot_section|invalid_snapshot_value)$"):
         export_run_snapshot(snapshot)
 
 
 def test_tool_trace_is_explicitly_unsupported_and_future_schema_is_rejected():
-    with pytest.raises(SyncSnapshotError, match="^unsupported_snapshot_section$"):
+    with pytest.raises(SyncSnapshotError, match="^(unsupported_snapshot_section|invalid_snapshot_value)$"):
         export_run_snapshot({"generation_trace": {"parts": [{"type": "tool", "name": "python"}]}})
     with pytest.raises(SyncSnapshotError, match="^unsupported_snapshot_schema$"):
         export_run_snapshot({"schema_version": 99})

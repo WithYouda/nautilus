@@ -208,9 +208,14 @@ class SearchService:
             common = {key: settings[key] for key in ("result_size", "timeout_seconds", "max_requests")}
             service = None
             if mode == "external":
+                if (self.credentials.sync_settings is not None and not selected.get('service_id')
+                        and not self.credentials.has(f'search-settings:{owner}')):
+                    raise SearchError('请先配置本机外部搜索服务','service_configuration_required')
                 service_id = selected.get("service_id") or settings.get("selected_service_id")
                 service = next((copy.deepcopy(item) for item in settings["services"] if item["id"] == service_id), None)
                 if service is None:
+                    if not service_id:
+                        raise SearchError('请先配置本机外部搜索服务','service_configuration_required')
                     raise SearchError("所选搜索服务不存在，请重新选择；不会自动更换服务", "service_unavailable")
                 self._validate_parameters(self._catalog(service["kind"])["search_parameters"], selected.get("parameters", {}))
                 selected["service_id"] = service_id

@@ -78,7 +78,8 @@ def test_capture_failure_rolls_back_business_and_journal_without_seq_hole(tmp_pa
         assert store.db.fetchone('SELECT count(*) FROM sync_journal')[0]==0
         assert store.db.fetchone('SELECT count(*) FROM sync_payload')[0]==0
         client.app.state.materials.create(identity,'conversation',chat,title='Synthetic',content='COMMITTED')
-        assert records(runtime,'learning','material_version')[0]['seq']==before
+        assert records(runtime,'learning','material_version')[0]['seq']>=before
+        assert [r['seq'] for r in runtime.export_range('learning',before,99999)]==list(range(before,store.next_seq()))
 
 
 def test_original_bytes_have_separate_payload_and_manifest_dependency(tmp_path):
@@ -277,9 +278,15 @@ def test_reopen_uses_device_key_and_finishes_pending_purge_before_access(tmp_pat
                 client.app.state.materials.purge(identity,material['material_id'])
         finally:
             runtime.close()
-    with make_client(tmp_path,streaming_handler) as client:
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from test_ai_conversations import build_settings
+    import httpx
+    def bind(materials,gate,identity):
+        return CaptureRuntime(materials,gate=gate,workspace_id='synthetic-workspace',actor_id='actor',device_id='synthetic-device',owner_mapping={identity['id']:'workspace-owner'})
+    with TestClient(create_app(build_settings(tmp_path),provider_transport=httpx.MockTransport(streaming_handler),sync_runtime_factory=bind)) as client:
         authorize(client)
-        runtime=attach(client)
+        runtime=client.app.state.sync_capture
         try:
             assert runtime.gate.ready
             assert client.app.state.database.fetchone('SELECT content FROM message WHERE id=?',(run['response_message_id'],))[0]==''
@@ -306,7 +313,7 @@ def test_sync_metadata_upgrade_keeps_existing_v1_journal_and_payload(tmp_path):
         db.connection.execute("INSERT INTO sync_payload VALUES ('hash',5,'raw',?)",(b'EXISTING PAYLOAD CIPHERTEXT',))
         install_sync_schema(db)
         validate_sync_schema(db.connection)
-        assert db.fetchone('SELECT max(version) FROM sync_schema_version')[0]==3
+        assert db.fetchone('SELECT max(version) FROM sync_schema_version')[0]==6
         assert db.fetchone('SELECT next_seq FROM sync_identity')[0]==2
         assert db.fetchone('SELECT change_cipher FROM sync_journal')[0]==b'EXISTING SYNTHETIC CIPHERTEXT'
         assert db.fetchone('SELECT content_cipher FROM sync_payload')[0]==b'EXISTING PAYLOAD CIPHERTEXT'

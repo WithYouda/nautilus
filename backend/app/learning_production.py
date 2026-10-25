@@ -12,6 +12,7 @@ from typing import Any
 from .config import PROJECT_ROOT
 from .learning_storage import open_learning_database
 from .purge_storage import register_backup, unregister_missing_backup, storage_lock, receipts
+from .sync_access import database_access
 from .commitment_integrations import PURGE_TABLES as COMMITMENT_PURGE_TABLES, PURGE_BARRIERS as COMMITMENT_PURGE_BARRIERS, PRIVATE_COLUMNS as COMMITMENT_PRIVATE_COLUMNS
 from .coach_integrations import PURGE_TABLES as COACH_PURGE_TABLES, PURGE_BARRIERS as COACH_PURGE_BARRIERS, PRIVATE_COLUMNS as COACH_PRIVATE_COLUMNS
 
@@ -63,7 +64,11 @@ def inspect_learning_database(path: Path) -> dict[str, Any]:
     path = validate_learning_path(path)
     if not path.is_file():
         raise ProductionLearningDatabaseError(f"learning database does not exist: {path}")
+    with database_access(path):
+        return _inspect_learning_database(path)
 
+
+def _inspect_learning_database(path: Path) -> dict[str, Any]:
     migrations_dir = PROJECT_ROOT / "backend" / "app" / "migrations"
     expected = [
         item.stem
@@ -133,7 +138,7 @@ def create_learning_backup(
     label: str,
 ) -> tuple[Path, Path, dict[str, Any]]:
     database_path = validate_learning_path(database_path)
-    with storage_lock(database_path):
+    with database_access(database_path), storage_lock(database_path):
         return _create_learning_backup(database_path, backup_dir, label=label)
 
 
@@ -436,7 +441,8 @@ def restore_learning_backup(
     allow_missing_current: bool = False,
 ) -> dict[str, Any]:
     target_path = validate_learning_path(target_path)
-    with storage_lock(target_path):
+    backup_path = validate_learning_path(backup_path)
+    with database_access(target_path, write=True), database_access(backup_path), storage_lock(target_path):
         return _restore_learning_backup(backup_path, target_path, allow_missing_current=allow_missing_current)
 
 
@@ -604,7 +610,11 @@ def upgrade_learning_database(
     database_path = validate_learning_path(database_path)
     if not authorized:
         raise ProductionLearningDatabaseError("production learning database upgrade requires explicit authorization")
+    with database_access(database_path, write=True):
+        return _upgrade_learning_database(database_path, backup_dir)
 
+
+def _upgrade_learning_database(database_path: Path, backup_dir: Path) -> dict[str, Any]:
     preflight: dict[str, Any] | None = None
     pre_backup: dict[str, Any] | None = None
     existed_before = database_path.exists()

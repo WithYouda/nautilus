@@ -238,9 +238,12 @@ def required_references(body: dict, kind: str) -> set[tuple[str, str, str]]:
     snapshot = body["snapshot"]
     scope = snapshot.get("source_scope") or {}
     versions = set(scope.get("version_ids", [])) | set(scope.get("image_version_ids", []))
+    from .sync_snapshot_ext import history_dependencies
+    dependencies=history_dependencies(snapshot)
+    versions.update(dependencies['material_version_ids'])
     versions.update(snapshot.get("attachment_version_ids", []))
     versions.update(item["id"] for item in scope.get("materials", []) if item.get("id"))
-    return {("conversation", body["conversation_id"], "organization")} | {
+    return {("conversation", value, "organization") for value in {body['conversation_id']}|dependencies['conversation_ids']} | {
         ("material_version", version, "content") for version in versions
     }
 
@@ -248,7 +251,8 @@ def required_references(body: dict, kind: str) -> set[tuple[str, str, str]]:
 def history_message_ids(body: dict) -> set[str]:
     """History IDs requiring host-side message-to-run and owner validation."""
     snapshot = body["snapshot"]
-    result = set(snapshot.get("source_history_message_ids", []))
+    from .sync_snapshot_ext import history_dependencies
+    result = set(snapshot.get("source_history_message_ids", []))|history_dependencies(snapshot)['message_ids']
     parent = (snapshot.get("reply") or {}).get("parent_answer_id")
     if parent:
         result.add(parent)

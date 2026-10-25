@@ -31,6 +31,8 @@ class PreferencesService:
                 value = json.loads(raw)
                 if not isinstance(value, dict):
                     raise ValueError()
+                if (value.get('search') or {}).get('mode') in {'off','native'}:
+                    value['search']={'mode':value['search']['mode']}
                 return self._validate(owner, value, verify_service=False)
             except (ValueError, TypeError, SearchError):
                 raise PreferencesError("已保存的学习设置无法读取") from None
@@ -100,6 +102,10 @@ class PreferencesService:
         saved = {"mode": mode}
         if mode == "external":
             service_id = selection.get("service_id")
+            if service_id is None and 'service_id' not in selection:
+                if selection.get('parameters'):
+                    raise PreferencesError('请先配置本机外部搜索服务')
+                return {"conflict_policy": policy, "search": saved, "teaching_mode": teaching_mode, "teacher_display_name": name, "statistics_timezone": timezone, "show_answer_metrics": show_metrics, **models}
             if not isinstance(service_id, str) or not service_id:
                 raise PreferencesError("请选择外部搜索服务")
             settings = self.search.get(owner)

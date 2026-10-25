@@ -25,6 +25,9 @@ def erase_capture(connection, owner, material_ids, *, source_run_ids=(), source_
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_receive_group'").fetchone():
         if c.execute("SELECT 1 FROM sync_receive_group WHERE state!='applied' LIMIT 1").fetchone() or c.execute("SELECT 1 FROM sync_receive_blob LIMIT 1").fetchone():
             raise SyncStorageError("sync_pending_data_purge_unimplemented")
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_local_group'").fetchone():
+        if c.execute("SELECT 1 FROM sync_local_group WHERE state='planned' LIMIT 1").fetchone() or c.execute('SELECT 1 FROM sync_settings_file_plan LIMIT 1').fetchone():
+            raise SyncStorageError('sync_pending_data_purge_unimplemented')
     has_index=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_lineage'").fetchone()
     if not has_index:
         if c.execute("SELECT 1 FROM sync_revision LIMIT 1").fetchone():

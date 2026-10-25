@@ -48,6 +48,7 @@ class CredentialStore:
         self._lock = threading.RLock()
         self._cache: dict[str, str] | None = None
         self._fernet: Fernet | None = None
+        self.sync_settings = None
 
     # ------------------------------------------------------------------
     # 对外接口
@@ -58,6 +59,10 @@ class CredentialStore:
         if not secret or not secret.strip():
             raise CredentialError("凭据内容不能为空")
         with self._lock:
+            if self.sync_settings is not None:
+                self.sync_settings.require_access()
+                if self.sync_settings.handles(key):
+                    return self.sync_settings.set(key,secret)
             data = dict(self._load())
             data[key] = secret
             self._persist(data)
@@ -65,9 +70,15 @@ class CredentialStore:
     def get(self, name: str) -> str | None:
         """读取明文凭据，仅供出站请求使用，调用方不得写日志。"""
         with self._lock:
+            if self.sync_settings is not None:
+                self.sync_settings.require_access()
+                if self.sync_settings.handles(self._normalized(name)):
+                    return self.sync_settings.get(self._normalized(name))
             return self._load().get(self._normalized(name))
 
     def has(self, name: str) -> bool:
+        if self.sync_settings is not None:
+            return self.get(name) is not None
         with self._lock:
             return self._normalized(name) in self._load()
 
@@ -79,6 +90,10 @@ class CredentialStore:
         """删除一条凭据，返回是否真的删掉了。"""
         key = self._normalized(name)
         with self._lock:
+            if self.sync_settings is not None:
+                self.sync_settings.require_access()
+                if self.sync_settings.handles(key):
+                    return self.sync_settings.delete(key)
             data = dict(self._load())
             if key not in data:
                 return False
@@ -88,6 +103,9 @@ class CredentialStore:
 
     def names(self) -> list[str]:
         with self._lock:
+            if self.sync_settings is not None:
+                self.sync_settings.require_access()
+                return sorted(set(self._load())|set(self.sync_settings.names()))
             return sorted(self._load())
 
     # ------------------------------------------------------------------

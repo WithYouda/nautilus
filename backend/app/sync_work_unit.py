@@ -20,17 +20,32 @@ from .sync_storage import Projection, ProjectionAdapter, SyncStorageError, SyncS
 class WorkspaceGate:
     """Lifetime cross-process writer ownership and in-process read/write gate."""
     def __init__(self, lock_path: Path):
-        lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self._handle = lock_path.open("a+b")
-        os.chmod(lock_path, 0o600)
-        try:
-            fcntl.flock(self._handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            self._handle.close()
-            raise SyncStorageError("sync_workspace_already_open") from exc
         self.lock = threading.RLock()
         self.ready = False
         self.closed = False
+        self._handles = {}
+        self.add_path(lock_path)
+
+    def add_path(self, lock_path: Path):
+        """Hold each stable database lock once for this gate's lifetime."""
+        lock_path = lock_path.expanduser().resolve()
+        with self.lock:
+            if self.closed:
+                raise SyncStorageError("sync_workspace_closed")
+            if lock_path in self._handles:
+                return
+            lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            handle = lock_path.open("a+b")
+            try:
+                os.chmod(lock_path, 0o600)
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError as exc:
+                    raise SyncStorageError("sync_workspace_already_open") from exc
+            except BaseException:
+                handle.close()
+                raise
+            self._handles[lock_path] = handle
 
     @contextmanager
     def access(self):
@@ -43,7 +58,9 @@ class WorkspaceGate:
         with self.lock:
             self.ready = False
             self.closed = True
-            self._handle.close()
+            for handle in self._handles.values():
+                handle.close()
+            self._handles.clear()
 
 
 class WorkUnits:

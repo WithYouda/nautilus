@@ -1,6 +1,24 @@
 """Keep explicit material boundaries out of unrelated context and tool history."""
-from contextlib import nullcontext
+from contextlib import nullcontext, contextmanager
 from functools import wraps
+
+
+@contextmanager
+def source_operation(materials):
+    runtime=getattr(materials,'sync_capture',None)
+    source=getattr(runtime,'source_units',None)
+    with source.operation() if source is not None else nullcontext():
+        yield
+
+
+def material_lock(method):
+    """Serialize read/credential operations without opening a SQL work unit."""
+    @wraps(method)
+    def guarded(self,*args,**kwargs):
+        materials=getattr(self,'materials',None) or getattr(getattr(self,'chats',None),'materials',None)
+        with materials.lock if materials else nullcontext():
+            return method(self,*args,**kwargs)
+    return guarded
 
 
 def material_guard(method):
@@ -8,7 +26,10 @@ def material_guard(method):
     def guarded(self, *args, **kwargs):
         materials = getattr(self, 'materials', None) or getattr(getattr(self, 'chats', None), 'materials', None)
         with materials.lock if materials else nullcontext():
-            return method(self, *args, **kwargs)
+            runtime = getattr(materials, 'sync_capture', None) if materials else None
+            source = getattr(runtime, 'source_units', None)
+            with source.operation() if source is not None else nullcontext():
+                return method(self, *args, **kwargs)
     return guarded
 
 

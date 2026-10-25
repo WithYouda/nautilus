@@ -1476,6 +1476,7 @@ class ConversationService:
                 raise ConversationError("对话不存在")
         return self.conversation_detail(identity_id, conversation_id)
 
+    @material_guard
     def delete_conversation(self, identity_id: str, conversation_id: str) -> None:
         if self.current_state is not None:
             with self.current_state.lock:

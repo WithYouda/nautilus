@@ -51,6 +51,12 @@ def position(value):
 
 
 def adapter(kind):
+    if kind in {'learning_stream','standard_package'}:
+        from . import sync_learning_stream
+        return sync_learning_stream
+    if kind=='business_setting':
+        from . import sync_settings
+        return sync_settings
     if kind == "study_clock_period":
         from . import sync_clock
         return sync_clock
@@ -61,7 +67,9 @@ def adapter(kind):
 
 
 def partition_for(kind):
-    return "learning" if kind in {"study_clock_period", "reminder_preferences"} else domains.KIND_PARTITIONS.get(kind)
+    if kind=='business_setting':
+        return 'main'
+    return "learning" if kind in {"study_clock_period", "reminder_preferences", "learning_stream", "standard_package"} else domains.KIND_PARTITIONS.get(kind)
 
 
 class Receiver:
@@ -272,6 +280,12 @@ class Receiver:
                 roots.add(("material_root", body["material_id"]))
             if r["kind"] == "ordinary_answer":
                 roots.update(("material_root", value) for value in (body["snapshot"].get("source_scope") or {}).get("material_ids", []))
+            if r['kind']=='learning_stream':
+                roots.update(('learning_artifact',v['artifact_id']) for v in body['private_content'])
+                for parent in r['parents']:
+                    prior,_=self._lookup(parent,incoming)
+                    roots.update((v['kind'],v['object_id']) for v in prior['lineage'])
+                self._learning_references(body,r,incoming,owner)
             if not roots <= {(v["kind"], v["object_id"]) for v in r["lineage"]}:
                 fail("lineage_incomplete")
             if r["kind"] in domains.KIND_PARTITIONS:
@@ -306,7 +320,9 @@ class Receiver:
             if len(heads) == 1:
                 selected = next(iter(heads))
                 for item in values:
-                    item["selected"] = item["change"]["revision_id"] == selected and not store.db.fetchone('SELECT 1 FROM sync_revision WHERE revision_id=?',(selected,))
+                    rid=item['change']['revision_id']
+                    # Event suffixes require every unseen ancestor, in order.
+                    item["selected"] = (rid == selected or kind=='learning_stream') and not store.db.fetchone('SELECT 1 FROM sync_revision WHERE revision_id=?',(rid,))
         # Trial projections are rolled back before persisting the coordinator.
         # Reject immutable collisions/local active jobs without trapping a
         # healthy workspace behind a permanently unapplicable recovery plan.
@@ -319,6 +335,48 @@ class Receiver:
                 c.execute("ROLLBACK TO sync_projection_preflight")
                 c.execute("RELEASE sync_projection_preflight")
         return ordered
+
+    def _body(self,rid,incoming):
+        revision,_=self._lookup(rid,incoming)
+        if rid in incoming:
+            return parse(self._blob(incoming[rid]['change']['group_id'],revision['payload']['sha256']))
+        store=self.stores[partition_for(revision['kind'])]
+        row=store.db.fetchone('SELECT content_cipher FROM sync_payload WHERE sha256=?',(revision['payload']['sha256'],))
+        if row is None:fail('dependency_payload_missing')
+        return parse(store.cipher.open(row[0]))
+
+    def _represented(self,rid,incoming,seen=None):
+        from .sync_learning_stream import represented_objects
+        seen=set() if seen is None else seen
+        if rid in seen:fail('dependency_cycle')
+        seen.add(rid)
+        revision,_=self._lookup(rid,incoming)
+        if revision['kind'] not in {'learning_stream','standard_package'}:
+            return {(revision['kind'],revision['object_id'])}
+        result=represented_objects(self._body(rid,incoming))
+        for parent in revision['parents']:
+            result.update(self._represented(parent,incoming,set(seen)))
+        return result
+
+    def _learning_references(self,body,r,incoming,owner):
+        from .sync_learning_stream import logical_dependencies,represented_objects
+        if bool(body['base'])!=bool(r['parents']):fail('learning_parent')
+        represented=represented_objects(body)
+        for parent in r['parents']:
+            prior=self._body(parent,incoming)
+            if (prior['through_version']!=body['events'][0]['aggregate_version']-1
+                or prior['events'][-1]['event_id']!=body['base']['event_id']):
+                fail('learning_parent')
+            represented.update(self._represented(parent,incoming))
+        for dependency in logical_dependencies(body):
+            key=dependency['kind'],dependency['object_id']
+            if key in represented:continue
+            if not any(ref['role']==dependency['role'] and key in self._represented(ref['revision_id'],incoming) for ref in r['refs']):
+                fail('learning_reference_incomplete')
+        if body['aggregate_type']=='goal' and not body['base']:
+            key=('learning_goal',body['aggregate_id'])
+            if not any(ref['role']=='organization' and key in self._represented(ref['revision_id'],incoming) for ref in r['refs']):
+                fail('learning_creation_anchor')
 
     def _history_references(self, body, revision, incoming, actual):
         if revision["kind"] != "ordinary_answer":
@@ -451,6 +509,8 @@ class Receiver:
     def _project(self,c,group,item):
         r=item['revision'];body=parse(self._blob(group,r['payload']['sha256']))
         options={'applied_at':item['applied_at']} if r['kind']=='reminder_preferences' else {}
+        if r['kind']=='business_setting':
+            options['cipher']=self.main.cipher
         adapter(r['kind']).project(c,r,body,item['owner'],lambda sha:self._blob(group,sha),**options)
 
     def frontier(self, actor, partition):

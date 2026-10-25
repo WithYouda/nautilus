@@ -16,13 +16,20 @@ from test_sync_projection import conversation, revision
 
 @contextmanager
 def peer(path, actor):
-    with make_client(path, streaming_handler) as client:
-        authorize(client); configure_provider(client)
-        owner=identity_id(client)
-        options=dict(workspace_id='synthetic-workspace',actor_id=actor,device_id='device-'+actor,
-                     owner_mapping={owner:'workspace-owner'},cipher=load_payload_cipher(client.app.state.conversations.credentials),
-                     receive_authorizer=lambda workspace,device: {'workspace-owner'} if workspace=='synthetic-workspace' and device in {'A','B','C'} else set())
-        runtime=CaptureRuntime(client.app.state.materials,**options)
+    from app.main import create_app
+    from test_ai_conversations import build_settings
+    from fastapi.testclient import TestClient
+    import httpx
+    options={}
+    def bind(materials,gate,identity):
+        options.update(workspace_id='synthetic-workspace',actor_id=actor,device_id='device-'+actor,
+                       owner_mapping={identity['id']:'workspace-owner'},cipher=load_payload_cipher(materials.conversations.credentials),
+                       receive_authorizer=lambda workspace,device: {'workspace-owner'} if workspace=='synthetic-workspace' and device in {'A','B','C'} else set())
+        return CaptureRuntime(materials,gate=gate,**options)
+    app=create_app(build_settings(path),provider_transport=httpx.MockTransport(streaming_handler),sync_runtime_factory=bind)
+    with TestClient(app) as client:
+        authorize(client);configure_provider(client)
+        runtime=client.app.state.sync_capture
         try:
             yield client,runtime,client.app.state.auth.ensure_local_identity(),options
         finally:
@@ -307,11 +314,12 @@ def test_finished_clock_fact_does_not_touch_receivers_active_clock(tmp_path):
         clocks[0].now=lambda:datetime(2026,10,25,10,5,tzinfo=timezone.utc)
         clocks[0].change(ai,'finish',1,'finish')
         local_before=clocks[1].get(bi)
+        seq_before=br.stores['learning'].next_seq()
         deliver(br,bundle_for(ar,'learning','study_clock_period'))
         local_after=clocks[1].get(bi)
         assert local_before==local_after
         assert b.app.state.materials.db.fetchone("SELECT count(*) FROM study_clock_period WHERE status='finished'")[0]==1
-        assert br.stores['learning'].next_seq()==1
+        assert br.stores['learning'].next_seq()==seq_before
 
 
 def test_same_ancestor_revision_from_another_stream_does_not_become_a_head(tmp_path):
@@ -404,11 +412,12 @@ def test_capture_enrollment_survives_restart_with_local_active_clock(tmp_path):
     with peer(tmp_path,'B') as (client,runtime,identity,options):
         clock=StudyClock(client.app.state.learning)
         active=clock.change(identity,'start',0,'synthetic-start')
+        seq_before=runtime.stores['learning'].next_seq()
         runtime.close()
         reopened=CaptureRuntime(client.app.state.materials,**options)
         try:
             assert clock.get(identity)['period']['id']==active['period']['id']
-            assert reopened.stores['learning'].next_seq()==1
+            assert reopened.stores['learning'].next_seq()==seq_before
         finally:reopened.close()
 
 

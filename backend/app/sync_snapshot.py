@@ -164,7 +164,7 @@ _SOURCE_SCOPE = _object({
     "mode": S, "version_ids": SS, "image_version_ids": SS, "conflict_policy": S,
     "material_ids": SS, "fingerprint": S, "materials": _array(_MATERIAL_REFERENCE),
     "knowledge_base": _nullable(_KNOWLEDGE), "knowledge_base_name": S, "selection_version_ids": SS,
-    "knowledge_references": _unsupported, "purged": B,
+    "knowledge_references": lambda value: _extension("knowledge_references")(value), "purged": B,
 })
 
 # Source: help_records and teaching_runtime. Span references remain history,
@@ -249,7 +249,7 @@ _SEARCH_ITEM = _object({
 _SEARCH_TRACE = _object({
     "mode": S, "status": S, "service_name": NS, "items": _array(_SEARCH_ITEM),
     "retrieved_at": S, "message": S, "query": S, "answer": S,
-    "images": _array(_web_url), "search_suggestions_html": S, "requests": _unsupported,
+    "images": _array(_web_url), "search_suggestions_html": S, "requests": lambda value: _extension("search_requests")(value),
 })
 _TEXT_GENERATION_PART = _object({
     "id": S, "type": S, "status": S, "started_at": S, "finished_at": S,
@@ -257,11 +257,18 @@ _TEXT_GENERATION_PART = _object({
 })
 
 
+def _extension(name):
+    def export(value):
+        from .sync_snapshot_ext import export_extension
+        return export_extension(name,value)
+    return export
+
+
 def _generation_part(value):
     if type(value) is not dict:
         _invalid()
     if value.get("type") not in {"text", "reasoning"}:
-        raise SyncSnapshotError("unsupported_snapshot_section")
+        return _extension('generation_part')(value)
     return _TEXT_GENERATION_PART(value)
 
 
@@ -313,8 +320,10 @@ _RUN_SNAPSHOT = _object({
                                           "basis_message_ids": SS, "provider_model": NS})),
     "generation_trace": _GENERATION_TRACE,
     "next_suggestion": _suggestion,
-    "branch_origin": _unsupported, "branch_merge": _unsupported, "coach": _unsupported,
-    "model_turn": _unsupported,
+    "branch_origin": _extension('branch_origin'), "branch_merge": _extension('branch_merge'), "coach": _unsupported,
+    "model_turn": _extension('model_turn'), "python_runs": _extension('python_runs'),
+    "branch_material_version_ids": _extension('branch_material_version_ids'),
+    "knowledge_references": _extension('knowledge_references'),
 }, omit={"credential", "model_override"})
 
 

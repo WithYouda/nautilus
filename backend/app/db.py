@@ -134,6 +134,12 @@ class Database:
     @contextmanager
     def transaction(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:
         with self._lock:
+            runtime = getattr(self.sync_capture, "runtime", None)
+            source = getattr(runtime, "source_units", None)
+            if source is not None and source.active:
+                with source.transaction(self.sync_capture.partition) as connection:
+                    yield connection
+                return
             if self.sync_capture is not None:
                 self.sync_capture.before_begin()
             self.connection.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")

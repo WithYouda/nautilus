@@ -13,7 +13,7 @@ import threading
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from .auth import utc_now
-from .source_runtime import material_guard
+from .source_runtime import material_lock as material_guard
 
 CONFIGURATION_OPTIONS = {
     'scenario': {'general', 'concepts', 'problem_solving', 'coding', 'project'},

@@ -102,6 +102,9 @@ class CoachConversationPurge:
         return identifiers
 
     async def purge(self,identity,identifier,key):
+        if self.db.sync_capture is not None:
+            from .sync_storage import SyncStorageError
+            raise SyncStorageError('sync_domain_purge_unimplemented')
         owner=self.service.learning.principal(identity).owner_id
         self._require_owner(owner,identifier)
         with self.service.lock,storage_lock(self.db.database_path),storage_lock(self.chats.database.database_path):

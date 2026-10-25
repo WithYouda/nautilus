@@ -6,6 +6,7 @@ from .core.events import digest
 from .goal_lifecycle import OPEN_GOAL_STATUSES
 from .coach_sources import target
 from .providers import ProviderChunk
+from .source_runtime import material_guard
 
 
 def mapped(chats, owner, identifier):
@@ -49,6 +50,7 @@ class CoachConversationService:
                 continue
         return {'items':result}
 
+    @material_guard
     def open(self, identity, request_key, new_conversation=False):
         owner=self.learning.principal(identity).owner_id
         fingerprint=digest({'new_conversation':new_conversation})
