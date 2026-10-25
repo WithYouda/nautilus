@@ -1,0 +1,75 @@
+{
+  "valid": [
+    {
+      "name": "unicode",
+      "input": "{\"é\":\"e\\u0301\",\"emoji\":\"😀\",\"text\":\"中文\\n原文\",\"𐀀\":1,\"\":2}",
+      "canonical": "{\"emoji\":\"😀\",\"text\":\"中文\\n原文\",\"é\":\"é\",\"𐀀\":1,\"\":2}",
+      "sha256": "8dcae6fb30417e29040d6adcafbebbea1835eb955f2dac1899e832bb7cc592a7"
+    },
+    {
+      "name": "numbers",
+      "input": "{\"z\":-0.0,\"n\":[333333333.33333329,1E30,4.50,2e-3,1e-27,1e-6,1e-7],\"exact\":\"9007199254740993\",\"safe\":9007199254740991}",
+      "canonical": "{\"exact\":\"9007199254740993\",\"n\":[333333333.3333333,1e+30,4.5,0.002,1e-27,0.000001,1e-7],\"safe\":9007199254740991,\"z\":0}",
+      "sha256": "50717d3e43ac767455e78a1ad826538363c32e187f40d318b3d8eb4a0c1b0bde"
+    },
+    {
+      "name": "escaping",
+      "input": "{\"x\":\"\\u000f\\b\\t\\n\\r\\f\\\"\\\\/\",\"a\":[3,2,1,true,null]}",
+      "canonical": "{\"a\":[3,2,1,true,null],\"x\":\"\\u000f\\b\\t\\n\\r\\f\\\"\\\\/\"}",
+      "sha256": "13df49be579c81199d98ba439977486a10ffe8ff7502bd4a5db494d7b9b4d723"
+    }
+  ],
+  "invalid": [
+    "{\"x\":1,\"x\":2}",
+    "{\"nested\":{\"x\":1,\"\\u0078\":2}}",
+    "{\"x\":NaN}",
+    "{\"x\":1e999}",
+    "{\"x\":9007199254740992}",
+    "{\"x\":18446744073709551616}",
+    "{\"x\":\"\\ud800\"}"
+  ],
+  "revision": {
+    "workspace_id": "synthetic-workspace",
+    "kind": "material",
+    "object_id": "材料-1",
+    "schema_version": 1,
+    "parents": [
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "operation": "put",
+    "payload": {
+      "sha256": "cba1ec75f4ca2162a80da5a8ebe16af41fc4cf0aad8bb9769354dc80a1e63d89",
+      "byte_length": 6,
+      "codec": "raw"
+    },
+    "refs": [
+      {
+        "kind": "answer",
+        "object_id": "main-answer",
+        "revision_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "role": "content"
+      },
+      {
+        "kind": "goal",
+        "object_id": "learning-goal",
+        "revision_id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "role": "organization"
+      }
+    ],
+    "lineage": [
+      {
+        "kind": "material",
+        "object_id": "根-2"
+      },
+      {
+        "kind": "material",
+        "object_id": "根-1"
+      }
+    ],
+    "origin_device_id": "legacy-import",
+    "created_at": null
+  },
+  "revision_id": "f9dc1e16fb93d1fdeba0dc0f36bee44c8d83481f0d08825e63867b1cffc667b6"
+}

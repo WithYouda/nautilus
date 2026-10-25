@@ -7,3 +7,4 @@ quickjs>=1.19.4,<2
 pypdf>=5,<7
 Pillow>=12.3,<13
 pypdfium2>=5.13,<6
+rfc8785==0.1.4
