@@ -106,12 +106,18 @@ class CapturePartition:
         getattr(self.runtime.local,"commit_allowed",set()).discard(self.partition)
 
     def before_commit(self, connection):
+        self.changed=False
         if not self.runtime.internal_active:
-            self.runtime.capture(self.partition, connection)
+            self.changed=bool(self.runtime.capture(self.partition, connection))
         else:
             connection.execute("DELETE FROM temp.sync_dirty")
         allowed=getattr(self.runtime.local,"commit_allowed",set())
         allowed.add(self.partition);self.runtime.local.commit_allowed=allowed
+
+
+    def after_commit(self):
+        if getattr(self,'changed',False):
+            self.runtime.notify_commit()
 
 
 class CaptureRuntime:
@@ -131,6 +137,7 @@ class CaptureRuntime:
         self.local = threading.local()
         self.connections = {}
         self.fault = lambda _: None
+        self.commit_listeners=[]
         main_path = self.databases["main"].database_path
         existing=getattr(materials,'workspace_gate',None)
         if existing is not None and existing.closed:
@@ -351,6 +358,8 @@ class CaptureRuntime:
         if not self.internal_active:
             self.require_ready()
         with self.internal():
+            if any(db.fetchone('SELECT 1 FROM sync_transport_cache LIMIT 1') or db.fetchone('SELECT 1 FROM sync_transport_manifest LIMIT 1') for db in self.databases.values()):
+                raise SyncStorageError('sync_pending_transport_purge_unimplemented')
             self.gate.ready=False
             try:
                 yield
@@ -441,6 +450,7 @@ class CaptureRuntime:
         self._publish_captured(group,results)
         c.execute("DELETE FROM temp.sync_dirty")
         self.fault("before_capture_commit")
+        return bool(results)
 
     def _publish_captured(self,group,results):
         if not results:
@@ -453,6 +463,7 @@ class CaptureRuntime:
             store=self.stores[partition];c=store.db.connection
             c.execute("INSERT INTO sync_group VALUES (?,?,?,'published')",(group,_hash(b'nautilus/capture-group/3\0',plan),store.cipher.seal(encode(plan))))
             c.execute('UPDATE sync_journal SET published=1 WHERE group_id=?',(group,))
+            c.execute('UPDATE sync_transport_notify SET generation=generation+1 WHERE singleton=1')
 
     def capture_work_unit(self,group):
         """Freeze a single cross-store manifest before either store commits."""
@@ -494,6 +505,12 @@ class CaptureRuntime:
     def _capture_standard(self,c,group,identifier):
         from .sync_learning_stream import capture_standard
         return capture_standard(self,c,group,identifier)
+
+    def notify_commit(self):
+        # Observers only schedule metadata exchange; failure cannot undo a commit.
+        for callback in tuple(self.commit_listeners):
+            try:callback()
+            except Exception:pass
 
     def export_range(self, partition, first, last, *, actor=None):
         with self.access():

@@ -287,6 +287,8 @@ class SourceUnits:
                     self.gate.ready = False
                     raise
             self.gate.ready = True
+            notify=getattr(self.runtime,'notify_commit',None)
+            if notify:notify()
 
     def _validate_plan(self, plan, digest):
         if set(plan) != {"version", "group_id", "schemas", "entries"} or plan["version"] != 1 or _hash(b"nautilus/source-unit/3\0", plan) != digest:

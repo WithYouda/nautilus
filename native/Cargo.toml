@@ -1,4 +1,4 @@
 [workspace]
-members = ["core", "sync", "sync-protocol", "src-tauri"]
+members = ["core", "sync", "sync-protocol", "sync-v3", "src-tauri"]
 default-members = ["core"]
 resolver = "2"

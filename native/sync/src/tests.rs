@@ -45,6 +45,49 @@ async fn pair(a: &Arc<SyncService>, b: &Arc<SyncService>) {
     until(|| a.status().unwrap().peers.len() == 1 && b.status().unwrap().peers.len() == 1).await;
 }
 #[tokio::test]
+async fn v3_host_binding_exposes_only_active_bilateral_grants_and_current_identity() {
+    let (_ad, _as, a, _ac) = device("Binding A").await;
+    let (_bd, _bs, b, _bc) = device("Binding B").await;
+    assert!(a.v3_host_binding("").is_err());
+    assert!(a.v3_host_binding("  ").is_err());
+    let workspace = "synthetic-v3-workspace";
+    assert!(a.v3_host_binding(workspace).unwrap().peers.is_empty());
+    b.join(a.invite().unwrap()).await.unwrap();
+    assert!(a.v3_host_binding(workspace).unwrap().peers.is_empty());
+    assert!(b.v3_host_binding(workspace).unwrap().peers.is_empty());
+    a.confirm(b.endpoint.id().to_string()).unwrap();
+    assert!(a.v3_host_binding(workspace).unwrap().peers.is_empty());
+    assert!(b.v3_host_binding(workspace).unwrap().peers.is_empty());
+    b.confirm(a.endpoint.id().to_string()).unwrap();
+    until(|| a.status().unwrap().peers.len() == 1 && b.status().unwrap().peers.len() == 1).await;
+    let binding = a.v3_host_binding(workspace).unwrap();
+    assert_eq!(binding.device_id, a.endpoint.id().to_string());
+    assert_eq!(
+        SecretKey::from_bytes(&binding.secret).public(),
+        a.endpoint.id()
+    );
+    assert_eq!(binding.address, a.local_address());
+    assert_eq!(binding.peers.len(), 1);
+    let peer = &binding.peers[0];
+    assert_eq!(peer.id, b.endpoint.id().to_string());
+    assert_eq!(peer.address.id, b.endpoint.id());
+    assert_eq!(peer.workspace_id, workspace);
+    assert!(peer.local_confirmed && peer.remote_confirmed);
+    assert_eq!(
+        peer.pairing_id,
+        b.v3_host_binding(workspace).unwrap().peers[0].pairing_id
+    );
+    let encoded = serde_json::to_value(peer).unwrap();
+    assert!(encoded.get("secret").is_none());
+    // Revocation removes the source of truth before any network notification.
+    a.unpair(b.endpoint.id().to_string()).await.unwrap();
+    assert!(a.v3_host_binding(workspace).unwrap().peers.is_empty());
+    assert_eq!(a.v3_host_binding(workspace).unwrap().secret, binding.secret);
+    a.close().await;
+    b.close().await;
+}
+
+#[tokio::test]
 async fn both_confirm_before_private_exchange_then_auto_sync_and_revoke() {
     let (_ad, as_, a, _ac) = device("Computer").await;
     let (_bd, bs, b, bc) = device("Phone").await;

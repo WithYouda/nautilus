@@ -100,13 +100,15 @@ Change = {actor_id, partition, seq, group_id, revision_id, revision}
 1. `Hello`：workspace、device、pairing_id、版本范围、领域registry版本/摘要、能力与帧限制。无权限或不同workspace立即拒绝；不回传业务清单。
 2. `PurgeFrontier / PurgeRange / PurgeAck`：先交换永久清除屏障及状态。屏障已经持久化并限制访问后，才允许普通内容流开始；清理后台未结束仍显示待处理。新屏障到达可中断已开始的相关传输。
 3. `Frontier`：每个已知流的durable_received和applied连续高水位、缺口区间分页；能力不全时拒绝正式同步，不静默跳过未知对象。未知强制字段/语义版本同样拒绝。
-4. `WantRange / ChangeBatch`：按缺失序号范围双向交换；同ID同摘要幂等，不同摘要隔离；收到47不代表1—46都到齐。group不完整时只计received，不计applied。
-5. `WantBlob / BlobChunk / BlobVerified`：请求缺少的payload/原件；完成全部必需校验后投影。小记录优先，附件流并发且可中断。
+4. `WantRange / ChangeBatch`（按组用`WantGroup`取完整manifest）：按缺失序号范围双向交换；同ID同摘要幂等，不同摘要隔离；收到47不代表1—46都到齐。group不完整时只计received，不计applied。
+5. `WantBlobManifest / BlobManifest / BlobManifestPage`取得分块摘要，`WantBlob / BlobChunk / BlobVerified`传输与确认准确字节：请求缺少的payload/原件；完成全部必需校验后投影。小记录优先，附件流并发且可中断。
 6. `AppliedAck / Idle / Error`：确认各流已完整落地的连续水位。在线新提交发轻量通知，触发新范围请求。自动重连继续原游标，不重做全库清单。
 
 接收、落地、附件校验是三个不同确认。界面“已同步到某设备”只按applied，不能按socket写成功或received。本机没有联网时可以继续写库；不因同步失败丢本地修改。取消同步只停传输，已校验接收的数据保持；撤销配对立即阻止后续内容传输但不自动擦除对方副本。独立且依赖已齐的group可以越过正在下载的大附件group应用，用稀疏applied区间记账；连续高水位仍停在缺口前，不能假装跳过。请求端用区间避免重复传送，故小记录不会被同一流中较早的大附件长期阻塞。
 
 基本控制帧采用4字节大端长度＋UTF-8 JSON。初始工程默认：单帧256KiB、单批至多128条且编码后不超过2MiB（批次以多帧发送）、二进制块256KiB、最多2条附件流、应用层未消费窗口8MiB。双方取更小限制；在分配内存前检查长度。大对象payload走blob，单一大manifest也可用blob并分页索引，不能因为帧上限拒绝合理的大资料。首次不启用压缩，避免压缩炸弹与额外手机CPU；传输层背压之外还限制暂存磁盘使用，空间不足暂停并报告，不淘汰唯一业务副本。不得以全量read_to_end替代分帧。
+
+S3元数据请求同样属于已授权内容会话：`WantGroup`只接受此前授权范围中出现的group；`WantBlobManifest`只接受已绑定manifest中的摘要，不开放任意hash探测。分块摘要过大时按`first_index / next_index`连续分页，每页严格校验总长、块宽、位置和摘要；group清单过大则使用既有`GroupManifestBlob`。分页不改变完整组和整体blob校验的要求。
 
 提交通知采用约100ms合并、最长500ms等待的工程起点，清除立即优先；这些是可测调参值，不是产品期限承诺。重连指数退避加抖动、有上限，网络恢复/应用回前台可立即唤醒，不用高频轮询维持假实时。应用被系统杀掉后不能承诺仍同步，重开继续。
 

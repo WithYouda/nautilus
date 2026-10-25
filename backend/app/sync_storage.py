@@ -30,7 +30,7 @@ SYNC_METADATA_TABLES = frozenset({
     "sync_receive_group", "sync_receive_blob", "sync_selected", "sync_reminder_fence", "sync_capture_scope",
     "sync_business_setting", "sync_settings_file_plan",
     "sync_local_group", "sync_local_apply_marker",
-    "sync_event_origin",
+    "sync_event_origin", "sync_transport_manifest", "sync_transport_ack", "sync_transport_notify", "sync_transport_cache", "sync_transport_block",
 })
 VERSION_TABLE_SQL = """CREATE TABLE sync_schema_version
             (version INTEGER PRIMARY KEY, sha256 TEXT NOT NULL)"""

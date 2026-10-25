@@ -621,3 +621,66 @@ fn frontier_sparse_application_requires_receipt_and_cannot_disguise_a_gap() {
     e.received_ranges = vec![SeqRange { first: 2, last: 47 }];
     assert!(encode(&frame(e), &Limits::default()).is_err());
 }
+
+#[test]
+fn s3_metadata_requests_roundtrip_and_reject_unbounded_identity() {
+    let limits = Limits::default();
+    for frame in [
+        Frame::WantGroup {
+            group_id: "group".into(),
+        },
+        Frame::WantBlobManifest {
+            sha256: "a".repeat(64),
+            after_index: None,
+        },
+    ] {
+        let bytes = encode(&frame, &limits).unwrap();
+        assert_eq!(read_frame(&mut bytes.as_slice(), &limits).unwrap(), frame);
+    }
+    assert!(encode(
+        &Frame::WantGroup {
+            group_id: String::new()
+        },
+        &limits
+    )
+    .is_err());
+    assert!(encode(
+        &Frame::WantBlobManifest {
+            sha256: "not-a-digest".into(),
+            after_index: None
+        },
+        &limits
+    )
+    .is_err());
+    assert!(encode(
+        &Frame::WantGroup {
+            group_id: "g".repeat(limits.frame_bytes as usize)
+        },
+        &limits
+    )
+    .is_err());
+}
+
+#[test]
+fn s3_blob_manifest_pages_are_bounded_and_contiguous() {
+    let limits = Limits::default();
+    let page = Frame::BlobManifestPage {
+        sha256: "a".repeat(64),
+        byte_length: 300,
+        chunk_bytes: 100,
+        first_index: 0,
+        chunk_hashes: vec!["b".repeat(64)],
+        next_index: Some(1),
+    };
+    let bytes = encode(&page, &limits).unwrap();
+    assert_eq!(read_frame(&mut bytes.as_slice(), &limits).unwrap(), page);
+    let wrong = Frame::BlobManifestPage {
+        sha256: "a".repeat(64),
+        byte_length: 300,
+        chunk_bytes: 100,
+        first_index: 0,
+        chunk_hashes: vec!["b".repeat(64)],
+        next_index: Some(2),
+    };
+    assert!(encode(&wrong, &limits).is_err());
+}

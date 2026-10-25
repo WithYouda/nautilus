@@ -71,6 +71,24 @@ pub struct SyncStatus {
     pub peers: Vec<PeerStatus>,
     pub pending: Vec<PairRequest>,
 }
+/// In-process binding for a trusted host, never a network or Tauri response.
+/// Deliberately not serializable: the host must pass the secret only through
+/// its authenticated child IPC. Refresh this snapshot after `changed` fires.
+pub struct V3HostBinding {
+    pub secret: [u8; 32],
+    pub device_id: String,
+    pub address: EndpointAddr,
+    pub peers: Vec<V3PeerGrant>,
+}
+#[derive(Clone, Serialize)]
+pub struct V3PeerGrant {
+    pub id: String,
+    pub address: EndpointAddr,
+    pub pairing_id: String,
+    pub workspace_id: String,
+    pub local_confirmed: bool,
+    pub remote_confirmed: bool,
+}
 #[derive(Serialize, Deserialize)]
 struct PairCode {
     protocol: u32,
@@ -132,6 +150,34 @@ pub struct SyncService {
 }
 
 impl SyncService {
+    /// Explicitly bind existing bilateral grants to a host-selected V3
+    /// workspace. This does not activate V3 or infer an owner/workspace mapping.
+    pub fn v3_host_binding(&self, workspace_id: &str) -> Result<V3HostBinding, String> {
+        if workspace_id.trim().is_empty() {
+            return Err("必须由主机指定工作空间".into());
+        }
+        let inner = self.inner.lock().map_err(|_| LOCK)?;
+        Ok(V3HostBinding {
+            secret: inner.config.secret,
+            device_id: self.endpoint.id().to_string(),
+            address: self.local_address(),
+            // Only activate() can promote a pending invitation into config.peers,
+            // and it requires both confirmations before persisting that grant.
+            peers: inner
+                .config
+                .peers
+                .iter()
+                .map(|peer| V3PeerGrant {
+                    id: peer.id.clone(),
+                    address: peer.address.clone(),
+                    pairing_id: peer.pairing_id.clone(),
+                    workspace_id: workspace_id.to_owned(),
+                    local_confirmed: true,
+                    remote_confirmed: true,
+                })
+                .collect(),
+        })
+    }
     pub async fn start(
         dir: &Path,
         store: Arc<Mutex<Store>>,

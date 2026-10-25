@@ -313,7 +313,7 @@ def test_sync_metadata_upgrade_keeps_existing_v1_journal_and_payload(tmp_path):
         db.connection.execute("INSERT INTO sync_payload VALUES ('hash',5,'raw',?)",(b'EXISTING PAYLOAD CIPHERTEXT',))
         install_sync_schema(db)
         validate_sync_schema(db.connection)
-        assert db.fetchone('SELECT max(version) FROM sync_schema_version')[0]==6
+        assert db.fetchone('SELECT max(version) FROM sync_schema_version')[0]==7
         assert db.fetchone('SELECT next_seq FROM sync_identity')[0]==2
         assert db.fetchone('SELECT change_cipher FROM sync_journal')[0]==b'EXISTING SYNTHETIC CIPHERTEXT'
         assert db.fetchone('SELECT content_cipher FROM sync_payload')[0]==b'EXISTING PAYLOAD CIPHERTEXT'

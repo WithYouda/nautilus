@@ -107,14 +107,14 @@ class Receiver:
             c.execute("INSERT INTO sync_cursor(actor_id,partition,quarantined) VALUES (?,?,1) ON CONFLICT(actor_id,partition) DO UPDATE SET quarantined=1", (actor, partition))
         fail("sequence_collision")
 
-    def receive_manifest(self, peer, manifest):
+    def receive_manifest(self, peer, manifest, *, max_bytes=256*1024):
         with self.runtime.access(), self.runtime.internal():
             self._owners(peer)
             exact(manifest, "workspace_id group_id members required_payloads")
             identifier(manifest["group_id"])
             if manifest["workspace_id"] != self.runtime.workspace:
                 fail("workspace")
-            if len(encode(manifest)) > 256 * 1024 or type(manifest["members"]) is not list or not manifest["members"] or type(manifest["required_payloads"]) is not list:
+            if len(encode(manifest)) > max_bytes or type(manifest["members"]) is not list or not manifest["members"] or type(manifest["required_payloads"]) is not list:
                 fail("manifest_limit")
             positions, hashes = set(), set()
             for member in manifest["members"]:
@@ -421,6 +421,7 @@ class Receiver:
             self.fault("receive_planned")
             self._finish(group, manifest, entries)
             self.runtime.gate.ready = True
+            self.runtime.notify_commit()
 
     def recover(self):
         with self.runtime.internal():
@@ -472,7 +473,9 @@ class Receiver:
             if not relevant:
                 continue
             with self.stores[partition].db.transaction(immediate=True) as c:
+                was=c.execute('SELECT state FROM sync_group WHERE group_id=?',(group,)).fetchone()
                 c.execute("UPDATE sync_group SET state='published' WHERE group_id=?", (group,))
+                if was and was[0]!='published':c.execute('UPDATE sync_transport_notify SET generation=generation+1 WHERE singleton=1')
                 c.execute("UPDATE sync_journal SET published=1 WHERE group_id=?", (group,))
                 for item in relevant:
                     ch = item["change"]; key = ch["actor_id"], partition, ch["seq"]
@@ -519,12 +522,8 @@ class Receiver:
             return {"received": row["received"] if row else 0, "applied": row["applied"] if row else 0,
                     "ranges": [dict(r) for r in self.stores[partition].db.fetchall("SELECT phase,first_seq,last_seq FROM sync_sparse_range WHERE actor_id=? AND partition=? ORDER BY phase,first_seq", (actor, partition))]}
 
-    def export_group(self, peer, group):
-        """Host-local whole-group handoff for S2; S3 supplies chunked transport.
-
-        Resolve bytes only through a complete authorized manifest, never an
-        arbitrary peer-supplied hash. This is not a network frame encoder.
-        """
+    def export_manifest(self, peer, group):
+        """Authorized metadata only; never eagerly load all group blobs."""
         with self.runtime.access():
             owners=self._owners(peer)
             manifest=None
@@ -551,15 +550,24 @@ class Receiver:
                 if owner is None or self.runtime.owner_mapping[owner[0]] not in owners:
                     fail('owner_unauthorized')
                 changes.append(ch)
-            for item in manifest['required_payloads']:
-                for store in self.stores.values():
-                    row=store.db.fetchone('SELECT p.content_cipher FROM sync_payload p JOIN sync_payload_use u ON u.sha256=p.sha256 WHERE p.sha256=? AND u.group_id=? AND u.finalized=1',(item['sha256'],group))
-                    if row:
-                        raw=store.cipher.open(row[0])
-                        if len(raw)!=item['byte_length'] or hashlib.sha256(raw).hexdigest()!=item['sha256']:
-                            fail('blob_mismatch')
-                        blobs[item['sha256']]=raw
-                        break
-                else:
-                    fail('incomplete_payloads')
-            return manifest,changes,blobs
+            return manifest,changes
+
+    def export_blob(self,peer,group,sha):
+        with self.runtime.access():
+            manifest,_=self.export_manifest(peer,group)
+            item=next((p for p in manifest['required_payloads'] if p['sha256']==sha),None)
+            if item is None:fail('blob_unauthorized')
+            from .content_resources import ensure_capacity
+            ensure_capacity(item['byte_length'])
+            for store in self.stores.values():
+                row=store.db.fetchone('SELECT p.content_cipher FROM sync_payload p JOIN sync_payload_use u ON u.sha256=p.sha256 WHERE p.sha256=? AND u.group_id=? AND u.finalized=1',(sha,group))
+                if row:
+                    raw=store.cipher.open(row[0])
+                    if len(raw)!=item['byte_length'] or hashlib.sha256(raw).hexdigest()!=sha:fail('blob_mismatch')
+                    return raw
+            fail('incomplete_payloads')
+
+    def export_group(self,peer,group):
+        with self.runtime.access():
+            manifest,changes=self.export_manifest(peer,group)
+            return manifest,changes,{p['sha256']:self.export_blob(peer,group,p['sha256']) for p in manifest['required_payloads']}

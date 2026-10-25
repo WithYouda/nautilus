@@ -85,6 +85,7 @@ def create_app(
     settings: Settings | None = None,
     provider_transport: AsyncBaseTransport | None = None,
     sync_runtime_factory=None,
+    sync_transport_factory=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -106,6 +107,9 @@ def create_app(
             async with service_lifespan(app,gate):
                 yield
         finally:
+            transport=getattr(app.state,'sync_transport',None)
+            if transport is not None:
+                await transport.close();app.state.sync_transport=None
             runtime=getattr(app.state,'sync_capture',None)
             if runtime is not None and not gate.closed:
                 runtime.close()
@@ -153,6 +157,7 @@ def create_app(
         material_service.workspace_gate=workspace_gate
         conversation_service.materials = material_service
         app.state.sync_capture=None
+        app.state.sync_transport=None
         if sync_runtime_factory is not None:
             # Trusted host binding; never accept workspace/actor/owner authority
             # from an HTTP request. S3 supplies the paired-peer authorizer.
@@ -285,9 +290,16 @@ def create_app(
         logger.info("API access: http://%s:%s", wsl_ip(), app_settings.port)
         try:
             workspace_gate.ready=True
+            if sync_transport_factory is not None:
+                if app.state.sync_capture is None:
+                    from .sync_storage import SyncStorageError
+                    raise SyncStorageError('sync_transport_requires_runtime')
+                app.state.sync_transport=await sync_transport_factory(app.state.sync_capture)
             coach_service.start_monitor()
             yield
         finally:
+            if app.state.sync_transport is not None:
+                await app.state.sync_transport.close();app.state.sync_transport=None
             outbound_approvals.close()
             await app.state.python_execution.shutdown()
             await coach_service.shutdown()
@@ -349,6 +361,8 @@ def create_app(
 
     app.include_router(diagnostics.router)
     app.include_router(system.router)
+    from .routers import sync
+    app.include_router(sync.router)
     app.include_router(auth.router)
     app.include_router(plans.router)
     app.include_router(layouts.router)

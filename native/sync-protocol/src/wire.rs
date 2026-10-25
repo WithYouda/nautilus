@@ -209,6 +209,9 @@ pub enum Frame {
         last: bool,
         changes: Vec<Change>,
     },
+    WantGroup {
+        group_id: String,
+    },
     GroupManifest(GroupManifest),
     GroupManifestBlob {
         group_id: String,
@@ -220,6 +223,19 @@ pub enum Frame {
     WantBlob {
         sha256: String,
         missing_chunks: Vec<ChunkRange>,
+    },
+    WantBlobManifest {
+        sha256: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after_index: Option<u64>,
+    },
+    BlobManifestPage {
+        sha256: String,
+        byte_length: u64,
+        chunk_bytes: u32,
+        first_index: u64,
+        chunk_hashes: Vec<String>,
+        next_index: Option<u64>,
     },
     BlobManifest(BlobManifest),
     /// Followed on the dedicated attachment stream by exactly byte_length raw
@@ -290,6 +306,45 @@ impl Frame {
                 }
                 for c in changes {
                     c.validate()?;
+                }
+            }
+            Self::WantGroup { group_id } => nonempty(group_id)?,
+            Self::WantBlobManifest {
+                sha256,
+                after_index,
+            } => {
+                if !canonical::hash_valid(sha256)
+                    || after_index.is_some_and(|i| i > crate::MAX_SAFE_INTEGER)
+                {
+                    return Err(Error::Invalid("blob hash/index"));
+                }
+            }
+            Self::BlobManifestPage {
+                sha256,
+                byte_length,
+                chunk_bytes,
+                first_index,
+                chunk_hashes,
+                next_index,
+            } => {
+                if !canonical::hash_valid(sha256)
+                    || *byte_length > crate::MAX_SAFE_INTEGER
+                    || *chunk_bytes == 0
+                    || *chunk_bytes > limits.chunk_bytes
+                {
+                    return Err(Error::Invalid("blob manifest page"));
+                }
+                let count = byte_length.div_ceil(u64::from(*chunk_bytes));
+                let end = first_index
+                    .checked_add(chunk_hashes.len() as u64)
+                    .ok_or(Error::Limit)?;
+                if end > count
+                    || (*first_index >= count && count != 0)
+                    || (chunk_hashes.is_empty() && count != 0)
+                    || chunk_hashes.iter().any(|h| !canonical::hash_valid(h))
+                    || *next_index != if end < count { Some(end) } else { None }
+                {
+                    return Err(Error::Invalid("blob manifest page range"));
                 }
             }
             Self::GroupManifest(m) => m.validate()?,

@@ -150,6 +150,8 @@ class Database:
                 if self.sync_capture is not None:
                     self.sync_capture.before_commit(self.connection)
                 self.connection.commit()
+                callback=getattr(self.sync_capture,'after_commit',None)
+                if callback is not None:callback()
             except BaseException:
                 self.connection.rollback()
                 raise
