@@ -1259,6 +1259,7 @@ export type OutboundRequest = {
   call_id: string;
   service_name: string;
   reason: string;
+  query?: string | null;
   method: string;
   url: string;
   headers: Record<string, string>;

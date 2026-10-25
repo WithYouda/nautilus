@@ -152,18 +152,22 @@ async def _bing_request(query, *, common, transport=None, headers=None, before_r
     headers.pop("Cookie", None)
     approval_error = None
     try:
-        async with asyncio.timeout(timeout):
+        async with asyncio.timeout(timeout) as network_deadline:
             async with httpx.AsyncClient(transport=transport, timeout=timeout, follow_redirects=False, trust_env=False) as client:
                 client.cookies.set("SRCHHPGUSR", "ULSR=1", domain=".bing.com", path="/")
                 target = httpx.URL("https://www.bing.com/search", params={"q": query})
                 for redirect_count in range(4):
                     request = client.build_request("GET", target, headers=headers)
                     if before_request is not None:
+                        remaining = max(0, network_deadline.when() - asyncio.get_running_loop().time())
+                        network_deadline.reschedule(None)
                         try:
                             await before_request(request)
                         except Exception as error:
                             approval_error = error
                             raise
+                        finally:
+                            network_deadline.reschedule(asyncio.get_running_loop().time() + remaining)
                     response = await client.send(request, stream=True)
                     try:
                         if response.status_code in {301, 302, 303, 307, 308}:

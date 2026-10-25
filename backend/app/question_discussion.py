@@ -715,7 +715,11 @@ class QuestionDiscussionService:
                 diagnostic.check = check_request
                 if knowledge or (search_run is not None and search_run.selection['mode'] == 'external'):
                     outbound = RunOutbound(self.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
-                        run_id=attempt_id, active=active, public_query=public_search_query, timeout=deadline)
+                        run_id=attempt_id, active=active, public_query=public_search_query, timeout=deadline, messages=messages)
+                    from .outbound_review import OutboundReview
+                    outbound.reviewer = OutboundReview(config, transport=self.verification.transport,
+                        diagnostics=getattr(self.chats, 'diagnostics', None),
+                        owner=owner, kind='discussion', check=check_request)
                     stream = external_stream(getattr(self.chats, 'search_service', None), search_run, messages, provider, publish_search,
                                              outbound=outbound, knowledge=knowledge,
                                              strict_only=bool(frozen and frozen['mode'] == 'only' and knowledge))

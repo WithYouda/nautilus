@@ -13,8 +13,11 @@ def run(kind='tavily', parameters=None):
 
 
 def request(query='private', **kwargs):
-    return httpx.Request('POST', 'https://api.example/search',
-                         headers={'Authorization': 'Bearer fake-private-key'}, json={'query': query, **kwargs})
+    with httpx.Client() as client:
+        return client.build_request('POST', 'https://api.tavily.com/search',
+            headers={'Authorization': 'Bearer fake-private-key', 'Content-Type': 'application/json', 'Accept': 'application/json'},
+            json={'query': query, 'max_results': 10, 'search_depth': 'advanced', 'topic': 'general',
+                  'include_answer': 'advanced', 'include_images': True, **kwargs})
 
 
 def context(registry, **kwargs):
@@ -29,7 +32,7 @@ async def test_unknown_request_bound_to_owner_digest_and_one_live_call():
     await asyncio.sleep(0)
     pending = registry.list('owner', 'conversation', 'chat')[0]
     assert registry.list('other', 'conversation', 'chat') == []
-    assert pending['body'] == '{"query":"private"}'
+    assert '"query":"private"' in pending['body']
     assert 'fake-private-key' not in str(pending)
     with pytest.raises(ApprovalError):
         registry.decide('other', pending['id'], pending['digest'], 'approve')
@@ -80,9 +83,12 @@ async def test_returned_url_exact_only_and_custom_script_never_bypasses_gate():
     outbound.received({'items': [{'url': 'https://example.com/result'}]}, fetch=False, call_id='search')
     outbound.received({'items': [{'url': 'https://example.com/private'}]}, fetch=False, call_id='manually-approved')
     assert 'https://example.com/private' not in outbound.public_urls
-    await outbound.hook(run(), {'url': 'https://example.com/result'}, fetch=True, call_id='read')(request())
+    from app.outbound_request import prepared_request
+    params = {'url': 'https://example.com/result'}
+    await outbound.hook(run(), params, fetch=True, call_id='read')(await prepared_request(run(), params, fetch=True))
     for r, params, fetch in [(run(), {'url': 'https://example.com/result?secret=x'}, True),
                              (run('custom_js'), {'query': 'public'}, False)]:
+        outbound = context(registry, public_query='public')
         task = asyncio.create_task(outbound.hook(r, params, fetch=fetch, call_id='not-public')(request()))
         await asyncio.sleep(0)
         pending = registry.list('owner', 'conversation', 'chat')[0]

@@ -257,6 +257,17 @@ class AiRunManager:
                     messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
                         {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request)
                     check_request()
+                    from .outbound_review import OutboundReview, text_context, sensitive_reason
+                    outbound.reviewer = OutboundReview(config, transport=self.transport,
+                        diagnostics=getattr(self.conversations, 'diagnostics', None),
+                        owner=state.identity_id, kind='conversation', check=check_request)
+                    outbound.context = text_context(messages)
+                    if search_enabled:
+                        from .outbound import NATIVE_PRIVATE_MESSAGE
+                        verdict = sensitive_reason({'native_input': text_context(messages)}) or await outbound.review({'native_input': True})
+                        check_request()
+                        if verdict != 'public':
+                            raise ProviderError(NATIVE_PRIVATE_MESSAGE, kind='native_private_search')
                     if knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
                         stream = external_stream(self.conversations.search_service, search_run, messages, provider,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,

@@ -310,16 +310,22 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 return
         scenario = model if model in {"mock-success", "mock-first-response", "mock-python", "mock-reasoning", "mock-refresh", "mock-slow", "mock-evidence", "mock-error", "mock-math", "mock-review", "mock-search-tools", "mock-process-tools", "mock-knowledge-tools"} else "mock-success"
         system_prompt = str(payload.get('messages', [{}])[0].get('content', ''))
+        is_outbound_review = payload.get('stream') is not True and '独立的搜索外发内容核对器' in system_prompt
         is_suggestion = payload.get('stream') is not True and '后续消息建议' in system_prompt
         is_title_request = payload.get('stream') is not True and '你为学习对话生成简短标题' in system_prompt
-        STATE.requested(f"suggestion:{scenario}" if is_suggestion else f"title:{scenario}" if is_title_request else scenario)
+        STATE.requested(f"outbound-review:{scenario}" if is_outbound_review else f"suggestion:{scenario}" if is_suggestion else f"title:{scenario}" if is_title_request else scenario)
 
         if scenario == "mock-error":
             self._json(401, {"error": {"message": "Mock provider rejected the API key"}})
             return
         if payload.get("stream") is not True:
             prompt = " ".join(str(message.get('content', '')) for message in payload.get('messages', []))
-            if is_suggestion:
+            if is_outbound_review:
+                reviewed = json.loads(payload['messages'][-1]['content'])
+                query = reviewed.get('request', {}).get('parameters', {}).get('query', '')
+                public = query in {'上海天气', 'Shanghai weather tomorrow', '梯度下降原理', 'Python documentation'}
+                content = json.dumps({'decision': 'public' if public else 'confirm', 'reason': 'public_information' if public else 'private_material'})
+            elif is_suggestion:
                 content = '我想试着解释一下 words[-2] 的含义。'
             elif 'output_schema' in prompt and 'goal_title' in prompt:
                 content = json.dumps(dict(goal_title='解释一个日志匹配', goal_description='合成学习目标',
@@ -460,7 +466,9 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                     return
                 chunks = ["这是根据实际资料整理的合成回答。", "思考与工具步骤已按发生顺序保留。"]
             if scenario == "mock-search-tools" and payload.get("tools") and payload.get("tool_choice") != "none" and not has_result:
-                arguments = json.dumps({"query": "Nautilus search reference"})
+                user_question = str(messages[last_user].get('content', '')) if last_user >= 0 else ''
+                query = '上海天气' if '上海天气' in user_question else '梯度下降原理' if '梯度下降' in user_question else 'Nautilus search reference'
+                arguments = json.dumps({"query": query})
                 for delta in [
                     {"tool_calls": [{"index": 0, "id": "mock-call-search", "type": "function", "function": {"name": "search_web", "arguments": arguments[:12]}}]},
                     {"tool_calls": [{"index": 0, "function": {"arguments": arguments[12:]}}]},

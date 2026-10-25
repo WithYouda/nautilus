@@ -18,8 +18,9 @@ from uuid import uuid4
 import httpx
 
 from .search_adapters import SearchError
+from .outbound_review import REASONS, sensitive_reason, text_context
 
-NATIVE_PRIVATE_MESSAGE = '当前回答包含未明确允许公开的内容，无法核对模型内置搜索的外发请求。请手动选择外部搜索逐次确认，或关闭联网；本次未发送。'
+NATIVE_PRIVATE_MESSAGE = '无法确认本轮全部内容都适合内置搜索。请选择可核对请求的外部搜索，或关闭联网；本次未发送。'
 
 
 class OutboundCanceled(asyncio.CancelledError):
@@ -43,12 +44,13 @@ def validate_public_query(value):
     return (value or '').strip()
 
 
-def native_public_only(messages, public_query):
-    """Only an explicitly public single user prompt, with no private context."""
+def native_input_candidate(messages, public_query):
+    """Eligible for runtime review, never an authorization by itself."""
     query = validate_public_query(public_query)
     users = [m for m in messages if m.get('role') != 'system']
-    return bool(query and len(users) == 1 and users[0].get('role') == 'user'
-                and users[0].get('content', '').strip() == query)
+    return bool(users and users[-1].get('role') == 'user'
+                and all(m.get('role') in {'user', 'assistant'} and isinstance(m.get('content'), str) for m in users)
+                and (not query or users[-1]['content'].strip() == query))
 
 
 class ProviderLease:
@@ -154,12 +156,17 @@ def _request_view(request, secrets):
 
 class RunOutbound:
     def __init__(self, approvals, *, owner, kind, scope_id, run_id, active,
-                 public_query=None, timeout=None, lease=None):
+                 public_query=None, timeout=None, lease=None, reviewer=None, messages=None):
         self.approvals = approvals
         self.owner, self.kind, self.scope_id, self.run_id = owner, kind, scope_id, run_id
         self.active = active
         self.public_query = validate_public_query(public_query)
         self.timeout, self.lease = timeout, lease
+        self.reviewer = reviewer
+        self.context = text_context(messages or [])
+        self.context_revision = 0
+        self.review_cache = {}
+        self.denied = False
         self.public_urls: set[str] = set()
         self.public_calls: set[str] = set()
 
@@ -179,39 +186,91 @@ class RunOutbound:
             if self.timeout is not None and remaining is not None:
                 self.timeout.reschedule(asyncio.get_running_loop().time() + remaining)
 
+    def add_context(self, content, *, private):
+        self.context.append({'role': 'tool', 'content': content, 'source': 'private' if private else 'public_web'})
+        self.context_revision += 1
+
+    async def review(self, request):
+        if not self.reviewer:
+            return 'uncertain'
+        # Review uses a provider slot, unlike the human approval wait. Pause
+        # the main-answer deadline so review timeout can fall back to consent.
+        remaining = None
+        if self.timeout is not None and self.timeout.when() is not None:
+            remaining = max(0, self.timeout.when() - asyncio.get_running_loop().time())
+            self.timeout.reschedule(None)
+        try:
+            return await self.reviewer.review(request, self.context)
+        finally:
+            if self.timeout is not None and remaining is not None:
+                self.timeout.reschedule(asyncio.get_running_loop().time() + remaining)
+
     def hook(self, run, params, *, fetch, call_id):
-        expected = dict(run.selection.get('parameters') or {}) if not fetch else {}
-        expected['url' if fetch else 'query'] = params.get('url' if fetch else 'query')
-        known = params == expected and (
-            params.get('url') in self.public_urls if fetch else
-            bool(self.public_query and params.get('query') == self.public_query))
-        # Script requests and an extra model's configured prompt have additional
-        # outbound content. Their actual HTTP requests always need review.
-        auto = known and run.service['kind'] not in {'custom_js', 'grok'}
-        calls = 0
+        from .outbound_request import prepared_request, matches_request, request_key
+        expected = None
         secrets = [value for key, value in run.service['options'].items()
                    if key in {'api_key', 'password'}]
 
         async def before_request(request: httpx.Request):
-            nonlocal calls
+            nonlocal expected
             if not self.active():
                 raise asyncio.CancelledError()
-            calls += 1
-            if auto and calls == 1:
+            if self.denied:
+                raise OutboundDenied()
+            view = _request_view(request, secrets)
+            reason = sensitive_reason(params)
+            inspectable = run.service['kind'] not in {'custom_js', 'grok'}
+            if inspectable and expected is None:
+                expected = await prepared_request(run, params, fetch=fetch)
+            matches = inspectable and expected is not None and matches_request(expected, request, run.service['kind'])
+            if not matches:
+                reason = 'request_changed' if inspectable else 'uninspectable'
+            if matches and not reason:
+                selected = dict(run.selection.get('parameters') or {}) if not fetch else {}
+                selected['url' if fetch else 'query'] = params.get('url' if fetch else 'query')
+                known = params == selected and (params.get('url') in self.public_urls if fetch else
+                    bool(self.public_query and params.get('query') == self.public_query))
+                # Explicit single-use grants and returned public URLs remain
+                # valid only for the exact request built by the trusted adapter.
+                if known:
+                    reason = 'public'
+                else:
+                    cache_key = (request_key(expected), self.context_revision)
+                    reason = self.review_cache.get(cache_key)
+                    if reason is None:
+                        reason = await self.review({'service': run.service['name'], 'parameters': params, 'http': view})
+                        self.review_cache[cache_key] = reason
+            if not self.active():
+                raise asyncio.CancelledError()
+            # Do not send a request mutated while its independent review ran.
+            if matches and not matches_request(expected, request, run.service['kind']):
+                reason = 'request_changed'
+            if reason == 'public':
                 self.public_calls.add(call_id)
                 return
             self.public_calls.discard(call_id)
             raw = json.dumps({'run_id': self.run_id, 'call_id': call_id,
-                              'service_id': run.service['id'], 'method': request.method,
-                              'url': str(request.url), 'headers': list(request.headers.multi_items()),
-                              'body': request.content.hex(), 'sni_hostname': str(request.extensions.get('sni_hostname', ''))}, sort_keys=True, ensure_ascii=False)
+                              'service_id': run.service['id'], 'request': request_key(request)}, sort_keys=True)
+            summary = (params.get('url' if fetch else 'query') if len(params) == 1 else
+                       json.dumps(params, ensure_ascii=False, indent=2)) if matches else None
+            for secret in secrets:
+                if isinstance(secret, str) and secret and summary:
+                    summary = summary.replace(secret, '[凭据已隐藏]')
             view = {**_request_view(request, secrets), 'digest': hashlib.sha256(raw.encode()).hexdigest(),
                     'run_id': self.run_id, 'call_id': call_id, 'service_name': run.service['name'],
-                    'reason': '这次请求不在本轮明确公开的范围内。请核对实际接收方和拟发送内容。'}
-            async with self.waiting():
-                await self.approvals.wait(self.owner, self.kind, self.scope_id, view, self.active)
+                    'query': summary,
+                    'reason': REASONS.get(reason, REASONS['uncertain'])}
+            fingerprint = request_key(request)
+            try:
+                async with self.waiting():
+                    await self.approvals.wait(self.owner, self.kind, self.scope_id, view, self.active)
+            except OutboundDenied:
+                self.denied = True
+                raise
             if not self.active():
                 raise asyncio.CancelledError()
+            if request_key(request) != fingerprint:
+                raise SearchError('请求内容已变化，请重新发起。', 'outbound_changed')
         return before_request
 
     def received(self, result, *, fetch, call_id):

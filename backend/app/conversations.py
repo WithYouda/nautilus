@@ -1966,8 +1966,8 @@ class ConversationService:
                            and not (frozen and frozen['mode'] == 'only' and frozen.get('knowledge_base'))))
                            for item in history_items]
                 if search_run and search_run.selection['mode'] == 'native':
-                    from .outbound import native_public_only, NATIVE_PRIVATE_MESSAGE
-                    if (context or material_bound or not native_public_only(
+                    from .outbound import native_input_candidate, NATIVE_PRIVATE_MESSAGE
+                    if (context or material_bound or not native_input_candidate(
                             [*history, {'role': 'user', 'content': text}], public_search_query)):
                         raise ConversationError(NATIVE_PRIVATE_MESSAGE)
                 # Teaching checkpoints can refer to an earlier step even when

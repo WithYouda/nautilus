@@ -89,6 +89,7 @@ test('ordinary learning room blocks unknown egress, restores approval, and honor
 
   const pickerButton = page.locator('.ai-composer').getByRole('button', { name: /联网搜索：/ });
   await pickerButton.click();
+  await page.getByRole('dialog', { name: '联网搜索选择' }).getByText('指定检索词（可选）', { exact: true }).click();
   await page.getByRole('dialog', { name: '联网搜索选择' }).getByRole('textbox', { name: /公开检索词/ }).fill('Nautilus search reference');
   await page.getByRole('dialog', { name: '联网搜索选择' }).getByRole('button', { name: '关闭搜索选择' }).click();
   await input.fill('第四轮：明确公开检索词');

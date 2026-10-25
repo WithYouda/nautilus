@@ -152,6 +152,9 @@ def test_native_responses_requires_real_tool_event_and_citation(tmp_path, with_m
     def handler(request):
         payload = json.loads(request.content)
         invoked.append(payload)
+        if '独立的搜索外发内容核对器' in str(payload):
+            assert 'tools' not in payload
+            return httpx.Response(200, json={'status': 'completed', 'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': '{"decision":"public","reason":"public_information"}'}]}]})
         if payload.get("stream"):
             assert payload.get("tools") == [{"type": "web_search"}]
             lines = [
@@ -173,7 +176,7 @@ def test_native_responses_requires_real_tool_event_and_citation(tmp_path, with_m
             material = client.post(f'/api/materials/conversation/{conversation}', json={
                 'title': '教材', 'content': 'NATIVE-MATERIAL-TEXT'}).json()
             extra['source_scope'] = {'mode': 'reference', 'version_ids': [material['id']]}
-        sent = send(client, conversation, "native", {"mode": "native"}, public_search_query="Question", **extra)
+        sent = send(client, conversation, "native", {"mode": "native"}, **extra)
         if with_material:
             assert sent.status_code == 400, sent.text
             assert not invoked
@@ -189,6 +192,9 @@ def test_native_responses_requires_real_tool_event_and_citation(tmp_path, with_m
 def test_native_without_tool_is_not_used(tmp_path):
     def handler(request):
         payload = json.loads(request.content)
+        if '独立的搜索外发内容核对器' in str(payload):
+            assert 'tools' not in payload
+            return httpx.Response(200, json={'status': 'completed', 'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': '{"decision":"public","reason":"public_information"}'}]}]})
         if payload.get("stream"):
             assert payload["tools"] == [{"type": "web_search"}]
             return httpx.Response(200, text="".join(
@@ -202,7 +208,7 @@ def test_native_without_tool_is_not_used(tmp_path):
         provider = client.put("/api/ai/provider", json={"display_name": "Responses", "api_protocol": "openai_responses", "base_url": "https://api.example.com/v1", "model": "gpt-test", "api_key": "fake-key"})
         assert provider.status_code == 200
         conversation = start_conversation(client, None)
-        sent = send(client, conversation, "native-unused", {"mode": "native"}, public_search_query="Question")
+        sent = send(client, conversation, "native-unused", {"mode": "native"})
         assert sent.status_code == 202
         events = read_sse(client, sent.json()["run"]["id"])
         assert events[-1][1]["search_trace"]["status"] == "not_used"
@@ -251,6 +257,12 @@ async def test_discussion_restart_retains_sources_and_finalizes_only_pending_sea
         assert turn["status"] == "failed" and turn["reason"] == "interrupted"
         assert turn["search_trace"]["status"] == ("failed" if turn["request_key"] == "running" else "succeeded")
         assert turn["search_trace"]["items"][0]["url"] == SEARCH_URL
+
+        # Public-only history is eligible for the same whole-input review.
+        second = send(client, conversation, "native-public-followup", {"mode": "native"},
+                      parent_message_id=sent.json()['run']['response_message_id'])
+        assert second.status_code == 202, second.text
+        assert read_sse(client, second.json()['run']['id'])[-1][0] == 'done'
 
 
 def test_external_selection_is_frozen_while_settings_are_removed(tmp_path):
