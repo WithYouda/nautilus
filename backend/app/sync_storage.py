@@ -26,6 +26,7 @@ SYNC_METADATA_TABLES = frozenset({
     "sync_schema_version", "sync_identity", "sync_group", "sync_journal",
     "sync_revision", "sync_head", "sync_payload", "sync_payload_use",
     "sync_apply_marker", "sync_inbox", "sync_cursor", "sync_sparse_range",
+    "sync_object_owner", "sync_lineage", "sync_redaction", "sync_owner_map",
 })
 VERSION_TABLE_SQL = """CREATE TABLE sync_schema_version
             (version INTEGER PRIMARY KEY, sha256 TEXT NOT NULL)"""
@@ -194,6 +195,11 @@ class SyncStore:
     def published_range(self, actor: str, partition: str, first: int, last: int, *, limit: int = 128) -> list[dict]:
         if first < 1 or first > last or last > MAX_SAFE_INTEGER or not 1 <= limit <= 128:
             raise SyncStorageError("sync_range_invalid")
+        if self.db.fetchone("SELECT 1 FROM sync_redaction WHERE actor_id=? AND partition=? AND seq BETWEEN ? AND ? LIMIT 1", (actor,partition,first,last)):
+            raise SyncStorageError("sync_range_requires_redaction_protocol")
+        if self.db.fetchone("""SELECT 1 FROM sync_journal j JOIN sync_group g ON g.group_id=j.group_id
+            WHERE j.actor_id=? AND j.partition=? AND j.seq BETWEEN ? AND ? AND length(g.plan_cipher)=0 LIMIT 1""",(actor,partition,first,last)):
+            raise SyncStorageError("sync_group_requires_redaction_protocol")
         return [parse(self.cipher.open(r[0])) for r in self.db.fetchall("""SELECT change_cipher FROM sync_journal
             WHERE actor_id=? AND partition=? AND seq BETWEEN ? AND ? AND published=1
             ORDER BY seq LIMIT ?""", (actor, partition, first, last, limit))]

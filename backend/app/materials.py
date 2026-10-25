@@ -426,6 +426,10 @@ class MaterialService:
 
     def purge(self, identity, material_id):
         from .material_purge import purge
+        capture = getattr(self, 'sync_capture', None)
+        if capture is not None and not capture.internal_active:
+            with self.lock, capture.purge_access():
+                return self.purge(identity, material_id)
         if self.obsidian is not None:
             # Erasure starts by killing in-process Obsidian candidates for this owner,
             # so an in-flight search cannot hand out a token after the content is gone.

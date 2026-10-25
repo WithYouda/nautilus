@@ -236,7 +236,7 @@ def erase_ordinary(c, owner, material_id, now, source_run_ids=()):
 
 
 def _scrub_snapshot(path, owner, material_ids, now, source_run_ids=(), source_message_ids=(),
-                    source_turn_ids=(), affected_conversation_ids=()):
+                    source_turn_ids=(), affected_conversation_ids=(), source_run_roots=None):
     if path.is_symlink():
         raise ValueError('backup_is_symlink')
     path = validate_learning_path(path)
@@ -256,6 +256,8 @@ def _scrub_snapshot(path, owner, material_ids, now, source_run_ids=(), source_me
                                    affected_conversation_ids)
                 else:
                     erase_ordinary(c,owner,material_id,now,source_run_ids)
+            from .sync_capture_erase import erase_capture
+            erase_capture(c, owner, material_ids, source_run_ids=source_run_ids, source_run_roots=source_run_roots)
             c.commit()
         except BaseException:
             c.rollback()
@@ -285,9 +287,14 @@ def purge(service, identity, material_id):
         previous = json.loads(report_path.read_text()) if report_path.exists() else {}
         material_ids,ordinary_source_ids,discussion_source_ids,ordinary_targets,source_message_ids = _group_closure(
             service.db.connection,service.conversations.database.connection,owner,material_id,previous)
+        source_run_roots = dict(previous.get('source_run_roots', {}))
+        for group in material_ids:
+            for run_id in _source_run_ids(service.db.connection,owner,group,'conversation'):
+                source_run_roots[run_id] = group
         report = dict(owner=owner,kind='material',object_id=material_id,status='pending',files=[],
                       material_ids=material_ids,
                       source_run_ids=sorted(ordinary_source_ids),source_message_ids=sorted(source_message_ids),
+                      source_run_roots=source_run_roots,
                       source_turn_ids=sorted(discussion_source_ids),
                       conversation_ids=sorted({run['conversation_id'] for run in ordinary_targets}),
                       external_limits=EXTERNAL_LIMITS,updated_at=now)
@@ -309,6 +316,8 @@ def purge(service, identity, material_id):
                             ids.extend(erase(c,owner,group,now,ordinary_source_ids)
                                        if erase is erase_ordinary else erase(c,owner,group,now,source_message_ids,
                                                                             discussion_source_ids,report['conversation_ids']))
+                        from .sync_capture_erase import erase_capture
+                        erase_capture(c, owner, material_ids, source_run_ids=ordinary_source_ids, source_run_roots=source_run_roots)
                     if erase is erase_ordinary:
                         affected_run_ids = sorted(set(ids))
                     compact(db.connection)
@@ -316,6 +325,9 @@ def purge(service, identity, material_id):
             except (sqlite3.Error,ValueError,OSError,RuntimeError) as error:
                 report['files'].append(dict(name=name,status='failed',reason=type(error).__name__))
             save_report()
+            capture = getattr(service, 'sync_capture', None)
+            if capture is not None:
+                capture.fault('purge_partition_committed')
         try:
             snapshots = sorted(set(backups(learning_path)) | set(backups(ordinary_path)))
         except (ValueError,OSError):
@@ -328,7 +340,7 @@ def purge(service, identity, material_id):
                     raise ValueError('backup_alias')
                 register_backup(learning_path,path)
                 _scrub_snapshot(path,owner,material_ids,now,ordinary_source_ids,source_message_ids,
-                                discussion_source_ids,report['conversation_ids'])
+                                discussion_source_ids,report['conversation_ids'],source_run_roots)
                 report['files'].append(dict(name=path.name,status='cleared'))
             except (sqlite3.Error,ValueError,OSError,RuntimeError):
                 report['files'].append(dict(name=path.name,status='failed',reason='backup_not_cleared'))

@@ -1,0 +1,510 @@
+"""Opt-in capture of current material and ordinary-answer transactions.
+
+TEMP triggers collect only typed object identifiers. Domain adapters read the
+final state *inside the same transaction*; no post-commit snapshot polling, no
+model/tool execution. This is a partial capture capability, not a full sync host.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sqlite3
+import threading
+from contextlib import contextmanager
+from uuid import uuid4
+
+from .purge_storage import directory, receipts
+from .sync_canonical import encode, parse, normalize_revision
+from .sync_storage import PayloadCipher, Projection, SyncStorageError, SyncStore, _hash
+from .sync_registry import validate_schema_coverage
+from .sync_work_unit import WorkspaceGate
+
+
+class GuardedCursor:
+    def __init__(self, cursor, runtime):
+        self._cursor, self._runtime = cursor, runtime
+
+    def __getattr__(self, name):
+        if name == "connection":
+            return self._runtime.connections[id(self._cursor.connection)]
+        value = getattr(self._cursor, name)
+        if not callable(value):
+            return value
+        def call(*args, **kwargs):
+            if name=="close":
+                with self._runtime.gate.lock:
+                    return value(*args, **kwargs)
+            with self._runtime.access():
+                self._runtime.check_sql_boundary(name,args)
+                result = value(*args, **kwargs)
+                return self if result is self._cursor else result
+        return call
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        with self._runtime.access():
+            return next(self._cursor)
+
+
+class GuardedConnection:
+    """Keep direct SQL/cursor/backup reads behind the same recovery gate."""
+    def __init__(self, connection, runtime, partition):
+        object.__setattr__(self, "_connection", connection)
+        object.__setattr__(self, "_runtime", runtime)
+        object.__setattr__(self, "_partition", partition)
+
+    def __getattr__(self, name):
+        if name == "blobopen":
+            # S3 adds a bounded, gated blob reader; do not expose an unguarded
+            # long-lived SQLite Blob handle in this capture slice.
+            raise SyncStorageError("sync_blob_reader_unimplemented")
+        value = getattr(self._connection, name)
+        if not callable(value):
+            return value
+        def call(*args, **kwargs):
+            if name=="close":
+                with self._runtime.gate.lock:
+                    return value(*args, **kwargs)
+            with self._runtime.access():
+                self._runtime.check_sql_boundary(name,args)
+                if name=="commit" and not self._runtime.internal_active:
+                    allowed=getattr(self._runtime.local,"commit_allowed",set())
+                    if self._partition not in allowed:
+                        raise SyncStorageError("sync_commit_requires_capture")
+                    allowed.remove(self._partition)
+                args = tuple(a._connection if isinstance(a, GuardedConnection) else a for a in args)
+                result = value(*args, **kwargs)
+                return GuardedCursor(result, self._runtime) if isinstance(result, sqlite3.Cursor) else result
+        return call
+
+    def __setattr__(self, name, value):
+        with self._runtime.access():
+            setattr(self._connection, name, value)
+
+
+class CapturePartition:
+    def __init__(self, runtime, partition):
+        self.runtime, self.partition = runtime, partition
+
+    def before_begin(self):
+        if not self.runtime.internal_active:
+            self.runtime.require_ready()
+
+    def after_begin(self):
+        active=getattr(self.runtime.local,"transactions",set())
+        active.add(self.partition);self.runtime.local.transactions=active
+
+    def after_end(self):
+        getattr(self.runtime.local,"transactions",set()).discard(self.partition)
+        getattr(self.runtime.local,"commit_allowed",set()).discard(self.partition)
+
+    def before_commit(self, connection):
+        if not self.runtime.internal_active:
+            self.runtime.capture(self.partition, connection)
+        else:
+            connection.execute("DELETE FROM temp.sync_dirty")
+        allowed=getattr(self.runtime.local,"commit_allowed",set())
+        allowed.add(self.partition);self.runtime.local.commit_allowed=allowed
+
+
+class CaptureRuntime:
+    """Attach only to an explicitly provisioned workspace with empty history.
+
+    New app startup, remote inbox and the remaining registry domains are not
+    enabled by this class. A production capability gate must still reject them.
+    """
+    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None):
+        self.materials = materials
+        self.databases = {"main":materials.conversations.database, "learning":materials.db}
+        self.owner_mapping = dict(owner_mapping)
+        if not self.owner_mapping or len(set(self.owner_mapping.values())) != len(self.owner_mapping):
+            raise SyncStorageError("sync_owner_mapping_required")
+        self.workspace, self.actor, self.device = workspace_id, actor_id, device_id
+        self.local = threading.local()
+        self.connections = {}
+        self.fault = lambda _: None
+        main_path = self.databases["main"].database_path
+        self.gate = WorkspaceGate(directory(main_path) / "sync-v3-writer.lock")
+        self.stores = {}
+        self._originals = {}
+        self._material_lock = materials.lock
+        try:
+            if cipher is None:
+                from .sync_keys import load_payload_cipher
+                cipher = load_payload_cipher(materials.conversations.credentials)
+            for partition, db in self.databases.items():
+                if db.sync_capture is not None or db.connection.in_transaction:
+                    raise SyncStorageError("sync_workspace_busy")
+                tables = {r[0] for r in db.fetchall("SELECT name FROM sqlite_master WHERE type='table'")}
+                if "sync_identity" not in tables:
+                    table = "conversation" if partition == "main" else "learning_task_material"
+                    if db.fetchone(f"SELECT 1 FROM {table} LIMIT 1"):
+                        raise SyncStorageError("sync_baseline_preview_required")
+                self.stores[partition] = SyncStore(db, cipher, workspace_id=workspace_id, actor_id=actor_id, device_id=device_id, partition=partition)
+                validate_schema_coverage(db.connection,partition,with_sync_metadata=True)
+                if db.fetchone("SELECT 1 FROM sync_group WHERE state='planned' LIMIT 1"):
+                    raise SyncStorageError("sync_work_unit_recovery_required")
+                with db.transaction(immediate=True) as c:
+                    previous=dict(c.execute("SELECT local_owner,workspace_owner FROM sync_owner_map"))
+                    if previous and previous!=self.owner_mapping:
+                        raise SyncStorageError("sync_owner_mapping_changed")
+                    c.executemany("INSERT OR IGNORE INTO sync_owner_map VALUES (?,?)",self.owner_mapping.items())
+            # Install only after both schemas/identities are validated; no raw
+            # connection reference is exposed through the capture runtime API.
+            with self.internal():
+                materials.lock = self.gate.lock
+                for partition, db in self.databases.items():
+                    self._originals[partition] = (db.connection,db._lock)
+                    raw = db.connection
+                    db._lock = self.gate.lock
+                    db.connection = GuardedConnection(raw,self,partition)
+                    self.connections[id(raw)] = db.connection
+                    self._install_triggers(partition,db.connection)
+                    db.sync_capture = CapturePartition(self,partition)
+                self._load_fences()
+            materials.sync_capture = self
+            self.recover_purges()
+        except BaseException:
+            if self._originals:
+                # Recovery may already have changed one partition. An attachment
+                # failure must not restore unguarded handles to that half-state.
+                self.gate.ready=False
+                for db in self.databases.values():
+                    raw=db.connection._connection if isinstance(db.connection,GuardedConnection) else db.connection
+                    raw.close()
+                self.gate.close()
+            else:
+                self.gate.close()
+            raise
+
+    @property
+    def internal_active(self):
+        return bool(getattr(self.local,"depth",0))
+
+    @contextmanager
+    def internal(self):
+        with self.gate.lock:
+            self.local.depth = getattr(self.local,"depth",0)+1
+            try:
+                yield
+            finally:
+                self.local.depth -= 1
+
+    def require_ready(self):
+        if not self.gate.ready or self.gate.closed:
+            raise SyncStorageError("sync_recovery_required")
+
+    def check_sql_boundary(self, method, args):
+        if self.internal_active:
+            return
+        if method=="executescript":
+            raise SyncStorageError("sync_script_requires_controlled_adapter")
+        if method in {"execute","executemany"} and args and isinstance(args[0],str):
+            sql=re.sub(r"^\s*(?:(?:--[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*","",args[0],flags=re.S).strip()
+            token=re.match(r"[A-Za-z_]+",sql)
+            keyword=token[0].upper() if token else ""
+            if keyword in {"COMMIT","END"}:
+                raise SyncStorageError("sync_commit_requires_capture")
+
+    @contextmanager
+    def access(self):
+        with self.gate.lock:
+            if not self.internal_active:
+                self.require_ready()
+            yield
+
+    def close(self):
+        with self.internal():
+            for partition,(raw,lock) in self._originals.items():
+                db=self.databases[partition]
+                db.sync_capture=None
+                for row in raw.execute("SELECT name FROM sqlite_temp_master WHERE type='trigger' AND name LIKE 'sync_capture_%'").fetchall():
+                    raw.execute('DROP TRIGGER "'+row[0]+'"')
+                raw.execute("DROP TABLE IF EXISTS temp.sync_dirty")
+                db.connection=raw;db._lock=lock
+            self._originals.clear()
+            if getattr(self.materials,"sync_capture",None) is self:
+                self.materials.sync_capture=None
+            self.materials.lock = self._material_lock
+        self.gate.close()
+
+    def _install_triggers(self, partition, c):
+        # managed_purge.compact uses MEMORY too. Switching temp_store after TEMP
+        # objects exist destroys them, so establish the shared value up front.
+        c.execute("PRAGMA temp_store=MEMORY")
+        c.execute("CREATE TEMP TABLE sync_dirty (kind TEXT NOT NULL, object_id TEXT NOT NULL, PRIMARY KEY(kind,object_id))")
+        def write_allowed():
+            if not c.in_transaction or (not self.internal_active and partition not in getattr(self.local,"transactions",set())):
+                raise SyncStorageError("sync_write_requires_transaction")
+            return 1
+        c.create_function("sync_write_allowed",0,write_allowed)
+        if partition=="learning":
+            definitions={"learning_task_material":("material", "{row}.id"),"learning_material_original":("material","{row}.version_id")}
+        else:
+            definitions={"conversation":("conversation","{row}.id"),"ai_run":("answer","{row}.id")}
+        for table,(kind,identifier) in definitions.items():
+            for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+                c.execute(f"""CREATE TEMP TRIGGER sync_capture_{table}_{action} AFTER {action} ON main.{table}
+                    BEGIN SELECT sync_write_allowed(); INSERT OR IGNORE INTO sync_dirty VALUES ('{kind}',{identifier.format(row=row)}); END""")
+        if partition=="main":
+            for table,condition in (("message","request_message_id={row}.id OR response_message_id={row}.id"),("context_snapshot","context_snapshot_id={row}.id")):
+                for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+                    c.execute(f"""CREATE TEMP TRIGGER sync_capture_{table}_{action} AFTER {action} ON main.{table}
+                        BEGIN SELECT sync_write_allowed(); INSERT OR IGNORE INTO sync_dirty SELECT 'answer',id FROM ai_run WHERE {condition.format(row=row)}; END""")
+
+    def _load_fences(self):
+        self.fences=[]
+        for path in {db.database_path for db in self.databases.values()}:
+            for receipt in receipts(path):
+                if receipt.get("kind")=="material":
+                    self.fences.append(receipt)
+
+    def check_revision(self, revision, owner):
+        for fence in self.fences:
+            if fence.get("owner") != owner:
+                continue
+            roots=set(fence.get("material_ids",[fence["object_id"]]))
+            if any(r["kind"]=="material_root" and r["object_id"] in roots for r in revision["lineage"]):
+                raise SyncStorageError("sync_content_purged")
+
+    @contextmanager
+    def purge_access(self):
+        # MaterialService holds its existing lock; all connections share the
+        # workspace lock, so the dual-store erase cannot expose its half-state.
+        with self.internal():
+            self.gate.ready=False
+            try:
+                yield
+                self._load_fences()
+                # Existing reports are the durable local cleanup coordinator.
+                self.gate.ready=all(f.get("status")=="complete" for f in self.fences)
+            except BaseException:
+                self._load_fences()
+                raise
+
+    def recover_purges(self):
+        from .material_purge import purge
+        with self.internal():
+            self.gate.ready=False
+            self._load_fences()
+            pending={(f["owner"],f["object_id"]) for f in self.fences if f.get("status")!="complete"}
+            for owner,root in pending:
+                purge(self.materials,{"id":owner},root)
+            self._load_fences()
+            if any(f.get("status")!="complete" for f in self.fences):
+                raise SyncStorageError("sync_purge_recovery_incomplete")
+            self.gate.ready=True
+
+    def _reference(self, partition, kind, object_id, role, owner):
+        store=self.stores[partition]
+        ids=store.heads(kind,object_id)
+        if len(ids)!=1:
+            raise SyncStorageError("sync_dependency_unavailable")
+        rid=next(iter(ids))
+        row=store.db.fetchone("SELECT revision_cipher FROM sync_revision WHERE revision_id=?",(rid,))
+        source=parse(store.cipher.open(row[0]))
+        mapped=store.db.fetchone("SELECT owner_id FROM sync_object_owner WHERE kind=? AND object_id=?",(kind,object_id))
+        if mapped is None or mapped[0]!=owner:
+            raise SyncStorageError("sync_reference_owner_mismatch")
+        self.check_revision(source,owner)
+        return dict(kind=kind,object_id=object_id,revision_id=rid,role=role),source["lineage"]
+
+    def _record(self, partition, c, group, owner, kind, object_id, body, *, refs=(), lineage=(), blobs=(), at=None):
+        if owner not in self.owner_mapping:
+            raise SyncStorageError("sync_owner_unmapped")
+        store=self.stores[partition]
+        previous_owner=c.execute("SELECT owner_id FROM sync_object_owner WHERE kind=? AND object_id=?",(kind,object_id)).fetchone()
+        if previous_owner is not None and previous_owner[0]!=owner:
+            raise SyncStorageError("sync_object_owner_changed")
+        payload=encode({"owner_id":self.owner_mapping[owner],**body})
+        descriptor=dict(sha256=hashlib.sha256(payload).hexdigest(),byte_length=len(payload),codec="json")
+        parents=sorted(store.heads(kind,object_id))
+        revision=dict(workspace_id=self.workspace,kind=kind,object_id=object_id,schema_version=1,parents=parents,operation="put",payload=descriptor,
+                      refs=list(refs),lineage=list(lineage),origin_device_id=self.device,created_at=at)
+        revision=normalize_revision(revision)
+        self.check_revision(revision,owner)
+        if len(parents)==1:
+            old=parse(store.cipher.open(c.execute("SELECT revision_cipher FROM sync_revision WHERE revision_id=?",(parents[0],)).fetchone()[0]))
+            if all(old[k]==revision[k] for k in ("payload","refs","lineage","operation")):
+                return None
+        change=store.change(Projection(kind,partition,revision,payload,{}),group,store.next_seq())
+        store.capture(c,change,payload)
+        rid=change["revision_id"]
+        c.execute("INSERT OR IGNORE INTO sync_object_owner VALUES (?,?,?)",(kind,object_id,owner))
+        for root in change["revision"]["lineage"]:
+            c.execute("INSERT OR IGNORE INTO sync_lineage VALUES (?,?,?,?)",(rid,owner,root["kind"],root["object_id"]))
+        required=[descriptor]
+        for raw in [payload,*blobs]:
+            sha=hashlib.sha256(raw).hexdigest()
+            blob=dict(sha256=sha,byte_length=len(raw),codec="json" if raw is payload else "raw")
+            c.execute("INSERT OR IGNORE INTO sync_payload VALUES (?,?,?,?)",(sha,len(raw),blob["codec"],store.cipher.seal(raw)))
+            c.execute("INSERT OR IGNORE INTO sync_payload_use VALUES (?,?,?,?,1)",(group,sha,rid,store.cipher.seal(encode(change["revision"]))))
+            if raw is not payload:
+                required.append(blob)
+        return change,required
+
+    def capture(self, partition, c):
+        dirty=[tuple(row) for row in c.execute("SELECT kind,object_id FROM temp.sync_dirty ORDER BY kind,object_id")]
+        if not dirty:
+            return
+        group=str(uuid4());results=[]
+        # Parents/organization are available before completed answer capture.
+        dirty.sort(key=lambda row:(row[0]!="conversation",row[0],row[1]))
+        for kind,object_id in dirty:
+            method=getattr(self,"_capture_"+kind)
+            result=method(c,group,object_id)
+            if result:
+                results.append(result)
+        if results:
+            changes=[r[0] for r in results]
+            required={encode(p):p for _,ps in results for p in ps}
+            manifest=dict(workspace_id=self.workspace,group_id=group,members=[dict(position=dict(stream=dict(actor_id=ch["actor_id"],partition=partition),seq=ch["seq"]),revision_id=ch["revision_id"],change_digest=_hash(b"nautilus/change/3\0",ch)) for ch in changes],required_payloads=list(required.values()))
+            # Single-partition transaction: manifest + business + journal commit
+            # together. Cross-partition plans still use sync_work_unit.WorkUnits.
+            store=self.stores[partition]
+            plan=dict(manifest=manifest,capture_only=True)
+            c.execute("INSERT INTO sync_group VALUES (?,?,?,'published')",(group,_hash(b"nautilus/capture-group/3\0",plan),store.cipher.seal(encode(plan))))
+            c.execute("UPDATE sync_journal SET published=1 WHERE group_id=?",(group,))
+        c.execute("DELETE FROM temp.sync_dirty")
+        self.fault("before_capture_commit")
+
+    def export_range(self, partition, first, last):
+        with self.access():
+            result=self.stores[partition].published_range(self.actor,partition,first,last)
+            for change in result:
+                r=change["revision"]
+                owner=self.databases[partition].fetchone("SELECT owner_id FROM sync_object_owner WHERE kind=? AND object_id=?",(r["kind"],r["object_id"]))
+                if owner is None:
+                    raise SyncStorageError("sync_owner_unmapped")
+                self.check_revision(r,owner[0])
+            return result
+
+    @staticmethod
+    def _fields(row, names, excluded=()):
+        row=dict(row)
+        allowed=set(names.split())|set(excluded.split() if isinstance(excluded,str) else excluded)
+        if set(row)!=allowed:
+            raise SyncStorageError("sync_unclassified_row_field")
+        return {name:row[name] for name in names.split()}
+
+    def _capture_material(self, c, group, object_id):
+        from .sync_snapshot import export_material_provenance, export_source_url
+        row=c.execute("SELECT * FROM learning_task_material WHERE id=?",(object_id,)).fetchone()
+        if row is None:
+            raise SyncStorageError("sync_material_delete_requires_purge")
+        row=dict(row)
+        if row["purged_at"] is not None:
+            if any(row[k] is not None for k in ("title","content","url")) or row["provenance_json"]!="{}":
+                raise SyncStorageError("sync_write_to_purged_material")
+            return None
+        body=self._fields(row,"id material_id scope_kind scope_id version title content url content_kind created_at", "owner_id provenance_json purged_at")
+        body["url"]=export_source_url(body["url"])
+        body["provenance"]=export_material_provenance(json.loads(row["provenance_json"]))
+        refs=[];lineage=[dict(kind="material_root",object_id=row["material_id"])]
+        if row["scope_kind"]!="conversation":
+            raise SyncStorageError("sync_discussion_adapter_unimplemented")
+        ref,_=self._reference("main","conversation",row["scope_id"],"organization",row["owner_id"])
+        refs.append(ref)
+        provenance=body["provenance"]
+        if provenance.get("kind")=="web":
+            ref,roots=self._reference("main","ordinary_answer",provenance["run_id"],"content",row["owner_id"])
+            refs.append(ref);lineage.extend(roots);lineage.append(dict(kind=ref["kind"],object_id=ref["object_id"]))
+        if provenance.get("source_version_id"):
+            ref,roots=self._reference("learning","material_version",provenance["source_version_id"],"content",row["owner_id"])
+            refs.append(ref);lineage.extend(roots);lineage.append(dict(kind=ref["kind"],object_id=ref["object_id"]))
+        blobs=[]
+        original=c.execute("SELECT * FROM learning_material_original WHERE version_id=?",(object_id,)).fetchone()
+        body["original"]=None
+        if original is not None:
+            if original["purged_at"] is not None or original["content"] is None:
+                raise SyncStorageError("sync_original_unavailable")
+            raw=bytes(original["content"])
+            if hashlib.sha256(raw).hexdigest()!=original["sha256"]:
+                raise SyncStorageError("sync_original_digest")
+            original_body=self._fields(original,"version_id filename media_type sha256","content purged_at")
+            if original_body["filename"] is not None:
+                original_body["filename"]=original_body["filename"].replace("\\","/").rsplit("/",1)[-1]
+            body["original"]={**original_body,"byte_length":len(raw)}
+            blobs.append(raw)
+        return self._record("learning",c,group,row["owner_id"],"material_version",object_id,body,refs=refs,lineage=lineage,blobs=blobs,at=row["created_at"])
+
+    def _material_dependencies(self, snapshot, owner):
+        scope=snapshot.get("source_scope") or {}
+        if scope.get("purged"):
+            raise SyncStorageError("sync_content_purged")
+        ids=set(scope.get("version_ids",[]))|set(scope.get("image_version_ids",[]))|set(snapshot.get("attachment_version_ids",[]))
+        ids.update(item["version_id"] for item in scope.get("materials",[]) if item.get("version_id"))
+        refs=[];roots=[]
+        for version in sorted(ids):
+            ref,lineage=self._reference("learning","material_version",version,"content",owner)
+            refs.append(ref);roots.extend(lineage);roots.append(dict(kind="material_version",object_id=version))
+        # A declared material root without a concrete version is not a complete
+        # body dependency and cannot be exported as an untraceable new object.
+        known={r["object_id"] for r in roots if r["kind"]=="material_root"}
+        if set(scope.get("material_ids",[]))-known:
+            raise SyncStorageError("sync_source_version_missing")
+        return refs,roots
+
+    def _capture_conversation(self, c, group, object_id):
+        row=c.execute("SELECT * FROM conversation WHERE id=?",(object_id,)).fetchone()
+        if row is None:
+            raise SyncStorageError("sync_conversation_delete_unimplemented")
+        if row["deleted_at"] is not None:
+            raise SyncStorageError("sync_conversation_delete_unimplemented")
+        body=self._fields(row,"id title conversation_kind status last_message_at created_at updated_at deleted_at title_source title_revision title_generated_at context_scope", "identity_id title_generation_status")
+        if row["context_scope"]!="independent":
+            raise SyncStorageError("sync_context_adapter_unimplemented")
+        lineage=[]
+        if row["title_source"] in {"ai","fallback"}:
+            for run in c.execute("SELECT config_snapshot_json FROM ai_run WHERE conversation_id=? AND error_kind IS NOT 'content_purged'",(object_id,)):
+                _,roots=self._material_dependencies(json.loads(run[0]),row["identity_id"])
+                lineage.extend(roots)
+        return self._record("main",c,group,row["identity_id"],"conversation",object_id,body,lineage=lineage,at=row["updated_at"])
+
+    def _capture_answer(self, c, group, object_id):
+        from .sync_snapshot import export_run_snapshot
+        row=c.execute("SELECT * FROM ai_run WHERE id=?",(object_id,)).fetchone()
+        if row is None:
+            raise SyncStorageError("sync_answer_delete_unimplemented")
+        if row["status"] in {"queued","running"}:
+            return None
+        raw=json.loads(row["config_snapshot_json"])
+        question_id=(raw.get("reply") or {}).get("question_id") or row["request_message_id"]
+        messages=[]
+        for message_id in (question_id,row["response_message_id"]):
+            if message_id is None:
+                continue
+            message=c.execute("SELECT * FROM message WHERE id=? AND conversation_id=?",(message_id,row["conversation_id"])).fetchone()
+            if message is None:
+                raise SyncStorageError("sync_message_missing")
+            messages.append(self._fields(message,"id conversation_id role content sequence status created_at updated_at reasoning_content ai_run_id", "client_message_id"))
+        if row["error_kind"]=="content_purged" or (raw.get("source_scope") or {}).get("purged"):
+            from .material_purge import _marker
+            if any(m["content"] or m["reasoning_content"] for m in messages) or raw!=json.loads(_marker(row["config_snapshot_json"],[])):
+                raise SyncStorageError("sync_write_to_purged_answer")
+            return None
+        snapshot=export_run_snapshot(raw)
+        body=self._fields(row,"id conversation_id workflow status provider_kind model config_version context_snapshot_id request_message_id response_message_id error_kind error_message started_at finished_at created_at updated_at snapshot_schema_version provider_profile_id provider_model_id", "identity_id credential_version config_snapshot_json")
+        body["snapshot"]=snapshot;body["messages"]=messages;body["context"]=None
+        if row["context_snapshot_id"]:
+            context=c.execute("SELECT * FROM context_snapshot WHERE id=?",(row["context_snapshot_id"],)).fetchone()
+            if context is None or json.loads(context["payload"])!={} or context["scope_kind"]!="independent":
+                raise SyncStorageError("sync_context_adapter_unimplemented")
+            body["context"]=self._fields(context,"id conversation_id source_kind task_id goal_id summary created_at scope_kind","payload")
+            body["context"]["payload"]={}
+        ref,_=self._reference("main","conversation",row["conversation_id"],"organization",row["identity_id"])
+        refs=[ref];material_refs,lineage=self._material_dependencies(raw,row["identity_id"]);refs.extend(material_refs)
+        # Parent/history snapshots are pinned to the exact already saved version.
+        prior_ids=set(raw.get("source_history_message_ids",[]))
+        parent=(raw.get("reply") or {}).get("parent_answer_id")
+        if parent:
+            prior_ids.add(parent)
+        for message_id in sorted(prior_ids):
+            prior=c.execute("SELECT id FROM ai_run WHERE response_message_id=? AND identity_id=?",(message_id,row["identity_id"])).fetchone()
+            if prior and prior[0]!=object_id:
+                ref,roots=self._reference("main","ordinary_answer",prior[0],"content",row["identity_id"])
+                refs.append(ref);lineage.extend(roots);lineage.append(dict(kind="ordinary_answer",object_id=prior[0]))
+        return self._record("main",c,group,row["identity_id"],"ordinary_answer",object_id,body,refs=refs,lineage=lineage,at=row["updated_at"])

@@ -41,6 +41,9 @@ class Database:
         )
         self.connection.row_factory = sqlite3.Row
         self._lock = threading.RLock()
+        # Explicitly attached Sync V3 adapters capture before this transaction
+        # commits. Ordinary application startup leaves this disabled.
+        self.sync_capture = None
         try:
             if not migrate:
                 self._require_current_schema(migrations_dir, database_path)
@@ -131,13 +134,22 @@ class Database:
     @contextmanager
     def transaction(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:
         with self._lock:
+            if self.sync_capture is not None:
+                self.sync_capture.before_begin()
             self.connection.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
+            if self.sync_capture is not None:
+                self.sync_capture.after_begin()
             try:
                 yield self.connection
+                if self.sync_capture is not None:
+                    self.sync_capture.before_commit(self.connection)
                 self.connection.commit()
             except BaseException:
                 self.connection.rollback()
                 raise
+            finally:
+                if self.sync_capture is not None:
+                    self.sync_capture.after_end()
 
     def fetchone(self, sql: str, params: tuple[object, ...] = ()) -> sqlite3.Row | None:
         with self._lock:
