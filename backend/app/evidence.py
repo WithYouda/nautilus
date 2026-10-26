@@ -217,15 +217,10 @@ class EvidenceService:
             ),
         )
 
-    def _artifact(self, principal: Principal, artifact_id: str, content_version: int | None) -> dict[str, Any]:
-        version_filter = ""
-        params: list[object] = [principal.owner_id, artifact_id]
-        if content_version is not None:
-            version_filter = " AND raw.content_version=?"
-            params.append(content_version)
-
+    def _artifact(self, principal: Principal, artifact_id: str, content_version: int | None, *, fact_event_id: str | None = None) -> dict[str, Any]:
+        source = self.learning.core.artifact(principal, artifact_id, content_version, fact_event_id=fact_event_id)
         row = self.database.fetchone(
-            f"""
+            """
             SELECT raw.artifact_id, raw.content_version, raw.fact_event_id, raw.content,
                    raw.purged_at, s.delegation_id, d.action_id, d.outcome_id, contract.criterion_id
             FROM learning_raw_artifact AS raw
@@ -235,11 +230,9 @@ class EvidenceService:
               ON d.owner_id=s.owner_id AND d.id=s.delegation_id
             JOIN learning_contract_version AS contract
               ON contract.owner_id=s.owner_id AND contract.delegation_id=s.delegation_id AND contract.version=s.contract_version
-            WHERE raw.owner_id=? AND raw.artifact_id=?{version_filter}
-            ORDER BY raw.content_version DESC
-            LIMIT 1
+            WHERE raw.owner_id=? AND raw.artifact_id=? AND raw.content_version=? AND raw.fact_event_id=?
             """,
-            tuple(params),
+            (principal.owner_id, artifact_id, source["content_version"], source["fact_event_id"]),
         )
         if row is None:
             raise DomainError("not_found", 404)
@@ -260,22 +253,23 @@ class EvidenceService:
     def _existing_blocked_run(self, principal: Principal, artifact: dict[str, Any]) -> dict[str, Any] | None:
         row = self.database.fetchone(
             """SELECT * FROM learning_analysis_run
-               WHERE owner_id=? AND artifact_id=? AND content_version=? AND status='blocked_no_criterion'
+               WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=? AND status='blocked_no_criterion'
                ORDER BY attempt DESC LIMIT 1""",
             (
                 principal.owner_id,
                 artifact["artifact_id"],
                 artifact["content_version"],
+                artifact["fact_event_id"],
             ),
         )
         return dict(row) if row else None
 
     def _ensure_eligible(self, principal, artifact):
         current = self.database.fetchone(
-            "SELECT visibility, evidence_status, content_version FROM learning_artifact WHERE owner_id=? AND id=?",
+            "SELECT visibility, evidence_status, content_version, fact_event_id FROM learning_artifact WHERE owner_id=? AND id=?",
             (principal.owner_id, artifact["artifact_id"]),
         )
-        if current is None or current["visibility"] != "visible" or current["evidence_status"] != "eligible" or current["content_version"] != artifact["content_version"]:
+        if current is None or current["visibility"] != "visible" or current["evidence_status"] != "eligible" or current["content_version"] != artifact["content_version"] or current["fact_event_id"] != artifact["fact_event_id"]:
             raise DomainError("artifact_not_eligible", 409)
         if self.database.fetchone(
             "SELECT 1 FROM learning_criterion_availability WHERE owner_id=? AND criterion_id=?",
@@ -385,9 +379,11 @@ class EvidenceService:
         artifact_id: str,
         request_key: str,
         content_version: int | None = None,
+        *,
+        fact_event_id: str | None = None,
     ) -> dict[str, Any]:
         principal = self.learning.principal(identity)
-        artifact = self._artifact(principal, artifact_id, content_version)
+        artifact = self._artifact(principal, artifact_id, content_version, fact_event_id=fact_event_id)
         if artifact["purged_at"] is not None:
             raise DomainError("artifact_not_eligible", 409)
 
@@ -396,7 +392,7 @@ class EvidenceService:
             run = existing or self._create_blocked_run(
                 principal,
                 artifact,
-                f"{artifact['artifact_id']}:{artifact['content_version']}:{request_key}",
+                f"{artifact['artifact_id']}:{artifact['content_version']}:{artifact['fact_event_id']}:{request_key}",
             )
             return {"run": run, "claims": [], "created": existing is None}
         if artifact.get("verification_submission_id") and not artifact["content"]:
@@ -417,13 +413,17 @@ class EvidenceService:
         if artifact.get("verification_submission_id") and artifact["evidence_condition"] != "independent":
             raise DomainError("verification_independent_evidence_required", 409)
 
-        composite_key = f"{artifact['artifact_id']}:{artifact['content_version']}:{request_key}"
+        composite_key = f"{artifact['artifact_id']}:{artifact['content_version']}:{artifact['fact_event_id']}:{request_key}"
         latest = self.database.fetchone(
             """SELECT * FROM learning_analysis_run
-               WHERE owner_id=? AND request_key=?
+               WHERE owner_id=? AND request_key IN (?, ?) AND fact_event_id=?
                ORDER BY attempt DESC LIMIT 1""",
-            (principal.owner_id, composite_key),
+            (principal.owner_id, composite_key,
+             f"{artifact['artifact_id']}:{artifact['content_version']}:{request_key}",
+             artifact["fact_event_id"]),
         )
+        if latest is not None:
+            composite_key = latest["request_key"]
         if latest is not None and latest["status"] == "succeeded":
             claims = self._claims_for_run(principal.owner_id, latest["id"])
             return {"run": dict(latest), "claims": claims, "created": False}

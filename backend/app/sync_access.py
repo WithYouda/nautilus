@@ -54,6 +54,8 @@ def unregister_workspace(gate: WorkspaceGate) -> None:
 
 
 def _pending_recovery(path: Path) -> None:
+    from .sync_restore import assert_restore_ready
+    assert_restore_ready(path)
     # Missing files retain the calling operation's existing missing-file rules.
     # mode=ro never creates a database while inspecting only coordinator state.
     if not path.exists():

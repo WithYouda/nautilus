@@ -1,3 +1,4 @@
+import { confirmPurgeScope } from './sync-purge-api';
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { ApiError, approveAgentPermissionRequest, createAgentPermissionRequest, denyAgentPermissionRequest, listAgentPermissionRequests, revokeAgentPermissionGrant, type AgentPermissionRequest } from './api';
 import { AttachmentDialog } from './AttachmentReview';
@@ -10,7 +11,7 @@ const signalLabels = { separate_work_requested: '考虑单独安排这项工作'
 const reasonLabels: Record<string, string> = { coach_disabled: '自动复盘已关闭。仍可手动复盘。', coach_no_new_signals: '没有新的有效记录需要复盘。', coach_batch_consumed: '这批记录已经复盘，可查看已有建议。失败的复盘需明确重试。', coach_day_limit: '今天已达到自动复盘次数，可手动复盘。', coach_session_limit: '本次会话已达到自动复盘次数，可手动复盘。', coach_cooldown: '自动复盘正在冷却，可手动复盘。', coach_active: '已有复盘正在进行。' };
 const runReason = (reason: string | null) => reason ? ({ context_limit: '完整内容超过当前模型上下文容量，原文未截断。请调整范围或模型后重试。', resource_limit: '本机可用内存不足，请关闭其他任务后重试。', interrupted: '复盘已中断，请明确重试。', invalid_proposal: '模型返回的建议无法使用，请核对来源后重试。', generation_failed: '模型复盘未完成，请核对提供方设置后重试。', content_purged: '复盘内容已清除。', disabled: '自动复盘已关闭。', coach_input_changed: '来源已变化，请重新核对记录。', auth_error: '提供方未通过授权，请检查模型和凭据。' } as Record<string, string>)[reason] ?? (reason.includes('_') ? '复盘未完成，请核对模型和来源后明确重试。' : reason) : '请核对模型设置后重试。';
 const errorText = (reason: unknown) => reason instanceof Error ? reason.message : '操作未完成，请重试。';
-const ongoing = (run: CoachRun | null | undefined) => run?.status === 'queued' || run?.status === 'running';
+const ongoing = (run: CoachRun | null | undefined) => run?.local_execution !== false && (run?.status === 'queued' || run?.status === 'running');
 function followCoachLink(event: ReactMouseEvent<HTMLAnchorElement>) { event.preventDefault(); navigateCoach(event.currentTarget.getAttribute('href') ?? ''); }
 
 function CandidateContent({ candidate }: { candidate: CoachCandidate }) {
@@ -32,9 +33,12 @@ function RunDetail({ id, onClose, onChanged }: { id: string; onClose: () => void
   async function load() { setError(''); try { const next = await getCoachRun(id); if (alive.current) setDetail(next); } catch (reason) { if (alive.current) setError(errorText(reason)); } }
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [id]);
   async function purge() {
-    if (!detail || busy || !window.confirm('清除这次复盘的说明、输入和建议内容？管理范围内副本也会清除，原学习记录保留。此操作不可撤销。')) return;
+    if (!detail || busy) return;
     requestKey.current ??= coachKey(); setBusy(true); setError('');
-    try { setDetail(await purgeCoachRun(detail.run, requestKey.current)); requestKey.current = null; onChanged(); }
+    try {
+      const scope = await confirmPurgeScope('coach_run', detail.run.id, '清除这次复盘的说明、输入和建议内容？管理范围内副本也会清除，原学习记录保留。此操作不可撤销。');
+      if (!scope) return;
+      setDetail(await purgeCoachRun(detail.run, requestKey.current, scope.digest)); requestKey.current = null; onChanged(); }
     catch (reason) { setError(errorText(reason)); if (reason instanceof ApiError && reason.status === 409) { requestKey.current = null; await load(); } }
     finally { setBusy(false); }
   }

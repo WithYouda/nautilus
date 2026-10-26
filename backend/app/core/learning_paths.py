@@ -52,9 +52,9 @@ def writable_plan(connection, owner, plan_id):
     return plan
 
 
-def read_private(connection, owner, object_id, revision):
-    row = connection.execute('SELECT * FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=?',
-                             (owner, object_id, revision)).fetchone()
+def read_private(connection, owner, object_id, revision, *, event_id=None):
+    from .branches import private_row
+    row = private_row(connection, 'learning_path_private', owner, dict(object_id=object_id, revision=revision), event_id=event_id)
     if row is None:
         raise DomainError('event_integrity_failed')
     if row['purged_at'] is not None:
@@ -88,7 +88,7 @@ def structure(fields):
 
 def version_fields(connection, owner, version_id):
     version = owned(connection, owner, 'learning_path_version', version_id)
-    private = read_private(connection, owner, version['private_object_id'], version['private_revision'])
+    private = read_private(connection, owner, version['private_object_id'], version['private_revision'], event_id=version['private_event_id'])
     if version['purged_at'] or private is None:
         raise DomainError('path_content_unavailable')
     data = json.loads(version['data_json'])
@@ -103,7 +103,7 @@ def running_sessions(connection, owner, plan_id):
         JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
         JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id
         JOIN learning_action_link l ON l.owner_id=a.owner_id AND l.action_id=a.id
-        WHERE s.owner_id=? AND l.plan_id=? AND s.status='running' ORDER BY s.id''', (owner, plan_id))]
+        WHERE s.owner_id=? AND l.plan_id=? AND s.status='running' AND s.execution_device_id='' ORDER BY s.id''', (owner, plan_id))]
 
 
 def checkpoint(connection, owner, plan_id, state):
@@ -428,7 +428,7 @@ def dispatch_path(core, connection, principal, command, command_id, key, now):
                 (owner,plan_id,command.version_id)).fetchone()
             resume_anchor=(json.loads(previous_point['anchor_json']) if command.use_checkpoint and previous_point
                 and previous_point['node_id']==command.node_id and previous_point['delegation_id']==command.delegation_id else None)
-            running = connection.execute("SELECT * FROM learning_session WHERE owner_id=? AND status='running'", (owner,)).fetchone()
+            running = connection.execute("SELECT * FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id=''", (owner,)).fetchone()
             if running and running['delegation_id'] == command.delegation_id:
                 session_id = running['id']
                 resume_anchor=capture_anchor(connection,owner,session_id)
@@ -491,16 +491,16 @@ def erase_path_private(connection, owner, object_id, now):
 
 def _original(connection, event, payload):
     owner, object_id, revision = event['owner_id'], payload['id'], event['aggregate_version']
-    row = connection.execute('SELECT * FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=?',
-                             (owner, object_id, revision)).fetchone()
+    row = connection.execute('SELECT * FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=? AND event_id=?',
+                             (owner, object_id, revision, event['event_id'])).fetchone()
     if row is None:
         content = event.get('_private_content')
         if not isinstance(content, str) or hashlib.sha256(content.encode()).hexdigest() != payload['content_hash']:
             raise DomainError('event_integrity_failed')
         connection.execute('INSERT INTO learning_path_private VALUES (?,?,?,?,?,?,NULL)',
                            (owner, object_id, revision, event['event_id'], content, payload['content_hash']))
-        row = connection.execute('SELECT * FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=?',
-                                 (owner, object_id, revision)).fetchone()
+        row = connection.execute('SELECT * FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=? AND event_id=?',
+                                 (owner, object_id, revision, event['event_id'])).fetchone()
     if row['event_id'] != event['event_id']:
         raise DomainError('event_integrity_failed')
     if row['purged_at'] is None:
@@ -543,13 +543,13 @@ def apply_path_event(connection, event, payload):
              prior['created_at'] if prior else now,now,private['purged_at']))
     elif kind == 'path.decision_confirmed':
         draft = owned(connection, owner, 'learning_path_draft', payload['draft_id'])
-        private = connection.execute('SELECT purged_at FROM learning_path_private WHERE owner_id=? AND object_id=? AND revision=?',
-                                     (owner, draft['id'], payload['private_revision'])).fetchone()
+        from .branches import private_row
+        private = private_row(connection,'learning_path_private',owner,dict(object_id=draft['id'],revision=payload['private_revision']))
         if private is None:
             raise DomainError('event_integrity_failed')
-        connection.execute('INSERT INTO learning_path_version VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        connection.execute('INSERT INTO learning_path_version VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (payload['id'],owner,plan_id,payload['route_id'],payload['previous_version_id'],payload['parent_version_id'],
-             payload['branch_node_id'],canonical(payload['data']),draft['id'],payload['private_revision'],now,private['purged_at']))
+             payload['branch_node_id'],canonical(payload['data']),draft['id'],payload['private_revision'],now,private['purged_at'],private['event_id']))
         connection.execute('INSERT INTO learning_path_decision VALUES (?,?,?,?,?,?,?,?,?,?,?)',
             (payload['decision_id'],owner,plan_id,payload['id'],payload['previous_version_id'],payload['previous_node_id'],
              payload['data']['current_node_id'],payload['intent'],draft['id'],event['event_id'],now))

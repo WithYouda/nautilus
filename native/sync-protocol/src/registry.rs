@@ -1,5 +1,5 @@
-//! Shared classification identity. Full support is an adapter coverage claim;
-//! the S1 registry intentionally cannot advertise a working sync endpoint.
+//! Shared registry identity and static S4 adapter coverage claim.
+//! Host activation additionally requires live schema, settings and grant checks.
 use crate::{canonical, Error, Result};
 use serde_json::Value;
 use std::collections::BTreeSet;

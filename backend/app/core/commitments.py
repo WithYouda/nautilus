@@ -38,9 +38,9 @@ def _plan_event(connection,principal,command_id,key,now,plan_id,event_type,paylo
         state(connection,principal.owner_id,plan_id)['revision'],event_type,{'plan_id':plan_id,**payload})
 
 
-def original(connection,owner,kind,identifier,value,*,check_sources=True):
-    row=connection.execute('SELECT * FROM learning_commitment_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-                           (owner,kind,identifier,value)).fetchone()
+def original(connection,owner,kind,identifier,value,*,check_sources=True,event_id=None):
+    from .branches import private_row
+    row=private_row(connection,'learning_commitment_private',owner,dict(kind=kind,object_id=identifier,revision=value),event_id=event_id)
     if row is None:
         raise DomainError('commitment_source_missing')
     if row['purged_at'] or connection.execute('SELECT 1 FROM learning_commitment_private_tombstone WHERE owner_id=? AND kind=? AND object_id=?',
@@ -61,12 +61,12 @@ def _private(connection,event,payload):
     kind,identifier,value=private['kind'],private['id'],private['revision']
     if value!=event['aggregate_version']:
         raise DomainError('event_scope_invalid')
-    existing=connection.execute('SELECT event_id FROM learning_commitment_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-                               (event['owner_id'],kind,identifier,value)).fetchone()
+    existing=connection.execute('SELECT event_id FROM learning_commitment_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=? AND event_id=?',
+                               (event['owner_id'],kind,identifier,value,event['event_id'])).fetchone()
     if existing:
         if existing['event_id']!=event['event_id']:
             raise DomainError('event_scope_invalid')
-        body=original(connection,event['owner_id'],kind,identifier,value,check_sources=False)
+        body=original(connection,event['owner_id'],kind,identifier,value,check_sources=False,event_id=event['event_id'])
         if body is not None and digest(body)!=payload['content_hash']:
             raise DomainError('event_integrity_failed')
         return
@@ -77,8 +77,8 @@ def _private(connection,event,payload):
     connection.execute('INSERT INTO learning_commitment_private VALUES (?,?,?,?,?,?,?,NULL)',
         (event['owner_id'],kind,identifier,value,event['event_id'],content,payload['content_hash']))
     for ref in body.get('source_refs',[]):
-        connection.execute('INSERT OR IGNORE INTO learning_commitment_source VALUES (?,?,?,?,?,?,?)',
-            (event['owner_id'],kind,identifier,value,ref['kind'],ref['id'],ref.get('revision',1)))
+        connection.execute('INSERT OR IGNORE INTO learning_commitment_source VALUES (?,?,?,?,?,?,?,?)',
+            (event['owner_id'],kind,identifier,value,ref['kind'],ref['id'],ref.get('revision',1),event['event_id']))
 
 
 def _body(kind,identifier,value,body):
@@ -188,7 +188,7 @@ def input_context(connection,owner,plan_id):
     for task in tasks:
         refs.extend([{'kind':'action','id':task['id'],'revision':task['version']},
                      {'kind':'outcome','id':task['outcome_id'],'revision':1}])
-    private=connection.execute("SELECT MAX(revision) FROM learning_plan_private WHERE owner_id=? AND kind='plan' AND object_id=? AND purged_at IS NULL",(owner,plan_id)).fetchone()[0]
+    private=connection.execute("SELECT MAX(p.revision) FROM learning_plan_private p JOIN learning_event_selection s ON s.owner_id=p.owner_id AND s.event_id=p.event_id WHERE p.owner_id=? AND p.kind='plan' AND p.object_id=? AND p.purged_at IS NULL",(owner,plan_id)).fetchone()[0]
     if private:refs.append({'kind':'plan_content','id':plan_id,'revision':private})
     blocks=[]
     for ref in calibration['sources']:
@@ -280,7 +280,7 @@ def item_review(connection,owner,plan_id,item_id,operation,due_at=None,zone=None
         FROM learning_commitment_execution x JOIN learning_session s ON s.owner_id=x.owner_id AND s.id=x.session_id
         JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
         JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id
-        WHERE x.owner_id=? AND x.item_id=? AND s.status='running' ORDER BY s.id''',(owner,item_id))]
+        WHERE x.owner_id=? AND x.item_id=? AND s.status='running' AND s.execution_device_id='' ORDER BY s.id''',(owner,item_id))]
     current=state(connection,owner,plan_id)
     fingerprint=dict(plan_id=plan_id,item_id=item_id,revision=current['revision'],status=item['status'],operation=operation,
         due_at=due_at,timezone=zone,sessions=sessions,action_version=owned(connection,owner,'learning_action',item['action_id'])['version'])
@@ -355,6 +355,7 @@ def dispatch_commitment(core,connection,principal,command,command_id,key,now):
         return dict(session_id=command.session_id,revision=event['aggregate_version'])
     if isinstance(command,(FinishCommitmentRun,CancelCommitmentRun)):
         run=owned(connection,owner,'learning_commitment_run',command.run_id)
+        if run['execution_device_id'] and not isinstance(command,PurgeCommitmentRun):raise DomainError('commitment_run_remote')
         if run['revision']!=command.expected_revision:raise DomainError('version_conflict')
         if isinstance(command,PurgeCommitmentRun):
             event_type,payload='commitment.run_purged',{'id':run['id']}
@@ -427,7 +428,7 @@ def dispatch_commitment(core,connection,principal,command,command_id,key,now):
         if path['adopted_version_id']!=item['route_version_id']:raise DomainError('commitment_route_changed')
         action=owned(connection,owner,'learning_action',item['action_id'])
         if action['version']!=command.expected_action_version:raise DomainError('version_conflict')
-        running=connection.execute("SELECT s.id,x.item_id FROM learning_session s LEFT JOIN learning_commitment_execution x ON x.owner_id=s.owner_id AND x.session_id=s.id WHERE s.owner_id=? AND s.delegation_id=? AND s.status='running'",(owner,item['delegation_id'])).fetchone()
+        running=connection.execute("SELECT s.id,x.item_id FROM learning_session s LEFT JOIN learning_commitment_execution x ON x.owner_id=s.owner_id AND x.session_id=s.id WHERE s.owner_id=? AND s.delegation_id=? AND s.status='running' AND s.execution_device_id=''",(owner,item['delegation_id'])).fetchone()
         if running and running['item_id'] and running['item_id']!=item['id']:
             # Selecting another explicit promise is a new work block, even when
             # it references the same still-open task. Keep the old execution.
@@ -459,7 +460,7 @@ def dispatch_commitment(core,connection,principal,command,command_id,key,now):
         _plan_event(connection,principal,command_id,key,now,plan_id,'commitment.availability_saved',{'data':data})
         return dict(plan_id=plan_id,revision=current['revision']+1)
     if isinstance(command,StartCommitmentRun):
-        if connection.execute("SELECT 1 FROM learning_commitment_run WHERE owner_id=? AND plan_id=? AND status='running'",(owner,plan_id)).fetchone():
+        if connection.execute("SELECT 1 FROM learning_commitment_run WHERE owner_id=? AND plan_id=? AND status='running' AND execution_device_id=''",(owner,plan_id)).fetchone():
             raise DomainError('commitment_generation_running')
         inputs=input_context(connection,owner,plan_id)
         if not inputs['route_version_id']:raise DomainError('commitment_route_required')
@@ -525,9 +526,9 @@ def apply_commitment_event(connection,event,payload):
         if event['aggregate_type']!='commitment_run' or event['aggregate_id']!=identifier:raise DomainError('event_scope_invalid')
         if kind=='commitment.run_started':
             purged=connection.execute("SELECT purged_at FROM learning_commitment_private_tombstone WHERE owner_id=? AND kind='run' AND object_id=?",(owner,identifier)).fetchone()
-            connection.execute('INSERT INTO learning_commitment_run VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            connection.execute('INSERT INTO learning_commitment_run VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 (identifier,owner,payload['plan_id'],value,'purged' if purged else 'running',payload['input_hash'],payload['base_revision'],
-                 canonical(payload['provider_snapshot']),None,'content_purged' if purged else None,now,None,purged[0] if purged else None))
+                 canonical(payload['provider_snapshot']),None,'content_purged' if purged else None,now,None,purged[0] if purged else None,event.get('_execution_device_id','')))
         elif kind=='commitment.run_purged':
             erase_private(connection,owner,'run',identifier,now)
             connection.execute('UPDATE learning_commitment_run SET revision=?,finished_at=? WHERE owner_id=? AND id=?',(value,now,owner,identifier))
@@ -634,7 +635,7 @@ def route_change_review(connection,owner,plan_id,proposed_data,*,intent,pause_al
             sessions.extend(dict(r) for r in connection.execute('''SELECT s.id,s.version,d.action_id,a.version AS action_version,a.title AS action_title
                 FROM learning_commitment_execution x JOIN learning_session s ON s.owner_id=x.owner_id AND s.id=x.session_id
                 JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id
-                WHERE x.owner_id=? AND x.item_id=? AND s.status='running' ''',(owner,item['id'])))
+                WHERE x.owner_id=? AND x.item_id=? AND s.status='running' AND s.execution_device_id='' ''',(owner,item['id'])))
     fingerprint=digest({'revision':current['revision'],'item_states':states,'changes':[{k:v for k,v in change.items() if k!='action_title'} for change in changes]})
     return dict(revision=current['revision'],changes=changes,item_states=states,affected_sessions=sessions,available=True,fingerprint=fingerprint)
 

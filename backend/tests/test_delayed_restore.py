@@ -37,11 +37,11 @@ def seed(db):
         )
         with db.transaction() as c:
             c.execute('''INSERT INTO learning_delayed_follow_up
-                (id,owner_id,outcome_id,delegation_id,source_artifact_id,source_content_version,
+                (id,owner_id,outcome_id,delegation_id,source_artifact_id,source_content_version,source_fact_event_id,
                  standard_id,standard_snapshot_json,request_key,request_fingerprint,status,due_at,timezone,
                  arranged_at,started_at,history_json,created_at)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                (suffix, OWNER_ID, outcome, context['delegation_id'], artifact['id'], 1,
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (suffix, OWNER_ID, outcome, context['delegation_id'], artifact['id'], 1, artifact['event_id'],
                  f'synthetic-standard-{suffix}', '{"private":"standard"}', f'key-{suffix}', 'private-fingerprint',
                  'started', STAMP, 'Asia/Shanghai', STAMP, STAMP, '{"private":"history"}', STAMP))
             c.execute('''INSERT INTO learning_delayed_attempt

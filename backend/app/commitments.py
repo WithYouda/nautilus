@@ -96,6 +96,7 @@ class Commitments:
             pending=[r for r in receipts(self.db.database_path) if r.get('owner')==owner and r.get('status') in {'pending','partial'}]
             retry_ids=[r['object_id'] for r in pending if r.get('kind')=='commitment_content' and r.get('object_id') in ids]
             runs=[{**{key:r[key] for key in ('id','plan_id','revision','status','reason','draft_id','created_at','finished_at')},
+                'local_execution':not bool(r['execution_device_id']),
                 'can_purge_content':True,'purge_retry_needed':any(p.get('kind')=='commitment_run' and p.get('object_id')==r['id'] for p in pending)}
                 for r in connection.execute('SELECT * FROM learning_commitment_run WHERE owner_id=? AND plan_id=? ORDER BY rowid DESC',(owner,plan_id))]
             return dict(plan_id=plan_id,route_status=route_state['status'],current_node_id=route_state['current_node_id'],revision=current['revision'],current_version=next((v for v in versions if v['id']==current['current_version_id']),None),
@@ -135,7 +136,7 @@ class Commitments:
         with self.db.transaction() as connection:
             item=owned(connection,owner,'learning_commitment_item',item_id)
             if item['plan_id']!=plan_id:raise DomainError('not_found',404)
-            running=connection.execute("SELECT s.id,x.item_id FROM learning_session s LEFT JOIN learning_commitment_execution x ON x.owner_id=s.owner_id AND x.session_id=s.id WHERE s.owner_id=? AND s.delegation_id=? AND s.status='running'",(owner,item['delegation_id'])).fetchone()
+            running=connection.execute("SELECT s.id,x.item_id FROM learning_session s LEFT JOIN learning_commitment_execution x ON x.owner_id=s.owner_id AND x.session_id=s.id WHERE s.owner_id=? AND s.delegation_id=? AND s.status='running' AND s.execution_device_id=''",(owner,item['delegation_id'])).fetchone()
             continuing=bool(running and (not running['item_id'] or running['item_id']==item_id))
             if not self._retry(owner,key):
                 point=self.paths._checkpoint(connection,owner,plan_id,item['route_version_id'])
@@ -143,7 +144,7 @@ class Commitments:
                 if payload.get('use_checkpoint',True) and applies and not continuing and not point['available']:
                     raise DomainError('path_anchor_unavailable')
                 if not continuing:
-                    active=connection.execute('SELECT d.action_id FROM learning_session s JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id WHERE s.owner_id=? AND s.status=\'running\'',(owner,)).fetchall()
+                    active=connection.execute('SELECT d.action_id FROM learning_session s JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id WHERE s.owner_id=? AND s.status=\'running\' AND s.execution_device_id=\'\'',(owner,)).fetchall()
                     self.paths._require_not_generating(owner,[item['action_id'],*[row[0] for row in active]])
         result=self.learning.core.execute(self.learning.principal(identity),StartCommitmentItem(plan_id=plan_id,item_id=item_id,**payload),key)
         if result.get('path_anchor') and not self.paths._anchor_available(owner,dict(session_id=result['session_id'],delegation_id=item['delegation_id'],anchor=result['path_anchor'])):
@@ -159,14 +160,14 @@ class Commitments:
         with self.db.transaction() as connection:
             session=owned(connection,owner,'learning_session',session_id)
             row=connection.execute('SELECT * FROM learning_session_feedback WHERE owner_id=? AND id=?',(owner,session_id)).fetchone()
-            def display(value,number,created_at):
+            def display(value,number,created_at,event_id=None):
                 data=json.loads(value)
-                body=original(connection,owner,'feedback',session_id,number)
+                body=original(connection,owner,'feedback',session_id,number,event_id=event_id)
                 result={**data,'revision':number,'notes':body.get('notes','') if body else None,'content_available':body is not None,'created_at':created_at}
                 if data.get('association_description_code')=='linked_result_to_session':
                     result['association_label']='本人把此回访结果关联到这次学习'
                 return result
-            history=[display(item['data_json'],item['revision'],item['created_at']) for item in connection.execute('SELECT * FROM learning_session_feedback_history WHERE owner_id=? AND session_id=? ORDER BY revision',(owner,session_id))]
+            history=[display(item['data_json'],item['revision'],item['created_at'],item['event_id']) for item in connection.execute('SELECT * FROM learning_session_feedback_history WHERE owner_id=? AND session_id=? ORDER BY revision,event_id',(owner,session_id))]
             span=None
             if session['ended_at']:
                 from datetime import datetime
@@ -213,6 +214,7 @@ class Commitments:
             body=original(connection,owner,'run',run_id,1)
             retry=any(r.get('owner')==owner and r.get('kind')=='commitment_run' and r.get('object_id')==run_id and r.get('status') in {'pending','partial'} for r in receipts(self.db.database_path))
             return {key:row[key] for key in ('id','plan_id','revision','status','reason','draft_id','created_at','finished_at')} | {
+                'local_execution':not bool(row['execution_device_id']),
                 'can_purge_content':True,'purge_retry_needed':retry,
                 'provider_snapshot':json.loads(row['provider_snapshot_json']),'calibration':body['inputs']['calibration'] if body else None,'content_available':body is not None}
 
@@ -246,7 +248,7 @@ class Commitments:
         def require_current():
             with self.db.transaction() as connection:
                 run=owned(connection,owner,'learning_commitment_run',run_id)
-                if run['status']!='running' or original(connection,owner,'run',run_id,1) is None:
+                if run['execution_device_id'] or run['status']!='running' or original(connection,owner,'run',run_id,1) is None:
                     raise DomainError('commitment_source_unavailable')
                 if input_context(connection,owner,plan_id)['input_hash']!=run['input_hash']:
                     raise DomainError('commitment_input_changed')
@@ -286,7 +288,7 @@ class Commitments:
         return {**self.run(identity,plan_id,run_id),'purge_report':result['purge']}
 
     def recover(self):
-        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_commitment_run WHERE status='running'"):
+        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_commitment_run WHERE status='running' AND execution_device_id=''"):
             self.learning.core.execute(Principal.user(row['owner_id']),FinishCommitmentRun(run_id=row['id'],expected_revision=row['revision'],
                 status='failed',reason='interrupted'),'commitment-recover:'+row['id'])
 

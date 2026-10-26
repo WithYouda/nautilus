@@ -1,3 +1,4 @@
+import { confirmPurgeScope } from './sync-purge-api';
 import { useEffect, useRef, useState } from 'react';
 import { checkDelayed, chooseDelayed, createDelayed, displayDelayed, getDelayed, listHomeDelayed, listOutcomeDelayed, purgeDelayed, revealDelayed, saveDelayedDraft, scheduleDelayed, submitDelayed, type DelayedAnswers, type DelayedAttempt, type DelayedDetail, type DelayedReport, type DelayedReveal, type DelayedSource, type DelayedStandard } from './api';
 import PurgeStatus from './PurgeStatus';
@@ -48,7 +49,7 @@ export function DelayedOutcomePanel({ outcomeId, refreshKey }: { outcomeId: stri
   async function create() {
     const source = sources[sourceIndex];
     if (!source || busy) return;
-    const id = `${source.artifact_id}:${source.content_version}`;
+    const id = `${source.artifact_id}:${source.content_version}:${source.fact_event_id}`;
     if (retry.current?.operation !== 'create' || retry.current.id !== id) retry.current = { operation: 'create', id, requestKey: key() };
     setBusy(true); setError('');
     try {
@@ -66,7 +67,7 @@ export function DelayedOutcomePanel({ outcomeId, refreshKey }: { outcomeId: stri
     {error && <p role="alert">{error} <button className="text-button" type="button" onClick={() => void load()}>重试读取</button></p>}
     {!loading && standard && <p className="form-hint">{standard.title} · v{standard.version} · {standard.review_status === 'approved' ? '已批准' : standard.review_status}</p>}
     {!loading && sources.length > 0 && items.length === 0 && <div className="delayed-panel__create">
-      <label>关联的正则成果 <select aria-label="关联的正则成果" value={sourceIndex} onChange={event => setSourceIndex(Number(event.target.value))}>{sources.map((source, index) => <option value={index} key={`${source.artifact_id}:${source.content_version}`}>{source.action_title} · 产出 v{source.content_version}</option>)}</select></label>
+      <label>关联的正则成果 <select aria-label="关联的正则成果" value={sourceIndex} onChange={event => setSourceIndex(Number(event.target.value))}>{sources.map((source, index) => <option value={index} key={`${source.artifact_id}:${source.content_version}:${source.fact_event_id}`}>{source.action_title} · 产出 v{source.content_version} · {when(source.created_at)}</option>)}</select></label>
       <button className="button" type="button" disabled={busy} onClick={() => void create()}>开始初次记录</button>
     </div>}
     {!loading && !sources.length && !items.length && !error && <p>这个成果目前没有符合条件的正则来源。</p>}
@@ -158,6 +159,15 @@ export function DelayedDetailPanel({ id, onChanged }: { id: string; onChanged?: 
     catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
+  async function clearContent() {
+    if (!detail || busy) return;
+    setBusy(true); setError('');
+    try {
+      const scope = await confirmPurgeScope('delayed', detail.id, '确认清除这项回访的作答与安排内容？原成果不会因此删除，此操作不可撤销。', detail.status === 'purged');
+      if (scope) accept(await purgeDelayed(detail.id, scope.digest));
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
   async function saveDraft() {
     if (!attempt || !detail) return;
     await mutate('draft', attempt.id, () => saveDelayedDraft(detail.id, attempt.id, attempt.revision, answers, report));
@@ -186,7 +196,7 @@ export function DelayedDetailPanel({ id, onChanged }: { id: string; onChanged?: 
     {error && <p role="alert">{error} {!detail && <button className="text-button" type="button" onClick={() => void load()}>重试读取</button>}</p>}
     {detail && <>
       <div className="delayed-panel__heading"><strong>{statusText[detail.status]}</strong><button className="text-button" type="button" disabled={busy} onClick={() => void load()}>刷新状态</button></div>
-      {!detail.available || detail.status === 'purged' ? <><p>这项回访的内容当前不可查看。</p>{detail.status === 'purged' ? <PurgeStatus kind="delayed" objectId={detail.id} onRetry={async () => { accept(await purgeDelayed(detail.id)); }} /> : <button className="text-button delayed-detail__purge" type="button" disabled={busy} onClick={() => { if (window.confirm('确认清除这项回访的作答与安排内容？原成果不会因此删除，此操作不可撤销。')) void mutate('purge', detail.id, () => purgeDelayed(detail.id)); }}>清除这项回访</button>}</> : <>
+      {!detail.available || detail.status === 'purged' ? <><p>这项回访的内容当前不可查看。</p>{detail.status === 'purged' ? <PurgeStatus kind="delayed" objectId={detail.id} onRetry={clearContent} /> : <button className="text-button delayed-detail__purge" type="button" disabled={busy} onClick={() => void clearContent()}>清除这项回访</button>}</> : <>
         {detail.due_at && <p>计划时间：{when(detail.due_at, detail.timezone)} · 保存时区：{detail.timezone} {detail.is_due ? '· 已到期' : ''}</p>}
         {detail.attempts.map(item => <article className="delayed-detail__attempt" key={item.id}>
           <h5>{item.phase === 'initial' ? '初次记录 A' : '延迟回访 B'}</h5>
@@ -210,7 +220,7 @@ export function DelayedDetailPanel({ id, onChanged }: { id: string; onChanged?: 
         {detail.status === 'started' && <button className="button button--quiet" type="button" disabled={busy} onClick={() => void mutate('skip', detail.id, requestKey => chooseDelayed(detail.id, 'skip', requestKey))}>跳过这次回访</button>}
         {detail.comparison && <section><h5>两次记录比较</h5><p>{detail.comparison.description}</p><p>实际提交间隔：{(detail.comparison.interval_seconds / 3600).toFixed(1)} 小时 · 初次 {detail.comparison.initial_correct}/8 · 回访 {detail.comparison.followup_correct}/8 · {detail.comparison.interval_met ? '达到最小间隔' : '不足 24 小时'}</p><p>这只是固定题组的同范围再测；独立性、间隔内学习和迁移能力未由产品核实。</p></section>}
         {!!detail.history.length && <details><summary>安排变更记录</summary><ul>{detail.history.map((entry, index) => <li key={index}>{entry.operation} · {when(entry.at)}（本机时间）{entry.due_at ? ` · ${when(entry.due_at, entry.timezone)}（${entry.timezone ?? '本机时区'}）` : ''}</li>)}</ul></details>}
-        <button className="text-button delayed-detail__purge" type="button" disabled={busy} onClick={() => { if (window.confirm('确认清除这项回访的作答与安排内容？原成果不会因此删除，此操作不可撤销。')) void mutate('purge', detail.id, () => purgeDelayed(detail.id)); }}>清除这项回访</button>
+        <button className="text-button delayed-detail__purge" type="button" disabled={busy} onClick={() => void clearContent()}>清除这项回访</button>
       </>}
     </>}
   </div>;

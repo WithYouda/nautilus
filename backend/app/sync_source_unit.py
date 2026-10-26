@@ -10,7 +10,7 @@ import hashlib
 import math
 import re
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from uuid import uuid4
 
 from .sync_canonical import encode, parse
@@ -229,12 +229,14 @@ class SourceUnits:
             c.execute("RELEASE " + name)
 
     @contextmanager
-    def operation(self):
+    def operation(self, *, before_capture=None):
         if self.runtime.internal_active:
+            if before_capture is not None:_fail('purge_operation_nested')
             yield
             return
         with self.gate.access():
             if self.active:
+                if before_capture is not None:_fail('purge_operation_nested')
                 yield
                 return
             self.local.active = self.local.recording = True
@@ -242,6 +244,7 @@ class SourceUnits:
             self.local.counter = self.local.savepoint = 0
             begun = []
             group = str(uuid4())
+            internal = ExitStack()
             try:
                 for partition, db in self.databases.items():
                     if self._schema(db.connection) != self.schemas[partition] or db.connection.in_transaction:
@@ -250,6 +253,12 @@ class SourceUnits:
                     begun.append(db)
                     db.sync_capture.after_begin()
                 yield
+                if before_capture is not None:
+                    # Validation and business work have run once. The durable
+                    # fence may now close public access; keep preparation and
+                    # its rollback inside the same internal read barrier.
+                    internal.enter_context(self.runtime.internal())
+                    before_capture()
                 self.runtime.capture_work_unit(group)
                 valid = {partition: {row[0] for row in db.connection.execute("SELECT event_id FROM temp.sync_source_event")}
                          for partition, db in self.databases.items()}
@@ -271,6 +280,7 @@ class SourceUnits:
                 finally:
                     self.local.active = False
                     self.local.events, self.local.pending = {}, {}
+                    internal.close()
                 if failure is not None:
                     raise failure
             if not entries:
@@ -286,7 +296,7 @@ class SourceUnits:
                 except BaseException:
                     self.gate.ready = False
                     raise
-            self.gate.ready = True
+            self.gate.ready = before_capture is None
             notify=getattr(self.runtime,'notify_commit',None)
             if notify:notify()
 

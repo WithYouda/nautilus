@@ -32,7 +32,7 @@ def source_key(ref):
 def budget(c,owner,now,config=None):
     config=config or settings(c,owner)
     today=day(now,config['timezone'])
-    rows=[dict(r) for r in c.execute('SELECT sent_at,status,session_ids_json FROM learning_coach_run WHERE owner_id=? AND automatic=1',(owner,))]
+    rows=[dict(r) for r in c.execute("SELECT sent_at,status,session_ids_json FROM learning_coach_run WHERE owner_id=? AND automatic=1 AND execution_device_id=''",(owner,))]
     sent=[r for r in rows if r['sent_at']]
     used=sum(day(r['sent_at'],config['timezone'])==today for r in sent)
     reserved=sum(r['status'] in {'queued','running'} and not r['sent_at'] for r in rows)
@@ -45,12 +45,12 @@ def budget(c,owner,now,config=None):
     return dict(used_today=used,remaining_today=max(0,config['max_calls_per_day']-used-reserved),
         next_allowed_at=next_at,session_counts=counts)
 
-def original(c,owner,run_id,revision=None):
+def original(c,owner,run_id,revision=None,*,event_id=None):
     if c.execute('SELECT 1 FROM learning_coach_tombstone WHERE owner_id=? AND run_id=?',(owner,run_id)).fetchone(): return None
-    sql='SELECT * FROM learning_coach_private WHERE owner_id=? AND run_id=?'
-    params=[owner,run_id]
-    if revision is not None: sql+=' AND revision=?';params.append(revision)
-    row=c.execute(sql+' ORDER BY revision DESC LIMIT 1',params).fetchone()
+    from .branches import private_row
+    fields=dict(run_id=run_id)
+    if revision is not None: fields['revision']=revision
+    row=private_row(c,'learning_coach_private',owner,fields,event_id=event_id,latest=revision is None)
     if row is None or row['purged_at']: return None
     if not row['content_json'] or digest(json.loads(row['content_json']))!=row['content_hash']: raise DomainError('event_integrity_failed')
     return json.loads(row['content_json'])
@@ -72,10 +72,10 @@ def erase_private(c,owner,run_id,now):
 def _private(c,event,payload):
     if 'content_hash' not in payload: return
     owner,run_id,rev=event['owner_id'],payload['run_id'],event['aggregate_version']
-    old=c.execute('SELECT event_id FROM learning_coach_private WHERE owner_id=? AND run_id=? AND revision=?',(owner,run_id,rev)).fetchone()
+    old=c.execute('SELECT event_id FROM learning_coach_private WHERE owner_id=? AND run_id=? AND revision=? AND event_id=?',(owner,run_id,rev,event['event_id'])).fetchone()
     if old:
         if old['event_id']!=event['event_id']: raise DomainError('event_scope_invalid')
-        value=original(c,owner,run_id,rev)
+        value=original(c,owner,run_id,rev,event_id=event['event_id'])
         if value is not None and digest(value)!=payload['content_hash']: raise DomainError('event_integrity_failed')
         return
     raw=event.get('_private_content')
@@ -98,7 +98,7 @@ def dispatch(core,c,principal,command,command_id,key,now):
         values['enabled_position']=position if command.enabled and not config['enabled'] else config['enabled_position']
         _append(c,principal,command_id,key,now,'coach_config','default',config['revision'],'coach.settings_saved',values)
         if not command.enabled:
-            for run in c.execute("SELECT * FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running') AND automatic=1",(owner,)).fetchall():
+            for run in c.execute("SELECT * FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running') AND automatic=1 AND execution_device_id=''",(owner,)).fetchall():
                 dispatch(core,c,principal,CancelCoachRun(run_id=run['id'],expected_revision=run['revision'],reason='disabled'),command_id,key,now)
         return {'revision':config['revision']+1}
     if isinstance(command,RecordCoachSignal):
@@ -126,7 +126,7 @@ def dispatch(core,c,principal,command,command_id,key,now):
         if command.scope=='plan' and not command.plan_id or command.scope=='global' and command.plan_id: raise DomainError('coach_scope_invalid',422)
         if any(not source_available(c,owner,ref,chats) for ref in inputs['refs']): raise DomainError('coach_source_unavailable')
         if input_state(c,owner,command.scope,command.plan_id,inputs['refs'],chats)!=inputs: raise DomainError('coach_input_changed')
-        if c.execute("SELECT 1 FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running')",(owner,)).fetchone(): raise DomainError('coach_active')
+        if c.execute("SELECT 1 FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running') AND execution_device_id=''",(owner,)).fetchone(): raise DomainError('coach_active')
         keys=sorted(source_key(ref) for ref in inputs['refs'] if not authorization or ref['kind']=='permission');batch=digest(keys)
         if not keys: raise DomainError('coach_no_new_signals')
         consumed=[c.execute('SELECT run_id FROM learning_coach_consumed WHERE owner_id=? AND source_key=?',(owner,value)).fetchone() for value in keys]
@@ -158,6 +158,7 @@ def dispatch(core,c,principal,command,command_id,key,now):
         _append(c,principal,command_id,key,now,'coach_candidate',value['id'],value['revision']-1,'coach.candidate_decided',dict(candidate_id=value['id'],operation=command.operation))
         return {'candidate_id':value['id']}
     run=owned(c,owner,'learning_coach_run',command.run_id)
+    if run['execution_device_id'] and not isinstance(command,PurgeCoachRun): raise DomainError('coach_run_remote')
     if run['revision']!=command.expected_revision: raise DomainError('version_conflict')
     if isinstance(command,PurgeCoachRun):
         kind,payload='coach.run_purged',{'run_id':run['id']}
@@ -198,7 +199,7 @@ def apply(c,event,payload):
     elif kind=='coach.signal_corrected':
         c.execute('UPDATE learning_coach_signal SET revision=?,status=?,updated_at=? WHERE owner_id=? AND id=?',(rev,'excluded' if payload['operation']=='exclude' else 'active',now,owner,payload['signal_id']))
     elif kind=='coach.run_claimed':
-        c.execute('INSERT INTO learning_coach_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,?,NULL,NULL,?,?)',(payload['run_id'],owner,rev,payload['scope'],payload['plan_id'],payload['trigger'],int(payload['automatic']),'queued',payload['batch_key'],payload['input_hash'],payload['settings_revision'],canonical(payload['provider_snapshot']),canonical(payload['session_ids']),payload['reserved_day'],payload.get('retry_run_id'),now,payload.get('permission_candidate_id'),payload.get('permission_request_id')))
+        c.execute('INSERT INTO learning_coach_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,NULL,?,NULL,NULL,?,?,?)',(payload['run_id'],owner,rev,payload['scope'],payload['plan_id'],payload['trigger'],int(payload['automatic']),'queued',payload['batch_key'],payload['input_hash'],payload['settings_revision'],canonical(payload['provider_snapshot']),canonical(payload['session_ids']),payload['reserved_day'],payload.get('retry_run_id'),now,payload.get('permission_candidate_id'),payload.get('permission_request_id'),event.get('_execution_device_id','')))
         for ref in payload['refs']:
             key=source_key(ref)
             if not payload.get('permission_request_id') or ref['kind']=='permission':

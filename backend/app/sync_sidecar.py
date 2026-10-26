@@ -51,6 +51,8 @@ class Sidecar:
             self.spawned.set()
             await asyncio.wait_for(asyncio.shield(self.connected),10)
             result=await self.request('configure',secret=list(secret),port=port,peers=[g.transport() for g in self.host.grants.values()])
+            if result['device_id']!=self.host.purges.ledger.device_id:
+                raise SyncStorageError('sync_sidecar_host_identity_mismatch')
             self.host.device_id=result['device_id'];self.address=result['address']
             return result
         except BaseException:
@@ -177,10 +179,10 @@ class SyncTransportService:
         self.host,self.sidecar,self.exchange=host,sidecar,exchange
 
     @classmethod
-    async def start(cls,runtime,*,executable,budget_bytes,grants=(),secret=None,synthetic_only=False,limits=None):
+    async def start(cls,runtime,*,executable,budget_bytes,grants=(),secret=None,synthetic_only=False,limits=None,settings_inventory=None):
         from .sync_transport import TransportHost
         from .sync_exchange import Exchange
-        host=TransportHost(runtime,budget_bytes=budget_bytes,synthetic_only=synthetic_only,limits=limits)
+        host=TransportHost(runtime,budget_bytes=budget_bytes,synthetic_only=synthetic_only,limits=limits,settings_inventory=settings_inventory)
         host.set_grants(grants)
         sidecar=Sidecar(executable,host)
         try:

@@ -20,6 +20,7 @@ class CreateFollowUp(BaseModel):
     model_config = ConfigDict(extra='forbid')
     source_artifact_id: str
     source_content_version: int = Field(ge=1)
+    source_fact_event_id: str | None = Field(default=None, min_length=1)
     request_key: str = Field(min_length=1, max_length=160)
 
 
@@ -105,7 +106,7 @@ class DelayedFollowUpService:
     def _sources(self, c, owner, outcome_id):
         if not c.execute('SELECT 1 FROM learning_outcome WHERE owner_id=? AND id=?', (owner, outcome_id)).fetchone():
             raise DomainError('not_found', 404)
-        return [dict(row) for row in c.execute('''SELECT raw.artifact_id,raw.content_version,s.delegation_id,
+        return [dict(row) for row in c.execute('''SELECT raw.artifact_id,raw.content_version,raw.fact_event_id,s.delegation_id,
             cv.id AS criterion_id,a.title AS action_title,raw.created_at
             FROM learning_raw_artifact raw
             JOIN learning_artifact ar ON ar.owner_id=raw.owner_id AND ar.id=raw.artifact_id
@@ -125,8 +126,8 @@ class DelayedFollowUpService:
             raise DomainError('artifact_not_eligible', 409)
         source = c.execute('''SELECT ar.visibility,raw.content,raw.purged_at FROM learning_raw_artifact raw
             JOIN learning_artifact ar ON ar.owner_id=raw.owner_id AND ar.id=raw.artifact_id
-            WHERE raw.owner_id=? AND raw.artifact_id=? AND raw.content_version=?''',
-            (owner, row['source_artifact_id'], row['source_content_version'])).fetchone()
+            WHERE raw.owner_id=? AND raw.artifact_id=? AND raw.content_version=? AND raw.fact_event_id=?''',
+            (owner, row['source_artifact_id'], row['source_content_version'], row['source_fact_event_id'])).fetchone()
         if not source or source['visibility'] != 'visible' or source['purged_at'] or source['content'] is None:
             raise DomainError('delayed_source_unavailable', 409)
 
@@ -159,7 +160,7 @@ class DelayedFollowUpService:
         except DomainError:
             available = False
         now = self.clock()
-        result = {key: row[key] for key in ('id','outcome_id','delegation_id','source_artifact_id','source_content_version',
+        result = {key: row[key] for key in ('id','outcome_id','delegation_id','source_artifact_id','source_content_version','source_fact_event_id',
             'source_criterion_id','status','created_at','purged_at')}
         result.update(available=available, server_now=now, standard=public_standard(json.loads(row['standard_snapshot_json'])) if available else None,
             is_due=bool(available and row['due_at'] and instant(row['due_at']) <= instant(now)), items=[], active_attempt_id=None, attempts=[], comparison=None)
@@ -221,7 +222,7 @@ class DelayedFollowUpService:
 
     def create(self, identity, outcome_id, payload: CreateFollowUp):
         owner=self._owner(identity)
-        fingerprint=digest(dict(outcome_id=outcome_id,**payload.model_dump(exclude={'request_key'})))
+        fingerprint=digest(dict(outcome_id=outcome_id,**payload.model_dump(exclude={'request_key'}, exclude_none=True)))
         with self.db.transaction(immediate=True) as c:
             old=c.execute('SELECT * FROM learning_delayed_follow_up WHERE owner_id=? AND request_key=?',(owner,payload.request_key)).fetchone()
             if old:
@@ -230,8 +231,19 @@ class DelayedFollowUpService:
                 if old['request_fingerprint']!=fingerprint:
                     raise DomainError('idempotency_conflict',409)
                 return self._public(c,owner,dict(old))
+            fact_event_id=payload.source_fact_event_id
+            if fact_event_id is None:
+                matches=c.execute('''SELECT fact_event_id FROM learning_raw_artifact
+                    WHERE owner_id=? AND artifact_id=? AND content_version=? LIMIT 2''',
+                    (owner,payload.source_artifact_id,payload.source_content_version)).fetchall()
+                if len(matches)>1:
+                    raise DomainError('artifact_version_ambiguous',409)
+                if not matches:
+                    raise DomainError('delayed_source_unavailable',409)
+                fact_event_id=matches[0]['fact_event_id']
             sources=self._sources(c,owner,outcome_id)
-            source=next((s for s in sources if s['artifact_id']==payload.source_artifact_id and s['content_version']==payload.source_content_version),None)
+            source=next((s for s in sources if s['artifact_id']==payload.source_artifact_id
+                and s['content_version']==payload.source_content_version and s['fact_event_id']==fact_event_id),None)
             if source is None:
                 raise DomainError('delayed_source_unavailable',409)
             old=c.execute('SELECT * FROM learning_delayed_follow_up WHERE owner_id=? AND outcome_id=? AND standard_id=?',
@@ -240,10 +252,10 @@ class DelayedFollowUpService:
                 return self._public(c,owner,dict(old))
             follow_up_id,now=str(uuid4()),self.clock()
             c.execute('''INSERT INTO learning_delayed_follow_up
-                (id,owner_id,outcome_id,delegation_id,source_artifact_id,source_content_version,source_criterion_id,
+                (id,owner_id,outcome_id,delegation_id,source_artifact_id,source_content_version,source_fact_event_id,source_criterion_id,
                  standard_id,standard_snapshot_json,request_key,request_fingerprint,status,history_json,created_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,'initial','[]',?)''',
-                (follow_up_id,owner,outcome_id,source['delegation_id'],source['artifact_id'],source['content_version'],source['criterion_id'],
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'initial','[]',?)''',
+                (follow_up_id,owner,outcome_id,source['delegation_id'],source['artifact_id'],source['content_version'],source['fact_event_id'],source['criterion_id'],
                  approved_standard()['id'],canonical(approved_standard()),payload.request_key,fingerprint,now))
             self._new_attempt(c,owner,follow_up_id,'initial',now)
             self._audit(c,identity,'CreateDelayedFollowUp',follow_up_id)

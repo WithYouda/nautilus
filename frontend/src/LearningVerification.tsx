@@ -1,3 +1,4 @@
+import { confirmPurgeScope } from './sync-purge-api';
 import LearningMarkdown from "./LearningMarkdown";
 import VerificationReview from "./VerificationReview";
 import PurgeStatus from "./PurgeStatus";
@@ -219,8 +220,9 @@ export default function LearningVerification({
     try {
       const detail = await getVerificationReview(targetId);
       if (verificationId.current !== targetId) return;
-      if (!verification.verification_purged && !window.confirm(`彻底删除本次验证的全部提交、题目及评估？另有 ${detail.purge_discussion_count} 段关联或引用它的题目讨论正文会一并清除。同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本另列结果。依赖证据失效，完成记录保留。`)) return;
-      const value = await purgeVerification(targetId);
+      const scope = await confirmPurgeScope('verification', targetId, `彻底删除本次验证的全部提交、题目及评估？另有 ${detail.purge_discussion_count} 段关联或引用它的题目讨论正文会一并清除。同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本另列结果。依赖证据失效，完成记录保留。`, Boolean(verification.verification_purged));
+      if (!scope) return;
+      const value = await purgeVerification(targetId, scope.digest);
       if (verificationId.current !== targetId) return;
       updateVerification(value);
       drafts.current.delete(targetId);

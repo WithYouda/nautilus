@@ -112,6 +112,7 @@ class BackgroundCoach:
 
     def _run(self,c,owner,value):
         return {key:value[key] for key in ('id','revision','scope','plan_id','status','reason','created_at','finished_at')} | {
+            'local_execution':not bool(value['execution_device_id']),
             'provider_snapshot':json.loads(value['provider_snapshot_json']) if not value['purged_at'] else None,
             'content_available':original(c,owner,value['id']) is not None,
             'permission_candidate_id':value['permission_candidate_id'],'permission_request_id':value['permission_request_id']}
@@ -149,7 +150,7 @@ class BackgroundCoach:
             limits=budget(c,owner,self.clock());limits.pop('session_counts')
             return dict(settings=self._settings(c,owner),candidates=[x for x in candidates if x['status']=='pending'],
                 history=[x for x in candidates if x['status']!='pending'][:100],
-                active_run=next((self._run(c,owner,r) for r in runs if r['status'] in {'queued','running'}),None),
+                active_run=next((self._run(c,owner,r) for r in runs if r['status'] in {'queued','running'} and not r['execution_device_id']),None),
                 latest_run=next((self._run(c,owner,r) for r in runs if scope=='global' or r['plan_id']==plan_id or any(x['run_id']==r['id'] for x in candidates)),None),
                 pending_signals=len(collect(c,owner,scope,plan_id,self.clock(),self.chats,all_pending=True)),budget=limits)
 
@@ -203,7 +204,7 @@ class BackgroundCoach:
         with self.db.transaction() as c:
             self._scope(c,owner,scope,plan_id);config=settings(c,owner)
             if trigger!='manual' and not config['enabled']: return_value='coach_disabled';refs=[]
-            elif c.execute("SELECT 1 FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running')",(owner,)).fetchone(): return_value='coach_active';refs=[]
+            elif c.execute("SELECT 1 FROM learning_coach_run WHERE owner_id=? AND status IN ('queued','running') AND execution_device_id=''",(owner,)).fetchone(): return_value='coach_active';refs=[]
             elif retry:
                 old=owned(c,owner,'learning_coach_run',retry);body=original(c,owner,retry)
                 if trigger!='manual' or old['scope']!=scope or old['plan_id']!=plan_id or old['status'] not in {'failed','canceled'} or body is None or (old['permission_candidate_id'],old['permission_request_id'])!=(permission_candidate,permission_request): raise DomainError('coach_retry_invalid')
@@ -246,7 +247,7 @@ class BackgroundCoach:
         def current(send=False):
             with self.db.transaction() as c:
                 run=owned(c,owner,'learning_coach_run',identifier);body=original(c,owner,identifier)
-                active=run['status'] in {'queued','running'}
+                active=run['status'] in {'queued','running'} and not run['execution_device_id']
                 if not active or body is None or input_state(c,owner,run['scope'],run['plan_id'],inputs['refs'],self.chats)!=inputs: raise DomainError('coach_input_changed')
             if send and not run['sent_at']:
                 self.learning.core.execute(Principal.user(owner),SendCoachRun(run_id=identifier,expected_revision=run['revision']),'coach-send:'+identifier)
@@ -331,7 +332,7 @@ class BackgroundCoach:
                 except DomainError: continue  # A correction/clear may have won the race; never damage the saved answer.
 
     def recover(self):
-        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_coach_run WHERE status IN ('queued','running')"):
+        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_coach_run WHERE status IN ('queued','running') AND execution_device_id=''"):
             self.learning.core.execute(Principal.user(row['owner_id']),CancelCoachRun(run_id=row['id'],expected_revision=row['revision'],reason='interrupted'),'coach-recover:'+row['id'])
 
     def start_monitor(self):
@@ -340,7 +341,9 @@ class BackgroundCoach:
     async def _monitor(self):
         while not self._stopping:
             await asyncio.sleep(1)
-            rows=self.db.fetchall("SELECT * FROM learning_event WHERE position>? ORDER BY position",(self.boundary_position,))
+            has_origins=self.db.fetchone("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_event_origin'")
+            remote_filter=" AND NOT EXISTS (SELECT 1 FROM sync_event_origin o WHERE o.event_id=e.event_id)" if has_origins else ""
+            rows=self.db.fetchall("SELECT e.* FROM learning_event e WHERE position>?"+remote_filter+" ORDER BY position",(self.boundary_position,))
             if rows: self.boundary_position=rows[-1]['position']
             plans={}
             for event in rows:

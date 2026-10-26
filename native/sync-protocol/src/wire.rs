@@ -195,6 +195,13 @@ pub enum Frame {
     PurgeAck {
         receipts: Vec<PurgeReceipt>,
     },
+    WantPurgeState {
+        after: Option<String>,
+    },
+    PurgeState(PurgeState),
+    PurgeInventory {
+        state_digest: String,
+    },
     Frontier {
         entries: Vec<FrontierEntry>,
         next_page: Option<String>,
@@ -364,6 +371,17 @@ impl Frame {
             Self::PurgeRange { fences, .. } => {
                 for f in fences {
                     f.validate()?;
+                }
+            }
+            Self::WantPurgeState { after } => {
+                if let Some(cursor) = after {
+                    nonempty(cursor)?;
+                }
+            }
+            Self::PurgeState(state) => state.validate()?,
+            Self::PurgeInventory { state_digest } => {
+                if !canonical::hash_valid(state_digest) {
+                    return Err(Error::Invalid("purge inventory digest"));
                 }
             }
             Self::BlobManifest(m) => m.validate(limits)?,
@@ -582,6 +600,9 @@ impl SessionGate {
                     Frame::PurgeFrontier { .. }
                         | Frame::PurgeRange { .. }
                         | Frame::PurgeAck { .. }
+                        | Frame::WantPurgeState { .. }
+                        | Frame::PurgeState(_)
+                        | Frame::PurgeInventory { .. }
                         | Frame::Error { .. }
                 ) =>
             {

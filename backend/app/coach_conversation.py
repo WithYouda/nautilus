@@ -109,9 +109,9 @@ class CoachConversationService:
             action_ids={a['id'] for a in actions}
             items=[i for i in all_items if i['plan_id'] in plan_ids and i['action_id'] in action_ids]
             paths=[dict(r) for r in c.execute('SELECT plan_id,current_node_id,adopted_version_id,status,revision FROM learning_plan_path_state WHERE owner_id=? ORDER BY plan_id',(owner,)) if r['plan_id'] in plan_ids]
-            sessions=[dict(r) for r in c.execute("SELECT id,delegation_id,status,version FROM learning_session WHERE owner_id=? AND status='running' ORDER BY id LIMIT 1",(owner,))]
+            sessions=[dict(r) for r in c.execute("SELECT id,delegation_id,status,version FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id='' ORDER BY id LIMIT 1",(owner,))]
             sessions=[s for s in sessions if c.execute('SELECT 1 FROM learning_delegation WHERE owner_id=? AND id=? AND action_id IN ('+(','.join('?' for _ in action_ids) or 'NULL')+')',(owner,s['delegation_id'],*sorted(action_ids))).fetchone()]
-            running_total=c.execute("SELECT COUNT(*) FROM learning_session WHERE owner_id=? AND status='running'",(owner,)).fetchone()[0]
+            running_total=c.execute("SELECT COUNT(*) FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id=''",(owner,)).fetchone()[0]
             plan_by={p['id']:p for p in plans};path_by={p['plan_id']:p for p in paths}
             navigation=[]
             for action in actions:

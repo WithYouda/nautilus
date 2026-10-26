@@ -1,3 +1,5 @@
+import { usePurgeScope, PurgeScopeNotice } from './SyncPurgeScope';
+import { confirmPurgeScope } from './sync-purge-api';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   analyzeLearningArtifact,
@@ -310,7 +312,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
 
 
   useEffect(() => {
-    const runningSession = state?.sessions.find((session) => session.status === "running");
+    const runningSession = state?.sessions.find((session) => session.status === "running" && session.local_execution !== false);
     if (runningSession) setSelectedDelegationId(current => current ?? runningSession.delegation_id);
   }, [state]);
 
@@ -439,7 +441,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
   const selectedSession = useMemo<LearningSession | null>(() => {
     if (!state || !selectedDelegation) return null;
     return (
-      state.sessions.find((session) => session.delegation_id === selectedDelegation.id && session.status === "running") ??
+      state.sessions.find((session) => session.delegation_id === selectedDelegation.id && session.status === "running" && session.local_execution !== false) ??
       state.sessions.find((session) => session.delegation_id === selectedDelegation.id) ??
       null
     );
@@ -454,6 +456,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
       null
     );
   }, [state, selectedArtifactId, selectedSession?.id]);
+  const artifactScope = usePurgeScope('artifact', selectedArtifact?.id ?? '', Boolean(selectedArtifact));
 
   useEffect(() => {
     if (!selectedAction) {
@@ -622,7 +625,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
           `停止条件：${setupDraft.stop_conditions.trim()}`,
         ].filter(Boolean).join("\n")
       : undefined;
-    const running = state?.sessions.find(item => item.status === 'running' && item.delegation_id !== selectedDelegation?.id);
+    const running = state?.sessions.find(item => item.status === 'running' && item.local_execution !== false && item.delegation_id !== selectedDelegation?.id);
     if (running && selectedDelegation) {
       setBusy(true); setError('');
       try {
@@ -889,11 +892,15 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
           idempotency_key: operationKey("artifact-lifecycle", JSON.stringify(payload)),
         });
       } else {
+        const scope = selectedArtifact.visibility === 'purged'
+          ? await confirmPurgeScope('artifact', selectedArtifact.id, '继续清除这项产出的剩余副本？', true)
+          : artifactScope.scope;
+        if (!scope) return;
         await purgeLearningArtifact(selectedArtifact.id, {
           expected_version: payload.expected_version,
           idempotency_key: operationKey("artifact-lifecycle", JSON.stringify(payload)),
           confirmation: "PURGE",
-        });
+        }, scope.digest);
         setPurgeConfirmation("");
       }
       setNotice(
@@ -1060,9 +1067,9 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
   const activeProvider = explicitProvider ?? fallbackProvider;
   const activeModel = explicitModel ?? activeProvider?.default_model ?? activeProvider?.models?.find((item) => item.enabled) ?? null;
   const noStandard = selectedDelegation?.criterion_id == null;
-  const canStartSession = Boolean(selectedDelegation && selectedAction && selectedSession?.status !== "running");
-  const canSaveArtifact = Boolean(selectedSession?.status === "running" && selectedAction);
-  const canEndSession = Boolean(selectedSession?.status === "running" && selectedAction);
+  const canStartSession = Boolean(selectedDelegation && selectedAction && (selectedSession?.status !== "running" || selectedSession.local_execution === false));
+  const canSaveArtifact = Boolean((selectedSession?.status === "running" && selectedSession.local_execution !== false) && selectedAction);
+  const canEndSession = Boolean((selectedSession?.status === "running" && selectedSession.local_execution !== false) && selectedAction);
   const canAnalyzeArtifact = Boolean(selectedArtifact && selectedDelegation?.criterion_id != null);
   const selectedSetupStandard = state?.standards.find((item) => item.id === setupCriterionId) ?? null;
 
@@ -1203,7 +1210,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
           </section>
 
           </>}
-          {!returnCard && !setupDraft && selectedSession?.status === "running" && (
+          {!returnCard && !setupDraft && (selectedSession?.status === "running" && selectedSession.local_execution !== false) && (
             <section className="fact-card active-learning-session" aria-label="当前学习会话">
               <div className="fact-card__header">
                 <p className="eyebrow">CURRENT SESSION</p>
@@ -1644,6 +1651,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
                     <div className="fact-purge">
                       {selectedArtifact.visibility !== "purged" && <>
                       <p className="form-hint">彻底删除会清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本另列结果。</p>
+                      <PurgeScopeNotice value={artifactScope} />
                       <input
                         value={purgeConfirmation}
                         onChange={(event) => setPurgeConfirmation(event.target.value)}
@@ -1654,7 +1662,7 @@ export default function FactWorkspace({ creation, onOpenPlans, onOpenRecord, onO
                         className="button button--danger button--compact"
                         type="button"
                         onClick={() => void handleArtifactLifecycle("purge")}
-                        disabled={busy || purgeConfirmation !== "PURGE"}
+                        disabled={busy || !artifactScope.ready || purgeConfirmation !== "PURGE"}
                       >
                         彻底删除
                       </button>

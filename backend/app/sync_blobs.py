@@ -421,6 +421,12 @@ class BlobStore:
                 return
             self._discard_entry(entry)
 
+    def discard_all_local_copies(self):
+        """Host-only purge of refetchable staging, including partial chunks."""
+        with self._lock:
+            for entry in list(self._entries.values()):
+                self._discard_entry(entry)
+
     def discard(self, peer_id, group_id, sha) -> None:
         with self._lock:
             entry = self._entry(peer_id, group_id, sha)

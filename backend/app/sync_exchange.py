@@ -55,11 +55,43 @@ class Exchange:
             connection=result['connection_id']
             if len(result['frames'])!=1 or result['frames'][0]['type']!='hello' or result['raw'] is not None:fail('hello_response')
             self.host.accept_hello(peer,connection,result['frames'][0]['data'])
-            result=await self._rpc(peer,connection,frame('purge_frontier',dict(known_ids=[],next_page=None)))
-            if result['frames']!=[frame('purge_frontier',dict(known_ids=[],next_page=None))] or result['raw'] is not None:fail('purge_transport_required')
-            self.host.session(peer,connection,content=False).phase='content'
-        else:self.host.session(peer,connection)
+        await self._purges(peer,connection)
         return connection
+
+    async def _purges(self,peer,connection):
+        from .sync_purge_control import page,merge_page
+        ledger=self.host.purges.ledger
+        def response(result,kind):
+            if len(result['frames'])!=1 or result['frames'][0]['type']!=kind or result['raw'] is not None:
+                fail('purge_response')
+            return result['frames'][0]['data']
+        # Receipt creation and newly discovered holders may require a second
+        # pass. Continuous changes yield to the normal reconnect/backoff loop.
+        for _ in range(4):
+            local=ledger.digest()
+            value=response(await self._rpc(peer,connection,frame('purge_inventory',dict(state_digest=local))),'purge_inventory')
+            exact(value,'state_digest')
+            if value['state_digest']==local:
+                self.host.session(peer,connection,content=False).phase='content'
+                self.host._clean()
+                return
+            self.host.session(peer,connection,content=False).phase='purges'
+            try:
+                after=None
+                while True:
+                    remote=response(await self._rpc(peer,connection,frame('want_purge_state',dict(after=after))),'purge_state')
+                    merge_page(ledger,remote,self.host.purges.accept)
+                    after=remote['next_page']
+                    if after is None:break
+                after=None
+                while True:
+                    outgoing=page(ledger,after,max_bytes=self.host.limits['frame_bytes'])
+                    response(await self._rpc(peer,connection,frame('purge_state',outgoing)),'purge_inventory')
+                    after=outgoing['next_page']
+                    if after is None:break
+            except SyncStorageError as error:
+                if str(error)!='sync_purge_control_stale_page':raise
+        fail('purge_state_changed')
 
     async def _remote_frontier(self,peer,connection):
         after=None;entries=[];seen=set()
@@ -132,7 +164,34 @@ class Exchange:
         cursor=first
         while cursor<=last:
             result=await self._rpc(peer,connection,frame('want_range',dict(stream=stream,ranges=[dict(first=cursor,last=last)])))
-            if len(result['frames'])!=1 or result['frames'][0]['type']!='change_batch' or result['raw'] is not None:fail('range_response')
+            if len(result['frames'])!=1 or result['raw'] is not None:fail('range_response')
+            if result['frames'][0]['type']=='redacted_range':
+                value=result['frames'][0]['data'];exact(value,'entries')
+                if type(value['entries']) is not list or not 1<=len(value['entries'])<=self.host.limits['batch_changes']:fail('batch_limit')
+                for proof in value['entries']:
+                    actor,part,seq=position(proof['position'])
+                    if actor!=stream['actor_id'] or part!=stream['partition'] or seq!=cursor or seq>last:fail('range_response')
+                    manifest=await self._manifest(peer,connection,proof['group_id'])
+                    if manifest is not None:
+                        self.host.receiver.receive_redaction(peer,proof)
+                    else:
+                        with self.runtime.access():
+                            old=self.runtime.stores[part].db.fetchone('SELECT proof_json FROM sync_redaction WHERE actor_id=? AND partition=? AND seq=?',(actor,part,seq))
+                            if old is None:fail('known_group_collision')
+                            changed=parse(old[0].encode())!=proof
+                        if changed:
+                            self.host.receiver.receive_redaction(peer,proof)
+                        if proof.get('replacement'):
+                            # The durable proof can survive a disconnected
+                            # download. An unchanged proof still needs its new
+                            # body until the verified archive has been installed.
+                            try:self.host.receiver._archived_safe(proof)
+                            except SyncStorageError as error:
+                                if str(error) not in {'sync_receive_history_replacement_required','sync_receive_incomplete_payloads'}:raise
+                                await self._blob(peer,connection,proof['group_id'],proof['replacement']['revision']['payload'])
+                    cursor+=1
+                continue
+            if result['frames'][0]['type']!='change_batch':fail('range_response')
             data=result['frames'][0]['data'];exact(data,'batch_id part last changes')
             if data['part']!=0 or data['last'] is not True:fail('batch_part')
             changes=data['changes']
@@ -152,6 +211,10 @@ class Exchange:
             with self.runtime.access():
                 store=self.runtime.stores[partition]
                 known=store.db.fetchone('SELECT 1 FROM sync_inbox WHERE actor_id=? AND partition=? AND seq=?',(actor,partition,seq)) or store.db.fetchone('SELECT 1 FROM sync_journal WHERE actor_id=? AND partition=? AND seq=?',(actor,partition,seq))
+                proof=store.db.fetchone('SELECT proof_json FROM sync_redaction WHERE actor_id=? AND partition=? AND seq=?',(actor,partition,seq))
+                if proof:
+                    value=parse(proof[0].encode())
+                    if value['object']['kind'] in {'learning_stream','learning_evidence_stream'} and not value.get('replacement'):known=None
             if not known:await self._range(peer,connection,dict(actor_id=actor,partition=partition),seq,seq)
 
     async def _blob(self,peer,connection,group,payload,*,manifest=False):
@@ -218,7 +281,40 @@ class Exchange:
         with self.runtime.access():
             if self._known_group(group):return
         await self._complete_members(peer,connection,manifest)
-        for payload in sorted(manifest['required_payloads'],key=lambda p:(p['byte_length'],p['sha256'])):
+        from .sync_receive import adapter
+        needed={}
+        for member in manifest['members']:
+            actor,part,seq=position(member['position'])
+            with self.runtime.access():
+                if self._known_group(group):return
+                store=self.runtime.stores[part]
+                redacted=store.db.fetchone('SELECT proof_json FROM sync_redaction WHERE actor_id=? AND partition=? AND seq=?',(actor,part,seq))
+                if redacted:
+                    proof=parse(redacted[0].encode())
+                    if proof.get('replacement'):
+                        revision=proof['replacement']['revision']
+                    else:
+                        if proof['object']['kind'] in {'learning_stream','learning_evidence_stream'}:fail('history_replacement_required')
+                        continue
+                else:
+                    row=store.db.fetchone('SELECT change_cipher FROM sync_inbox WHERE actor_id=? AND partition=? AND seq=?',(actor,part,seq))
+                    if row is None:fail('incomplete_members')
+                    revision=parse(store.cipher.open(row[0]))['revision']
+            # The original manifest remains immutable after a purge. Only
+            # surviving members can authorize fetching its body descriptors.
+            await self._blob(peer,connection,group,revision['payload'])
+            with self.runtime.access():
+                if self._known_group(group):return
+                body=parse(self.host.receiver._blob(group,revision['payload']['sha256']))
+                if redacted:
+                    from .sync_history_store import validate
+                    validate(self.runtime,proof,body)
+                else:
+                    adapter(revision['kind']).validate_payload(revision,body)
+                    for p in adapter(revision['kind']).required_blobs(revision,body):needed[p['sha256']]=p
+        for payload in sorted(needed.values(),key=lambda p:(p['byte_length'],p['sha256'])):
+            with self.runtime.access():
+                if self._known_group(group):return
             await self._blob(peer,connection,group,payload)
         self._apply_ready(peer)
 
@@ -228,13 +324,19 @@ class Exchange:
             advanced=False
             for group,manifest in self._pending(peer):
                 with self.runtime.access():
-                    if any(not self.host.db.fetchone('SELECT 1 FROM sync_receive_blob WHERE group_id=? AND sha256=?',(group,p['sha256'])) for p in manifest['required_payloads']):continue
+                    disposed=any(self.runtime.stores[m['position']['stream']['partition']].db.fetchone(
+                        'SELECT 1 FROM sync_redaction WHERE actor_id=? AND partition=? AND seq=?',position(m['position'])) for m in manifest['members'])
+                    if not disposed and any(not self.host.db.fetchone('SELECT 1 FROM sync_receive_blob WHERE group_id=? AND sha256=?',(group,p['sha256'])) for p in manifest['required_payloads']):continue
                     if any(not self.runtime.stores[m['position']['stream']['partition']].db.fetchone('SELECT 1 FROM sync_inbox WHERE actor_id=? AND partition=? AND seq=?',position(m['position'])) for m in manifest['members']):continue
                 try:
                     with self.runtime.access():
                         self.host._clean();self.host.receiver.apply(group)
                 except SyncStorageError as error:
-                    if str(error) not in {'sync_receive_dependency_missing','sync_receive_history_dependency_missing','sync_receive_learning_reference_incomplete'}:raise
+                    if str(error) not in {'sync_receive_dependency_missing','sync_receive_history_dependency_missing','sync_receive_learning_reference_incomplete',
+                                          'sync_purge_continuation_parent_unavailable',
+                                          'sync_clock_active_period_conflict',
+                                          'sync_receive_incomplete_payloads','sync_receive_incomplete_members',
+                                          'sync_receive_history_replacement_required'}:raise
                 else:advanced=True;self.metrics['groups_applied']+=1
             if not advanced:return
 

@@ -1,3 +1,4 @@
+import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, getLearningRoom, getLearningState, type LearningRoomBrief, type LearningState, type PurgeReport } from './api';
 import { AttachmentDialog } from './AttachmentReview';
@@ -132,7 +133,7 @@ export default function LearningPaths({ planId, state, onLearning, onOpenRecord,
   const canEditStage = selectedGroup?.kind === 'main' || !!selectedDraft && !selectedDraft.stale && !['restore', 'undo'].includes(selectedDraft.intent);
   const currentKey = view?.adopted_version_id && view.current_node_id ? pathNodeKey(`version:${view.adopted_version_id}`, view.current_node_id) : null;
   const planTasks = new Set(state.action_links.filter(link => link.plan_id === planId).map(link => link.action_id));
-  const running = state.sessions.find(session => session.status === 'running' && planTasks.has(session.action_id));
+  const running = state.sessions.find(session => session.status === 'running' && session.local_execution !== false && planTasks.has(session.action_id));
   const runningElsewhere = running && main && !main.nodes.find(node => node.id === view?.current_node_id)?.action_ids.includes(running.action_id);
   const runningNode = runningElsewhere ? main!.nodes.find(node => node.action_ids.includes(running!.action_id)) : undefined;
   const latestDecision = view?.decisions.find(decision => decision.version_id === view.adopted_version_id && decision.previous_version_id);
@@ -434,6 +435,7 @@ function PathContentPurge({ planId, version, revision, closed, retryNeeded, onCh
   onChanged: (view: LearningPathView) => Promise<void>; onDialogChange: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [report, setReport] = useState<PurgeReport | null>(null), [stale, setStale] = useState(false);
+  const scope = usePurgeScope('path_content', version.id, open);
   const attempt = useRef<Attempt>(null), trigger = useRef<HTMLElement | null>(null);
   useEffect(() => { setReport(null); setError(''); setStale(false); attempt.current = null; }, [version.id]);
   useEffect(() => { setStale(false); attempt.current = null; }, [revision]);
@@ -445,14 +447,14 @@ function PathContentPurge({ planId, version, revision, closed, retryNeeded, onCh
     finally { setBusy(false); }
   }
   async function clear() {
-    if (busy || stale) return;
+    if (busy || stale || !scope.ready) return;
     setBusy(true); setError('');
-    try { const next = await purgeLearningPathVersion(planId, version.id, revision, keyFor(attempt, { revision })); setReport(next.purge_report); dialog(false); await onChanged(next.path); }
+    try { const next = await purgeLearningPathVersion(planId, version.id, revision, keyFor(attempt, { revision }), scope.digest); setReport(next.purge_report); dialog(false); await onChanged(next.path); }
     catch (reason) { if (isConflict(reason)) { setStale(true); setError('路线已变化，请关闭确认框后重新读取路径。'); } else setError(failure(reason)); }
     finally { setBusy(false); }
   }
   const retryAllowed = version.content_available || retryNeeded && report?.status !== 'complete' || report?.status === 'partial' || report?.status === 'pending';
-  return <div className="learning-path-purge">{retryAllowed && <button className="text-button" type="button" disabled={busy || stale} onClick={() => dialog(true)}>{version.content_available ? '彻底清除路线内容' : '重试清除路线副本'}</button>}<button className="text-button" type="button" disabled={busy} onClick={() => void read()}>查看清除结果</button>{report && <div aria-label="路线清除结果"><p role="status">{report.status === 'complete' ? '路线内容及受管理副本已清除。' : report.status === 'not_requested' ? '尚未请求清除。' : '清除尚未完成，可重新打开确认框重试。'}</p>{report.files.some(file => file.status === 'failed') && <details><summary>清除详情</summary>{report.files.filter(file => file.status === 'failed').map((file, index) => <p key={index}>{file.name}{file.reason && ` · ${file.reason}`}</p>)}</details>}</div>}{error && !open && <p role="alert">{error}</p>}
-    {open && <AttachmentDialog title="彻底清除路线内容？" className="learning-path-dialog learning-path-confirm" closeLabel="取消清除路线内容" onClose={() => { if (!busy) dialog(false); }}><div className="learning-path-dialog__body"><p>永久清除这个路线版本的名称、阶段名称、原因及明确衍生草案正文，无法撤销。任务、学习事实与成果依据保留。</p>{error && <p role="alert">{error}</p>}</div><div className="learning-path-dialog__footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => dialog(false)}>取消</button><button className="button button--danger" type="button" disabled={busy || stale} onClick={() => void clear()}>{busy ? '正在清除…' : '确认清除'}</button></div></AttachmentDialog>}
+  return <div className="learning-path-purge">{retryAllowed && <button className="text-button" type="button" disabled={busy || stale} onClick={() => dialog(true)}>{version.content_available ? '彻底清除路线内容' : '重试清除路线副本'}</button>}<button className="text-button" type="button" disabled={busy} onClick={() => void read()}>查看清除结果</button>{report && <div aria-label="路线清除结果"><p role="status">{report.status === 'complete' ? '路线内容及受管理副本已清除。' : report.status === 'not_requested' ? '尚未请求清除。' : '清除尚未完成，可重新打开确认框重试。'}</p><PurgeDeviceStatus report={report} />{report.files.some(file => file.status === 'failed') && <details><summary>清除详情</summary>{report.files.filter(file => file.status === 'failed').map((file, index) => <p key={index}>{file.name}{file.reason && ` · ${file.reason}`}</p>)}</details>}</div>}{error && !open && <p role="alert">{error}</p>}
+    {open && <AttachmentDialog title="彻底清除路线内容？" className="learning-path-dialog learning-path-confirm" closeLabel="取消清除路线内容" onClose={() => { if (!busy) dialog(false); }}><div className="learning-path-dialog__body"><p>永久清除这个路线版本的名称、阶段名称、原因及明确衍生草案正文，无法撤销。任务、学习事实与成果依据保留。</p><PurgeScopeNotice value={scope} />{error && <p role="alert">{error}</p>}</div><div className="learning-path-dialog__footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => dialog(false)}>取消</button><button className="button button--danger" type="button" disabled={busy || stale || !scope.ready} onClick={() => void clear()}>{busy ? '正在清除…' : '确认清除'}</button></div></AttachmentDialog>}
   </div>;
 }

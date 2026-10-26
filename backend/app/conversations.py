@@ -2180,6 +2180,7 @@ class ConversationService:
             connection.execute("UPDATE ai_run SET config_snapshot_json=? WHERE id=?", (json.dumps(snapshot, ensure_ascii=False), run_id))
             return True
 
+    @material_guard
     def finalize_run(
         self,
         run_id: str,

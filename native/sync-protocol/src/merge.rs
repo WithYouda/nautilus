@@ -248,6 +248,31 @@ impl Purges {
         if !canonical::hash_valid(&r.revision_id) || r.group_member_index > MAX_SAFE_INTEGER {
             return Err(Error::Invalid("redaction"));
         }
+        match (r.proof_version, &r.replacement) {
+            (None, None) => (),
+            (Some(2), Some(view)) => {
+                let revision = view.revision.normalized()?;
+                if view.source_revision_id != r.revision_id
+                    || revision.workspace_id != r.workspace_id
+                    || revision.object() != r.object
+                    || !matches!(revision.kind.as_str(), "learning_stream" | "learning_evidence_stream" |
+                        "verification" | "verification_submission_source" | "question_discussion" | "targeted_practice" |
+                        "conversation" | "ordinary_answer" | "conversation_title_run" | "reading_state" |
+                        "learning_completion" | "learning_delayed_follow_up")
+                    || revision.schema_version != 3
+                    || revision.parents != vec![r.revision_id.clone()]
+                    || revision.operation != Operation::Put
+                {
+                    return Err(Error::Invalid("history replacement"));
+                }
+                if let Some(source) = &view.source_revision {
+                    if source.id()? != r.revision_id || source.workspace_id != r.workspace_id || source.object() != r.object {
+                        return Err(Error::Invalid("history source revision"));
+                    }
+                }
+            }
+            _ => return Err(Error::Invalid("redaction version")),
+        }
         let fence = self
             .fences
             .get(&r.purge_id)

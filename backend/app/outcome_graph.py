@@ -100,9 +100,14 @@ class OutcomeGraph:
         value={key:row[key] for key in ('id','source_outcome_id','target_outcome_id','relation_type','source_kind',
             'candidate_id','revision','status','created_at','updated_at')}
         # Revoke has no new private text. Its last active version remains the original source.
-        revision=connection.execute('SELECT MAX(revision) FROM learning_graph_private WHERE owner_id=? AND kind=\'relation\' AND object_id=? AND revision<=?',
-            (owner,row['id'],row['revision'])).fetchone()[0]
-        value.update(public_private(connection,owner,'relation',row['id'],revision))
+        from .core.branches import ancestor_private
+        event_id=row.get('event_id') if isinstance(row,dict) else None
+        if event_id is None:
+            event_id=connection.execute("SELECT last_event_id FROM learning_projection_position WHERE owner_id=? AND aggregate_type='outcome_relation' AND aggregate_id=?",(owner,row['id'])).fetchone()[0]
+        private=ancestor_private(connection,'learning_graph_private',owner,dict(kind='relation',object_id=row['id']),event_id)
+        if private is None:raise DomainError('graph_source_missing',409)
+        runtime=getattr(self.db.sync_capture,'runtime',None)
+        value.update(public_private(connection,owner,'relation',row['id'],private['revision'],event_id=private['event_id'],runtime=runtime))
         return value
 
     def relation(self,identity,relation_id):
@@ -121,12 +126,13 @@ class OutcomeGraph:
 
     def _run(self,connection,owner,row):
         value={key:row[key] for key in ('id','revision','status','reason','created_at','finished_at')}
+        value['local_execution']=not bool(row['execution_device_id'])
         value['outcome_ids']=json.loads(row['outcome_ids_json'])
         value['provider_snapshot']=json.loads(row['provider_snapshot_json'])
         candidates=[]
         for item in connection.execute('SELECT * FROM learning_graph_candidate WHERE owner_id=? AND run_id=? ORDER BY rowid',(owner,row['id'])):
             candidate={key:item[key] for key in ('id','revision','status','source_outcome_id','target_outcome_id','relation_type','relation_id')}
-            candidate.update(public_private(connection,owner,'candidate',item['id']))
+            candidate.update(public_private(connection,owner,'candidate',item['id'],runtime=getattr(self.db.sync_capture,'runtime',None)))
             candidates.append(candidate)
         value['candidates']=candidates
         return value
@@ -156,7 +162,7 @@ class OutcomeGraph:
                     (raw.content IS NOT NULL AND raw.purged_at IS NULL AND ar.visibility='visible' AND ar.evidence_status='eligible'
                      AND c.status NOT IN ('invalidated','revoked','superseded')) AS available
                     FROM learning_evidence_claim c JOIN learning_criterion_version cv ON cv.owner_id=c.owner_id AND cv.id=c.criterion_id
-                    LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version
+                    LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version AND raw.fact_event_id=c.fact_event_id
                     LEFT JOIN learning_artifact ar ON ar.owner_id=c.owner_id AND ar.id=c.artifact_id
                     WHERE c.owner_id=? AND cv.outcome_id=? ORDER BY c.created_at,c.id''',(owner,outcome['id']))]
                 for link in node['evidence_links']:
@@ -294,7 +300,7 @@ class OutcomeGraph:
         return {**self.run(identity,run_id),'purge_report':result['purge']}
 
     def recover(self):
-        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_graph_run WHERE status='running'"):
+        for row in self.db.fetchall("SELECT owner_id,id,revision FROM learning_graph_run WHERE status='running' AND execution_device_id=''"):
             from .learning_domain import Principal
             self.learning.core.execute(Principal.user(row['owner_id']),FinishGraphRun(run_id=row['id'],
                 expected_revision=row['revision'],status='failed',reason='interrupted'), 'graph-recover:'+row['id'])

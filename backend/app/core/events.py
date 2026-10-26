@@ -81,11 +81,15 @@ def _store_or_validate_raw_artifact(connection, event: dict, payload: dict, *, a
         (owner, artifact_id, content_version, event["event_id"]),
     ).fetchone()
     session_id = payload.get("session_id")
+    if session_id is None and row is not None:
+        session_id = row["session_id"]
     if session_id is None:
         session_id = connection.execute(
-            """SELECT session_id FROM learning_raw_artifact
-               WHERE owner_id=? AND artifact_id=?
-               ORDER BY content_version DESC LIMIT 1""",
+            """SELECT raw.session_id FROM learning_artifact AS current
+               JOIN learning_raw_artifact AS raw ON raw.owner_id=current.owner_id
+                AND raw.artifact_id=current.id AND raw.content_version=current.content_version
+                AND raw.fact_event_id=current.fact_event_id
+               WHERE current.owner_id=? AND current.id=?""",
             (owner, artifact_id),
         ).fetchone()
         session_id = session_id["session_id"] if session_id is not None else None
@@ -124,8 +128,9 @@ def _store_or_validate_raw_artifact(connection, event: dict, payload: dict, *, a
         ),
     )
     return connection.execute(
-        "SELECT * FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=?",
-        (owner, artifact_id, content_version),
+        """SELECT * FROM learning_raw_artifact
+           WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=?""",
+        (owner, artifact_id, content_version, event["event_id"]),
     ).fetchone()
 
 
@@ -150,6 +155,8 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
     if position is not None and position["projection_version"] != PROJECTION_VERSION:
         raise DomainError("projection_version_unsupported")
 
+    from .branches import select_event
+    select_event(connection, event)
     payload = _load_payload(event)
     occurred_at = event["occurred_at"]
     event_type = event["event_type"]
@@ -278,7 +285,7 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
             raise DomainError('event_scope_invalid')
         if connection.execute('''SELECT 1 FROM learning_session s JOIN learning_delegation d
             ON d.owner_id=s.owner_id AND d.id=s.delegation_id
-            WHERE d.owner_id=? AND d.action_id=? AND s.status='running' ''', (owner,action_id)).fetchone():
+            WHERE d.owner_id=? AND d.action_id=? AND s.status='running' AND s.execution_device_id=? ''', (owner,action_id,event.get('_execution_device_id',''))).fetchone():
             raise DomainError('event_scope_invalid')
         changed = connection.execute('''UPDATE learning_action SET status=?,version=?
             WHERE owner_id=? AND id=? AND status=? AND version=?''',
@@ -329,8 +336,8 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
         if event["aggregate_type"] != "action":
             raise DomainError("event_scope_invalid")
         connection.execute(
-            "INSERT INTO learning_session VALUES (?, ?, ?, ?, 'running', ?, NULL, ?)",
-            (payload["id"], owner, payload["delegation_id"], payload["contract_version"], occurred_at, version),
+            "INSERT INTO learning_session VALUES (?, ?, ?, ?, 'running', ?, NULL, ?, ?)",
+            (payload["id"], owner, payload["delegation_id"], payload["contract_version"], occurred_at, version,event.get('_execution_device_id','')),
         )
         changed = connection.execute(
             "UPDATE learning_delegation SET status='active' WHERE owner_id=? AND id=?",
@@ -361,12 +368,15 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
             )
         purged = raw["purged_at"] is not None
         connection.execute(
-            "INSERT INTO learning_artifact VALUES (?, ?, ?, ?, ?, ?)",
+            """INSERT INTO learning_artifact
+               (id, owner_id, content_version, visibility, evidence_status, version, fact_event_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 payload["id"], owner, content_version,
                 "purged" if purged else "visible",
                 "invalidated" if purged else "eligible",
                 content_version,
+                raw["fact_event_id"],
             ),
         )
         delegation = connection.execute(
@@ -395,8 +405,8 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
             raise DomainError("event_scope_invalid")
         changed = connection.execute(
             """UPDATE learning_session SET status=?, ended_at=?, version=?
-               WHERE owner_id=? AND id=? AND status='running'""",
-            (payload["disposition"], occurred_at, version, owner, payload["session_id"]),
+               WHERE owner_id=? AND id=? AND status='running' AND execution_device_id=?""",
+            (payload["disposition"], occurred_at, version, owner, payload["session_id"],event.get('_execution_device_id','')),
         ).rowcount
         if changed != 1:
             raise DomainError("event_scope_invalid")
@@ -417,8 +427,8 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
             (owner, payload["delegation_id"], payload["action_id"]),
         ).rowcount
         connection.execute(
-            "UPDATE learning_session SET status='ended', ended_at=?, version=version+1 WHERE owner_id=? AND delegation_id=? AND status='running'",
-            (occurred_at, owner, payload["delegation_id"]),
+            "UPDATE learning_session SET status='ended', ended_at=?, version=version+1 WHERE owner_id=? AND delegation_id=? AND status='running' AND execution_device_id=?",
+            (occurred_at, owner, payload["delegation_id"],event.get('_execution_device_id','')),
         )
         if changed != 1 or delegation_changed != 1:
             raise DomainError("event_scope_invalid")
@@ -428,32 +438,26 @@ def apply_event(connection: sqlite3.Connection, event: dict) -> None:
         content_version = payload.get("content_version")
         if not isinstance(content_version, int) or content_version < 1:
             raise DomainError("event_scope_invalid")
-        existing = connection.execute(
-            """SELECT 1 FROM learning_raw_artifact
-               WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=?""",
-            (owner, payload["artifact_id"], content_version, event["event_id"]),
+        current = connection.execute(
+            "SELECT content_version FROM learning_artifact WHERE owner_id=? AND id=?",
+            (owner, payload["artifact_id"]),
         ).fetchone()
-        if existing is None:
-            current = connection.execute(
-                """SELECT MAX(content_version) AS latest FROM learning_raw_artifact
-                   WHERE owner_id=? AND artifact_id=?""",
-                (owner, payload["artifact_id"]),
-            ).fetchone()
-            if current is None or current["latest"] is None or content_version != current["latest"] + 1:
-                raise DomainError("event_scope_invalid")
+        if current is None or content_version != current["content_version"] + 1:
+            raise DomainError("event_scope_invalid")
         raw = _store_or_validate_raw_artifact(
             connection, event, payload,
             artifact_id=payload["artifact_id"], content_version=content_version,
         )
         purged = raw["purged_at"] is not None
         changed = connection.execute(
-            """UPDATE learning_artifact SET content_version=?, visibility=?, evidence_status=?, version=?
+            """UPDATE learning_artifact SET content_version=?, visibility=?, evidence_status=?, version=?, fact_event_id=?
                WHERE owner_id=? AND id=?""",
             (
                 content_version,
                 "purged" if purged else "visible",
                 "invalidated" if purged else "eligible",
                 content_version,
+                raw["fact_event_id"],
                 owner,
                 payload["artifact_id"],
             ),

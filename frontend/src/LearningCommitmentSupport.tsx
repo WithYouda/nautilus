@@ -1,3 +1,4 @@
+import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { useState } from 'react';
 import { ApiError, type PurgeReport } from './api';
 import { AttachmentDialog } from './AttachmentReview';
@@ -48,19 +49,20 @@ export function CalibrationDetails({ value }: { value: CommitmentCalibration }) 
     <p className="commitment-muted">只参考当前方向和可用记录；本人反馈按本人所述记录。</p>
   </details>;
 }
-export function CommitmentPurge({ title, description, retryNeeded, available, readStatus, purge, onDone }: {
-  title: string; description: string; retryNeeded?: boolean; available: boolean; readStatus: () => Promise<PurgeReport>;
-  purge: (key: string) => Promise<PurgeReport>; onDone?: () => Promise<void> | void;
+export function CommitmentPurge({ title, description, retryNeeded, available, readStatus, purge, onDone, scopeKind, scopeId }: {
+  scopeKind: string; scopeId: string; title: string; description: string; retryNeeded?: boolean; available: boolean; readStatus: () => Promise<PurgeReport>;
+  purge: (key: string, scopeDigest?: string) => Promise<PurgeReport>; onDone?: () => Promise<void> | void;
 }) {
   const [open, setOpen] = useState(false), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [report, setReport] = useState<PurgeReport | null>(null);
+  const scope = usePurgeScope(scopeKind, scopeId, confirm);
   async function read() { setBusy(true); setError(''); try { setReport(await readStatus()); } catch (reason) { setError(commitmentFailure(reason)); } finally { setBusy(false); } }
-  async function clear() { setBusy(true); setError(''); try { setReport(await purge(organizationRequestKey())); setConfirm(false); await onDone?.(); } catch (reason) { setError(commitmentFailure(reason)); } finally { setBusy(false); } }
+  async function clear() { if (!scope.ready || busy) return; setBusy(true); setError(''); try { setReport(await purge(organizationRequestKey(), scope.digest)); setConfirm(false); await onDone?.(); } catch (reason) { setError(commitmentFailure(reason)); } finally { setBusy(false); } }
   if (!available) return null;
   const retry = report ? ['partial', 'pending'].includes(report.status) : retryNeeded;
   return <div className="commitment-purge"><button className="text-button" type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (!open) void read(); }}>{retryNeeded ? '重查未完成的清除' : '内容清除'}</button>{open && <div>
     {busy && <p role="status">正在核对…</p>}{error && <p role="alert">{error}</p>}
     {report?.status === 'complete' ? <p>已清除管理范围内的内容。</p> : <button className="text-button text-button--danger" type="button" disabled={busy} onClick={() => setConfirm(true)}>{retry ? '重试清除' : title}</button>}
-    {retry && <p>部分副本尚未清除，可重查状态或重试。</p>}{report && !!report.files.length && <details><summary>副本处理详情</summary><ul>{report.files.map((file, index) => <li key={index}>{file.name} · {file.status === 'cleared' ? '已清除' : '尚未清除'}</li>)}</ul>{report.external_limits.map((limit, index) => <p key={index}>{limit}</p>)}</details>}
+    <PurgeDeviceStatus report={report} />{retry && <p>部分副本尚未清除，可重查状态或重试。</p>}{report && !!report.files.length && <details><summary>副本处理详情</summary><ul>{report.files.map((file, index) => <li key={index}>{file.name} · {file.status === 'cleared' ? '已清除' : '尚未清除'}</li>)}</ul>{report.external_limits.map((limit, index) => <p key={index}>{limit}</p>)}</details>}
     {(error || retry) && <button className="text-button" type="button" disabled={busy} onClick={() => void read()}>重新读取清除状态</button>}
-  </div>}{confirm && <AttachmentDialog title={title} className="commitment-dialog commitment-purge-dialog" closeLabel="关闭清除确认" onClose={() => { if (!busy) setConfirm(false); }}><div className="commitment-dialog-body"><p>{description}</p>{error && <p role="alert">{error}</p>}</div><footer className="commitment-dialog-footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => setConfirm(false)}>取消</button><button className="button button--danger" type="button" disabled={busy} onClick={() => void clear()}>确认清除</button></footer></AttachmentDialog>}</div>;
+  </div>}{confirm && <AttachmentDialog title={title} className="commitment-dialog commitment-purge-dialog" closeLabel="关闭清除确认" onClose={() => { if (!busy) setConfirm(false); }}><div className="commitment-dialog-body"><p>{description}</p><PurgeScopeNotice value={scope} />{error && <p role="alert">{error}</p>}</div><footer className="commitment-dialog-footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => setConfirm(false)}>取消</button><button className="button button--danger" type="button" disabled={busy || !scope.ready} onClick={() => void clear()}>确认清除</button></footer></AttachmentDialog>}</div>;
 }

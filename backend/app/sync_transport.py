@@ -1,8 +1,8 @@
-"""S3 host authority and bounded metadata/blob exchanges over the Rust sidecar.
+"""Host authority and bounded metadata/blob exchanges over the Rust sidecar.
 
 Only this process touches business storage. A connection and a durable receipt
-are never treated as an applied acknowledgment. Full-domain admission remains
-closed until S4; synthetic hosts must opt in explicitly.
+are never treated as an applied acknowledgment. Complete admission requires
+the actual host schema/settings inventory; synthetic hosts opt in explicitly.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .content_resources import ensure_capacity
 
 LIMITS=dict(frame_bytes=256*1024,batch_changes=128,batch_bytes=2*1024*1024,
             chunk_bytes=256*1024,attachment_streams=2,window_bytes=8*1024*1024)
-PARTIAL_CAP='nautilus.synthetic.s3'
+PARTIAL_CAP='nautilus.synthetic.s4'
 
 
 def fail(code):raise SyncStorageError('sync_transport_'+code)
@@ -65,13 +65,20 @@ class Session:
 
 
 class TransportHost:
-    def __init__(self,runtime,*,budget_bytes,synthetic_only=False,limits=None):
+    def __init__(self,runtime,*,budget_bytes,synthetic_only=False,limits=None,settings_inventory=None):
         registry=load_registry()
         if not registry['complete_sync_supported'] and not synthetic_only:fail('complete_capability_unavailable')
+        if not synthetic_only:
+            if settings_inventory is None:fail('complete_inventory_required')
+            from .sync_registry import require_complete_support
+            with runtime.access():
+                require_complete_support(runtime.databases['main'].connection,runtime.databases['learning'].connection,
+                    settings_inventory,registry)
         self.runtime=runtime;self.receiver=runtime.receiver;self.db=runtime.databases['main']
         self.cipher=runtime.stores['main'].cipher
         self.registry_digest=hashlib.sha256(encode(registry)).hexdigest()
-        self.capabilities={PARTIAL_CAP} if synthetic_only else set()
+        self.complete_sync_supported=not synthetic_only
+        self.capabilities={PARTIAL_CAP} if synthetic_only else {value['required'] for value in registry['capabilities'].values()}
         self.limits=dict(LIMITS if limits is None else limits)
         exact(self.limits,' '.join(LIMITS))
         for key,value in self.limits.items():
@@ -84,6 +91,8 @@ class TransportHost:
         self.blobs=BlobStore(directory(self.db.database_path)/'sync-v3-transfer',self.cipher,
             budget_bytes=self.stage_budget,chunk_bytes=LIMITS['chunk_bytes'],authorize=self._authorize_blob)
         self.receiver.authorize=self.authorized_owners
+        self.purges=runtime.purges
+        self.purges.transport=self
         self.prune_copies()
 
     def set_grants(self,grants):
@@ -96,6 +105,11 @@ class TransportHost:
                 identifier(grant.id);identifier(grant.pairing_id)
                 result[grant.id]=grant
             unchanged={peer for peer,grant in result.items() if self.grants.get(peer)==grant}
+            for peer,old in self.grants.items():
+                if peer not in result or result[peer].pairing_id!=old.pairing_id:
+                    self.purges.ledger.record_pair(peer,old.pairing_id,active=False)
+            for grant in result.values():
+                self.purges.ledger.record_pair(grant.id,grant.pairing_id)
             self.grants=result
             self.sessions={key:s for key,s in self.sessions.items() if s.peer in unchanged}
             self.outbound={key:value for key,value in self.outbound.items() if key[0] in unchanged}
@@ -110,11 +124,6 @@ class TransportHost:
 
     def _clean(self):
         self.runtime.require_ready()
-        # S4 implements durable fence propagation/disposal. S3 must never
-        # exchange an empty purge frontier when a real local fence exists.
-        self.runtime._load_fences()
-        if self.db.fetchone('SELECT 1 FROM sync_transport_block LIMIT 1') or self.runtime.fences or any(s.db.fetchone('SELECT 1 FROM sync_redaction LIMIT 1') for s in self.runtime.stores.values()):
-            fail('purge_transport_required')
 
     def hello(self,peer):
         grant=self._grant(peer)
@@ -142,7 +151,7 @@ class TransportHost:
     def session(self,peer,connection,*,content=True):
         grant=self._grant(peer);session=self.sessions.get((peer,connection))
         if session is None or session.pairing!=grant.pairing_id or content and session.phase!='content':fail('session_phase')
-        self._clean()
+        if content:self._clean()
         return session
 
     def closed(self,peer,connection):
@@ -183,22 +192,30 @@ class TransportHost:
 
     def _bind(self,session,group,manifest):
         session.groups.add(group)
-        for p in manifest['required_payloads']:session.blobs.setdefault(p['sha256'],(group,p,False))
+        for p in self.receiver.export_payloads(session.peer,group):session.blobs.setdefault(p['sha256'],(group,p,False))
 
     def _authorize_blob(self,peer,group,payload):
         with self.runtime.access():
             self._grant(peer);self._clean()
             cached=self.outbound.get((peer,group,payload['sha256']))
             if cached==payload:
-                # Pairing and fences are checked on every block. A prior
-                # authorized immutable manifest grants only this exact payload.
-                return
+                if payload in self.receiver.export_payloads(peer,group):return
+                raw=encode(self._manifest(peer,group)[0])
+                if payload==dict(sha256=hashlib.sha256(raw).hexdigest(),byte_length=len(raw),codec='json'):return
+                fail('blob_unavailable')
             row=self.db.fetchone('SELECT peer_id,payload_json FROM sync_transport_manifest WHERE group_id=?',(group,))
             if row and row['peer_id']==peer and parse(row['payload_json'].encode())==payload:return
             row=self.db.fetchone('SELECT manifest_cipher,peer_id,state FROM sync_receive_group WHERE group_id=?',(group,))
             if row and row['peer_id']==peer and row['state']!='applied':
                 manifest=parse(self.cipher.open(row['manifest_cipher']))
-                if payload in manifest['required_payloads']:return
+                safe=self.receiver._safe_payloads(manifest,self.receiver._owners(peer))
+                if self.purges.all_fences() or self.receiver._proofs(manifest,self.receiver._owners(peer)):
+                    if self.receiver.pending_payloads(peer,group).get(payload['sha256'])==payload:return
+                elif payload in manifest['required_payloads']:return
+            if row and row['peer_id']==peer and row['state']=='applied':
+                manifest=parse(self.cipher.open(row['manifest_cipher']))
+                safe=self.receiver._safe_payloads(manifest,self.receiver._owners(peer))
+                if safe.get(payload['sha256'])==payload:return
             fail('blob_unavailable')
 
     def stage_space(self,byte_count):
@@ -262,18 +279,26 @@ class TransportHost:
             kind,data=value['type'],value['data']
             with self.lock:
                 if kind=='hello':return [self.accept_hello(peer,connection,data)],None
-                session=self.session(peer,connection,content=kind not in {'purge_frontier','purge_range','purge_ack'})
+                control={'purge_inventory','want_purge_state','purge_state'}
+                session=self.session(peer,connection,content=kind not in control)
                 if raw is not None:fail('unexpected_bytes')
                 if frame_size(value)>session.limits['frame_bytes']+4:fail('frame_limit')
-                if kind in {'purge_frontier','purge_range','purge_ack'} and (kind!='purge_frontier' or data!={'known_ids':[],'next_page':None}):
+                if kind=='purge_inventory':
+                    exact(data,'state_digest');digest(data['state_digest'])
+                    current=self.purges.ledger.digest()
+                    session.phase='content' if data['state_digest']==current else 'purges'
+                    if session.phase=='content':self._clean()
+                    return [frame('purge_inventory',dict(state_digest=current))],None
+                if kind=='want_purge_state':
+                    from .sync_purge_control import page
+                    exact(data,'after')
                     session.phase='purges'
-                    with self.runtime.internal(),self.db.transaction(immediate=True) as c:
-                        c.execute('INSERT OR REPLACE INTO sync_transport_block VALUES (?,?)',(peer,'purge_transport_required'))
-                    fail('purge_transport_required')
-                if kind=='purge_frontier':
-                    exact(data,'known_ids next_page')
-                    session.phase='content'
-                    return [frame('purge_frontier',dict(known_ids=[],next_page=None))],None
+                    return [frame('purge_state',page(self.purges.ledger,data['after'],max_bytes=session.limits['frame_bytes']))],None
+                if kind=='purge_state':
+                    from .sync_purge_control import merge_page
+                    session.phase='purges'
+                    result=merge_page(self.purges.ledger,data,self.purges.accept)
+                    return [frame('purge_inventory',dict(state_digest=result))],None
                 if kind=='frontier':
                     exact(data,'entries next_page')
                     if data['entries']!=[]:fail('frontier_request')
@@ -286,21 +311,37 @@ class TransportHost:
                     exact(data,'stream ranges');exact(data['stream'],'actor_id partition')
                     stream=data['stream'];identifier(stream['actor_id'])
                     if stream['partition'] not in self.runtime.stores or type(data['ranges']) is not list or not data['ranges']:fail('range')
-                    rows=[];budget=session.limits['batch_changes']
+                    rows=[];budget=session.limits['batch_changes'];redacted=None
+                    def response(values):
+                        return frame('redacted_range',dict(entries=values)) if redacted else frame('change_batch',dict(batch_id='range',part=0,last=True,changes=values))
                     for bounds in data['ranges']:
                         exact(bounds,'first last');integer(bounds['first'],1);integer(bounds['last'],bounds['first'])
-                        for change in self.runtime.export_range(stream['partition'],bounds['first'],bounds['last'],actor=stream['actor_id']):
+                        store=self.runtime.stores[stream['partition']]
+                        with self.runtime.access():
+                            candidates=store.db.fetchall('SELECT seq,group_id,change_cipher FROM sync_journal WHERE actor_id=? AND partition=? AND published=1 AND seq BETWEEN ? AND ? ORDER BY seq LIMIT ?',
+                                (stream['actor_id'],stream['partition'],bounds['first'],bounds['last'],budget+1))
+                        for seq,group,encrypted in candidates:
+                            proof=store.db.fetchone('SELECT proof_json FROM sync_redaction WHERE actor_id=? AND partition=? AND seq=?',(stream['actor_id'],stream['partition'],seq))
+                            is_redacted=proof is not None
+                            if redacted is not None and is_redacted!=redacted:return [response(rows)],None
+                            redacted=is_redacted
+                            if proof is not None:
+                                change=parse(proof[0].encode())
+                            else:
+                                values=self.runtime.export_range(stream['partition'],seq,seq,actor=stream['actor_id'])
+                                if len(values)!=1:fail('range_unavailable')
+                                change=values[0]
                             # Scope whole groups before revealing either changes
                             # or a capability to request their payload hashes.
-                            manifest,_=self._manifest(peer,change['group_id'])
-                            self._bind(session,change['group_id'],manifest)
-                            proposed=frame('change_batch',dict(batch_id='range',part=0,last=True,changes=rows+[change]))
+                            manifest,_=self._manifest(peer,group)
+                            self._bind(session,group,manifest)
+                            proposed=response(rows+[change])
                             if len(rows)>=budget or frame_size(proposed)>session.limits['frame_bytes']+4:
                                 if not rows:fail('change_limit')
-                                return [frame('change_batch',dict(batch_id='range',part=0,last=True,changes=rows))],None
+                                return [response(rows)],None
                             rows.append(change)
                     if not rows:fail('range_unavailable')
-                    return [frame('change_batch',dict(batch_id='range',part=0,last=True,changes=rows))],None
+                    return [response(rows)],None
                 if kind=='want_group':
                     exact(data,'group_id');group=data['group_id']
                     if group not in session.groups:fail('group_unavailable')
@@ -391,7 +432,7 @@ class TransportHost:
 
     def status(self):
         with self.runtime.access():
-            return dict(enabled=True,complete_sync_supported=False,device_id=self.device_id,
+            return dict(enabled=True,complete_sync_supported=self.complete_sync_supported,device_id=self.device_id,
                 peers=[dict(id=peer,connected=any(s.peer==peer for s in self.sessions.values()),
                     applied=next((parse(row[0].encode()) for row in self.db.fetchall('SELECT frontier_json FROM sync_transport_ack WHERE peer_id=? AND pairing_id=?',(peer,self.grants[peer].pairing_id))),[]),
                     error=self.errors.get(peer)) for peer in self.grants])

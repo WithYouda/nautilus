@@ -31,7 +31,7 @@ export default function LearningCommitments({ planId, state, onLearning, onOpenR
     const [next, route] = await Promise.all([getLearningCommitments(planId), getLearningPath(planId)]);
     if (identity.current === planId && sequence === serial.current) {
       setView(next); setPath(route); setError(''); setLoading(false);
-      if (restoreRun) { const latest = next.runs?.find(value => value.status === 'running') ?? next.runs?.[0]; if (latest) { const value = await getCommitmentSuggestion(planId, latest.id); if (identity.current === planId && sequence === serial.current) setRun(value); } }
+      if (restoreRun) { const latest = next.runs?.find(value => value.status === 'running' && value.local_execution !== false) ?? next.runs?.[0]; if (latest) { const value = await getCommitmentSuggestion(planId, latest.id); if (identity.current === planId && sequence === serial.current) setRun(value); } }
     }
     return { next, route };
   }
@@ -39,21 +39,21 @@ export default function LearningCommitments({ planId, state, onLearning, onOpenR
   async function changed(next: CommitmentView) { setView(next); await onRefresh(); }
   useEffect(() => { setView(null); setPath(null); setLoading(true); setError(''); setEditor(null); setPreviewDraft(null); setRun(null); setChanging(null); setMissingAnchor(null); attempt.current = null; void read(true).catch(reason => { if (identity.current === planId) { setError(commitmentFailure(reason)); setLoading(false); } }); return () => { serial.current++; }; }, [planId]);
   useEffect(() => {
-    if (run?.status !== 'running') return;
+    if (run?.status !== 'running' || run.local_execution === false) return;
     let active = true, timer: number | undefined;
     async function poll() {
-      try { const next = await getCommitmentSuggestion(planId, run!.id); if (!active || identity.current !== planId) return; setRun(next); if (next.status !== 'running') await read(); else timer = window.setTimeout(() => void poll(), 1000); }
+      try { const next = await getCommitmentSuggestion(planId, run!.id); if (!active || identity.current !== planId) return; setRun(next); if (next.status !== 'running' || next.local_execution === false) await read(); else timer = window.setTimeout(() => void poll(), 1000); }
       catch (reason) { if (active) { setError(commitmentFailure(reason)); timer = window.setTimeout(() => void poll(), 2500); } }
     }
     timer = window.setTimeout(() => void poll(), 800);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [planId, run?.id, run?.status]);
+  }, [planId, run?.id, run?.status, run?.local_execution]);
   const route = path?.versions.find(value => value.id === path.adopted_version_id && value.content_available);
   const writable = !closed && !!route && path?.status === 'active';
   const items = view?.current_version?.items ?? [];
-  const nextItem = items.find(item => item.status === 'started' && state.sessions.some(session => item.execution_session_ids.includes(session.id) && session.status === 'running')) ?? items.find(item => ['planned', 'started'].includes(item.status));
+  const nextItem = items.find(item => item.status === 'started' && state.sessions.some(session => item.execution_session_ids.includes(session.id) && session.status === 'running' && session.local_execution !== false)) ?? items.find(item => ['planned', 'started'].includes(item.status));
   const candidates = view?.drafts.filter(draft => draft.status === 'draft' && draft.content_available) ?? [];
-  const updating = run?.status === 'running' || view?.runs?.some(value => value.status === 'running');
+  const updating = (run?.status === 'running' && run.local_execution !== false) || view?.runs?.some(value => value.status === 'running' && value.local_execution !== false);
   async function suggest() {
     if (!view || !writable || busy) return; setBusy(true); setError('');
     const body = { expected_revision: view.revision };
@@ -73,7 +73,7 @@ export default function LearningCommitments({ planId, state, onLearning, onOpenR
   function renderItem(item: CommitmentItem, primary = false) {
     const action = state.actions.find(value => value.id === item.action_id), open = action?.status === 'open' && !['completed', 'skipped'].includes(item.status);
     const linkedSessions = item.execution_session_ids.map(id => state.sessions.find(session => session.id === id)).filter(session => !!session);
-    const stopped = linkedSessions.some(session => session.status === 'running') ? null : [...linkedSessions].reverse().find(session => session.status !== 'running');
+    const stopped = linkedSessions.some(session => session.status === 'running' && session.local_execution !== false) ? null : [...linkedSessions].reverse().find(session => session.status !== 'running');
     return <article key={item.id} className={`commitment-item ${primary ? 'commitment-item--next' : ''}`} data-commitment-item={item.id}>
       <div><small>{primary ? '下一项' : statusLabel[item.status]}</small><h4>{action?.title ?? '任务当前不可查看'}</h4><p>{estimated(item)} · {item.due_at ? new Date(item.due_at).toLocaleString() : '日期未知'}</p></div>
       <div className="commitment-actions">{open && <button className={`button ${primary ? 'button--accent' : 'button--quiet'}`} type="button" disabled={!writable || busy} onClick={() => void start(item)}>{item.execution_session_ids.length ? '继续学习' : '开始学习'}</button>}<button className="text-button" type="button" onClick={() => onOpenRecord(item.delegation_id)}>{item.status === 'completed' ? '回看记录' : '查看记录'}</button>{open && <><button className="text-button" type="button" disabled={!writable || busy} onClick={() => setChanging({ item, operation: 'defer' })}>改期</button><button className="text-button" type="button" disabled={!writable || busy} onClick={() => setChanging({ item, operation: 'skip' })}>跳过</button></>}</div>
@@ -82,12 +82,12 @@ export default function LearningCommitments({ planId, state, onLearning, onOpenR
       {stopped && <SessionFeedback key={stopped.id} sessionId={stopped.id} onSaved={async () => { await refresh(); }} />}
     </article>;
   }
-  function clearDraft(draftId: string, label: string, retry = false) { if (!view) return null; return <div key={draftId}><CommitmentPurge title="清除安排说明" description="清除这份安排的说明文字及管理范围内副本。已确认安排的任务、顺序、预计与执行事实保留；尚未确认的草案不再采用。" available readStatus={async () => { const [report, latest] = await Promise.all([getCommitmentContentPurge(planId, draftId), getLearningCommitments(planId)]); setView(latest); return report; }} retryNeeded={retry} purge={async key => { const result = await purgeCommitmentContent(planId, draftId, view.revision, key); setView(result); return result.purge_report; }} onDone={onRefresh} />{label && <span className="commitment-muted">{label}</span>}</div>; }
-  function runPurge(value: CommitmentRunSummary) { return <CommitmentPurge title="清除这次更新内容" description="清除这次更新的私有输入及管理范围内副本，相关未采用草案不再使用。任务和执行事实保留。" available={value.can_purge_content ?? true} retryNeeded={value.purge_retry_needed} readStatus={async () => { const [report, latest] = await Promise.all([getCommitmentSuggestionPurge(planId, value.id), getCommitmentSuggestion(planId, value.id)]); if (run?.id === value.id) setRun(latest); await read(); return report; }} purge={async key => { const result = await purgeCommitmentSuggestion(planId, value.id, value.revision, key); if (run?.id === value.id) setRun(result); await read(); return result.purge_report; }} />; }
+  function clearDraft(draftId: string, label: string, retry = false) { if (!view) return null; return <div key={draftId}><CommitmentPurge scopeKind="commitment_content" scopeId={draftId} title="清除安排说明" description="清除这份安排的说明文字及管理范围内副本。已确认安排的任务、顺序、预计与执行事实保留；尚未确认的草案不再采用。" available readStatus={async () => { const [report, latest] = await Promise.all([getCommitmentContentPurge(planId, draftId), getLearningCommitments(planId)]); setView(latest); return report; }} retryNeeded={retry} purge={async (key, digest) => { const result = await purgeCommitmentContent(planId, draftId, view.revision, key, digest); setView(result); return result.purge_report; }} onDone={onRefresh} />{label && <span className="commitment-muted">{label}</span>}</div>; }
+  function runPurge(value: CommitmentRunSummary) { return <CommitmentPurge scopeKind="commitment_run" scopeId={value.id} title="清除这次更新内容" description="清除这次更新的私有输入及管理范围内副本，相关未采用草案不再使用。任务和执行事实保留。" available={value.can_purge_content ?? true} retryNeeded={value.purge_retry_needed} readStatus={async () => { const [report, latest] = await Promise.all([getCommitmentSuggestionPurge(planId, value.id), getCommitmentSuggestion(planId, value.id)]); if (run?.id === value.id) setRun(latest); await read(); return report; }} purge={async (key, digest) => { const result = await purgeCommitmentSuggestion(planId, value.id, value.revision, key, digest); if (run?.id === value.id) setRun(result); await read(); return result.purge_report; }} />; }
   return <section className="learning-commitments" aria-label="近期安排">
     <div className="commitment-toolbar"><p>{view?.route_status === 'paused' ? '当前方向已暂停，请先在路径中恢复。' : !route && !loading ? '先在路径中明确几个阶段，再安排近期学习。' : '先完成下一项，再用实际记录调整。'}</p><div className="commitment-actions"><button className="button button--quiet" type="button" disabled={!writable || busy || updating} onClick={() => { if (route) setEditor({ route }); }}>手动安排</button><button className="button button--accent" type="button" disabled={!writable || busy || updating} onClick={() => void suggest()}>更新近期安排</button></div></div>
     {loading && <p role="status">正在读取近期安排…</p>}{error && <div role="alert"><p>{error}</p><button className="text-button" type="button" disabled={busy} onClick={() => void refresh().catch(reason => setError(commitmentFailure(reason)))}>读取最新安排</button></div>}
-    {run && <div className="commitment-run">{run.status === 'running' ? <><p role="status">正在提出近期安排…确认前不会改变安排。</p><button className="text-button" type="button" disabled={busy} onClick={() => void cancel()}>取消更新</button></> : run.status === 'failed' ? <p role="alert">{commitmentFailure(run.reason)}</p> : run.status === 'canceled' ? <p>已取消更新，现有安排保留。</p> : null}<details><summary>这次更新详情</summary><p>{new Date(run.created_at).toLocaleString()} · {runLabel[run.status]}</p>{runPurge(run)}</details></div>}
+    {run && <div className="commitment-run">{run.status === 'running' && run.local_execution !== false ? <><p role="status">正在提出近期安排…确认前不会改变安排。</p><button className="text-button" type="button" disabled={busy} onClick={() => void cancel()}>取消更新</button></> : run.status === 'failed' ? <p role="alert">{commitmentFailure(run.reason)}</p> : run.status === 'canceled' ? <p>已取消更新，现有安排保留。</p> : null}<details><summary>这次更新详情</summary><p>{new Date(run.created_at).toLocaleString()} · {runLabel[run.status]}</p>{runPurge(run)}</details></div>}
     {nextItem ? renderItem(nextItem, true) : view && <p className="commitment-empty">{items.length ? '这轮没有待开始的安排，可回看记录或明确下一步。' : '还没有近期安排。可以先手动写下下一步，日期留空。'}</p>}
     {items.some(item => item.id !== nextItem?.id) && <details className="commitment-rest"><summary>其他安排与已发生记录</summary><div>{items.filter(item => item.id !== nextItem?.id).map(item => renderItem(item))}</div></details>}
     {!!candidates.length && <section className="commitment-candidates" aria-label="候选安排"><h4>待核对的安排</h4>{candidates.map(draft => <article key={draft.id}><p>{draft.source === 'ai' ? 'AI 建议' : '本人草案'} · {draft.items.length} 项</p><div className="commitment-actions"><button className="button button--quiet" type="button" disabled={!writable || busy} onClick={() => setPreviewDraft(draft)}>查看确认预览</button><button className="text-button" type="button" disabled={!writable || busy} onClick={() => { if (route) setEditor({ draft, route }); }}>逐项编辑</button></div><details><summary>草案详情</summary>{draft.items.map(item => <p key={item.id}>{state.actions.find(value => value.id === item.action_id)?.title ?? '任务'} · {estimated(item)}</p>)}{draft.reason && <p>{draft.reason}</p>}{clearDraft(draft.id, '')}</details></article>)}</section>}

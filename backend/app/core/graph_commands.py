@@ -1,6 +1,6 @@
 """Bounded D1 decisions. Private payloads are stored outside immutable events."""
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator, model_serializer
 from .commands import Command
 
 
@@ -9,16 +9,26 @@ class GraphSource(BaseModel):
     kind: Literal['outcome', 'artifact', 'criterion', 'external']
     id: str | None = Field(default=None, min_length=1, max_length=100)
     version: int | None = Field(default=None, ge=1)
+    fact_event_id: str | None = Field(default=None, min_length=1, max_length=100)
     url: str | None = Field(default=None, min_length=1, max_length=2000)
 
     @model_validator(mode='after')
     def reference(self):
+        if self.fact_event_id is not None and self.kind != 'artifact':
+            raise ValueError('only artifact sources have a fact event')
         if self.kind == 'external':
             if not self.url or not self.url.startswith(('https://', 'http://')) or self.id:
                 raise ValueError('external source needs an HTTP URL')
         elif not self.id or self.url:
             raise ValueError('internal source needs an ID')
         return self
+
+    @model_serializer(mode='wrap')
+    def portable(self, handler):
+        value = handler(self)
+        if self.fact_event_id is None:
+            value.pop('fact_event_id', None)
+        return value
 
 
 class RelationFields(BaseModel):

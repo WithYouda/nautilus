@@ -11,7 +11,7 @@ import json
 import re
 import sqlite3
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager,ExitStack
 from uuid import uuid4
 
 from .purge_storage import directory, receipts
@@ -127,7 +127,9 @@ class CaptureRuntime:
     application startup and the remaining registry domains are not enabled;
     the production capability gate must still reject complete-sync claims.
     """
-    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None, receive_authorizer=None, settings_migration_digest=None, gate=None):
+    learning_history_version = 2
+
+    def __init__(self, materials, *, workspace_id, actor_id, device_id, owner_mapping, cipher=None, receive_authorizer=None, settings_migration_digest=None, gate=None, baseline_preview=None, baseline_digest=None):
         self.materials = materials
         self.databases = {"main":materials.conversations.database, "learning":materials.db}
         self.owner_mapping = dict(owner_mapping)
@@ -149,9 +151,25 @@ class CaptureRuntime:
         self.stores = {}
         self._originals = {}
         self._material_lock = materials.lock
+        approval_stack=ExitStack()
+        approval=None
         try:
             from .sync_access import register_workspace
             register_workspace(self.gate,[db.database_path for db in self.databases.values()])
+            from .sync_baseline import SCOPES
+            if baseline_digest is not None or baseline_preview is not None:
+                from .sync_baseline_capture import check
+                approval=approval_stack.enter_context(check(materials,baseline_preview,baseline_digest,
+                    workspace_id=workspace_id,device_id=device_id,owner_mapping=self.owner_mapping,gate=self.gate))
+            # Check every registered source scope before installing either store.
+            # A newly added adapter cannot silently enroll pre-existing rows.
+            for partition,db in self.databases.items():
+                tables={row[0] for row in db.fetchall("SELECT name FROM sqlite_master WHERE type='table'")}
+                enrolled={row[0] for row in db.fetchall('SELECT kind FROM sync_capture_scope')} if 'sync_capture_scope' in tables else set()
+                for kind,source_tables in SCOPES[partition].items():
+                    if kind not in enrolled and any(db.fetchone('SELECT 1 FROM '+table+
+                            (' WHERE identity_id IS NOT NULL' if table=='layout_template' else '')+' LIMIT 1') for table in source_tables):
+                        if approval is None:raise SyncStorageError('sync_baseline_preview_required')
             if cipher is None:
                 from .sync_keys import load_payload_cipher
                 cipher = load_payload_cipher(materials.conversations.credentials)
@@ -159,19 +177,8 @@ class CaptureRuntime:
                 if db.sync_capture is not None or db.connection.in_transaction:
                     raise SyncStorageError("sync_workspace_busy")
                 tables = {r[0] for r in db.fetchall("SELECT name FROM sqlite_master WHERE type='table'")}
-                if "sync_identity" not in tables:
-                    table = "conversation" if partition == "main" else "learning_task_material"
-                    if db.fetchone(f"SELECT 1 FROM {table} LIMIT 1"):
-                        raise SyncStorageError("sync_baseline_preview_required")
                 self.stores[partition] = SyncStore(db, cipher, workspace_id=workspace_id, actor_id=actor_id, device_id=device_id, partition=partition)
                 validate_schema_coverage(db.connection,partition,with_sync_metadata=True)
-                scopes=(('conversation','conversation'),('ordinary_answer','ai_run')) if partition=='main' else (
-                    ('material_version','learning_task_material'),('study_clock_period','study_clock_period'),
-                    ('reminder_preferences','learning_coach_reminder_settings'),('learning_stream','learning_event'),
-                    ('standard_package','learning_standard_package'))
-                for kind,table in scopes:
-                    if not db.fetchone('SELECT 1 FROM sync_capture_scope WHERE kind=?',(kind,)) and db.fetchone(f'SELECT 1 FROM {table} LIMIT 1'):
-                        raise SyncStorageError('sync_baseline_preview_required')
                 for pending in db.fetchall("SELECT group_id FROM sync_group WHERE state='planned'"):
                     if not self.stores['main'].db.fetchone("SELECT 1 FROM sync_receive_group WHERE group_id=? AND state='applying'", (pending[0],)):
                         raise SyncStorageError("sync_work_unit_recovery_required")
@@ -188,11 +195,10 @@ class CaptureRuntime:
                     c.executemany("INSERT OR IGNORE INTO sync_owner_map VALUES (?,?)",self.owner_mapping.items())
             # Enroll only after both partitions pass preflight. A failed partial
             # attachment must not turn old, uncaptured history into enrolled data.
-            for partition,db in self.databases.items():
-                kinds=('conversation','ordinary_answer') if partition=='main' else (
-                    'material_version','study_clock_period','reminder_preferences','learning_stream','standard_package')
-                with db.transaction(immediate=True) as c:
-                    c.executemany('INSERT OR IGNORE INTO sync_capture_scope VALUES (?)',[(kind,) for kind in kinds])
+            if approval is None:
+                for partition,db in self.databases.items():
+                    with db.transaction(immediate=True) as c:
+                        c.executemany('INSERT OR IGNORE INTO sync_capture_scope VALUES (?)',[(kind,) for kind in SCOPES[partition]])
             # Install only after both schemas/identities are validated; no raw
             # connection reference is exposed through the capture runtime API.
             with self.internal():
@@ -208,17 +214,25 @@ class CaptureRuntime:
                 self._load_fences()
             materials.sync_capture = self
             with self.internal():
+                from .sync_purge import PurgeCoordinator
+                self.purges=PurgeCoordinator(self)
                 from .sync_settings import BusinessSettings
                 self.settings_store=BusinessSettings(self)
                 from .sync_source_unit import SourceUnits
                 self.source_units=SourceUnits(self)
                 self.source_units.install()
                 self.source_units.recover()
+                from .sync_baseline_capture import recover_legacy_purges
+                recover_legacy_purges(self)
                 self.settings_store.attach(settings_migration_digest)
+                self.purges.recover()
                 self.recover_purges()
                 from .sync_receive import Receiver
                 self.receiver = Receiver(self, receive_authorizer or (lambda workspace, peer: set()))
                 self.receiver.recover()
+            if approval is not None:
+                from .sync_baseline_capture import enroll
+                self.baseline_result=enroll(self,baseline_preview,baseline_digest,already_checked=approval)
         except BaseException:
             from .sync_access import unregister_workspace
             if not self._borrowed_gate:
@@ -238,6 +252,8 @@ class CaptureRuntime:
                 else:
                     self.gate.close()
             raise
+        finally:
+            approval_stack.close()
 
     @property
     def internal_active(self):
@@ -319,6 +335,8 @@ class CaptureRuntime:
         else:
             definitions={"conversation":("conversation","{row}.id"),"ai_run":("answer","{row}.id"),
                          "sync_business_setting":("setting","json_array({row}.owner_id,{row}.family)")}
+        from .sync_domain_capture import definitions as additional_definitions
+        definitions.update(additional_definitions(partition))
         for table,(kind,identifier) in definitions.items():
             for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
                 def mark(version):
@@ -330,6 +348,12 @@ class CaptureRuntime:
                 old_dirty=mark('OLD') if action=='UPDATE' else ''
                 c.execute(f"""CREATE TEMP TRIGGER sync_capture_{table}_{action} AFTER {action} ON main.{table}
                     BEGIN SELECT sync_write_allowed(); {mark(row)} {old_dirty} END""")
+        if partition=="learning":
+            for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
+                key=f"json_array({row}.owner_id,'material_membership',{row}.material_id)"
+                c.execute(f"""CREATE TEMP TRIGGER sync_capture_material_membership_{action} AFTER {action} ON main.learning_task_material
+                    BEGIN SELECT sync_write_allowed(); INSERT INTO sync_dirty SELECT 'typed',{key}
+                    WHERE NOT EXISTS (SELECT 1 FROM sync_dirty WHERE kind='typed' AND object_id={key}); END""")
         if partition=="main":
             for table,condition in (("message","request_message_id={row}.id OR response_message_id={row}.id"),("context_snapshot","context_snapshot_id={row}.id")):
                 for action,row in (("INSERT","NEW"),("UPDATE","NEW"),("DELETE","OLD")):
@@ -343,7 +367,10 @@ class CaptureRuntime:
                 if receipt.get("kind")=="material":
                     self.fences.append(receipt)
 
-    def check_revision(self, revision, owner):
+    def check_revision(self, revision, owner, *, admission=False):
+        purges=getattr(self,'purges',None)
+        if purges is not None:
+            purges.check_revision(revision,admission=admission)
         for fence in self.fences:
             if fence.get("owner") != owner:
                 continue
@@ -383,6 +410,24 @@ class CaptureRuntime:
                 raise SyncStorageError("sync_purge_recovery_incomplete")
             self.gate.ready=not self.databases['main'].fetchone("SELECT 1 FROM sync_receive_group WHERE state='applying' LIMIT 1")
 
+    def logical_reference(self,kind,object_id,role,owner,*,skip=None,fact_event_id=None):
+        from .sync_domain_links import reference
+        return reference(self,kind,object_id,role,owner,skip=skip,fact_event_id=fact_event_id)
+
+    def source_device(self,owner):
+        if getattr(self.local,'baseline',False):
+            return self.databases['main'].fetchone('SELECT device_id FROM local_identity WHERE id=?',(owner,))[0]
+        return self.device
+
+    def read_archive(self,rid):
+        for store in self.stores.values():
+            row=store.db.fetchone('SELECT revision_cipher FROM sync_revision WHERE revision_id=?',(rid,))
+            if row:
+                revision=parse(store.cipher.open(row[0]))
+                payload=store.db.fetchone('SELECT content_cipher FROM sync_payload WHERE sha256=?',(revision['payload']['sha256'],))
+                if payload:return parse(store.cipher.open(payload[0]))
+        raise SyncStorageError('sync_history_unavailable')
+
     def _reference(self, partition, kind, object_id, role, owner):
         store=self.stores[partition]
         ids=store.heads(kind,object_id)
@@ -397,7 +442,8 @@ class CaptureRuntime:
         self.check_revision(source,owner)
         return dict(kind=kind,object_id=object_id,revision_id=rid,role=role),source["lineage"]
 
-    def _record(self, partition, c, group, owner, kind, object_id, body, *, refs=(), lineage=(), blobs=(), at=None):
+    def _record(self, partition, c, group, owner, kind, object_id, body, *, refs=(), lineage=(), blobs=(), at=None, schema_version=1, operation='put'):
+        if operation not in {'put','resolve'}:raise SyncStorageError('sync_operation_unsupported')
         if owner not in self.owner_mapping:
             raise SyncStorageError("sync_owner_unmapped")
         store=self.stores[partition]
@@ -407,15 +453,24 @@ class CaptureRuntime:
         payload=encode({"owner_id":self.owner_mapping[owner],**body})
         descriptor=dict(sha256=hashlib.sha256(payload).hexdigest(),byte_length=len(payload),codec="json")
         parents=sorted(store.heads(kind,object_id))
-        revision=dict(workspace_id=self.workspace,kind=kind,object_id=object_id,schema_version=1,parents=parents,operation="put",payload=descriptor,
-                      refs=list(refs),lineage=list(lineage),origin_device_id=self.device,created_at=at)
+        if getattr(self.local,'baseline',False) and at is None:
+            at=self.databases['main'].fetchone('SELECT created_at FROM local_identity WHERE id=?',(owner,))[0]
+        if operation=='resolve' and len(parents)<2:raise SyncStorageError('sync_conflict_resolution_required')
+        revision=dict(workspace_id=self.workspace,kind=kind,object_id=object_id,schema_version=schema_version,parents=parents,operation=operation,payload=descriptor,
+                      refs=list(refs),lineage=list(lineage),origin_device_id=self.source_device(owner),created_at=at)
         revision=normalize_revision(revision)
+        from .sync_snapshot_selection import is_selection,checked_archive
+        if is_selection(revision):checked_archive(self,revision,body,owner)
         self.check_revision(revision,owner)
+        if hasattr(self,'purges'):self.purges.check_body(revision,body)
+        if kind=='learning_evidence_stream' and schema_version==5 and body.get('basis_revision_ids'):
+            from .sync_native_evidence_continuation import validate_continuation
+            validate_continuation(self,c,revision,body)
         if len(parents)==1:
             old=parse(store.cipher.open(c.execute("SELECT revision_cipher FROM sync_revision WHERE revision_id=?",(parents[0],)).fetchone()[0]))
             if all(old[k]==revision[k] for k in ("payload","refs","lineage","operation")):
                 return None
-        elif len(parents)>1:
+        elif len(parents)>1 and operation!='resolve':
             selected=c.execute('SELECT revision_id FROM sync_selected WHERE kind=? AND object_id=?',(kind,object_id)).fetchone()
             if selected:
                 previous=c.execute('SELECT revision_cipher FROM sync_revision WHERE revision_id=?',(selected[0],)).fetchone()
@@ -427,6 +482,9 @@ class CaptureRuntime:
         change=store.change(Projection(kind,partition,revision,payload,{}),group,store.next_seq())
         store.capture(c,change,payload)
         rid=change["revision_id"]
+        if kind in {'learning_stream','learning_evidence_stream'}:
+            from .sync_history_store import event_archive
+            event_archive(c,change['revision'],parse(payload))
         c.execute("INSERT INTO sync_selected VALUES (?,?,?) ON CONFLICT(kind,object_id) DO UPDATE SET revision_id=excluded.revision_id",(kind,object_id,rid))
         c.execute("INSERT OR IGNORE INTO sync_object_owner VALUES (?,?,?)",(kind,object_id,owner))
         for root in change["revision"]["lineage"]:
@@ -439,6 +497,9 @@ class CaptureRuntime:
             c.execute("INSERT OR IGNORE INTO sync_payload_use VALUES (?,?,?,?,1)",(group,sha,rid,store.cipher.seal(encode(change["revision"]))))
             if raw is not payload:
                 required.append(blob)
+        if kind=='learning_evidence_stream' and schema_version==4:
+            from .sync_evidence_redaction import index_continuation
+            index_continuation(self,c,change['revision'],parse(payload))
         return change,required
 
     def capture(self, partition, c):
@@ -472,18 +533,55 @@ class CaptureRuntime:
             if not db.connection.in_transaction:
                 raise SyncStorageError('sync_source_unit_transaction_required')
             dirty.extend((kind,identifier,partition) for kind,identifier in db.connection.execute('SELECT kind,object_id FROM temp.sync_dirty'))
-        results=self._capture_pending(group,dirty)
+        override=getattr(self.local,'capture_override',None)
+        results=override(group) if override is not None else self._capture_pending(group,dirty)
         self._publish_captured(group,results)
         for db in self.databases.values():
             db.connection.execute('DELETE FROM temp.sync_dirty')
         self.fault('before_capture_commit')
 
     def _capture_pending(self,group,dirty):
+        dirty=set(dirty)
+        lc=self.databases['learning'].connection
+        # A reading choice can point at a locally running answer. Publish it
+        # together with that answer's terminal snapshot once it is portable.
+        if lc.in_transaction:
+            scopes=set()
+            for kind,identifier,partition in list(dirty):
+                if kind=='answer':
+                    row=self.databases['main'].connection.execute('SELECT identity_id,conversation_id FROM ai_run WHERE id=?',(identifier,)).fetchone()
+                    if row:scopes.add((row[0],'conversation',row[1]))
+                elif kind=='typed':
+                    key=parse(identifier.encode())
+                    if key and key[1]=='question_discussion':scopes.add((key[0],'discussion',key[2]))
+            for owner,scope_kind,scope_id in scopes:
+                if lc.execute('SELECT 1 FROM learning_conversation_current_state WHERE owner_id=? AND kind=? AND scope_id=?',(owner,scope_kind,scope_id)).fetchone():
+                    dirty.add(('typed',encode([owner,'reading_state',encode([scope_kind,scope_id]).decode()]).decode(),'learning'))
+        for kind,identifier,partition in list(dirty):
+            if partition=='main' and kind=='conversation' and not self.stores['main'].heads('conversation_identity',identifier):
+                row=self.databases['main'].connection.execute('SELECT identity_id FROM conversation WHERE id=?',(identifier,)).fetchone()
+                if row:dirty.add(('typed',encode([row[0],'conversation_identity',identifier]).decode(),'main'))
+        # Immutable submission inputs precede the Core artifact that consumes
+        # them; final verification snapshots may then refer back to the artifact.
+        for kind,identifier,partition in list(dirty):
+            if partition=='learning' and kind=='typed':
+                key=parse(identifier.encode())
+                if key and key[1]=='verification':
+                    if not self.stores['learning'].heads('verification_identity',key[2]):
+                        dirty.add(('typed',encode([key[0],'verification_identity',key[2]]).decode(),'learning'))
+                    for submission, in lc.execute('SELECT id FROM learning_verification_submission WHERE owner_id=? AND verification_id=?',(key[0],key[2])):
+                        dirty.add(('typed',encode([key[0],'verification_submission_source',submission]).decode(),'learning'))
         order={'conversation':0,'standard':1,'core':2,'material':3,'answer':4}
         pending=sorted(dirty,key=lambda value:(order.get(value[0],3),value))
+        if getattr(self.local,'purge_capture',False):
+            # Cleared projections travel as checked replacements of their
+            # original history. Only newly appended immutable facts create
+            # normal journal members during this dedicated purge command.
+            pending=[value for value in pending if value[0]=='core' or
+                value[0]=='typed' and (parse(value[1].encode()) or [None,None])[1]=='learning_evidence_stream']
         results=[]
         while pending:
-            deferred=[];last_error=None
+            deferred=[];last_error=None;progress=False
             for kind,identifier,partition in pending:
                 try:
                     result=getattr(self,'_capture_'+kind)(self.databases[partition].connection,group,identifier)
@@ -492,8 +590,13 @@ class CaptureRuntime:
                         raise
                     deferred.append((kind,identifier,partition));last_error=error
                 else:
+                    progress=True
                     if result:results.append(result)
-            if len(deferred)==len(pending):
+                    if kind=='core' and result and getattr(self.local,'baseline',False):
+                        # Bootstrap each real event in causal order so typed
+                        # submission identities can precede later Core facts.
+                        deferred.append((kind,identifier,partition))
+            if not progress:
                 raise last_error
             pending=deferred
         return results
@@ -501,6 +604,10 @@ class CaptureRuntime:
     def _capture_core(self,c,group,identifier):
         from .sync_learning_stream import capture_stream
         return capture_stream(self,c,group,identifier)
+
+    def _capture_typed(self,c,group,identifier):
+        from .sync_domain_capture import capture
+        return capture(self,c,group,identifier)
 
     def _capture_standard(self,c,group,identifier):
         from .sync_learning_stream import capture_standard
@@ -546,45 +653,15 @@ class CaptureRuntime:
         return {name:row[name] for name in names.split()}
 
     def _capture_material(self, c, group, object_id):
-        from .sync_snapshot import export_material_provenance, export_source_url
         row=c.execute("SELECT * FROM learning_task_material WHERE id=?",(object_id,)).fetchone()
         if row is None:
             raise SyncStorageError("sync_material_delete_requires_purge")
-        row=dict(row)
         if row["purged_at"] is not None:
             if any(row[k] is not None for k in ("title","content","url")) or row["provenance_json"]!="{}":
                 raise SyncStorageError("sync_write_to_purged_material")
-            return None
-        body=self._fields(row,"id material_id scope_kind scope_id version title content url content_kind created_at", "owner_id provenance_json purged_at")
-        body["url"]=export_source_url(body["url"])
-        body["provenance"]=export_material_provenance(json.loads(row["provenance_json"]))
-        refs=[];lineage=[dict(kind="material_root",object_id=row["material_id"])]
-        if row["scope_kind"]!="conversation":
-            raise SyncStorageError("sync_discussion_adapter_unimplemented")
-        ref,_=self._reference("main","conversation",row["scope_id"],"organization",row["owner_id"])
-        refs.append(ref)
-        provenance=body["provenance"]
-        if provenance.get("kind")=="web":
-            ref,roots=self._reference("main","ordinary_answer",provenance["run_id"],"content",row["owner_id"])
-            refs.append(ref);lineage.extend(roots);lineage.append(dict(kind=ref["kind"],object_id=ref["object_id"]))
-        if provenance.get("source_version_id"):
-            ref,roots=self._reference("learning","material_version",provenance["source_version_id"],"content",row["owner_id"])
-            refs.append(ref);lineage.extend(roots);lineage.append(dict(kind=ref["kind"],object_id=ref["object_id"]))
-        blobs=[]
-        original=c.execute("SELECT * FROM learning_material_original WHERE version_id=?",(object_id,)).fetchone()
-        body["original"]=None
-        if original is not None:
-            if original["purged_at"] is not None or original["content"] is None:
-                raise SyncStorageError("sync_original_unavailable")
-            raw=bytes(original["content"])
-            if hashlib.sha256(raw).hexdigest()!=original["sha256"]:
-                raise SyncStorageError("sync_original_digest")
-            original_body=self._fields(original,"version_id filename media_type sha256","content purged_at")
-            if original_body["filename"] is not None:
-                original_body["filename"]=original_body["filename"].replace("\\","/").rsplit("/",1)[-1]
-            body["original"]={**original_body,"byte_length":len(raw)}
-            blobs.append(raw)
-        return self._record("learning",c,group,row["owner_id"],"material_version",object_id,body,refs=refs,lineage=lineage,blobs=blobs,at=row["created_at"])
+            if not getattr(self.local,'baseline',False):return None
+        from .sync_domain_capture import capture
+        return capture(self,c,group,encode([row['owner_id'],'material_version',object_id]).decode())
 
     def _material_dependencies(self, snapshot, owner):
         scope=snapshot.get("source_scope") or {}
@@ -605,68 +682,17 @@ class CaptureRuntime:
             raise SyncStorageError("sync_source_version_missing")
         return refs,roots
 
-    def _capture_conversation(self, c, group, object_id):
-        row=c.execute("SELECT * FROM conversation WHERE id=?",(object_id,)).fetchone()
-        if row is None:
-            raise SyncStorageError("sync_conversation_delete_unimplemented")
-        if row["deleted_at"] is not None:
-            raise SyncStorageError("sync_conversation_delete_unimplemented")
-        body=self._fields(row,"id title conversation_kind status last_message_at created_at updated_at deleted_at title_source title_revision title_generated_at context_scope", "identity_id title_generation_status")
-        if row["context_scope"]!="independent":
-            raise SyncStorageError("sync_context_adapter_unimplemented")
-        lineage=[]
-        if row["title_source"] in {"ai","fallback"}:
-            for run in c.execute("SELECT config_snapshot_json FROM ai_run WHERE conversation_id=? AND error_kind IS NOT 'content_purged'",(object_id,)):
-                _,roots=self._material_dependencies(json.loads(run[0]),row["identity_id"])
-                lineage.extend(roots)
-        return self._record("main",c,group,row["identity_id"],"conversation",object_id,body,lineage=lineage,at=row["updated_at"])
+    def _capture_conversation(self,c,group,object_id):
+        row=c.execute('SELECT identity_id FROM conversation WHERE id=?',(object_id,)).fetchone()
+        if row is None:raise SyncStorageError('sync_conversation_delete_unimplemented')
+        from .sync_domain_capture import capture
+        return capture(self,c,group,encode([row[0],'conversation',object_id]).decode())
 
-    def _capture_answer(self, c, group, object_id):
-        from .sync_snapshot import export_run_snapshot
-        row=c.execute("SELECT * FROM ai_run WHERE id=?",(object_id,)).fetchone()
-        if row is None:
-            raise SyncStorageError("sync_answer_delete_unimplemented")
-        if row["status"] in {"queued","running"}:
+    def _capture_answer(self,c,group,object_id):
+        row=c.execute('SELECT identity_id,error_kind,config_snapshot_json FROM ai_run WHERE id=?',(object_id,)).fetchone()
+        if row is None:raise SyncStorageError('sync_answer_delete_unimplemented')
+        raw=json.loads(row['config_snapshot_json'])
+        if not getattr(self.local,'baseline',False) and (row['error_kind']=='content_purged' or (raw.get('source_scope') or {}).get('purged')):
             return None
-        raw=json.loads(row["config_snapshot_json"])
-        question_id=(raw.get("reply") or {}).get("question_id") or row["request_message_id"]
-        messages=[]
-        for message_id in (question_id,row["response_message_id"]):
-            if message_id is None:
-                continue
-            message=c.execute("SELECT * FROM message WHERE id=? AND conversation_id=?",(message_id,row["conversation_id"])).fetchone()
-            if message is None:
-                raise SyncStorageError("sync_message_missing")
-            messages.append(self._fields(message,"id conversation_id role content sequence status created_at updated_at reasoning_content ai_run_id", "client_message_id"))
-        if row["error_kind"]=="content_purged" or (raw.get("source_scope") or {}).get("purged"):
-            from .material_purge import _marker
-            if any(m["content"] or m["reasoning_content"] for m in messages) or raw!=json.loads(_marker(row["config_snapshot_json"],[])):
-                raise SyncStorageError("sync_write_to_purged_answer")
-            return None
-        snapshot=export_run_snapshot(raw)
-        body=self._fields(row,"id conversation_id workflow status provider_kind model config_version context_snapshot_id request_message_id response_message_id error_kind error_message started_at finished_at created_at updated_at snapshot_schema_version provider_profile_id provider_model_id", "identity_id credential_version config_snapshot_json")
-        body["snapshot"]=snapshot;body["messages"]=messages;body["context"]=None
-        if row["context_snapshot_id"]:
-            context=c.execute("SELECT * FROM context_snapshot WHERE id=?",(row["context_snapshot_id"],)).fetchone()
-            if context is None or json.loads(context["payload"])!={} or context["scope_kind"]!="independent":
-                raise SyncStorageError("sync_context_adapter_unimplemented")
-            body["context"]=self._fields(context,"id conversation_id source_kind task_id goal_id summary created_at scope_kind","payload")
-            body["context"]["payload"]={}
-        ref,_=self._reference("main","conversation",row["conversation_id"],"organization",row["identity_id"])
-        refs=[ref];material_refs,lineage=self._material_dependencies(raw,row["identity_id"]);refs.extend(material_refs)
-        # Parent/history snapshots are pinned to the exact already saved version.
-        from .sync_snapshot_ext import history_dependencies
-        dependencies=history_dependencies(snapshot)
-        for conversation in sorted(dependencies['conversation_ids']-{row['conversation_id']}):
-            ref,_=self._reference('main','conversation',conversation,'organization',row['identity_id'])
-            refs.append(ref)
-        prior_ids=set(raw.get("source_history_message_ids",[]))|dependencies['message_ids']
-        parent=(raw.get("reply") or {}).get("parent_answer_id")
-        if parent:
-            prior_ids.add(parent)
-        for message_id in sorted(prior_ids):
-            prior=c.execute("SELECT id FROM ai_run WHERE response_message_id=? AND identity_id=?",(message_id,row["identity_id"])).fetchone()
-            if prior and prior[0]!=object_id:
-                ref,roots=self._reference("main","ordinary_answer",prior[0],"content",row["identity_id"])
-                refs.append(ref);lineage.extend(roots);lineage.append(dict(kind="ordinary_answer",object_id=prior[0]))
-        return self._record("main",c,group,row["identity_id"],"ordinary_answer",object_id,body,refs=refs,lineage=lineage,at=row["updated_at"])
+        from .sync_domain_capture import capture
+        return capture(self,c,group,encode([row['identity_id'],'ordinary_answer',object_id]).decode())

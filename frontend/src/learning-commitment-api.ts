@@ -1,3 +1,4 @@
+import { purgeHeaders } from './api';
 import { learningRequest, type PurgeReport } from './api';
 
 export type CommitmentSource = { kind: 'feedback' | 'artifact' | 'submission' | 'delayed_attempt' | 'completion' | 'path_version' | 'action' | 'outcome' | 'plan_content'; id: string; revision: number };
@@ -23,8 +24,8 @@ export type CommitmentView = { plan_id: string; route_status: 'active' | 'paused
 export type CommitmentDraftInput = { route_version_id: string; items: CommitmentItemInput[]; reason: string; draft_id: string | null; expected_draft_revision?: number; expected_revision: number; request_key: string };
 export type CommitmentPreview = { review_key: string; revision: number; draft_revision: number; changes: Array<{ kind: 'replace' | 'keep' | 'defer'; item_id: string; executed: boolean; reason_code?: string }>; calibration: CommitmentCalibration; unknowns: string[] };
 export type CommitmentItemPreview = { review_key: string; revision: number; operation: 'defer' | 'skip'; item_id: string; affected_sessions: Array<{ id: string; action_id: string }>; due_at: string | null; timezone: string | null };
-export type CommitmentRun = { id: string; plan_id: string; revision: number; status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'purged'; reason: string | null; draft_id: string | null; created_at: string; finished_at: string | null; provider_snapshot: Record<string, unknown>; calibration: CommitmentCalibration | null; content_available: boolean; can_purge_content?: boolean; purge_retry_needed?: boolean };
-export type CommitmentRunSummary = Pick<CommitmentRun, 'id' | 'plan_id' | 'revision' | 'status' | 'reason' | 'draft_id' | 'created_at' | 'finished_at' | 'can_purge_content' | 'purge_retry_needed'>;
+export type CommitmentRun = { local_execution?: boolean; id: string; plan_id: string; revision: number; status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'purged'; reason: string | null; draft_id: string | null; created_at: string; finished_at: string | null; provider_snapshot: Record<string, unknown>; calibration: CommitmentCalibration | null; content_available: boolean; can_purge_content?: boolean; purge_retry_needed?: boolean };
+export type CommitmentRunSummary = Pick<CommitmentRun, 'local_execution' | 'id' | 'plan_id' | 'revision' | 'status' | 'reason' | 'draft_id' | 'created_at' | 'finished_at' | 'can_purge_content' | 'purge_retry_needed'>;
 export type SessionFeedbackInput = {
   actual_min_minutes: number | null; actual_max_minutes: number | null; purpose: 'real' | 'test' | 'unknown';
   grain: 'ok' | 'too_large' | 'too_small' | 'unknown'; pace: 'ok' | 'too_tight' | 'want_more' | 'unknown';
@@ -40,7 +41,7 @@ export type SessionFeedbackView = {
 
 const plan = (id: string) => `/api/learning/plans/${encodeURIComponent(id)}/commitments`;
 const feedback = (id: string) => `/api/learning/sessions/${encodeURIComponent(id)}/feedback`;
-const post = <T>(path: string, payload: unknown) => learningRequest<T>(path, { method: 'POST', body: JSON.stringify(payload) });
+const post = <T>(path: string, payload: unknown, scopeDigest?: string) => learningRequest<T>(path, { method: 'POST', headers: purgeHeaders(scopeDigest), body: JSON.stringify(payload) });
 export function getLearningCommitments(planId: string): Promise<CommitmentView> { return learningRequest(plan(planId), { cache: 'no-store' }); }
 export function saveCommitmentDraft(planId: string, payload: CommitmentDraftInput): Promise<CommitmentView & { draft_id: string }> { return post(`${plan(planId)}/drafts`, payload); }
 export function previewCommitmentDraft(planId: string, draftId: string): Promise<CommitmentPreview> { return post(`${plan(planId)}/previews`, { draft_id: draftId }); }
@@ -52,11 +53,11 @@ export function saveCommitmentAvailability(planId: string, payload: CommitmentAv
 export function startCommitmentSuggestion(planId: string, revision: number, key: string): Promise<CommitmentRun> { return post(`${plan(planId)}/suggestions`, { expected_revision: revision, request_key: key }); }
 export function getCommitmentSuggestion(planId: string, runId: string): Promise<CommitmentRun> { return learningRequest(`${plan(planId)}/suggestions/${encodeURIComponent(runId)}`, { cache: 'no-store' }); }
 export function cancelCommitmentSuggestion(planId: string, runId: string, revision: number, key: string): Promise<CommitmentRun> { return post(`${plan(planId)}/suggestions/${encodeURIComponent(runId)}/cancel`, { expected_revision: revision, request_key: key }); }
-export function purgeCommitmentContent(planId: string, draftId: string, revision: number, key: string): Promise<CommitmentView & { purge_report: PurgeReport }> { return post(`${plan(planId)}/drafts/${encodeURIComponent(draftId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }); }
+export function purgeCommitmentContent(planId: string, draftId: string, revision: number, key: string, scopeDigest?: string): Promise<CommitmentView & { purge_report: PurgeReport }> { return post(`${plan(planId)}/drafts/${encodeURIComponent(draftId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }, scopeDigest); }
 export function getCommitmentContentPurge(planId: string, draftId: string): Promise<PurgeReport> { return learningRequest(`${plan(planId)}/drafts/${encodeURIComponent(draftId)}/purge-status`, { cache: 'no-store' }); }
-export function purgeCommitmentSuggestion(planId: string, runId: string, revision: number, key: string): Promise<CommitmentRun & { purge_report: PurgeReport }> { return post(`${plan(planId)}/suggestions/${encodeURIComponent(runId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }); }
+export function purgeCommitmentSuggestion(planId: string, runId: string, revision: number, key: string, scopeDigest?: string): Promise<CommitmentRun & { purge_report: PurgeReport }> { return post(`${plan(planId)}/suggestions/${encodeURIComponent(runId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }, scopeDigest); }
 export function getCommitmentSuggestionPurge(planId: string, runId: string): Promise<PurgeReport> { return learningRequest(`${plan(planId)}/suggestions/${encodeURIComponent(runId)}/purge-status`, { cache: 'no-store' }); }
 export function getSessionFeedback(sessionId: string): Promise<SessionFeedbackView> { return learningRequest(feedback(sessionId), { cache: 'no-store' }); }
 export function recordSessionFeedback(sessionId: string, payload: SessionFeedbackInput & { expected_revision: number; request_key: string }): Promise<SessionFeedbackView> { return post(feedback(sessionId), payload); }
-export function purgeSessionFeedback(sessionId: string, revision: number, key: string): Promise<SessionFeedbackView & { purge_report: PurgeReport }> { return post(`${feedback(sessionId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }); }
+export function purgeSessionFeedback(sessionId: string, revision: number, key: string, scopeDigest?: string): Promise<SessionFeedbackView & { purge_report: PurgeReport }> { return post(`${feedback(sessionId)}/purge`, { expected_revision: revision, request_key: key, confirmation: 'PURGE' }, scopeDigest); }
 export function getSessionFeedbackPurge(sessionId: string): Promise<PurgeReport> { return learningRequest(`${feedback(sessionId)}/purge-status`, { cache: 'no-store' }); }

@@ -48,7 +48,7 @@ def _merge_local(old,new):
 
 def validate_payload(revision,body):
     r=normalize_revision(revision)
-    if r['kind']!=KIND or r['schema_version']!=1 or r['operation']!='put' or r['refs'] or r['lineage']:
+    if r['kind']!=KIND or r['schema_version']!=1 or r['operation'] not in {'put','resolve'} or r['refs'] or r['lineage']:
         _fail('unsupported')
     if type(body) is not dict or set(body)!={'id','owner_id','family','value'}:
         _fail('payload_fields')

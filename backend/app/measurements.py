@@ -113,6 +113,7 @@ class MeasurementService:
                      ON raw.owner_id=c.owner_id
                     AND raw.artifact_id=c.artifact_id
                     AND raw.content_version=c.content_version
+                    AND raw.fact_event_id=c.fact_event_id
                    LEFT JOIN learning_criterion_version AS criterion
                      ON criterion.owner_id=c.owner_id
                     AND criterion.id=c.criterion_id
@@ -253,6 +254,7 @@ class MeasurementService:
                  ON raw.owner_id=run.owner_id
                 AND raw.artifact_id=run.artifact_id
                 AND raw.content_version=run.content_version
+                AND raw.fact_event_id=run.fact_event_id
                WHERE run.owner_id=? AND run.status IN (
                    'failed', 'timeout', 'cancelled', 'invalid_output', 'permission_denied'
                )""",

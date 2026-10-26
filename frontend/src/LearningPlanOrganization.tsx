@@ -1,3 +1,4 @@
+import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, getLearningState, getOutcomeGraph, type LearningOutcome, type LearningStandard, type PurgeReport } from './api';
 import { AttachmentDialog } from './AttachmentReview';
@@ -194,6 +195,7 @@ function OrganizationPurge({ planId, moduleId, revision, disabled, canClear, pur
 }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [report, setReport] = useState<PurgeReport | null>(null);
   const [stale, setStale] = useState(false);
+  const scope = usePurgeScope(moduleId ? 'module_content' : 'plan_content', moduleId ?? planId, open);
   const attempt = useRef<Attempt>(null);
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => { setReport(null); setError(''); setStale(false); attempt.current = null; }, [planId, moduleId]);
@@ -210,11 +212,11 @@ function OrganizationPurge({ planId, moduleId, revision, disabled, canClear, pur
     finally { setBusy(false); }
   }
   async function clear() {
-    if (busy || disabled || stale) return;
+    if (busy || disabled || stale || !scope.ready) return;
     setBusy(true); setError('');
     const payload = { expected_revision: revision };
     try {
-      const result = await purgePlanOrganizationContent(planId, moduleId, { ...payload, request_key: attemptKey(attempt, payload) });
+      const result = await purgePlanOrganizationContent(planId, moduleId, { ...payload, request_key: attemptKey(attempt, payload) }, scope.digest);
       attempt.current = null; setReport(result.purge_report);
       await onSaved(result); dialog(false);
     } catch (reason) {
@@ -227,10 +229,10 @@ function OrganizationPurge({ planId, moduleId, revision, disabled, canClear, pur
   return <><details className="learning-organization-more" onToggle={event => { if (event.currentTarget.open && purged && !report && !busy) void read(); }}><summary>更多操作</summary><div>
     {(!purged || report?.status !== 'complete') && <button className="text-button" type="button" disabled={disabled || busy || stale} onClick={() => { setError(''); dialog(true); }}>{purged ? '重试清除剩余副本' : `彻底清除${target}名称与说明`}</button>}
     <button className="text-button" type="button" disabled={busy} onClick={() => void read()}>查看清除结果</button>
-    {report && <div aria-label="内容清除结果"><p role="status">{report.status === 'complete' ? '名称、说明及受管理副本已清除。' : report.status === 'not_requested' ? '尚未请求清除。' : '清除尚未完成，可重新打开确认框重试。'}</p>{report.status !== 'complete' && report.files.some(file => file.status === 'failed') && <details><summary>清除详情</summary>{report.files.filter(file => file.status === 'failed').map((file, i) => <p key={i}>{file.name}{file.reason && ` · ${file.reason}`}</p>)}</details>}</div>}
+    {report && <div aria-label="内容清除结果"><p role="status">{report.status === 'complete' ? '名称、说明及受管理副本已清除。' : report.status === 'not_requested' ? '尚未请求清除。' : '清除尚未完成，可重新打开确认框重试。'}</p><PurgeDeviceStatus report={report} />{report.status !== 'complete' && report.files.some(file => file.status === 'failed') && <details><summary>清除详情</summary>{report.files.filter(file => file.status === 'failed').map((file, i) => <p key={i}>{file.name}{file.reason && ` · ${file.reason}`}</p>)}</details>}</div>}
     {error && !open && <p role="alert">{error}</p>}
   </div></details>
-    {open && <AttachmentDialog title={`彻底清除${target}名称与说明？`} className="learning-organization-dialog learning-organization-confirm" closeLabel="取消清除" onClose={() => { if (!busy) dialog(false); }}><div className="learning-organization-dialog__body"><p>永久清除这个{target}的名称与说明及受管理副本，无法撤销。{moduleId ? '模块结构、任务及学习记录保留。' : '任务、目标及学习记录保留。'}</p>{error && <p role="alert">{error}</p>}</div><div className="learning-organization-dialog__footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => dialog(false)}>取消</button><button className="button button--danger" type="button" disabled={busy || disabled || stale} onClick={() => void clear()}>{busy ? '正在清除…' : '确认清除'}</button></div></AttachmentDialog>}
+    {open && <AttachmentDialog title={`彻底清除${target}名称与说明？`} className="learning-organization-dialog learning-organization-confirm" closeLabel="取消清除" onClose={() => { if (!busy) dialog(false); }}><div className="learning-organization-dialog__body"><p>永久清除这个{target}的名称与说明及受管理副本，无法撤销。{moduleId ? '模块结构、任务及学习记录保留。' : '任务、目标及学习记录保留。'}</p><PurgeScopeNotice value={scope} />{error && <p role="alert">{error}</p>}</div><div className="learning-organization-dialog__footer"><button className="button button--quiet" type="button" disabled={busy} onClick={() => dialog(false)}>取消</button><button className="button button--danger" type="button" disabled={busy || disabled || stale || !scope.ready} onClick={() => void clear()}>{busy ? '正在清除…' : '确认清除'}</button></div></AttachmentDialog>}
   </>;
 }
 

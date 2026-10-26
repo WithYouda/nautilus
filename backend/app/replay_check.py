@@ -29,7 +29,7 @@ def projection_snapshot(connection, owner_id, tables):
 def record_comparison(connection, owner_id, kind, cutoff, before, after):
     if connection.execute('PRAGMA foreign_key_check').fetchone():
         raise DomainError('projection_rebuild_incomplete')
-    if connection.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND status='running' GROUP BY owner_id HAVING COUNT(*)>1", (owner_id,)).fetchone():
+    if connection.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND status='running' GROUP BY owner_id,execution_device_id HAVING COUNT(*)>1", (owner_id,)).fetchone():
         raise DomainError('projection_rebuild_incomplete')
     matched = before == after
     connection.execute("INSERT INTO learning_replay_check VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",

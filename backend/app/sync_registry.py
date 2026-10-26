@@ -1,4 +1,4 @@
-"""S1 inventory and fail-closed gates for sync V3.
+"""Typed adapter inventory and fail-closed gates for sync V3.
 
 This module does not export, import, project or erase business data. A classified
 field is a scope declaration, not proof that its domain adapter is implemented.
@@ -8,6 +8,7 @@ files, user databases or browser storage on its own.
 from __future__ import annotations
 
 import hashlib
+from importlib import import_module
 import json
 import re
 import sqlite3
@@ -20,6 +21,101 @@ from typing import Any
 REGISTRY_PATH = Path(__file__).resolve().parents[2] / "contracts/sync-v3/registry.json"
 CLASSIFICATIONS = frozenset({"sync", "device_local", "rebuildable"})
 OPERATIONS = ("capture", "export", "import", "project", "purge")
+
+# These are business adapters actually reached by Receiver.adapter. A new
+# capability/kind must be reviewed here as well as in the shared manifest.
+DOMAIN_ADAPTERS = {
+    "conversation": ("conversation", "conversation_identity", "ordinary_answer", "conversation_title_run", "question_discussion", "coach_conversation_role"),
+    "learning_organization": ("legacy_plan", "learning_stream"),
+    "evidence_outcomes": ("learning_stream", "standard_package", "criterion_availability", "learning_analysis_run", "learning_evidence_stream"),
+    "verification_practice": ("verification", "verification_identity", "verification_submission_source", "targeted_practice", "learning_completion", "learning_delayed_follow_up", "learning_evidence_stream", "learning_return_review", "learning_usage_event"),
+    "materials": ("material_version", "material_membership", "material_ocr"),
+    "personalization": ("display_profile", "dashboard_layout", "business_setting", "reminder_preferences", "learning_stream", "reading_state"),
+    "reading_selection": ("reading_state", "learning_room_link"),
+    "timing": ("study_clock_period", "legacy_study_session"),
+    "coach_history": ("learning_stream", "coach_reminder", "coach_conversation_role"),
+    "device_execution": (),
+    "local_infrastructure": (),
+    "device_activity": ("learning_stream", "study_clock_period", "legacy_study_session", "coach_reminder"),
+}
+
+HOST_BINDINGS = {
+    "capture": "app.sync_capture:CaptureRuntime.capture",
+    "export": "app.sync_receive:Receiver.export_group",
+    "import": "app.sync_receive:Receiver.receive_change",
+    "purge": "app.sync_purge:PurgeCoordinator.accept",
+    "source_recovery": "app.sync_source_unit:SourceUnits.recover",
+}
+
+PRIVATE_PIN_FIELDS = {
+    "learning_graph_private": ("source_refs[].fact_event_id",),
+    "learning_coach_private": ("inputs.authorization.artifacts[].fact_event_id",),
+}
+
+
+def _callable_binding(path: str) -> None:
+    try:
+        module, attribute = path.split(":", 1)
+        value = import_module(module)
+        for name in attribute.split("."):
+            value = getattr(value, name)
+        if not callable(value):
+            raise AttributeError
+    except (ValueError, ImportError, AttributeError):
+        raise SyncRegistryError("adapter_entrypoint_unavailable") from None
+
+
+def runtime_adapters() -> dict[str, dict[str, Any]]:
+    """Resolve declarations against the real host dispatcher, without data IO."""
+    from .sync_receive import adapter, partition_for
+    from .sync_native_history import KINDS as native_kinds, component
+    from .sync_history_store import TABLES as history_tables
+
+    result = {}
+    for kind in sorted({kind for kinds in DOMAIN_ADAPTERS.values() for kind in kinds}):
+        module = adapter(kind)
+        for operation in ("validate_payload", "required_blobs", "project"):
+            _callable_binding(module.__name__ + ":" + operation)
+        schemas = {1}
+        if kind in {"conversation", "ordinary_answer", "conversation_identity", "conversation_title_run", "coach_conversation_role", "study_clock_period", "legacy_study_session"}:
+            schemas.add(2)
+        if kind in {"conversation_identity", "conversation_title_run", "coach_conversation_role"}:
+            schemas.discard(1)
+        variants = {}
+        if kind in history_tables:
+            from .sync_history_store import module as history_module
+            variants["3"] = history_module(kind).__name__
+            schemas.add(3)
+        if kind in native_kinds:
+            variants["5"] = component(kind).__name__
+            schemas.add(5)
+        if kind == "learning_stream":
+            schemas.update({2, 5, 6})
+            variants.update({"5": "app.sync_baseline_history", "6": "app.sync_core_branches"})
+        if kind == "learning_evidence_stream":
+            schemas.add(4)
+            variants["4"] = "app.sync_evidence_redaction"
+        from .sync_snapshot_selection import supported
+        if supported(kind):
+            schemas.add(6)
+            variants["6"] = "app.sync_snapshot_selection"
+        for schema, name in variants.items():
+            operations = {"3": ("validate_body", "validate_replacement", "project"),
+                          "4": ("validate_body", "validate_continuation", "project_continuation"),
+                          "5": ("validate_payload", "required_blobs", "project"),
+                          "6": (("portable", "project") if kind == "learning_stream"
+                                else ("validate_payload", "selected_archive", "project"))}[schema]
+            for operation in operations:
+                _callable_binding(name + ":" + operation)
+        result[kind] = dict(module=module.__name__, partition=partition_for(kind),
+                            schemas=sorted(schemas), variants=variants,
+                            history_only_schemas=[3] if kind in history_tables else [],
+                            operations=HOST_BINDINGS | {"project": module.__name__ + ":project"})
+        if kind in native_kinds and kind in history_tables:
+            result[kind]["native_history_replacement"] = "app.sync_native_redaction"
+            for operation in ("validate_payload", "validate_replacement", "project"):
+                _callable_binding("app.sync_native_redaction:" + operation)
+    return result
 
 
 class SyncRegistryError(ValueError):
@@ -74,12 +170,16 @@ def _validate_registry(registry: Any) -> None:
             or type(registry.get("wire_major")) is not int
             or registry["wire_major"] != 3):
         raise SyncRegistryError("unsupported_registry_version")
-    if (registry.get("complete_sync_supported") is not False
-            or registry.get("support_level") != "classification_only"):
-        raise SyncRegistryError("unimplemented_support_claim")
+    if (type(registry.get("complete_sync_supported")) is not bool
+            or registry.get("support_level") not in {"classification_only", "adapter_registered", "complete"}
+            or registry["complete_sync_supported"] != (registry["support_level"] == "complete")):
+        raise SyncRegistryError("invalid_support_claim")
+    adapters = registry.get("adapters", {})
+    if not isinstance(adapters, dict):
+        raise SyncRegistryError("invalid_adapter_inventory")
     capabilities = registry.get("capabilities")
     if (not isinstance(capabilities, dict) or not capabilities
-            or any(not isinstance(value, dict) or value.get("status") != "unimplemented"
+            or any(not isinstance(value, dict) or value.get("status") not in {"unimplemented", "partial", "registered", "local_only"}
                    for value in capabilities.values())):
         raise SyncRegistryError("unimplemented_support_claim")
     partitions = registry.get("partitions")
@@ -91,7 +191,7 @@ def _validate_registry(registry: Any) -> None:
             raise SyncRegistryError("missing_registry_tables", partition)
         for table, entry in tables.items():
             location = f"{partition}.{table}"
-            _validate_entry(entry, location, "columns")
+            _validate_entry(entry, location, "columns", adapters)
             names = set(entry["columns"])
             ids = entry.get("stable_id", {}).get("columns", [])
             owner = entry.get("owner", {}).get("columns", [])
@@ -109,10 +209,10 @@ def _validate_registry(registry: Any) -> None:
             if not isinstance(pattern, str) or not pattern or pattern in patterns:
                 raise SyncRegistryError("invalid_registry_setting_pattern", store)
             patterns.add(pattern)
-            _validate_entry(entry, f"{store}.{pattern}", "fields")
+            _validate_entry(entry, f"{store}.{pattern}", "fields", adapters)
 
 
-def _validate_entry(entry: Any, location: str, fields_key: str) -> None:
+def _validate_entry(entry: Any, location: str, fields_key: str, adapters: Mapping[str, Any]) -> None:
     required = {"domain", "stable_id", "owner", "workspace", "aggregate",
                 "merge_policy", "references", "lineage", "purge", "redaction",
                 "required_capabilities", "implementation", fields_key}
@@ -122,16 +222,14 @@ def _validate_entry(entry: Any, location: str, fields_key: str) -> None:
         raise SyncRegistryError("incomplete_registry_entry", location)
     if set(entry["implementation"]) != set(OPERATIONS):
         raise SyncRegistryError("incomplete_registry_operations", location)
-    # S1 intentionally has no business adapters. A manifest edit alone must
-    # never advertise code that does not exist.
-    if any(status not in {"unimplemented", "not_applicable"}
+    if any(status not in {"unimplemented", "partial", "registered", "not_applicable"}
            for status in entry["implementation"].values()):
-        raise SyncRegistryError("unimplemented_support_claim", location)
+        raise SyncRegistryError("invalid_adapter_status", location)
     for name, field in entry[fields_key].items():
-        _validate_field(field, f"{location}.{name}")
+        _validate_field(field, f"{location}.{name}", adapters)
 
 
-def _validate_field(field: Any, location: str) -> None:
+def _validate_field(field: Any, location: str, adapters: Mapping[str, Any]) -> None:
     if not isinstance(field, dict) or field.get("classification") not in CLASSIFICATIONS:
         raise SyncRegistryError("unclassified_registry_field", location)
     policy = field.get("export_policy")
@@ -140,15 +238,17 @@ def _validate_field(field: Any, location: str) -> None:
             raise SyncRegistryError("unsafe_registry_export_policy", location)
     elif policy not in {"scalar_only", "typed_allowlist_required"}:
         raise SyncRegistryError("unsafe_registry_export_policy", location)
-    elif policy == "typed_allowlist_required" and (
-            field.get("adapter") is not None
-            or field.get("adapter_status") != "unimplemented"):
-        raise SyncRegistryError("unimplemented_support_claim", location)
+    elif policy == "typed_allowlist_required":
+        registered = (field.get("adapter_status") == "registered"
+                      and isinstance(field.get("adapter"), str) and field["adapter"] in adapters)
+        pending = field.get("adapter_status") == "unimplemented" and field.get("adapter") is None
+        if not registered and not pending:
+            raise SyncRegistryError("unregistered_field_adapter", location)
     nested = field.get("nested_fields", {})
     if not isinstance(nested, dict):
         raise SyncRegistryError("unclassified_registry_field", location)
     for name, child in nested.items():
-        _validate_field(child, f"{location}.{name}")
+        _validate_field(child, f"{location}.{name}", adapters)
 
 
 def _quote_identifier(name: str) -> str:
@@ -300,11 +400,10 @@ def prepare_export_record(
     partition: str, table: str, record: Mapping[str, Any],
     registry: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Refuse raw rows and unavailable adapters; never returns a partial export.
+    """Refuse raw rows; callers must use their registered typed adapter.
 
-    Early checks deliberately precede the unimplemented-adapter error so a
-    future exporter cannot silently drop unknown/local fields or copy a mixed
-    JSON snapshot by changing a capability flag.
+    The legacy adapter-required errors remain fail-closed. Registration never
+    turns this generic SQL-row boundary into a serializer.
     """
     registry = load_registry() if registry is None else registry
     entry = _table_entry(registry, partition, table)
@@ -353,18 +452,89 @@ def prepare_setting_export(
     raise SyncRegistryError("export_allowlist_adapter_unimplemented", store)
 
 
+def validate_adapter_coverage(registry: Mapping[str, Any]) -> None:
+    """Check real dispatch bindings, not a collection of positive flags."""
+    expected = runtime_adapters()
+    if registry.get("adapters") != expected:
+        raise SyncRegistryError("adapter_coverage_changed")
+    if set(registry["capabilities"]) != set(DOMAIN_ADAPTERS):
+        raise SyncRegistryError("domain_coverage_missing")
+    for domain, kinds in DOMAIN_ADAPTERS.items():
+        entry = registry["capabilities"][domain]
+        status = "local_only" if domain == "device_execution" else "registered"
+        capability = "device_activity.v1" if domain == "device_activity" else f"domain.{domain}.v1"
+        if (entry.get("status") != status or entry.get("adapter_kinds") != list(kinds)
+                or entry.get("required") != capability):
+            raise SyncRegistryError("domain_adapter_incomplete", domain)
+    for path in HOST_BINDINGS.values():
+        _callable_binding(path)
+    for definition in registry["partitions"].values():
+        for table, entry in definition["tables"].items():
+            _require_entry_adapter(entry, table, "columns", expected)
+    for entries in registry["persistent_settings"].values():
+        for entry in entries:
+            _require_entry_adapter(entry, entry["key_pattern"], "fields", expected)
+    from .sync_event_ext import PRIVATE_SOURCES
+    if registry.get("private_sources") != json.loads(json.dumps(PRIVATE_SOURCES)):
+        raise SyncRegistryError("private_source_coverage_changed")
+    tables = registry["partitions"]["learning"]["tables"]
+    for table, paths in PRIVATE_PIN_FIELDS.items():
+        fields = tables[table]["columns"]["content_json"].get("nested_fields", {})
+        for path in paths:
+            if fields.get(path) != {"classification": "sync", "export_policy": "scalar_only"}:
+                raise SyncRegistryError("unclassified_nested_field", table)
+
+
+def _require_entry_adapter(entry, location, fields_key, adapters):
+    kinds = entry.get("adapter_kinds", [])
+    if entry["classification"] != "sync":
+        if kinds or any(value != "not_applicable" for value in entry["implementation"].values()):
+            raise SyncRegistryError("excluded_adapter_binding", location)
+        return
+    if (not isinstance(kinds, list) or not kinds or any(not isinstance(kind, str) for kind in kinds)
+            or len(set(kinds)) != len(kinds)
+            or any(kind not in adapters or kind not in DOMAIN_ADAPTERS.get(entry["domain"], ()) for kind in kinds)
+            or any(value != "registered" for value in entry["implementation"].values())):
+        raise SyncRegistryError("entry_adapter_incomplete", location)
+    for field in entry[fields_key].values():
+        if field["classification"] == "sync" and field["export_policy"] == "typed_allowlist_required":
+            if field.get("adapter_status") != "registered" or field.get("adapter") not in kinds:
+                raise SyncRegistryError("field_adapter_incomplete", location)
+
+
+def validate_private_body(table: str, kind: str, value: Any,
+                          registry: Mapping[str, Any] | None = None) -> None:
+    """Use the registered closed body validator; never serialize arbitrary JSON."""
+    registry = load_registry() if registry is None else registry
+    from .sync_event_ext import PRIVATE_SOURCES, validate_private
+    from .sync_storage import SyncStorageError
+    source = PRIVATE_SOURCES.get(table)
+    if source is None or registry.get("private_sources", {}).get(table) != json.loads(json.dumps(source)):
+        raise SyncRegistryError("private_source_coverage_changed")
+    validator = source["validator"]
+    if isinstance(validator, dict):
+        validator = validator.get(kind)
+    if validator is None:
+        raise SyncRegistryError("private_source_variant_unknown")
+    try:
+        validate_private(validator, value)
+    except SyncStorageError:
+        raise SyncRegistryError("unclassified_nested_field", table) from None
+
+
 def require_complete_support(
     main: sqlite3.Connection, learning: sqlite3.Connection,
     settings_inventory: Mapping[str, Mapping[str, Iterable[str]]],
     registry: Mapping[str, Any] | None = None,
 ) -> None:
-    """Full coverage is necessary but S1 never advertises operational sync."""
+    """Validate adapter readiness; the host separately controls advertising it."""
     registry = load_registry() if registry is None else registry
     _validate_registry(registry)
-    validate_schema_coverage(main, "main", registry)
-    validate_schema_coverage(learning, "learning", registry)
+    for partition, connection in (("main", main), ("learning", learning)):
+        enrolled = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_identity'").fetchone() is not None
+        validate_schema_coverage(connection, partition, registry, with_sync_metadata=enrolled)
     if set(settings_inventory) != set(registry["persistent_settings"]):
         raise SyncRegistryError("setting_store_coverage_missing")
     for store, inventory in settings_inventory.items():
         validate_settings_coverage(store, inventory, registry)
-    raise SyncRegistryError("complete_sync_unimplemented")
+    validate_adapter_coverage(registry)

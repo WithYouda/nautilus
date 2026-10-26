@@ -58,8 +58,8 @@ def approved(c,owner,ref,chats=None):
 def context(c,owner,ref,chats=None):
     authorization=approved(c,owner,ref,chats)
     if authorization is None: return None
-    rows=c.execute('''SELECT r.artifact_id,r.content_version,r.content,r.content_hash,r.session_id FROM learning_raw_artifact r
-        JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id AND a.content_version=r.content_version
+    rows=c.execute('''SELECT r.artifact_id,r.content_version,r.fact_event_id,r.content,r.content_hash,r.session_id FROM learning_raw_artifact r
+        JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id AND a.content_version=r.content_version AND a.fact_event_id=r.fact_event_id
         JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id
         JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
         WHERE r.owner_id=? AND d.action_id=? AND a.visibility='visible' AND a.evidence_status='eligible'
@@ -68,7 +68,7 @@ def context(c,owner,ref,chats=None):
     artifacts=[]
     for row in rows:
         content=row['content']
-        artifacts.append(dict(id=row['artifact_id'],version=row['content_version'],session_id=row['session_id'],
+        artifacts.append(dict(id=row['artifact_id'],version=row['content_version'],fact_event_id=row['fact_event_id'],session_id=row['session_id'],
             start=0,end=len(content),content=content,content_hash=row['content_hash'],partial=False))
     return {**authorization,'artifacts':artifacts,'available_artifact_count':len(rows),
         'limited':len(artifacts)<len(rows) or any(x['partial'] for x in artifacts)}

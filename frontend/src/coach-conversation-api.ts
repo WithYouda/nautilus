@@ -1,3 +1,4 @@
+import { purgeHeaders } from './api';
 import { learningRequest, type AiConversationDetail, type PurgeReport } from './api';
 import { coachKey, type CoachTarget } from './background-coach-api';
 
@@ -17,7 +18,7 @@ export const listCoachConversations = (signal?: AbortSignal) => learningRequest<
 export const openCoachConversation = (request_key: string, new_conversation = false) => learningRequest<CoachConversationDetail>(`${base}/conversations`, { method: 'POST', body: JSON.stringify({ request_key, new_conversation }) });
 export const getCoachConversation = (id: string, signal?: AbortSignal) => learningRequest<CoachConversationDetail>(`${base}/conversations/${encodeURIComponent(id)}`, { signal });
 export const resolveCoachAction = (id: string, action: CoachAction) => learningRequest<{ target: CoachTarget }>(`${base}/conversations/${encodeURIComponent(id)}/actions/${encodeURIComponent(action.id)}/resolve`, { method: 'POST', body: JSON.stringify({ source_revision: action.source_revision }) });
-export const purgeCoachConversation = (id: string, request_key: string) => learningRequest<{ coach: CoachConversationInfo; purge_report: PurgeReport }>(`${base}/conversations/${encodeURIComponent(id)}/purge`, { method: 'POST', body: JSON.stringify({ confirm: true, request_key }) });
+export const purgeCoachConversation = (id: string, request_key: string, scopeDigest?: string) => learningRequest<{ coach: CoachConversationInfo; purge_report: PurgeReport }>(`${base}/conversations/${encodeURIComponent(id)}/purge`, { method: 'POST', headers: purgeHeaders(scopeDigest), body: JSON.stringify({ confirm: true, request_key }) });
 export const getCoachConversationPurge = (id: string) => learningRequest<{ purge_report: PurgeReport; impact: { conversations: number; messages: number; runs: number } }>(`${base}/conversations/${encodeURIComponent(id)}/purge`);
 export const getCoachReminderSettings = () => learningRequest<CoachReminderSettings>(`${base}/reminders/settings`);
 export const saveCoachReminderSettings = (fields: Omit<CoachReminderSettings, 'revision'> & { expected_revision: number; request_key: string }) => learningRequest<{ settings: CoachReminderSettings }>(`${base}/reminders/settings`, { method: 'PUT', body: JSON.stringify(fields) });

@@ -671,11 +671,12 @@ def get_learning_artifact(
     artifact_id: str,
     request: Request,
     content_version: int | None = Query(default=None, ge=1),
+    fact_event_id: str | None = Query(default=None, min_length=1),
     identity: dict[str, Any] = Depends(current_identity),
 ) -> dict[str, Any]:
     service = learning_service(request)
     try:
-        return service.artifact(identity, artifact_id, content_version)
+        return service.artifact(identity, artifact_id, content_version, fact_event_id=fact_event_id)
     except DomainError as error:
         _raise_learning_error(error)
 

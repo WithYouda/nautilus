@@ -185,6 +185,8 @@ def purge_status(scope_kind: ScopeKind, scope_id: str, material_id: str,
             versions = service.list(identity, scope_kind, scope_id)['versions']
             if not any(item['material_id'] == material_id for item in versions):
                 raise DomainError('not_found', 404)
+            capture=getattr(service,'sync_capture',None)
+            if capture is not None:return capture.purges.report(identity,'material',material_id)
             path = receipt_path(service.db.database_path, identity['id'], 'material', material_id)
             if not path.exists():
                 return dict(status='not_requested', files=[], external_limits=EXTERNAL_LIMITS)

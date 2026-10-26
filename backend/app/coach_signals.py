@@ -25,7 +25,7 @@ def context(c,owner,kind,identifier):
             WHERE q.owner_id=? AND q.id=?''',(owner,identifier)).fetchone()
     if value:
         value=dict(value)
-        active=c.execute("SELECT id FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running'",(owner,value['delegation_id'])).fetchone()
+        active=c.execute("SELECT id FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running' AND execution_device_id=''",(owner,value['delegation_id'])).fetchone()
         value['session_id']=active[0] if active else None
     return value
 

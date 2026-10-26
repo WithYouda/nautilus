@@ -55,7 +55,9 @@ class StateDerivationService:
             for row in self.database.fetchall(
                 """SELECT c.id, c.dimension_id, c.stance, c.status, c.source,
                           c.evidence_condition, c.verification_method, c.provenance_json, c.artifact_id, c.content_version,
+                          c.fact_event_id,
                           current_artifact.content_version AS current_content_version,
+                          current_artifact.fact_event_id AS current_fact_event_id,
                           current_artifact.visibility AS artifact_visibility,
                           current_artifact.evidence_status AS artifact_evidence_status
                    FROM learning_evidence_claim AS c
@@ -86,6 +88,7 @@ class StateDerivationService:
             current = (
                 claim["current_content_version"] is not None
                 and claim["current_content_version"] == claim["content_version"]
+                and claim["current_fact_event_id"] == claim["fact_event_id"]
                 and claim["artifact_visibility"] == "visible"
                 and claim["artifact_evidence_status"] == "eligible"
             )
@@ -128,6 +131,7 @@ class StateDerivationService:
                 current = (
                     claim["current_content_version"] is not None
                     and claim["current_content_version"] == claim["content_version"]
+                    and claim["current_fact_event_id"] == claim["fact_event_id"]
                     and claim["artifact_visibility"] == "visible"
                     and claim["artifact_evidence_status"] == "eligible"
                 )
@@ -311,6 +315,7 @@ class StateDerivationService:
                 AND current_artifact.id=c.artifact_id
                WHERE c.owner_id=? AND c.criterion_id=? AND c.status='questioned'
                  AND current_artifact.content_version=c.content_version
+                 AND current_artifact.fact_event_id=c.fact_event_id
                  AND current_artifact.visibility='visible'
                  AND current_artifact.evidence_status='eligible'""",
             (principal.owner_id, criterion["id"]),

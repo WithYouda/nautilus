@@ -1,3 +1,4 @@
+import { purgeHeaders } from './api';
 import { learningRequest, type PurgeReport } from './api';
 import type { PlanTaskInput } from './learning-organization-api';
 
@@ -111,7 +112,7 @@ export type PathTransferPreview = {
 export type PathTransferResult = { plan_id: string; source_path: LearningPathView; path: LearningPathView };
 
 const path = (planId: string) => `/api/learning/plans/${encodeURIComponent(planId)}/path`;
-const post = <T>(url: string, body: unknown) => learningRequest<T>(url, { method: 'POST', body: JSON.stringify(body) });
+const post = <T>(url: string, body: unknown, scopeDigest?: string) => learningRequest<T>(url, { method: 'POST', headers: purgeHeaders(scopeDigest), body: JSON.stringify(body) });
 export function getLearningPath(planId: string): Promise<LearningPathView> {
   return learningRequest(path(planId), { cache: 'no-store' });
 }
@@ -141,8 +142,8 @@ export function restoreLearningPathDraft(planId: string, payload: { version_id: 
 export function startLearningPathTask(planId: string, payload: { version_id: string; node_id: string; delegation_id: string; expected_action_version: number; expected_revision: number; use_checkpoint: boolean; request_key: string }): Promise<{ session_id: string; revision: number; path_anchor?: Record<string, unknown> }> {
   return post(`${path(planId)}/start`, payload);
 }
-export function purgeLearningPathVersion(planId: string, versionId: string, revision: number, requestKey: string): Promise<{ path: LearningPathView; purge_report: PurgeReport }> {
-  return post(`${path(planId)}/versions/${encodeURIComponent(versionId)}/purge`, { expected_revision: revision, confirmation: 'PURGE', request_key: requestKey });
+export function purgeLearningPathVersion(planId: string, versionId: string, revision: number, requestKey: string, scopeDigest?: string): Promise<{ path: LearningPathView; purge_report: PurgeReport }> {
+  return post(`${path(planId)}/versions/${encodeURIComponent(versionId)}/purge`, { expected_revision: revision, confirmation: 'PURGE', request_key: requestKey }, scopeDigest);
 }
 export function getLearningPathPurgeStatus(planId: string, versionId: string): Promise<PurgeReport> {
   return learningRequest(`${path(planId)}/versions/${encodeURIComponent(versionId)}/purge-status`, { cache: 'no-store' });

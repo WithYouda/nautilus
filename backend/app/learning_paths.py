@@ -73,7 +73,7 @@ class LearningPaths:
     def _display(self, connection, owner, row, *, draft=False):
         data = json.loads(row['data_json'])
         private = read_private(connection,owner,row['id'] if draft else row['private_object_id'],
-                               row['revision'] if draft else row['private_revision'])
+                               row['revision'] if draft else row['private_revision'], event_id=None if draft else row['private_event_id'])
         visible = private is not None and row['purged_at'] is None
         value = {key:row[key] for key in (('id','revision','intent','source_version_id','restore_version_id') if draft else
                  ('id','route_id','previous_version_id','parent_version_id','branch_node_id','created_at'))}
@@ -107,7 +107,7 @@ class LearningPaths:
             for row in connection.execute('SELECT * FROM learning_path_decision WHERE owner_id=? AND plan_id=? ORDER BY rowid DESC', (owner,plan_id)):
                 value = dict(row)
                 version = owned(connection,owner,'learning_path_version',row['version_id'])
-                private = read_private(connection,owner,version['private_object_id'],version['private_revision'])
+                private = read_private(connection,owner,version['private_object_id'],version['private_revision'],event_id=version['private_event_id'])
                 value['reason'] = private.get('reason','') if private else ''
                 decisions.append(value)
             version_ids={version['id'] for version in versions}
@@ -236,14 +236,14 @@ class LearningPaths:
             point = self._checkpoint(connection,owner,plan_id,payload['version_id'])
             delegation=owned(connection,owner,'learning_delegation',payload['delegation_id'])
             applies = bool(point and point['node_id']==payload['node_id'] and point['delegation_id']==delegation['id'])
-            running=self.db.fetchone("SELECT 1 FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running'",(owner,delegation['id']))
+            running=self.db.fetchone("SELECT 1 FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running' AND execution_device_id=''",(owner,delegation['id']))
             if use_checkpoint and applies and not running and not point['available']:
                 raise DomainError('path_anchor_unavailable')
             previous=connection.execute('SELECT 1 FROM learning_command WHERE owner_id=? AND actor_id=? AND idempotency_key=?',(owner,owner,key)).fetchone()
             if previous is None and not running:
                 active=[row[0] for row in connection.execute('''SELECT d.action_id FROM learning_session s
                     JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
-                    WHERE s.owner_id=? AND s.status='running' ''',(owner,))]
+                    WHERE s.owner_id=? AND s.status='running' AND s.execution_device_id='' ''',(owner,))]
                 self._require_not_generating(owner,[delegation['action_id'],*active])
         result=self.learning.core.execute(self.learning.principal(identity),StartPathTask(plan_id=plan_id,**payload),key)
         if result.get('path_anchor') and not self._anchor_available(owner,dict(

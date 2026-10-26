@@ -1,3 +1,4 @@
+import { PurgeDeviceStatus } from './SyncPurgeScope';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLearningPurgeReport, type PurgeReport } from './api';
 
@@ -50,6 +51,7 @@ export default function PurgeStatus({ kind, objectId, onRetry, busy = false, ref
     {error && <p role="alert">{error}</p>}
     {report && <>
       <p>{report.status === 'complete' ? 'Nautilus 管理的副本已处理完成。' : report.status === 'pending' ? '清除尚未确认完成，可能仍在处理或已经中断；可刷新结果或重试。' : report.status === 'partial' ? 'Nautilus 管理的副本仅部分清除，请查看失败项并重试。' : '在线内容已清除，受管理副本尚未完整清除。'}</p>
+      <PurgeDeviceStatus report={report} />
       {report.updated_at && <p className="form-hint">最近更新：{new Date(report.updated_at).toLocaleString()}</p>}
       {report.files.length > 0 && <ul>{report.files.map((file, index) => <li key={`${file.name}:${index}`}>{file.name}：{file.status === 'cleared' ? '已清除' : '失败'}{file.reason ? ` · ${file.reason}` : ''}</li>)}</ul>}
       {report.external_limits.length > 0 && <><p>以下外部副本无法由 Nautilus 核实清除：</p><ul>{report.external_limits.map((limit, index) => <li key={index}>{limit}</li>)}</ul></>}

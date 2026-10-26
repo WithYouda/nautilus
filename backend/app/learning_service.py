@@ -184,10 +184,10 @@ class LearningService:
             )
         ]
         sessions = [
-            dict(row)
+            {**dict(row), 'local_execution': bool(row['local_execution'])}
             for row in self.database.fetchall(
                 """SELECT s.id, s.delegation_id, s.contract_version, s.status,
-                          s.started_at, s.ended_at, s.version,
+                          s.started_at, s.ended_at, s.version, (s.execution_device_id='') AS local_execution,
                           d.action_id, a.title AS action_title
                    FROM learning_session AS s
                    JOIN learning_delegation AS d
@@ -202,7 +202,7 @@ class LearningService:
         artifacts = [
             dict(row)
             for row in self.database.fetchall(
-                """SELECT ar.id, ar.content_version, ar.visibility, ar.evidence_status,
+                """SELECT ar.id, ar.content_version, ar.fact_event_id, ar.visibility, ar.evidence_status,
                           ar.version, raw.session_id, raw.content, raw.content_hash,
                           raw.privacy, raw.purged_at, raw.created_at,
                           s.delegation_id, a.title AS action_title
@@ -211,6 +211,7 @@ class LearningService:
                      ON raw.owner_id=ar.owner_id
                     AND raw.artifact_id=ar.id
                     AND raw.content_version=ar.content_version
+                    AND raw.fact_event_id=ar.fact_event_id
                    JOIN learning_session AS s
                      ON s.owner_id=raw.owner_id AND s.id=raw.session_id
                    JOIN learning_delegation AS d
@@ -383,9 +384,9 @@ class LearningService:
         principal = self.principal(identity)
         return self.core.execute(principal, CorrectArtifact(**payload), key)
 
-    def artifact(self, identity: dict[str, Any], artifact_id: str, content_version: int | None = None) -> dict[str, Any]:
+    def artifact(self, identity: dict[str, Any], artifact_id: str, content_version: int | None = None, *, fact_event_id: str | None = None) -> dict[str, Any]:
         principal = self.principal(identity)
-        return self.core.artifact(principal, artifact_id, content_version)
+        return self.core.artifact(principal, artifact_id, content_version, fact_event_id=fact_event_id)
 
     def events(self, identity: dict[str, Any], action_id: str) -> list[dict[str, Any]]:
         principal = self.principal(identity)

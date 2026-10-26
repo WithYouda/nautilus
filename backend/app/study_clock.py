@@ -39,7 +39,7 @@ class StudyClock:
 
     def _state(self, owner, now):
         clock = self.db.fetchone('SELECT revision FROM study_clock WHERE owner_id=?', (owner,))
-        row = self.db.fetchone("SELECT * FROM study_clock_period WHERE owner_id=? AND status!='finished'", (owner,))
+        row = self.db.fetchone("SELECT * FROM study_clock_period WHERE owner_id=? AND execution_device_id='' AND status!='finished'", (owner,))
         period = dict(row) if row else None
         if period:
             intervals = self.db.fetchall('SELECT * FROM study_clock_interval WHERE period_id=? ORDER BY started_at', (period['id'],))
@@ -75,13 +75,13 @@ class StudyClock:
                 raise DomainError('clock_state_conflict', 409)
             if operation == 'start':
                 period = {'id': str(uuid.uuid4())}
-                conn.execute("INSERT INTO study_clock_period VALUES (?,?,'running',?,NULL)", (period['id'], owner, stamp))
+                conn.execute("INSERT INTO study_clock_period (id,owner_id,status,started_at,finished_at,execution_device_id) VALUES (?,?,'running',?,NULL,'')", (period['id'], owner, stamp))
             if operation in ('start', 'resume'):
                 conn.execute('INSERT INTO study_clock_interval VALUES (?,?,?,NULL)', (str(uuid.uuid4()), period['id'], stamp))
-                conn.execute("UPDATE study_clock_period SET status='running' WHERE id=?", (period['id'],))
+                conn.execute("UPDATE study_clock_period SET status='running' WHERE id=? AND owner_id=? AND execution_device_id=''", (period['id'],owner))
             else:
                 conn.execute('UPDATE study_clock_interval SET ended_at=? WHERE period_id=? AND ended_at IS NULL', (stamp, period['id']))
-                conn.execute('UPDATE study_clock_period SET status=?, finished_at=? WHERE id=?', ('finished' if operation == 'finish' else 'paused', stamp if operation == 'finish' else None, period['id']))
+                conn.execute("UPDATE study_clock_period SET status=?, finished_at=? WHERE id=? AND owner_id=? AND execution_device_id=''", ('finished' if operation == 'finish' else 'paused', stamp if operation == 'finish' else None, period['id'],owner))
             conn.execute('INSERT INTO study_clock VALUES (?,?,?) ON CONFLICT(owner_id) DO UPDATE SET revision=excluded.revision, changed_at=excluded.changed_at', (owner, revision + 1, stamp))
             conn.execute('INSERT INTO study_clock_request VALUES (?,?,?)', (owner, key, fingerprint))
             return self._state(owner, now)

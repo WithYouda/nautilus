@@ -53,12 +53,12 @@ def private_payload(entries, org_revision):
     return {'private_refs':refs, 'content':canonical(bodies)} if entries else {}
 
 
-def read_private(connection, owner, kind, object_id, private_revision):
+def read_private(connection, owner, kind, object_id, private_revision, *, event_id=None):
     if connection.execute('SELECT 1 FROM learning_plan_private_tombstone WHERE owner_id=? AND kind=? AND object_id=?',
                           (owner, kind, object_id)).fetchone():
         return None
-    row = connection.execute('SELECT * FROM learning_plan_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-                             (owner, kind, object_id, private_revision)).fetchone()
+    from .branches import private_row
+    row = private_row(connection, 'learning_plan_private', owner, dict(kind=kind, object_id=object_id, revision=private_revision), event_id=event_id)
     if row is None:
         raise DomainError('organization_source_missing')
     if row['purged_at'] or row['content_json'] is None:
@@ -76,12 +76,12 @@ def _store_private(connection, event, payload):
         kind, object_id, value = ref['kind'], ref['id'], ref['revision']
         if kind not in {'plan', 'module'} or value != event['aggregate_version']:
             raise DomainError('event_scope_invalid')
-        row = connection.execute('SELECT * FROM learning_plan_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-                                 (event['owner_id'], kind, object_id, value)).fetchone()
+        row = connection.execute('SELECT * FROM learning_plan_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=? AND event_id=?',
+                                 (event['owner_id'], kind, object_id, value, event['event_id'])).fetchone()
         if row:
             if row['event_id'] != event['event_id']:
                 raise DomainError('event_scope_invalid')
-            actual = read_private(connection, event['owner_id'], kind, object_id, value)
+            actual = read_private(connection, event['owner_id'], kind, object_id, value, event_id=event['event_id'])
             if actual is not None and digest(actual) != ref['hash']:
                 raise DomainError('event_integrity_failed')
             continue
@@ -256,7 +256,7 @@ def dispatch_organization(core, connection, principal, command, command_id, key,
                 raise DomainError('version_conflict')
             if connection.execute('''SELECT 1 FROM learning_session s JOIN learning_delegation d
                 ON d.owner_id=s.owner_id AND d.id=s.delegation_id
-                WHERE d.owner_id=? AND d.action_id=? AND s.status='running' ''', (owner,command.action_id)).fetchone():
+                WHERE d.owner_id=? AND d.action_id=? AND s.status='running' AND s.execution_device_id='' ''', (owner,command.action_id)).fetchone():
                 raise DomainError('task_session_running')
     if isinstance(command,(ReviseModule,PurgeModuleContent)):
         require_module(connection,owner,command.plan_id,command.module_id)

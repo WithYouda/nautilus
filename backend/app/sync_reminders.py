@@ -67,7 +67,7 @@ def validate_payload(revision: dict, body: dict) -> None:
     except (ValueError, TypeError):
         _fail("invalid_revision")
     if (normalized["kind"] != KIND or normalized["schema_version"] != 1
-            or normalized["operation"] != "put"):
+            or normalized["operation"] not in {"put","resolve"}):
         _fail("unsupported")
     if normalized["refs"] or normalized["lineage"]:
         _fail("unexpected_dependencies")

@@ -29,6 +29,9 @@ def database(tmp_path):
     for owner in (OWNER, "other-owner"):
         db.connection.execute("INSERT INTO local_identity VALUES (?,?,?,?,?,?)",
                               (owner, owner + "-device", "Synthetic", "UTC", START, START))
+    SyncStore(db, PayloadCipher(Fernet.generate_key()), workspace_id="synthetic-workspace",
+              actor_id="synthetic-actor", device_id="synthetic-device", partition="learning")
+    db.connection.execute('INSERT INTO sync_owner_map VALUES (?,?)',(OWNER,PORTABLE_OWNER))
     try:
         yield db
     finally:
@@ -85,19 +88,26 @@ def snapshot(database):
             for table in ("study_clock", "study_clock_period", "study_clock_interval", "study_clock_request")}
 
 
-def test_capture_only_after_finished_and_preserves_all_intervals(database):
+def test_capture_closed_intervals_during_pause_resume_and_finish(database):
     recorder, service = runtime(database), clock(database)
     started = change(service, "start", 0, START)
     period_id = started["period"]["id"]
+    with database.transaction() as connection:
+        assert capture(recorder,connection,'initial-open',period_id) is None
+    published=[]
     for operation, local_revision, at in (("pause", 1, PAUSE), ("resume", 2, RESUME)):
-        with database.transaction() as connection:
-            assert capture(recorder, connection, "group-" + operation, period_id) is None
         change(service, operation, local_revision, at)
-    # A closed interval inside a paused period remains deliberately local.
+        with database.transaction() as connection:
+            item=capture(recorder,connection,'group-'+operation,period_id)
+        raw=database.fetchone('SELECT content_cipher FROM sync_payload WHERE sha256=?',(item[0]['revision']['payload']['sha256'],))[0]
+        body=parse(recorder.stores['learning'].cipher.open(raw));published.append(body)
+    assert [item['status'] for item in published]==['paused','running']
+    assert published[0]['intervals']==published[1]['intervals']
+    assert len(published[1]['intervals'])==1
     change(service, "pause", 3, FINISH)
     with database.transaction() as connection:
-        assert capture(recorder, connection, "group-paused", period_id) is None
-    assert database.fetchone("SELECT count(*) FROM sync_journal")[0] == 0
+        assert capture(recorder, connection, "group-paused", period_id) is not None
+    assert database.fetchone("SELECT count(*) FROM sync_journal")[0] == 3
     change(service, "finish", 4, FINISH)
     before = snapshot(database)
     with database.transaction() as connection:
@@ -109,20 +119,21 @@ def test_capture_only_after_finished_and_preserves_all_intervals(database):
     store = recorder.stores["learning"]
     payload = database.fetchone("SELECT content_cipher FROM sync_payload WHERE sha256=?", (wire_revision["payload"]["sha256"],))[0]
     body = parse(store.cipher.open(payload))
-    assert body == finished_body(period_id) | dict(intervals=[
+    assert wire_revision['schema_version']==2
+    assert body == finished_body(period_id) | dict(origin_device_id='synthetic-device',intervals=[
         dict(row) for row in database.fetchall("SELECT * FROM study_clock_interval WHERE period_id=? ORDER BY started_at,id", (period_id,))])
     assert required_blobs(wire_revision, body) == []
     assert dependencies == [wire_revision["payload"]]
     with database.transaction() as connection:
         assert capture(recorder, connection, "replay-group", period_id) is None
-    assert database.fetchone("SELECT count(*) FROM sync_journal")[0] == 1
+    assert database.fetchone("SELECT count(*) FROM sync_journal")[0] == 4
     assert snapshot(database) == before
 
 
 def test_finished_source_with_open_interval_rejects_inconsistent_commit(database):
     recorder = runtime(database)
     with database.transaction() as connection:
-        connection.execute("INSERT INTO study_clock_period VALUES (?,?,'finished',?,?)", ("incomplete", OWNER, START, FINISH))
+        connection.execute("INSERT INTO study_clock_period(id,owner_id,status,started_at,finished_at) VALUES (?,?,'finished',?,?)", ("incomplete", OWNER, START, FINISH))
         connection.execute("INSERT INTO study_clock_interval VALUES (?,?,?,NULL)", ("unclosed", "incomplete", START))
         with pytest.raises(SyncStorageError,match='finished_interval_incomplete'):
             capture(recorder, connection, "incomplete-group", "incomplete")
@@ -190,7 +201,7 @@ def test_projection_rejects_owner_and_active_id_collisions_without_mutation(data
         apply(database, body, owner="other-owner")
     active = change(clock(database), "start", 0, START)
     before = snapshot(database)
-    with pytest.raises(SyncStorageError, match="immutable_content"):
+    with pytest.raises(SyncStorageError, match="origin_mismatch"):
         apply(database, finished_body(active["period"]["id"]))
     colliding = finished_body("new-period")
     colliding["intervals"][0]["id"] = body["intervals"][0]["id"]
@@ -201,24 +212,27 @@ def test_projection_rejects_owner_and_active_id_collisions_without_mutation(data
 
 def test_capture_rejects_mutated_finished_facts_and_allows_owner_alias_change(database):
     recorder = runtime(database)
-    body = finished_body()
-    apply(database, body)
+    service=clock(database)
+    active=change(service,'start',0,START)
+    change(service,'pause',1,PAUSE);change(service,'resume',2,RESUME);change(service,'finish',3,FINISH)
+    identifier=active['period']['id']
+    interval=database.fetchone('SELECT id FROM study_clock_interval WHERE period_id=? ORDER BY started_at',(identifier,))[0]
     with database.transaction() as connection:
-        capture(recorder, connection, "first-group", body["id"])
+        capture(recorder, connection, "first-group", identifier)
     recorder.owner_mapping[OWNER] = "renamed-portable-owner"
     with database.transaction() as connection:
-        capture(recorder, connection, "owner-alias-group", body["id"])
+        capture(recorder, connection, "owner-alias-group", identifier)
     before = snapshot(database)
     with pytest.raises(SyncStorageError, match="immutable_content"):
         with database.transaction() as connection:
             connection.execute("UPDATE study_clock_interval SET ended_at=? WHERE id=?",
-                               ("2026-10-25T10:04:00+00:00", body["intervals"][0]["id"]))
-            capture(recorder, connection, "altered-group", body["id"])
+                               ("2026-10-25T10:04:00+00:00", interval))
+            capture(recorder, connection, "altered-group", identifier)
     assert snapshot(database) == before
     with pytest.raises(SyncStorageError, match="immutable_content"):
         with database.transaction() as connection:
-            connection.execute("UPDATE study_clock_period SET status='paused',finished_at=NULL WHERE id=?", (body["id"],))
-            capture(recorder, connection, "reopened-group", body["id"])
+            connection.execute("UPDATE study_clock_period SET status='paused',finished_at=NULL WHERE id=?", (identifier,))
+            capture(recorder, connection, "reopened-group", identifier)
     assert snapshot(database) == before
 
 

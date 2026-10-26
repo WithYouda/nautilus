@@ -32,7 +32,7 @@ def goal_review(connection, owner, goal_id):
             FROM learning_delegation WHERE owner_id=? AND action_id=? ORDER BY id''', (owner, task['id']))]
         task['running_session_ids'] = [row['id'] for row in connection.execute('''SELECT s.id
             FROM learning_session s JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
-            WHERE s.owner_id=? AND d.action_id=? AND s.status='running' ORDER BY s.id''', (owner, task['id']))]
+            WHERE s.owner_id=? AND d.action_id=? AND s.status='running' AND s.execution_device_id='' ORDER BY s.id''', (owner, task['id']))]
     # The confirmation must refer to the task/session state the user actually saw.
     snapshot = dict(goal=(goal['id'], goal['status'], goal['version']), plans=plans, tasks=tasks)
     review_key = hashlib.sha256(json.dumps(snapshot, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

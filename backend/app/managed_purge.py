@@ -111,6 +111,8 @@ class ManagedPurge:
         return owner
 
     def status(self, identity, kind, object_id):
+        if self.db.sync_capture is not None:
+            return self.db.sync_capture.runtime.purges.report(identity,kind,object_id)
         owner = self._owner(identity, kind, object_id)
         path = receipt_path(self.path, owner, kind, object_id)
         if not path.exists():
@@ -120,8 +122,12 @@ class ManagedPurge:
 
     def run(self, identity, kind, object_id, online_purge):
         if self.db.sync_capture is not None:
-            from .sync_storage import SyncStorageError
-            raise SyncStorageError('sync_domain_purge_unimplemented')
+            from .sync_purge_confirmation import confirmed_digest
+            runtime=self.db.sync_capture.runtime
+            value=runtime.purges.purge_domain(identity,kind,object_id,online_purge,confirmed_digest=confirmed_digest())
+            result=value['result'] or {}
+            result['purge']=runtime.purges.report(identity,kind,object_id)
+            return result
         owner = self._owner(identity, kind, object_id)
         principal = self.learning.principal(identity)
         report_path = receipt_path(self.path, owner, kind, object_id)

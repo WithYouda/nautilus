@@ -36,16 +36,19 @@ def source_available(connection, owner, source):
             WHERE c.owner_id=? AND c.id=?''', (owner, source_id)).fetchone()
         ok = bool(row and version in (None, row['version']) and not row['reason'])
         return ok, None if ok else 'unavailable'
-    row = connection.execute('''SELECT ar.visibility,raw.purged_at,raw.content FROM learning_raw_artifact raw
+    rows = connection.execute('''SELECT ar.visibility,raw.purged_at,raw.content FROM learning_raw_artifact raw
         JOIN learning_artifact ar ON ar.owner_id=raw.owner_id AND ar.id=raw.artifact_id
-        WHERE raw.owner_id=? AND raw.artifact_id=? AND raw.content_version=?''', (owner, source_id, version or 1)).fetchone()
+        WHERE raw.owner_id=? AND raw.artifact_id=? AND raw.content_version=?
+          AND (? IS NULL OR raw.fact_event_id=?)''',
+        (owner, source_id, version or 1, source.get('fact_event_id'), source.get('fact_event_id'))).fetchall()
+    row = rows[0] if len(rows) == 1 else None
     ok = bool(row and row['visibility'] == 'visible' and not row['purged_at'] and row['content'] is not None)
     return ok, None if ok else 'unavailable'
 
 
-def read_private(connection, owner, kind, object_id, revision=1):
-    row = connection.execute('SELECT * FROM learning_graph_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-                             (owner, kind, object_id, revision)).fetchone()
+def read_private(connection, owner, kind, object_id, revision=1, *, event_id=None):
+    from .branches import private_row
+    row = private_row(connection, 'learning_graph_private', owner, dict(kind=kind, object_id=object_id, revision=revision), event_id=event_id)
     if row is None:
         raise DomainError('graph_source_missing', 409)
     if row['purged_at'] or row['content_json'] is None:
@@ -55,14 +58,22 @@ def read_private(connection, owner, kind, object_id, revision=1):
     return json.loads(row['content_json'])
 
 
-def public_private(connection, owner, kind, object_id, revision=1):
-    content = read_private(connection, owner, kind, object_id, revision)
+def public_private(connection, owner, kind, object_id, revision=1, *, event_id=None, runtime=None):
+    content = read_private(connection, owner, kind, object_id, revision,event_id=event_id)
     if content is None:
         return dict(context_key='', rationale=None, uncertainty=None, source_refs=[], available=False)
     refs = []
     available = True
     for source in content.get('source_refs', []):
         ok, reason = source_available(connection, owner, source)
+        if not ok and runtime is not None and source['kind'] == 'artifact' and not source.get('fact_event_id'):
+            from .branches import private_row
+            from ..sync_legacy_artifact_source import resolve
+            private = private_row(connection, 'learning_graph_private', owner,
+                                  dict(kind=kind, object_id=object_id, revision=revision), event_id=event_id)
+            fact = resolve(runtime, connection, owner, 'learning_graph_private', private, source)
+            if fact is not None:
+                ok, reason = source_available(connection, owner, source | dict(fact_event_id=fact))
         refs.append({**source, 'available': ok, 'unavailable_reason': reason})
         available &= ok
     if not available:
@@ -91,6 +102,13 @@ def validate_relation(connection, owner, fields, exclude=None, *, check_sources=
         if source['kind'] != 'external':
             if source['kind'] == 'artifact' and 'version' not in source:
                 raise DomainError('graph_source_version_required', 422)
+            if source['kind'] == 'artifact' and 'fact_event_id' not in source and check_sources:
+                matches = connection.execute('SELECT fact_event_id FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=?',
+                    (owner,source['id'],source['version'])).fetchall()
+                if len(matches) > 1:
+                    raise DomainError('artifact_version_ambiguous', 409)
+                if matches:
+                    source['fact_event_id'] = matches[0][0]
             if source['kind'] in {'outcome','criterion'} and 'version' not in source:
                 source['version'] = (1 if source['kind'] == 'outcome' else
                     owned(connection, owner, 'learning_criterion_version', source['id'])['version'])
@@ -190,6 +208,8 @@ def dispatch_graph(connection, principal, command, command_id, key, now):
         return dict(id=run_id,event_id=event['event_id'],aggregate_version=event['aggregate_version'])
     if isinstance(command, (FinishGraphRun, CancelGraphRun)):
         row = owned(connection,owner,'learning_graph_run',command.run_id)
+        if row['execution_device_id'] and not isinstance(command,PurgeGraphRun):
+            raise DomainError('graph_run_remote')
         if row['revision'] != command.expected_revision:
             raise DomainError('version_conflict')
         if isinstance(command,PurgeGraphRun):
@@ -278,11 +298,11 @@ def dispatch_graph(connection, principal, command, command_id, key, now):
 
 def _store_private(connection,event,kind,object_id,revision,body=None,expected_hash=None):
     owner=event['owner_id']
-    row=connection.execute('SELECT * FROM learning_graph_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=?',
-        (owner,kind,object_id,revision)).fetchone()
+    row=connection.execute('SELECT * FROM learning_graph_private WHERE owner_id=? AND kind=? AND object_id=? AND revision=? AND event_id=?',
+        (owner,kind,object_id,revision,event['event_id'])).fetchone()
     if row:
         if row['purged_at'] is None:
-            actual=read_private(connection,owner,kind,object_id,revision)
+            actual=read_private(connection,owner,kind,object_id,revision,event_id=event['event_id'])
             if digest(actual)!=expected_hash:
                 raise DomainError('event_integrity_failed')
         return
@@ -294,15 +314,15 @@ def _store_private(connection,event,kind,object_id,revision,body=None,expected_h
     if digest(body)!=expected_hash:
         raise DomainError('event_integrity_failed')
     text=canonical(body)
-    connection.execute('INSERT INTO learning_graph_private VALUES (?,?,?,?,?,?,NULL)',
-        (owner,kind,object_id,revision,text,expected_hash))
+    connection.execute('INSERT INTO learning_graph_private VALUES (?,?,?,?,?,?,NULL,?)',
+        (owner,kind,object_id,revision,text,expected_hash,event['event_id']))
     refs=body.get('source_refs',[])
     if kind=='run':
         refs=[{'kind':'outcome','id':item['id'],'version':1} for item in body['inputs']]
     for ref in refs:
         if ref['kind']!='external':
-            connection.execute('INSERT OR IGNORE INTO learning_graph_source VALUES (?,?,?,?,?,?,?)',
-                (owner,kind,object_id,revision,ref['kind'],ref['id'],ref.get('version',1)))
+            connection.execute('INSERT OR IGNORE INTO learning_graph_source VALUES (?,?,?,?,?,?,?,?)',
+                (owner,kind,object_id,revision,ref['kind'],ref['id'],ref.get('version',1),event['event_id']))
 
 
 def apply_graph_event(connection,event,payload):
@@ -340,8 +360,8 @@ def apply_graph_event(connection,event,payload):
         history={**row,'status':status}
     elif kind=='graph.run_started':
         _store_private(connection,event,'run',object_id,1,expected_hash=payload['content_hash'])
-        connection.execute('INSERT INTO learning_graph_run VALUES (?,?,1,\'running\',NULL,?,?,?,NULL,NULL)',
-            (object_id,owner,canonical(payload['outcome_ids']),canonical(payload['provider_snapshot']),now))
+        connection.execute('INSERT INTO learning_graph_run VALUES (?,?,1,\'running\',NULL,?,?,?,NULL,NULL,?)',
+            (object_id,owner,canonical(payload['outcome_ids']),canonical(payload['provider_snapshot']),now,event.get('_execution_device_id','')))
     elif kind=='graph.run_finished':
         bodies=json.loads(event['_private_content']) if '_private_content' in event else {}
         for proposal in payload['candidates']:

@@ -269,6 +269,8 @@ impl GroupManifest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct PurgeFence {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_origin: Option<bool>,
     pub purge_id: String,
     pub workspace_id: String,
     pub initiator_device_id: String,
@@ -280,9 +282,13 @@ pub struct PurgeFence {
 }
 impl PurgeFence {
     pub fn validate(&self) -> Result<()> {
+        if self.legacy_origin == Some(false) {
+            return Err(Error::Invalid("legacy purge origin"));
+        }
         nonempty(&self.purge_id)?;
         nonempty(&self.workspace_id)?;
         nonempty(&self.initiator_device_id)?;
+        nonempty(&self.created_at)?;
         if self.closure_rule_version != 1 {
             return Err(Error::Version);
         }
@@ -317,6 +323,76 @@ pub struct PurgeReceipt {
     pub device_id: String,
     pub status: PurgeStatus,
 }
+impl PurgeReceipt {
+    pub fn validate(&self) -> Result<()> {
+        nonempty(&self.purge_id)?;
+        nonempty(&self.device_id)
+    }
+}
+/// Historical holder information, not authority to establish a connection.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct MemberEdge {
+    pub left: String,
+    pub right: String,
+    pub pairing_id: String,
+    pub active: bool,
+    pub reporter: String,
+}
+impl MemberEdge {
+    pub fn validate(&self) -> Result<()> {
+        nonempty(&self.left)?;
+        nonempty(&self.right)?;
+        nonempty(&self.pairing_id)?;
+        if self.left == self.right || (self.reporter != self.left && self.reporter != self.right) {
+            return Err(Error::Invalid("member edge"));
+        }
+        Ok(())
+    }
+}
+/// A bounded page of purge control facts. Dependencies may be on earlier pages.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PurgeState {
+    pub workspace_id: String,
+    pub state_digest: String,
+    pub devices: Vec<String>,
+    pub edges: Vec<MemberEdge>,
+    pub fences: Vec<PurgeFence>,
+    pub receipts: Vec<PurgeReceipt>,
+    pub next_page: Option<String>,
+}
+impl PurgeState {
+    pub fn validate(&self) -> Result<()> {
+        nonempty(&self.workspace_id)?;
+        if !canonical::hash_valid(&self.state_digest) {
+            return Err(Error::Invalid("purge state digest"));
+        }
+        if let Some(cursor) = &self.next_page {
+            nonempty(cursor)?;
+        }
+        for device in &self.devices {
+            nonempty(device)?;
+        }
+        for edge in &self.edges {
+            edge.validate()?;
+        }
+        for fence in &self.fences {
+            fence.validate()?;
+            if fence.workspace_id != self.workspace_id {
+                return Err(Error::Unauthorized);
+            }
+        }
+        for receipt in &self.receipts {
+            receipt.validate()?;
+            // Reachability is a current host view, never a durable receipt.
+            if receipt.status == PurgeStatus::Unreachable {
+                return Err(Error::Invalid("purge receipt status"));
+            }
+        }
+        Ok(())
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct RedactedEntry {
@@ -330,4 +406,17 @@ pub struct RedactedEntry {
     /// must be checked by the registered domain closure adapter, never trusted.
     pub lineage_path: Vec<ObjectId>,
     pub group_member_index: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof_version: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement: Option<HistoryReplacement>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryReplacement {
+    pub source_revision_id: String,
+    pub revision: Revision,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_revision: Option<Revision>,
 }

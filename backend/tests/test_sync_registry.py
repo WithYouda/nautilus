@@ -1,4 +1,4 @@
-"""The S1 registry is an inventory gate, not a working sync adapter."""
+"""Actual schema and typed adapter registration stay closed to unknown data."""
 import ast
 import copy
 import json
@@ -11,9 +11,10 @@ from app.coach_reminders import ReminderSettings, StudyTime
 from app.learning_storage import open_learning_database
 from app.search_catalog import SEARCH_CATALOG
 from app.sync_registry import (
-    CLASSIFICATIONS, REGISTRY_PATH, SyncRegistryError, load_registry,
+    CLASSIFICATIONS, DOMAIN_ADAPTERS, REGISTRY_PATH, SyncRegistryError, load_registry,
     prepare_export_record, prepare_setting_export, require_complete_support,
-    setting_definition, validate_schema_coverage, validate_settings_coverage,
+    setting_definition, validate_adapter_coverage, validate_private_body,
+    validate_schema_coverage, validate_settings_coverage,
 )
 
 
@@ -41,9 +42,9 @@ def test_registry_covers_actual_migrated_schemas(databases, registry):
     main = validate_schema_coverage(databases["main"], "main", registry)
     learning = validate_schema_coverage(databases["learning"], "learning", registry)
     assert (main.tables, main.columns) == (19, 208)
-    assert (learning.tables, learning.columns) == (112, 1000)
+    assert (learning.tables, learning.columns) == (113, 1017)
     assert registry["partitions"]["main"]["migration_ceiling"] == 10
-    assert registry["partitions"]["learning"]["migration_ceiling"] == 50
+    assert registry["partitions"]["learning"]["migration_ceiling"] == 56
 
 
 @pytest.mark.parametrize("partition", ["main", "learning"])
@@ -133,8 +134,17 @@ def test_local_execution_credentials_and_rebuildable_positions_are_explicit(regi
     for table in ("learning_stream_head", "learning_projection_position", "learning_derived_state"):
         assert learning[table]["classification"] == "rebuildable"
     for table in ("study_clock_interval", "study_clock_period", "learning_session"):
-        assert learning[table]["activity_policy"]["status"] == "unimplemented"
+        assert learning[table]["activity_policy"]["status"] == "registered"
     assert learning["learning_coach_settings"]["decision_status"] == "confirmed_device_local_activation"
+    anchor = learning["local_identity"]
+    assert anchor["classification"] == "device_local"
+    assert anchor["adapter_kinds"] == []
+    assert anchor["owner_anchor_binding"]["source"] == "main.local_identity"
+    for name in ("id", "device_id", "created_at"):
+        assert anchor["columns"][name]["classification"] == "device_local"
+    for name in ("display_name", "timezone", "updated_at"):
+        assert anchor["columns"][name]["classification"] == "rebuildable"
+    assert registry["partitions"]["main"]["tables"]["local_identity"]["adapter_kinds"] == ["display_profile"]
 
 
 def test_coach_preferences_sync_but_activation_stays_on_each_device(registry):
@@ -157,16 +167,80 @@ def test_coach_preferences_sync_but_activation_stays_on_each_device(registry):
     assert list(StudyTime.model_fields) == registry["source_inventory"]["reminder_study_time_fields"]
 
 
-def test_classified_inventory_does_not_advertise_working_adapters(databases, registry):
+def test_complete_adapters_require_live_inventory_and_consistent_claim(databases, registry):
     settings = {store: {} for store in registry["persistent_settings"]}
-    with pytest.raises(SyncRegistryError, match="complete_sync_unimplemented"):
-        require_complete_support(databases["main"], databases["learning"], settings, registry)
+    assert registry["support_level"] == "complete"
+    assert registry["complete_sync_supported"] is True
+    require_complete_support(databases["main"], databases["learning"], settings, registry)
     with pytest.raises(SyncRegistryError, match="setting_store_coverage_missing"):
         require_complete_support(databases["main"], databases["learning"], {}, registry)
     changed = copy.deepcopy(registry)
-    changed["complete_sync_supported"] = True
-    with pytest.raises(SyncRegistryError, match="unimplemented_support_claim"):
+    changed["support_level"] = "adapter_registered"
+    with pytest.raises(SyncRegistryError, match="invalid_support_claim"):
         require_complete_support(databases["main"], databases["learning"], settings, changed)
+    changed["complete_sync_supported"] = False
+    require_complete_support(databases["main"], databases["learning"], settings, changed)
+
+
+def test_domain_and_schema_declarations_are_bound_to_actual_dispatchers(registry):
+    validate_adapter_coverage(registry)
+    assert set(registry["capabilities"]) == set(DOMAIN_ADAPTERS)
+    adapters = registry["adapters"]
+    assert adapters["learning_stream"]["module"] == "app.sync_learning_stream"
+    assert adapters["learning_stream"]["variants"]["6"] == "app.sync_core_branches"
+    assert adapters["learning_stream"]["schemas"] == [1, 2, 3, 5, 6]
+    assert adapters["learning_stream"]["history_only_schemas"] == [3]
+    assert adapters["learning_evidence_stream"]["variants"]["4"] == "app.sync_evidence_redaction"
+    assert adapters["learning_evidence_stream"]["native_history_replacement"] == "app.sync_native_redaction"
+    for kind in ("material_version", "material_ocr"):
+        assert adapters[kind]["schemas"] == [1, 5]
+        assert adapters[kind]["variants"]["5"] == "app.sync_baseline_material"
+    assert registry["private_sources"]["learning_graph_private"]["key"][-1] == "event_id"
+    changed = copy.deepcopy(registry)
+    del changed["capabilities"]["materials"]
+    with pytest.raises(SyncRegistryError, match="domain_coverage_missing"):
+        validate_adapter_coverage(changed)
+    changed = copy.deepcopy(registry)
+    changed["adapters"]["learning_stream"]["schemas"].append(7)
+    with pytest.raises(SyncRegistryError, match="adapter_coverage_changed"):
+        validate_adapter_coverage(changed)
+    changed = copy.deepcopy(registry)
+    changed["capabilities"]["materials"]["required"] = "domain.future.v1"
+    with pytest.raises(SyncRegistryError, match="domain_adapter_incomplete"):
+        validate_adapter_coverage(changed)
+    changed = copy.deepcopy(registry)
+    changed["partitions"]["learning"]["tables"]["learning_material_original"]["adapter_kinds"] = ["conversation"]
+    with pytest.raises(SyncRegistryError, match="entry_adapter_incomplete"):
+        validate_adapter_coverage(changed)
+
+
+@pytest.mark.parametrize("table,kind,path,body", [
+    ("learning_graph_private", "relation", "source_refs[].fact_event_id", {
+        "context_key": "context", "rationale": "reason", "uncertainty": "",
+        "source_refs": [{"kind": "artifact", "id": "artifact", "version": 2, "fact_event_id": "fact"}],
+    }),
+    ("learning_coach_private", "run", "inputs.authorization.artifacts[].fact_event_id", {
+        "inputs": {"schema_version": 1, "scope": "global", "plan_id": None, "refs": [], "signals": [],
+            "actions": [], "routes": [], "arrangements": [], "feedback": [], "targets": [],
+            "authorization": {"request_id": "request", "grant_id": "grant", "candidate_id": "candidate",
+                "action_id": "action", "purpose": "purpose", "content_granularity": "full_text",
+                "expires_at": "2026-10-27T10:00:00+00:00", "available_artifact_count": 1, "limited": False,
+                "artifacts": [{"id": "artifact", "version": 2, "session_id": "session", "start": 0, "end": 3,
+                    "content": "raw", "content_hash": "0" * 64, "partial": False, "fact_event_id": "fact"}]}},
+    }),
+])
+def test_source_fact_pins_are_classified_and_nested_unknown_fields_rejected(registry, table, kind, path, body):
+    validate_private_body(table, kind, body, registry)
+    changed = copy.deepcopy(registry)
+    del changed["partitions"]["learning"]["tables"][table]["columns"]["content_json"]["nested_fields"][path]
+    with pytest.raises(SyncRegistryError, match="unclassified_nested_field"):
+        validate_adapter_coverage(changed)
+    unknown = copy.deepcopy(body)
+    source = unknown["source_refs"][0] if table == "learning_graph_private" else unknown["inputs"]["authorization"]["artifacts"][0]
+    source["future_source_secret"] = "SYNTHETIC-SECRET"
+    with pytest.raises(SyncRegistryError, match="unclassified_nested_field") as error:
+        validate_private_body(table, kind, unknown, registry)
+    assert "SYNTHETIC-SECRET" not in str(error.value)
 
 
 @pytest.mark.parametrize("partition,table,record,reason", [
@@ -239,7 +313,7 @@ def test_device_local_setting_is_rejected_without_inspecting_its_contents(regist
         prepare_setting_export("credential_store", key, {"secret": "SYNTHETIC-SECRET"}, registry)
 
 
-def test_even_clean_business_preferences_need_an_implemented_adapter(registry):
+def test_even_clean_business_preferences_cannot_use_a_raw_setting_export(registry):
     with pytest.raises(SyncRegistryError, match="export_allowlist_adapter_unimplemented"):
         prepare_setting_export("credential_store", "learning-preferences:o", {"teaching_mode": "stepwise"}, registry)
 
@@ -319,4 +393,5 @@ def test_all_json_columns_require_allowlist_adapters(registry):
             for name, field in entry["columns"].items():
                 if field["classification"] == "sync" and name.endswith("_json"):
                     assert field["export_policy"] == "typed_allowlist_required"
-                    assert field["adapter_status"] == "unimplemented"
+                    assert field["adapter_status"] == "registered"
+                    assert field["adapter"] in entry["adapter_kinds"]

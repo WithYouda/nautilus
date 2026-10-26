@@ -105,6 +105,11 @@ def test_independent_schema_and_reopen_are_stable(tmp_path):
                 "047_learning_task_removal",
                 "048_background_coach",
                 "049_coach_conversation_reminders",
+                "050_study_clock",
+                "051_execution_device",
+                "052_reminder_execution_device",
+                "053_clock_execution_device",
+                "054_learning_artifact_branches",
             ]
             assert database.fetchone("PRAGMA integrity_check")[0] == "ok"
             assert database.fetchall("PRAGMA foreign_key_check") == []
@@ -200,6 +205,11 @@ def test_learning_database_upgrades_from_016_with_existing_rows(tmp_path):
             "047_learning_task_removal",
             "048_background_coach",
             "049_coach_conversation_reminders",
+            "050_study_clock",
+            "051_execution_device",
+            "052_reminder_execution_device",
+            "053_clock_execution_device",
+            "054_learning_artifact_branches",
         ]
         assert database.fetchone(
             "SELECT display_name FROM local_identity WHERE id='upgrade-owner'"
@@ -300,7 +310,8 @@ def stored_artifact(domain_rows):
             ('delegation-a', 'owner-a', 'action-a', 'outcome-a', 'criterion-a-approved', 1, 'active', 1, 'synthetic-time')""")
         connection.execute("""INSERT INTO learning_contract_version VALUES
             ('delegation-a', 'owner-a', 1, 'Synthetic boundary', 'Synthetic stop', 10, 'criterion-a-approved', 'synthetic-time')""")
-        connection.execute("""INSERT INTO learning_session VALUES
+        connection.execute("""INSERT INTO learning_session
+            (id, owner_id, delegation_id, contract_version, status, started_at, ended_at, version) VALUES
             ('session-a', 'owner-a', 'delegation-a', 1, 'running', 'synthetic-time', NULL, 1)""")
         connection.execute("""INSERT INTO learning_command VALUES
             ('command-a', 'owner-a', 'owner-a', 'request-a', 'SyntheticCommand', ?, '{}', 'synthetic-time')""", ("0" * 64,))
@@ -315,7 +326,7 @@ def stored_artifact(domain_rows):
             ('artifact-a', 1, 'owner-a', 'session-a', 'event-a', 'synthetic-output', ?, 'private', 'synthetic-time', NULL)""",
             (hashlib.sha256(b"synthetic-output").hexdigest(),))
         connection.execute("""INSERT INTO learning_artifact VALUES
-            ('artifact-a', 'owner-a', 1, 'visible', 'eligible', 1)""")
+            ('artifact-a', 'owner-a', 1, 'visible', 'eligible', 1, 'event-a')""")
     return database
 
 
@@ -324,7 +335,7 @@ def stored_artifact(domain_rows):
     "DELETE FROM learning_raw_artifact",
     "UPDATE learning_event SET payload_json='{}'",
     "DELETE FROM learning_event",
-    "INSERT INTO learning_session VALUES ('session-b','owner-a','delegation-a',1,'running','synthetic-time',NULL,1)",
+    "INSERT INTO learning_session (id,owner_id,delegation_id,contract_version,status,started_at,ended_at,version) VALUES ('session-b','owner-a','delegation-a',1,'running','synthetic-time',NULL,1)",
     "INSERT INTO learning_raw_artifact SELECT * FROM learning_raw_artifact",
     "INSERT INTO learning_projection_position VALUES ('owner-b','artifact','artifact-a',1,1,'event-a')",
     "INSERT INTO learning_projection_position VALUES ('owner-a','artifact','artifact-a',0,1,'event-a')",
@@ -338,13 +349,12 @@ def test_storage_invariants_reject_invalid_writes(stored_artifact, statement):
 
 @pytest.mark.parametrize("overrides", [
     {"event_id": "event-a", "aggregate_version": 2},
-    {"event_id": "event-b"},
     {"event_id": "event-b", "aggregate_version": 0},
     {"event_id": "event-b", "aggregate_version": 2, "event_version": 0},
     {"event_id": "event-b", "aggregate_version": 2, "owner_id": "owner-b"},
     {"event_id": "event-b", "aggregate_version": 2, "idempotency_key": "different-key"},
 ])
-def test_event_unique_version_and_command_scope_constraints(stored_artifact, overrides):
+def test_event_identity_and_command_scope_constraints(stored_artifact, overrides):
     event = dict(stored_artifact.fetchone("SELECT * FROM learning_event"))
     del event["position"]
     event.update(overrides)

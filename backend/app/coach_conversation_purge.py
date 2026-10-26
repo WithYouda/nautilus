@@ -87,9 +87,11 @@ class CoachConversationPurge:
         self._require_owner(owner,identifier)
         path=receipt_path(self.db.database_path,owner,'coach_conversation',identifier)
         report=json.loads(path.read_text()) if path.exists() else {'status':'not_requested','files':[],'external_limits':EXTERNAL_LIMITS}
+        if self.db.sync_capture is not None:
+            report=self.db.sync_capture.runtime.purges.report(identity,'coach_conversation',identifier)
         impact={'conversations':1,'messages':self.chats.database.fetchone('SELECT COUNT(*) FROM message WHERE conversation_id=?',(identifier,))[0],
             'runs':self.chats.database.fetchone('SELECT COUNT(*) FROM ai_run WHERE identity_id=? AND conversation_id=?',(owner,identifier))[0]}
-        return {'purge_report':{k:v for k,v in report.items() if k in {'status','files','external_limits','updated_at'}},'impact':impact}
+        return {'purge_report':{k:v for k,v in report.items() if k in {'status','files','external_limits','updated_at','sync'}},'impact':impact}
 
     def _ordinary(self,owner,now,**kwargs):
         db=self.chats.database
@@ -103,8 +105,22 @@ class CoachConversationPurge:
 
     async def purge(self,identity,identifier,key):
         if self.db.sync_capture is not None:
-            from .sync_storage import SyncStorageError
-            raise SyncStorageError('sync_domain_purge_unimplemented')
+            from .sync_purge_confirmation import confirmed_digest
+            runtime=self.db.sync_capture.runtime
+            owner=self.service.learning.principal(identity).owner_id
+            self._require_owner(owner,identifier)
+            def clear():
+                prior=self.db.fetchone("SELECT result_id FROM learning_coach_request WHERE owner_id=? AND scope='purge' AND request_key=?",(owner,key))
+                if prior and prior[0]!=identifier:raise ConversationError('本次清除请求已用于其他对话')
+                if prior is None:
+                    with self.db.transaction(immediate=True) as c:
+                        c.execute("INSERT INTO learning_coach_request VALUES (?,'purge',?,?,?,?)",(owner,key,digest(identifier),identifier,_now()))
+                return {}
+            runtime.purges.purge_domain(identity,'coach_conversation',identifier,clear,confirmed_digest=confirmed_digest())
+            if self.service.manager:
+                runs=[row[0] for row in self.chats.database.fetchall('SELECT id FROM ai_run WHERE conversation_id=? AND identity_id=?',(identifier,owner))]
+                self.service.manager.forget_material_runs(runs)
+            return {'coach':self.service.info(self.service.mapping(owner,identifier)),**self.status(identity,identifier)}
         owner=self.service.learning.principal(identity).owner_id
         self._require_owner(owner,identifier)
         with self.service.lock,storage_lock(self.db.database_path),storage_lock(self.chats.database.database_path):

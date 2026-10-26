@@ -86,6 +86,7 @@ def create_app(
     provider_transport: AsyncBaseTransport | None = None,
     sync_runtime_factory=None,
     sync_transport_factory=None,
+    sync_restore_binding=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -104,8 +105,19 @@ def create_app(
         gate=WorkspaceGate(directory(app_settings.database_path)/'sync-v3-writer.lock')
         try:
             register_workspace(gate,[app_settings.database_path,learning_path])
-            async with service_lifespan(app,gate):
-                yield
+            from contextlib import nullcontext
+            from .sync_restore import assert_restore_ready,recovery_startup
+            if sync_restore_binding is not None and sync_runtime_factory is None:
+                from .sync_storage import SyncStorageError
+                raise SyncStorageError('sync_restore_bound_runtime_required')
+            # Only a trusted host supplies this binding. The exception is
+            # scoped to the actual lifespan thread and lasts through recovery.
+            with recovery_startup(sync_restore_binding) if sync_restore_binding is not None else nullcontext(None) as restored_actor:
+                assert_restore_ready(app_settings.database_path)
+                assert_restore_ready(learning_path)
+                app.state.sync_restore_actor=restored_actor
+                async with service_lifespan(app,gate):
+                    yield
         finally:
             transport=getattr(app.state,'sync_transport',None)
             if transport is not None:
@@ -162,6 +174,12 @@ def create_app(
             # Trusted host binding; never accept workspace/actor/owner authority
             # from an HTTP request. S3 supplies the paired-peer authorizer.
             app.state.sync_capture=sync_runtime_factory(material_service,workspace_gate,identity)
+            if app.state.sync_restore_actor is not None:
+                from .sync_restore import finish_restore
+                from .sync_storage import SyncStorageError
+                if app.state.sync_capture.actor != app.state.sync_restore_actor:
+                    raise SyncStorageError('sync_restore_actor_mismatch')
+                finish_restore(app.state.sync_capture)
         ocr_service = MaterialOCR(material_service, credential_store, transport=provider_transport)
         ocr_service.recover()
         obsidian_service = ObsidianService(credential_store, material_service)
@@ -336,6 +354,8 @@ def create_app(
     )
     @app.middleware('http')
     async def diagnostic_requests(request, call_next):
+        from .sync_purge_confirmation import scope_digest
+        confirmation=scope_digest.set(request.headers.get('X-Nautilus-Purge-Scope'))
         request.state.diagnostic_id = str(uuid4())
         started = monotonic()
         status = 500
@@ -347,6 +367,7 @@ def create_app(
                 response.headers['Cache-Control'] = 'no-store'
             return response
         finally:
+            scope_digest.reset(confirmation)
             owner = getattr(request.state, 'diagnostic_owner', None)
             service = getattr(request.app.state, 'diagnostics', None)
             route = getattr(request.scope.get('route'), 'path', None)
@@ -358,6 +379,15 @@ def create_app(
                     level='error' if status >= 500 else 'warning' if status >= 400 else 'info',
                     request_id=request.state.diagnostic_id, method=request.method, route=route,
                     status=status, code=f'HTTP_{status}', duration_ms=round((monotonic() - started) * 1000))
+
+    from .sync_storage import SyncStorageError
+    from fastapi.responses import JSONResponse
+
+    @app.exception_handler(SyncStorageError)
+    async def sync_failure(request,error):
+        code=str(error)
+        return JSONResponse(status_code=409 if code in {'sync_purge_preview_changed','sync_conflict_preview_changed'} else 503,
+                            content={'detail':code})
 
     app.include_router(diagnostics.router)
     app.include_router(system.router)

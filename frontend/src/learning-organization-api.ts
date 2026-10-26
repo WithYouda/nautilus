@@ -1,3 +1,4 @@
+import { purgeHeaders } from './api';
 import { learningRequest, type PurgeReport } from './api';
 
 export type PlanOrganizationChild = {
@@ -44,7 +45,7 @@ export type PlanTaskInput = OrganizationVersion & {
 };
 
 const planPath = (id: string) => `/api/learning/plans/${encodeURIComponent(id)}`;
-const post = <T>(path: string, payload: unknown) => learningRequest<T>(path, { method: 'POST', body: JSON.stringify(payload) });
+const post = <T>(path: string, payload: unknown, scopeDigest?: string) => learningRequest<T>(path, { method: 'POST', headers: purgeHeaders(scopeDigest), body: JSON.stringify(payload) });
 
 export function organizationRequestKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -73,8 +74,8 @@ export function createPlanTask(planId: string, payload: PlanTaskInput): Promise<
 function contentPath(planId: string, moduleId: string | null) {
   return moduleId ? `${planPath(planId)}/modules/${encodeURIComponent(moduleId)}/content` : `${planPath(planId)}/organization-content`;
 }
-export function purgePlanOrganizationContent(planId: string, moduleId: string | null, payload: OrganizationVersion): Promise<OrganizationWriteResult & { purge_report: PurgeReport }> {
-  return post(`${contentPath(planId, moduleId)}/purge`, { ...payload, confirmation: 'PURGE' });
+export function purgePlanOrganizationContent(planId: string, moduleId: string | null, payload: OrganizationVersion, scopeDigest?: string): Promise<OrganizationWriteResult & { purge_report: PurgeReport }> {
+  return post(`${contentPath(planId, moduleId)}/purge`, { ...payload, confirmation: 'PURGE' }, scopeDigest);
 }
 export function getPlanOrganizationPurgeStatus(planId: string, moduleId: string | null): Promise<PurgeReport> {
   return learningRequest(`${contentPath(planId, moduleId)}/purge-status`, { cache: 'no-store' });

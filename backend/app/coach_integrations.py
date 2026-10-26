@@ -9,6 +9,37 @@ PURGE_BARRIERS=(('learning_coach_private',('owner_id','run_id','revision')),
                 ('learning_coach_conversation',('owner_id','conversation_id')))
 PRIVATE_COLUMNS={'learning_coach_private':['content_json','content_hash'],'learning_agent_permission_request':['purpose']}
 
+def erase_answer_dependencies(c,owner,now,*,source_message_ids=(),source_turn_ids=()):
+    """Erase only coach copies with an exact recorded answer dependency.
+
+    Call inside the learning eraser's transaction, before taking its after
+    image. Ordinary IDs are assistant response-message IDs; discussion IDs are
+    turn IDs. Source availability/body text is deliberately irrelevant: the
+    business answer may already be erased on retry or in a managed backup.
+
+    run_source and signal retain the original typed relationship after private
+    JSON is gone. This existing index makes repeat erasure possible without a
+    new persistent field or a guess based on plan/session/text similarity.
+    Returns the directly matched run IDs; erase_private also clears its exact
+    permission-derived followups and revokes their existing read grants.
+    """
+    sources={'conversation':set(source_message_ids),'discussion':set(source_turn_ids)}
+    if not any(sources.values()) or not c.execute("SELECT 1 FROM sqlite_master WHERE name='learning_coach_private'").fetchone():
+        return []
+    rows=c.execute('''SELECT p.run_id,s.answer_kind,s.answer_id
+        FROM learning_coach_private p JOIN json_each(p.content_json,'$.inputs.refs') ref
+        JOIN learning_coach_signal s ON s.owner_id=p.owner_id AND s.id=json_extract(ref.value,'$.id')
+        WHERE p.owner_id=? AND p.purged_at IS NULL AND json_extract(ref.value,'$.kind')='answer'
+        UNION
+        SELECT x.run_id,s.answer_kind,s.answer_id
+        FROM learning_coach_run_source x JOIN learning_coach_signal s
+            ON s.owner_id=x.owner_id AND s.id=x.source_id
+        WHERE x.owner_id=? AND x.source_kind='answer' ''',(owner,owner)).fetchall()
+    runs=sorted({row['run_id'] for row in rows if row['answer_id'] in sources.get(row['answer_kind'],set())})
+    for run in runs:
+        erase_private(c,owner,run,now)
+    return runs
+
 def erase_managed(c,owner,kind,identifier,now,*,submission_ids=(),artifact_ids=()):
     if kind=='coach_conversation':
         from .coach_conversation_purge import erase_learning

@@ -16,6 +16,27 @@ def parse(value): return datetime.fromisoformat(value.replace('Z','+00:00'))
 def iso(value): return value.astimezone(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z')
 
 
+def _local_occurrence(c, owner, scheduled):
+    legacy=digest({'owner':owner,'scheduled_at':scheduled})
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='sync_identity' AND type='table'").fetchone():
+        return legacy
+    identity=c.execute('SELECT workspace_id,device_id,actor_id FROM sync_identity').fetchone()
+    if identity is None:
+        return legacy
+    existing=c.execute("""SELECT occurrence_key FROM learning_coach_reminder
+        WHERE owner_id=? AND execution_device_id=''
+        AND (occurrence_key=? OR (stage IN ('initial','quiet_digest') AND scheduled_at=?))
+        ORDER BY rowid LIMIT 1""",(owner,legacy,scheduled)).fetchone()
+    if existing:
+        return existing[0]
+    mapping=c.execute('SELECT workspace_owner FROM sync_owner_map WHERE local_owner=?',(owner,)).fetchone()
+    if mapping is None:
+        from .sync_storage import SyncStorageError
+        raise SyncStorageError('sync_reminder_owner_mapping')
+    return digest({'workspace':identity[0],'device':identity[1],'actor':identity[2],
+                   'owner':mapping[0],'scheduled_at':scheduled})
+
+
 class StudyTime(BaseModel):
     model_config=ConfigDict(extra='forbid')
     id:str=Field(min_length=1,max_length=100)
@@ -86,7 +107,7 @@ def current_items(c, owner):
         value['execution_started']=bool(c.execute('''SELECT 1 FROM learning_commitment_execution x
             JOIN learning_session s ON s.owner_id=x.owner_id AND s.id=x.session_id
             WHERE x.owner_id=? AND x.item_id=? AND x.due_at IS ? LIMIT 1''',(owner,value['id'],value['future_due_at'])).fetchone())
-        value['running']=bool(c.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running' LIMIT 1",(owner,value['delegation_id'])).fetchone())
+        value['running']=bool(c.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND delegation_id=? AND status='running' AND execution_device_id='' LIMIT 1",(owner,value['delegation_id'])).fetchone())
         value['begun']=value['execution_started'] or value['running'] or bool(c.execute('''SELECT 1 FROM learning_session
             WHERE owner_id=? AND delegation_id=? AND julianday(started_at)>=julianday(?) LIMIT 1''',
             (owner,value['delegation_id'],value['updated_at'])).fetchone())
@@ -128,7 +149,7 @@ class CoachReminders:
                 (owner,old['revision']+1,json.dumps(stored),now))
             c.execute('INSERT INTO learning_coach_request VALUES (?,\'reminder_settings\',?,?,NULL,?)',(owner,key,fingerprint,now))
             # Unsent occurrences are recomputed; dispatch history and its budget stay durable.
-            c.execute("UPDATE learning_coach_reminder SET status='unavailable',reason='settings_changed',revision=revision+1 WHERE owner_id=? AND status='pending'",(owner,))
+            c.execute("UPDATE learning_coach_reminder SET status='unavailable',reason='settings_changed',revision=revision+1 WHERE owner_id=? AND execution_device_id='' AND status='pending'",(owner,))
             return {'settings':self._settings(c,owner)}
 
     def _quiet(self, settings, now):
@@ -142,7 +163,7 @@ class CoachReminders:
         if row and now<parse(row['window_end']): used=row['used_count'];start=row['window_start'];end=row['window_end']
         else:
             start=iso(local.replace(hour=0,minute=0,second=0,microsecond=0));end=iso((local+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0))
-            used=c.execute('SELECT COUNT(*) FROM learning_coach_reminder WHERE owner_id=? AND dispatched_at>=? AND dispatched_at<?',(owner,start,end)).fetchone()[0]
+            used=c.execute("SELECT COUNT(*) FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND dispatched_at>=? AND dispatched_at<?",(owner,start,end)).fetchone()[0]
         return {'used_today':used,'remaining_today':max(0,settings['max_per_day']-used),'local_date':local.date().isoformat()},start,end
 
     @staticmethod
@@ -168,9 +189,9 @@ class CoachReminders:
 
     def _sync(self,c,owner,settings,now):
         items=current_items(c,owner)
-        active=bool(c.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND status='running' LIMIT 1",(owner,)).fetchone())
+        active=bool(c.execute("SELECT 1 FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id='' LIMIT 1",(owner,)).fetchone())
         quiet=self._quiet(settings,now)
-        for row in c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND status IN ('pending','dispatched')",(owner,)).fetchall():
+        for row in c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND status IN ('pending','dispatched')",(owner,)).fetchall():
             if (not settings['enabled'] or not self._valid_source(json.loads(row['source_json']),items)
                 or row['stage']=='followup' and not settings['followup_enabled']
                 or row['status']=='pending' and row['settings_revision']!=settings['revision']):
@@ -200,25 +221,25 @@ class CoachReminders:
                 continue
             source=self._source(items,due,fixed)
             if source is None: continue
-            occurrence=digest({'owner':owner,'scheduled_at':scheduled})
+            occurrence=_local_occurrence(c,owner,scheduled)
             for stage,when in [('initial',due),('followup',due+timedelta(minutes=settings['followup_delay_minutes']))]:
                 if stage=='followup':
                     if not settings['followup_enabled'] or source['kind']=='coach' or source.get('mode')=='resume': continue
-                    first=c.execute("SELECT dispatched_at,source_json,status FROM learning_coach_reminder WHERE owner_id=? AND occurrence_key=? AND stage IN ('initial','quiet_digest')",(owner,occurrence)).fetchone()
+                    first=c.execute("SELECT dispatched_at,source_json,status FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND occurrence_key=? AND stage IN ('initial','quiet_digest')",(owner,occurrence)).fetchone()
                     if not first or not first[0] or first['status']!='dispatched' or json.loads(first['source_json'])!=source: continue
                     when=parse(first[0])+timedelta(minutes=settings['followup_delay_minutes'])
-                existing=c.execute('SELECT * FROM learning_coach_reminder WHERE owner_id=? AND occurrence_key=? AND stage=?',(owner,occurrence,stage)).fetchone()
+                existing=c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND occurrence_key=? AND stage=?",(owner,occurrence,stage)).fetchone()
                 if existing:
                     if existing['dispatched_at'] is None and existing['status'] in {'pending','unavailable'} and (existing['source_revision']!=digest(source) or existing['settings_revision']!=settings['revision']):
                         c.execute("UPDATE learning_coach_reminder SET status='pending',source_json=?,source_revision=?,settings_revision=?,scheduled_at=?,reason=NULL,revision=revision+1 WHERE id=?",
                             (json.dumps(source),digest(source),settings['revision'],iso(when),existing['id']))
                     continue
                 identifier=str(uuid5(NAMESPACE_URL,owner+':'+occurrence+':'+stage))
-                c.execute('INSERT INTO learning_coach_reminder VALUES (?,?,?,?,1,\'pending\',?,NULL,?,?,?,NULL,?)',
+                c.execute('INSERT INTO learning_coach_reminder (id,owner_id,occurrence_key,stage,revision,status,scheduled_at,dispatched_at,source_json,source_revision,settings_revision,reason,created_at) VALUES (?,?,?,?,1,\'pending\',?,NULL,?,?,?,NULL,?)',
                     (identifier,owner,occurrence,stage,iso(when),json.dumps(source),digest(source),settings['revision'],iso(now)))
         # Ordinary nudges during active learning are consumed, not queued for a later interruption.
         if active:
-            c.execute("UPDATE learning_coach_reminder SET status='suppressed',reason='learning_active',revision=revision+1 WHERE owner_id=? AND status='pending' AND scheduled_at<=?",(owner,iso(now)))
+            c.execute("UPDATE learning_coach_reminder SET status='suppressed',reason='learning_active',revision=revision+1 WHERE owner_id=? AND execution_device_id='' AND status='pending' AND scheduled_at<=?",(owner,iso(now)))
         return items,active,quiet
 
     def _public(self,row,items):
@@ -245,7 +266,7 @@ class CoachReminders:
         return {k:value[k] for k in ('id','revision','occurrence_key','stage','status','scheduled_at','dispatched_at','source_revision','reason')} | {'title':title,'body':body,'target':target}
 
     def _view(self,c,owner,settings,now,items,active,quiet):
-        rows=c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND status='pending' ORDER BY scheduled_at,id",(owner,)).fetchall()
+        rows=c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND status='pending' ORDER BY scheduled_at,id",(owner,)).fetchall()
         budget,_,_=self._budget(c,owner,settings,now)
         due=[r for r in rows if parse(r['scheduled_at'])<=now]
         # After quiet hours merge current due reminders into one display; dispatch retires the rest.
@@ -277,7 +298,7 @@ class CoachReminders:
         owner=self._owner(identity);now=parse(self.clock());fingerprint=digest({'id':identifier,'revision':expected_revision})
         with self.db.transaction(immediate=True) as c:
             settings=self._settings(c,owner);items,active,quiet=self._sync(c,owner,settings,now)
-            row=c.execute('SELECT * FROM learning_coach_reminder WHERE owner_id=? AND id=?',(owner,identifier)).fetchone()
+            row=c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND id=?",(owner,identifier)).fetchone()
             if not row: raise DomainError('not_found',404)
             previous=c.execute("SELECT * FROM learning_coach_request WHERE owner_id=? AND scope='dispatch' AND request_key=?",(owner,key)).fetchone()
             if previous and previous['fingerprint']!=fingerprint: raise DomainError('idempotency_conflict')
@@ -288,7 +309,7 @@ class CoachReminders:
                 c.execute('INSERT INTO learning_coach_reminder_budget VALUES (?,?,?,?) ON CONFLICT(owner_id) DO UPDATE SET window_start=excluded.window_start,window_end=excluded.window_end,used_count=excluded.used_count',
                     (owner,start,end,budget['used_today']+1))
                 # A single current digest, not a burst of past notices after absence/quiet hours.
-                c.execute("UPDATE learning_coach_reminder SET status='suppressed',reason='merged',revision=revision+1 WHERE owner_id=? AND id<>? AND status='pending' AND scheduled_at<=?",(owner,identifier,iso(now)))
+                c.execute("UPDATE learning_coach_reminder SET status='suppressed',reason='merged',revision=revision+1 WHERE owner_id=? AND execution_device_id='' AND id<>? AND status='pending' AND scheduled_at<=?",(owner,identifier,iso(now)))
             if not previous:
                 c.execute('INSERT INTO learning_coach_request VALUES (?,\'dispatch\',?,?,?,?)',(owner,key,fingerprint,identifier,iso(now)))
             row=c.execute('SELECT * FROM learning_coach_reminder WHERE id=?',(identifier,)).fetchone()
@@ -298,7 +319,7 @@ class CoachReminders:
         owner=self._owner(identity)
         with self.db.transaction(immediate=True) as c:
             settings=self._settings(c,owner);items,_,_=self._sync(c,owner,settings,parse(self.clock()))
-            row=c.execute('SELECT * FROM learning_coach_reminder WHERE owner_id=? AND id=?',(owner,identifier)).fetchone()
+            row=c.execute("SELECT * FROM learning_coach_reminder WHERE owner_id=? AND execution_device_id='' AND id=?",(owner,identifier)).fetchone()
             if not row: raise DomainError('not_found',404)
             if not settings['enabled'] or row['status']=='unavailable' or row['source_revision']!=source_revision or not self._valid_source(json.loads(row['source_json']),items): raise DomainError('coach_source_unavailable')
             return {'target':self._public(row,items)['target']}

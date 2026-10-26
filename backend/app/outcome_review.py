@@ -78,7 +78,7 @@ class OutcomeReview:
             LEFT JOIN learning_verification_submission s ON s.owner_id=v.owner_id AND s.verification_id=v.id
             LEFT JOIN learning_verification_evaluation e ON e.owner_id=s.owner_id AND e.submission_id=s.id
             LEFT JOIN learning_artifact ar ON ar.owner_id=s.owner_id AND ar.id=s.artifact_id
-            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=s.owner_id AND raw.artifact_id=s.artifact_id AND raw.content_version=1
+            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=s.owner_id AND raw.artifact_id=s.artifact_id AND raw.content_version=1 AND raw.fact_event_id=ar.fact_event_id
             WHERE v.owner_id=? AND d.outcome_id=? ORDER BY v.rowid DESC, s.rowid DESC, e.rowid DESC''', (owner, outcome_id))
         attempts = []
         for row in rows:
@@ -109,7 +109,7 @@ class OutcomeReview:
 
     @staticmethod
     def _artifacts(connection, owner, outcome_id):
-        rows = connection.execute('''SELECT raw.artifact_id, raw.content_version, raw.created_at,
+        rows = connection.execute('''SELECT raw.artifact_id, raw.content_version, raw.fact_event_id, raw.created_at,
             s.delegation_id, a.title AS action_title, c.criterion_id, ar.visibility, ar.evidence_status,
             (ar.visibility='visible' AND raw.purged_at IS NULL AND raw.content IS NOT NULL) AS available
             FROM learning_raw_artifact raw
@@ -132,7 +132,7 @@ class OutcomeReview:
             FROM learning_evidence_claim c
             JOIN learning_criterion_version criterion ON criterion.owner_id=c.owner_id AND criterion.id=c.criterion_id
             LEFT JOIN learning_artifact ar ON ar.owner_id=c.owner_id AND ar.id=c.artifact_id
-            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version
+            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version AND raw.fact_event_id=c.fact_event_id
             WHERE c.owner_id=? AND criterion.outcome_id=? ORDER BY c.created_at DESC, c.id''', (owner, outcome_id))
         claims = []
         for row in rows:
@@ -157,5 +157,5 @@ class OutcomeReview:
             JOIN learning_evidence_claim c ON c.owner_id=f.owner_id AND c.id=f.claim_id
             JOIN learning_criterion_version criterion ON criterion.owner_id=c.owner_id AND criterion.id=c.criterion_id
             LEFT JOIN learning_artifact ar ON ar.owner_id=c.owner_id AND ar.id=c.artifact_id
-            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version
+            LEFT JOIN learning_raw_artifact raw ON raw.owner_id=c.owner_id AND raw.artifact_id=c.artifact_id AND raw.content_version=c.content_version AND raw.fact_event_id=c.fact_event_id
             WHERE f.owner_id=? AND criterion.outcome_id=? ORDER BY f.created_at DESC''', (owner, outcome_id))]

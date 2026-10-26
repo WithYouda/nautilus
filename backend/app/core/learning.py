@@ -208,7 +208,7 @@ class LearningCore:
             if delegation["status"] not in {"ready", "active"}:
                 raise DomainError("delegation_not_startable")
             if connection.execute(
-                "SELECT 1 FROM learning_session WHERE owner_id=? AND status='running'",
+                "SELECT 1 FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id=''",
                 (principal.owner_id,),
             ).fetchone():
                 raise DomainError("session_already_running")
@@ -268,6 +268,8 @@ class LearningCore:
             event_type = "verification.artifact_recorded"
         elif isinstance(command, SaveTextArtifact):
             session = repository.session(command.session_id)
+            if session['execution_device_id']:
+                raise DomainError('session_remote')
             if session["status"] != "running":
                 raise DomainError("session_not_running")
             aggregate_type = "action"
@@ -282,6 +284,8 @@ class LearningCore:
             event_type = "artifact.created"
         elif isinstance(command, EndSession):
             session = repository.session(command.session_id)
+            if session['execution_device_id']:
+                raise DomainError('session_remote')
             if session["status"] != "running":
                 raise DomainError("session_not_running")
             aggregate_type = "action"
@@ -300,8 +304,12 @@ class LearningCore:
             ).fetchone():
                 raise DomainError("verification_submission_immutable")
             artifact = connection.execute(
-                """SELECT artifact_id, session_id, purged_at FROM learning_raw_artifact
-                   WHERE owner_id=? AND artifact_id=? ORDER BY content_version DESC LIMIT 1""",
+                """SELECT raw.artifact_id, raw.session_id, raw.purged_at, current.content_version
+                   FROM learning_artifact AS current
+                   JOIN learning_raw_artifact AS raw ON raw.owner_id=current.owner_id
+                    AND raw.artifact_id=current.id AND raw.content_version=current.content_version
+                    AND raw.fact_event_id=current.fact_event_id
+                   WHERE current.owner_id=? AND current.id=?""",
                 (principal.owner_id, command.artifact_id),
             ).fetchone()
             if artifact is None:
@@ -312,17 +320,10 @@ class LearningCore:
             aggregate_type = "action"
             aggregate_id = repository.delegation(session["delegation_id"])["action_id"]
             expected = command.expected_version
-            latest = connection.execute(
-                """SELECT MAX(content_version) AS latest FROM learning_raw_artifact
-                   WHERE owner_id=? AND artifact_id=?""",
-                (principal.owner_id, command.artifact_id),
-            ).fetchone()["latest"]
-            if latest is None:
-                raise DomainError("not_found", 404)
             payload = {
                 "id": object_id,
                 "artifact_id": command.artifact_id,
-                "content_version": latest + 1,
+                "content_version": artifact["content_version"] + 1,
                 "content": command.content,
             }
             event_type = "artifact.corrected"
@@ -334,8 +335,9 @@ class LearningCore:
                    JOIN learning_artifact AS current_artifact
                      ON current_artifact.owner_id=raw.owner_id
                     AND current_artifact.id=raw.artifact_id
-                   WHERE raw.owner_id=? AND raw.artifact_id=?
-                   ORDER BY raw.content_version DESC LIMIT 1""",
+                    AND current_artifact.content_version=raw.content_version
+                    AND current_artifact.fact_event_id=raw.fact_event_id
+                   WHERE raw.owner_id=? AND raw.artifact_id=?""",
                 (principal.owner_id, command.artifact_id),
             ).fetchone()
             if artifact is None:
@@ -534,18 +536,28 @@ class LearningCore:
             "event_id": event["event_id"],
         }
 
-    def artifact(self, principal, artifact_id, content_version=None):
+    def artifact(self, principal, artifact_id, content_version=None, *, fact_event_id=None):
         self._require_owner_user(principal)
         self._require_owner(principal)
-        sql = "SELECT * FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=?"
+        sql = "SELECT raw.* FROM learning_raw_artifact AS raw"
+        if content_version is None and fact_event_id is None:
+            sql += """ JOIN learning_artifact AS current ON current.owner_id=raw.owner_id
+                AND current.id=raw.artifact_id AND current.content_version=raw.content_version
+                AND current.fact_event_id=raw.fact_event_id"""
+        sql += " WHERE raw.owner_id=? AND raw.artifact_id=?"
         args = [principal.owner_id, artifact_id]
         if content_version is not None:
-            sql += " AND content_version=?"
+            sql += " AND raw.content_version=?"
             args.append(content_version)
-        row = self.database.fetchone(sql + " ORDER BY content_version DESC LIMIT 1", tuple(args))
-        if not row:
+        if fact_event_id is not None:
+            sql += " AND raw.fact_event_id=?"
+            args.append(fact_event_id)
+        rows = self.database.fetchall(sql + " LIMIT 2", tuple(args))
+        if not rows:
             raise DomainError("not_found", 404)
-        return dict(row)
+        if len(rows) != 1:
+            raise DomainError("artifact_version_ambiguous", 409)
+        return dict(rows[0])
 
     def _validate_event_stream(self, rows: list[dict]) -> dict[tuple[str, str, str], tuple[int, str, str]]:
         chains: dict[tuple[str, str, str], tuple[int, str, str]] = {}
@@ -578,74 +590,100 @@ class LearningCore:
             chains[key] = (row["aggregate_version"], row["event_hash"], row["event_id"])
         return chains
 
-    def replay(self, principal: Principal):
+    def rebuild_selected(self, connection, principal, *, sync_runtime=None, record=False):
+        """Rebuild the chosen path inside the caller's atomic work unit."""
+        from ..replay_check import projection_snapshot, record_comparison
+        before = projection_snapshot(connection, principal.owner_id, PROJECTION_TABLES) if record else None
+        from .branch_projection import retained_records, restore_records
+        retained = retained_records(connection, principal.owner_id)
+        rows = [
+            dict(row)
+            for row in self.database.fetchall(
+                """SELECT e.* FROM learning_event e JOIN learning_event_selection s
+                   ON s.owner_id=e.owner_id AND s.event_id=e.event_id WHERE e.owner_id=? ORDER BY e.position""",
+                (principal.owner_id,),
+            )
+        ]
+        chains = self._validate_event_stream(rows)
+        from ..sync_learning_stream import historical_sessions, execution_device_for_replay
+        runtime = sync_runtime or getattr(self.database, 'sync_capture', None)
+        runtime = getattr(runtime, 'runtime', runtime)
+        execution_devices = {row['event_id']:execution_device_for_replay(runtime, connection, row) for row in rows}
+        imported = {row[0] for row in connection.execute('SELECT event_id FROM sync_event_origin')} if runtime is not None else set()
+        connection.execute("PRAGMA defer_foreign_keys=ON")
+        for table in PROJECTION_TABLES:
+            if table == "learning_outcome":
+                # Approved standard packages are immutable reference data,
+                # not event-derived user projections.
+                connection.execute(
+                    """DELETE FROM learning_outcome
+                       WHERE owner_id=? AND source <> 'standard'
+                         AND NOT EXISTS (
+                             SELECT 1 FROM learning_criterion_version AS c
+                              WHERE c.owner_id=learning_outcome.owner_id
+                                AND c.outcome_id=learning_outcome.id
+                         )""",
+                    (principal.owner_id,),
+                )
+            else:
+                connection.execute(f"DELETE FROM {table} WHERE owner_id=?", (principal.owner_id,))
+
+        with historical_sessions(connection):
+            for row in rows:
+                device = execution_devices[row['event_id']]
+                actual = row if device is None else row | {'_execution_device_id':device}
+                if row['event_id'] in imported:
+                    from ..sync_learning_stream import _archive, _scope_v2
+                    archived = _archive(runtime, connection, row['event_id'])
+                    if archived is None:
+                        raise DomainError('event_integrity_failed')
+                    _scope_v2(connection, archived[0]['event'], principal.owner_id, archived[0]['source_device_id'])
+                apply_event(connection, actual)
+                upsert_stream_head(connection, row)
+
+        restore_records(connection, retained)
+        from ..sync_history_redaction import replay_dispositions
+        replay_dispositions(runtime, connection, principal.owner_id, rows)
+
+        if connection.execute(
+            "SELECT COUNT(*) FROM learning_projection_position WHERE owner_id=?",
+            (principal.owner_id,),
+        ).fetchone()[0] != len(chains):
+            raise DomainError("projection_rebuild_incomplete")
+        for (owner_id, aggregate_type, aggregate_id), (version, _, event_id) in chains.items():
+            position = connection.execute(
+                """SELECT aggregate_version, last_event_id FROM learning_projection_position
+                   WHERE owner_id=? AND aggregate_type=? AND aggregate_id=?""",
+                (owner_id, aggregate_type, aggregate_id),
+            ).fetchone()
+            if position is None or position["aggregate_version"] != version or position["last_event_id"] != event_id:
+                raise DomainError("projection_rebuild_incomplete")
+
+        comparison = None
+        if record:
+            after = projection_snapshot(connection, principal.owner_id, PROJECTION_TABLES)
+            comparison = record_comparison(connection, principal.owner_id, "fact", max((row["position"] for row in rows), default=0), before, after)
+            self._audit(connection, principal, "Replay", "succeeded")
+        return {
+            "status": "succeeded",
+            "comparison": comparison,
+            "event_count": len(rows),
+            "aggregate_count": len(chains),
+            "projection_digest": digest(
+                {
+                    f"{owner}:{aggregate_type}:{aggregate_id}": [version, event_hash]
+                    for (owner, aggregate_type, aggregate_id), (version, event_hash, _) in chains.items()
+                }
+            ),
+        }
+
+    def replay(self, principal: Principal, *, sync_runtime=None):
         self._require_owner(principal)
         try:
             self._require_owner_user(principal)
             from ..replay_check import projection_snapshot, record_comparison
             with self.database.transaction(immediate=True) as connection:
-                before = projection_snapshot(connection, principal.owner_id, PROJECTION_TABLES)
-                rows = [
-                    dict(row)
-                    for row in self.database.fetchall(
-                        "SELECT * FROM learning_event WHERE owner_id=? ORDER BY position",
-                        (principal.owner_id,),
-                    )
-                ]
-                chains = self._validate_event_stream(rows)
-                connection.execute("PRAGMA defer_foreign_keys=ON")
-                for table in PROJECTION_TABLES:
-                    if table == "learning_outcome":
-                        # Approved standard packages are immutable reference data,
-                        # not event-derived user projections.
-                        connection.execute(
-                            """DELETE FROM learning_outcome
-                               WHERE owner_id=? AND source <> 'standard'
-                                 AND NOT EXISTS (
-                                     SELECT 1 FROM learning_criterion_version AS c
-                                      WHERE c.owner_id=learning_outcome.owner_id
-                                        AND c.outcome_id=learning_outcome.id
-                                 )""",
-                            (principal.owner_id,),
-                        )
-                    else:
-                        connection.execute(f"DELETE FROM {table} WHERE owner_id=?", (principal.owner_id,))
-
-                from ..sync_learning_stream import historical_sessions
-                with historical_sessions(connection):
-                    for row in rows:
-                        apply_event(connection, row)
-                        upsert_stream_head(connection, row)
-
-                if connection.execute(
-                    "SELECT COUNT(*) FROM learning_projection_position WHERE owner_id=?",
-                    (principal.owner_id,),
-                ).fetchone()[0] != len(chains):
-                    raise DomainError("projection_rebuild_incomplete")
-                for (owner_id, aggregate_type, aggregate_id), (version, _, event_id) in chains.items():
-                    position = connection.execute(
-                        """SELECT aggregate_version, last_event_id FROM learning_projection_position
-                           WHERE owner_id=? AND aggregate_type=? AND aggregate_id=?""",
-                        (owner_id, aggregate_type, aggregate_id),
-                    ).fetchone()
-                    if position is None or position["aggregate_version"] != version or position["last_event_id"] != event_id:
-                        raise DomainError("projection_rebuild_incomplete")
-
-                after = projection_snapshot(connection, principal.owner_id, PROJECTION_TABLES)
-                comparison = record_comparison(connection, principal.owner_id, "fact", max((row["position"] for row in rows), default=0), before, after)
-                self._audit(connection, principal, "Replay", "succeeded")
-                return {
-                    "status": "succeeded",
-                    "comparison": comparison,
-                    "event_count": len(rows),
-                    "aggregate_count": len(chains),
-                    "projection_digest": digest(
-                        {
-                            f"{owner}:{aggregate_type}:{aggregate_id}": [version, event_hash]
-                            for (owner, aggregate_type, aggregate_id), (version, event_hash, _) in chains.items()
-                        }
-                    ),
-                }
+                return self.rebuild_selected(connection, principal, sync_runtime=sync_runtime, record=True)
         except (DomainError, sqlite3.Error) as exc:
             error = exc if isinstance(exc, DomainError) else DomainError("storage_failure", 503)
             with self.database.transaction(immediate=True) as connection:

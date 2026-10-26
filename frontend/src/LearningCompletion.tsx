@@ -1,3 +1,4 @@
+import { confirmPurgeScope } from './sync-purge-api';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createLearningCompletion, getLearningCompletion, purgeLearningCompletion, respondToCompletionReview, reviewLearningCompletion, type CompletionKind, type LearningCompletion as Completion } from './api';
 import PurgeStatus from './PurgeStatus';
@@ -103,10 +104,13 @@ export default function LearningCompletion({ delegationId, allowCreate = true, o
   }
 
   async function purge() {
-    if (!completion || busy || (!completion.purged_at && !window.confirm('删除这条完成记录的说明、材料、约定与审查内容？同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本的处理边界会在结果中单独列出。完成事实和验证来源类别仍会保留。'))) return;
+    if (!completion || busy) return;
     const current = ++generation.current;
     setBusy(true); setError('');
-    try { const saved = await purgeLearningCompletion(completion.id); if (generation.current === current) {
+    try {
+      const scope = await confirmPurgeScope('completion', completion.id, '删除这条完成记录的说明、材料、约定与审查内容？同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本的处理边界会在结果中单独列出。完成事实和验证来源类别仍会保留。', Boolean(completion.purged_at));
+      if (!scope) return;
+      const saved = await purgeLearningCompletion(completion.id, scope.digest); if (generation.current === current) {
       setCompletion(saved); setResponses({}); setNote(''); setMethod(''); setResult(''); setMaterialLabel(''); setMaterialText(''); onPurged?.();
     } }
     catch (reason) { if (generation.current === current) setError(reason instanceof Error ? reason.message : '内容删除失败，请重试。'); }

@@ -51,6 +51,7 @@ fn change(seq: u64, r: Revision) -> Change {
 }
 fn fence(object: &str) -> PurgeFence {
     PurgeFence {
+        legacy_origin: None,
         purge_id: "purge-1".into(),
         workspace_id: "w".into(),
         initiator_device_id: "a".into(),
@@ -376,6 +377,8 @@ fn redaction_needs_existing_fence_and_domain_verified_typed_path() {
         purge_id: "purge-1".into(),
         lineage_path: vec![root.clone(), derived.clone()],
         group_member_index: 0,
+        proof_version: None,
+        replacement: None,
     };
     assert_eq!(
         p.validate_redaction(&r, |_, _| true),
@@ -385,6 +388,32 @@ fn redaction_needs_existing_fence_and_domain_verified_typed_path() {
     assert!(p.validate_redaction(&r, |_, _| false).is_err());
     p.validate_redaction(&r, |a, b| a == &root && b == &derived)
         .unwrap();
+}
+#[test]
+fn safe_history_proof_binds_original_causal_metadata_without_original_body() {
+    let mut purges = Purges::new("w");
+    purges.restrict(fence("root")).unwrap();
+    let mut source = revision("history", "original private body", vec![canonical::sha256(b"parent")]);
+    source.kind = "learning_stream".into();
+    source.schema_version = 2;
+    let source_id = source.id().unwrap();
+    let mut safe = source.clone();
+    safe.schema_version = 3;
+    safe.parents = vec![source_id.clone()];
+    safe.payload = revision("unused", "safe facts only", vec![]).payload;
+    let mut proof = RedactedEntry {
+        workspace_id: "w".into(), position: change(1, source.clone()).position(),
+        group_id: "group".into(), revision_id: source_id.clone(), object: source.object(),
+        purge_id: "purge-1".into(), lineage_path: vec![fence("root").target_roots[0].clone(), source.object()],
+        group_member_index: 0, proof_version: Some(2),
+        replacement: Some(HistoryReplacement { source_revision_id: source_id, revision: safe, source_revision: Some(source) }),
+    };
+    purges.validate_redaction(&proof, |_, _| true).unwrap();
+    let encoded = serde_json::to_vec(&proof).unwrap();
+    assert!(!String::from_utf8_lossy(&encoded).contains("original private body"));
+    assert_eq!(serde_json::from_slice::<RedactedEntry>(&encoded).unwrap(), proof);
+    proof.replacement.as_mut().unwrap().source_revision.as_mut().unwrap().parents.clear();
+    assert!(purges.validate_redaction(&proof, |_, _| true).is_err());
 }
 #[test]
 fn authenticated_pairing_registry_and_fence_restriction_precede_content() {
@@ -572,14 +601,14 @@ fn zero_based_chunk_ranges_and_local_decode_limits_are_checked() {
 }
 
 #[test]
-fn registry_identity_is_shared_but_classification_is_not_full_support() {
+fn registry_identity_advertises_complete_build_after_s4_coverage() {
     let id = nautilus_sync_protocol::registry::identity().unwrap();
     assert_eq!(id.version, 1);
     assert!(canonical::hash_valid(&id.digest));
     assert!(!id.required_capabilities.is_empty());
     assert_eq!(
         nautilus_sync_protocol::registry::require_complete_support(),
-        Err(Error::Version)
+        Ok(())
     );
 }
 #[test]

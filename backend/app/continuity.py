@@ -32,7 +32,7 @@ class ContinuityService:
         sessions = [dict(row) for row in connection.execute(
             """SELECT s.*, COALESCE(e.rowid,0) AS started_position FROM learning_session s LEFT JOIN learning_event e
                ON e.owner_id=s.owner_id AND e.event_type='session.started' AND json_extract(e.payload_json,'$.id')=s.id
-               WHERE s.owner_id=? ORDER BY (s.status='running') DESC, COALESCE(e.rowid,0) DESC, s.rowid DESC""", (owner,))]
+               WHERE s.owner_id=? AND s.execution_device_id='' ORDER BY (s.status='running') DESC, COALESCE(e.rowid,0) DESC, s.rowid DESC""", (owner,))]
         delegations = [dict(row) for row in connection.execute(
             "SELECT d.*, a.title, a.status AS action_status, a.version AS action_version, g.status AS goal_status, g.version AS goal_version, COALESCE(e.rowid,0) AS created_position FROM learning_delegation d JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id LEFT JOIN learning_event e ON e.owner_id=d.owner_id AND e.event_type='delegation.created' AND json_extract(e.payload_json,'$.id')=d.id LEFT JOIN learning_action_link l ON l.owner_id=d.owner_id AND l.action_id=d.action_id LEFT JOIN learning_plan p ON p.owner_id=l.owner_id AND p.id=l.plan_id LEFT JOIN learning_goal g ON g.owner_id=p.owner_id AND g.id=p.goal_id WHERE d.owner_id=? ORDER BY COALESCE(e.rowid,0) DESC, d.rowid DESC", (owner,))]
         if not delegations:
@@ -184,7 +184,7 @@ class ContinuityService:
                     card = self._card(connection, principal)
                     if not card or card['id'] != review_id:
                         raise DomainError('version_conflict')
-                running = connection.execute("SELECT s.*, d.action_id, a.version AS action_version FROM learning_session s JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id WHERE s.owner_id=? AND s.status='running'", (owner,)).fetchone()
+                running = connection.execute("SELECT s.*, d.action_id, a.version AS action_version FROM learning_session s JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id WHERE s.owner_id=? AND s.status='running' AND s.execution_device_id=''", (owner,)).fetchone()
                 if running:
                     self.learning.core.execute_in_transaction(connection, principal, EndSession(session_id=running['id'], disposition='interrupted', expected_version=running['action_version']), f'continuity-stop:{review_id}')
                 if kind == 'choose_new':
@@ -223,7 +223,7 @@ class ContinuityService:
             target = connection.execute("SELECT d.*, a.version AS action_version FROM learning_delegation d JOIN learning_action a ON a.owner_id=d.owner_id AND a.id=d.action_id WHERE d.owner_id=? AND d.id=? AND a.status='open' AND d.status IN ('ready','active')", (owner,target_id)).fetchone()
             if target is None:
                 raise DomainError('delegation_not_startable')
-            running = connection.execute("SELECT * FROM learning_session WHERE owner_id=? AND status='running'", (owner,)).fetchone()
+            running = connection.execute("SELECT * FROM learning_session WHERE owner_id=? AND status='running' AND execution_device_id=''", (owner,)).fetchone()
             if running and running['delegation_id'] != target_id:
                 version = connection.execute('SELECT a.version FROM learning_action a JOIN learning_delegation d ON d.owner_id=a.owner_id AND d.action_id=a.id WHERE d.owner_id=? AND d.id=?',(owner,running['delegation_id'])).fetchone()[0]
                 self.learning.core.execute_in_transaction(connection, principal, EndSession(session_id=running['id'], disposition='interrupted', expected_version=version), f'continuity-switch:{review_id}:{target_id}')

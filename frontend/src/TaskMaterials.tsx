@@ -1,3 +1,4 @@
+import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { Files } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import useChatPopover from './useChatPopover';
@@ -66,7 +67,9 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
   const purgeReturnFocus = useRef<HTMLElement | null>(null);
   const purgeBusy = useRef(false);
   const [confirmation, setConfirmation] = useState<{ action: 'remove' | 'purge'; source: 'library' | 'scope'; materialId: string } | null>(null);
+  const purgeScope = usePurgeScope('material', confirmation?.materialId ?? '', confirmation?.action === 'purge');
   const [purgeNotice, setPurgeNotice] = useState('');
+  const [purgeReport, setPurgeReport] = useState<PurgeReport | null>(null);
   const [purgeHints, setPurgeHints] = useState<Record<string, PurgeReport['status']>>({});
   const previousId = useRef<string | null>(null);
   const epoch = useRef(0);
@@ -291,15 +294,16 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
     if (epoch.current === current) setBusy(false);
   }
   async function purge() {
-    if (!confirmation || confirmation.action !== 'purge' || (confirmation.source === 'scope' && !id)) return;
+    if (!purgeScope.ready || !confirmation || confirmation.action !== 'purge' || (confirmation.source === 'scope' && !id)) return;
     const current = epoch.current;
     const { materialId, source } = confirmation;
     setBusy(true); setError('');
     try {
-      const result = source === 'library' ? await purgeLibraryMaterial(materialId) : await purgeMaterial(kind, id!, materialId);
+      const result = source === 'library' ? await purgeLibraryMaterial(materialId, purgeScope.digest) : await purgeMaterial(kind, id!, materialId, purgeScope.digest);
       if (epoch.current !== current) return;
+      setPurgeReport(result.purge);
       setPurgeHints(previous => ({ ...previous, [materialId]: result.purge.status }));
-      setPurgeNotice(result.purge.status === 'complete' ? '资料及关联内容已清除。' : result.purge.status === 'pending' ? '清除仍在处理中，请稍后重试。' : '部分内容未能清除，请重试。');
+      setPurgeNotice(result.purge.status === 'complete' ? '资料及关联内容已清除。' : result.purge.status === 'pending' ? '部分设备尚未确认清除，可查看进度。' : '部分内容未能清除，请重试。');
       setConfirmation(null);
       libraryRequest.current++; setLibraryVersions([]); setLibraryRetryIds([]);
       try {
@@ -309,7 +313,7 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
         // Keep the invalid reference until the user explicitly chooses a new scope.
         if (id) await onPurged();
       } catch { if (epoch.current === current) setError('清除结果已返回，但资料或回答列表更新失败，请重新打开对话。'); }
-    } catch { if (epoch.current === current) setError('清除未完成，可重试。'); }
+    } catch (reason) { if (epoch.current === current) setError(reason instanceof Error ? reason.message : '清除未完成，可重试。'); }
     finally { if (epoch.current === current) setBusy(false); }
   }
   const active = versions.filter(item => !item.purged_at);
@@ -333,7 +337,7 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
     }}>{compact ? <Files size={18}/> : "资料"}{!compact && scope.mode !== 'unspecified' ? ` · ${selected.length}${scope.knowledge_base ? ' + 知识库' : ''}` : ''}</button>
     {open && <PanelHost><section ref={panelRef} tabIndex={compact ? -1 : undefined} role={compact ? "dialog" : undefined} style={compact ? panelPosition : undefined} className={`task-materials-panel${compact ? " chat-materials-panel chat-light-panel" : ""}`} aria-label="本对话资料" onKeyDown={event => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
       <h3>本对话资料</h3>
-      {purgeNotice && <p className="task-material-purge-notice" role="status">{purgeNotice}</p>}
+      {purgeNotice && <><p className="task-material-purge-notice" role="status">{purgeNotice}</p><PurgeDeviceStatus report={purgeReport} /></>}
       {retryGroups.map(group => <p className="task-material-purge-retry" role="alert" key={group.material_id}>“{group.title || '资料'}”{purgeHints[group.material_id] === 'pending' ? '的清除仍在处理中。' : '有部分内容未能清除。'}<button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmation({ action: 'purge', source: 'scope', materialId: group.material_id }); setPurgeNotice(''); }}>重试清除</button></p>)}
       <p>保存或上传成功后即可在本对话参考。联网由工具栏单独控制。取消参考不会删除历史回答；严格范围包含明确选用的笔记与知识库，范围外的旧对话和联网内容不作为答案依据。</p>
       {editing && <p>正在编辑“{editing.title}”。上传文件会保存为这份资料的新版本；旧版本和原件继续保留。</p>}
@@ -390,6 +394,6 @@ export default function TaskMaterials({ kind, id, identity, scope, onChange, can
     </section></PanelHost>}
     {id && preview && <AttachmentPreview key={`${id}:${preview.id}`} kind={kind} id={id} version={preview} onClose={() => setPreview(null)} />}
     {id && ocrReview && <AttachmentOcrReview key={`${id}:${ocrReview.id}`} kind={kind} id={id} version={ocrReview} onClose={() => setOcrReview(null)} onConfirmed={async version => { const current = epoch.current; await refresh(id, current); if (epoch.current !== current) return false; return selectSaved(version); }} />}
-    {confirmation && <DialogPortal><div className="dialog-backdrop task-material-purge-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setConfirmation(null); }}><section ref={purgeDialog} className="task-material-purge-dialog" role="dialog" aria-modal="true" aria-labelledby="task-material-purge-title" onKeyDown={event => event.stopPropagation()}><h2 id="task-material-purge-title">{confirmation.action === 'remove' ? '从资料库移除这份资料？' : '清除这份资料？'}</h2><p>{confirmation.action === 'remove' ? '已有对话中的资料引用和回答将保留。这不会彻底清除资料文件。' : <>这会永久清除这份资料的所有版本和原件，包括资料库中的共享资料；所有选用它的对话、讨论及相关回答内容都可能受影响，同一次检索保存的其他资料也可能一并清除。无法撤销。已下载到设备的副本不会受影响。{confirmationHasObsidianSource && <><br />清除的是 Nautilus 保存的这份资料及相关内容；不会删除 Obsidian 原文或其云端备份。</>}</>}</p>{busy && <p role="status">{confirmation.action === 'remove' ? '正在移除…' : '正在清除…'}</p>}{error && <p className="form-error" role="alert">{error}</p>}<div className="task-material-purge-actions"><button ref={purgeCancel} type="button" className="button button--quiet" disabled={busy} onClick={() => setConfirmation(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => confirmation.action === 'remove' ? void removeFromLibrary(confirmation.materialId) : void purge()}>{busy ? '处理中' : confirmation.action === 'remove' ? '确认移除' : '确认清除'}</button></div></section></div></DialogPortal>}
+    {confirmation && <DialogPortal><div className="dialog-backdrop task-material-purge-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setConfirmation(null); }}><section ref={purgeDialog} className="task-material-purge-dialog" role="dialog" aria-modal="true" aria-labelledby="task-material-purge-title" onKeyDown={event => event.stopPropagation()}><h2 id="task-material-purge-title">{confirmation.action === 'remove' ? '从资料库移除这份资料？' : '清除这份资料？'}</h2><p>{confirmation.action === 'remove' ? '已有对话中的资料引用和回答将保留。这不会彻底清除资料文件。' : <>这会永久清除这份资料的所有版本和原件，包括资料库中的共享资料；所有选用它的对话、讨论及相关回答内容都可能受影响，同一次检索保存的其他资料也可能一并清除。无法撤销。自行导出的副本不会受影响。{confirmationHasObsidianSource && <><br />清除的是 Nautilus 保存的这份资料及相关内容；不会删除 Obsidian 原文或其云端备份。</>}</>}</p>{confirmation.action === 'purge' && <PurgeScopeNotice value={purgeScope} />}{busy && <p role="status">{confirmation.action === 'remove' ? '正在移除…' : '正在清除…'}</p>}{error && <p className="form-error" role="alert">{error}</p>}<div className="task-material-purge-actions"><button ref={purgeCancel} type="button" className="button button--quiet" disabled={busy} onClick={() => setConfirmation(null)}>取消</button><button type="button" className="button button--danger" disabled={busy || confirmation.action === 'purge' && !purgeScope.ready} onClick={() => confirmation.action === 'remove' ? void removeFromLibrary(confirmation.materialId) : void purge()}>{busy ? '处理中' : confirmation.action === 'remove' ? '确认移除' : '确认清除'}</button></div></section></div></DialogPortal>}
   </div>;
 }

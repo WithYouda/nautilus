@@ -116,6 +116,14 @@ class Database:
                 if version in applied:
                     continue
                 sql = migration_path.read_text(encoding="utf-8")
+                rebuilds_learning_facts = version in {
+                    "054_learning_artifact_branches", "055_delayed_source_fact",
+                    "056_core_branch_private",
+                }
+                if rebuilds_learning_facts:
+                    # Parent-table rebuilds require this outside the transaction.
+                    # Check every dependent row before allowing the atomic commit.
+                    self.connection.execute("PRAGMA foreign_keys = OFF")
                 # executescript 本身不保证失败时回滚整份脚本；显式包住
                 # migration 与版本记录，避免留下半套表结构。
                 try:
@@ -125,11 +133,19 @@ class Database:
                         + "\nINSERT INTO schema_migrations(version, applied_at) "
                         "VALUES ('"
                         + version.replace("'", "''")
-                        + "', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));\nCOMMIT;"
+                        + "', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));\n"
+                        + ("" if rebuilds_learning_facts else "COMMIT;")
                     )
-                except Exception:
+                    if rebuilds_learning_facts:
+                        if self.connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                            raise sqlite3.IntegrityError("learning fact migration violates foreign keys")
+                        self.connection.commit()
+                except BaseException:
                     self.connection.rollback()
                     raise
+                finally:
+                    if rebuilds_learning_facts:
+                        self.connection.execute("PRAGMA foreign_keys = ON")
 
     @contextmanager
     def transaction(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:

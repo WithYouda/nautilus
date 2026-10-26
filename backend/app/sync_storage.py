@@ -31,6 +31,14 @@ SYNC_METADATA_TABLES = frozenset({
     "sync_business_setting", "sync_settings_file_plan",
     "sync_local_group", "sync_local_apply_marker",
     "sync_event_origin", "sync_transport_manifest", "sync_transport_ack", "sync_transport_notify", "sync_transport_cache", "sync_transport_block",
+    "sync_purge_applied",
+    "sync_history_replacement", "sync_history_event",
+    "sync_evidence_history_replacement", "sync_evidence_history_event",
+    "sync_history_event_archive",
+    "sync_evidence_continuation", "sync_object_replacement", "sync_purge_scope",
+    "sync_history_alias",
+    "sync_received_revision",
+    "sync_legacy_active_timer", "sync_legacy_session_origin",
 })
 VERSION_TABLE_SQL = """CREATE TABLE sync_schema_version
             (version INTEGER PRIMARY KEY, sha256 TEXT NOT NULL)"""

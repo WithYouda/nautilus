@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-from contextlib import closing
+from contextlib import closing, nullcontext
 
 from .learning_domain import DomainError
 from .learning_production import utc_timestamp, validate_learning_path, file_sha256
@@ -58,6 +58,9 @@ def erase_learning(c, owner, material_id, now, source_message_ids=(), source_tur
                    affected_conversation_ids=()):
     source_ids = _source_run_ids(c,owner,material_id,'discussion') | set(source_turn_ids)
     affected = _discussion_targets(c, owner, [material_id], source_ids, source_message_ids)
+    from .coach_integrations import erase_answer_dependencies
+    erase_answer_dependencies(c,owner,now,source_message_ids=source_message_ids,
+                              source_turn_ids=affected|source_ids)
     affected_discussions = {row[0] for row in c.execute('''SELECT DISTINCT discussion_id
         FROM learning_discussion_turn WHERE id IN (''' + ','.join('?' for _ in affected) + ')', tuple(affected))} if affected else set()
     if affected and 'branch_turn_id' in {row[1] for row in c.execute('PRAGMA table_info(learning_question_discussion)')}:
@@ -236,7 +239,7 @@ def erase_ordinary(c, owner, material_id, now, source_run_ids=()):
 
 
 def _scrub_snapshot(path, owner, material_ids, now, source_run_ids=(), source_message_ids=(),
-                    source_turn_ids=(), affected_conversation_ids=(), source_run_roots=None):
+                    source_turn_ids=(), affected_conversation_ids=(), source_run_roots=None, sync_erase=None, sync_scope=None):
     if path.is_symlink():
         raise ValueError('backup_is_symlink')
     path = validate_learning_path(path)
@@ -251,13 +254,14 @@ def _scrub_snapshot(path, owner, material_ids, now, source_run_ids=(), source_me
         c.execute('BEGIN IMMEDIATE')
         try:
             for material_id in material_ids:
-                if _has_table(c, 'learning_raw_artifact'):
-                    erase_learning(c,owner,material_id,now,source_message_ids,source_turn_ids,
-                                   affected_conversation_ids)
-                else:
-                    erase_ordinary(c,owner,material_id,now,source_run_ids)
+                with sync_scope(c,owner,material_id) if sync_scope else nullcontext():
+                    if _has_table(c, 'learning_raw_artifact'):
+                        erase_learning(c,owner,material_id,now,source_message_ids,source_turn_ids,
+                                       affected_conversation_ids)
+                    else:
+                        erase_ordinary(c,owner,material_id,now,source_run_ids)
             from .sync_capture_erase import erase_capture
-            erase_capture(c, owner, material_ids, source_run_ids=source_run_ids, source_run_roots=source_run_roots)
+            (sync_erase or erase_capture)(c, owner, material_ids, source_run_ids=source_run_ids, source_run_roots=source_run_roots)
             c.commit()
         except BaseException:
             c.rollback()
@@ -270,7 +274,7 @@ def _scrub_snapshot(path, owner, material_ids, now, source_run_ids=(), source_me
         write_json(manifest,value)
 
 
-def purge(service, identity, material_id):
+def purge(service, identity, material_id, *, sync_erase=None, sync_scope=None):
     """Caller may hold service.lock across start/freeze; never await while holding it."""
     owner = service.learning.principal(identity).owner_id
     row = service.db.fetchone('SELECT scope_kind,scope_id FROM learning_task_material WHERE owner_id=? AND material_id=? LIMIT 1', (owner,material_id))
@@ -313,11 +317,12 @@ def purge(service, identity, material_id):
                     with db.transaction(immediate=True) as c:
                         ids = []
                         for group in material_ids:
-                            ids.extend(erase(c,owner,group,now,ordinary_source_ids)
-                                       if erase is erase_ordinary else erase(c,owner,group,now,source_message_ids,
-                                                                            discussion_source_ids,report['conversation_ids']))
+                            with sync_scope(c,owner,group) if sync_scope else nullcontext():
+                                ids.extend(erase(c,owner,group,now,ordinary_source_ids)
+                                           if erase is erase_ordinary else erase(c,owner,group,now,source_message_ids,
+                                                                                discussion_source_ids,report['conversation_ids']))
                         from .sync_capture_erase import erase_capture
-                        erase_capture(c, owner, material_ids, source_run_ids=ordinary_source_ids, source_run_roots=source_run_roots)
+                        (sync_erase or erase_capture)(c, owner, material_ids, source_run_ids=ordinary_source_ids, source_run_roots=source_run_roots)
                     if erase is erase_ordinary:
                         affected_run_ids = sorted(set(ids))
                     compact(db.connection)
@@ -340,7 +345,7 @@ def purge(service, identity, material_id):
                     raise ValueError('backup_alias')
                 register_backup(learning_path,path)
                 _scrub_snapshot(path,owner,material_ids,now,ordinary_source_ids,source_message_ids,
-                                discussion_source_ids,report['conversation_ids'],source_run_roots)
+                                discussion_source_ids,report['conversation_ids'],source_run_roots,sync_erase,sync_scope)
                 report['files'].append(dict(name=path.name,status='cleared'))
             except (sqlite3.Error,ValueError,OSError,RuntimeError):
                 report['files'].append(dict(name=path.name,status='failed',reason='backup_not_cleared'))

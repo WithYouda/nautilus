@@ -36,7 +36,8 @@ def recorder(db, owner, device):
     store = SyncStore(db, PayloadCipher(Fernet.generate_key()), workspace_id="synthetic-workspace",
                       actor_id=device + "-actor", device_id=device, partition="learning")
     result = SimpleNamespace(stores={"learning": store}, owner_mapping={owner: PORTABLE},
-                             workspace="synthetic-workspace", device=device, check_revision=lambda *_: None)
+                             workspace="synthetic-workspace", device=device, local=SimpleNamespace(),
+                             source_device=lambda _: device, check_revision=lambda *_: None)
     result._record = MethodType(CaptureRuntime._record, result)
     result._reference = MethodType(CaptureRuntime._reference, result)
     db.connection.execute("INSERT INTO sync_owner_map VALUES (?,?)", (owner, PORTABLE))

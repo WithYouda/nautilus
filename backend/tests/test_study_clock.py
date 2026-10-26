@@ -58,7 +58,7 @@ def test_owner_isolation_atomic_start_and_clock_regression(client):
 def insert(service,owner,start,end):
     pid=str(uuid.uuid4())
     with service.db.transaction() as conn:
-        conn.execute("INSERT INTO study_clock_period VALUES (?,?,'finished',?,?)",(pid,owner,instant(start).isoformat(),instant(end).isoformat()))
+        conn.execute("INSERT INTO study_clock_period(id,owner_id,status,started_at,finished_at) VALUES (?,?,'finished',?,?)",(pid,owner,instant(start).isoformat(),instant(end).isoformat()))
         conn.execute('INSERT INTO study_clock_interval VALUES (?,?,?,?)',(str(uuid.uuid4()),pid,instant(start).isoformat(),instant(end).isoformat()))
 
 @pytest.mark.parametrize('zone,anchor,start,end,hour,seconds',[

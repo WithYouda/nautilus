@@ -646,8 +646,8 @@ export function getMaterialLibrary(): Promise<{ versions: MaterialVersion[]; pur
 export function removeMaterialFromLibrary(materialId: string): Promise<{ removed: boolean }> {
   return request(`/api/materials/library/${encodeURIComponent(materialId)}/remove`, { method: 'POST' });
 }
-export function purgeLibraryMaterial(materialId: string): Promise<{ purge: PurgeReport; affected_run_ids?: string[] }> {
-  return request(`/api/materials/library/${encodeURIComponent(materialId)}/purge`, { method: 'POST' });
+export function purgeLibraryMaterial(materialId: string, scopeDigest?: string): Promise<{ purge: PurgeReport; affected_run_ids?: string[] }> {
+  return request(`/api/materials/library/${encodeURIComponent(materialId)}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST' });
 }
 export function storeMaterialInLibrary(kind: MaterialKind, id: string, materialId: string): Promise<{ stored: boolean }> {
   return request(`/api/materials/${kind}/${id}/${materialId}/library`, { method: 'POST' });
@@ -658,8 +658,8 @@ export function useMaterialFromLibrary(kind: MaterialKind, id: string, versionId
 export function saveMaterial(kind: MaterialKind, id: string, payload: { title: string; content?: string; material_id?: string; web_run_id?: string; web_item_index?: number }): Promise<MaterialVersion> {
   return request(`/api/materials/${kind}/${id}`, { method: 'POST', body: JSON.stringify(payload) });
 }
-export function purgeMaterial(kind: MaterialKind, id: string, materialId: string): Promise<{ purge: PurgeReport; affected_run_ids?: string[] }> {
-  return request(`/api/materials/${kind}/${id}/${materialId}/purge`, { method: 'POST', body: JSON.stringify({ confirmation: 'PURGE' }) });
+export function purgeMaterial(kind: MaterialKind, id: string, materialId: string, scopeDigest?: string): Promise<{ purge: PurgeReport; affected_run_ids?: string[] }> {
+  return request(`/api/materials/${kind}/${id}/${materialId}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST', body: JSON.stringify({ confirmation: 'PURGE' }) });
 }
 export function getMaterialPurge(kind: MaterialKind, id: string, materialId: string): Promise<PurgeReport> {
   return request(`/api/materials/${kind}/${id}/${materialId}/purge`);
@@ -811,7 +811,15 @@ const teachingRecordingUnavailableMessage = '当前模型暂不能记录教学�
 function parseErrorBody(body: unknown): { kind?: string; message?: string } {
   if (!body || typeof body !== "object") return {};
   const detail = "detail" in body ? (body as { detail?: unknown }).detail : body;
-  if (typeof detail === "string") return { message: detail === 'teaching_recording_unavailable' ? teachingRecordingUnavailableMessage : detail };
+  if (typeof detail === "string") {
+    const messages: Record<string, string> = {
+      teaching_recording_unavailable: teachingRecordingUnavailableMessage,
+      sync_purge_preview_changed: '清除范围已变化，请重新核对后确认。',
+      sync_purge_preview_required: '请先核对清除范围。',
+      sync_conflicts_heads_changed: '已有新的版本，请重新查看差异后选择。',
+    };
+    return { kind: detail, message: messages[detail] ?? detail };
+  }
   if (detail && typeof detail === "object") {
     const record = detail as { kind?: unknown; message?: unknown };
     return {
@@ -833,11 +841,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(path, {
       credentials: "include",
+      ...init,
       headers: {
         "Content-Type": "application/json",
         ...(init?.headers ?? {}),
       },
-      ...init,
     });
   } catch (reason: unknown) {
     throwLocalNetworkError(reason);
@@ -1417,6 +1425,7 @@ export type LearningDelegation = {
 };
 
 export type LearningSession = {
+  local_execution?: boolean;
   id: string;
   delegation_id: string;
   contract_version: number;
@@ -1964,13 +1973,16 @@ export function analyzeVerificationEvidence(id: string): Promise<LearningVerific
   return request<LearningVerification>(`/api/learning/verifications/${id}/evidence`, { method: "POST" });
 }
 
-export function purgeVerification(id: string): Promise<LearningVerification> {
+export function purgeVerification(id: string, scopeDigest?: string): Promise<LearningVerification> {
   return request<LearningVerification>(`/api/learning/verifications/${id}/purge`, {
-    method: "POST", body: JSON.stringify({ confirmation: "PURGE" }),
+    headers: purgeHeaders(scopeDigest), method: "POST", body: JSON.stringify({ confirmation: "PURGE" }),
   });
 }
 
+export const purgeHeaders = (digest?: string) => digest ? { "X-Nautilus-Purge-Scope": digest } : undefined;
+
 export type PurgeReport = {
+  sync?: { purge_id: string; complete: boolean; devices: Record<string, "pending" | "restricted" | "failed" | "erased" | "unreachable"> };
   status: 'not_requested' | 'pending' | 'partial' | 'complete';
   updated_at?: string;
   files: Array<{ name: string; status: 'cleared' | 'failed'; reason?: string }>;
@@ -2157,9 +2169,10 @@ export function withdrawLearningArtifact(
 export function purgeLearningArtifact(
   artifactId: string,
   payload: { expected_version: number; idempotency_key: string; confirmation: "PURGE" },
+  scopeDigest?: string,
 ): Promise<LearningCommandResult> {
   return request<LearningCommandResult>(`/api/learning/artifacts/${artifactId}/purge`, {
-    method: "POST",
+    headers: purgeHeaders(scopeDigest), method: "POST",
     body: JSON.stringify(payload),
   });
 }
@@ -2365,7 +2378,7 @@ export function getLearningCompletion(delegationId: string): Promise<LearningCom
 export function createLearningCompletion(delegationId: string, payload: CreateLearningCompletion): Promise<LearningCompletion> { return request(`/api/learning/delegations/${delegationId}/completion`, { method: 'POST', body: JSON.stringify(payload) }); }
 export function reviewLearningCompletion(id: string, requestKey: string): Promise<LearningCompletion> { return request(`/api/learning/completions/${id}/reviews`, { method: 'POST', body: JSON.stringify({ request_key: requestKey }) }); }
 export function respondToCompletionReview(id: string, reviewId: string, value: string): Promise<LearningCompletion> { return request(`/api/learning/completions/${id}/reviews/${reviewId}/response`, { method: 'PUT', body: JSON.stringify({ text: value }) }); }
-export function purgeLearningCompletion(id: string): Promise<LearningCompletion> { return request(`/api/learning/completions/${id}/purge`, { method: 'POST' }); }
+export function purgeLearningCompletion(id: string, scopeDigest?: string): Promise<LearningCompletion> { return request(`/api/learning/completions/${id}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST' }); }
 export type OutcomeReview = {
   outcome: { id: string; object_description: string; behavior: string; context_key: string };
   records: LearningRecord[];
@@ -2388,7 +2401,7 @@ export type OutcomeRelationDetail = OutcomeRelation & { history: OutcomeRelation
 export type OutcomeGraphStandard = { id: string; version: number; context_key: string; review_status: string; availability: string | null; package_id: string | null; package_title: string | null; package_version: number | null; sources: string[]; scope: string; limitations: string[]; dimensions: Array<{ id: string; label: string; state: LearningDerivedState | null }> };
 export type OutcomeGraphNode = { id: string; kind: 'atomic' | 'composite'; object_description: string; behavior: string; context_key: string; source: string; created_at: string; plan_ids: string[]; task_links: Array<{ action_id: string; action_title: string; plan_id: string }>; evidence_links: Array<{ claim_id: string; artifact_id: string; content_version: number; fact_event_id: string; criterion_id: string; dimension_id: string; stance: string; available: boolean }>; coverage: { status: 'no_standard' | 'unknown' | 'insufficient' | 'provisional' | 'supported' | 'conflicting' | 'mixed'; standards: OutcomeGraphStandard[] }; overall_evidence_required: boolean };
 export type OutcomeRelationCandidate = OutcomeRelationReadFields & { id: string; revision: number; status: 'pending' | 'accepted' | 'rejected' | 'purged'; relation_id: string | null; available: boolean };
-export type OutcomeSuggestionRun = { id: string; revision: number; status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'purged'; reason: string | null; outcome_ids: string[]; provider_snapshot: { [key: string]: unknown } | null; created_at: string; finished_at: string | null; candidates: OutcomeRelationCandidate[] };
+export type OutcomeSuggestionRun = { local_execution?: boolean; id: string; revision: number; status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'purged'; reason: string | null; outcome_ids: string[]; provider_snapshot: { [key: string]: unknown } | null; created_at: string; finished_at: string | null; candidates: OutcomeRelationCandidate[] };
 export type OutcomeGraphData = { nodes: OutcomeGraphNode[]; relations: OutcomeRelation[]; plans: Array<{ id: string; title: string; status: string }>; runs: OutcomeSuggestionRun[] };
 const outcomeGraphPath = '/api/learning/outcome-graph';
 function writableOutcomeRelation(relation: OutcomeRelationFields): OutcomeRelationFields {
@@ -2403,7 +2416,7 @@ export function revokeOutcomeRelation(id: string, revision: number, requestKey: 
 export function createOutcomeSuggestions(ids: string[], requestKey: string): Promise<OutcomeSuggestionRun> { return request(`${outcomeGraphPath}/suggestions`, { method: 'POST', body: JSON.stringify({ outcome_ids: ids, request_key: requestKey }) }); }
 export function getOutcomeSuggestions(id: string): Promise<OutcomeSuggestionRun> { return request(`${outcomeGraphPath}/suggestions/${encodeURIComponent(id)}`); }
 export function cancelOutcomeSuggestions(id: string, revision: number, requestKey: string): Promise<OutcomeSuggestionRun> { return request(`${outcomeGraphPath}/suggestions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ expected_revision: revision, request_key: requestKey }) }); }
-export function purgeGraphContent(kind: 'relation' | 'run', id: string, revision: number, requestKey: string): Promise<{ purge_report: PurgeReport }> { return request(`${outcomeGraphPath}/${kind === 'relation' ? 'relations' : 'suggestions'}/${encodeURIComponent(id)}/purge`, { method: 'POST', body: JSON.stringify({ expected_revision: revision, request_key: requestKey, confirmation: 'PURGE' }) }); }
+export function purgeGraphContent(kind: 'relation' | 'run', id: string, revision: number, requestKey: string, scopeDigest?: string): Promise<{ purge_report: PurgeReport }> { return request(`${outcomeGraphPath}/${kind === 'relation' ? 'relations' : 'suggestions'}/${encodeURIComponent(id)}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST', body: JSON.stringify({ expected_revision: revision, request_key: requestKey, confirmation: 'PURGE' }) }); }
 export function getGraphPurgeReport(kind: 'relation' | 'run', id: string): Promise<PurgeReport> { return request(`${outcomeGraphPath}/${kind === 'relation' ? 'relations' : 'suggestions'}/${encodeURIComponent(id)}/purge-status`); }
 export function reviewOutcomeSuggestion(runId: string, candidate: OutcomeRelationCandidate, decision: 'accept' | 'reject', requestKey: string, relation?: OutcomeRelationFields): Promise<{ candidate_id: string; revision: number; status: string; relation_id: string | null }> { return request(`${outcomeGraphPath}/suggestions/${encodeURIComponent(runId)}/candidates/${encodeURIComponent(candidate.id)}/review`, { method: 'POST', body: JSON.stringify({ request_key: requestKey, expected_revision: candidate.revision, decision, ...(relation ? { relation: writableOutcomeRelation(relation) } : {}) }) }); }
 export function getVerificationReview(id: string, submissionId?: string, evaluationId?: string): Promise<VerificationReview> {
@@ -2439,18 +2452,18 @@ export function recordReferenceHelpDisplay(verificationId: string, evaluationId:
 
 export type PracticeKind = 'redo' | 'new_situation';
 export type DelayedStandard = { id: string; version: number; title: string; source: string; review_status: 'approved'; reviewed_by: string; reviewed_at: string; minimum_interval_seconds: number; suggested_interval_seconds: number; executor_version: string; limitations: string; content_hash: string };
-export type DelayedSource = { artifact_id: string; content_version: number; delegation_id: string; criterion_id: string; action_title: string; created_at: string };
+export type DelayedSource = { artifact_id: string; content_version: number; fact_event_id: string; delegation_id: string; criterion_id: string; action_title: string; created_at: string };
 export type DelayedItem = { id: string; pattern: string; text: string };
 export type DelayedAnswers = Record<string, boolean | null>;
 export type DelayedReport = 'none' | 'used' | 'unknown';
 export type DelayedCondition = { user_report: DelayedReport; observed_views: Array<{ attempt_id: string; provided_at: string | null; displayed_at: string | null; after_arranging: boolean }>; independence: 'unverified' };
 export type DelayedAttempt = { id: string; phase: 'initial' | 'followup'; revision: number; answers: DelayedAnswers | null; user_report: DelayedReport | null; condition: DelayedCondition | null; submitted_at: string | null; check_status: 'not_checked' | 'succeeded' | 'failed'; checked_at: string | null; purged_at: string | null };
-export type DelayedDetail = { id: string; outcome_id: string; delegation_id: string; source_artifact_id: string; source_content_version: number; source_criterion_id: string; standard: DelayedStandard | null; status: 'initial' | 'scheduled' | 'started' | 'completed' | 'skipped' | 'purged'; available: boolean; created_at: string; due_at: string | null; timezone: string | null; arranged_at: string | null; started_at: string | null; purged_at: string | null; server_now: string; is_due: boolean; history: Array<{ operation: string; at: string; due_at?: string; timezone?: string }>; items: DelayedItem[]; active_attempt_id: string | null; attempts: DelayedAttempt[]; comparison: null | { interval_seconds: number; minimum_interval_seconds: number; interval_met: boolean; initial_correct: number; followup_correct: number; description: string }; purge?: PurgeReport };
+export type DelayedDetail = { id: string; outcome_id: string; delegation_id: string; source_artifact_id: string; source_content_version: number; source_fact_event_id: string; source_criterion_id: string; standard: DelayedStandard | null; status: 'initial' | 'scheduled' | 'started' | 'completed' | 'skipped' | 'purged'; available: boolean; created_at: string; due_at: string | null; timezone: string | null; arranged_at: string | null; started_at: string | null; purged_at: string | null; server_now: string; is_due: boolean; history: Array<{ operation: string; at: string; due_at?: string; timezone?: string }>; items: DelayedItem[]; active_attempt_id: string | null; attempts: DelayedAttempt[]; comparison: null | { interval_seconds: number; minimum_interval_seconds: number; interval_met: boolean; initial_correct: number; followup_correct: number; description: string }; purge?: PurgeReport };
 export type DelayedReveal = { view_id: string; attempt_id: string; phase: 'initial' | 'followup'; items: DelayedItem[]; answers: Record<string, boolean>; result: null | { executor_version: string; standard_hash: string; python_version: string; correct: number; total: number; items: Array<{ id: string; pattern: string; text: string; answer: boolean; expected: boolean; correct: boolean }>; description: string }; condition: DelayedCondition | null; submitted_at: string };
 const delayedPath = (id: string) => `/api/learning/delayed-follow-ups/${id}`;
 export function listOutcomeDelayed(outcomeId: string): Promise<{ standard: DelayedStandard; sources: DelayedSource[]; items: DelayedDetail[] }> { return request(`/api/learning/outcomes/${outcomeId}/delayed-follow-ups`); }
 export function listHomeDelayed(): Promise<{ items: DelayedDetail[]; server_now: string }> { return request('/api/learning/delayed-follow-ups'); }
-export function createDelayed(outcomeId: string, source: DelayedSource, requestKey: string): Promise<DelayedDetail> { return request(`/api/learning/outcomes/${outcomeId}/delayed-follow-ups`, { method: 'POST', body: JSON.stringify({ source_artifact_id: source.artifact_id, source_content_version: source.content_version, request_key: requestKey }) }); }
+export function createDelayed(outcomeId: string, source: DelayedSource, requestKey: string): Promise<DelayedDetail> { return request(`/api/learning/outcomes/${outcomeId}/delayed-follow-ups`, { method: 'POST', body: JSON.stringify({ source_artifact_id: source.artifact_id, source_content_version: source.content_version, source_fact_event_id: source.fact_event_id, request_key: requestKey }) }); }
 export function getDelayed(id: string): Promise<DelayedDetail> { return request(delayedPath(id)); }
 export function saveDelayedDraft(id: string, attemptId: string, revision: number, answers: DelayedAnswers, userReport: DelayedReport): Promise<DelayedDetail> { return request(`${delayedPath(id)}/attempts/${attemptId}/draft`, { method: 'PUT', body: JSON.stringify({ revision, answers, user_report: userReport }) }); }
 export function submitDelayed(id: string, attemptId: string, revision: number, answers: Record<string, boolean>, userReport: DelayedReport, requestKey: string): Promise<DelayedDetail> { return request(`${delayedPath(id)}/attempts/${attemptId}/submit`, { method: 'POST', body: JSON.stringify({ revision, answers, user_report: userReport, request_key: requestKey }) }); }
@@ -2459,7 +2472,7 @@ export function revealDelayed(id: string, attemptId: string): Promise<DelayedRev
 export function displayDelayed(id: string, viewId: string): Promise<{ id: string; displayed_at: string }> { return request(`${delayedPath(id)}/views/${viewId}/display`, { method: 'POST', body: '{}' }); }
 export function scheduleDelayed(id: string, dueAt: string, timezone: string, requestKey: string): Promise<DelayedDetail> { return request(`${delayedPath(id)}/schedule`, { method: 'POST', body: JSON.stringify({ due_at: dueAt, timezone, request_key: requestKey }) }); }
 export function chooseDelayed(id: string, choice: 'start' | 'skip', requestKey: string): Promise<DelayedDetail> { return request(`${delayedPath(id)}/choice`, { method: 'POST', body: JSON.stringify({ choice, request_key: requestKey }) }); }
-export function purgeDelayed(id: string): Promise<DelayedDetail> { return request(`${delayedPath(id)}/purge`, { method: 'POST', body: '{}' }); }
+export function purgeDelayed(id: string, scopeDigest?: string): Promise<DelayedDetail> { return request(`${delayedPath(id)}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST', body: '{}' }); }
 export type Practice = {
   id: string; verification_id: string; submission_id: string; evaluation_id: string; question_id: string;
   available?: boolean;
@@ -2488,7 +2501,7 @@ export function runPractice(id: string, payload: { kind: 'hint' | 'evaluation'; 
   return request(`/api/learning/practices/${id}/runs`, { method: 'POST', body: JSON.stringify(payload) });
 }
 export function recordPracticeDisplay(id: string, runId: string): Promise<Practice> { return request(`/api/learning/practices/${id}/runs/${runId}/display`, { method: 'POST' }); }
-export function purgePractice(id: string): Promise<Practice> { return request(`/api/learning/practices/${id}/purge`, { method: 'POST' }); }
+export function purgePractice(id: string, scopeDigest?: string): Promise<Practice> { return request(`/api/learning/practices/${id}/purge`, { headers: purgeHeaders(scopeDigest), method: 'POST' }); }
 
 
 export type DiscussionStreamUpdate = { turn: QuestionDiscussion['turns'][number]; purged: boolean };

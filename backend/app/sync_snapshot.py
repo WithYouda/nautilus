@@ -149,7 +149,8 @@ _MODEL_CONTROL = _object({
     "provider_config_version": NI, "timeout_seconds": NI, "idle_timeout_seconds": _nullable(_number),
     "timeout_policy": S, "reasoning": _REASONING, "reasoning_parameters": _REASONING_PARAMETERS,
     "sources": _MODEL_SOURCES, "captured_at": S, "layers": _array(_LAYER),
-}, omit={"layers"})  # Inheritance templates are device configuration, not the actual run choice.
+}, omit={"layers", "provider_profile_id", "provider_model_id", "provider_config_version",
+         "timeout_seconds", "idle_timeout_seconds", "timeout_policy", "sources"})
 
 # Source: materials.freeze, source_runtime.public_scope, search_runtime.merge_knowledge_reference.
 _KNOWLEDGE = _object({"kind": S, "connection_id": S, "connection_revision": I})

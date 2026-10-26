@@ -67,7 +67,7 @@ def source_summary(c,owner,ref,chats=None):
         return approved(c,owner,ref,chats)
     if kind=='artifact':
         value=c.execute('''SELECT r.content_hash,r.purged_at,a.visibility,a.evidence_status,a.content_version,d.action_id
-            FROM learning_raw_artifact r JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id
+            FROM learning_raw_artifact r JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id AND a.content_version=r.content_version AND a.fact_event_id=r.fact_event_id
             JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id
             JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
             WHERE r.owner_id=? AND r.artifact_id=? AND r.content_version=?''',(owner,identifier,ref['revision'])).fetchone()
@@ -81,8 +81,8 @@ def source_summary(c,owner,ref,chats=None):
         if value['event_type'] in {'artifact.created','verification.artifact_recorded'}:
             art=payload.get('artifact_id') or payload.get('id')
             current=row(c,'learning_artifact',owner,art)
-            if not current or current['visibility']!='visible' or current['evidence_status']!='eligible' or current['content_version']!=payload.get('content_version',1): return None
-            raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=?',(owner,art,current['content_version'])).fetchone()
+            if not current or current['visibility']!='visible' or current['evidence_status']!='eligible' or current['content_version']!=payload.get('content_version',1) or current['fact_event_id']!=identifier: return None
+            raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=?',(owner,art,current['content_version'],identifier)).fetchone()
             if not raw or raw['purged_at']: return None
         elif value['event_type']=='feedback.recorded':
             feedback=row(c,'learning_session_feedback',owner,payload.get('session_id') or value['aggregate_id'])
@@ -105,8 +105,8 @@ def source_summary(c,owner,ref,chats=None):
         value=row(c,'learning_evidence_claim',owner,identifier)
         if not value or value['status']!='candidate': return None
         art=row(c,'learning_artifact',owner,value['artifact_id'])
-        if not art or art['visibility']!='visible' or art['evidence_status']!='eligible' or art['content_version']!=value['content_version']: return None
-        raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=?',(owner,art['id'],art['content_version'])).fetchone()
+        if not art or art['visibility']!='visible' or art['evidence_status']!='eligible' or art['content_version']!=value['content_version'] or art['fact_event_id']!=value['fact_event_id']: return None
+        raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=?',(owner,art['id'],art['content_version'],value['fact_event_id'])).fetchone()
         if not raw or raw['purged_at']: return None
         return {key:value[key] for key in ('status','stance','source','criterion_id','dimension_id')}
     if kind=='delayed_follow_up':
@@ -115,7 +115,7 @@ def source_summary(c,owner,ref,chats=None):
         revision=len(json.loads(value['history_json'] or '[]'))+1
         if revision!=ref['revision']: return None
         art=row(c,'learning_artifact',owner,value['source_artifact_id'])
-        raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=?',(owner,value['source_artifact_id'],value['source_content_version'])).fetchone()
+        raw=c.execute('SELECT purged_at FROM learning_raw_artifact WHERE owner_id=? AND artifact_id=? AND content_version=? AND fact_event_id=?',(owner,value['source_artifact_id'],value['source_content_version'],value['source_fact_event_id'])).fetchone()
         if not art or art['visibility']!='visible' or not raw or raw['purged_at']: return None
         return {'status':value['status'],'due_at':value['due_at'],'timezone':value['timezone']}
     if kind=='revisit':
@@ -176,7 +176,7 @@ def input_state(c,owner,scope,plan_id,refs,chats=None):
             if writable and action['status']=='open' and delegation['status'] in {'ready','active'}:
                 targets.append(target('task',action['plan_id'],action['id'],delegation['id']))
             targets.append(target('evidence_review',action['plan_id'],action['id'],delegation['id']))
-        has_artifact=c.execute('''SELECT 1 FROM learning_raw_artifact r JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id AND a.content_version=r.content_version
+        has_artifact=c.execute('''SELECT 1 FROM learning_raw_artifact r JOIN learning_artifact a ON a.owner_id=r.owner_id AND a.id=r.artifact_id AND a.content_version=r.content_version AND a.fact_event_id=r.fact_event_id
             JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id
             WHERE r.owner_id=? AND d.action_id=? AND a.visibility='visible' AND a.evidence_status='eligible' AND r.purged_at IS NULL LIMIT 1''',(owner,action['id'])).fetchone()
         if has_artifact: targets.append(target('permission_review',action['plan_id'],action['id']))
@@ -265,7 +265,7 @@ def collect(c,owner,scope,plan_id,now,chats=None,excluded_sessions=frozenset(),*
         add('event',value['event_id'],value['aggregate_version'],action,session,delegation,plan=plan,at=value['occurred_at'])
     for value in c.execute("SELECT * FROM learning_coach_signal WHERE owner_id=? AND status='active' ORDER BY id",(owner,)):
         add('answer',value['id'],value['revision'],value['action_id'],value['session_id'],value['delegation_id'],value['plan_id'],at=value['created_at'],immediate=value['kind'] in IMMEDIATE)
-    for value in c.execute("SELECT x.*,d.action_id,d.id AS delegation_id,s.id AS session_id FROM learning_evidence_claim x JOIN learning_raw_artifact r ON r.owner_id=x.owner_id AND r.artifact_id=x.artifact_id AND r.content_version=x.content_version JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id WHERE x.owner_id=? AND x.status='candidate' ORDER BY x.id",(owner,)):
+    for value in c.execute("SELECT x.*,d.action_id,d.id AS delegation_id,s.id AS session_id FROM learning_evidence_claim x JOIN learning_raw_artifact r ON r.owner_id=x.owner_id AND r.artifact_id=x.artifact_id AND r.content_version=x.content_version AND r.fact_event_id=x.fact_event_id JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id WHERE x.owner_id=? AND x.status='candidate' ORDER BY x.id",(owner,)):
         add('claim',value['id'],value['content_version'],value['action_id'],value['session_id'],value['delegation_id'],at=value['created_at'])
     for value in c.execute("SELECT f.*,d.action_id FROM learning_delayed_follow_up f JOIN learning_delegation d ON d.owner_id=f.owner_id AND d.id=f.delegation_id WHERE f.owner_id=? AND f.status='scheduled' AND f.due_at<=? ORDER BY f.id",(owner,now)):
         add('delayed_follow_up',value['id'],len(json.loads(value['history_json'] or '[]'))+1,value['action_id'],delegation=value['delegation_id'],at=value['created_at'])
@@ -273,7 +273,7 @@ def collect(c,owner,scope,plan_id,now,chats=None,excluded_sessions=frozenset(),*
         action=session=delegation=None
         if value['claim_id']:
             position=c.execute('''SELECT d.action_id,d.id AS delegation_id,s.id AS session_id FROM learning_evidence_claim x
-                JOIN learning_raw_artifact r ON r.owner_id=x.owner_id AND r.artifact_id=x.artifact_id AND r.content_version=x.content_version
+                JOIN learning_raw_artifact r ON r.owner_id=x.owner_id AND r.artifact_id=x.artifact_id AND r.content_version=x.content_version AND r.fact_event_id=x.fact_event_id
                 JOIN learning_session s ON s.owner_id=r.owner_id AND s.id=r.session_id
                 JOIN learning_delegation d ON d.owner_id=s.owner_id AND d.id=s.delegation_id WHERE x.owner_id=? AND x.id=?''',(owner,value['claim_id'])).fetchone()
             if position: action,delegation,session=position['action_id'],position['delegation_id'],position['session_id']

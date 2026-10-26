@@ -11,7 +11,7 @@ export default function OutcomeSuggestions({ nodes, runs, currentPlanId, onClose
   onClose: () => void; onUpdated: () => Promise<void>; onEvidence: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string[]>([]), [search, setSearch] = useState(''), [crossPlan, setCrossPlan] = useState(!currentPlanId);
-  const [run, setRun] = useState<OutcomeSuggestionRun | null>(() => runs.find(item => item.status === 'running') ?? runs[0] ?? null);
+  const [run, setRun] = useState<OutcomeSuggestionRun | null>(() => runs.find(item => item.status === 'running' && item.local_execution !== false) ?? runs[0] ?? null);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [editing, setEditing] = useState<OutcomeRelationCandidate | null>(null);
   const [reviewError, setReviewError] = useState<{ id: string; text: string } | null>(null);
@@ -21,7 +21,7 @@ export default function OutcomeSuggestions({ nodes, runs, currentPlanId, onClose
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
-    if (!run || run.status !== 'running') return;
+    if (!run || run.status !== 'running' || run.local_execution === false) return;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
@@ -29,13 +29,13 @@ export default function OutcomeSuggestions({ nodes, runs, currentPlanId, onClose
         const value = await getOutcomeSuggestions(run.id);
         if (disposed) return;
         setRun(value); setError('');
-        if (value.status === 'running') timer = setTimeout(() => void poll(), 750);
+        if (value.status === 'running' && value.local_execution !== false) timer = setTimeout(() => void poll(), 750);
         else await onUpdated();
       } catch (reason) { if (!disposed) setError(graphError(reason)); }
     };
     timer = setTimeout(() => void poll(), 500);
     return () => { disposed = true; clearTimeout(timer); };
-  }, [run?.id, run?.status, pollEpoch]);
+  }, [run?.id, run?.status, run?.local_execution, pollEpoch]);
   const choices = nodes.filter(node => (crossPlan || node.plan_ids.includes(currentPlanId!)) && (!search || `${node.object_description} ${node.behavior}`.toLowerCase().includes(search.toLowerCase())));
   const frozenNodes = nodes.filter(node => run?.outcome_ids.includes(node.id));
   async function load(id: string) {
@@ -79,14 +79,14 @@ export default function OutcomeSuggestions({ nodes, runs, currentPlanId, onClose
       <details open={!run}><summary>选择要分析的成果{selected.length ? `（${selected.length}）` : ''}</summary>
         <label>查找成果<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
         {currentPlanId && <label className="outcome-graph__cross-plan"><input type="checkbox" checked={crossPlan} onChange={event => setCrossPlan(event.target.checked)} />包含其他计划的成果</label>}
-        <div className="outcome-graph__picker">{choices.map(node => <label key={node.id}><input type="checkbox" checked={selected.includes(node.id)} disabled={busy || run?.status === 'running'} onChange={event => setSelected(ids => event.target.checked ? [...ids, node.id] : ids.filter(id => id !== node.id))} /><span><strong>{node.object_description}</strong><small>{node.behavior}</small></span></label>)}</div>
-        <button className="button button--accent" type="button" disabled={busy || run?.status === 'running' || selected.length < 2} onClick={() => void start()}>{busy ? '正在提交…' : '分析选中成果'}</button>
+        <div className="outcome-graph__picker">{choices.map(node => <label key={node.id}><input type="checkbox" checked={selected.includes(node.id)} disabled={busy || (run?.status === 'running' && run.local_execution !== false)} onChange={event => setSelected(ids => event.target.checked ? [...ids, node.id] : ids.filter(id => id !== node.id))} /><span><strong>{node.object_description}</strong><small>{node.behavior}</small></span></label>)}</div>
+        <button className="button button--accent" type="button" disabled={busy || (run?.status === 'running' && run.local_execution !== false) || selected.length < 2} onClick={() => void start()}>{busy ? '正在提交…' : '分析选中成果'}</button>
       </details>
       {runs.length > 1 && <details><summary>先前的分析</summary><label>选择分析记录<select value={run?.id ?? ''} disabled={busy} onChange={event => void load(event.target.value)}>{runs.map(item => <option value={item.id} key={item.id}>{graphTime(item.created_at)} · {runLabels[item.status]}</option>)}</select></label></details>}
       {error && <div role="alert"><p>{error}</p>{run && <button className="text-button" type="button" disabled={busy} onClick={() => void load(run.id)}>重新读取分析</button>}</div>}
       {run && <section aria-label="关系建议结果" className="outcome-graph__candidates">
         <p role="status">{runLabels[run.status]} · {run.outcome_ids.length} 个成果</p>
-        {run.status === 'running' && <button className="button button--quiet" type="button" disabled={busy} onClick={() => void cancel()}>取消分析</button>}
+        {run.status === 'running' && run.local_execution !== false && <button className="button button--quiet" type="button" disabled={busy} onClick={() => void cancel()}>取消分析</button>}
         {['failed', 'canceled'].includes(run.status) && <><p>{run.reason ? graphError(new Error(run.reason)) : '这次分析没有生成建议。'}</p><button className="button" type="button" disabled={busy} onClick={() => void start(true)}>重新分析这组成果</button></>}
         {run.status === 'succeeded' && !run.candidates.length && <p>这组成果暂时没有可采用的关系建议。你仍可以手动添加关系。</p>}
         {run.candidates.map(candidate => <article className="outcome-graph__candidate" key={candidate.id} aria-label={`建议：${nodes.find(node => node.id === candidate.source_outcome_id)?.object_description ?? '成果'} ${relationLabels[candidate.relation_type]}`}>

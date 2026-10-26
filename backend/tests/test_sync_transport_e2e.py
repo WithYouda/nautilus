@@ -16,18 +16,23 @@ BIN=Path(__file__).resolve().parents[2]/'native/target/debug/nautilus-sync-v3'
 
 
 @asynccontextmanager
-async def network(tmp_path,names=('A','B'),*,limits=None,budget=64*1024*1024):
+async def network(tmp_path,names=('A','B'),*,limits=None,budget=64*1024*1024,edges=None,complete=False):
     with ExitStack() as stack:
         nodes=[]
         try:
             for name in names:
                 client,runtime,identity,_=stack.enter_context(peer(tmp_path/name,name))
-                host=TransportHost(runtime,budget_bytes=budget,synthetic_only=True,limits=limits)
+                if complete:
+                    from test_sync_complete_admission import inventory
+                    from app.sync_registry import load_registry
+                    settings=inventory(client,load_registry())
+                else:settings=None
+                host=TransportHost(runtime,budget_bytes=budget,synthetic_only=not complete,limits=limits,settings_inventory=settings)
                 transport=Sidecar(BIN,host)
                 info=await transport.start(secret=local_identity_secret(client.app.state.credentials))
                 nodes.append(dict(name=name,client=client,runtime=runtime,identity=identity,host=host,transport=transport,exchange=Exchange(host,transport),info=info))
             for node in nodes:
-                grants=[Grant(other['info']['device_id'],other['info']['address'],'pair-'+''.join(sorted((node['name'],other['name']))),node['runtime'].workspace,frozenset({'workspace-owner'}),True,True) for other in nodes if other is not node]
+                grants=[Grant(other['info']['device_id'],other['info']['address'],'pair-'+''.join(sorted((node['name'],other['name']))),node['runtime'].workspace,frozenset({'workspace-owner'}),True,True) for other in nodes if other is not node and (edges is None or frozenset((node['name'],other['name'])) in {frozenset(edge) for edge in edges})]
                 await node['transport'].set_grants(grants)
             yield nodes
         finally:

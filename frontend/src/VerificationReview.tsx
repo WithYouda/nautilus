@@ -1,3 +1,4 @@
+import { confirmPurgeScope } from './sync-purge-api';
 import { useEffect, useRef, useState } from 'react';
 import QuestionFeedbackContent from './QuestionFeedbackContent';
 import LearningMarkdown from './LearningMarkdown';
@@ -37,10 +38,11 @@ export default function VerificationReview({ id, refreshKey, onDiscuss, onPurged
   }
   async function purge() {
     if (!review || busy) return;
-    if (!review.verification.verification_purged && !window.confirm(`彻底删除本次验证的题目、全部作答和评估？另有 ${review.purge_discussion_count} 段关联或引用它的题目讨论正文会一并清除。同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本另列结果。依赖证据失效，完成记录保留。`)) return;
     setBusy(true); setError('');
     try {
-      const value = await purgeVerification(id);
+      const scope = await confirmPurgeScope('verification', id, `彻底删除本次验证的题目、全部作答和评估？另有 ${review.purge_discussion_count} 段关联或引用它的题目讨论正文会一并清除。同时清除受管理历史版本和普通备份中的对应内容，不可恢复；其他记录保留。外部副本另列结果。依赖证据失效，完成记录保留。`, Boolean(review.verification.verification_purged));
+      if (!scope) return;
+      const value = await purgeVerification(id, scope.digest);
       if (currentId.current !== id) return;
       setSubmission(undefined); setEvaluation(undefined);
       setReview(null);

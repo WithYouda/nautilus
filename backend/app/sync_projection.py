@@ -186,7 +186,7 @@ def validate_payload(revision: dict, body: dict) -> None:
         normalized = normalize_revision(revision)
     except (ValueError, TypeError):
         _fail("invalid_revision")
-    if normalized["kind"] not in KIND_PARTITIONS or normalized["schema_version"] != 1 or normalized["operation"] != "put":
+    if normalized["kind"] not in KIND_PARTITIONS or normalized["schema_version"] != 1 or normalized["operation"] not in {"put","resolve"}:
         _fail("unsupported")
     kind = normalized["kind"]
     if kind == "conversation":
