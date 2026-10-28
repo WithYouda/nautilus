@@ -103,6 +103,30 @@ type PendingSubmission = {
   parentMessageId?: string;
 };
 
+type DeviceDraft = { text: string; pending?: PendingSubmission; pendingText?: string; clearOnAccept?: boolean };
+function readDeviceDraft(key: string | null): DeviceDraft {
+  try {
+    const value = key ? JSON.parse(localStorage.getItem(key) ?? 'null') : null;
+    if (typeof value?.text === 'string') return {
+      text: value.text,
+      ...(typeof value.pending?.clientMessageId === 'string' && typeof value.pendingText === 'string'
+        ? { pending: value.pending, pendingText: value.pendingText, clearOnAccept: value.clearOnAccept === true } : {}),
+    };
+  } catch { /* The controlled input remains usable if storage is unavailable. */ }
+  return { text: '' };
+}
+function writeDeviceDraft(key: string | null, value: DeviceDraft): boolean {
+  if (!key) return true;
+  try {
+    if (value.text || value.pending) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+    return true;
+  } catch { return false; }
+}
+function acceptedDeviceDraft(value: DeviceDraft): DeviceDraft {
+  return { text: value.clearOnAccept && value.text === value.pendingText ? '' : value.text };
+}
+
 type DraftConfig = {
   providerProfileId: string;
   providerModelId: string;
@@ -290,6 +314,7 @@ function scopeLabel(item: AiConversation, entryScope: AiContextScope, entryTarge
 
 export default function AiLearningRoom({
   task,
+  draftOwnerId,
   coachMode = false,
   teacherName = "老师",
   sceneControls,
@@ -305,6 +330,7 @@ export default function AiLearningRoom({
   onProviderOpen,
 }: {
   task: Task | null;
+  draftOwnerId: string | null;
   coachMode?: boolean;
   teacherName?: string;
   sceneControls?: ReactNode;
@@ -340,7 +366,19 @@ export default function AiLearningRoom({
   const [failedHelpDisplays, setFailedHelpDisplays] = useState<Record<string, number>>({});
   const helpHistoryTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { setCompletionOpen(false); }, [learningBrief?.delegation_id]);
-  const [draft, setDraft] = useState(coachMode ? initialDraft ?? "" : "");
+  const entryDraftKey = draftOwnerId ? 'nautilus.device-draft:' + JSON.stringify([draftOwnerId, 'entry', coachMode, effectiveScope, effectiveTargetId, learningBrief?.session_id ?? null]) : null;
+  const draftKey = useRef<string | null>(entryDraftKey);
+  const conversationDraftKey = (id: string) => draftOwnerId ? 'nautilus.device-draft:' + JSON.stringify([draftOwnerId, 'conversation', id]) : null;
+  const [draft, setDraft] = useState(coachMode ? initialDraft ?? '' : '');
+  function saveDraft(value: DeviceDraft, key = draftKey.current) {
+    const saved = writeDeviceDraft(key, value);
+    if (!saved) setError('草稿暂时无法保存到本机，请先保留输入内容。');
+    return saved;
+  }
+  function changeDraft(text: string) {
+    setDraft(text);
+    saveDraft({ ...readDeviceDraft(draftKey.current), text });
+  }
   const [publicQuery, setPublicQuery] = useState('');
   const [error, setError] = useState("");
   const [providers, setProviders] = useState<AiProvider[]>([]);
@@ -392,13 +430,12 @@ export default function AiLearningRoom({
   const roomRef = useRef<HTMLDivElement | null>(null);
   const deleteDialogRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  // Only identifiers survive a refresh. Keep the question itself in memory
-  // long enough to restore the controlled input after an ambiguous failure.
+  // The device-local draft retains unresolved submission metadata across process death.
+  // It is never exported as a message or synchronization object.
   const pendingSubmissionRef = useRef<PendingSubmission | null>(readCurrentSession()?.pending ?? null);
   const pendingContentRef = useRef<string | null>(null);
   const initialDraftSentRef = useRef<string | null>(null);
   const sendingRef = useRef(false);
-  const conversationDrafts = useRef(new Map<string, string>());
   const previousConversationId = useRef<string | null>(null);
   const [mapLocation, setMapLocation] = useState<{ id: string; source: string } | null>(null);
   const branchKeysRef = useRef<Record<string, string>>({});
@@ -721,6 +758,23 @@ export default function AiLearningRoom({
     const next = await readConversation(id);
     if (!mountedRef.current) return;
     conversationIdRef.current = id;
+    draftKey.current = conversationDraftKey(id);
+    let savedDraft = readDeviceDraft(draftKey.current);
+    if (savedDraft.pending?.conversationId === id) {
+      const accepted = next.messages.some(message => message.client_message_id === savedDraft.pending!.clientMessageId);
+      if (accepted) {
+        savedDraft = acceptedDeviceDraft(savedDraft);
+        saveDraft(savedDraft);
+        pendingSubmissionRef.current = null;
+        pendingContentRef.current = null;
+        persistSession({ pending: undefined });
+      } else {
+        pendingSubmissionRef.current = savedDraft.pending;
+        pendingContentRef.current = savedDraft.pendingText ?? null;
+        setError('上次发送结果尚未确认，请用原问题重试。');
+      }
+    }
+    setDraft(savedDraft.text);
     setDetail(next);
     conversationContextRef.current = conversationContext(next);
     setDraftConfig(null);
@@ -738,7 +792,7 @@ export default function AiLearningRoom({
       setStatus("idle");
     }
     return next;
-  }, [effectiveScope, effectiveTargetId, pollTitle, learningBrief?.session_id, readConversation]);
+  }, [effectiveScope, effectiveTargetId, pollTitle, learningBrief?.session_id, readConversation, draftOwnerId]);
 
   const loadRoom = useCallback(async () => {
     setEntryReady(false);
@@ -794,7 +848,7 @@ export default function AiLearningRoom({
       if (candidate) {
         try {
           const restored = await activateConversation(candidate);
-          if (savedForEntry?.pending) {
+          if (savedForEntry?.pending && !readDeviceDraft(conversationDraftKey(candidate)).pending) {
             const accepted = restored?.messages.some(message => message.client_message_id === savedForEntry.pending!.clientMessageId);
             pendingSubmissionRef.current = accepted ? null : savedForEntry.pending;
             pendingContentRef.current = null;
@@ -811,7 +865,8 @@ export default function AiLearningRoom({
         }
       } else {
         setDetail(null);
-        setDraft(coachMode ? initialDraft ?? "" : "");
+        draftKey.current = entryDraftKey;
+        setDraft(readDeviceDraft(entryDraftKey).text || (coachMode ? initialDraft ?? '' : ''));
         setStatus("idle");
       }
       if (mountedRef.current && !(initialAnchor ?? learningBrief?.path_anchor)?.leaf_id) setEntryReady(true);
@@ -838,10 +893,10 @@ export default function AiLearningRoom({
     const content = initialDraft?.trim();
     if (!searchChoice.ready || !content || !entryReady || !modelEffective?.available || !modelEffective.has_api_key || status !== "idle" || (!coachMode && detail?.messages.some((message) => message.role === "user")) || initialDraftSentRef.current === content) return;
     const timer = window.setTimeout(() => {
-      if (mountedRef.current) void submitMessage(content);
+      if (mountedRef.current) void submitMessage(content, Boolean(draft && draft.trim() !== content));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [detail, initialDraft, provider, providers, status, searchChoice.ready, modelControl.config?.token, modelControl.busy, entryReady, coachMode]);
+  }, [detail, initialDraft, draft, provider, providers, status, searchChoice.ready, modelControl.config?.token, modelControl.busy, entryReady, coachMode]);
 
 
   useEffect(() => {
@@ -873,6 +928,10 @@ export default function AiLearningRoom({
       await sharedState.initializeNew(created.conversation.id);
       if (!stillCurrent()) throw new Error('对话已切换，请在当前对话重新上传。');
       if (stillCurrent()) {
+        const previousKey = draftKey.current;
+        const nextKey = conversationDraftKey(created.conversation.id);
+        if (saveDraft(readDeviceDraft(previousKey), nextKey)) writeDeviceDraft(previousKey, { text: '' });
+        draftKey.current = nextKey;
         setDetail(created);
         conversationContextRef.current = conversationContext(created);
         conversationIdRef.current = created.conversation.id;
@@ -967,6 +1026,7 @@ export default function AiLearningRoom({
       pendingSubmissionRef.current = pending;
       pendingContentRef.current = content;
       persistSession({ conversationId: conversation.conversation.id, runId: null, pending });
+      saveDraft({ text: preserveDraft ? draft : content, pending, pendingText: content, clearOnAccept: !preserveDraft });
       if (!preserveDraft) setDraft("");
       const result = await sendAiMessage(conversation.conversation.id, content, clientMessageId, { ...frozenModel, current_state_revision: sharedState.revisionFor(conversation.conversation.id), regenerate_message_id: regenerateMessageId, edit_message_id: editMessageId, parent_message_id: parentMessageId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== "off" ? { search: frozenSearch } : {}), ...(frozenPublicQuery ? { public_search_query: frozenPublicQuery } : {}) });
       if (!stillCurrent() || conversationIdRef.current !== conversation.conversation.id) return false;
@@ -978,6 +1038,8 @@ export default function AiLearningRoom({
       modelControl.clearOnce();
       pendingSubmissionRef.current = null;
       pendingContentRef.current = null;
+      const storedDraft = readDeviceDraft(draftKey.current);
+      if (storedDraft.pending?.clientMessageId === clientMessageId) saveDraft(acceptedDeviceDraft(storedDraft));
       contentEpochRef.current++;
       const localTitle = fallbackConversationTitle(content);
       setDetail((previous) => {
@@ -1018,6 +1080,7 @@ export default function AiLearningRoom({
         pendingSubmissionRef.current = null;
         pendingContentRef.current = null;
         persistSession({ pending: undefined });
+        saveDraft({ text: preserveDraft ? draft : content });
         if (!regenerateMessageId) setSelectedTeachingMode(requestedTeachingMode);
         if (reason instanceof ApiError && reason.status === 409) void modelControl.reload().catch(() => {});
       }
@@ -1086,7 +1149,8 @@ export default function AiLearningRoom({
     setHistoryActionError("");
     setTitleBusy(false);
     setError("");
-    setDraft("");
+    draftKey.current = entryDraftKey;
+    setDraft(readDeviceDraft(entryDraftKey).text);
     setPublicQuery('');
     setSelectedTeachingMode(null);
     setStatus("idle");
@@ -1108,11 +1172,9 @@ export default function AiLearningRoom({
     setOpenLayer(null);
     setError("");
     setPublicQuery('');
-    if (conversationId) conversationDrafts.current.set(conversationId, draft);
     setStatus("loading");
     try {
       await activateConversation(id);
-      setDraft(conversationDrafts.current.get(id) ?? "");
     } catch (reason: unknown) {
       if (!mountedRef.current) return;
       setStatus("failed");
@@ -1142,8 +1204,7 @@ export default function AiLearningRoom({
       if (!mountedRef.current) return;
       const nextId = created.conversation.id;
       await sharedState.initializeNew(nextId, { leaf_id: created.messages.at(-1)?.id ?? null, source_scope: created.branch_source_scope ?? emptySourceScope(), search_override: searchSelection });
-      conversationDrafts.current.set(sourceId, draft);
-      conversationDrafts.current.set(nextId, draft);
+      saveDraft({ text: draft }, conversationDraftKey(nextId));
       await activateConversation(nextId);
       delete branchKeysRef.current[key];
     } catch (reason) {
@@ -1425,7 +1486,7 @@ export default function AiLearningRoom({
         sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
-        value={draft} onChange={setDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
+        value={draft} onChange={changeDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
         label={coachMode ? `和${teacherName}说说今天` : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
         placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : currentRun ? "" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
         attachments={!coachMode && <ComposerAttachments kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} onEnsure={async () => (await ensureConversation()).conversation.id} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} />}
@@ -1493,7 +1554,7 @@ export default function AiLearningRoom({
           ...previous, messages: previous.messages.map(item => item.id === message.id ? { ...item, help_record: record } : item),
         } : previous);
       }} onClose={closeHelpHistory} />}
-      {deleteTarget && (coachMode ? <CoachPurgeDialog conversation={deleteTarget} onClose={closeDeleteDialog} onCleared={() => { setConversations(items => items.filter(item => item.id !== deleteTarget.id)); if (deleteTarget.id === conversationId) { abortRef.current?.abort(); runIdRef.current = null; conversationIdRef.current = null; pendingSubmissionRef.current = null; pendingContentRef.current = null; setDetail(null); setDraft(""); setError(""); setStatus("idle"); persistSession({ conversationId: null, runId: null, pending: undefined, initialDraft: null }); } }} /> : <ConversationDeleteDialog
+      {deleteTarget && (coachMode ? <CoachPurgeDialog conversation={deleteTarget} onClose={closeDeleteDialog} onCleared={() => { writeDeviceDraft(conversationDraftKey(deleteTarget.id), { text: '' }); setConversations(items => items.filter(item => item.id !== deleteTarget.id)); if (deleteTarget.id === conversationId) { abortRef.current?.abort(); runIdRef.current = null; conversationIdRef.current = null; pendingSubmissionRef.current = null; pendingContentRef.current = null; draftKey.current = entryDraftKey; setDetail(null); setDraft(readDeviceDraft(entryDraftKey).text); setError(""); setStatus("idle"); persistSession({ conversationId: null, runId: null, pending: undefined, initialDraft: null }); } }} /> : <ConversationDeleteDialog
         conversation={deleteTarget}
         busy={historyActionBusy === deleteTarget.id}
         dialogRef={deleteDialogRef}

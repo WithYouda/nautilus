@@ -6,13 +6,14 @@ import os
 import sqlite3
 import ssl
 import sys
+import time
 from pathlib import Path
 
 
 def run(directory):
     root = Path(directory) / 'synthetic-workspace'
     root.mkdir(exist_ok=True)
-    result = {'python': sys.version.split()[0], 'sqlite': sqlite3.sqlite_version, 'openssl': ssl.OPENSSL_VERSION}
+    result = {'checked_at_ns': time.time_ns(), 'python_abi': sys.implementation._multiarch, 'python': sys.version.split()[0], 'sqlite': sqlite3.sqlite_version, 'openssl': ssl.OPENSSL_VERSION}
     db = sqlite3.connect(root / 'probe.sqlite3')
     result['json1'] = db.execute("SELECT json_extract('{\"ok\":1}', '$.ok')").fetchone()[0] == 1
     try:
@@ -72,7 +73,7 @@ def dependencies():
     from app.material_files import prepare_material_file, render_material_page
     from app.sync_canonical import encode
 
-    result = {'versions': {name: version(name) for name in ('fastapi','pydantic-core','cryptography','cffi','Pillow','pypdf','pypdfium2','quickjs','rfc8785','uvicorn','websockets','tzdata')}}
+    result = {'checked_at_ns': time.time_ns(), 'python_abi': sys.implementation._multiarch, 'versions': {name: version(name) for name in ('fastapi','pydantic-core','cryptography','cffi','Pillow','pypdf','pypdfium2','quickjs','rfc8785','uvicorn','websockets','tzdata')}}
     class Sample(BaseModel):
         value: int
     assert Sample(value=42).value == 42
