@@ -16,14 +16,23 @@ public class LocalRuntimeService extends Service {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         Messenger reply = message.replyTo;
+        int kind = message.what;
+        if (kind != 1 && kind != 2) return true;
+        String requestId = message.getData().getString("requestId");
         worker.execute(() -> {
             Bundle data = new Bundle();
+            data.putString("requestId", requestId);
             try {
-                File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
-                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+                if (kind == 2) {
+                    if (!Python.isStarted()) throw new IllegalStateException();
+                    data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
+                } else {
+                    File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
+                    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                    data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+                }
             } catch (Throwable failure) { data.putString("error", "本机服务启动失败，请重新打开应用。"); }
-            try { Message response = Message.obtain(null, 1); response.setData(data); reply.send(response); }
+            try { Message response = Message.obtain(null, kind); response.setData(data); reply.send(response); }
             catch (Exception ignored) { /* Closing the page does not publish a token elsewhere. */ }
         });
         return true;

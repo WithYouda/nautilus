@@ -67,11 +67,26 @@ def start(directory, web_root, configure=None):
         raise RuntimeError('本机业务启动未完成。')
     if 'error' in state:
         raise RuntimeError(state['error'])
+    return _authorize_active(state)
+
+
+def reauthorize():
+    """Called only by the private Android binder after an explicit local UI action."""
+    with _lock:
+        state = _state
+    return _authorize_active(state)
+
+
+def _authorize_active(state):
     # This private launch result goes only to the Java host's HttpOnly cookie
     # store. It is never placed in a page, log or verification report.
-    session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
-    cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
-    return json.dumps({'origin': state['origin'], 'cookie': cookie})
+    with _lock:
+        if (state is None or state is not _state or state.get('stopping') or 'error' in state
+                or not state['ready'].is_set() or not state['thread'].is_alive()):
+            raise RuntimeError('本机服务暂时无法授权。')
+        session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
+        cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
+        return json.dumps({'origin': state['origin'], 'cookie': cookie})
 
 
 def stop():

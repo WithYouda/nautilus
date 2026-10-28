@@ -30,6 +30,9 @@ public class LocalAppActivity extends Activity {
     private boolean bound;
     private ValueCallback<Uri[]> files;
     private String vaultRequest;
+    private String sessionRequest;
+    private Messenger runtime;
+    private Messenger replies;
     private final java.util.concurrent.ExecutorService inventoryWorker = Executors.newSingleThreadExecutor();
     private static final int PICK_FILES = 41;
     private static final int PICK_VAULT = 42;
@@ -49,8 +52,9 @@ public class LocalAppActivity extends Activity {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
         TextView loading = new TextView(this); loading.setText("正在启动…"); root.addView(loading); setContentView(root);
-        Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        replies = new Messenger(new Handler(Looper.getMainLooper(), message -> {
             if (isFinishing() || isDestroyed()) return true;
+            if (message.what == 2) { acceptSession(message.getData()); return true; }
             try {
                 if (message.getData().containsKey("error")) loading.setText(message.getData().getString("error"));
                 else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); }
@@ -59,10 +63,11 @@ public class LocalAppActivity extends Activity {
         }));
         connection = new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName name, IBinder binder) {
-                try { Message request = Message.obtain(null, 1); request.replyTo = reply; new Messenger(binder).send(request); }
+                runtime = new Messenger(binder);
+                try { Message request = Message.obtain(null, 1); request.replyTo = replies; runtime.send(request); }
                 catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
             }
-            @Override public void onServiceDisconnected(ComponentName name) { loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) { root.removeAllViews(); root.addView(loading); } }
+            @Override public void onServiceDisconnected(ComponentName name) { runtime = null; loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) { root.removeAllViews(); root.addView(loading); } }
         };
         bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
     }
@@ -76,6 +81,7 @@ public class LocalAppActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
         web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
+        web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -160,6 +166,44 @@ public class LocalAppActivity extends Activity {
         String url = web == null ? null : web.getUrl();
         Uri uri = url == null ? null : Uri.parse(url);
         return uri != null && localOrigin != null && localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
+    }
+    private synchronized void acceptSession(Bundle data) {
+        String token = data.getString("requestId");
+        if (token == null || !token.equals(sessionRequest)) return;
+        try {
+            if (data.containsKey("error") || !onLocalPage()) throw new IllegalStateException();
+            JSONObject launch = new JSONObject(data.getString("launch"));
+            if (!localOrigin.equals(launch.getString("origin"))) throw new SecurityException();
+            CookieManager.getInstance().setCookie(localOrigin, launch.getString("cookie"), accepted -> {
+                CookieManager.getInstance().flush(); finishSessionEntry(token, accepted);
+            });
+        } catch (Exception failure) { finishSessionEntry(token, false); }
+    }
+    private synchronized void finishSessionEntry(String token, boolean ready) {
+        if (!token.equals(sessionRequest)) return;
+        sessionRequest = null;
+        if (isFinishing() || isDestroyed() || !onLocalPage()) return;
+        try {
+            JSONObject detail = new JSONObject().put("requestId", token).put("ready", ready);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('nautilus-session-ready',{detail:" + detail + "}))", null);
+        } catch (Exception ignored) { /* No session credential is exposed to JavaScript. */ }
+    }
+    private final class SessionEntry {
+        @JavascriptInterface public boolean enter(String token) {
+            synchronized (LocalAppActivity.this) {
+                if (token == null || !token.matches("[A-Za-z0-9-]{16,80}") || sessionRequest != null || isFinishing() || isDestroyed()) return false;
+                sessionRequest = token;
+            }
+            runOnUiThread(() -> {
+                try {
+                    if (runtime == null || !onLocalPage()) throw new IllegalStateException();
+                    Message request = Message.obtain(null, 2); request.replyTo = replies;
+                    Bundle data = new Bundle(); data.putString("requestId", token); request.setData(data);
+                    runtime.send(request);
+                } catch (Exception failure) { finishSessionEntry(token, false); }
+            });
+            return true;
+        }
     }
     private synchronized void finishVaultChoice(String path, String error) {
         String token = vaultRequest; vaultRequest = null;

@@ -1,6 +1,7 @@
 import './styles/native-client.css';
-import { isAndroidClient, openServiceConnection } from './native-client';
-import { FormEvent, useEffect, useState } from "react";
+import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native-client';
+import { enterAndroidSession } from './android-session';
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Compass } from "lucide-react";
 import {
   authorize,
@@ -81,7 +82,7 @@ function ErrorScreen({ message }: { message: string }) {
       <button className="button button--dark" onClick={() => window.location.reload()}>
         重新连接
       </button>
-      {isAndroidClient && <button className="text-button" onClick={openServiceConnection}>更换服务地址</button>}
+      {isAndroidClient && !isLocalAndroid && <button className="text-button" onClick={openServiceConnection}>更换服务地址</button>}
     </main>
   );
 }
@@ -99,6 +100,26 @@ function AuthorizationScreen({
 }) {
   const [accessToken, setAccessToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const nativeEntry = useRef<AbortController | null>(null);
+  useEffect(() => () => nativeEntry.current?.abort(), []);
+
+  async function handleNativeEntry() {
+    const controller = new AbortController(); nativeEntry.current = controller;
+    setSubmitting(true); onError('');
+    try {
+      await enterAndroidSession(controller.signal);
+      if (controller.signal.aborted) return;
+      const next = await getAuthStatus();
+      if (controller.signal.aborted) return;
+      if (!next.authenticated) throw new Error('本机会话未能恢复，请重试。');
+      onAuthorized(next);
+    } catch (reason) {
+      if (!controller.signal.aborted) onError(reason instanceof Error ? reason.message : '本机会话未能恢复，请重试。');
+    } finally {
+      if (nativeEntry.current === controller) nativeEntry.current = null;
+      if (!controller.signal.aborted) setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,6 +134,17 @@ function AuthorizationScreen({
       setSubmitting(false);
     }
   }
+
+  if (isLocalAndroid) return (
+    <main className="shell shell--center shell--android">
+      <span className="brand-mark" aria-hidden="true"><Compass size={28} strokeWidth={1.7} /></span>
+      <h1>学海无涯</h1>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button button--accent" disabled={submitting} onClick={() => void handleNativeEntry()}>
+        {submitting ? '正在进入…' : '继续学习'}
+      </button>
+    </main>
+  );
 
   return (
     <main className={`shell shell--auth${isAndroidClient ? " shell--android" : ""}`}>
