@@ -28,6 +28,7 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().hasExtra("execution")) { checkExecution(getIntent().getStringExtra("execution")); return; }
         if (getIntent().getBooleanExtra("dependencies", false)) {
             try { result = new JSONObject(new String(Files.readAllBytes(new File(getFilesDir(), "probe-result.json").toPath()), StandardCharsets.UTF_8)); }
             catch (Exception error) { output.setText("先运行基础检查。"); return; }
@@ -40,7 +41,7 @@ public class ProbeActivity extends Activity {
             });
             return;
         }
-        if (getIntent().getBooleanExtra("native_python", false)) {
+        if (getIntent().getBooleanExtra("native_python", false) || getIntent().getBooleanExtra("environment", false)) {
             try { result = new JSONObject(new String(Files.readAllBytes(new File(getFilesDir(), "probe-result.json").toPath()), StandardCharsets.UTF_8)); }
             catch (Exception error) { output.setText("先运行基础检查。"); return; }
             checkNativeIsolation(); return;
@@ -62,6 +63,39 @@ public class ProbeActivity extends Activity {
             } catch (Throwable error) {
                 main.post(() -> { try { result.put("startup_error", error.toString()); } catch (Exception ignored) {} publish(); checkIsolation(); });
             }
+        });
+    }
+    private void checkExecution(String mode) {
+        PythonProcessHost.initialize(getApplicationContext());
+        String code;
+        int memory = 128, seconds = 10;
+        switch (mode) {
+            case "basic": code = "print(6 * 7)\nprint(input())"; break;
+            case "memory": code = "data = bytearray(400 * 1024 * 1024)"; break;
+            case "timeout": case "cancel": code = "while True: pass"; seconds = 3; break;
+            case "isolation":
+                String marker = new File(getFilesDir(), "synthetic-private-marker").getAbsolutePath();
+                code = "import os, socket, json, resource\nresult = {}\n"
+                    + "for name, action in [('private_file', lambda: open(" + JSONObject.quote(marker) + ", 'rb')), ('network', lambda: socket.socket()), ('fork', lambda: os.fork())]:\n"
+                    + "    try:\n        action()\n        result[name] = False\n    except PermissionError:\n        result[name] = True\n"
+                    + "result['memory_limit'] = resource.getrlimit(resource.RLIMIT_AS)[1]\nprint(json.dumps(result))";
+                break;
+            default: output.setText("未知检查项。"); return;
+        }
+        final String program = code, request = java.util.UUID.randomUUID().toString();
+        final int budget = memory, timeout = seconds;
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                String payload = new JSONObject().put("code", program).put("stdin", "synthetic input\n").toString();
+                if (mode.equals("cancel")) main.postDelayed(() -> PythonProcessHost.stop(request), 1000);
+                long started = android.os.SystemClock.elapsedRealtime();
+                JSONObject checked = new JSONObject(PythonProcessHost.run(request, payload, budget, timeout));
+                File returned = new File(checked.getString("output"));
+                String body = new String(Files.readAllBytes(returned.toPath()), StandardCharsets.UTF_8); returned.delete();
+                checked.remove("output"); checked.put("body", body); checked.put("elapsed_ms", android.os.SystemClock.elapsedRealtime()-started); checked.put("mode", mode);
+                checked.put("parent_uid", android.os.Process.myUid());
+                main.post(() -> { result = checked; publish(); });
+            } catch (Throwable error) { main.post(() -> { try { result.put("execution_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
         });
     }
     private void checkIsolation() {
@@ -102,10 +136,20 @@ public class ProbeActivity extends Activity {
                 isolation = new ServiceConnection() {
                     @Override public void onServiceConnected(ComponentName name, IBinder binder) {
                         try {
-                            Message request = Message.obtain(null, 1); request.replyTo = reply;
+                            Message request = Message.obtain(null, getIntent().getBooleanExtra("environment", false) ? 2 : 1); request.replyTo = reply;
                             Bundle data = new Bundle();
-                            data.putString("marker", new File(getFilesDir(), "synthetic-private-marker").getAbsolutePath()); request.setData(data);
-                            new Messenger(binder).send(request);
+                            data.putString("marker", new File(getFilesDir(), "synthetic-private-marker").getAbsolutePath());
+                            ParcelFileDescriptor shared = null;
+                            if (getIntent().getBooleanExtra("directory_descriptor", false)) {
+                                File directory = new File(getCacheDir(), "isolated-fd-check"); directory.mkdir();
+                                android.system.Os.chmod(directory.getAbsolutePath(), 0777);
+                                java.io.FileDescriptor descriptor = android.system.Os.open(directory.getAbsolutePath(), android.system.OsConstants.O_RDONLY, 0);
+                                shared = ParcelFileDescriptor.dup(descriptor); android.system.Os.close(descriptor);
+                                data.putParcelable("scratch", shared);
+                            }
+                            data.putString("bundle", getApplicationInfo().nativeLibraryDir + "/libnautilus_data.so");
+                            request.setData(data); new Messenger(binder).send(request);
+                            if (shared != null) shared.close();
                         } catch (Exception error) { output.setText(error.getClass().getSimpleName()); }
                     }
                     @Override public void onServiceDisconnected(ComponentName name) {}

@@ -87,6 +87,7 @@ def create_app(
     sync_runtime_factory=None,
     sync_transport_factory=None,
     sync_restore_binding=None,
+    credential_store_factory=CredentialStore,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -155,7 +156,7 @@ def create_app(
         state_derivation_service = StateDerivationService(learning_service, evidence_events)
         review_service = ReviewService(learning_service, state_derivation_service, evidence_events)
         measurement_service = MeasurementService(learning_service)
-        credential_store = CredentialStore(app_settings.credentials_dir)
+        credential_store = credential_store_factory(app_settings.credentials_dir)
         conversation_service = ConversationService(database, plan_service, credential_store)
         search_service = SearchService(credential_store, transport=provider_transport)
         outbound_approvals = OutboundApprovals()

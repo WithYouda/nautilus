@@ -1,3 +1,4 @@
+import { deviceDraftKey, readLocalDraft, writeLocalDraft, type AttachmentDraft } from './device-drafts';
 import { useEffect, useRef, useState } from 'react';
 import { Plus, FileText } from 'lucide-react';
 import { getMaterials, materialPreviewUrl, uploadMaterial, type MaterialKind, type MaterialVersion, type SourceScope } from './api';
@@ -19,6 +20,10 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   const [uploading, setUploading] = useState('');
   const [localVersions, setLocalVersions] = useState<MaterialVersion[]>([]);
   const [draftIds, setDraftIds] = useState<string[]>([]);
+  const draftKey = id ? deviceDraftKey(identity, 'attachments-' + kind, id) : null;
+  const draftContext = JSON.stringify([draftKey, contextKey]);
+  const [loadedDraftContext, setLoadedDraftContext] = useState('');
+  const lastClearSignal = useRef(clearSignal);
   const draft = useRef<string[]>([]);
   const [preview, setPreview] = useState<MaterialVersion | null>(null);
   const [review, setReview] = useState<MaterialVersion | null>(null);
@@ -41,11 +46,22 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   live.current = { kind, id, identity, contextKey, scope, versions, onChange, onVersions, onDraftChange, onBusyChange };
   function updateDraft(ids: string[]) { draft.current = ids; setDraftIds(ids); live.current.onDraftChange?.(ids); }
   useEffect(() => {
-    if (creating.current && id) return;
+    if (creating.current && id) { setLoadedDraftContext(draftContext); return; }
     setMenu(false); setBusy(false); setError(''); setUploading(''); setLocalVersions([]); setPreview(null); setReview(null); setSettings(false); setUnselected([]); setHistory(false); setHistoryLoading(false); setChosenIds([]); setQuery('');
-    updateDraft([]); operation.current = false;
+    const saved = readLocalDraft<AttachmentDraft>(draftKey);
+    updateDraft(Array.isArray(saved?.ids) ? saved.ids.filter(value => typeof value === 'string') : []);
+    setUnselected(Array.isArray(saved?.unselected) ? saved.unselected.filter(value => typeof value === 'string') : []);
+    setLoadedDraftContext(draftContext); operation.current = false;
   }, [kind, id, identity, contextKey]);
-  useEffect(() => { updateDraft([]); setUnselected([]); }, [clearSignal]);
+  useEffect(() => {
+    if (lastClearSignal.current === clearSignal) return;
+    lastClearSignal.current = clearSignal;
+    updateDraft([]); setUnselected([]);
+  }, [clearSignal]);
+  useEffect(() => {
+    if (loadedDraftContext !== draftContext) return;
+    if (!writeLocalDraft(draftKey, draftIds.length || unselected.length ? { ids: draftIds, unselected } : null)) setError('附件草稿暂时无法保存到本机。');
+  }, [loadedDraftContext, draftContext, draftKey, draftIds, unselected]);
   useEffect(() => { live.current.onBusyChange?.(busy || unselected.some(versionId => !scope.version_ids.includes(versionId))); }, [busy, unselected, scope.version_ids]);
   useEffect(() => () => { generation.current++; live.current.onBusyChange?.(false); }, []);
   useEffect(() => {

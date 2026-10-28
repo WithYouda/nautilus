@@ -1,0 +1,54 @@
+package com.nautilus.pythonprobe;
+
+import android.app.Service;
+import android.content.Intent;
+import android.content.Context;
+import android.os.*;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import java.io.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** A bound application host. No exported binder and no permanent notification. */
+public class LocalRuntimeService extends Service {
+    private static Context application;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        Messenger reply = message.replyTo;
+        worker.execute(() -> {
+            Bundle data = new Bundle();
+            try {
+                File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+            } catch (Throwable failure) { data.putString("error", "本机服务启动失败，请重新打开应用。"); }
+            try { Message response = Message.obtain(null, 1); response.setData(data); reply.send(response); }
+            catch (Exception ignored) { /* Closing the page does not publish a token elsewhere. */ }
+        });
+        return true;
+    }));
+    private String hostModule() { return getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime"; }
+    @Override public void onCreate() { super.onCreate(); application = getApplicationContext(); }
+    @Override public IBinder onBind(Intent intent) { return requests.getBinder(); }
+    public static byte[] credentialsKey(String directory) throws Exception {
+        File target = new File(directory).getCanonicalFile();
+        if (application == null || !target.toPath().startsWith(application.getFilesDir().getCanonicalFile().toPath())) throw new SecurityException();
+        return ProtectedCredentials.load(target);
+    }
+    private void copyAssets(String source, File destination) throws IOException {
+        String[] children = getAssets().list(source);
+        if (children != null && children.length > 0) {
+            destination.mkdirs(); for (String child : children) copyAssets(source + "/" + child, new File(destination, child));
+        } else {
+            try (InputStream input = getAssets().open(source); OutputStream output = new FileOutputStream(destination)) {
+                byte[] buffer = new byte[65536]; int count;
+                while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
+            }
+        }
+    }
+    @Override public void onDestroy() {
+        worker.execute(() -> { if (Python.isStarted()) try { Python.getInstance().getModule(hostModule()).callAttr("stop"); } catch (Exception ignored) {} });
+        worker.shutdown(); super.onDestroy();
+    }
+}

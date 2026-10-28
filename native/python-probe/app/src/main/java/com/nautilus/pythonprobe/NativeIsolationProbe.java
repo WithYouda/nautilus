@@ -10,8 +10,12 @@ import java.util.concurrent.Executors;
 
 public class NativeIsolationProbe extends Service {
     private static native String probe(String marker);
+    private static native String environment(int scratch, String bundle);
     private final Messenger messenger = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         Messenger reply = message.replyTo;
+        boolean environmentOnly = message.what == 2;
+        String bundle = message.getData().getString("bundle");
+        ParcelFileDescriptor scratch = message.getData().getParcelable("scratch");
         String marker = message.getData().getString("marker");
         Executors.newSingleThreadExecutor().execute(() -> {
             JSONObject result = new JSONObject();
@@ -25,10 +29,11 @@ public class NativeIsolationProbe extends Service {
                 } catch (Exception denied) { result.put("parent_keystore_denied", true); }
                 System.loadLibrary("python3.13");
                 System.loadLibrary("nautilus_python_probe");
-                result.put("python", new JSONObject(probe(marker)));
+                result.put("python", new JSONObject(environmentOnly ? environment(scratch == null ? -1 : scratch.getFd(), bundle) : probe(marker)));
             } catch (Throwable error) {
                 try { result.put("error", error.toString()); } catch (Exception ignored) {}
             }
+            if (scratch != null) try { scratch.close(); } catch (Exception ignored) {}
             try {
                 Message response = Message.obtain(null, 1); Bundle data = new Bundle(); data.putString("result", result.toString()); response.setData(data); reply.send(response);
             } catch (Exception ignored) { stopSelf(); }

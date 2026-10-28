@@ -1,10 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
-  <application android:label="Nautilus Python 检查" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <application android:extractNativeLibs="true" android:label="Nautilus Python 检查" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <activity android:name=".ProbeActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <activity android:name=".LocalAppActivity" android:exported="true" android:windowSoftInputMode="adjustResize" />
+    <service android:name=".PythonWorkerService" android:exported="false" android:isolatedProcess="true" />
+    <service android:name=".LocalRuntimeService" android:exported="false" />
     <service android:name=".IsolationProbe" android:exported="false" android:isolatedProcess="true" />
     <service android:name=".NativeIsolationProbe" android:exported="false" android:isolatedProcess="true" />
   </application>

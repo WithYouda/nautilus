@@ -1,9 +1,10 @@
+import { deviceTimeZone } from './device-timezone';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { coachKey, getCoachSettings, saveCoachSettings, type CoachSettings } from './background-coach-api';
 import './styles/background-coach.css';
 
-const localTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const localTimezone = () => deviceTimeZone();
 type Draft = Omit<CoachSettings, 'revision'>;
 type Save = Draft & { expected_revision: number; request_key: string };
 

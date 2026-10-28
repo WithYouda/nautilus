@@ -40,3 +40,7 @@ output = project/f'app/build/native-probe/jniLibs/{abi}/libnautilus_python_probe
 output.parent.mkdir(parents=True, exist_ok=True)
 subprocess.run([str(cc), '-shared', '-fPIC', '-O2', '-I'+str(work), '-I'+str(work/'prefix/include/python3.13'), str(project/'app/src/main/c/isolated_python.c'), '-L'+str(work), '-lpython3.13', '-Wl,-z,max-page-size=16384', '-Wl,-soname,libnautilus_python_probe.so', '-o', str(output)], check=True)
 print(output)
+
+# A non-executable packaged resource validates read-only access in the isolated UID.
+with zipfile.ZipFile(output.parent/'libnautilus_data.so', 'w', compression=zipfile.ZIP_STORED) as bundle:
+    bundle.writestr('check.txt', 'synthetic packaged resource')

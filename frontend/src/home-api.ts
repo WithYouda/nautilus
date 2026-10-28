@@ -1,3 +1,4 @@
+import { deviceTimeZone } from './device-timezone';
 import { learningRequest, type AiContextScope, type LearningRoomBrief } from './api';
 export type ResumeEntry = { conversation_id: string; title: string; scope: AiContextScope; target_id: string | null; brief: LearningRoomBrief | null; anchor: NonNullable<LearningRoomBrief['path_anchor']>; preview: { message_id: string; content: string } | null };
 export type HomeItem = { id: string; kind: 'task' | 'review'; title: string; plan_id: string | null; plan_title: string | null; action_id: string | null; due_at: string; status: string; estimate_min: number | null; estimate_max: number | null };
@@ -12,7 +13,7 @@ export const getClock = () => learningRequest<ClockState>(`${base}/clock`, { cac
 export const changeClock = (operation: string, expected_revision: number, request_key: string) => learningRequest<ClockState>(`${base}/clock`, { method: 'POST', body: JSON.stringify({ operation, expected_revision, request_key }) });
 export const getStatistics = (kind: Period, anchor: string, timezone: string, end?: string) => learningRequest<Statistics>(`${base}/statistics?${new URLSearchParams({ kind, anchor, timezone, ...(end ? { end } : {}) })}`, { cache: 'no-store' });
 export const localDate = (timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export const deviceZone = () => deviceTimeZone();
 export const timeText = (seconds: number) => {
   const n = Math.max(0, Math.floor(seconds));
   return `${Math.floor(n / 3600).toString().padStart(2, '0')}:${Math.floor(n / 60 % 60).toString().padStart(2, '0')}:${(n % 60).toString().padStart(2, '0')}`;

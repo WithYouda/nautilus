@@ -1,3 +1,4 @@
+import { readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { ArrowUp, Bot, Check, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
@@ -84,19 +85,20 @@ export function LearningReplyActions({ content, onRetry, retryDisabled, onBranch
   </div>;
 }
 
-export function LearningUserMessage({ content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength }: {
-  content: string; automatic?: boolean; editing: boolean; onStartEdit: () => void; onCancelEdit: () => void;
+export function LearningUserMessage({ draftKey, content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength }: {
+  draftKey?: string | null; content: string; automatic?: boolean; editing: boolean; onStartEdit: () => void; onCancelEdit: () => void;
   onSendEdit: (content: string) => Promise<boolean>; editDisabled?: boolean; sendDisabled?: boolean;
   version?: MessageVersion; attachments?: ReactNode; maxLength?: number;
 }) {
   const [draft, setDraft] = useState(content);
+  const [draftError, setDraftError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const sending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (editing) { setDraft(content); input.current?.focus({ preventScroll: true }); }
-  }, [editing, content]);
+    if (editing) { const saved = readLocalDraft<{ text: string }>(draftKey ?? null); setDraft(typeof saved?.text === 'string' ? saved.text : content); input.current?.focus({ preventScroll: true }); }
+  }, [editing, content, draftKey]);
   useLayoutEffect(() => {
     if (editing && input.current) {
       input.current.style.height = 'auto';
@@ -105,22 +107,24 @@ export function LearningUserMessage({ content, automatic, editing, onStartEdit, 
   }, [editing, draft]);
   function cancel() {
     if (sending.current) return;
+    if (!writeLocalDraft(draftKey ?? null, null)) { setDraftError(true); return; }
     onCancelEdit();
     window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
   }
   async function submit() {
     if (sending.current || sendDisabled || !draft.trim()) return;
     sending.current = true; setSubmitting(true);
-    try { if (await onSendEdit(draft.trim())) onCancelEdit(); }
+    try { if (await onSendEdit(draft.trim())) { writeLocalDraft(draftKey ?? null, null); onCancelEdit(); } }
     finally { sending.current = false; setSubmitting(false); }
   }
   const body = editing ? <form className="ai-message-editor" aria-label="修改消息" onSubmit={event => { event.preventDefault(); void submit(); }}>
-    <textarea ref={input} aria-label="修改消息内容" value={draft} onChange={event => setDraft(event.target.value)} maxLength={maxLength} rows={2} disabled={submitting}
+    <textarea ref={input} aria-label="修改消息内容" value={draft} onChange={event => { const text = event.target.value; setDraft(text); setDraftError(!writeLocalDraft(draftKey ?? null, { text })); }} maxLength={maxLength} rows={2} disabled={submitting}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === 'Escape') { event.preventDefault(); cancel(); }
         if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); void submit(); }
       }} />
+    {draftError && <p role="alert" className="form-error">修改草稿暂时无法保存到本机。</p>}
     <div className="ai-message-editor-actions">
       <button className="button button--quiet" type="button" disabled={submitting} onClick={cancel}>取消</button>
       <button className="button button--accent" type="submit" disabled={submitting || sendDisabled || !draft.trim()}>{submitting ? '发送中…' : '发送'}</button>

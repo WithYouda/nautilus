@@ -1,0 +1,127 @@
+"""Android host for the existing business application and bundled shared UI.
+
+The default host creates no model, demonstration data, or historical imports.
+The check APK supplies its synthetic fixture through a private setup callback.
+"""
+import asyncio
+import json
+import socket
+import threading
+from pathlib import Path
+
+_state = None
+_lock = threading.Lock()
+
+
+def start(directory, web_root, configure=None):
+    global _state
+    with _lock:
+        if _state is None or not _state['thread'].is_alive():
+            _state = {'ready': threading.Event()}
+            _state['thread'] = threading.Thread(target=_run, args=(Path(directory).resolve(), Path(web_root).resolve(), _state, configure), daemon=True)
+            _state['thread'].start()
+        state = _state
+        if state.get('stopping'):
+            raise RuntimeError('本机服务仍在停止。')
+    if not state['ready'].wait(30):
+        raise RuntimeError('本机业务启动未完成。')
+    if 'error' in state:
+        raise RuntimeError(state['error'])
+    # This private launch result goes only to the Java host's HttpOnly cookie
+    # store. It is never placed in a page, log or verification report.
+    session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
+    cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
+    return json.dumps({'origin': state['origin'], 'cookie': cookie})
+
+
+def stop():
+    global _state
+    with _lock:
+        state = _state
+        if state is None:
+            return
+        state['stopping'] = True
+        if 'server' in state:
+            state['loop'].call_soon_threadsafe(setattr, state['server'], 'should_exit', True)
+        state['thread'].join(10)
+        if state['thread'].is_alive():
+            raise RuntimeError('本机服务仍在停止。')
+        _state = None
+
+
+def _run(directory, web_root, state, configure):
+    try:
+        asyncio.run(_serve(directory, web_root, state, configure))
+    except BaseException as error:
+        state['error'] = type(error).__name__ + ': ' + str(error)
+        state['ready'].set()
+
+
+async def _serve(directory, web_root, state, configure):
+    import uvicorn
+    from fastapi.staticfiles import StaticFiles
+    from app.config import Settings
+    from app.db import Database
+    from app.learning_storage import open_learning_database
+    from app.main import create_app
+    import app
+
+    root = directory / 'business-workspace'
+    root.mkdir(exist_ok=True)
+    migrations = Path(app.__file__).parent / 'migrations'
+    Database(root/'nautilus.sqlite3', migrations).close()
+    open_learning_database(root/'learning.sqlite3').close()
+    settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
+                        runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
+                        session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
+                        cookie_secure=False, learning_database_path=root/'learning.sqlite3')
+    from app.credentials import CredentialStore, CredentialError
+    from cryptography.fernet import Fernet
+    from java import jclass
+    class AndroidCredentials(CredentialStore):
+        def _load_fernet(self):
+            if self._fernet is None:
+                self._ensure_dir()
+                try:
+                    raw = bytes(jclass('com.nautilus.pythonprobe.LocalRuntimeService').credentialsKey(str(self.credentials_dir)))
+                    self._fernet = Fernet(raw)
+                except Exception as error:
+                    raise CredentialError('无法读取本机受保护凭据。') from error
+            return self._fernet
+    application = create_app(settings, credential_store_factory=AndroidCredentials)
+    # The native draft interface is limited to this local UI. Same-origin srcdoc
+    # search suggestions keep their existing script-disabled sandbox.
+    @application.middleware('http')
+    async def page_frames(request, call_next):
+        response = await call_next(request)
+        if response.headers.get('content-type', '').startswith('text/html'):
+            response.headers.append('Content-Security-Policy', "frame-src 'self'; object-src 'none'; frame-ancestors 'none'")
+        return response
+    application.mount('/', StaticFiles(directory=web_root, html=True), name='shared-interface')
+    listener = socket.socket()
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    endpoint = root / 'runtime/local-port'
+    saved_port = int(endpoint.read_text()) if endpoint.exists() else 0
+    listener.bind(('127.0.0.1', saved_port))
+    listener.listen()
+    port = listener.getsockname()[1]
+    endpoint.parent.mkdir(parents=True, exist_ok=True)
+    endpoint.write_text(str(port))
+    server = uvicorn.Server(uvicorn.Config(application, host='127.0.0.1', port=port,
+        loop='asyncio', http='h11', ws='websockets-sansio', lifespan='on', access_log=False, log_level='warning'))
+    state.update(server=server, loop=asyncio.get_running_loop(), application=application, settings=settings)
+    task = asyncio.create_task(server.serve(sockets=[listener]))
+    while not server.started and not task.done():
+        await asyncio.sleep(0.02)
+    if not server.started:
+        await task
+        raise RuntimeError('本机业务未启动。')
+    origin = f'http://127.0.0.1:{port}'
+    cleanup = await configure(application, settings, root, origin) if configure else None
+    state.update(origin=origin)
+    state['ready'].set()
+    try:
+        await task
+    finally:
+        if cleanup:
+            cleanup()

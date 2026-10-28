@@ -1,3 +1,4 @@
+import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -53,7 +54,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
       {loading ? <p className="unified-settings-loading">正在加载设置…</p> : !loaded ? <p className="form-error unified-settings-error" role="alert">{error || '无法读取学习设置。'}请关闭后重试。</p> : <form onSubmit={event => void save(event)}>
         <div className="unified-settings-body">
           <section id="statistics-settings" className={section === 'statistics' ? 'is-target' : ''}><h3>学习记录</h3>
-            <label className="field"><span>统计时区</span><select value={draft.statistics_timezone == null ? 'device' : 'custom'} onChange={event=>setDraft(current=>({...current,statistics_timezone:event.target.value==='device'?null:Intl.DateTimeFormat().resolvedOptions().timeZone}))}><option value="device">跟随当前设备</option><option value="custom">指定时区</option></select></label>
+            <label className="field"><span>统计时区</span><select value={draft.statistics_timezone == null ? 'device' : 'custom'} onChange={event=>setDraft(current=>({...current,statistics_timezone:event.target.value==='device'?null:deviceTimeZone()}))}><option value="device">跟随当前设备</option><option value="custom">指定时区</option></select></label>
             {draft.statistics_timezone != null && <label className="field"><span>指定时区</span><input list="statistics-timezones" value={draft.statistics_timezone} onChange={event=>setDraft(current=>({...current,statistics_timezone:event.target.value}))}/><datalist id="statistics-timezones">{['Asia/Shanghai','Asia/Tokyo','Europe/London','America/New_York','Australia/Lord_Howe','UTC'].map(zone=><option key={zone} value={zone}/>)}</datalist></label>}
             <details><summary>统计说明</summary><p>时长来自主动开始、暂停和结束的计时。暂停不计入，重叠区间只计算一次；结束后进入历史统计。</p><p>有有效计时时长的日期计为学习一天。跨日按查看时区划分；夏令时重复时段合并，明细保留时区偏移。修改查看时区不改原始记录。</p><p>日视图每根刻度为1小时；周视图每天6个4小时时段，共42根；月视图按日，年视图按月。过去没有有效计时区间的记录保留，但不补算时长。</p></details>
           </section>

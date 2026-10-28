@@ -1,7 +1,9 @@
 package com.nautilus.pythonprobe;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.os.*;
+import android.content.*;
+import android.content.pm.ApplicationInfo;
 import android.webkit.*;
 import android.net.Uri;
 import android.widget.TextView;
@@ -9,54 +11,104 @@ import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONObject;
 import java.io.*;
+import android.widget.EditText;
+import android.widget.Toast;
 import java.util.concurrent.Executors;
 
 /** Isolated check APK host; the displayed product UI is the existing React build. */
 public class LocalAppActivity extends Activity {
     private WebView web;
-    private void copyAssets(String source, File destination) throws IOException {
-        String[] children = getAssets().list(source);
-        if (children != null && children.length > 0) {
-            destination.mkdirs();
-            for (String child : children) copyAssets(source + "/" + child, new File(destination, child));
-        } else {
-            try (InputStream input = getAssets().open(source); OutputStream output = new FileOutputStream(destination)) {
-                byte[] buffer = new byte[65536]; int length;
-                while ((length = input.read(buffer)) > 0) output.write(buffer, 0, length);
-            }
-        }
-    }
+    private ServiceConnection connection;
+    private boolean bound;
+    private ValueCallback<Uri[]> files;
+    private static final int PICK_FILES = 41;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         TextView loading = new TextView(this); loading.setText("正在启动本机检查…"); setContentView(loading);
-        Executors.newSingleThreadExecutor().execute(() -> {
+        Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+            if (isFinishing() || isDestroyed()) return true;
             try {
-                File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
-                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                JSONObject launch = new JSONObject(Python.getInstance().getModule("device_app").callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
-                String origin = launch.getString("origin"), cookie = launch.getString("cookie");
-                runOnUiThread(() -> open(origin, cookie));
-            } catch (Throwable error) { runOnUiThread(() -> loading.setText(error.toString())); }
-        });
+                if (message.getData().containsKey("error")) loading.setText(message.getData().getString("error"));
+                else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); }
+            } catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
+            return true;
+        }));
+        connection = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                try { Message request = Message.obtain(null, 1); request.replyTo = reply; new Messenger(binder).send(request); }
+                catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
+            }
+            @Override public void onServiceDisconnected(ComponentName name) { loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) setContentView(loading); }
+        };
+        bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
     }
+
     private void open(String origin, String cookie) {
         web = new WebView(this);
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
         web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setAllowContentAccess(true);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " NautilusAndroid/10 NautilusLocal/1");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                return !origin.equals(uri.getScheme() + "://" + uri.getAuthority());
+                if (origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return false;
+                if (request.isForMainFrame() && request.hasGesture() && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (ActivityNotFoundException ignored) { Toast.makeText(LocalAppActivity.this, "无法打开链接", Toast.LENGTH_SHORT).show(); }
+                }
+                return true;
             }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm()).setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm()).setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
+                EditText input = new EditText(LocalAppActivity.this); input.setText(value);
+                new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message).setView(input)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm(input.getText().toString())).setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (files != null) files.onReceiveValue(null);
+                files = callback;
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                java.util.ArrayList<String> types = new java.util.ArrayList<>();
+                for (String type : params.getAcceptTypes()) if (type.contains("/")) types.add(type);
+                if (!types.isEmpty()) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivityForResult(intent, PICK_FILES); }
+                catch (android.content.ActivityNotFoundException e) { files.onReceiveValue(null); files = null; Toast.makeText(LocalAppActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show(); }
+                return true;
+            }
+        });
         setContentView(web);
         CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(origin); });
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
+    }
+    @Override protected void onDestroy() {
+        if (files != null) files.onReceiveValue(null);
+        if (web != null) web.destroy();
+        if (bound) unbindService(connection);
+        super.onDestroy();
     }
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();

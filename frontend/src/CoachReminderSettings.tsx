@@ -1,3 +1,4 @@
+import { deviceTimeZone } from './device-timezone';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { coachHref, navigateCoach } from './background-coach-api';
@@ -6,7 +7,7 @@ import './styles/coach-conversation.css';
 
 type Draft = Omit<CoachReminderSettings, 'revision'>;
 type Save = Draft & { expected_revision: number; request_key: string };
-const localTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const localTimezone = () => deviceTimeZone();
 const days = ['一', '二', '三', '四', '五', '六', '日'];
 
 export default function CoachReminderSettings() {

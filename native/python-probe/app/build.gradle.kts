@@ -15,6 +15,7 @@ android {
         ndk { abiFilters += (providers.gradleProperty("probeAbi").orNull ?: "x86_64").split(",") }
     }
     sourceSets.getByName("main") { jniLibs.srcDir(layout.buildDirectory.dir("native-probe/jniLibs").get().asFile); assets.srcDir(layout.buildDirectory.dir("shared-assets").get().asFile) }
+    packaging { jniLibs.useLegacyPackaging = true }
     buildTypes { getByName("debug") { isDebuggable = true } }
 }
 chaquopy {

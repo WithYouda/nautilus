@@ -1,3 +1,4 @@
+import { deviceTimeZone } from './device-timezone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, getLearningRoom, type LearningRoomBrief, type LearningState } from './api';
 import { AttachmentDialog } from './AttachmentReview';
@@ -12,7 +13,7 @@ import {
 } from './learning-commitment-api';
 import './styles/learning-commitments.css';
 
-const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const localZone = () => deviceTimeZone();
 const dateInput = (value: string | null) => { if (!value) return ''; const date = new Date(value); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
 const estimated = (item: CommitmentItem | CommitmentItemInput) => item.estimate_min_minutes === null ? '预计投入未知' : item.estimate_min_minutes === item.estimate_max_minutes ? `预计 ${item.estimate_min_minutes} 分钟` : `预计 ${item.estimate_min_minutes}–${item.estimate_max_minutes} 分钟`;
 const statusLabel = { planned: '待开始', started: '已开始', deferred: '已延期', skipped: '已跳过', completed: '已完成' };
