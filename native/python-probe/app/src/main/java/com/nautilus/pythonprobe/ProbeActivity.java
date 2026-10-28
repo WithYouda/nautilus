@@ -28,6 +28,16 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().getBooleanExtra("fresh_inventory", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    if (!Python.isStarted()) throw new IllegalStateException("Open the local check app first");
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("fresh_inventory").toString());
+                    main.post(() -> { result = checked; publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put("fresh_inventory_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
+            });
+            return;
+        }
         if (getIntent().getBooleanExtra("bilateral_pairing", false)) {
             Executors.newSingleThreadExecutor().execute(() -> {
                 try {

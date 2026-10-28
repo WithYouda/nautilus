@@ -10,6 +10,30 @@ import time
 from pathlib import Path
 
 
+def fresh_inventory():
+    import local_runtime
+    from app.sync_storage import SyncStorageError
+    state=local_runtime._state
+    if state and state.get('stopping'):
+        state['thread'].join(10)
+        state=local_runtime._state
+    if state is None or state.get('stopping'):
+        return json.dumps({'ready':False,'error':'runtime_inactive','state_present':state is not None,
+                           'thread_alive':bool(state and state['thread'].is_alive()),'checked_at_ns':time.time_ns()})
+    cached=len(state.get('settings_inventory',{}).get('local_storage',{}))
+    future=asyncio.run_coroutine_threadsafe(local_runtime.fresh_inventory(),state['loop'])
+    try:
+        actual=future.result(timeout=12)
+        result={'ready':True,'keys':{name:len(values) for name,values in actual.items()}}
+    except SyncStorageError as error:result={'ready':False,'error':str(error)}
+    except TimeoutError:
+        future.cancel();result={'ready':False,'error':'bridge_timeout'}
+    result['cached_local_keys']=cached
+    result['pending_requests']=len(state['inventory_requests'].pending)
+    result['checked_at_ns']=time.time_ns()
+    return json.dumps(result)
+
+
 def host_binding():
     """Enroll/reopen this check package's synthetic history only, no peers."""
     import hashlib

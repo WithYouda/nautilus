@@ -13,6 +13,23 @@ _state = None
 _lock = threading.Lock()
 
 
+def deliver_inventory(token, browser, android_drafts):
+    with _lock:
+        state=_state
+        if state is None or state.get('stopping') or 'inventory_requests' not in state:return
+        try:state['loop'].call_soon_threadsafe(state['inventory_requests'].deliver,str(token),str(browser),str(android_drafts))
+        except RuntimeError:pass  # A late WebView reply cannot revive a closed host loop.
+
+
+async def fresh_inventory():
+    with _lock:
+        state=_state
+        if state is None or state.get('stopping') or 'inventory_requests' not in state:
+            raise RuntimeError('本机界面暂时无法读取。')
+        requests=state['inventory_requests']
+    return await requests.read()
+
+
 def accept_inventory(browser, android_drafts):
     from app.sync_inventory import collect_inventory
     from app.sync_registry import SyncRegistryError
@@ -64,12 +81,15 @@ def stop():
         if state is None:
             return
         state['stopping'] = True
-        if 'server' in state:
+        if 'server' in state and not state['loop'].is_closed():
+            if 'inventory_requests' in state:
+                state['loop'].call_soon_threadsafe(state['inventory_requests'].close)
             state['loop'].call_soon_threadsafe(setattr, state['server'], 'should_exit', True)
-        state['thread'].join(10)
-        if state['thread'].is_alive():
-            raise RuntimeError('本机服务仍在停止。')
-        _state = None
+    state['thread'].join(10)
+    if state['thread'].is_alive():
+        raise RuntimeError('本机服务仍在停止。')
+    with _lock:
+        if _state is state:_state = None
 
 
 def _run(directory, web_root, state, configure):
@@ -145,6 +165,9 @@ async def _serve(directory, web_root, state, configure):
     if not server.started:
         await task
         raise RuntimeError('本机业务未启动。')
+    from app.sync_inventory_request import InventoryRequests
+    state['inventory_requests']=InventoryRequests(application.state.credentials,
+        lambda token:bool(jclass('com.nautilus.pythonprobe.LocalRuntimeService').requestInventory(token)))
     origin = f'http://127.0.0.1:{port}'
     cleanup = await configure(application, settings, root, origin) if configure else None
     state.update(origin=origin)
@@ -152,5 +175,6 @@ async def _serve(directory, web_root, state, configure):
     try:
         await task
     finally:
+        state['inventory_requests'].close()
         if cleanup:
             cleanup()

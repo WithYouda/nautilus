@@ -36,6 +36,15 @@ public class LocalRuntimeService extends Service {
         String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
         Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
     }
+    public static boolean requestInventory(String token) { return LocalAppActivity.requestInventory(token); }
+    public static void deliverInventory(String token, String browser) {
+        if (application == null || !Python.isStarted()) return;
+        Python.getInstance().getModule("local_runtime").callAttr("deliver_inventory", token, browser, SyncPlatform.draftValues(application));
+    }
+    public static String syncLaunchMetadata() throws Exception {
+        if (application == null) throw new IllegalStateException();
+        return SyncPlatform.launchMetadata(application);
+    }
     public static byte[] credentialsKey(String directory) throws Exception {
         File target = new File(directory).getCanonicalFile();
         if (application == null || !target.toPath().startsWith(application.getFilesDir().getCanonicalFile().toPath())) throw new SecurityException();

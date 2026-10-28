@@ -22,7 +22,9 @@ import java.util.concurrent.Executors;
 
 /** Local Android host for the shared React interface. Also used by the check APK. */
 public class LocalAppActivity extends Activity {
+    private static volatile java.lang.ref.WeakReference<LocalAppActivity> current = new java.lang.ref.WeakReference<>(null);
     private WebView web;
+    private String localOrigin;
     private LinearLayout root;
     private ServiceConnection connection;
     private boolean bound;
@@ -31,6 +33,7 @@ public class LocalAppActivity extends Activity {
     private static final int PICK_FILES = 41;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        current = new java.lang.ref.WeakReference<>(this);
         Display display = getWindowManager().getDefaultDisplay();
         Display.Mode active = display.getMode(), preferred = active;
         for (Display.Mode candidate : display.getSupportedModes()) {
@@ -63,6 +66,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private void open(String origin, String cookie) {
+        localOrigin = origin;
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
@@ -136,11 +140,35 @@ public class LocalAppActivity extends Activity {
         if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
     }
     @Override protected void onDestroy() {
+        if (current.get() == this) current.clear();
         if (files != null) files.onReceiveValue(null);
         if (web != null) web.destroy();
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         super.onDestroy();
+    }
+    public static boolean requestInventory(String token) {
+        LocalAppActivity activity = current.get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+        activity.runOnUiThread(() -> {
+            if (current.get() != activity || activity.isFinishing() || activity.isDestroyed()) return;
+            String url = activity.web == null ? null : activity.web.getUrl();
+            Uri uri = url == null ? null : Uri.parse(url);
+            if (uri == null || activity.localOrigin == null
+                    || !activity.localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority())) {
+                activity.inventoryWorker.execute(() -> LocalRuntimeService.deliverInventory(token, "null"));
+                return;
+            }
+            try {
+                activity.web.evaluateJavascript(SyncPlatform.inventoryScript(activity), snapshot -> {
+                    if (current.get() == activity && !activity.isFinishing() && !activity.isDestroyed())
+                        activity.inventoryWorker.execute(() -> LocalRuntimeService.deliverInventory(token, snapshot));
+                });
+            } catch (IOException failure) {
+                activity.inventoryWorker.execute(() -> LocalRuntimeService.deliverInventory(token, "null"));
+            }
+        });
+        return true;
     }
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
