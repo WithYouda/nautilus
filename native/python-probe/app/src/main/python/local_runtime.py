@@ -111,7 +111,13 @@ async def _serve(directory, web_root, state, configure):
                 except Exception as error:
                     raise CredentialError('无法读取本机受保护凭据。') from error
             return self._fernet
-    application = create_app(settings, credential_store_factory=AndroidCredentials)
+    def resume_sync(materials, gate, identity):
+        from app.sync_host import HostBinding
+        # Only a previously confirmed, protected binding can resume. A fresh
+        # install stays unbound; missing authority for enrolled DBs is an error.
+        return HostBinding(materials.conversations.credentials).resume(materials)
+    application = create_app(settings, credential_store_factory=AndroidCredentials,
+                             sync_runtime_factory=resume_sync)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.
     @application.middleware('http')

@@ -32,8 +32,9 @@ def local_identity_secret(credentials):
 
 
 class Sidecar:
-    def __init__(self,executable,host,*,installed_sha256=None,ipc_parent=None):
+    def __init__(self,executable,host=None,*,installed_sha256=None,ipc_parent=None,pairing_handler=None):
         self.executable=Path(executable).resolve();self.host=host
+        self.pairing_handler=pairing_handler
         # Only a trusted native host supplies this digest, read from its own
         # package-manager-installed APK. It is never a peer or UI parameter.
         self.installed_sha256=installed_sha256
@@ -74,10 +75,14 @@ class Sidecar:
             self.process=await asyncio.create_subprocess_exec(str(self.executable),'--ipc',str(path),'--host-pid',str(os.getpid()),stdin=asyncio.subprocess.DEVNULL,stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
             self.spawned.set()
             await asyncio.wait_for(asyncio.shield(self.connected),10)
-            result=await self.request('configure',secret=list(secret),port=port,peers=[g.transport() for g in self.host.grants.values()])
-            if result['device_id']!=self.host.purges.ledger.device_id:
+            result=await self.request('configure',secret=list(secret),port=port,peers=[] if self.host is None else [g.transport() for g in self.host.grants.values()])
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+            expected=Ed25519PrivateKey.from_private_bytes(secret).public_key().public_bytes(Encoding.Raw,PublicFormat.Raw).hex()
+            if result['device_id']!=expected or self.host is not None and result['device_id']!=self.host.purges.ledger.device_id:
                 raise SyncStorageError('sync_sidecar_host_identity_mismatch')
-            self.host.device_id=result['device_id'];self.address=result['address']
+            self.device_id=result['device_id'];self.address=result['address']
+            if self.host is not None:self.host.device_id=self.device_id
             return result
         except BaseException:
             await self.close();raise
@@ -122,11 +127,11 @@ class Sidecar:
                 if not 0<size<=IPC_MAX:raise SyncStorageError('sync_sidecar_message_limit')
                 message=parse(await asyncio.wait_for(reader.readexactly(size),20))
                 event=message.get('event')
-                if event=='request':
+                if event in {'request','pair_request'}:
                     await self.incoming_slots.acquire()
-                    task=asyncio.create_task(self._incoming(message));self.tasks.add(task)
+                    task=asyncio.create_task(self._incoming_pair(message) if event=='pair_request' else self._incoming(message));self.tasks.add(task)
                     task.add_done_callback(self.tasks.discard)
-                elif event=='closed':self.host.closed(message['peer_id'],message['connection_id'])
+                elif event=='closed' and self.host is not None:self.host.closed(message['peer_id'],message['connection_id'])
                 elif event=='connected':pass # Authentication alone grants no content session.
                 else:
                     future=self.pending.get(message.get('id'))
@@ -135,9 +140,9 @@ class Sidecar:
             for future in list(self.pending.values()):
                 if not future.done():future.set_exception(SyncStorageError('sync_sidecar_closed'))
         finally:
-            self.host.sessions.clear()
+            if self.host is not None:self.host.sessions.clear()
             if self.writer:self.writer.close()
-            if not self.closed:
+            if not self.closed and self.host is not None:
                 for peer in self.host.grants:
                     self.host.errors[peer]='transport_closed'
                     if self.host.changed:self.host.changed(peer)
@@ -145,6 +150,7 @@ class Sidecar:
     async def _incoming(self,message):
         try:
             try:
+                if self.host is None:raise SyncStorageError('sync_business_host_required')
                 raw=None if message['raw'] is None else base64.b64decode(message['raw'],validate=True)
                 if raw is not None and len(raw)>256*1024:raise SyncStorageError('sync_sidecar_chunk_limit')
                 frames,raw=await asyncio.to_thread(self.host.handle,message['peer_id'],message['connection_id'],message['frames'],raw)
@@ -156,7 +162,22 @@ class Sidecar:
         except (SyncStorageError,ConnectionError,asyncio.TimeoutError):pass
         finally:self.incoming_slots.release()
 
+    async def _incoming_pair(self,message):
+        try:
+            if self.pairing_handler is None:
+                reply={'type':'error','code':'pairing_disabled'}
+            else:
+                try:reply=await self.pairing_handler(message['peer_id'],message['request'])
+                except Exception:reply={'type':'error','code':'pairing_rejected'}
+            await self._send(dict(op='pair_reply',request_id=message['request_id'],reply=reply))
+        except (SyncStorageError,ConnectionError,asyncio.TimeoutError):pass
+        finally:self.incoming_slots.release()
+
+    async def pairing_listen(self,enabled):return await self.request('pair_listen',enabled=enabled)
+    async def pairing_exchange(self,address,request):return await self.request('pair_exchange',address=address,request=request)
+
     async def set_grants(self,grants):
+        if self.host is None:raise SyncStorageError('sync_business_host_required')
         # Host authority is revoked first, even if the child is unreachable.
         self.host.set_grants(grants)
         await self.request('peers',peers=[g.transport() for g in grants])

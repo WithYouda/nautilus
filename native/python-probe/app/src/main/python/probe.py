@@ -10,6 +10,72 @@ import time
 from pathlib import Path
 
 
+def host_binding():
+    """Enroll/reopen this check package's synthetic history only, no peers."""
+    import hashlib
+    import local_runtime
+    from app.sync_host import HostBinding
+    from app.sync_canonical import encode
+    state=local_runtime._state
+    assert state and state.get('inventory_ready')
+    application=state['application'];materials=application.state.materials
+    def content_fingerprint():
+        messages=[list(row) for row in materials.conversations.database.fetchall('SELECT id,content FROM message ORDER BY id')]
+        originals=[[row[0],hashlib.sha256(bytes(row[1])).hexdigest()] for row in materials.db.fetchall('SELECT version_id,content FROM learning_material_original WHERE content IS NOT NULL ORDER BY version_id')]
+        return hashlib.sha256(encode([messages,originals])).hexdigest(),len(messages),len(originals)
+    before=content_fingerprint()
+    host=HostBinding(application.state.credentials)
+    reopened=application.state.sync_capture is not None
+    if not reopened:
+        owners=materials.conversations.database.fetchall('SELECT id FROM local_identity')
+        assert len(owners)==1
+        review=host.review(materials,workspace_id='synthetic-android-workspace',owner_mapping={owners[0][0]:'synthetic-android-owner'})
+        application.state.sync_capture=host.confirm(materials,review,confirmed_digest=review.digest)
+    record=host.load();assert record['phase']=='active' and record['workspace_id']=='synthetic-android-workspace'
+    after=content_fingerprint();assert before==after
+    assert application.state.sync_transport is None
+    return json.dumps({'checked_at_ns':time.time_ns(),'reopened':reopened,'content_preserved':True,
+        'message_count':after[1],'original_count':after[2],'content_sha256':after[0],
+        'actor_sha256':hashlib.sha256(record['actor_id'].encode()).hexdigest(),
+        'protected_binding_active':True,'transport_disabled':True})
+
+
+def pairing_ipc(metadata):
+    """Two fresh transport children, no business host or persisted pairing."""
+    from app.sync_sidecar import Sidecar
+    from app.sync_storage import SyncStorageError
+    options=json.loads(metadata)
+    async def check():
+        received=[]
+        async def respond(peer,request):
+            received.append((peer,request['type']))
+            return dict(type='hello',name='Synthetic B',address=b.address,pairing_id='synthetic-pair',workspace_id='synthetic-workspace',owners=['synthetic-owner'])
+        a=Sidecar(**options);b=Sidecar(**options,pairing_handler=respond)
+        result={'checked_at_ns':time.time_ns(),'python_abi':sys.implementation._multiarch}
+        try:
+            await a.start(secret=os.urandom(32));await b.start(secret=os.urandom(32))
+            request=dict(type='hello',name='Synthetic A',secret='a'*64,address=a.address)
+            try:await a.pairing_exchange(b.address,request)
+            except SyncStorageError:result['closed_window_rejected']=True
+            else:raise AssertionError('unopened pairing accepted')
+            await b.pairing_listen(True)
+            reply=await a.pairing_exchange(b.address,request)
+            assert reply['type']=='hello' and reply['name']=='Synthetic B'
+            assert received==[(a.device_id,'hello')]
+            result['metadata_roundtrip']=True
+            try:await a.connect(b.device_id)
+            except SyncStorageError as error:assert str(error)=='sync_sidecar_unauthorized';result['content_still_denied']=True
+            else:raise AssertionError('pair metadata granted business access')
+            await b.pairing_listen(False)
+        finally:
+            await a.close();await b.close()
+        result['exit_codes']=[a.process.returncode,b.process.returncode]
+        result['ipc_removed']=not Path(a.directory.name).exists() and not Path(b.directory.name).exists()
+        assert result['exit_codes']==[0,0] and result['ipc_removed']
+        return result
+    return json.dumps(asyncio.run(check()))
+
+
 def sync_ipc(metadata):
     """Fixed no-peer process check; never opens an existing business workspace."""
     from types import SimpleNamespace

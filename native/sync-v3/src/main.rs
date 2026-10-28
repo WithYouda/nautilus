@@ -5,6 +5,8 @@ mod unix {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use nautilus_sync_protocol::{canonical, wire::Frame};
     use nautilus_sync_v3::{Event, Grant, Packet, Result, Transport, CHUNK_MAX, IPC_MAX};
+    use nautilus_sync_v3::pairing;
+    use iroh::EndpointAddr;
     use serde::Deserialize;
     use serde_json::{json, Value};
     use std::{path::PathBuf, sync::Arc, time::Duration};
@@ -31,6 +33,9 @@ mod unix {
             id: String,
             peers: Vec<Grant>,
         },
+        PairListen { id: String, enabled: bool },
+        PairExchange { id: String, address: EndpointAddr, request: pairing::Request },
+        PairReply { request_id: String, reply: pairing::Reply },
         Connect {
             id: String,
             peer_id: String,
@@ -172,6 +177,8 @@ mod unix {
         let event_task = tokio::spawn(async move {
             while let Some(event) = events.recv().await {
                 let value = match &event {
+                    Event::PairRequest { request_id, peer_id, request } =>
+                        json!({"event":"pair_request","request_id":request_id,"peer_id":peer_id,"request":request}),
                     Event::Connected {
                         peer_id,
                         connection_id,
@@ -210,11 +217,12 @@ mod unix {
             };
             while tasks.try_join_next().is_some() {}
             let (id, peer) = match &command {
-                Command::Configure { id, .. } | Command::Peers { id, .. } => (id.as_str(), None),
+                Command::Configure { id, .. } | Command::Peers { id, .. }
+                | Command::PairListen { id, .. } | Command::PairExchange { id, .. } => (id.as_str(), None),
                 Command::Connect { id, peer_id }
                 | Command::Disconnect { id, peer_id }
                 | Command::Exchange { id, peer_id, .. } => (id.as_str(), Some(peer_id.as_str())),
-                Command::Reply { request_id, .. } => (request_id.as_str(), None),
+                Command::Reply { request_id, .. } | Command::PairReply { request_id, .. } => (request_id.as_str(), None),
             };
             if !valid_id(id) || peer.is_some_and(|p| !valid_id(p)) {
                 let _ = write(&writer, failure(None, "invalid_ipc")).await;
@@ -224,6 +232,18 @@ mod unix {
             // Grant changes and replies are processed immediately, independent
             // of outgoing network operations and their response timeouts.
             match command {
+                Command::PairListen { id, enabled } => {
+                    let value = match transport.pairing_listen(enabled) {
+                        Ok(()) => json!({"id":id,"ok":true,"result":{}}),
+                        Err(code) => failure(Some(&id), code),
+                    };
+                    if write(&writer, value).await.is_err() { break; }
+                }
+                Command::PairReply { request_id, reply } => {
+                    if let Err(code) = transport.pairing_reply(&request_id, reply) {
+                        if write(&writer, json!({"event":"pair_reply_error","request_id":request_id,"error":code})).await.is_err() { break; }
+                    }
+                }
                 Command::Disconnect { id, peer_id } => {
                     let value = match transport.disconnect(&peer_id) {
                         Ok(()) => json!({"id":id,"ok":true,"result":{}}),
@@ -280,6 +300,13 @@ mod unix {
                     tasks.spawn(async move {
                         let _operation = permit;
                         let result = match command {
+                            Command::PairExchange { id, address, request } => {
+                                let value = match task.pairing_exchange(address, request).await {
+                                    Ok(reply) => json!({"id":id,"ok":true,"result":reply}),
+                                    Err(code) => failure(Some(&id), code),
+                                };
+                                write(&writer, value).await
+                            },
                             Command::Connect { id, peer_id } => {
                                 let value = match task.connect(&peer_id).await { Ok(connection_id) => json!({"id":id,"ok":true,"result":{"connection_id":connection_id,"address":task.address()}}), Err(code) => failure(Some(&id), code) };
                                 write(&writer, value).await

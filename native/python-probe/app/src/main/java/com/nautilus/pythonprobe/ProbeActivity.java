@@ -28,12 +28,23 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
-        if (getIntent().getBooleanExtra("sync_ipc", false)) {
+        if (getIntent().getBooleanExtra("host_binding", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    if (!Python.isStarted()) throw new IllegalStateException("Open the local check app first");
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("host_binding").toString());
+                    main.post(() -> { result = checked; publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put("host_binding_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
+            });
+            return;
+        }
+        if (getIntent().getBooleanExtra("sync_ipc", false) || getIntent().getBooleanExtra("pairing_ipc", false)) {
             Executors.newSingleThreadExecutor().execute(() -> {
                 try {
                     String metadata = SyncPlatform.launchMetadata(this);
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("sync_ipc", metadata).toString());
+                    String checkName = getIntent().getBooleanExtra("pairing_ipc", false) ? "pairing_ipc" : "sync_ipc";
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr(checkName, metadata).toString());
                     main.post(() -> { result = checked; publish(); });
                 } catch (Throwable error) { main.post(() -> { try { result.put("sync_ipc_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
             });

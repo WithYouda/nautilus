@@ -63,6 +63,71 @@ fn control() -> Packet {
         raw: None,
     }
 }
+
+#[tokio::test]
+async fn pairing_metadata_needs_local_window_and_never_grants_content_access() {
+    use pairing::{Request as P, Reply as R};
+    let (a, _) = Transport::start(SecretKey::generate().to_bytes(), 0, vec![]).await.unwrap();
+    let (b, mut events) = Transport::start(SecretKey::generate().to_bytes(), 0, vec![]).await.unwrap();
+    let hello = P::Hello { secret: "a".repeat(64), name: "synthetic A".into(), address: loopback(&a) };
+    assert!(a.pairing_exchange(loopback(&b), hello.clone()).await.is_err());
+    assert!(events.try_recv().is_err());
+    b.pairing_listen(true).unwrap();
+    let task = { let a=a.clone(); let remote=loopback(&b); tokio::spawn(async move { a.pairing_exchange(remote, hello).await }) };
+    let Event::PairRequest { request_id, peer_id, request } = tokio::time::timeout(Duration::from_secs(5), events.recv()).await.unwrap().unwrap() else { panic!("not pairing metadata") };
+    assert_eq!(peer_id, a.device_id());
+    assert!(matches!(request, P::Hello { name, .. } if name == "synthetic A"));
+    assert!(b.pairing_reply("unrelated-request", R::Ok).is_err());
+    b.pairing_reply(&request_id, R::Hello { name: "synthetic B".into(), address: loopback(&b),
+        pairing_id: "pair".into(), workspace_id: "workspace".into(), owners: vec!["owner".into()] }).unwrap();
+    assert!(matches!(task.await.unwrap().unwrap(), R::Hello { name, .. } if name == "synthetic B"));
+    assert!(a.state.lock().unwrap().grants.is_empty());
+    assert!(b.state.lock().unwrap().grants.is_empty());
+    assert!(a.exchange(&b.device_id(), control()).await.is_err());
+    assert!(b.state.lock().unwrap().pair_pending.is_empty());
+    b.state.lock().unwrap().pair_until=Some(std::time::Instant::now()-Duration::from_secs(1));
+    assert!(a.pairing_exchange(loopback(&b), P::Reject { pairing_id:"pair".into() }).await.is_err());
+    a.shutdown().await; b.shutdown().await;
+}
+
+#[tokio::test]
+async fn pairing_rejects_raw_business_fields_oversized_frames_and_wrong_identity() {
+    let (a, _) = Transport::start(SecretKey::generate().to_bytes(), 0, vec![]).await.unwrap();
+    let (b, mut events) = Transport::start(SecretKey::generate().to_bytes(), 0, vec![]).await.unwrap();
+    b.pairing_listen(true).unwrap();
+    let mut wrong=serde_json::to_value(pairing::Request::Hello { secret:"b".repeat(64),name:"synthetic".into(),address:loopback(&b) }).unwrap();
+    let wrong_identity=serde_json::to_vec(&wrong).unwrap();
+    wrong["address"]=serde_json::to_value(loopback(&a)).unwrap();
+    wrong["learning_body"]=serde_json::json!("SYNTHETIC CONTENT");
+    let unknown=serde_json::to_vec(&wrong).unwrap();
+    for bytes in [wrong_identity,unknown,vec![]] {
+        let connection=a.endpoint.connect(loopback(&b),pairing::ALPN).await.unwrap();
+        let (mut send,mut recv)=connection.open_bi().await.unwrap();
+        let length=if bytes.is_empty() { 65537 } else { bytes.len() as u32 };
+        send.write_all(&length.to_be_bytes()).await.unwrap();
+        send.write_all(&bytes).await.unwrap(); send.finish().unwrap();
+        assert!(tokio::time::timeout(Duration::from_secs(5),recv.read_to_end(65536)).await.unwrap().is_err());
+        connection.close(0u32.into(),b"test done");
+    }
+    assert!(events.try_recv().is_err());
+    assert!(b.state.lock().unwrap().pair_pending.is_empty());
+    a.shutdown().await; b.shutdown().await;
+}
+
+#[tokio::test]
+async fn paired_revocation_metadata_works_without_invitation_and_shutdown_drops_pending() {
+    let (a, _, b, mut events) = pair().await;
+    let task={ let a=a.clone();let remote=loopback(&b);tokio::spawn(async move {
+        a.pairing_exchange(remote,pairing::Request::Revoke { pairing_id:"synthetic-pair".into() }).await
+    })};
+    let Event::PairRequest { request_id:_,peer_id,request } = tokio::time::timeout(Duration::from_secs(5),events.recv()).await.unwrap().unwrap() else { panic!("not revocation metadata") };
+    assert_eq!(peer_id,a.device_id());
+    assert!(matches!(request,pairing::Request::Revoke { .. }));
+    b.shutdown().await;
+    assert!(task.await.unwrap().is_err());
+    assert!(b.state.lock().unwrap().pair_pending.is_empty());
+    a.shutdown().await;
+}
 fn blob() -> Packet {
     let bytes = vec![37u8; CHUNK_MAX];
     let hash = canonical::sha256(&bytes);

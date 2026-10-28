@@ -95,6 +95,8 @@ Change = {actor_id, partition, seq, group_id, revision_id, revision}
 
 复用仓库锁定版本的iroh，避免为协议改造顺带升级依赖。iroh提供QUIC传输及设备寻址，应用配对仍是额外授权，见[官方项目](https://github.com/n0-computer/iroh)。新协议`nautilus-sync/3`，wire major=3、minor=0；连接前验证已配对公钥和pairing_id。新设备经双方确认加入workspace；转发别人的历史只传内容，不自动授予那个设备连接权限。
 
+S5配对元数据使用同一iroh设备身份上的独立`nautilus-pair/3`通道，不接旧schema 3业务库。沿用临时码与双方确认；新设备只在本机明确开放的10分钟窗口内发送配对请求，已有授权设备可在窗口外发送撤销元数据。每次交换限定为类型化Hello/Confirm/Reject/Revoke及对应响应，4字节长度头、正文上限64KiB、有界并发与超时；只能使用局域网地址。此通道本身不新增grant、不读取业务库、不发送学习内容。workspace/owner预览、确认、受保护持久绑定、实际设置清单及双方授权仍由应用host负责，通过后才可进入下列内容协议。工程通道实现不等于配对产品流程已启用。
+
 固定顺序：
 
 1. `Hello`：workspace、device、pairing_id、版本范围、领域registry版本/摘要、能力与帧限制。无权限或不同workspace立即拒绝；不回传业务清单。

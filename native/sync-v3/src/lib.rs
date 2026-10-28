@@ -14,6 +14,8 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot, OwnedSemaphorePermit, Semaphore};
 
+pub mod pairing;
+
 pub const ALPN: &[u8] = b"nautilus-sync/3";
 pub const IPC_MAX: usize = 8 * 1024 * 1024;
 pub const MAX_FRAMES: usize = 128;
@@ -91,6 +93,11 @@ impl Packet {
 #[derive(Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
+    PairRequest {
+        request_id: String,
+        peer_id: String,
+        request: pairing::Request,
+    },
     Connected {
         peer_id: String,
         connection_id: String,
@@ -136,6 +143,8 @@ struct State {
     live: HashMap<String, Live>,
     cache: HashMap<String, String>,
     pending: HashMap<String, Pending>,
+    pair_until: Option<std::time::Instant>,
+    pair_pending: HashMap<String, oneshot::Sender<pairing::Reply>>,
     stopped: bool,
 }
 
@@ -164,7 +173,7 @@ impl Transport {
             .preset(iroh::endpoint::presets::Minimal)
             .relay_mode(iroh::RelayMode::Disabled)
             .secret_key(SecretKey::from_bytes(&secret))
-            .alpns(vec![ALPN.to_vec()])
+            .alpns(vec![ALPN.to_vec(), pairing::ALPN.to_vec()])
             .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
             .net_report_config(iroh::endpoint::NetReportConfig::minimal())
             .address_lookup(
@@ -206,7 +215,9 @@ impl Transport {
                     let accepted = tokio::time::timeout(DEADLINE, incoming).await;
                     drop(permit);
                     if let Ok(Ok(connection)) = accepted {
-                        if let Ok(live) = task.register(connection) {
+                        if connection.alpn() == pairing::ALPN {
+                            task.serve_pair(connection).await;
+                        } else if let Ok(live) = task.register(connection) {
                             task.serve(live).await;
                         }
                     }
@@ -602,6 +613,8 @@ impl Transport {
             state.stopped = true;
             state.grants.clear();
             state.pending.clear();
+            state.pair_pending.clear();
+            state.pair_until = None;
             for live in state.live.values() {
                 live.connection.close(0u32.into(), b"shutdown");
             }
