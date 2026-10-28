@@ -1,0 +1,69 @@
+plugins {
+    id("com.android.application")
+    id("com.chaquo.python")
+}
+repositories { google(); mavenCentral() }
+android {
+    namespace = "com.nautilus.runtime"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "com.nautilus.homepreview"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 10
+        versionName = "2026.10.29.10"
+        ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
+    }
+    signingConfigs {
+        create("existing") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") { applicationIdSuffix = ".independentcheck"; isDebuggable = true }
+        getByName("release") { isDebuggable = false; signingConfig = signingConfigs.getByName("existing") }
+    }
+    sourceSets.getByName("main") {
+        java.srcDir(layout.buildDirectory.dir("host-java").get().asFile)
+        assets.srcDir(layout.buildDirectory.dir("shared-assets").get().asFile)
+        jniLibs.srcDir(layout.buildDirectory.dir("sync-libs").get().asFile)
+    }
+    packaging { jniLibs.useLegacyPackaging = true }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        extractPackages("app", "pypdfium2_raw")
+        buildPython(System.getenv("NAUTILUS_BUILD_PYTHON") ?: "python3.13")
+        pip {
+            options("--find-links", rootProject.file("../../tmp/nautilus-s5-python-probe/wheels").absolutePath)
+            rootProject.file("python-requirements.txt").readLines().filter { it.isNotBlank() }.forEach { install(it) }
+        }
+    }
+    sourceSets.getByName("main") { srcDir(layout.buildDirectory.dir("business-python")) }
+}
+val copyHost by tasks.registering(Sync::class) {
+    from("../python-probe/app/src/main/java") {
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java")
+    }
+    into(layout.buildDirectory.dir("host-java"))
+}
+val copyBusiness by tasks.registering(Sync::class) {
+    from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json") }
+    from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
+    from("../python-probe/app/src/main/python/local_runtime.py")
+    into(layout.buildDirectory.dir("business-python"))
+}
+val copyWeb by tasks.registering(Sync::class) {
+    from(providers.gradleProperty("runtimeWeb").orNull ?: "../python-probe/app/build/shared-assets/web")
+    into(layout.buildDirectory.dir("shared-assets/web"))
+    doFirst { require(source.files.any { it.name == "index.html" }) { "Build the shared React UI before packaging Android." } }
+}
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb) }
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
+    if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)
+}

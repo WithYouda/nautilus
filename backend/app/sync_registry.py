@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 
 
-REGISTRY_PATH = Path(__file__).resolve().parents[2] / "contracts/sync-v3/registry.json"
+_PACKAGED_REGISTRY = Path(__file__).with_name("sync-registry.json")
+REGISTRY_PATH = (_PACKAGED_REGISTRY if _PACKAGED_REGISTRY.is_file()
+                 else Path(__file__).resolve().parents[2] / "contracts/sync-v3/registry.json")
 CLASSIFICATIONS = frozenset({"sync", "device_local", "rebuildable"})
 OPERATIONS = ("capture", "export", "import", "project", "purge")
 

@@ -29,15 +29,17 @@ public class ProbeActivity extends Activity {
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
         if (getIntent().hasExtra("execution")) { checkExecution(getIntent().getStringExtra("execution")); return; }
-        if (getIntent().getBooleanExtra("dependencies", false)) {
+        if (getIntent().getBooleanExtra("dependencies", false) || getIntent().getBooleanExtra("registry", false)) {
+            final String checkName = getIntent().getBooleanExtra("registry", false) ? "registry" : "dependencies";
+            final String resultName = checkName.equals("registry") ? "registry" : "dependency";
             try { result = new JSONObject(new String(Files.readAllBytes(new File(getFilesDir(), "probe-result.json").toPath()), StandardCharsets.UTF_8)); }
             catch (Exception error) { output.setText("先运行基础检查。"); return; }
             Executors.newSingleThreadExecutor().execute(() -> {
                 try {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("dependencies").toString());
-                    main.post(() -> { try { result.put("dependency_checks", checked); result.remove("dependency_error"); } catch (Exception ignored) {} publish(); });
-                } catch (Throwable error) { main.post(() -> { try { result.put("dependency_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr(checkName).toString());
+                    main.post(() -> { try { result.put(resultName + "_checks", checked); result.remove(resultName + "_error"); } catch (Exception ignored) {} publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put(resultName + "_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
             });
             return;
         }

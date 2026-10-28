@@ -13,18 +13,36 @@ import org.json.JSONObject;
 import java.io.*;
 import android.widget.EditText;
 import android.widget.Toast;
+import android.widget.LinearLayout;
+import android.graphics.Color;
+import android.view.Display;
+import android.view.View;
+import android.view.WindowManager;
 import java.util.concurrent.Executors;
 
-/** Isolated check APK host; the displayed product UI is the existing React build. */
+/** Local Android host for the shared React interface. Also used by the check APK. */
 public class LocalAppActivity extends Activity {
     private WebView web;
+    private LinearLayout root;
     private ServiceConnection connection;
     private boolean bound;
     private ValueCallback<Uri[]> files;
     private static final int PICK_FILES = 41;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        TextView loading = new TextView(this); loading.setText("正在启动本机检查…"); setContentView(loading);
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode active = display.getMode(), preferred = active;
+        for (Display.Mode candidate : display.getSupportedModes()) {
+            if (candidate.getPhysicalWidth() == active.getPhysicalWidth() && candidate.getPhysicalHeight() == active.getPhysicalHeight()
+                    && candidate.getRefreshRate() <= 120.5f && candidate.getRefreshRate() > preferred.getRefreshRate()) preferred = candidate;
+        }
+        WindowManager.LayoutParams parameters = getWindow().getAttributes();
+        parameters.preferredDisplayModeId = preferred.getModeId(); getWindow().setAttributes(parameters);
+        getWindow().setStatusBarColor(Color.WHITE); getWindow().setNavigationBarColor(Color.WHITE);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
+        TextView loading = new TextView(this); loading.setText("正在启动…"); root.addView(loading); setContentView(root);
         Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), message -> {
             if (isFinishing() || isDestroyed()) return true;
             try {
@@ -38,19 +56,21 @@ public class LocalAppActivity extends Activity {
                 try { Message request = Message.obtain(null, 1); request.replyTo = reply; new Messenger(binder).send(request); }
                 catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
             }
-            @Override public void onServiceDisconnected(ComponentName name) { loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) setContentView(loading); }
+            @Override public void onServiceDisconnected(ComponentName name) { loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) { root.removeAllViews(); root.addView(loading); } }
         };
         bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
     }
 
     private void open(String origin, String cookie) {
         web = new WebView(this);
+        web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
+        web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " NautilusAndroid/10 NautilusLocal/1");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -97,7 +117,7 @@ public class LocalAppActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        root.removeAllViews(); root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(origin); });
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -111,6 +131,10 @@ public class LocalAppActivity extends Activity {
         super.onDestroy();
     }
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(()=>{const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
+            if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
+        });
     }
+    @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
 }

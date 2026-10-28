@@ -57,6 +57,12 @@ Java_com_nautilus_pythonprobe_NativeIsolationProbe_probe(JNIEnv *env, jclass typ
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <sys/ptrace.h>
+#include <signal.h>
+#include <sys/prctl.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
 #include <unistd.h>
 
 /* Platform capability check only: no user program, application data or network. */
@@ -100,8 +106,37 @@ Java_com_nautilus_pythonprobe_NativeIsolationProbe_environment(JNIEnv *env, jcla
     if (resource >= 0) close(resource);
     (*env)->ReleaseStringUTFChars(env, bundle, bundle_path);
     struct rlimit address; getrlimit(RLIMIT_AS, &address);
-    char result[384];
-    snprintf(result, sizeof(result), "{\"statm_errno\":%d,\"memfd_reopen_errno\":%d,\"fork_errno\":%d,\"exec_errno\":%d,\"child_status\":%d,\"address_limit\":%llu,\"scratch_errno\":%d,\"bundle_errno\":%d}",
-        stats_error, reopen_error, fork_error, exec_error, child_status, (unsigned long long)address.rlim_max, temporary_error, resource_error);
+    // Fixed capability check in a throwaway native child. Neither setting is
+    // applied to the Java service, business interpreter or arbitrary user code.
+    int supervision[2] = {-1, -1};
+    if (pipe(channel) == 0) {
+        pid_t child = fork();
+        if (child == 0) {
+            close(channel[0]);
+            alarm(3);
+            supervision[0] = ptrace(PTRACE_TRACEME, 0, 0, 0) < 0 ? errno : 0;
+            struct sock_filter rules[] = {
+                BPF_STMT(BPF_LD|BPF_W|BPF_ABS, offsetof(struct seccomp_data, nr)),
+                BPF_JUMP(BPF_JMP|BPF_JEQ|BPF_K, __NR_getppid, 0, 1),
+                BPF_STMT(BPF_RET|BPF_K, SECCOMP_RET_USER_NOTIF),
+                BPF_STMT(BPF_RET|BPF_K, SECCOMP_RET_ALLOW)
+            };
+            struct sock_fprog filter = {.len = 4, .filter = rules};
+            int listener = prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0 ? -1 : syscall(__NR_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_NEW_LISTENER, &filter);
+            supervision[1] = listener < 0 ? errno : 0;
+            if (listener >= 0) close(listener);
+            write(channel[1], supervision, sizeof(supervision)); _exit(0);
+        }
+        close(channel[1]);
+        if (child > 0) {
+            int status; waitpid(child, &status, WUNTRACED);
+            if (WIFSTOPPED(status)) { kill(child, SIGKILL); waitpid(child, NULL, 0); }
+            read(channel[0], supervision, sizeof(supervision));
+        }
+        close(channel[0]);
+    }
+    char result[512];
+    snprintf(result, sizeof(result), "{\"statm_errno\":%d,\"memfd_reopen_errno\":%d,\"fork_errno\":%d,\"exec_errno\":%d,\"child_status\":%d,\"address_limit\":%llu,\"scratch_errno\":%d,\"bundle_errno\":%d,\"ptrace_errno\":%d,\"seccomp_listener_errno\":%d}",
+        stats_error, reopen_error, fork_error, exec_error, child_status, (unsigned long long)address.rlim_max, temporary_error, resource_error, supervision[0], supervision[1]);
     return (*env)->NewStringUTF(env, result);
 }

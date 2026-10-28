@@ -1,0 +1,36 @@
+# Android 本机运行构建入口
+
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 开发中，尚未交付覆盖安装。
+
+- `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 10；关闭 WebView 调试。原 v9 尚未更新。
+- 构建仅复制四个 host 类及 `local_runtime.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
+- 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## 当前证据
+
+独立 x86_64 包的全新安装已打开空白业务首页，未配置模型；API 健康、设置保存及结束进程后重开保持通过。系统返回可从展开的学习记录回到首页。在独立模拟器关闭 Wi-Fi/移动数据、确认没有外部默认路由后，结束进程再启动仍返回健康的本机 API，恢复设置并加载完整首页；检查后已恢复网络状态。主 Agent 已查看安卓系统截图，人物、轨道、标题和导航保持；网页调试截图会漏掉独立合成的 canvas 层，不能据此删改画布。
+
+ARM64 release 构建（包括 Android 发布检查）通过。签名与 v9 一致、关闭调试、包名/启动入口保持、仅包含 ARM64、检查类和合成 Python 模块排除、同步合同与源文件逐字一致、APK 对齐均已检查。该产物仍未覆盖安装，也未复制到正式下载交付目录。
+
+V3 传输可执行文件已经完成 x86_64/ARM64 交叉编译、ELF 架构和 16KB LOAD 对齐检查。`build-sync.py` 生成可供 APK 安装器提取的 `libnautilus_sync_v3.so`。当前检查产物使用剥离符号后的开发构建，不能据此报告最终包体或手机性能。同步合同随 Python 包打入；检查包实际加载所得哈希与仓库合同相同，桌面仍读取原合同位置。
+
+**同步尚未在本机 host 启用。** 下一步须完成安装目录可执行文件的信任校验、短路径私有 IPC、实际客户端持久设置清单、工作区/所有者绑定和明确配对授权。不能用空清单代替实际草稿/原生设置，不能复用旧配对或把静态能力声明当成主机准入。
+
+## 构建
+
+沿用检查环境的 JDK21、Android SDK37/NDK27.3 和 `NAUTILUS_BUILD_PYTHON`，以及已经构建的 Android 原生 wheels。`runtimeWeb` 指向已经核对的共享前端构建目录。
+
+```sh
+# 开发检查：仅安装 independentcheck 包
+python3 native/android-runtime/build-sync.py --abi x86_64 --debug
+gradle -p native/python-probe -PruntimeAbi=x86_64 -PruntimeWeb=/absolute/shared-web :runtime:assembleDebug
+
+# 正式构建入口；生成文件本身不表示可以覆盖真实安装
+python3 native/android-runtime/build-sync.py --abi arm64-v8a
+gradle -p native/python-probe -PruntimeAbi=arm64-v8a -PruntimeWeb=/absolute/shared-web :runtime:assembleRelease
+```
+
+产物位于本模块 `build/outputs/apk/`。所有构建缓存、临时检查数据及签名私钥均不提交。构建时需可取得 Android lint 工具；网络故障不能通过关闭发布检查来掩盖。
+
+完整隔离 Python、SAF Vault、自定义搜索脚本、同步接线、后台生命周期，以及真实历史导入范围确认、旧来源草稿保全和小米13验收仍未完成。最终覆盖继续遵守安卓方案 A—E 的结束条件。

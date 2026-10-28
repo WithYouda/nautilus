@@ -10,6 +10,15 @@ import time
 from pathlib import Path
 
 
+def registry():
+    import hashlib
+    from app.sync_registry import load_registry, REGISTRY_PATH
+    value = load_registry()
+    return json.dumps({'checked_at_ns': time.time_ns(), 'python_abi': sys.implementation._multiarch,
+                       'sha256': hashlib.sha256(REGISTRY_PATH.read_bytes()).hexdigest(),
+                       'complete_sync_declared': value['complete_sync_supported']})
+
+
 def run(directory):
     root = Path(directory) / 'synthetic-workspace'
     root.mkdir(exist_ok=True)

@@ -9,3 +9,5 @@ pluginManagement {
 }
 rootProject.name = "NautilusPythonProbe"
 include(":app")
+include(":runtime")
+project(":runtime").projectDir = file("../android-runtime")
