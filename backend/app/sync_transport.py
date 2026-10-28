@@ -84,7 +84,7 @@ class TransportHost:
         for key,value in self.limits.items():
             integer(value,1)
             if value>LIMITS[key]:fail('limits')
-        self.grants={};self.sessions={};self.device_id=None;self.errors={};self.changed=None
+        self.grants={};self.retiring_grants={};self.sessions={};self.device_id=None;self.errors={};self.changed=None
         integer(budget_bytes,1)
         self.stage_budget=budget_bytes//2
         self.lock=threading.RLock();self.outbound={}
@@ -105,14 +105,22 @@ class TransportHost:
                 identifier(grant.id);identifier(grant.pairing_id)
                 result[grant.id]=grant
             unchanged={peer for peer,grant in result.items() if self.grants.get(peer)==grant}
-            for peer,old in self.grants.items():
+            previous=self.grants
+            # Retire changed authority before durable bookkeeping. A write
+            # failure must not leave the revoked peer authorized; additions
+            # become visible only once membership persistence succeeds.
+            self.grants={peer:grant for peer,grant in previous.items() if peer in unchanged}
+            self.sessions={key:s for key,s in self.sessions.items() if s.peer in unchanged}
+            self.outbound={key:value for key,value in self.outbound.items() if key[0] in unchanged}
+            for peer,old in previous.items():
                 if peer not in result or result[peer].pairing_id!=old.pairing_id:
-                    self.purges.ledger.record_pair(peer,old.pairing_id,active=False)
+                    self.retiring_grants[(peer,old.pairing_id)]=old
+            for peer,pairing in list(self.retiring_grants):
+                self.purges.ledger.record_pair(peer,pairing,active=False)
+                self.retiring_grants.pop((peer,pairing))
             for grant in result.values():
                 self.purges.ledger.record_pair(grant.id,grant.pairing_id)
             self.grants=result
-            self.sessions={key:s for key,s in self.sessions.items() if s.peer in unchanged}
-            self.outbound={key:value for key,value in self.outbound.items() if key[0] in unchanged}
 
     def authorized_owners(self,workspace,peer):
         grant=self.grants.get(peer)

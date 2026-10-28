@@ -244,8 +244,11 @@ class SyncTransportService:
     async def set_grants(self,grants):
         # Reuse actual current pairing authority; no peer-supplied request can
         # add a grant or alter a workspace/owner binding.
+        grants=tuple(grants)
+        # Withdraw host authority before waiting for any running exchange.
+        self.host.set_grants(grants)
         await self.exchange.close()
-        await self.sidecar.set_grants(grants)
+        await self.sidecar.request('peers',peers=[g.transport() for g in grants])
         from .sync_exchange import Exchange
         self.exchange=Exchange(self.host,self.sidecar);self.exchange.start()
 

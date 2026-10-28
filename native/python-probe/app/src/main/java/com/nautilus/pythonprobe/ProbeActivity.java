@@ -28,6 +28,23 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().getBooleanExtra("bilateral_pairing", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    if (!Python.isStarted()) throw new IllegalStateException("Open the local check app first");
+                    File stage = new File(getFilesDir(), "bilateral-stage.txt");
+                    Files.write(stage.toPath(), "native metadata".getBytes(StandardCharsets.UTF_8));
+                    String metadata = SyncPlatform.launchMetadata(this);
+                    Files.write(stage.toPath(), "native drafts".getBytes(StandardCharsets.UTF_8));
+                    String drafts = SyncPlatform.draftValues(this);
+                    Files.write(stage.toPath(), "python entry".getBytes(StandardCharsets.UTF_8));
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("pairing_probe").callAttr("run",
+                        getFilesDir().getAbsolutePath(), metadata, drafts).toString());
+                    main.post(() -> { result = checked; publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put("bilateral_pairing_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
+            });
+            return;
+        }
         if (getIntent().getBooleanExtra("host_binding", false)) {
             Executors.newSingleThreadExecutor().execute(() -> {
                 try {

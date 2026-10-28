@@ -4163,6 +4163,28 @@
   "persistent_settings": {
     "credential_store": [
       {
+        "key_pattern": "sync-v3-pairings",
+        "classification": "device_local",
+        "domain": "local_infrastructure",
+        "stable_id": {"key_pattern":"sync-v3-pairings","status":"device_local"},
+        "owner": {"source":"locally_confirmed_peer_device","status":"device_local"},
+        "workspace": {"source":"explicit_host_binding_not_peer_supplied","status":"device_local"},
+        "source": ["backend/app/sync_pairing.py"],
+        "aggregate": "whole_typed_setting",
+        "merge_policy": "never_import",
+        "references": {"status":"not_transmitted"},
+        "lineage": {"status":"not_transmitted"},
+        "purge": {"status":"not_transmitted"},
+        "redaction": {"policy":"typed_allowlist_only","adapter":null,"status":"not_transmitted"},
+        "required_capabilities": ["domain.local_infrastructure.v1"],
+        "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+        "fields": {"schema":{"classification":"device_local","export_policy":"never"},"device_id":{"classification":"device_local","export_policy":"never"},"name":{"classification":"device_local","export_policy":"never"},"peers":{"classification":"device_local","export_policy":"never"},"peers[]":{"classification":"device_local","export_policy":"never"},"peers[].id":{"classification":"device_local","export_policy":"never"},"peers[].name":{"classification":"device_local","export_policy":"never"},"peers[].address":{"classification":"device_local","export_policy":"never"},"peers[].address.id":{"classification":"device_local","export_policy":"never"},"peers[].address.addrs":{"classification":"device_local","export_policy":"never"},"peers[].address.addrs[]":{"classification":"device_local","export_policy":"never"},"peers[].address.addrs[].Ip":{"classification":"device_local","export_policy":"never"},"peers[].pairing_id":{"classification":"device_local","export_policy":"never"},"peers[].workspace_id":{"classification":"device_local","export_policy":"never"},"peers[].owners":{"classification":"device_local","export_policy":"never"},"peers[].owners[]":{"classification":"device_local","export_policy":"never"},"revocations":{"classification":"device_local","export_policy":"never"},"revocations[]":{"classification":"device_local","export_policy":"never"},"revocations[].id":{"classification":"device_local","export_policy":"never"},"revocations[].name":{"classification":"device_local","export_policy":"never"},"revocations[].address":{"classification":"device_local","export_policy":"never"},"revocations[].address.id":{"classification":"device_local","export_policy":"never"},"revocations[].address.addrs":{"classification":"device_local","export_policy":"never"},"revocations[].address.addrs[]":{"classification":"device_local","export_policy":"never"},"revocations[].address.addrs[].Ip":{"classification":"device_local","export_policy":"never"},"revocations[].pairing_id":{"classification":"device_local","export_policy":"never"},"revocations[].workspace_id":{"classification":"device_local","export_policy":"never"},"revocations[].owners":{"classification":"device_local","export_policy":"never"},"revocations[].owners[]":{"classification":"device_local","export_policy":"never"}},
+        "note": "Protected device names, bilateral grants and offline revocation notices. Invitations and pending confirmations are not persisted; no pairing authority is received as business content.",
+        "object_kind": "device.sync_pairings",
+        "reason": "bilateral_device_grants_and_pending_revocations_never_imported",
+        "adapter_kinds": []
+      },
+      {
         "key_pattern": "sync-v3-host-binding",
         "classification": "device_local",
         "domain": "local_infrastructure",
@@ -5415,6 +5437,7 @@
   "unresolved": ["Complete host capability advertisement and production/native-device activation remain closed pending the owner-approved host boundary.","Legacy browser selections enter the validated conversation current-state migration; raw browser storage is never a payload.","Registered adapter coverage is engineering readiness, not real-device or product acceptance."],
   "source_inventory": {
     "credential_access_expressions": {
+      "backend/app/sync_pairing.py": ["KEY"],
       "backend/app/sync_host.py": ["IDENTITY_KEY","KEY"],
       "backend/app/adaptive_preferences.py": ["self._key(owner)"],
       "backend/app/conversations.py": ["credential_key","profile['credential_key']"],
