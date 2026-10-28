@@ -323,7 +323,8 @@ def _setting_pattern(pattern: str) -> tuple[re.Pattern[str], int]:
     scope_expression = (r"(?:discussion:)?[^:]+" if pattern.startswith("nautilus.reply-selection.v1:")
                         else r"[^:]+")
     expression = "".join(
-        scope_expression if piece == "{scope}" else "[^:]+" if piece.startswith("{")
+        r".+" if piece == "{draft}" and pattern == "nautilus.device-draft:{draft}"
+        else scope_expression if piece == "{scope}" else "[^:]+" if piece.startswith("{")
         else re.escape(piece) for piece in pieces
     )
     specificity = sum(len(piece) for piece in pieces if not piece.startswith("{"))
@@ -337,6 +338,22 @@ def setting_definition(
     entries = registry["persistent_settings"].get(store)
     if entries is None:
         raise SyncRegistryError("unknown_setting_store")
+    if key.startswith('nautilus.device-draft:'):
+        # JSON-array keys are produced by device-drafts.ts/AiLearningRoom. Do
+        # not let the variable owner/id portion classify a future draft kind.
+        try:
+            parts=json.loads(key[len('nautilus.device-draft:'):])
+            valid=(type(parts) is list and len(parts)>=3 and type(parts[0]) is str and bool(parts[0]))
+            if valid and parts[1]=='entry':
+                valid=(len(parts)==6 and type(parts[2]) is bool and parts[3] in {'independent','global','plan','task'}
+                       and all(value is None or type(value) is str and bool(value) for value in parts[4:]))
+            elif valid:
+                valid=(len(parts)==3 and parts[1] in {'conversation','discussion','edit-conversation','edit-discussion',
+                                                    'attachments-conversation','attachments-discussion'}
+                       and type(parts[2]) is str and bool(parts[2]))
+            if not valid:raise ValueError()
+        except (ValueError,TypeError):
+            raise SyncRegistryError('unclassified_setting',store) from None
     matches = []
     for entry in entries:
         pattern, specificity = _setting_pattern(entry["key_pattern"])

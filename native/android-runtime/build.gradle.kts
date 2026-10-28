@@ -62,7 +62,11 @@ val copyWeb by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("shared-assets/web"))
     doFirst { require(source.files.any { it.name == "index.html" }) { "Build the shared React UI before packaging Android." } }
 }
-tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb) }
+val copyInventory by tasks.registering(Copy::class) {
+    from("../python-probe/app/src/main/assets/sync-inventory.js")
+    into(layout.buildDirectory.dir("shared-assets"))
+}
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
     if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)

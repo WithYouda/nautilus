@@ -13,6 +13,29 @@ _state = None
 _lock = threading.Lock()
 
 
+def accept_inventory(browser, android_drafts):
+    from app.sync_inventory import collect_inventory
+    from app.sync_registry import SyncRegistryError
+    with _lock:
+        state = _state
+        if state is None or 'application' not in state or state.get('stopping'):
+            return json.dumps({'ready': False})
+        # Invalidate the previous snapshot before parsing a replacement. This
+        # is startup evidence only; it never enables transport or authorizes a
+        # workspace, and pairing must request another fresh inventory.
+        state.pop('settings_inventory', None)
+        state['inventory_ready'] = False
+        try:
+            inventory = collect_inventory(state['application'].state.credentials,
+                browser=json.loads(browser), android_drafts=json.loads(android_drafts))
+        except Exception as error:
+            state['inventory_ready'] = False
+            return json.dumps({'ready': False, 'error': error.code if isinstance(error,SyncRegistryError) else 'invalid_client_inventory'})
+        state['settings_inventory'] = inventory
+        state['inventory_ready'] = True
+        return json.dumps({'ready': True, 'keys': {key: len(items) for key, items in inventory.items()}})
+
+
 def start(directory, web_root, configure=None):
     global _state
     with _lock:

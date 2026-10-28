@@ -31,6 +31,11 @@ public class LocalRuntimeService extends Service {
     private String hostModule() { return getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime"; }
     @Override public void onCreate() { super.onCreate(); application = getApplicationContext(); }
     @Override public IBinder onBind(Intent intent) { return requests.getBinder(); }
+    public static void acceptInventory(String browser) {
+        if (application == null || !Python.isStarted()) return;
+        String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
+        Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
+    }
     public static byte[] credentialsKey(String directory) throws Exception {
         File target = new File(directory).getCanonicalFile();
         if (application == null || !target.toPath().startsWith(application.getFilesDir().getCanonicalFile().toPath())) throw new SecurityException();

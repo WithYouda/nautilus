@@ -13,6 +13,19 @@ import org.json.JSONObject;
 public final class SyncPlatform {
     private static final String LIBRARY = "libnautilus_sync_v3.so";
 
+    public static String inventoryScript(Context context) throws IOException {
+        try (InputStream stream = context.getAssets().open("sync-inventory.js");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] bytes = new byte[4096]; int count;
+            while ((count = stream.read(bytes)) != -1) output.write(bytes, 0, count);
+            return output.toString("UTF-8");
+        }
+    }
+
+    public static String draftValues(Context context) {
+        return new JSONObject(context.getSharedPreferences("device-drafts", Context.MODE_PRIVATE).getAll()).toString();
+    }
+
     public static String launchMetadata(Context context) throws Exception {
         ApplicationInfo app = context.getApplicationInfo();
         File directory = new File(app.nativeLibraryDir).getCanonicalFile();

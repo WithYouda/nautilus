@@ -11,6 +11,16 @@ def start(directory, web_root):
 stop = local_runtime.stop
 
 
+def accept_inventory(browser, android_drafts):
+    # Only the independent synthetic check package records this count-only
+    # receipt. The production module has no diagnostic-file side effect.
+    result = local_runtime.accept_inventory(browser, android_drafts)
+    if local_runtime._state and 'settings' in local_runtime._state:
+        root = local_runtime._state['settings'].data_dir
+        (root / 'runtime/client-inventory-check.json').write_text(result)
+    return result
+
+
 async def _configure(application, settings, root, origin):
     import probe_provider
     endpoint = root / 'runtime/model-port'

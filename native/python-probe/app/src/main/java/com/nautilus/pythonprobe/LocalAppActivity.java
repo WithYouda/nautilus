@@ -27,6 +27,7 @@ public class LocalAppActivity extends Activity {
     private ServiceConnection connection;
     private boolean bound;
     private ValueCallback<Uri[]> files;
+    private final java.util.concurrent.ExecutorService inventoryWorker = Executors.newSingleThreadExecutor();
     private static final int PICK_FILES = 41;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -75,6 +76,16 @@ public class LocalAppActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                if (isFinishing() || isDestroyed()) return;
+                Uri uri = Uri.parse(url);
+                if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
+                try {
+                    view.evaluateJavascript(SyncPlatform.inventoryScript(LocalAppActivity.this), snapshot -> {
+                        if (!isFinishing() && !isDestroyed()) inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory(snapshot));
+                    });
+                } catch (IOException error) { inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory("null")); }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return false;
@@ -127,6 +138,7 @@ public class LocalAppActivity extends Activity {
     @Override protected void onDestroy() {
         if (files != null) files.onReceiveValue(null);
         if (web != null) web.destroy();
+        inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         super.onDestroy();
     }
