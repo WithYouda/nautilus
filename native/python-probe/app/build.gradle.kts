@@ -16,6 +16,7 @@ android {
     }
     sourceSets.getByName("main") { jniLibs.srcDir(layout.buildDirectory.dir("native-probe/jniLibs").get().asFile); assets.srcDir(layout.buildDirectory.dir("shared-assets").get().asFile) }
     packaging { jniLibs.useLegacyPackaging = true }
+    sourceSets.getByName("main") { jniLibs.srcDir("../../android-runtime/build/sync-libs") }
     buildTypes { getByName("debug") { isDebuggable = true } }
 }
 chaquopy {

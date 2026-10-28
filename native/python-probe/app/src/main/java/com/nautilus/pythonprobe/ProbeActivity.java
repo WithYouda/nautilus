@@ -28,6 +28,17 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().getBooleanExtra("sync_ipc", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    String metadata = SyncPlatform.launchMetadata(this);
+                    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("sync_ipc", metadata).toString());
+                    main.post(() -> { result = checked; publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put("sync_ipc_error", error.toString()); } catch (Exception ignored) {} publish(); }); }
+            });
+            return;
+        }
         if (getIntent().hasExtra("execution")) { checkExecution(getIntent().getStringExtra("execution")); return; }
         if (getIntent().getBooleanExtra("dependencies", false) || getIntent().getBooleanExtra("registry", false)) {
             final String checkName = getIntent().getBooleanExtra("registry", false) ? "registry" : "dependencies";

@@ -10,6 +10,50 @@ import time
 from pathlib import Path
 
 
+def sync_ipc(metadata):
+    """Fixed no-peer process check; never opens an existing business workspace."""
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    from app.sync_sidecar import Sidecar
+    from app.sync_storage import SyncStorageError
+    options = json.loads(metadata)
+    async def check():
+        secret = os.urandom(32)
+        device = Ed25519PrivateKey.from_private_bytes(secret).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw).hex()
+        host = SimpleNamespace(grants={}, sessions={}, changed=None, errors={},
+                               purges=SimpleNamespace(ledger=SimpleNamespace(device_id=device)))
+        result = {'checked_at_ns': time.time_ns(), 'python_abi': sys.implementation._multiarch}
+        for label, launch in [('default_owner_rejected', {'executable': options['executable']}),
+                              ('wrong_digest_rejected', {**options, 'installed_sha256': '0'*64})]:
+            denied = Sidecar(host=host, **launch)
+            try:
+                await denied.start(secret=secret)
+                raise AssertionError(label)
+            except SyncStorageError as error:
+                expected = 'sync_sidecar_executable_permissions' if label=='default_owner_rejected' else 'sync_sidecar_executable_digest'
+                assert str(error)==expected, str(error)
+                result[label] = True
+            finally:
+                await denied.close()
+        sidecar = Sidecar(host=host, **options)
+        try:
+            response = await sidecar.start(secret=secret)
+            result['identity_matches'] = response['device_id']==device
+            result['child_uid_matches'] = Path('/proc/'+str(sidecar.process.pid)).stat().st_uid==os.getuid()
+            result['socket_path_bytes'] = len(os.fsencode(Path(sidecar.directory.name)/'s'))
+            await sidecar.request('peers', peers=[])
+            result['empty_peer_configuration'] = True
+            ipc = Path(sidecar.directory.name)
+        finally:
+            await sidecar.close()
+        result['child_exit'] = sidecar.process.returncode
+        result['ipc_removed'] = not ipc.exists()
+        assert result['identity_matches'] and result['child_uid_matches'] and result['child_exit']==0 and result['ipc_removed']
+        return result
+    return json.dumps(asyncio.run(check()))
+
+
 def registry():
     import hashlib
     from app.sync_registry import load_registry, REGISTRY_PATH

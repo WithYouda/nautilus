@@ -1,5 +1,6 @@
 """Trusted startup/IPC and status boundary, with temporary devices only."""
 import asyncio
+import hashlib
 import os
 from types import SimpleNamespace
 
@@ -47,6 +48,35 @@ async def test_unrelated_same_uid_process_cannot_attach_to_private_ipc(tmp_path)
         writer.close();await writer.wait_closed()
     finally:
         server.close();await server.wait_closed()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('writable', [True, False])
+async def test_packaged_binary_requires_readonly_location_and_matching_digest(tmp_path,monkeypatch,writable):
+    executable=tmp_path/'installed.so';executable.write_bytes(b'not launched')
+    executable.chmod(0o555)
+    digest=hashlib.sha256(executable.read_bytes()).hexdigest() if writable else '0'*64
+    monkeypatch.setattr(os,'access',lambda *_:writable)
+    child=Sidecar(executable,None,installed_sha256=digest)
+    with pytest.raises(SyncStorageError,match='executable_permissions' if writable else 'executable_digest'):
+        await child.start(secret=b'0'*32)
+    assert child.process is None
+    assert not hasattr(child,'directory')
+
+
+@pytest.mark.asyncio
+async def test_private_ipc_rejects_shared_parent_and_cleans_overlong_path(tmp_path):
+    parent=tmp_path/'ipc';parent.mkdir(mode=0o755)
+    child=Sidecar(BIN,None,ipc_parent=parent)
+    with pytest.raises(SyncStorageError,match='ipc_permissions'):
+        await child.start(secret=b'0'*32)
+    assert list(parent.iterdir())==[]
+    long=tmp_path/('p'*100);long.mkdir(mode=0o700)
+    child=Sidecar(BIN,None,ipc_parent=long)
+    with pytest.raises(SyncStorageError,match='ipc_path_limit'):
+        await child.start(secret=b'0'*32)
+    assert child.process is None
+    assert list(long.iterdir())==[]
 
 
 @pytest.mark.asyncio

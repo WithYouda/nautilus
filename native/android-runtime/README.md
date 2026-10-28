@@ -4,7 +4,7 @@
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
 - `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 10；关闭 WebView 调试。原 v9 尚未更新。
-- 构建仅复制四个 host 类及 `local_runtime.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
+- 构建仅复制五个 host 类及 `local_runtime.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
 
 ## 当前证据
@@ -15,7 +15,9 @@ ARM64 release 构建（包括 Android 发布检查）通过。签名与 v9 一�
 
 V3 传输可执行文件已经完成 x86_64/ARM64 交叉编译、ELF 架构和 16KB LOAD 对齐检查。`build-sync.py` 生成可供 APK 安装器提取的 `libnautilus_sync_v3.so`。当前检查产物使用剥离符号后的开发构建，不能据此报告最终包体或手机性能。同步合同随 Python 包打入；检查包实际加载所得哈希与仓库合同相同，桌面仍读取原合同位置。
 
-**同步尚未在本机 host 启用。** 下一步须完成安装目录可执行文件的信任校验、短路径私有 IPC、实际客户端持久设置清单、工作区/所有者绑定和明确配对授权。不能用空清单代替实际草稿/原生设置，不能复用旧配对或把静态能力声明当成主机准入。
+安卓私有 IPC 已通过独立 x86_64 检查包实跑：原生 host 从系统安装信息定位程序，并与已安装 APK 内原件的 SHA256 核对；程序及所在目录对应用不可写，Python 再次核对哈希。桌面默认所有者规则保持。应用私有短路径为56字节，双向 PID/UID 校验、配置交换、退出码0及临时目录清理通过；默认所有者规则拒绝系统文件、错误哈希拒绝启动亦已实测。未配置对端，未打开业务库，不代表手机双端同步或ARM真机验收。
+
+**同步尚未在本机 host 启用。** 下一步须完成实际客户端持久设置清单、工作区/所有者绑定和明确配对授权。不能用空清单代替实际草稿/原生设置，不能复用旧配对或把静态能力声明当成主机准入。
 
 ## 构建
 

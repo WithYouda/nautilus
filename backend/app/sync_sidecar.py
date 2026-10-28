@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import hmac
 import os
 from pathlib import Path
 import socket
@@ -30,8 +32,12 @@ def local_identity_secret(credentials):
 
 
 class Sidecar:
-    def __init__(self,executable,host):
+    def __init__(self,executable,host,*,installed_sha256=None,ipc_parent=None):
         self.executable=Path(executable).resolve();self.host=host
+        # Only a trusted native host supplies this digest, read from its own
+        # package-manager-installed APK. It is never a peer or UI parameter.
+        self.installed_sha256=installed_sha256
+        self.ipc_parent=None if ipc_parent is None else Path(ipc_parent).resolve()
         self.process=None;self.writer=None;self.reader_task=None;self.pending={};self.tasks=set()
         self.counter=0;self.write_lock=asyncio.Lock();self.spawned=asyncio.Event()
         self.request_slots=asyncio.Semaphore(8);self.incoming_slots=asyncio.Semaphore(8)
@@ -39,14 +45,32 @@ class Sidecar:
 
     async def start(self,*,secret,port=0):
         metadata=self.executable.stat()
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid!=os.getuid() or metadata.st_mode&0o022:
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode&0o022:
             raise SyncStorageError('sync_sidecar_executable_permissions')
+        if self.installed_sha256 is None:
+            if metadata.st_uid!=os.getuid():raise SyncStorageError('sync_sidecar_executable_permissions')
+        else:
+            # Package files and their directory must be read-only to the app;
+            # a digest alone is insufficient for a replaceable executable.
+            if os.access(self.executable,os.W_OK) or os.access(self.executable.parent,os.W_OK):
+                raise SyncStorageError('sync_sidecar_executable_permissions')
+            if type(self.installed_sha256) is not str or len(self.installed_sha256)!=64:
+                raise SyncStorageError('sync_sidecar_executable_digest')
+            with self.executable.open('rb') as source:
+                digest=hashlib.file_digest(source,'sha256').hexdigest()
+            if not hmac.compare_digest(digest,self.installed_sha256):
+                raise SyncStorageError('sync_sidecar_executable_digest')
         if type(secret) is not bytes or len(secret)!=32:raise SyncStorageError('sync_sidecar_identity_invalid')
-        self.directory=tempfile.TemporaryDirectory(prefix='nautilus-sync-ipc-')
-        path=Path(self.directory.name)/'host.sock';self.connected=asyncio.get_running_loop().create_future()
-        self.server=await asyncio.start_unix_server(self._accept,path=str(path),limit=IPC_MAX+4)
-        os.chmod(path,0o600)
+        if self.ipc_parent is not None:
+            parent=self.ipc_parent.stat()
+            if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=os.getuid() or parent.st_mode&0o077:
+                raise SyncStorageError('sync_sidecar_ipc_permissions')
+        self.directory=tempfile.TemporaryDirectory(prefix='s-',dir=self.ipc_parent)
+        path=Path(self.directory.name)/'s';self.connected=asyncio.get_running_loop().create_future()
         try:
+            if len(os.fsencode(path))>=108:raise SyncStorageError('sync_sidecar_ipc_path_limit')
+            self.server=await asyncio.start_unix_server(self._accept,path=str(path),limit=IPC_MAX+4)
+            os.chmod(path,0o600)
             self.process=await asyncio.create_subprocess_exec(str(self.executable),'--ipc',str(path),'--host-pid',str(os.getpid()),stdin=asyncio.subprocess.DEVNULL,stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
             self.spawned.set()
             await asyncio.wait_for(asyncio.shield(self.connected),10)
@@ -179,12 +203,12 @@ class SyncTransportService:
         self.host,self.sidecar,self.exchange=host,sidecar,exchange
 
     @classmethod
-    async def start(cls,runtime,*,executable,budget_bytes,grants=(),secret=None,synthetic_only=False,limits=None,settings_inventory=None):
+    async def start(cls,runtime,*,executable,budget_bytes,grants=(),secret=None,synthetic_only=False,limits=None,settings_inventory=None,installed_sha256=None,ipc_parent=None):
         from .sync_transport import TransportHost
         from .sync_exchange import Exchange
         host=TransportHost(runtime,budget_bytes=budget_bytes,synthetic_only=synthetic_only,limits=limits,settings_inventory=settings_inventory)
         host.set_grants(grants)
-        sidecar=Sidecar(executable,host)
+        sidecar=Sidecar(executable,host,installed_sha256=installed_sha256,ipc_parent=ipc_parent)
         try:
             credentials=runtime.materials.conversations.credentials
             await sidecar.start(secret=local_identity_secret(credentials) if secret is None else secret)
