@@ -24,10 +24,65 @@ public class ProbeActivity extends Activity {
             output.setText(text);
         } catch (Exception failure) { output.setText(failure.getClass().getSimpleName()); }
     }
+    @Override protected void onActivityResult(int request, int code, Intent data) {
+        super.onActivityResult(request, code, data);
+        if (request != 73) return;
+        Executors.newSingleThreadExecutor().execute(() -> {
+            JSONObject checked = new JSONObject();
+            try {
+                android.net.Uri tree = data == null ? null : data.getData();
+                if (code != RESULT_OK || tree == null
+                    || !"com.android.externalstorage.documents".equals(tree.getAuthority())
+                    || !"primary:Documents/Nautilus-SAF-Check".equals(android.provider.DocumentsContract.getTreeDocumentId(tree)))
+                    throw new IllegalArgumentException("Select only the synthetic SAF check directory");
+                getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                android.net.Uri root = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+                    android.provider.DocumentsContract.getTreeDocumentId(tree));
+                try (ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(root, "r")) {
+                    checked.put("directory", new JSONObject(Python.getInstance().getModule("probe").callAttr("saf_fd", descriptor.getFd(), true).toString()));
+                } catch (Exception failure) { checked.put("directory_error", failure.getClass().getSimpleName()); }
+                android.net.Uri note = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+                    "primary:Documents/Nautilus-SAF-Check/note.md");
+                try (ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(note, "r")) {
+                    checked.put("note", new JSONObject(Python.getInstance().getModule("probe").callAttr("saf_fd", descriptor.getFd(), false).toString()));
+                }
+                checked.put("checked_at", System.currentTimeMillis());
+            } catch (Exception failure) { try { checked.put("error", failure.getClass().getSimpleName()); } catch (Exception ignored) {} }
+            main.post(() -> { result = checked; publish(); });
+        });
+    }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().getBooleanExtra("saf_revoke", false)) {
+            try {
+                android.net.Uri tree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNautilus-SAF-Check");
+                getContentResolver().releasePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                result.put("synthetic_grant_revoked", !new SafVaultAccess(this).permitted(tree.toString()));
+                result.put("checked_at", System.currentTimeMillis());
+            } catch (Exception failure) { try { result.put("error", failure.getClass().getSimpleName()); } catch (Exception ignored) {} }
+            publish(); return;
+        }
+        if (getIntent().getBooleanExtra("saf_adapter", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                try {
+                    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                    JSONObject checked = new JSONObject(Python.getInstance().getModule("probe").callAttr("saf_adapter", new SafVaultAccess(this)).toString());
+                    main.post(() -> { result = checked; publish(); });
+                } catch (Throwable error) { main.post(() -> { try { result.put("saf_adapter_error", error.getClass().getSimpleName()); } catch (Exception ignored) {} publish(); }); }
+            });
+            return;
+        }
+        if (getIntent().getBooleanExtra("saf_probe", false)) {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            picker.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADocuments%2FNautilus-SAF-Check"));
+            startActivityForResult(picker, 73);
+            return;
+        }
         if (getIntent().getBooleanExtra("fresh_inventory", false)) {
             Executors.newSingleThreadExecutor().execute(() -> {
                 try {

@@ -47,7 +47,7 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java")
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }
@@ -55,6 +55,7 @@ val copyBusiness by tasks.registering(Sync::class) {
     from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json") }
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")
+    from("../python-probe/app/src/main/python/android_vault.py")
     into(layout.buildDirectory.dir("business-python"))
 }
 val copyWeb by tasks.registering(Sync::class) {

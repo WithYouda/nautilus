@@ -29,8 +29,10 @@ public class LocalAppActivity extends Activity {
     private ServiceConnection connection;
     private boolean bound;
     private ValueCallback<Uri[]> files;
+    private String vaultRequest;
     private final java.util.concurrent.ExecutorService inventoryWorker = Executors.newSingleThreadExecutor();
     private static final int PICK_FILES = 41;
+    private static final int PICK_VAULT = 42;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         current = new java.lang.ref.WeakReference<>(this);
@@ -73,6 +75,7 @@ public class LocalAppActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
+        web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -138,6 +141,51 @@ public class LocalAppActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
+        if (request == PICK_VAULT) {
+            String path = null, error = null;
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    Uri tree = data.getData();
+                    SafVaultAccess access = new SafVaultAccess(this);
+                    access.expectedPath(tree.toString());
+                    if ((data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) throw new SecurityException();
+                    getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    path = tree.toString();
+                } catch (Exception failure) { error = "android_vault_local_required"; }
+            }
+            finishVaultChoice(path, error);
+        }
+    }
+    private boolean onLocalPage() {
+        String url = web == null ? null : web.getUrl();
+        Uri uri = url == null ? null : Uri.parse(url);
+        return uri != null && localOrigin != null && localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
+    }
+    private synchronized void finishVaultChoice(String path, String error) {
+        String token = vaultRequest; vaultRequest = null;
+        if (token == null || isFinishing() || isDestroyed() || !onLocalPage()) return;
+        try {
+            JSONObject detail = new JSONObject().put("requestId", token).put("path", path == null ? JSONObject.NULL : path)
+                .put("error", error == null ? JSONObject.NULL : error);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('nautilus-vault-picked',{detail:" + detail + "}))", null);
+        } catch (Exception ignored) { /* A closed document cannot receive a late result. */ }
+    }
+    private final class VaultPicker {
+        @JavascriptInterface public boolean choose(String token) {
+            synchronized (LocalAppActivity.this) {
+                if (token == null || !token.matches("[A-Za-z0-9-]{16,80}") || vaultRequest != null || isFinishing() || isDestroyed()) return false;
+                vaultRequest = token;
+            }
+            runOnUiThread(() -> {
+                if (!onLocalPage()) { finishVaultChoice(null, null); return; }
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                picker.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+                try { startActivityForResult(picker, PICK_VAULT); }
+                catch (ActivityNotFoundException failure) { finishVaultChoice(null, "android_vault_picker_unavailable"); }
+            });
+            return true;
+        }
     }
     @Override protected void onDestroy() {
         if (current.get() == this) current.clear();

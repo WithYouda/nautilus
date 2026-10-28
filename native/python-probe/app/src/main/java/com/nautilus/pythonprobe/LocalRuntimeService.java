@@ -37,6 +37,10 @@ public class LocalRuntimeService extends Service {
         Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
     }
     public static boolean requestInventory(String token) { return LocalAppActivity.requestInventory(token); }
+    public static SafVaultAccess vaultPlatform() {
+        if (application == null) throw new IllegalStateException();
+        return new SafVaultAccess(application);
+    }
     public static void deliverInventory(String token, String browser) {
         if (application == null || !Python.isStarted()) return;
         Python.getInstance().getModule("local_runtime").callAttr("deliver_inventory", token, browser, SyncPlatform.draftValues(application));

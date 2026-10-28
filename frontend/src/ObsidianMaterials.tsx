@@ -9,6 +9,8 @@ export type ObsidianSource = {
 };
 
 const messages: Record<string, string> = {
+  android_vault_local_required: '请选择手机上可读取的本地文件夹。',
+  android_vault_picker_unavailable: '文件夹选择器暂时不可用，请稍后重试。',
   obsidian_path_invalid: '请填写后端主机上存在、可读的目录绝对路径。',
   obsidian_path_unreadable: '这个目录当前无法读取，请检查路径和权限。',
   obsidian_connection_revision: '连接设置已被其他页面修改，请重新读取后再试。',
@@ -27,6 +29,9 @@ const messages: Record<string, string> = {
 
 export function obsidianError(reason: unknown, fallback: string) {
   const message = reason instanceof Error ? reason.message : '';
+  if (window.NautilusVault && ['obsidian_path_invalid', 'obsidian_path_unreadable', 'obsidian_vault_unavailable'].includes(message)) {
+    return '这个文件夹当前无法读取，请在设置中重新选择。';
+  }
   return messages[message] ?? fallback;
 }
 

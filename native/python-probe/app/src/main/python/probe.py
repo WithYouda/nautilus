@@ -10,6 +10,59 @@ import time
 from pathlib import Path
 
 
+def saf_adapter(platform):
+    """Fixed synthetic tree only, with bounded metadata-only failure diagnostics."""
+    import android_vault
+    tree='content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNautilus-SAF-Check'
+    result={'valid_tree':android_vault.valid_tree(tree),'stage':'native_path','checked_at_ns':time.time_ns()}
+    try:
+        expected=str(platform.expectedPath(tree))
+        result['permitted']=bool(platform.permitted(tree))
+        result['stage']='native_open'
+        fd=int(platform.open(tree,''))
+        try:
+            result['path_matches']=os.readlink(f'/proc/self/fd/{fd}')==expected
+            a,b=os.fstat(fd),os.lstat(expected)
+            result['device_matches']=a.st_dev==b.st_dev
+            result['inode_matches']=a.st_ino==b.st_ino
+        finally:os.close(fd)
+        result['stage']='adapter'
+        with android_vault.AndroidVault(tree,platform) as vault:
+            failures=[]
+            paths=vault.notes(failures)
+            result['notes']=paths
+            result['failures']=len(failures)
+            result['reads']={path:{k:v for k,v in vault.read(path).items() if k!='raw'} for path in paths}
+        result['stage']='complete'
+    except Exception as error:
+        result['error_type']=type(error).__name__
+        result['error_code']=getattr(error,'code',None)
+        result['errno']=getattr(error,'errno',None)
+    return json.dumps(result)
+
+
+def saf_fd(descriptor, directory):
+    """Inspect only a fixed synthetic SAF directory; borrowed FD remains Java-owned."""
+    import stat
+    result={'directory':stat.S_ISDIR(os.fstat(descriptor).st_mode)}
+    actual=os.readlink(f'/proc/self/fd/{descriptor}')
+    expected='/storage/emulated/0/Documents/Nautilus-SAF-Check'+('' if directory else '/note.md')
+    result['fd_path_matches']=actual==expected
+    try:
+        result['path_lstat_available']=stat.S_ISDIR(os.lstat(expected).st_mode) if directory else stat.S_ISREG(os.lstat(expected).st_mode)
+    except OSError as error:result['path_lstat_errno']=error.errno
+    if directory:
+        try:
+            opened=os.open('note.md',os.O_RDONLY|os.O_NOFOLLOW,dir_fd=descriptor)
+            try:result['direct_child_read']=os.read(opened,64)==b'Synthetic SAF note\n'
+            finally:os.close(opened)
+        except OSError as error:result['direct_child_errno']=error.errno
+        try:result['scandir_count']=len(list(os.scandir(descriptor)))
+        except OSError as error:result['scandir_errno']=error.errno
+    else:result['note_read']=os.read(descriptor,64)==b'Synthetic SAF note\n'
+    return json.dumps(result)
+
+
 def fresh_inventory():
     import local_runtime
     from app.sync_storage import SyncStorageError

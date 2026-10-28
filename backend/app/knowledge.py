@@ -12,7 +12,7 @@ import json
 from .learning_domain import DomainError
 from .source_runtime import source_operation
 from .learning_production import utc_timestamp
-from .obsidian import Vault, _decode, display_title, MAX_QUERY_LENGTH, _relative_parts
+from .obsidian import _decode, display_title, MAX_QUERY_LENGTH, _relative_parts
 
 
 PAGE_SIZE = 5
@@ -136,7 +136,7 @@ class KnowledgeRun:
         failures, items, references = [], [], []
         has_more = False
         folded = query.casefold()
-        with Vault.open(self.record['root_path'], self.check) as vault:
+        with self.service.open_vault(self.record['root_path'], self.check) as vault:
             paths = vault.notes(failures, self.check)
             for relative in paths:
                 self.check()

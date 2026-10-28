@@ -143,9 +143,15 @@ class Vault:
 
     def close(self) -> None:
         try:
-            os.close(self.descriptor)
+            self._close_descriptor(self.descriptor)
         except OSError:
             pass
+
+    def _open_child(self, name: str, directory: bool, parent: int) -> int:
+        return os.open(name, _directory_flags() if directory else _file_flags(), dir_fd=parent)
+
+    def _close_descriptor(self, descriptor: int) -> None:
+        os.close(descriptor)
 
     def __enter__(self) -> 'Vault':
         return self
@@ -196,14 +202,14 @@ class Vault:
                 try:
                     if guard is not None:
                         guard()
-                    child = os.open(name, _directory_flags(), dir_fd=directory_fd)
+                    child = self._open_child(name, True, directory_fd)
                 except OSError:
                     failures.append(relative)
                     continue
                 try:
                     self._scan(child, relative + '/', found, failures, guard)
                 finally:
-                    os.close(child)
+                    self._close_descriptor(child)
             elif is_file and name.lower().endswith('.md'):
                 found.append(relative)
 
@@ -221,23 +227,23 @@ class Vault:
             for part in parts[:-1]:
                 if guard is not None:
                     guard()
-                directory_fd = os.open(part, _directory_flags(), dir_fd=directory_fd)
+                directory_fd = self._open_child(part, True, directory_fd)
                 opened.append(directory_fd)
             if guard is not None:
                 guard()
-            file_fd = os.open(parts[-1], _file_flags(), dir_fd=directory_fd)
+            file_fd = self._open_child(parts[-1], False, directory_fd)
         except FileNotFoundError:
-            _close_all(opened)
+            self._close_all(opened)
             return {'status': 'missing', 'raw': b'', 'stable': True}
         except NotADirectoryError:
-            _close_all(opened)
+            self._close_all(opened)
             return {'status': 'missing', 'raw': b'', 'stable': True}
         except OSError as error:
-            _close_all(opened)
+            self._close_all(opened)
             return {'status': 'unsupported' if error.errno in (getattr(os, 'ELOOP', 40),)
                     else 'unreadable', 'raw': b'', 'stable': True}
         except BaseException:
-            _close_all(opened)
+            self._close_all(opened)
             raise
         try:
             before = os.fstat(file_fd)
@@ -260,16 +266,15 @@ class Vault:
         except OSError:
             return {'status': 'unreadable', 'raw': b'', 'stable': True}
         finally:
-            os.close(file_fd)
-            _close_all(opened)
+            self._close_descriptor(file_fd)
+            self._close_all(opened)
 
-
-def _close_all(descriptors: list[int]) -> None:
-    for descriptor in descriptors:
-        try:
-            os.close(descriptor)
-        except OSError:
-            pass
+    def _close_all(self, descriptors: list[int]) -> None:
+        for descriptor in reversed(descriptors):
+            try:
+                self._close_descriptor(descriptor)
+            except OSError:
+                pass
 
 
 def _decode(raw: bytes) -> str:
@@ -308,6 +313,16 @@ class ObsidianService:
     def _key(self, owner: str) -> str:
         return f'{CONFIG_PREFIX}{owner}'
 
+    def valid_saved_root(self, value) -> bool:
+        return isinstance(value, str) and value.startswith('/')
+
+    def prepare_root(self, value) -> tuple[str, str]:
+        canonical = canonical_root(value)
+        return canonical, Path(canonical).name or canonical
+
+    def open_vault(self, root_path: str, guard=None):
+        return Vault.open(root_path, guard)
+
     def connection(self, owner: str) -> dict | None:
         raw = self.credentials.get(self._key(owner))
         if raw is None:
@@ -320,14 +335,14 @@ class ObsidianService:
                 or not isinstance(value.get('connection_id'), str) or not value['connection_id']
                 or not isinstance(value.get('revision'), int) or isinstance(value['revision'], bool)
                 or value['revision'] < 1
-                or not isinstance(value.get('root_path'), str) or not value['root_path'].startswith('/')
+                or not self.valid_saved_root(value.get('root_path'))
                 or not isinstance(value.get('vault_name'), str)
                 or not isinstance(value.get('enabled'), bool)):
             raise _failure('obsidian_connection_unreadable', 503)
         return dict(value)
 
     def connect(self, owner: str, root_path, expected_revision) -> dict:
-        canonical = canonical_root(root_path)
+        canonical, vault_name = self.prepare_root(root_path)
         # Same order as capture/purge (materials.lock -> obsidian._lock): a capture that
         # already holds the commit boundary finishes first, otherwise it sees the new
         # revision and generation and must refuse.
@@ -337,7 +352,7 @@ class ObsidianService:
                 if existing is not None:
                     raise _failure('obsidian_connection_revision', 409)
                 record = dict(connection_id=str(uuid4()), revision=1, root_path=canonical,
-                              vault_name=Path(canonical).name or canonical, enabled=True)
+                              vault_name=vault_name, enabled=True)
             else:
                 if (not isinstance(expected_revision, int) or isinstance(expected_revision, bool)
                         or existing is None or existing['revision'] != expected_revision):
@@ -345,7 +360,7 @@ class ObsidianService:
                 same_root = existing['root_path'] == canonical
                 record = dict(connection_id=existing['connection_id'] if same_root else str(uuid4()),
                               revision=existing['revision'] + 1, root_path=canonical,
-                              vault_name=Path(canonical).name or canonical, enabled=True)
+                              vault_name=vault_name, enabled=True)
             self.credentials.set(self._key(owner), json.dumps(record, ensure_ascii=False))
             self.invalidate(owner)
             return record
@@ -436,7 +451,7 @@ class ObsidianService:
             self._check(owner, record, generation)
 
         failures: list[str] = []
-        with Vault.open(record['root_path'], guard) as vault:
+        with self.open_vault(record['root_path'], guard) as vault:
             paths = vault.notes(failures, guard)
             folded = query.casefold()
             matches: dict[str, tuple[str, str, int, int]] = {}
@@ -545,7 +560,7 @@ class ObsidianService:
         def guard():
             self._check(owner, record, generation)
 
-        with Vault.open(record['root_path'], guard) as vault:
+        with self.open_vault(record['root_path'], guard) as vault:
             result = vault.read(relative_path, guard)
             if result['status'] == 'missing':
                 raise _failure('obsidian_source_changed', 409)
@@ -592,7 +607,7 @@ class ObsidianService:
             self._check(owner, record, generation)
 
         try:
-            with Vault.open(record['root_path'], guard) as vault:
+            with self.open_vault(record['root_path'], guard) as vault:
                 result = vault.read(relative_path, guard)
         except DomainError as error:
             # A revoked read is a conflict, not "this vault is unavailable"; it must

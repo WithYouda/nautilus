@@ -136,8 +136,9 @@ async def _serve(directory, web_root, state, configure):
         # Only a previously confirmed, protected binding can resume. A fresh
         # install stays unbound; missing authority for enrolled DBs is an error.
         return HostBinding(materials.conversations.credentials).resume(materials)
+    from android_vault import AndroidObsidianService
     application = create_app(settings, credential_store_factory=AndroidCredentials,
-                             sync_runtime_factory=resume_sync)
+                             sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.
     @application.middleware('http')

@@ -88,6 +88,7 @@ def create_app(
     sync_transport_factory=None,
     sync_restore_binding=None,
     credential_store_factory=CredentialStore,
+    obsidian_service_factory=ObsidianService,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -183,7 +184,7 @@ def create_app(
                 finish_restore(app.state.sync_capture)
         ocr_service = MaterialOCR(material_service, credential_store, transport=provider_transport)
         ocr_service.recover()
-        obsidian_service = ObsidianService(credential_store, material_service)
+        obsidian_service = obsidian_service_factory(credential_store, material_service)
         material_service.obsidian = obsidian_service
         learning_setup_service = LearningSetupService(
             learning_service,
