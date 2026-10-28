@@ -69,9 +69,22 @@ Install only on the designated independent check emulator, using its explicit se
 - ARM64 compilation and emulator-native-bridge execution pass; physical ARM64/Xiaomi 13 performance and real provider/network behavior remain unverified. The debug x86_64 APK is about 72 MiB, not a release size estimate.
 - Ordinary/teacher/discussion input, edit drafts and uploaded pending attachment state now have focused recovery checks. The original app's pending draft was left untouched; transferring its Web origin drafts into a future installed local runtime still requires explicit preservation.
 - The known `+00:00` device-timezone mismatch is fixed as described above. Arbitrary nonzero fixed-offset names have not been generalized into new persisted timezone semantics.
-- The JNI proof executes a fixed calculation only. Standalone worker startup currently fails as described above. Scientific-package runtime behavior, IPC/output bounds, resource limits, timeout/cancellation and process cleanup remain unfinished. Do not expose the experiments as the product's Run Python action.
+- The JNI proof executes a fixed calculation only. The original Bionic worker startup fails as described above; the later fixed musl probe starts under the hard limit, but is not a complete executor. Scientific-package runtime behavior, IPC/output bounds, resource limits, timeout/cancellation and process cleanup remain unfinished. Do not expose the experiments as the product's Run Python action.
 - Business credentials use the verified AndroidKeyStore wrapper in this local host. Release packaging, install/upgrade and physical-device lifecycle validation remain incomplete.
 - The localhost host/session handoff is a debug harness, with exported check activities and WebView debugging. Background lifecycle, secure production host, file chooser/SAF, custom search scripts, V3 host wiring and original-app upgrade remain S5 work.
 - The log reports unavailable OpenSSL legacy algorithms; the current Fernet path passes, broader legacy compatibility is unverified.
 
 On 2026-10-29, after reviewing the feasibility evidence and limitations, the owner approved reusing the Python business implementation while retaining Rust V3 transport and the shared React UI. The Android plan records this decision; S5 remains in progress.
+
+## musl 固定探针：硬上限可行性（2026-10-29）
+
+旧Bionic独立解释器在约10GB虚拟预留下无法使用128MB RLIMIT_AS启动。新增独立musl探针在exec前设置128MB地址空间硬上限，保持Android isolatedProcess独立UID与原管道监督。x86_64安卓实跑退出码0、计算42、256MB分配抛MemoryError、主应用实际存在的私有标记对执行进程不可见（ENOENT）、网络创建被拒绝（EACCES）；父/子UID不同。实际回执在 `tmp/nautilus-s5-python-probe/musl-hard-limit-android.json`。这是固定代码的可行性证据，不能据此启用用户代码执行或宣布完整沙箱验收。
+
+输入：
+
+- [Python Standalone 20261026](https://github.com/astral-sh/python-build-standalone/releases/tag/20261026) 的 `cpython-3.13.18+20261026-x86_64-unknown-linux-musl-install_only_stripped.tar.gz`，SHA256 `d997b3bd2d0651cfba6dd43c18c31b35d3a142819015fd5c35338c2ea27d4ceb`；普通GIL版本。
+- musl 1.2.6源码，SHA256 `d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a`，来源站不可达时使用Buildroot缓存并与其[已验签哈希](https://github.com/buildroot/buildroot/blob/master/package/musl/musl.hash)核对。构建时prefix/syslibdir均设为独立工作目录，`CFLAGS='-O2 -fPIC'`、`LDFLAGS='-Wl,-z,max-page-size=16384'`，不安装到系统目录。
+
+`build-musl-probe.py --abi x86_64 --python <Python目录> --musl <musl安装目录>`检查ELF架构、复制加载器/解释器并生成只读标准库ZIP及JNI桥。`.ProbeActivity --es execution musl`只运行桥中固定探针；输入payload不被解释。正式android-runtime不复制PythonWorkerService或该探针。
+
+尚未完成：完整seccomp/进程/CPU与输出边界接线、科学库/临时文件/图像、取消回收、ARM实际运行及真机。musl加载器以16KB LOAD对齐构建，但当前上游Python x86_64预编译文件是4KB LOAD对齐，不宣称支持16KB页面设备。保留原科学库Android wheels及旧探针用于对照，不复跑未改变的业务或S1—S4检查。

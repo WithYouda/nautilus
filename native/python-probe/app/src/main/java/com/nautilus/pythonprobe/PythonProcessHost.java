@@ -30,6 +30,13 @@ public final class PythonProcessHost {
         if (remote != null) try { remote.send(Message.obtain(null, 2)); } catch (Exception ignored) {}
     }
     public static String run(String id, String payload, int memory, int seconds) throws Exception {
+        return run(id, payload, memory, seconds, false);
+    }
+    public static String runMuslProbe(String id, int memory, int seconds) throws Exception {
+        if (context == null || !context.getPackageName().equals("com.nautilus.pythonprobe")) throw new SecurityException();
+        return run(id, "", memory, seconds, true);
+    }
+    private static String run(String id, String payload, int memory, int seconds, boolean muslProbe) throws Exception {
         Job job = new Job();
         if (context == null || jobs.putIfAbsent(id, job) != null) throw new IllegalStateException("执行器尚未准备好。");
         File directory = new File(context.getCacheDir(), "python-executions"); directory.mkdirs();
@@ -48,6 +55,7 @@ public final class PythonProcessHost {
                     try {
                         Bundle data = new Bundle(); data.putParcelable("input", input[0]); data.putParcelable("output", output[1]);
                         data.putString("directory", context.getApplicationInfo().nativeLibraryDir); data.putInt("memory", memory); data.putInt("seconds", seconds);
+                        data.putBoolean("muslProbe", muslProbe);
                         Message request = Message.obtain(null, 1); request.setData(data); request.replyTo = reply;
                         job.remote.send(request); input[0].close(); output[1].close();
                     } catch (Exception failure) { job.result.completeExceptionally(failure); }
