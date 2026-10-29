@@ -177,6 +177,7 @@ public class ProbeActivity extends Activity {
         int memory = 128, seconds = 10;
         switch (mode) {
             case "musl": code = ""; break;
+            case "musl_science": code = ""; memory = 512; seconds = 30; break;
             case "basic": code = "print(6 * 7)\nprint(input())"; break;
             case "memory": code = "data = bytearray(400 * 1024 * 1024)"; break;
             case "timeout": case "cancel": code = "while True: pass"; seconds = 3; break;
@@ -198,6 +199,7 @@ public class ProbeActivity extends Activity {
                 long started = android.os.SystemClock.elapsedRealtime();
                 JSONObject checked = new JSONObject(mode.equals("musl")
                     ? PythonProcessHost.runMuslProbe(request, budget, timeout)
+                    : mode.equals("musl_science") ? PythonProcessHost.runMuslScienceProbe(request, budget, timeout)
                     : PythonProcessHost.run(request, payload, budget, timeout));
                 File returned = new File(checked.getString("output"));
                 String body = new String(Files.readAllBytes(returned.toPath()), StandardCharsets.UTF_8); returned.delete();

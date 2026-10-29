@@ -1,0 +1,10 @@
+--- a/src/stat/fstatat.c
++++ b/src/stat/fstatat.c
+@@ -8,0 +9,7 @@
++
++/* Android's x86_64 app seccomp profile rejects legacy stat/lstat.
++ * Use fstatat with the same descriptor and flags instead. */
++#ifdef __x86_64__
++#undef SYS_stat
++#undef SYS_lstat
++#endif

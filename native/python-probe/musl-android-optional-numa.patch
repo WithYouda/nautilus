@@ -1,0 +1,11 @@
+--- a/src/misc/syscall.c
++++ b/src/misc/syscall.c
+@@ -4,0 +5 @@
++#include <errno.h>
+@@ -9,0 +11,6 @@
++#ifdef SYS_mbind
++	/* Android apps cannot request NUMA policies. Optional callers such as
++	 * OpenBLAS must see an unavailable hint rather than reaching SIGSYS. */
++	if (n == SYS_mbind) return __syscall_ret(-ENOSYS);
++#endif
++

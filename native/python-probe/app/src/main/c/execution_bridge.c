@@ -23,7 +23,7 @@ JNIEXPORT void JNICALL Java_com_nautilus_pythonprobe_PythonWorkerService_cancel(
 static jint execute_child(JNIEnv *env, jstring directory, jint input, jint output, jint memory, jint seconds, int musl_probe) {
     if (memory < 128 || memory > 1024 || seconds < 1 || seconds > 300) return 125;
     const char *source = (*env)->GetStringUTFChars(env, directory, NULL);
-    char worker[PATH_MAX], loader[PATH_MAX], bundle[PATH_MAX], library[PATH_MAX+32], pythonpath[PATH_MAX+32], pythonhome[PATH_MAX+32], native[PATH_MAX], budget[16], duration[16];
+    char worker[PATH_MAX], loader[PATH_MAX], bundle[PATH_MAX], library[PATH_MAX+32], pythonpath[PATH_MAX+32], pythonhome[PATH_MAX+32], preload[PATH_MAX+32], native[PATH_MAX], budget[16], duration[16];
     if (strlen(source) + 64 >= sizeof(worker)) { (*env)->ReleaseStringUTFChars(env, directory, source); return 125; }
     snprintf(native, sizeof(native), "%s", source);
     snprintf(worker, sizeof(worker), "%s/%s", source, musl_probe ? "libnautilus_musl_python.so" : "libnautilus_execution_worker.so");
@@ -32,6 +32,7 @@ static jint execute_child(JNIEnv *env, jstring directory, jint input, jint outpu
     snprintf(library, sizeof(library), "LD_LIBRARY_PATH=%s", source);
     snprintf(pythonpath, sizeof(pythonpath), "PYTHONPATH=%s", bundle);
     snprintf(pythonhome, sizeof(pythonhome), "PYTHONHOME=%s", source);
+    snprintf(preload, sizeof(preload), "LD_PRELOAD=%s/libnautilus_musl_diagnostics.so", source);
     snprintf(budget, sizeof(budget), "%d", memory); snprintf(duration, sizeof(duration), "%d", seconds);
     (*env)->ReleaseStringUTFChars(env, directory, source);
     char *arguments[] = { worker, bundle, native, budget, duration, NULL };
@@ -52,8 +53,9 @@ static jint execute_child(JNIEnv *env, jstring directory, jint input, jint outpu
         "result['rss_kib']=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n"
         "result['virtual_pages']=int(open('/proc/self/statm').read().split()[0])\n"
         "print(json.dumps(result))\n";
-    char *musl_arguments[] = { loader, worker, "-S", "-P", "-c", fixed_code, bundle, NULL };
-    char *musl_environment[] = { library, pythonpath, pythonhome, "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "HOME=/", NULL };
+    char *science_code = "from _nautilus_musl_science_probe import main; main()";
+    char *musl_arguments[] = { loader, worker, "-S", "-P", "-c", musl_probe == 2 ? science_code : fixed_code, bundle, native, NULL };
+    char *musl_environment[] = { library, pythonpath, pythonhome, musl_probe == 2 ? preload : "NAUTILUS_FIXED_PROBE=1", "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "HOME=/work", "PATH=/nonexistent", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", NULL };
     int nullfd = open("/dev/null", O_WRONLY);
     if (nullfd < 0) return 125;
     struct rlimit files; if (getrlimit(RLIMIT_NOFILE, &files)) { close(nullfd); return 125; }
@@ -88,6 +90,8 @@ static jint execute_child(JNIEnv *env, jstring directory, jint input, jint outpu
 JNIEXPORT jint JNICALL Java_com_nautilus_pythonprobe_PythonWorkerService_execute(JNIEnv *env, jclass type, jstring directory, jint input, jint output, jint memory, jint seconds) {
     (void)type; return execute_child(env,directory,input,output,memory,seconds,0);
 }
-JNIEXPORT jint JNICALL Java_com_nautilus_pythonprobe_PythonWorkerService_executeMuslProbe(JNIEnv *env, jclass type, jstring directory, jint input, jint output, jint memory, jint seconds) {
-    (void)type; return execute_child(env,directory,input,output,memory,seconds,1);
+JNIEXPORT jint JNICALL Java_com_nautilus_pythonprobe_PythonWorkerService_executeMuslProbe(JNIEnv *env, jclass type, jstring directory, jint input, jint output, jint memory, jint seconds, jint mode) {
+    (void)type;
+    if (mode != 1 && mode != 2) return 125;
+    return execute_child(env,directory,input,output,memory,seconds,mode);
 }

@@ -8,7 +8,7 @@ import java.util.concurrent.Executors;
 /** Isolated UID supervisor. Arbitrary code runs only after native fork/exec. */
 public class PythonWorkerService extends Service {
     private static native int execute(String directory, int input, int output, int memory, int seconds);
-    private static native int executeMuslProbe(String directory, int input, int output, int memory, int seconds);
+    private static native int executeMuslProbe(String directory, int input, int output, int memory, int seconds, int mode);
     private static native void cancel();
     private boolean started;
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
@@ -18,10 +18,10 @@ public class PythonWorkerService extends Service {
         Bundle data = message.getData(); Messenger reply = message.replyTo;
         ParcelFileDescriptor input = data.getParcelable("input"), output = data.getParcelable("output");
         String directory = data.getString("directory"); int memory = data.getInt("memory"), seconds = data.getInt("seconds");
-        boolean muslProbe = data.getBoolean("muslProbe");
+        int muslProbe = data.getInt("muslProbe");
         Executors.newSingleThreadExecutor().execute(() -> {
             int status = 125;
-            try { status = muslProbe ? executeMuslProbe(directory, input.getFd(), output.getFd(), memory, seconds)
+            try { status = muslProbe != 0 ? executeMuslProbe(directory, input.getFd(), output.getFd(), memory, seconds, muslProbe)
                                     : execute(directory, input.getFd(), output.getFd(), memory, seconds); }
             finally {
                 try { input.close(); } catch (Exception ignored) {}

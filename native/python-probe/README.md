@@ -88,3 +88,14 @@ On 2026-10-29, after reviewing the feasibility evidence and limitations, the own
 `build-musl-probe.py --abi x86_64 --python <Python目录> --musl <musl安装目录>`检查ELF架构、复制加载器/解释器并生成只读标准库ZIP及JNI桥。`.ProbeActivity --es execution musl`只运行桥中固定探针；输入payload不被解释。正式android-runtime不复制PythonWorkerService或该探针。
 
 尚未完成：完整seccomp/进程/CPU与输出边界接线、科学库/临时文件/图像、取消回收、ARM实际运行及真机。musl加载器以16KB LOAD对齐构建，但当前上游Python x86_64预编译文件是4KB LOAD对齐，不宣称支持16KB页面设备。保留原科学库Android wheels及旧探针用于对照，不复跑未改变的业务或S1—S4检查。
+
+
+## 科学库固定探针与当前阻断（2026-10-29）
+
+`build-musl-science-probe.py`与`musl_science_probe.py`只用于固定检查，不接入正式运行按钮。为符合既有Python执行合同，科学库检查使用Python 3.12.16、NumPy 2.2.6、pandas 2.2.3、Matplotlib 3.10.1；业务解释器保持不变。打包助手校验ELF架构、重定位共享库依赖、打包纯Python资源与字体。Python Standalone 20261026的x86_64 musl 3.12.16预编译包输入SHA256为`ee15bf696af4bd210efad7e5558c0eca20383a5e625ccf9c03e3695657e18ede`；15项wheel的实际哈希保存在隔离工作目录的`musl-science-wheel-hashes.json`。此处使用的是上游预编译解释器，并非本地源码构建。
+
+桌面同一musl解释器及打包布局已完成固定CSV求和6和PNG输出。Android独立UID实际运行仍失败：诊断记录先定位到旧stat调用，再定位到OpenBLAS的mbind调用，均触发系统SIGSYS。两个musl补丁分别改用等价fstatat以及让可选NUMA提示返回ENOSYS，不放宽系统过滤或内存硬上限。前一修正后已运行到后一拒绝；后一修正尚未完成安卓复验。固定科学探针使用512MiB地址空间硬上限；此前128MiB固定计算证据不能代替科学库128MiB通过证据。
+
+Java/JNI检查源码已编译，SDK增量检查包曾完成签名与安装并产生上述诊断；它不代表正式Gradle发布构建。最后一次替换musl加载器的打包在连续三次执行中被环境中断，进程/句柄消失，未生成有效新包。原因未明，不能将中断或旧结果记为成功。实际诊断在`musl-science-sigsys-diagnostic.json`、`musl-science-numa-diagnostic.json`；临时构建目录为`tmp/nautilus-s5-python-probe/science-sdk-build/`。
+
+PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界或64MiB内核配额。桌面已明确观察到NumPy memmap及SQLite文件接口不兼容；禁止以此冒充完整文件工作区。ARM、16KB页面、完整seccomp/CPU/输出/取消与产品接线仍未完成。恢复工作时先确认执行环境可完成打包，再复验新加载器；随后解决原生文件接口与配额，不能直接开放任意用户代码。原App、真实数据、现行服务及旧配对保持。
