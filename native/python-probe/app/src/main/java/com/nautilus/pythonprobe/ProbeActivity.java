@@ -16,6 +16,7 @@ public class ProbeActivity extends Activity {
     private TextView output;
     private JSONObject result = new JSONObject();
     private ServiceConnection isolation;
+    private HandlerThread proxyThread;
     private final Handler main = new Handler(Looper.getMainLooper());
     private void publish() {
         try {
@@ -147,6 +148,9 @@ public class ProbeActivity extends Activity {
             });
             return;
         }
+        if (getIntent().getBooleanExtra("proxy_file", false) || getIntent().getBooleanExtra("proxy_open", false)) {
+            checkNativeIsolation(); return;
+        }
         if (getIntent().getBooleanExtra("native_python", false) || getIntent().getBooleanExtra("environment", false)) {
             try { result = new JSONObject(new String(Files.readAllBytes(new File(getFilesDir(), "probe-result.json").toPath()), StandardCharsets.UTF_8)); }
             catch (Exception error) { output.setText("先运行基础检查。"); return; }
@@ -232,25 +236,55 @@ public class ProbeActivity extends Activity {
         } catch (Exception error) { output.setText(error.getClass().getSimpleName()); }
     }
     private void checkNativeIsolation() {
+        final boolean openOnly = getIntent().getBooleanExtra("proxy_open", false);
+        final boolean proxyOnly = getIntent().getBooleanExtra("proxy_file", false) || openOnly;
         try {
+            if (proxyOnly) { result = new JSONObject(); result.put("mode", openOnly ? "proxy_open" : "proxy_file"); result.put("parent_uid", android.os.Process.myUid()); }
             result.remove("native_isolation"); result.put("native_isolation_pending", true);
-            java.security.KeyStore keys = java.security.KeyStore.getInstance("AndroidKeyStore"); keys.load(null);
-            result.put("parent_key_present_now", keys.containsAlias("nautilus.s5.synthetic.probe")); result.put("parent_file_present_now", new File(getFilesDir(), "synthetic-private-marker").isFile()); publish();
+            if (!proxyOnly) {
+                java.security.KeyStore keys = java.security.KeyStore.getInstance("AndroidKeyStore"); keys.load(null);
+                result.put("parent_key_present_now", keys.containsAlias("nautilus.s5.synthetic.probe")); result.put("parent_file_present_now", new File(getFilesDir(), "synthetic-private-marker").isFile());
+            }
+            publish();
         } catch (Exception error) { output.setText(error.toString()); return; }
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), message -> {
                     try { result.put("native_isolation", new JSONObject(message.getData().getString("result"))); result.remove("native_isolation_pending"); }
                     catch (Exception error) { try { result.put("native_isolation_error", error.toString()); } catch (Exception ignored) {} }
-                    publish(); unbindService(isolation); isolation = null; return true;
+                    publish(); unbindService(isolation); isolation = null;
+                    if (proxyThread != null) { proxyThread.quitSafely(); proxyThread = null; }
+                    return true;
                 }));
                 isolation = new ServiceConnection() {
                     @Override public void onServiceConnected(ComponentName name, IBinder binder) {
                         try {
-                            Message request = Message.obtain(null, getIntent().getBooleanExtra("environment", false) ? 2 : 1); request.replyTo = reply;
+                            Message request = Message.obtain(null, openOnly ? 4 : proxyOnly ? 3 : getIntent().getBooleanExtra("environment", false) ? 2 : 1); request.replyTo = reply;
                             Bundle data = new Bundle();
                             data.putString("marker", new File(getFilesDir(), "synthetic-private-marker").getAbsolutePath());
                             ParcelFileDescriptor shared = null;
+                            if (proxyOnly) {
+                                proxyThread = new HandlerThread("synthetic-proxy-file"); proxyThread.start();
+                                shared = getSystemService(android.os.storage.StorageManager.class).openProxyFileDescriptor(
+                                    ParcelFileDescriptor.MODE_READ_WRITE, new ProxyFileDescriptorCallback() {
+                                        private final byte[] bytes = new byte[4096];
+                                        @Override public long onGetSize() { return bytes.length; }
+                                        @Override public int onRead(long offset, int size, byte[] data) throws android.system.ErrnoException {
+                                            if (offset < 0) throw new android.system.ErrnoException("read", android.system.OsConstants.EINVAL);
+                                            int count = (int)Math.min(size, Math.max(0L, bytes.length - offset));
+                                            if (count > 0) System.arraycopy(bytes, (int)offset, data, 0, count);
+                                            return count;
+                                        }
+                                        @Override public int onWrite(long offset, int size, byte[] data) throws android.system.ErrnoException {
+                                            if (offset < 0 || offset > bytes.length || size > bytes.length - offset)
+                                                throw new android.system.ErrnoException("write", android.system.OsConstants.ENOSPC);
+                                            System.arraycopy(data, 0, bytes, (int)offset, size); return size;
+                                        }
+                                        @Override public void onFsync() {}
+                                        @Override public void onRelease() {}
+                                    }, new Handler(proxyThread.getLooper()));
+                                data.putParcelable("scratch", shared);
+                            }
                             if (getIntent().getBooleanExtra("directory_descriptor", false)) {
                                 File directory = new File(getCacheDir(), "isolated-fd-check"); directory.mkdir();
                                 android.system.Os.chmod(directory.getAbsolutePath(), 0777);

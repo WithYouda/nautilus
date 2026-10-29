@@ -108,3 +108,12 @@ PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界
 只对独立检查设备执行`adb -s emulator-5556 shell sync`和`adb -s emulator-5556 emu kill`，未清除AVD数据。模拟器关闭后宿主机提交下降到44%，原先失败的打包与签名完成；按原配置重新启动同一AVD后为约54%，约4.2GB模拟器私有提交。WSL启动ID保持，未改系统配置或重启电脑。该变化解除当前资源压力，不代表已查清模拟器内部增长原因；后续长构建时关闭闲置检查模拟器，在构建/安卓验证阶段边界检查宿主机提交余量，禁止以不断重启构建处理同类中断。不要对原App所在设备使用这条关闭命令。
 
 修正NUMA可选调用后的安卓固定探针退出0、CSV求和6、PNG 20538字节，父/子UID不同，512MiB硬上限保持。主Agent已查看实际图像。既有业务/SAF/草稿/同步阶段证据未重跑；仍不宣称完整文件工作区或生产执行可用。此次结果暴露Matplotlib三维模块缺少ZIP命名空间目录，现已补齐该目录，安卓续验实际三维Axes3D和PNG 65370字节通过，未再出现导入警告；主Agent已查看该图，只检查了受影响科学库路径。精简环境证据保存在`tmp/nautilus-s5-python-probe/environment-diagnosis/`；没有将原始Windows崩溃转储或用户内容纳入仓库。
+
+
+### 原生临时文件接点（2026-10-29，固定探针）
+
+新增`proxy_file`、`proxy_open`固定检查模式，不接受调用方路径或代码，也不接产品入口。主进程通过Android `StorageManager.openProxyFileDescriptor`提供仅4KiB合成内存文件，隔离UID通过Binder收到文件描述符。实际`fstat`、`pwrite`/`pread`、`mmap(MAP_SHARED)`/`msync`通过，越界写返回ENOSPC；平台直接`ftruncate`返回ENOSYS。该结果验证描述符接点，不把4KiB固定样例宣布为完整64MiB工作区。
+
+另一个固定原生子进程通过seccomp通知请求`/work/check.bin`，监督进程读取该请求的固定路径并通过`SECCOMP_IOCTL_NOTIF_ADDFD`注入上述描述符；没有按请求路径打开主应用文件。安卓实跑两次通知、路径读取及FD注入均成功，已授权文件读写与越界拒绝保持，另一未授权合成文件返回ENOENT，子进程退出0。固定子进程设5秒自终止，监听/通信失败关闭描述符并回收子进程。证据为`proxy-file-android.json`及`proxy-open-android.json`，只适用于当前x86_64检查设备。
+
+这给后续工作目录提供了可行接点，但尚未实现任意目录/文件的受限代理、总额度/元数据核算、截断/改名/文件句柄复制、并发请求/取消回收或ARM验证。新增JNI方法与Java检查模式均在独立检查包中，正式host不包含这些检查类。构建复用了原业务资源；本轮只编译改动Java/JNI并做SDK增量打包/签名，未重跑原业务或科学库已通过流程。
