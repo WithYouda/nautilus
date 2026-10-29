@@ -90,12 +90,21 @@ On 2026-10-29, after reviewing the feasibility evidence and limitations, the own
 尚未完成：完整seccomp/进程/CPU与输出边界接线、科学库/临时文件/图像、取消回收、ARM实际运行及真机。musl加载器以16KB LOAD对齐构建，但当前上游Python x86_64预编译文件是4KB LOAD对齐，不宣称支持16KB页面设备。保留原科学库Android wheels及旧探针用于对照，不复跑未改变的业务或S1—S4检查。
 
 
-## 科学库固定探针与当前阻断（2026-10-29）
+## 科学库固定探针（2026-10-29）
 
 `build-musl-science-probe.py`与`musl_science_probe.py`只用于固定检查，不接入正式运行按钮。为符合既有Python执行合同，科学库检查使用Python 3.12.16、NumPy 2.2.6、pandas 2.2.3、Matplotlib 3.10.1；业务解释器保持不变。打包助手校验ELF架构、重定位共享库依赖、打包纯Python资源与字体。Python Standalone 20261026的x86_64 musl 3.12.16预编译包输入SHA256为`ee15bf696af4bd210efad7e5558c0eca20383a5e625ccf9c03e3695657e18ede`；15项wheel的实际哈希保存在隔离工作目录的`musl-science-wheel-hashes.json`。此处使用的是上游预编译解释器，并非本地源码构建。
 
-桌面同一musl解释器及打包布局已完成固定CSV求和6和PNG输出。Android独立UID实际运行仍失败：诊断记录先定位到旧stat调用，再定位到OpenBLAS的mbind调用，均触发系统SIGSYS。两个musl补丁分别改用等价fstatat以及让可选NUMA提示返回ENOSYS，不放宽系统过滤或内存硬上限。前一修正后已运行到后一拒绝；后一修正尚未完成安卓复验。固定科学探针使用512MiB地址空间硬上限；此前128MiB固定计算证据不能代替科学库128MiB通过证据。
+桌面同一musl解释器及打包布局已完成固定CSV求和6和PNG输出。Android早期固定探针先因旧stat调用、再因OpenBLAS的mbind调用触发系统SIGSYS；下文环境恢复后两项修正已在安卓续验。两个musl补丁分别改用等价fstatat以及让可选NUMA提示返回ENOSYS，不放宽系统过滤或内存硬上限。修正后的安卓CSV及二维/三维PNG检查均已通过。固定科学探针使用512MiB地址空间硬上限；此前128MiB固定计算证据不能代替科学库128MiB通过证据。
 
 Java/JNI检查源码已编译，SDK增量检查包曾完成签名与安装并产生上述诊断；它不代表正式Gradle发布构建。最后一次替换musl加载器的打包在连续三次执行中被环境中断，进程/句柄消失，未生成有效新包。原因未明，不能将中断或旧结果记为成功。实际诊断在`musl-science-sigsys-diagnostic.json`、`musl-science-numa-diagnostic.json`；临时构建目录为`tmp/nautilus-s5-python-probe/science-sdk-build/`。
 
-PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界或64MiB内核配额。桌面已明确观察到NumPy memmap及SQLite文件接口不兼容；禁止以此冒充完整文件工作区。ARM、16KB页面、完整seccomp/CPU/输出/取消与产品接线仍未完成。恢复工作时先确认执行环境可完成打包，再复验新加载器；随后解决原生文件接口与配额，不能直接开放任意用户代码。原App、真实数据、现行服务及旧配对保持。
+PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界或64MiB内核配额。桌面已明确观察到NumPy memmap及SQLite文件接口不兼容；禁止以此冒充完整文件工作区。ARM、16KB页面、完整seccomp/CPU/输出/取消与产品接线仍未完成。环境与加载器续验见下节；下一项解决原生文件接口与配额，不能直接开放任意用户代码。原App、真实数据、现行服务及旧配对保持。
+
+
+### 执行环境恢复与科学库续验（2026-10-29）
+
+本轮中断的直接触发因素已收敛为Windows提交内存不足，而非Linux构建进程的普通退出：宿主机记录16条Resource-Exhaustion-Detector事件2004；长期运行的`Nautilus_S5_Check`模拟器私有提交约22.2GB，宿主机提交使用率97%，实际生效分页文件仅8GB。相邻时刻WSL内核报`Bank 0: b200000080060001`并panic，Windows WSL进程报栈耗尽；同一时间段未查到WHEA事件，不据此诊断物理CPU损坏。Windows有空闲物理内存并不表示仍有足够提交额度，参见[Microsoft提交内存说明](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file)。
+
+只对独立检查设备执行`adb -s emulator-5556 shell sync`和`adb -s emulator-5556 emu kill`，未清除AVD数据。模拟器关闭后宿主机提交下降到44%，原先失败的打包与签名完成；按原配置重新启动同一AVD后为约54%，约4.2GB模拟器私有提交。WSL启动ID保持，未改系统配置或重启电脑。该变化解除当前资源压力，不代表已查清模拟器内部增长原因；后续长构建时关闭闲置检查模拟器，在构建/安卓验证阶段边界检查宿主机提交余量，禁止以不断重启构建处理同类中断。不要对原App所在设备使用这条关闭命令。
+
+修正NUMA可选调用后的安卓固定探针退出0、CSV求和6、PNG 20538字节，父/子UID不同，512MiB硬上限保持。主Agent已查看实际图像。既有业务/SAF/草稿/同步阶段证据未重跑；仍不宣称完整文件工作区或生产执行可用。此次结果暴露Matplotlib三维模块缺少ZIP命名空间目录，现已补齐该目录，安卓续验实际三维Axes3D和PNG 65370字节通过，未再出现导入警告；主Agent已查看该图，只检查了受影响科学库路径。精简环境证据保存在`tmp/nautilus-s5-python-probe/environment-diagnosis/`；没有将原始Windows崩溃转储或用户内容纳入仓库。

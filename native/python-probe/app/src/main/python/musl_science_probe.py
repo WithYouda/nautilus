@@ -66,7 +66,10 @@ def main():
         with open('/work/data.csv', 'w') as target:
             target.write('a,b\n1,2\n3,4\n')
         value = int(pd.read_csv('/work/data.csv')['b'].sum())
-        plt.plot([1,4,2])
+        from mpl_toolkits.mplot3d import Axes3D
+        figure = plt.figure()
+        axes = figure.add_subplot(projection='3d')
+        axes.plot([1, 2, 3], [1, 4, 2], [0, 1, 2])
         png = io.BytesIO(); plt.savefig(png, format='png'); plt.close('all')
         native_files = {}
         for name, action in (
@@ -80,6 +83,6 @@ def main():
             except Exception as error:
                 native_files[name] = type(error).__name__
         result = {'python': sys.version.split()[0], 'numpy': np.__version__, 'pandas': pd.__version__,
-                  'matplotlib': matplotlib.__version__, 'csv_sum': value,
+                  'matplotlib': matplotlib.__version__, 'csv_sum': value, 'axes3d': isinstance(axes, Axes3D),
                   'png': base64.b64encode(png.getvalue()).decode('ascii'), 'native_files': native_files}
     print(json.dumps(result))

@@ -69,6 +69,9 @@ for path in sorted((data_root/'fonts').rglob('*')):
         fonts[str(path.relative_to(data_root))] = name
 
 with zipfile.ZipFile(output/'libnautilus_musl_data.so','w',compression=zipfile.ZIP_STORED) as bundle:
+    # zipimport needs the directory entry for this namespace package, which
+    # deliberately has no __init__.py. Otherwise mplot3d cannot be imported.
+    bundle.writestr('mpl_toolkits/', b'')
     for root in (args.python/'lib/python3.12',args.science):
         for path in sorted(root.rglob('*')):
             relative=path.relative_to(root)
