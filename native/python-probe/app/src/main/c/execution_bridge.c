@@ -274,3 +274,5 @@ JNIEXPORT jint JNICALL Java_com_nautilus_pythonprobe_PythonWorkerService_execute
     if (mode != 1 && mode != 2) return 125;
     return execute_child(env,directory,input,output,memory,seconds,mode);
 }
+
+#include "execution_workspace_probe.c"

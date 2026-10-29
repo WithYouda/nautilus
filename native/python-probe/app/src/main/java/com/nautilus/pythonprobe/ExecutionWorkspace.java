@@ -255,6 +255,22 @@ final class ExecutionWorkspace implements AutoCloseable {
         synchronized (dataLock) { live(); node = node(path); resizeLocked(node, size); }
         refresh(node);
     }
+    synchronized long[] statInode(long inode) throws ErrnoException {
+        synchronized (dataLock) {
+            live(); Node file = inodes.get(inode);
+            if (file == null) throw failure(OsConstants.EBADF);
+            return new long[]{file.inode, file.directory ? 1 : 0, file.length, file.pages.size() * (PAGE / 512L), file.mode};
+        }
+    }
+    synchronized void truncateInode(long inode, long size) throws ErrnoException {
+        Node file;
+        synchronized (dataLock) {
+            live(); file = inodes.get(inode);
+            if (file == null) throw failure(OsConstants.EBADF);
+            resizeLocked(file, size);
+        }
+        refresh(file);
+    }
     private void refresh(Node node) throws ErrnoException {
         if (node.master != null) {
             int error = refreshProxy(node.master.getFd());

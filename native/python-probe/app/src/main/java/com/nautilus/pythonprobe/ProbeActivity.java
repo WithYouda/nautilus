@@ -17,6 +17,7 @@ public class ProbeActivity extends Activity {
     private JSONObject result = new JSONObject();
     private ServiceConnection isolation;
     private HandlerThread proxyThread;
+    private ExecutionWorkspace executionWorkspace;
     private final Handler main = new Handler(Looper.getMainLooper());
     private void publish() {
         try {
@@ -57,14 +58,15 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
-        if (getIntent().getBooleanExtra("workspace", false) || getIntent().getBooleanExtra("workspace_resources", false) || getIntent().getBooleanExtra("workspace_sparse", false)) {
+        if (getIntent().getBooleanExtra("workspace_reopen", false) || getIntent().getBooleanExtra("workspace", false) || getIntent().getBooleanExtra("workspace_resources", false) || getIntent().getBooleanExtra("workspace_sparse", false)) {
+            final boolean reopenOnly = getIntent().getBooleanExtra("workspace_reopen", false);
             final boolean resourcesOnly = getIntent().getBooleanExtra("workspace_resources", false);
             final boolean sparseOnly = getIntent().getBooleanExtra("workspace_sparse", false);
             Executors.newSingleThreadExecutor().execute(() -> {
                 JSONObject checked = new JSONObject();
                 try {
-                    checked.put("mode", resourcesOnly ? "workspace_resources" : sparseOnly ? "workspace_sparse" : "workspace");
-                    checked.put("result", resourcesOnly ? ExecutionWorkspaceProbe.resources(this) : sparseOnly ? ExecutionWorkspaceProbe.sparse(this) : ExecutionWorkspaceProbe.run(this));
+                    checked.put("mode", reopenOnly ? "workspace_reopen" : resourcesOnly ? "workspace_resources" : sparseOnly ? "workspace_sparse" : "workspace");
+                    checked.put("result", reopenOnly ? ExecutionWorkspaceProbe.reopen(this) : resourcesOnly ? ExecutionWorkspaceProbe.resources(this) : sparseOnly ? ExecutionWorkspaceProbe.sparse(this) : ExecutionWorkspaceProbe.run(this));
                 }
                 catch (Throwable error) { try { checked.put("error", error.toString()); } catch (Exception ignored) {} }
                 main.post(() -> { result = checked; publish(); });
@@ -173,7 +175,7 @@ public class ProbeActivity extends Activity {
             });
             return;
         }
-        if (getIntent().getBooleanExtra("proxy_file", false) || getIntent().getBooleanExtra("proxy_open", false)) {
+        if (getIntent().getBooleanExtra("workspace_cancel", false) || getIntent().getBooleanExtra("workspace_timeout", false) || getIntent().getBooleanExtra("workspace_child", false) || getIntent().getBooleanExtra("proxy_file", false) || getIntent().getBooleanExtra("proxy_open", false)) {
             checkNativeIsolation(); return;
         }
         if (getIntent().getBooleanExtra("native_python", false) || getIntent().getBooleanExtra("environment", false)) {
@@ -261,10 +263,12 @@ public class ProbeActivity extends Activity {
         } catch (Exception error) { output.setText(error.getClass().getSimpleName()); }
     }
     private void checkNativeIsolation() {
+        final int workspaceMode = getIntent().getBooleanExtra("workspace_cancel", false) ? 1 : getIntent().getBooleanExtra("workspace_timeout", false) ? 2 : 0;
+        final boolean workspaceOnly = workspaceMode != 0 || getIntent().getBooleanExtra("workspace_child", false);
         final boolean openOnly = getIntent().getBooleanExtra("proxy_open", false);
-        final boolean proxyOnly = getIntent().getBooleanExtra("proxy_file", false) || openOnly;
+        final boolean proxyOnly = getIntent().getBooleanExtra("proxy_file", false) || openOnly || workspaceOnly;
         try {
-            if (proxyOnly) { result = new JSONObject(); result.put("mode", openOnly ? "proxy_open" : "proxy_file"); result.put("parent_uid", android.os.Process.myUid()); }
+            if (proxyOnly) { result = new JSONObject(); result.put("mode", workspaceOnly ? workspaceMode == 1 ? "workspace_cancel" : workspaceMode == 2 ? "workspace_timeout" : "workspace_child" : openOnly ? "proxy_open" : "proxy_file"); result.put("parent_uid", android.os.Process.myUid()); }
             result.remove("native_isolation"); result.put("native_isolation_pending", true);
             if (!proxyOnly) {
                 java.security.KeyStore keys = java.security.KeyStore.getInstance("AndroidKeyStore"); keys.load(null);
@@ -278,17 +282,33 @@ public class ProbeActivity extends Activity {
                     try { result.put("native_isolation", new JSONObject(message.getData().getString("result"))); result.remove("native_isolation_pending"); }
                     catch (Exception error) { try { result.put("native_isolation_error", error.toString()); } catch (Exception ignored) {} }
                     publish(); unbindService(isolation); isolation = null;
+                    if (executionWorkspace != null) {
+                        ExecutionWorkspace finished = executionWorkspace; executionWorkspace = null;
+                        Executors.newSingleThreadExecutor().execute(() -> {
+                            finished.close();
+                            try { result.put("workspace_released", finished.awaitClosed(2000)); }
+                            catch (Exception error) { try { result.put("workspace_cleanup_error", error.toString()); } catch (Exception ignored) {} }
+                            main.post(this::publish);
+                        });
+                    }
                     if (proxyThread != null) { proxyThread.quitSafely(); proxyThread = null; }
                     return true;
                 }));
                 isolation = new ServiceConnection() {
                     @Override public void onServiceConnected(ComponentName name, IBinder binder) {
                         try {
-                            Message request = Message.obtain(null, openOnly ? 4 : proxyOnly ? 3 : getIntent().getBooleanExtra("environment", false) ? 2 : 1); request.replyTo = reply;
+                            Message request = Message.obtain(null, workspaceOnly ? 5 : openOnly ? 4 : proxyOnly ? 3 : getIntent().getBooleanExtra("environment", false) ? 2 : 1); request.replyTo = reply;
                             Bundle data = new Bundle();
                             data.putString("marker", new File(getFilesDir(), "synthetic-private-marker").getAbsolutePath());
                             ParcelFileDescriptor shared = null;
-                            if (proxyOnly) {
+                            if (workspaceOnly) {
+                                executionWorkspace = new ExecutionWorkspace(ProbeActivity.this, 8192);
+                                data.putInt("workspaceMode", workspaceMode);
+                                data.putBinder("workspace", new ExecutionWorkspaceBridge(executionWorkspace, workspaceMode == 1 ? () -> {
+                                    try { new Messenger(binder).send(Message.obtain(null, 6)); }
+                                    catch (Exception failure) { throw new IllegalStateException(failure); }
+                                } : null));
+                            } else if (proxyOnly) {
                                 proxyThread = new HandlerThread("synthetic-proxy-file"); proxyThread.start();
                                 shared = getSystemService(android.os.storage.StorageManager.class).openProxyFileDescriptor(
                                     ParcelFileDescriptor.MODE_READ_WRITE, new ProxyFileDescriptorCallback() {

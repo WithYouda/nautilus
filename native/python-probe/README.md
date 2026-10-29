@@ -135,3 +135,20 @@ PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界
 目录核心流程首次发现实际内存长度已扩至4096、内核仍缓存长度3，导致读新增区返回EOF。改用`statx(AT_EMPTY_PATH | AT_STATX_FORCE_SYNC)`显式刷新后，该流程通过。此前简单描述符/映射通过不能替代这个较完整流程的证据。Java公开API没有O_DIRECTORY常量，改用已核对的64位Linux UAPI值；编译失败只修正该处，后续复用未变JNI结果。最终Java/DEX、JNI和SDK增量包签名通过，正式host的六类Java文件白名单保持，不包含新检查类。证据在`proxy-resize-android.json`、`workspace-core-android.json`、`workspace-resources-android.json`及`workspace-sparse-android.json`；旧科学库/业务/草稿/SAF/同步检查未重跑。
 
 下一项：连接原生系统调用监督器与此目录数据层，处理每次打开偏移、访问标记、描述符复制、路径/目录操作、取消/超时及回收，再实际验证Python原生文件接口。当前仍未启用产品Python执行入口，ARM与真机验收未完成。
+
+
+### 独立进程文件监督接线（2026-10-29，固定程序）
+
+`ExecutionWorkspaceBridge`将主进程内存目录作为私有Binder能力交给隔离服务；真正的执行子进程只通过系统调用通知请求文件操作，不持有Binder接口。新增`execution_workspace_probe.c`（由现有JNI桥包含），监督器用复制后的路径请求目录层，再注入代理描述符；每次打开独立记录偏移与权限，dup共享打开状态，普通读写通过定位读写访问同一FUSE inode，保持已有缓存与映射数据层的一致来源。截断按inode处理，因此删除后仍打开的文件可继续操作。工作区不把请求路径转成主应用磁盘路径。
+
+同一代理FD在主进程通过`/proc/self/fd`重新打开实测EACCES；[AOSP FuseAppLoop](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/com/android/internal/os/FuseAppLoop.java)也明确拒绝重复打开已打开的代理inode，因此保留监督器的每次打开状态，不依赖重新打开获得独立偏移。
+
+新检查只运行于独立检查包：
+
+- `workspace_child`：隔离UID固定子进程完成32次受监督调用，独立打开偏移、dup共享偏移/清除FD_CLOEXEC、只读拒绝写入与截断、只写拒绝读取、追加、截断、改名、删除后读取/扩展、共享额度拒绝和外部路径拒绝均通过；正常退出0，监督器错误0，FUSE回调线程释放。
+- `workspace_cancel`：在已创建、写入、删除但仍打开文件后，主进程通过隔离服务的取消消息终止执行子进程；退出137，监督器无错误，工作区释放。
+- `workspace_timeout`：相同持有文件的等待状态达到2秒固定检查期限后终止；超时错误110、退出137，工作区释放。这里的2秒是检查夹具，不改变产品默认限额。
+
+首次异步处理误读已回收的Message对象，修正为派发前保存字段；后续文件断言全部完成但监督器仅等待通知FD挂断而误报超时，改为读取子进程退出状态后通过。最终复查补齐dup不继承FD_CLOEXEC，只重跑受影响文件调用流程；取消/超时与此前科学库、业务及草稿检查不重复。Java/DEX、x86_64 JNI和SDK增量包签名通过；新增桥在ARM64编译通过，未在ARM运行。结果保存于`workspace-child-android.json`、`workspace-cancel-android.json`与`workspace-timeout-android.json`。
+
+这仍是固定程序的集成检查：过滤器尚非完整安全白名单，暂只支持绝对工作区路径及已列出的文件调用，完整stat/目录遍历/相对路径、映射权限、线程与描述符边界、输出和实际Python科学库文件接口尚未接齐。禁止把它用于调用方代码。正式host白名单保持，未包含此检查服务或新桥；无真实学习库、原App、旧配对或服务变更。下一项补齐实际Python文件流程及完整执行合同，之后才接产品入口。

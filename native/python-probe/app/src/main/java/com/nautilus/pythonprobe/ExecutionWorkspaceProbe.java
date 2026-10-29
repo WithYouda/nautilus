@@ -23,6 +23,19 @@ final class ExecutionWorkspaceProbe {
         while (workspace.usedBytes() != bytes && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(10);
         require(workspace.usedBytes() == bytes, "released allocation");
     }
+    static JSONObject reopen(Context context) throws Exception {
+        try (ExecutionWorkspace workspace = new ExecutionWorkspace(context, 8192);
+             ExecutionWorkspace.Opened file = workspace.open("/work/file", OsConstants.O_CREAT | OsConstants.O_RDWR, 0600)) {
+            java.io.FileDescriptor reopened = null;
+            JSONObject result = new JSONObject();
+            try {
+                reopened = Os.open("/proc/self/fd/" + file.descriptor.getFd(), OsConstants.O_RDONLY, 0);
+                result.put("reopened", true);
+            } catch (ErrnoException error) { result.put("reopened", false).put("errno", error.errno); }
+            finally { if (reopened != null) Os.close(reopened); }
+            return result;
+        }
+    }
     static JSONObject resources(Context context) throws Exception {
         if (!context.getPackageName().equals("com.nautilus.pythonprobe")) throw new SecurityException();
         ExecutionWorkspace workspace = new ExecutionWorkspace(context, 8192);

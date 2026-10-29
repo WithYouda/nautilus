@@ -13,8 +13,14 @@ public class NativeIsolationProbe extends Service {
     private static native String environment(int scratch, String bundle);
     private static native String proxyFile(int descriptor);
     private static native String proxyOpen(int descriptor);
+    private static native String workspace(ExecutionWorkspaceBridge.Client endpoint, int mode);
+    private static native void cancelWorkspace();
     private final Messenger messenger = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        if (message.what == 6) { cancelWorkspace(); return true; }
         Messenger reply = message.replyTo;
+        final int workspaceMode = message.getData().getInt("workspaceMode", 0);
+        final boolean workspaceOnly = message.what == 5;
+        final IBinder workspaceEndpoint = message.getData().getBinder("workspace");
         boolean environmentOnly = message.what == 2;
         boolean proxyOnly = message.what == 3 || message.what == 4;
         boolean openOnly = message.what == 4;
@@ -25,7 +31,10 @@ public class NativeIsolationProbe extends Service {
             JSONObject result = new JSONObject();
             try {
                 result.put("uid", android.os.Process.myUid());
-                if (proxyOnly) {
+                if (workspaceOnly) {
+                    System.loadLibrary("nautilus_execution_bridge");
+                    result.put("workspace", new JSONObject(workspace(new ExecutionWorkspaceBridge.Client(workspaceEndpoint), workspaceMode)));
+                } else if (proxyOnly) {
                     System.loadLibrary("nautilus_execution_bridge");
                     result.put(openOnly ? "proxy_open" : "proxy_file", new JSONObject(openOnly ? proxyOpen(scratch.getFd()) : proxyFile(scratch.getFd())));
                 } else {
