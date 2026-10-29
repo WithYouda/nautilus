@@ -57,6 +57,31 @@ public class ProbeActivity extends Activity {
         super.onCreate(saved);
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
+        if (getIntent().getBooleanExtra("workspace", false) || getIntent().getBooleanExtra("workspace_resources", false) || getIntent().getBooleanExtra("workspace_sparse", false)) {
+            final boolean resourcesOnly = getIntent().getBooleanExtra("workspace_resources", false);
+            final boolean sparseOnly = getIntent().getBooleanExtra("workspace_sparse", false);
+            Executors.newSingleThreadExecutor().execute(() -> {
+                JSONObject checked = new JSONObject();
+                try {
+                    checked.put("mode", resourcesOnly ? "workspace_resources" : sparseOnly ? "workspace_sparse" : "workspace");
+                    checked.put("result", resourcesOnly ? ExecutionWorkspaceProbe.resources(this) : sparseOnly ? ExecutionWorkspaceProbe.sparse(this) : ExecutionWorkspaceProbe.run(this));
+                }
+                catch (Throwable error) { try { checked.put("error", error.toString()); } catch (Exception ignored) {} }
+                main.post(() -> { result = checked; publish(); });
+            });
+            return;
+        }
+        if (getIntent().getBooleanExtra("proxy_resize", false)) {
+            Executors.newSingleThreadExecutor().execute(() -> {
+                JSONObject checked = new JSONObject();
+                try {
+                    checked.put("mode", "proxy_resize");
+                    checked.put("result", new JSONObject(ProxyFileResizeProbe.run(this)));
+                } catch (Throwable error) { try { checked.put("error", error.getClass().getSimpleName()); } catch (Exception ignored) {} }
+                main.post(() -> { result = checked; publish(); });
+            });
+            return;
+        }
         if (getIntent().getBooleanExtra("saf_revoke", false)) {
             try {
                 android.net.Uri tree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNautilus-SAF-Check");

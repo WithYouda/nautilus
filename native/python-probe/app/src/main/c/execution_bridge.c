@@ -21,6 +21,54 @@
 #include <linux/filter.h>
 #include <poll.h>
 #include <stddef.h>
+#include <linux/stat.h>
+
+JNIEXPORT jint JNICALL Java_com_nautilus_pythonprobe_ExecutionWorkspace_refreshProxy(JNIEnv *env, jclass type, jint fd) {
+    (void)env; (void)type;
+    struct statx information = {0};
+    // AppFuse caches size attributes. A host-side resize must explicitly ask
+    // the kernel to refresh them, including for already duplicated handles.
+    return syscall(__NR_statx, fd, "", AT_EMPTY_PATH|AT_STATX_FORCE_SYNC,
+                   STATX_SIZE|STATX_MODE, &information) < 0 ? errno : 0;
+}
+
+/* Probe only. Changes the synthetic backing length from a trusted Java
+ * callback while retaining the same kernel descriptor and mapping. */
+JNIEXPORT jstring JNICALL Java_com_nautilus_pythonprobe_ProxyFileResizeProbe_checkNative(JNIEnv *env, jclass type, jint fd, jobject state) {
+    (void)type;
+    jclass cls = (*env)->GetObjectClass(env, state);
+    jmethodID resize = (*env)->GetMethodID(env, cls, "resize", "(J)V");
+    jmethodID at = (*env)->GetMethodID(env, cls, "at", "(I)I");
+    if (!resize || !at) return NULL;
+    struct stat initial = {0}, shrunk = {0}, grown = {0};
+    int written = pwrite(fd, "abcdef", 6, 0) == 6;
+    int initial_ok = fstat(fd, &initial) == 0;
+    unsigned char *mapping = mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    int map_error = mapping == MAP_FAILED ? errno : 0;
+    int before = map_error ? -1 : mapping[3];
+    (*env)->CallVoidMethod(env, state, resize, (jlong)3);
+    int shrink_ok = fstat(fd, &shrunk) == 0;
+    char bytes[6] = {0};
+    ssize_t count = pread(fd, bytes, sizeof(bytes), 0);
+    int tail = map_error ? -1 : mapping[3];
+    (*env)->CallVoidMethod(env, state, resize, (jlong)4096);
+    int grow_ok = fstat(fd, &grown) == 0;
+    char zeros[3] = {1,1,1};
+    int cleared = pread(fd, zeros, sizeof(zeros), 3) == 3 && zeros[0] == 0 && zeros[1] == 0 && zeros[2] == 0;
+    int sync_error = -1, backing = -1;
+    if (!map_error) {
+        mapping[1000] = 'z';
+        sync_error = msync(mapping, 4096, MS_SYNC) < 0 ? errno : 0;
+        backing = (*env)->CallIntMethod(env, state, at, (jint)1000);
+        munmap(mapping, 4096);
+    }
+    char json[512];
+    snprintf(json, sizeof(json), "{\"write_ok\":%s,\"initial_size\":%lld,\"shrink_size\":%lld,\"shrink_read_count\":%lld,\"mmap_errno\":%d,\"mapped_tail_before\":%d,\"mapped_tail_after\":%d,\"grow_size\":%lld,\"grown_tail_zero\":%s,\"msync_errno\":%d,\"backing_mapped_byte\":%d}",
+        written ? "true" : "false", initial_ok ? (long long)initial.st_size : -1LL,
+        shrink_ok ? (long long)shrunk.st_size : -1LL, (long long)count, map_error, before, tail,
+        grow_ok ? (long long)grown.st_size : -1LL, cleared ? "true" : "false", sync_error, backing);
+    return (*env)->NewStringUTF(env, json);
+}
 
 /* A separate fixed child asks for one synthetic path. The supervising process
  * injects only the supplied proxy descriptor; it never opens a caller path. */
