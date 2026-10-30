@@ -152,3 +152,22 @@ PyFakeFS仅验证纯Python文件接口与绘图资源读取，不是安全边界
 首次异步处理误读已回收的Message对象，修正为派发前保存字段；后续文件断言全部完成但监督器仅等待通知FD挂断而误报超时，改为读取子进程退出状态后通过。最终复查补齐dup不继承FD_CLOEXEC，只重跑受影响文件调用流程；取消/超时与此前科学库、业务及草稿检查不重复。Java/DEX、x86_64 JNI和SDK增量包签名通过；新增桥在ARM64编译通过，未在ARM运行。结果保存于`workspace-child-android.json`、`workspace-cancel-android.json`与`workspace-timeout-android.json`。
 
 这仍是固定程序的集成检查：过滤器尚非完整安全白名单，暂只支持绝对工作区路径及已列出的文件调用，完整stat/目录遍历/相对路径、映射权限、线程与描述符边界、输出和实际Python科学库文件接口尚未接齐。禁止把它用于调用方代码。正式host白名单保持，未包含此检查服务或新桥；无真实学习库、原App、旧配对或服务变更。下一项补齐实际Python文件流程及完整执行合同，之后才接产品入口。
+
+
+### 实际 Python 原生文件接口（2026-10-30，固定程序）
+
+`workspace_python`现在由隔离服务启动实际musl Python 3.12.16，沿已有seccomp通知/Binder工作区处理文件调用。只读运行库仅从当前安装包的受信任native目录取得，不接受调用方指定宿主路径。新增旧open映射、stat/fstat、当前目录与相对文件、fcntl复制句柄和文件状态读取；NumPy使用的复制句柄进入相同生命周期/偏移管理。该固定流程不使用PyFakeFS。
+
+Android实际结果：NumPy memmap创建、写入、flush、关闭后重新读取合计28；SQLite创建表、写入、提交、关闭后重新打开读回42；pandas从工作区CSV读出合计6。512MiB RLIMIT_AS在exec之前设置并由Python读回536870912；8936次监督调用后子进程退出0，工作区回调线程释放。结果在`workspace-python-android.json`。这验证文件接口兼容，不把它描述成完整沙箱或物理手机验收。
+
+本轮失败按具体原因处理：
+
+- musl使用旧open，原先只接openat会使标准库句柄不在监督表中；补等价入口。
+- 检查入口未保留标准输入，SQLite拿到编号0后尝试防护性重开而失败；先在受信任启动阶段建立标准输入，不因此放开任意设备路径。
+- 直接对代理文件、空的密封memfd及主进程工作区调用文件锁均返回EACCES；该设备内核配置有FILE_LOCKING，未取得更深的系统拒绝原因，不能归因为内核缺少锁支持。没有保留无效的额外锁文件/主进程锁通道。
+- 受限目录每任务独占，执行进程不能fork/vfork或clone成独立进程；传统POSIX记录锁归进程所有，其自身锁不会和同进程另一句柄冲突。因此监督器按[POSIX进程记录锁规则](https://man7.org/linux/man-pages/man2/F_SETLK.2const.html)校验权限、类型、范围与溢出，查询返回不存在其他持有者。OFD锁以及未实现的其他fcntl功能明确拒绝，不伪造成功；多进程共享目录不在此实现的适用范围内。线程通知的完整接线仍未完成。派生限制通过实际clone创建路径检查；Python旧fork入口会被Android更早的过滤终止，不把该行为误当可捕获异常。
+- SQLite提交后删除日志使用旧unlink（x86_64编号87），由已有SIGSYS诊断确认。新增`musl-android-unlink.patch`改用等价unlinkat，重建已验证的musl 1.2.6加载器；未放松系统过滤。
+
+新增固定权限流程的44次监督调用退出0，覆盖同进程记录锁查询、只读句柄写锁拒绝、负范围拒绝、OFD锁拒绝和fcntl复制句柄的关闭标记/共享偏移，工作区释放；结果为`workspace-permissions-android.json`。Java/DEX、x86_64 JNI与SDK增量签名通过，ARM64 JNI编译通过但未运行；未重复原业务、草稿、SAF、同步或未受影响的取消/超时流程。保留`workspace_locks`仅作小范围平台诊断。
+
+仍待完成：getdents/目录遍历与dirfd、完整路径和权限语义、向量I/O、mmap权限及线程通知、Matplotlib只读资源与真实文件绘图、完整系统调用白名单、输出/取消的生产接线、ARM及16KB页面和真机验收。当前过滤器仍只供固定检查程序，绝不能接任意用户代码；正式host未纳入这些检查类。后续构建必须同时应用已有stat/NUMA补丁与新增unlink补丁，不能用旧加载器替换已修正版本。

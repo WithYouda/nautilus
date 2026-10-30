@@ -10,6 +10,7 @@ import org.json.JSONObject;
 
 /** Exercises real proxy descriptors against a two-page synthetic arena. */
 final class ExecutionWorkspaceProbe {
+    private static native String checkLocks(int proxy);
     private interface Operation { void run() throws Exception; }
     private static boolean rejects(int code, Operation operation) throws Exception {
         try { operation.run(); return false; }
@@ -22,6 +23,13 @@ final class ExecutionWorkspaceProbe {
         long deadline = SystemClock.elapsedRealtime() + 2000;
         while (workspace.usedBytes() != bytes && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(10);
         require(workspace.usedBytes() == bytes, "released allocation");
+    }
+    static JSONObject locks(Context context) throws Exception {
+        try (ExecutionWorkspace workspace = new ExecutionWorkspace(context, 8192);
+             ExecutionWorkspace.Opened file = workspace.open("/work/file", OsConstants.O_CREAT|OsConstants.O_RDWR,0600)) {
+            JSONObject result = new JSONObject(checkLocks(file.descriptor.getFd()));
+            return result;
+        }
     }
     static JSONObject reopen(Context context) throws Exception {
         try (ExecutionWorkspace workspace = new ExecutionWorkspace(context, 8192);

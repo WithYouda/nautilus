@@ -40,7 +40,7 @@ final class ExecutionWorkspaceBridge extends Binder {
                 case RENAME: workspace.rename(path, other); break;
                 case STAT:
                     long[] info = path == null ? workspace.statInode(value) : workspace.stat(path);
-                    result[2] = info[0]; result[3] = info[1]; result[4] = info[2]; break;
+                    result[2] = info[0]; result[3] = (info[1] == 1 ? OsConstants.S_IFDIR : OsConstants.S_IFREG) | info[4]; result[4] = info[2]; break;
                 default: result[0] = OsConstants.ENOSYS;
             }
         } catch (ErrnoException error) { result[0] = error.errno; }

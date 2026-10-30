@@ -1,0 +1,8 @@
+--- a/src/unistd/unlink.c
++++ b/src/unistd/unlink.c
+@@ -3,0 +4,5 @@
++
++/* Android x86_64 rejects legacy unlink (87); use the equivalent at-call. */
++#ifdef __x86_64__
++#undef SYS_unlink
++#endif
