@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 
 /** Local Android host for the shared React interface. Also used by the check APK. */
 public class LocalAppActivity extends Activity {
+    private static boolean notificationsAsked;
     private static volatile java.lang.ref.WeakReference<LocalAppActivity> current = new java.lang.ref.WeakReference<>(null);
     private WebView web;
     private String localOrigin;
@@ -261,6 +262,21 @@ public class LocalAppActivity extends Activity {
             }
         });
         return true;
+    }
+    public static void requestGenerationNotifications() {
+        LocalAppActivity activity = current.get();
+        if (activity == null || Build.VERSION.SDK_INT < 33) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus() || notificationsAsked
+                    || activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    || activity.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) return;
+            notificationsAsked = true;
+            activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 43);
+        });
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (LocalRuntimeService.generating()) getWindow().getDecorView().post(LocalAppActivity::requestGenerationNotifications);
     }
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import DialogPortal from './DialogPortal';
+import DeviceSync from './DeviceSync';
+import { getDeviceSync, type DeviceSyncState } from './device-sync-api';
 import CoreConflictHistory from './CoreConflictHistory';
 import { getConflicts, getConflict, resolveConflict, type Conflict, type ConflictPreview } from './sync-conflicts-api';
 import { getPreferences } from './preferences';
@@ -38,12 +40,14 @@ function differentFields(preview: ConflictPreview) {
 }
 
 export default function SyncConflicts() {
+  const [devicesState,setDevicesState]=useState<DeviceSyncState|null>(null);
   const [inventory, setInventory] = useState<{ enabled: boolean; items: Conflict[] } | null>(null);
   const [open, setOpen] = useState(false), [target, setTarget] = useState<Conflict | null>(null), [preview, setPreview] = useState<ConflictPreview | null>(null);
   const [listError, setListError] = useState('');
   const [selected, setSelected] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const [epoch, setEpoch] = useState(0), [loading, setLoading] = useState(false);
   const panel = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null), operation = useRef(false);
+  useEffect(()=>{let active=true;getDeviceSync().then(value=>{if(active)setDevicesState(value);}).catch(()=>{});return()=>{active=false;};},[epoch]);
   useEffect(() => { let active = true; getConflicts().then(value => { if (active) { setInventory(value); setListError(''); } }).catch(() => { if (active) setListError('无法读取设备同步状态。'); }); return () => { active = false; }; }, [epoch]);
   useEffect(() => {
     let active = true; setPreview(null); setSelected('');
@@ -61,21 +65,21 @@ export default function SyncConflicts() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : '无法应用所选版本。'); setSelected(''); setPreview(null); }
     finally { operation.current = false; setBusy(false); }
   }
-  if (inventory && !inventory.enabled) return null;
+  if (inventory && !inventory.enabled && !devicesState?.available) return null;
   if (!inventory && !listError) return null;
   const changed = preview ? differentFields(preview) : new Set<string>();
   const devices = preview ? [...new Set(preview.versions.flatMap(version => [version.revision.origin_device_id, ...(version.history ?? []).map(item => item.source_device_id)]))] : [];
   const shared = new Set((preview?.versions[0]?.history ?? []).map(item => item.event.event_id).filter(id => preview?.versions.every(version => version.history?.some(item => item.event.event_id === id))));
-  return <><button ref={trigger} onClick={() => { setOpen(true); setEpoch(value => value + 1); }}><strong>设备同步</strong><span>{listError && !open ? '暂时无法读取，点击重试' : inventory?.items.length ? `${inventory.items.length} 项内容待选择` : '查看跨设备内容版本'}</span></button>
+  return <><button ref={trigger} onClick={() => { setOpen(true); setEpoch(value => value + 1); }}><strong>设备同步</strong><span>{listError && !open ? '暂时无法读取，点击重试' : inventory?.items.length ? `${inventory.items.length} 项内容待选择` : devicesState?.available?'配对设备与查看同步内容':'查看跨设备内容版本'}</span></button>
     {open && <DialogPortal><div className="dialog-backdrop sync-conflict-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><section className="sync-conflict-dialog" role="dialog" aria-modal="true" aria-labelledby="sync-conflict-title" tabIndex={-1} ref={panel} onKeyDown={event => {
       if (event.key === 'Escape') { event.stopPropagation(); close(); }
-      if (event.key === 'Tab') { const nodes = [...(panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), summary') ?? [])]; const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }
+      if (event.key === 'Tab') { const nodes = [...(panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary') ?? [])]; const first = nodes[0], last = nodes.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } }
     }}>
       <header><h2 id="sync-conflict-title">{target ? names[target.kind] ?? '学习内容' : '设备同步'}</h2><button className="text-button" disabled={busy} onClick={close}>关闭</button></header>
       <div className="sync-conflict-scroll">
         {(error || listError) && <p role="alert" className="form-error">{error || listError} <button className="text-button" disabled={busy} onClick={() => { setError(''); setEpoch(value => value + 1); }}>重新读取</button></p>}
         {notice && <p role="status">{notice}</p>}
-        {!target ? <>{inventory?.items.length ? <><p>这些内容在不同设备上有不同版本，请选择接下来使用哪一份。</p><div className="sync-conflict-list">{inventory.items.map((item, index) => <button key={`${item.kind}:${item.object_id}`} onClick={() => { setNotice(''); setError(''); setTarget(item); }} disabled={!item.resolvable}><strong>{names[item.kind] ?? '学习内容'} {index + 1}</strong><span>{item.versions} 个版本{item.resolvable ? ' · 查看差异' : ' · 暂时无法选择'}</span></button>)}</div></> : <p>{inventory ? '没有待选择的版本。' : '正在读取…'}</p>}</> : <>
+        {!target ? <>{devicesState?.available&&<DeviceSync initial={devicesState} onChanged={()=>setEpoch(value=>value+1)}/>} {inventory?.enabled&&<h3>内容版本</h3>}{inventory?.items.length ? <><p>这些内容在不同设备上有不同版本，请选择接下来使用哪一份。</p><div className="sync-conflict-list">{inventory.items.map((item, index) => <button key={`${item.kind}:${item.object_id}`} onClick={() => { setNotice(''); setError(''); setTarget(item); }} disabled={!item.resolvable}><strong>{names[item.kind] ?? '学习内容'} {index + 1}</strong><span>{item.versions} 个版本{item.resolvable ? ' · 查看差异' : ' · 暂时无法选择'}</span></button>)}</div></> : inventory?.enabled?<p>没有待选择的版本。</p>:null}</> : <>
           {loading ? <p role="status">正在读取版本…</p> : preview && <><p>选择后将使用这一份内容；已有版本仍保留在历史中。</p><div className="sync-conflict-versions">{preview.versions.map((version, index) => <article key={version.revision_id} className={selected === version.revision_id ? 'is-selected' : ''}>
             <label><input type="radio" name="sync-version" checked={selected === version.revision_id} disabled={busy} onChange={() => setSelected(version.revision_id)} /><strong>版本 {index + 1}</strong>{preview.selected === version.revision_id && <span>当前使用</span>}</label>
             <p className="sync-version-origin">设备 {devices.indexOf(version.revision.origin_device_id) + 1} · {new Date(version.revision.created_at).toLocaleString('zh-CN')}</p>

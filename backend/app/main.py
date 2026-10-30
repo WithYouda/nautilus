@@ -319,6 +319,9 @@ def create_app(
             coach_service.start_monitor()
             yield
         finally:
+            control = getattr(app.state, 'sync_control', None)
+            if control is not None:
+                await control.close()
             if app.state.sync_transport is not None:
                 await app.state.sync_transport.close();app.state.sync_transport=None
             outbound_approvals.close()

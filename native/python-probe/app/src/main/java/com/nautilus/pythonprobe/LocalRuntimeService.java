@@ -1,6 +1,12 @@
 package com.nautilus.pythonprobe;
 
 import android.app.Service;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.pm.ServiceInfo;
+import org.json.JSONArray;
 import android.content.Intent;
 import android.content.Context;
 import android.os.*;
@@ -10,9 +16,18 @@ import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** A bound application host. No exported binder and no permanent notification. */
+/** Private application host; foreground only while accepted answers are running. */
 public class LocalRuntimeService extends Service {
     private static Context application;
+    private static volatile LocalRuntimeService instance;
+    private static final String HOLD = "com.nautilus.KEEP_GENERATING";
+    private static final String STOP = "com.nautilus.STOP_GENERATING";
+    private static final String CHANNEL = "learning-generation";
+    private static final int NOTIFICATION = 17;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private String generations = "[]";
+    private boolean foreground;
+
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         Messenger reply = message.replyTo;
@@ -39,7 +54,61 @@ public class LocalRuntimeService extends Service {
         return true;
     }));
     private String hostModule() { return getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime"; }
-    @Override public void onCreate() { super.onCreate(); application = getApplicationContext(); }
+    @Override public void onCreate() {
+        super.onCreate(); application = getApplicationContext(); instance = this;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "回答生成", NotificationManager.IMPORTANCE_LOW));
+    }
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && STOP.equals(intent.getAction())) stopAnswers(intent.getStringExtra("runs"));
+        else if (!foreground) stopSelf(startId);
+        return START_NOT_STICKY;
+    }
+    private void stopAnswers(String snapshot) {
+        if (snapshot == null) return;
+        worker.execute(() -> {
+            if (Python.isStarted()) {
+                try { Python.getInstance().getModule("local_runtime").callAttr("stop_generations", snapshot); }
+                catch (Exception ignored) { /* Shutdown preserves partial answers through the existing runtime. */ }
+            }
+        });
+    }
+    public static void generationState(String value) {
+        LocalRuntimeService service = instance;
+        if (service != null) service.main.post(() -> { if (instance == service) service.showGeneration(value); });
+    }
+    public static boolean generating() { return instance != null && !"[]".equals(instance.generations); }
+    private void showGeneration(String value) {
+        if (generations.equals(value)) return;
+        generations = value;
+        final int count;
+        try { count = new JSONArray(value).length(); } catch (Exception error) { return; }
+        if (count == 0) {
+            if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
+            foreground = false; stopSelf(); return;
+        }
+        LocalAppActivity.requestGenerationNotifications();
+        Intent open = new Intent(this, LocalAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent entry = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, LocalRuntimeService.class)
+            .setAction(STOP).putExtra("runs", value), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification notification = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(count == 1 ? "正在生成回答" : "正在生成 " + count + " 个回答")
+            .setContentIntent(entry).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_PROGRESS)
+            .addAction(new Notification.Action.Builder(null, count == 1 ? "停止生成" : "停止全部回答", stop).build()).build();
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(NOTIFICATION, notification);
+            if (!foreground) { foreground = true; startService(new Intent(this, LocalRuntimeService.class).setAction(HOLD)); }
+        } catch (RuntimeException error) {
+            stopAnswers(value);
+            android.widget.Toast.makeText(this, "暂时无法继续后台生成，请重新打开后重试", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+    @Override public void onTimeout(int startId, int foregroundServiceType) {
+        stopAnswers(generations);
+        stopForeground(STOP_FOREGROUND_REMOVE); foreground = false; stopSelf();
+    }
     @Override public IBinder onBind(Intent intent) { return requests.getBinder(); }
     public static void acceptInventory(String browser) {
         if (application == null || !Python.isStarted()) return;
@@ -80,6 +149,8 @@ public class LocalRuntimeService extends Service {
         }
     }
     @Override public void onDestroy() {
+        if (instance == this) instance = null;
+        main.removeCallbacksAndMessages(null);
         worker.execute(() -> { if (Python.isStarted()) try { Python.getInstance().getModule(hostModule()).callAttr("stop"); } catch (Exception ignored) {} });
         worker.shutdown(); super.onDestroy();
     }

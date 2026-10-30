@@ -23,7 +23,7 @@ android {
         }
     }
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".independentcheck"; isDebuggable = true }
+        getByName("debug") { applicationIdSuffix = providers.gradleProperty("runtimeCheckSuffix").orNull ?: ".independentcheck"; isDebuggable = true }
         getByName("release") { isDebuggable = false; signingConfig = signingConfigs.getByName("existing") }
     }
     sourceSets.getByName("main") {

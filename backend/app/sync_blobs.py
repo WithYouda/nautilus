@@ -20,6 +20,7 @@ import threading
 from typing import Callable, Iterator
 import uuid
 
+from .content_resources import ensure_capacity
 from .sync_canonical import MAX_SAFE_INTEGER, encode, parse
 from .sync_storage import PayloadCipher, SyncStorageError
 
@@ -85,9 +86,9 @@ class _Entry:
 
 
 class BlobStore:
-    def __init__(self, root: Path, cipher: PayloadCipher, *, budget_bytes: int,
+    def __init__(self, root: Path, cipher: PayloadCipher, *, budget_bytes: int | Callable[[], int],
                  chunk_bytes=256 * 1024, authorize: Callable[[str, str, dict], None]):
-        if not _integer(budget_bytes) or not _integer(chunk_bytes, 1) or chunk_bytes > 256 * 1024 or not callable(authorize):
+        if not _integer(chunk_bytes, 1) or chunk_bytes > 256 * 1024 or not callable(authorize):
             _fail("configuration")
         self.root, self.cipher = Path(root).absolute(), cipher
         self.budget_bytes, self.chunk_bytes, self.authorize = budget_bytes, chunk_bytes, authorize
@@ -104,7 +105,7 @@ class BlobStore:
             # before accepting new transfers, even if the manifest was removed.
             for name in os.listdir(fd):
                 if name.endswith('.discard'):
-                    value=parse(self.cipher.open(self._read(fd,name,self.budget_bytes)))
+                    value=parse(self.cipher.open(self._read(fd,name)))
                     if type(value) is not dict or set(value)!={'version','group_id','descriptor','manifest'} or value['version']!=1:_fail('corrupt')
                     entry=self._validate(value['group_id'],value['descriptor'],value['manifest'])
                     if name!=entry.prefix+'.discard':_fail('corrupt')
@@ -115,7 +116,7 @@ class BlobStore:
                     _fail("unsafe_path")
                 if name.endswith(".manifest"):
                     try:
-                        value = parse(self.cipher.open(self._read(fd, name, self.budget_bytes)))
+                        value = parse(self.cipher.open(self._read(fd, name)))
                         if type(value) is not dict or set(value) != {"version", "group_id", "descriptor", "manifest"} or value["version"] != 1:
                             _fail("corrupt")
                         entry = self._validate(value["group_id"], value["descriptor"], value["manifest"])
@@ -124,6 +125,19 @@ class BlobStore:
                     except (ValueError, TypeError, KeyError, SyncStorageError):
                         _fail("corrupt")
                     self._entries[(entry.group, entry.descriptor["sha256"])] = entry
+
+    @property
+    def budget_bytes(self):
+        budget = self._budget_bytes() if callable(self._budget_bytes) else self._budget_bytes
+        if not _integer(budget):
+            _fail("configuration")
+        return budget
+
+    @budget_bytes.setter
+    def budget_bytes(self, value):
+        if not callable(value) and not _integer(value):
+            _fail("configuration")
+        self._budget_bytes = value
 
     @contextmanager
     def _directory(self):
@@ -154,11 +168,16 @@ class BlobStore:
         self._private(info)
         return info
 
-    def _read(self, fd, name, limit):
+    def _read(self, fd, name, limit=None):
         try:
             info = self._stat(fd, name)
         except FileNotFoundError:
             return None
+        if limit is None:
+            # Recovery must remain possible when disk quota shrinks. Bound
+            # metadata by its stored size and current memory capacity instead.
+            ensure_capacity(info.st_size)
+            limit = info.st_size
         if info.st_size > limit:
             _fail("corrupt")
         handle = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=fd)
@@ -221,7 +240,8 @@ class BlobStore:
             actual += size
             if name[:64] not in prefixes or ".tmp." in name:
                 unexpected += size
-        if reserved + unexpected > self.budget_bytes or actual > self.budget_bytes:
+        budget = self.budget_bytes
+        if reserved + unexpected > budget or actual > budget:
             _fail("budget")
         if shutil.disk_usage(self.root).free < max(0, reserved + unexpected - actual):
             _fail("space")

@@ -50,6 +50,10 @@ def accept_inventory(browser, android_drafts):
             return json.dumps({'ready': False, 'error': error.code if isinstance(error,SyncRegistryError) else 'invalid_client_inventory'})
         state['settings_inventory'] = inventory
         state['inventory_ready'] = True
+        control = getattr(state['application'].state, 'sync_control', None)
+        if control is not None and not state.get('sync_resume_requested'):
+            state['sync_resume_requested'] = True
+            state['loop'].call_soon_threadsafe(lambda: asyncio.create_task(control.resume()))
         return json.dumps({'ready': True, 'keys': {key: len(items) for key, items in inventory.items()}})
 
 
@@ -87,6 +91,16 @@ def _authorize_active(state):
         session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
         cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
         return json.dumps({'origin': state['origin'], 'cookie': cookie})
+
+
+def stop_generations(snapshot):
+    from app.generation_activity import stop as stop_answers
+    with _lock:
+        state = _state
+        if state is None or state.get('stopping') or 'application' not in state:
+            return
+    future = asyncio.run_coroutine_threadsafe(stop_answers(state['application'], str(snapshot)), state['loop'])
+    future.result(timeout=10)
 
 
 def stop():
@@ -186,13 +200,24 @@ async def _serve(directory, web_root, state, configure):
     from app.sync_inventory_request import InventoryRequests
     state['inventory_requests']=InventoryRequests(application.state.credentials,
         lambda token:bool(jclass('com.nautilus.pythonprobe.LocalRuntimeService').requestInventory(token)))
+    from app.sync_control import DeviceSyncControl
+    import shutil
+    application.state.sync_control = DeviceSyncControl(application,
+        launch_options=lambda:json.loads(jclass('com.nautilus.pythonprobe.LocalRuntimeService').syncLaunchMetadata()),
+        device_name=str(jclass('android.os.Build').MODEL), read_inventory=fresh_inventory,
+        budget_bytes=lambda:shutil.disk_usage(directory).free // 2)
     origin = f'http://127.0.0.1:{port}'
     cleanup = await configure(application, settings, root, origin) if configure else None
     state.update(origin=origin)
+    from app.generation_activity import watch as watch_answers
+    activity = asyncio.create_task(watch_answers(application,
+        lambda value:jclass('com.nautilus.pythonprobe.LocalRuntimeService').generationState(value)))
     state['ready'].set()
     try:
         await task
     finally:
+        activity.cancel()
+        await asyncio.gather(activity, return_exceptions=True)
         state['inventory_requests'].close()
         python_executor.close()
         if cleanup:

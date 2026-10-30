@@ -85,15 +85,23 @@ class TransportHost:
             integer(value,1)
             if value>LIMITS[key]:fail('limits')
         self.grants={};self.retiring_grants={};self.sessions={};self.device_id=None;self.errors={};self.changed=None
-        integer(budget_bytes,1)
-        self.stage_budget=budget_bytes//2
+        if not callable(budget_bytes):integer(budget_bytes,1)
+        self._stage_budget=(lambda:integer(budget_bytes())//2) if callable(budget_bytes) else budget_bytes//2
         self.lock=threading.RLock();self.outbound={}
         self.blobs=BlobStore(directory(self.db.database_path)/'sync-v3-transfer',self.cipher,
-            budget_bytes=self.stage_budget,chunk_bytes=LIMITS['chunk_bytes'],authorize=self._authorize_blob)
+            budget_bytes=self._stage_budget,chunk_bytes=LIMITS['chunk_bytes'],authorize=self._authorize_blob)
         self.receiver.authorize=self.authorized_owners
         self.purges=runtime.purges
         self.purges.transport=self
         self.prune_copies()
+
+    @property
+    def stage_budget(self):
+        return self._stage_budget() if callable(self._stage_budget) else self._stage_budget
+
+    @stage_budget.setter
+    def stage_budget(self,value):
+        self._stage_budget=value
 
     def set_grants(self,grants):
         with self.lock,self.runtime.gate.lock:
