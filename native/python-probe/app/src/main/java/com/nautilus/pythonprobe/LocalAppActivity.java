@@ -31,6 +31,7 @@ public class LocalAppActivity extends Activity {
     private boolean bound;
     private LegacyBrowserState legacyState;
     private ValueCallback<Uri[]> files;
+    private FileExport exports;
     private String vaultRequest;
     private String sessionRequest;
     private Messenger runtime;
@@ -81,6 +82,7 @@ public class LocalAppActivity extends Activity {
 
     private void open(String origin, String cookie) {
         localOrigin = origin;
+        exports = new FileExport(this, origin);
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
@@ -89,6 +91,10 @@ public class LocalAppActivity extends Activity {
         web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
         web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
         web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
+        web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
+        web.setDownloadListener((url, userAgent, disposition, mime, length) -> {
+            if (onLocalPage()) exports.download(url, disposition, mime);
+        });
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -153,6 +159,7 @@ public class LocalAppActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == FileExport.SAVE_FILE && exports != null) exports.result(result, data);
         if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
         if (request == PICK_VAULT) {
             String path = null, error = null;
@@ -194,6 +201,12 @@ public class LocalAppActivity extends Activity {
             JSONObject detail = new JSONObject().put("requestId", token).put("ready", ready);
             web.evaluateJavascript("window.dispatchEvent(new CustomEvent('nautilus-session-ready',{detail:" + detail + "}))", null);
         } catch (Exception ignored) { /* No session credential is exposed to JavaScript. */ }
+    }
+    private final class ExportEntry {
+        @JavascriptInterface public void saveJson(String name, String content) {
+            if (name == null || content == null) return;
+            runOnUiThread(() -> { if (onLocalPage()) exports.json(name, content); });
+        }
     }
     private final class SessionEntry {
         @JavascriptInterface public boolean enter(String token) {
@@ -243,6 +256,7 @@ public class LocalAppActivity extends Activity {
         if (current.get() == this) current.clear();
         if (files != null) files.onReceiveValue(null);
         if (web != null) web.destroy();
+        if (exports != null) exports.close();
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         super.onDestroy();

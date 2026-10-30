@@ -47,7 +47,7 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java")
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java", "**/FileExport.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }

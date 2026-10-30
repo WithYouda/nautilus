@@ -58,7 +58,16 @@ export default function PersonaSettings() {
   async function download() {
     if (!profile) return;
     setBusy(true); setError('');
-    try { const value = await exportPersona(profile.id); if (!live.current) return; const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' })); const link = document.createElement('a'); link.href = url; link.download = `${value.name.replace(/[\\/:*?"<>|]/g, '_')}.persona.json`; link.click(); URL.revokeObjectURL(url); }
+    try {
+      const value = await exportPersona(profile.id);
+      if (!live.current) return;
+      const name = `${value.name.replace(/[\\/:*?"<>|]/g, '_')}.persona.json`;
+      const content = JSON.stringify(value, null, 2);
+      const nativeFiles = (window as Window & { NautilusFiles?: { saveJson(name: string, content: string): void } }).NautilusFiles;
+      if (nativeFiles) { nativeFiles.saveJson(name, content); return; }
+      const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url; link.download = name; link.click(); URL.revokeObjectURL(url);
+    }
     catch (reason) { if (live.current) setError(reason instanceof Error ? reason.message : '导出失败。'); }
     finally { if (live.current) setBusy(false); }
   }
