@@ -100,14 +100,21 @@ def capture(runtime,c,group,key):
     if body is None:
         body=module.snapshot(c,kind,identifier,runtime.owner_mapping[owner],**options)
     if body is None:return None
-    if kind=='reading_state' and body['state']:
+    # The fallback title cites the first question, whose portable answer does
+    # not exist until generation ends. Keep the already-published metadata
+    # while that source is active, just as for a pending reading position.
+    if kind=='conversation' or kind=='reading_state' and body['state']:
         for logical,node,role in module.dependencies(kind,body):
             if logical=='message':
                 active=runtime.databases['main'].connection.execute("SELECT 1 FROM ai_run WHERE identity_id=? AND status IN ('queued','running') AND (request_message_id=? OR response_message_id=?)",(owner,node,node)).fetchone()
             elif logical=='learning_discussion_turn':
                 active=c.execute("SELECT 1 FROM learning_discussion_turn WHERE id=? AND status='running'",(node,)).fetchone()
             else:active=None
-            if active:return None
+            if active:
+                if kind=='conversation' and not runtime.stores['main'].heads('conversation',identifier):
+                    # A baseline cannot publish an identity without its metadata.
+                    raise SyncStorageError('sync_domain_dependency_unavailable')
+                return None
     refs={};lineage={}
     if hasattr(module,'lineage'):
         for logical,root_id in module.lineage(kind,body):

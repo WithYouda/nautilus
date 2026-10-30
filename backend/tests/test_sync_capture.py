@@ -60,6 +60,14 @@ def test_actual_material_answer_and_post_terminal_snapshot_capture_atomically(tm
         assert body(runtime,"main",second[-1])['snapshot']['help_display']['characters']==7
         assert body(runtime,"main",first[0])['messages'][-1]['content']=="SYNTHETIC ANSWER【资料1】"
         assert 'help_display' not in body(runtime,"main",first[0])['snapshot']
+        # Opening history initializes a reading position after a post-terminal
+        # annotation has given the answer a parent revision.
+        state = client.get(f'/api/conversation-state/conversation/{chat}').json()
+        reading = client.put(f'/api/conversation-state/conversation/{chat}', json={
+            'expected_revision': state['revision'], 'leaf_id': prepared['run']['response_message_id'],
+            'paths': {}, 'source_scope': state['source_scope'], 'search_override': None})
+        assert reading.status_code == 200, reading.text
+        assert reading.json()['leaf_id'] == prepared['run']['response_message_id']
 
 
 def test_capture_failure_rolls_back_business_and_journal_without_seq_hole(tmp_path):
@@ -378,3 +386,28 @@ def test_mock_streaming_api_finishes_with_capture_enabled(tmp_path):
         assert exported['messages'][-1]['content']=='矩阵乘法的核心是行列对应相乘再求和。'
         assert FAKE_API_KEY not in json.dumps(exported,ensure_ascii=False)
         assert exported['snapshot']['generation_trace']['status']=='succeeded'
+
+
+@pytest.mark.parametrize('status', ['succeeded', 'failed', 'canceled'])
+def test_first_question_title_waits_for_its_answer_source(tmp_path, status):
+    with captured_app(tmp_path) as (client, runtime, identity):
+        chats = client.app.state.conversations
+        cid = chats.create_conversation(identity['id'])['conversation']['id']
+        before = records(runtime, 'main', 'conversation')
+        assert body(runtime, 'main', before[-1])['title_proof'] == {'kind': 'placeholder'}
+        pending = chats.prepare_run(identity['id'], cid, content='Synthetic first question',
+                                    client_message_id='first-question')
+        run = pending['run']['id']
+        assert records(runtime, 'main', 'ordinary_answer') == []
+        assert records(runtime, 'main', 'conversation') == before
+        assert chats.owned_conversation(identity['id'], cid)['title_source'] == 'fallback'
+        chats.finalize_run(run, status, content='Saved partial or complete answer',
+                           error_kind='interrupted' if status == 'failed' else None)
+        answer = records(runtime, 'main', 'ordinary_answer')[-1]
+        title = records(runtime, 'main', 'conversation')[-1]
+        proof = body(runtime, 'main', title)['title_proof']
+        assert proof['kind'] == 'question'
+        assert proof['question_id'] == pending['run']['request_message_id']
+        assert any(ref['revision_id'] == answer['revision_id'] and ref['role'] == 'content'
+                   for ref in title['revision']['refs'])
+        assert title['group_id'] == answer['group_id']

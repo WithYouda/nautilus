@@ -35,6 +35,7 @@ def represented(runtime,identifier,seen=None):
         try:component=adapter(kind)
         except SyncStorageError:result={(kind,revision['object_id'])}
         else:result=component.represented_objects(kind,body)
+    result=set(result)
     parents=revision['parents']
     if revision['schema_version']==3:
         from .sync_history_store import TABLES
