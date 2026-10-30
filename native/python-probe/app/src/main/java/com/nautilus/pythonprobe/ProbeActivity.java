@@ -56,6 +56,7 @@ public class ProbeActivity extends Activity {
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (getIntent().getBooleanExtra("pyodide",false)) { PyodideWebProbe.open(this); return; }
         output = new TextView(this); output.setText("正在检查手机本机运行…");
         output.setTextIsSelectable(true); output.setPadding(24, 40, 24, 24); setContentView(output);
         if (getIntent().getBooleanExtra("workspace_locks", false) || getIntent().getBooleanExtra("workspace_reopen", false) || getIntent().getBooleanExtra("workspace", false) || getIntent().getBooleanExtra("workspace_resources", false) || getIntent().getBooleanExtra("workspace_sparse", false)) {

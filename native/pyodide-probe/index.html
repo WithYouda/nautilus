@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python 跨平台检查</title>
+<style>body{font:16px system-ui;margin:20px;color:#243047}button{padding:10px;margin:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%}iframe{display:none}</style>
+<h2>Python 跨平台检查</h2>
+<button onclick="probe.run('science')">计算与绘图</button><button onclick="probe.run('isolation')">访问隔离</button><button onclick="probe.run('loop')">持续计算</button><button onclick="probe.cancel()">取消</button>
+<pre id="status">准备中…</pre><img id="chart" alt="计算结果图">
+<iframe id="sandbox" sandbox="allow-scripts" src="__ASSET_ORIGIN__/frame.html"></iframe>
+<script>
+const frame = document.getElementById('sandbox');
+const status = document.getElementById('status');
+const assetOrigin = '__ASSET_ORIGIN__';
+let serial = 0, pending, started;
+localStorage.setItem('proof-private', 'synthetic-parent-only');
+window.NautilusTestBridge = { secret: 'synthetic-parent-only' };
+window.probe = {
+  ready: false, events: [], result: null,
+  run(kind) {
+    const id = ++serial;
+    this.result = null; started = performance.now();
+    frame.contentWindow.postMessage({kind, id, assetOrigin, businessURL: location.origin + '/private'}, '*');
+    return new Promise(resolve => { pending = resolve; });
+  },
+  cancel() { frame.contentWindow.postMessage({kind:'cancel',id:serial}, '*'); },
+};
+window.addEventListener('message', event => {
+  if (event.source !== frame.contentWindow) return;
+  const message = event.data;
+  probe.events.push({type:message.type, id:message.id});
+  if (message.type === 'frame-ready') { probe.ready = true; probe.frameChecks = message.checks; }
+  status.textContent = JSON.stringify(message, (key, value) => key === 'png' ? '(PNG bytes)' : value, 2);
+  if (message.id !== serial) return;
+  if (message.type === 'done' || message.type === 'error' || message.type === 'cancelled') {
+    if (message.png) {
+      document.getElementById('chart').src = URL.createObjectURL(new Blob([message.png],{type:'image/png'}));
+      probe.png = Array.from(new Uint8Array(message.png));
+    }
+    probe.result = {...message, elapsedMs:performance.now()-started};
+    if (pending) { pending(probe.result); pending = null; }
+  }
+});
+</script>
