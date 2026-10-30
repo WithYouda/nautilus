@@ -8,6 +8,14 @@
 
 **最新顺序：** 先按[同步V3实施计划](2026-10-25-nautilus-sync-v3-implementation.md)完成协议/现行存储/传输/清除闭环，再将本方案A—E的手机独立业务接上同一协议。此更新覆盖下方原先主链路优先的建议；不重新做界面，不自动复制真实历史。作者要求新对话“学海无涯UI/UX开发6”直接编码，先从同步S1开始。
 
+**2026-10-30路线复核（调研，未切换）：** 作者要求先搜索成熟解决办法，避免继续死磕移植；授权2—3个有明确边界的子代理，强调简单可用、避免防御性编程及过度测试。本轮主Agent与2名Sol/xhigh只读核对官方文档和现有代码，没有新业务实现、构建或验收。
+
+调研建议：保留已确认的React/Python业务/Rust同步主线，优先比较现成WebAssembly Python执行端，替换的是用户代码执行层，不重写业务与历史。Pyodide具备[科学库](https://pyodide.org/en/stable/usage/packages-in-pyodide.html)、[虚拟文件系统](https://pyodide.org/en/stable/usage/file-system.html)和可本地打包的运行时，值得先做有明确结束条件的短验证。普通同源Worker不自动隔离业务凭据或禁网；Wasm线性内存上限也不等于整个执行实例总内存上限，不能据此宣称现行512MiB总内存/64MiB工作区硬限制已满足。库版本与系统API兼容、内存定义、页面关闭/后台生命周期如需变化，必须单独说明并由作者确认，尚未批准替换。
+
+应用壳方面，[Tauri桌面sidecar](https://v2.tauri.app/develop/sidecar/)与[Briefcase/Toga WebView](https://toga.beeware.org/en/latest/reference/api/widgets/webview/)均可复用现有Web/Python代码，但换壳不能免除移动依赖、KeyStore/Keychain、文件授权、后台生命周期和Rust调用适配。当前V3可复用协议/传输库，sidecar入口的非Unix拒绝及Python的Linux凭据检查仍须Windows/macOS适配；不能把现有旧Tauri骨架当成新版桌面完成。Wasmtime/WASIX等作为资源控制候选继续比较，其官方移动支持与库组合不等于本项目已通过。
+
+下一项建议限定为同一科学计算/CSV/PNG例子在桌面与安卓的离线运行，加上取消及业务/外网访问隔离；先给出包体、启动、能力差异与限额能否成立的结论，再决定是否替换。不为复现完整Linux/POSIX行为继续扩展检查范围，也不把新候选的文档当作成功证据。
+
 ## 1. 本次目标与边界
 
 作者明确要求：下一步让现有安卓 App 脱离电脑独立运行，仍然联网调用模型；先检查可复用代码并提出具体实施方案，不重新做界面。
