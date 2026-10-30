@@ -167,3 +167,18 @@ def test_pre_050_learning_source_is_refused(tmp_path):
     with source_pair(tmp_path, 49) as (main, learning):
         with pytest.raises(InitialImportSnapshotError, match="migration_history"):
             create_initial_import_snapshot(main.database_path, learning.database_path, tmp_path / "snapshot")
+
+
+def test_source_change_after_preview_requires_new_confirmation(tmp_path):
+    from app.credentials import CredentialStore
+    from app.initial_import_snapshot import preview_initial_import_snapshot
+    with source_pair(tmp_path) as (main, learning):
+        credentials = CredentialStore(tmp_path / 'empty-credentials')
+        review = preview_initial_import_snapshot(main.database_path, learning.database_path, credentials=credentials)
+        assert not credentials.key_path.exists()
+        with main.transaction() as c: c.execute("UPDATE message SET content='Changed after source review'")
+        with pytest.raises(InitialImportSnapshotError, match='source_changed'):
+            create_initial_import_snapshot(main.database_path, learning.database_path, tmp_path / 'snapshot',
+                credentials=credentials, confirmed_digest=review['digest'])
+        assert not (tmp_path / 'snapshot').exists()
+        assert main.fetchone('SELECT content FROM message')[0] == 'Changed after source review'

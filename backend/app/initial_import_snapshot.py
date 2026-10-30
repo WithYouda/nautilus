@@ -95,7 +95,42 @@ def _receipt_files(database_path):
     return sorted(path for path in root.glob("*.json") if path.name != "backups.json")
 
 
-def create_initial_import_snapshot(main_path: Path, learning_path: Path, destination: Path) -> dict:
+def _source_review(sources, metadata, saved_receipts, settings):
+    files = {}
+    for part, path in sources.items():
+        files[part] = _file(path)
+        wal = Path(str(path) + '-wal')
+        if wal.exists(): files[part + '_wal'] = _file(wal)
+    receipt_hashes = [[part, path.name, hashlib.sha256(raw).hexdigest()] for part, path, raw in saved_receipts]
+    canonical = json.dumps([metadata, files, receipt_hashes, settings], ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+    return {'digest': hashlib.sha256(canonical).hexdigest(), 'databases': metadata,
+            'settings_count': len(settings['entries']) if settings else 0, 'receipt_count': len(saved_receipts)}
+
+
+def preview_initial_import_snapshot(main_path: Path, learning_path: Path, *, credentials) -> dict:
+    """Read counts and an approval fingerprint; create no data snapshot or bundle."""
+    sources = {'main': _path(main_path), 'learning': _path(learning_path)}
+    if not all(path.is_file() for path in sources.values()): _fail('source_missing')
+    if sources['main'].samefile(sources['learning']): _fail('source_alias')
+    gate = WorkspaceGate(directory(sources['main']) / 'sync-v3-writer.lock')
+    try:
+        register_workspace(gate, sources.values())
+        with gate.lock, ExitStack() as stack:
+            for path in sources.values(): stack.enter_context(storage_lock(path))
+            stack.enter_context(credentials._lock)
+            connections = {part: stack.enter_context(closing(_connect(path))) for part, path in sources.items()}
+            metadata = {part: _database(connection, part) for part, connection in connections.items()}
+            owners = metadata['main']['owner_ids']
+            if len(owners) != 1: _fail('settings_owner')
+            from .initial_import_settings import export_initial_import_settings
+            settings = export_initial_import_settings(credentials, owners[0])
+            saved_receipts = [(part, path, _receipt(path)) for part, source in sources.items() for path in _receipt_files(source)]
+            return _source_review(sources, metadata, saved_receipts, settings)
+    finally:
+        unregister_workspace(gate); gate.close()
+
+
+def create_initial_import_snapshot(main_path: Path, learning_path: Path, destination: Path, *, credentials=None, confirmed_digest=None) -> dict:
     """Own both stopped source stores until both copies and receipts are durable."""
     sources = {"main": _path(main_path), "learning": _path(learning_path)}
     destination = _path(destination)
@@ -114,8 +149,18 @@ def create_initial_import_snapshot(main_path: Path, learning_path: Path, destina
                 stack.enter_context(storage_lock(path))
             connections = {part: stack.enter_context(closing(_connect(path))) for part, path in sources.items()}
             metadata = {part: _database(connection, part) for part, connection in connections.items()}
+            settings = None
+            if credentials is not None:
+                from .initial_import_settings import export_initial_import_settings
+                owners = metadata['main']['owner_ids']
+                if len(owners) != 1: _fail('settings_owner')
+                # Hold the source credential lock until the SQL pair is copied.
+                stack.enter_context(credentials._lock)
+                settings = export_initial_import_settings(credentials, owners[0])
             receipts = [(part, path, _receipt(path)) for part, source in sources.items()
                         for path in _receipt_files(source)]
+            if confirmed_digest is not None and _source_review(sources, metadata, receipts, settings)['digest'] != confirmed_digest:
+                _fail('source_changed')
             destination.mkdir(mode=0o700, parents=True, exist_ok=False)
             created = True
             _fsync_dir(destination.parent)
@@ -141,6 +186,9 @@ def create_initial_import_snapshot(main_path: Path, learning_path: Path, destina
                 copied_receipts.append(dict(partition=part, path=relative.as_posix(), **_file(target)))
             manifest = dict(format=FORMAT, snapshot_id=uuid4().hex,
                 created_at=datetime.now(timezone.utc).isoformat(), databases=databases, receipts=copied_receipts)
+            if settings is not None:
+                write_json(destination / 'settings.json', settings)
+                manifest['settings'] = dict(path='settings.json', **_file(destination / 'settings.json'))
             write_json(destination / "manifest.json", manifest)
             return dict(manifest_path=str(destination / "manifest.json"), manifest=manifest)
     except BaseException:
@@ -162,7 +210,7 @@ def inspect_initial_import_snapshot(destination: Path) -> dict:
     _path(manifest_path)
     try:
         manifest = json.loads(manifest_path.read_bytes())
-        if (type(manifest) is not dict or set(manifest) != {"format", "snapshot_id", "created_at", "databases", "receipts"}
+        if (type(manifest) is not dict or set(manifest) not in ({"format", "snapshot_id", "created_at", "databases", "receipts"}, {"format", "snapshot_id", "created_at", "databases", "receipts", "settings"})
                 or manifest["format"] != FORMAT or type(manifest["snapshot_id"]) is not str
                 or re.fullmatch(r"[0-9a-f]{32}", manifest["snapshot_id"]) is None
                 or type(manifest["created_at"]) is not str or not manifest["created_at"]
@@ -195,6 +243,15 @@ def inspect_initial_import_snapshot(destination: Path) -> dict:
             if json.dumps(entry, sort_keys=True) != json.dumps(expected, sort_keys=True):
                 _fail("receipt_changed")
             _receipt(path)
+        if 'settings' in manifest:
+            from .initial_import_settings import validate_initial_import_settings
+            entry = manifest['settings']
+            if entry != dict(path='settings.json', **_file(destination / 'settings.json')):
+                _fail('settings_changed')
+            owners = manifest['databases']['main']['owner_ids']
+            if len(owners) != 1: _fail('settings_owner')
+            validate_initial_import_settings(json.loads((destination / 'settings.json').read_bytes()), owners[0])
+            expected_files.add('settings.json')
         actual_files = set()
         for path in destination.rglob("*"):
             _path(path)

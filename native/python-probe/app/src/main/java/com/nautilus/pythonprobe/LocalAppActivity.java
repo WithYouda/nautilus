@@ -34,6 +34,7 @@ public class LocalAppActivity extends Activity {
     private FileExport exports;
     private String vaultRequest;
     private String sessionRequest;
+    private String importRequest;
     private Messenger runtime;
     private Messenger replies;
     private final java.util.concurrent.ExecutorService inventoryWorker = Executors.newSingleThreadExecutor();
@@ -58,9 +59,10 @@ public class LocalAppActivity extends Activity {
         replies = new Messenger(new Handler(Looper.getMainLooper(), message -> {
             if (isFinishing() || isDestroyed()) return true;
             if (message.what == 2) { acceptSession(message.getData()); return true; }
+            if (message.what == 3) { acceptImport(message.getData()); return true; }
             try {
                 if (message.getData().containsKey("error")) loading.setText(message.getData().getString("error"));
-                else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); }
+                else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show(); }
             } catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
             return true;
         }));
@@ -82,6 +84,8 @@ public class LocalAppActivity extends Activity {
 
     private void open(String origin, String cookie) {
         localOrigin = origin;
+        if (web != null) web.destroy();
+        if (exports != null) exports.close();
         exports = new FileExport(this, origin);
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
@@ -208,7 +212,34 @@ public class LocalAppActivity extends Activity {
             runOnUiThread(() -> { if (onLocalPage()) exports.json(name, content); });
         }
     }
+    private void acceptImport(Bundle data) {
+        if (importRequest == null || !importRequest.equals(data.getString("requestId"))) return;
+        importRequest = null;
+        try {
+            if (data.containsKey("error")) throw new IllegalStateException();
+            JSONObject launch = new JSONObject(data.getString("launch"));
+            open(launch.getString("origin"), launch.getString("cookie"));
+            if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "暂时无法重新打开，请退出应用后重试。", Toast.LENGTH_LONG).show();
+            if (onLocalPage()) web.evaluateJavascript("window.dispatchEvent(new Event('nautilus-import-restart-failed'))", null);
+        }
+    }
     private final class SessionEntry {
+        @JavascriptInterface public boolean restartForImport(String token) {
+            synchronized (LocalAppActivity.this) {
+                if (token == null || !token.matches("[a-f0-9]{32}") || importRequest != null || isFinishing() || isDestroyed()) return false;
+                importRequest = token;
+            }
+            runOnUiThread(() -> {
+                try {
+                    if (runtime == null || !onLocalPage()) throw new IllegalStateException();
+                    Message request = Message.obtain(null, 3); request.replyTo = replies;
+                    Bundle data = new Bundle(); data.putString("requestId", token); request.setData(data); runtime.send(request);
+                } catch (Exception error) { importRequest = null; Toast.makeText(LocalAppActivity.this, "无法重新打开，请退出应用后重试。", Toast.LENGTH_LONG).show(); }
+            });
+            return true;
+        }
         @JavascriptInterface public boolean enter(String token) {
             synchronized (LocalAppActivity.this) {
                 if (token == null || !token.matches("[A-Za-z0-9-]{16,80}") || sessionRequest != null || isFinishing() || isDestroyed()) return false;

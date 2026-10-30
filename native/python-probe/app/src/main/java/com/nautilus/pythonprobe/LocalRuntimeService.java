@@ -32,13 +32,17 @@ public class LocalRuntimeService extends Service {
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         Messenger reply = message.replyTo;
         int kind = message.what;
-        if (kind != 1 && kind != 2) return true;
+        if (kind != 1 && kind != 2 && kind != 3) return true;
         String requestId = message.getData().getString("requestId");
         worker.execute(() -> {
             Bundle data = new Bundle();
             data.putString("requestId", requestId);
             try {
-                if (kind == 2) {
+                if (kind == 3) {
+                    File assets = new File(getCacheDir(), "shared-web");
+                    data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
+                        getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId).toString());
+                } else if (kind == 2) {
                     if (!Python.isStarted()) throw new IllegalStateException();
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
                 } else {
@@ -136,6 +140,17 @@ public class LocalRuntimeService extends Service {
     public static String syncLaunchMetadata() throws Exception {
         if (application == null) throw new IllegalStateException();
         return SyncPlatform.launchMetadata(application);
+    }
+    public static boolean hasImportDrafts(String owner) {
+        if (application == null) return true;
+        for (java.util.Map.Entry<String, ?> entry : application.getSharedPreferences("device-drafts", MODE_PRIVATE).getAll().entrySet()) {
+            if (!entry.getKey().startsWith("nautilus.device-draft:")) continue;
+            try {
+                JSONArray key = new JSONArray(entry.getKey().substring("nautilus.device-draft:".length()));
+                if (owner.equals(key.getString(0)) && !"null".equals(String.valueOf(entry.getValue()))) return true;
+            } catch (Exception error) { return true; }
+        }
+        return false;
     }
     public static byte[] credentialsKey(String directory) throws Exception {
         File target = new File(directory).getCanonicalFile();

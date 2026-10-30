@@ -1,5 +1,5 @@
 declare global {
-  interface Window { NautilusSession?: { enter(requestId: string): boolean } }
+  interface Window { NautilusSession?: { enter(requestId: string): boolean; restartForImport?(token: string): boolean } }
 }
 
 /** Ask the trusted native host to set its HttpOnly cookie; no token enters the page. */

@@ -90,7 +90,7 @@ def _authorize_active(state):
             raise RuntimeError('本机服务暂时无法授权。')
         session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
         cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
-        return json.dumps({'origin': state['origin'], 'cookie': cookie})
+        return json.dumps({'origin': state['origin'], 'cookie': cookie, 'notice': state.pop('notice', None)})
 
 
 def stop_generations(snapshot):
@@ -121,32 +121,7 @@ def stop():
         if _state is state:_state = None
 
 
-def _run(directory, web_root, state, configure):
-    try:
-        asyncio.run(_serve(directory, web_root, state, configure))
-    except BaseException as error:
-        state['error'] = type(error).__name__ + ': ' + str(error)
-        state['ready'].set()
-
-
-async def _serve(directory, web_root, state, configure):
-    import uvicorn
-    from fastapi.staticfiles import StaticFiles
-    from app.config import Settings
-    from app.db import Database
-    from app.learning_storage import open_learning_database
-    from app.main import create_app
-    import app
-
-    root = directory / 'business-workspace'
-    root.mkdir(exist_ok=True)
-    migrations = Path(app.__file__).parent / 'migrations'
-    Database(root/'nautilus.sqlite3', migrations).close()
-    open_learning_database(root/'learning.sqlite3').close()
-    settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
-                        runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
-                        session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
-                        cookie_secure=False, learning_database_path=root/'learning.sqlite3')
+def _credential_type():
     from app.credentials import CredentialStore, CredentialError
     from cryptography.fernet import Fernet
     from java import jclass
@@ -160,6 +135,68 @@ async def _serve(directory, web_root, state, configure):
                 except Exception as error:
                     raise CredentialError('无法读取本机受保护凭据。') from error
             return self._fernet
+    return AndroidCredentials
+
+
+def _has_import_drafts(owner):
+    from java import jclass
+    return bool(jclass('com.nautilus.pythonprobe.LocalRuntimeService').hasImportDrafts(owner))
+
+
+def restart_for_import(directory, web_root, token):
+    from app.initial_import_control import PENDING
+    marker = Path(directory).resolve() / PENDING
+    if not marker.is_file() or json.loads(marker.read_text()).get('token') != str(token):
+        raise RuntimeError('导入确认已失效。')
+    stop()
+    return start(directory, web_root)
+
+
+def _run(directory, web_root, state, configure):
+    try:
+        asyncio.run(_serve(directory, web_root, state, configure))
+    except BaseException as error:
+        from app.initial_import_workspace import rollback_initial_import_startup
+        if rollback_initial_import_startup(directory):
+            state['notice'] = '导入未完成，原内容已保留。'
+            try:
+                asyncio.run(_serve(directory, web_root, state, configure))
+                return
+            except BaseException as retry_error:
+                error = retry_error
+        state['error'] = type(error).__name__ + ': ' + str(error)
+        state['ready'].set()
+
+
+async def _serve(directory, web_root, state, configure):
+    import uvicorn
+    from fastapi.staticfiles import StaticFiles
+    from app.config import Settings
+    from app.db import Database
+    from app.learning_storage import open_learning_database
+    from app.main import create_app
+    import app
+
+    from app.initial_import_control import apply_pending_import, cleanup_import_staging
+    from app.initial_import_workspace import active_workspace, finish_initial_import_startup, rollback_initial_import_startup
+    try:
+        imported = apply_pending_import(directory, credential_store_factory=_credential_type(), has_drafts=_has_import_drafts)
+        if imported: state['notice'] = '学习数据已导入。'
+    except Exception:
+        rollback_initial_import_startup(directory)
+        state['notice'] = '导入未完成，原内容已保留。'
+    cleanup_import_staging(directory)
+    root = active_workspace(directory)
+    root.mkdir(exist_ok=True)
+    migrations = Path(app.__file__).parent / 'migrations'
+    Database(root/'nautilus.sqlite3', migrations).close()
+    open_learning_database(root/'learning.sqlite3').close()
+    settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
+                        runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
+                        session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
+                        cookie_secure=False, learning_database_path=root/'learning.sqlite3')
+    AndroidCredentials = _credential_type()
+    from java import jclass
     def resume_sync(materials, gate, identity):
         from app.sync_host import HostBinding
         # Only a previously confirmed, protected binding can resume. A fresh
@@ -209,12 +246,16 @@ async def _serve(directory, web_root, state, configure):
         launch_options=lambda:json.loads(jclass('com.nautilus.pythonprobe.LocalRuntimeService').syncLaunchMetadata()),
         device_name=str(jclass('android.os.Build').MODEL), read_inventory=fresh_inventory,
         budget_bytes=lambda:shutil.disk_usage(directory).free // 2)
+    from app.initial_import_control import InitialImportControl
+    application.state.initial_import = InitialImportControl(application, directory,
+        credential_store_factory=AndroidCredentials, has_drafts=_has_import_drafts)
     origin = f'http://127.0.0.1:{port}'
     cleanup = await configure(application, settings, root, origin) if configure else None
     state.update(origin=origin)
     from app.generation_activity import watch as watch_answers
     activity = asyncio.create_task(watch_answers(application,
         lambda value:jclass('com.nautilus.pythonprobe.LocalRuntimeService').generationState(value)))
+    finish_initial_import_startup(directory)
     state['ready'].set()
     try:
         await task

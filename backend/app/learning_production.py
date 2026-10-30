@@ -69,7 +69,7 @@ def inspect_learning_database(path: Path) -> dict[str, Any]:
 
 
 def _inspect_learning_database(path: Path) -> dict[str, Any]:
-    migrations_dir = PROJECT_ROOT / "backend" / "app" / "migrations"
+    migrations_dir = Path(__file__).with_name("migrations")
     expected = [
         item.stem
         for item in sorted(migrations_dir.glob("*.sql"))
@@ -495,11 +495,11 @@ def _restore_learning_backup(backup_path, target_path, *, allow_missing_current=
     return inspect_learning_database(target_path)
 
 
-def _check_purge_receipts(target_path, candidate_path):
+def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
     # The local receipt survives a database rollback or missing-current restore.
     # Incomplete cleanup cannot be disguised by restoring a different snapshot.
     from .purge_content import columns, erase
-    for receipt in receipts(target_path):
+    for receipt in receipts(target_path) if receipt_records is None else receipt_records:
         if receipt['status'] != 'complete':
             raise ProductionLearningDatabaseError('purged content cleanup is incomplete; finish it before restoring')
         kind, owner, object_id = (receipt[key] for key in ('kind', 'owner', 'object_id'))

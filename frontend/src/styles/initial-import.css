@@ -1,0 +1,4 @@
+.initial-import-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); overflow: auto; box-sizing: border-box; padding: 1.5rem; border-radius: 1rem; background: #fff; color: var(--text, #203038); box-shadow: 0 1rem 3rem #0002; }
+.initial-import-dialog h2 { margin-top: 0; }
+.initial-import-dialog p { line-height: 1.65; }
+.initial-import-actions { margin-top: 1.25rem; display: flex; justify-content: flex-end; }

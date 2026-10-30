@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from httpx import AsyncBaseTransport
 
 from .diagnostics import DiagnosticService, RuntimeDiagnosticHandler
-from .routers import diagnostics
+from .routers import diagnostics, initial_import
 from . import __version__
 from .agent_runtime import AgentRuntime
 from .python_execution import PythonExecution
@@ -396,6 +396,7 @@ def create_app(
                             content={'detail':code})
 
     app.include_router(diagnostics.router)
+    app.include_router(initial_import.router)
     app.include_router(system.router)
     from .routers import sync
     app.include_router(sync.router)

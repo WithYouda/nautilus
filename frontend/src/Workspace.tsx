@@ -9,6 +9,7 @@ import AiProviderDialog from './AiProviderDialog';
 import SearchSettings from './SearchSettings';
 import Settings, { type SettingsSection } from './Settings';
 import SyncConflicts from './SyncConflicts';
+import InitialImport from './InitialImport';
 import FactWorkspace from './FactWorkspace';
 import LearningPlans from './LearningPlans';
 import LearningLibrary from './LearningLibrary';
@@ -105,7 +106,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
       :view==='plans'?<LearningPlans key={pageKey} onCreate={planId=>{choose('home');setCreation({planId});}} onOpenRecord={id=>choose('records',{record:id})} onLearning={brief=>learning('',brief)}/>
       :view==='room'?<ConversationHub key={pageKey} onOpen={openConversation} onNew={newLearning} busy={opening}/>
       :view==='records'?<LearningLibrary key={pageKey} onClose={()=>choose('home')} onLearning={brief=>learning('',brief)}/>
-      :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries"><SyncConflicts/>{isAndroidClient && !isLocalAndroid && <button onClick={openServiceConnection}><strong>连接服务</strong><span>{window.location.origin}</span></button>}<button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>openSettings('diagnostics')}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
+      :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries"><SyncConflicts/>{isLocalAndroid && <InitialImport/>}{isAndroidClient && !isLocalAndroid && <button onClick={openServiceConnection}><strong>连接服务</strong><span>{window.location.origin}</span></button>}<button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>openSettings('diagnostics')}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
     </div>
     {!immersive&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
     <Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>
