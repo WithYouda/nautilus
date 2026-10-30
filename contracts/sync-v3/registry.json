@@ -4959,6 +4959,130 @@
     ],
     "android_device_drafts": [
       {
+        "key_pattern": "nautilus.legacy-browser-entry:{digest}",
+        "classification": "device_local",
+        "domain": "device_execution",
+        "stable_id": {
+          "source": "setting_key_and_explicit_mapped_owner",
+          "status": "not_transmitted"
+        },
+        "owner": {
+          "source": "key_pattern_owner",
+          "status": "not_transmitted"
+        },
+        "workspace": {
+          "source": "authorized_workspace_binding",
+          "status": "not_transmitted"
+        },
+        "source": [
+          "native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LegacyBrowserState.java"
+        ],
+        "aggregate": "whole_typed_setting",
+        "merge_policy": "never_import",
+        "references": {
+          "status": "not_transmitted"
+        },
+        "lineage": {
+          "status": "not_transmitted"
+        },
+        "purge": {
+          "status": "not_transmitted"
+        },
+        "redaction": {
+          "policy": "typed_allowlist_only",
+          "adapter": null,
+          "status": "not_transmitted"
+        },
+        "required_capabilities": [],
+        "implementation": {
+          "capture": "not_applicable",
+          "export": "not_applicable",
+          "import": "not_applicable",
+          "project": "not_applicable",
+          "purge": "not_applicable"
+        },
+        "fields": {
+          "origin": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "key": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "value": {
+            "classification": "device_local",
+            "export_policy": "never"
+          }
+        },
+        "adapter_kinds": [],
+        "note": "Unsent input, pending submission receipts, edits, search selections and attachment drafts stay on this device. Null tombstones prevent resurrection; no draft value or execution token is exported."
+      },
+      {
+        "key_pattern": "nautilus.legacy-browser-source:{digest}",
+        "classification": "device_local",
+        "domain": "device_execution",
+        "stable_id": {
+          "source": "setting_key_and_explicit_mapped_owner",
+          "status": "not_transmitted"
+        },
+        "owner": {
+          "source": "key_pattern_owner",
+          "status": "not_transmitted"
+        },
+        "workspace": {
+          "source": "authorized_workspace_binding",
+          "status": "not_transmitted"
+        },
+        "source": [
+          "native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LegacyBrowserState.java"
+        ],
+        "aggregate": "whole_typed_setting",
+        "merge_policy": "never_import",
+        "references": {
+          "status": "not_transmitted"
+        },
+        "lineage": {
+          "status": "not_transmitted"
+        },
+        "purge": {
+          "status": "not_transmitted"
+        },
+        "redaction": {
+          "policy": "typed_allowlist_only",
+          "adapter": null,
+          "status": "not_transmitted"
+        },
+        "required_capabilities": [],
+        "implementation": {
+          "capture": "not_applicable",
+          "export": "not_applicable",
+          "import": "not_applicable",
+          "project": "not_applicable",
+          "purge": "not_applicable"
+        },
+        "fields": {
+          "origin": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "entries": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "entries[]": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "complete": {
+            "classification": "device_local",
+            "export_policy": "never"
+          }
+        },
+        "adapter_kinds": [],
+        "note": "Unsent input, pending submission receipts, edits, search selections and attachment drafts stay on this device. Null tombstones prevent resurrection; no draft value or execution token is exported."
+      },
+      {
         "key_pattern": "nautilus.device-draft:{draft}",
         "classification": "device_local",
         "domain": "device_execution",

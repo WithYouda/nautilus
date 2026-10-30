@@ -67,3 +67,20 @@ def test_learning_session_classifies_real_nested_state_without_an_opaque_bypass(
     browser['session_storage']=inventory_from_values({'nautilus.ai.learning-room':json.dumps(session)})
     with pytest.raises(SyncRegistryError,match='unclassified_setting_field'):
         collect_inventory(credentials(),browser=browser,android_drafts={})
+
+
+def test_archived_browser_state_stays_local_and_retains_original_field_validation():
+    archive='nautilus.legacy-browser-entry:'+'a'*64
+    source='nautilus.legacy-browser-source:'+'b'*64
+    entry={'origin':'http://127.0.0.1:5188','key':key(),'value':json.dumps({'text':'SYNTHETIC-OLD-DRAFT'})}
+    native={archive:json.dumps(entry),source:json.dumps({'origin':entry['origin'],'entries':['a'*64],'complete':True})}
+    browser={'local_storage':{},'session_storage':{}}
+    value=collect_inventory(credentials(),browser=browser,android_drafts=native)
+    assert 'SYNTHETIC-OLD-DRAFT' not in json.dumps(value)
+    assert set(value['android_device_drafts'][archive])=={'origin','key','value'}
+    with pytest.raises(SyncRegistryError,match='excluded_export_setting'):
+        prepare_setting_export('android_device_drafts',archive,entry)
+    entry['value']=json.dumps({'text':'','pending':{'future_secret':'DO-NOT-EXPORT'}})
+    native[archive]=json.dumps(entry)
+    with pytest.raises(SyncRegistryError,match='unclassified_setting_field'):
+        collect_inventory(credentials(),browser=browser,android_drafts=native)

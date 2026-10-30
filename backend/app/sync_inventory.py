@@ -39,6 +39,16 @@ def collect_inventory(credentials,*,browser,android_drafts,registry=None):
     # Android passes the actual getAll() snapshot, including null tombstones
     # and unknown keys. A non-Android host explicitly supplies an empty map.
     result['android_device_drafts']=inventory_from_values(android_drafts)
+    # A preserved old-origin value is still checked against its original typed
+    # browser contract. Archiving must not hide an unknown nested setting field.
+    for key, raw in android_drafts.items():
+        if key.startswith('nautilus.legacy-browser-entry:'):
+            try:
+                entry = json.loads(raw)
+                original = inventory_from_values({entry['key']: entry['value']})
+            except (ValueError, TypeError, KeyError):
+                raise SyncRegistryError('invalid_legacy_browser_entry') from None
+            validate_settings_coverage('local_storage', original, registry)
     if set(result)!=set(registry['persistent_settings']):raise SyncRegistryError('setting_store_coverage_missing')
     for store,items in result.items():validate_settings_coverage(store,items,registry)
     return result

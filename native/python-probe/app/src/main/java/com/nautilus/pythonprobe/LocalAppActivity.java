@@ -29,6 +29,7 @@ public class LocalAppActivity extends Activity {
     private LinearLayout root;
     private ServiceConnection connection;
     private boolean bound;
+    private LegacyBrowserState legacyState;
     private ValueCallback<Uri[]> files;
     private String vaultRequest;
     private String sessionRequest;
@@ -70,7 +71,12 @@ public class LocalAppActivity extends Activity {
             }
             @Override public void onServiceDisconnected(ComponentName name) { runtime = null; loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) { root.removeAllViews(); root.addView(loading); } }
         };
-        bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
+        legacyState = new LegacyBrowserState(this);
+        legacyState.preserve(savedState -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (!savedState) { loading.setText("旧草稿暂时无法保存，请重新打开应用重试。"); return; }
+            bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
+        });
     }
 
     private void open(String origin, String cookie) {
@@ -233,6 +239,7 @@ public class LocalAppActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        if (legacyState != null) legacyState.close();
         if (current.get() == this) current.clear();
         if (files != null) files.onReceiveValue(null);
         if (web != null) web.destroy();
