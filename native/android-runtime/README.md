@@ -29,6 +29,16 @@ V3 传输可执行文件已经完成 x86_64/ARM64 交叉编译、ELF 架构和 1
 
 **同步尚未在正式本机 host 启用。** 下一步将已验证的协调器和新鲜清单通道接到原生控制入口与现有设备同步界面；失败恢复的用户操作入口亦待接线。手机暂存空间默认策略仍待作者选择动态额度或固定512MB，尚未采纳默认值。未完成的配对确认不跨进程自动批准，旧配对不导入；隔离执行与其他平台接点继续推进。
 
+## 本机 Python 代码运行（2026-10-30）
+
+已按作者确认接入现有手动运行入口：沿用 PythonExecution 的启用/授权、来源、幂等、取消/超时、历史、审计及清除，不再走 Android 原生系统调用监督探针。Pyodide314.0.7及Python3.14.2、NumPy2.4.6、pandas3.0.2、Matplotlib3.10.8随APK离线打包；18个发行文件共29.54MiB，检查APK内文件与已验证manifest匹配。构建前运行 `python3 native/pyodide-probe/download-runtime.py` 准备固定发行文件。
+
+独立静态服务器仅提供明确列出的运行库/脚本，无业务路由。每任务创建无JavaScript原生桥的专用WebView，opaque-origin iframe内的Worker执行用户代码；宿主通过evaluateJavascript投递代码和读取受校验结果，不把业务Cookie/密钥或原生能力交给执行脚本。Worker CSP只允许读取本地静态运行库，结果按主机当前可用内存检查完整UTF8输出、PNG及解码尺寸，超出则拒绝整个结果、不截断。取消直接销毁执行WebView；新任务重新创建解释器及临时目录。JavaScript仍是可访问的语言能力，隔离由外部容器/CSP承担，不依赖Python层过滤。Android关于脚本桥覆盖所有frame的边界见[官方WebView文档](https://developer.android.com/reference/android/webkit/WebView#addJavascriptInterface(java.lang.Object,%20java.lang.String))。
+
+作者接受不再承诺整进程硬内存与64MiB工作区硬配额；新运行快照memory_mb为null，界面隐藏无效内存选项，等待时间保持可调。旧Docker适配与历史保留，当前电脑trial默认仍用Docker；新增BrowserPyodideExecutor用Playwright和宿主Chromium执行同一份资源，需宿主提供Playwright依赖与浏览器，本轮已实跑HTTP任务到历史回写。
+
+本轮工程证据：后端适配/原Docker路径共19项通过，Sync快照同时接收旧整数/新null且继续排除设备额度；共享前端类型/构建通过。独立x86_64 Android host实际断网、无外部默认路由，从原代码窗口完成NumPy/pandas CSV、中文stdin、PNG并目视；检查包重开读回相同输出/图表/启用设置。业务API/外网CSP拒绝、私有数据库不可见、原生桥/IndexedDB拒绝，运行中的循环取消后无结果回写，新任务42且旧临时CSV不存在。专用WebView销毁修改后只增量构建并复验取消/新建，未重跑原科学流程。结果在 `tmp/nautilus-pyodide-integration/`。这不是小米13真机、恶意资源耗尽保证或最终跨平台发布验收；后台生命周期选择仍待确认。
+
 ## 手机本地 Obsidian 目录
 
 系统目录选择器取得持久读取授权，支持系统本地共享存储目录，保留原来只读 `.md`、显式快照/对话选用及AI知识库检索规则。连接URI仍放在已分类为设备本地的owner-scoped凭据配置；没有新增索引、整库复制或同步设置字段。云端文档提供方不属于这条手机本地Vault路径；Remotely Save仍自行同步其文件。
@@ -53,4 +63,4 @@ gradle -p native/python-probe -PruntimeAbi=arm64-v8a -PruntimeWeb=/absolute/shar
 
 产物位于本模块 `build/outputs/apk/`。所有构建缓存、临时检查数据及签名私钥均不提交。构建时需可取得 Android lint 工具；网络故障不能通过关闭发布检查来掩盖。
 
-完整隔离 Python、自定义搜索脚本、同步接线、后台生命周期，以及真实历史导入范围确认、旧来源草稿保全和小米13验收仍未完成。最终覆盖继续遵守安卓方案 A—E 的结束条件。
+Python真机与生命周期验收、自定义搜索脚本、同步接线、后台生命周期，以及真实历史导入范围确认、旧来源草稿保全和小米13验收仍未完成。最终覆盖继续遵守安卓方案 A—E 的结束条件。

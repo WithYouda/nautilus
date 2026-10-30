@@ -69,8 +69,9 @@ def validate_figures(figures):
 
 
 class PythonExecution:
-    def __init__(self, agent, materials, credentials):
+    def __init__(self, agent, materials, credentials, executor=None):
         self.agent, self.materials, self.credentials = agent, materials, credentials
+        self.executor = executor
         self.chats = materials.conversations
         self.jobs = {}
         self.lock = asyncio.Lock()
@@ -82,13 +83,19 @@ class PythonExecution:
         return json.loads(raw) if raw else dict(enabled=False, timeout_seconds=30, memory_mb=512, revision=0)
 
     async def info(self, owner):
-        try:
-            code, out = await docker('image','inspect',IMAGE,'--format','{{.Id}}',timeout=5)
-            self.image = out.decode().strip() if code == 0 else None
-        except (OSError, asyncio.TimeoutError):
-            self.image = None
+        if self.executor is not None:
+            capabilities = await self.executor.info()
+            self.image = capabilities['image'] if capabilities['available'] else None
+        else:
+            try:
+                code, out = await docker('image','inspect',IMAGE,'--format','{{.Id}}',timeout=5)
+                self.image = out.decode().strip() if code == 0 else None
+            except (OSError, asyncio.TimeoutError):
+                self.image = None
+            capabilities = dict(available=bool(self.image), memory_limit=True,
+                libraries=['Python 3.12', 'NumPy 2.2.6', 'pandas 2.2.3', 'Matplotlib 3.10.1'])
         return {**self.settings(owner), 'id':'python', 'name':'Python 代码', 'available':bool(self.image),
-            'libraries':['Python 3.12', 'NumPy 2.2.6', 'pandas 2.2.3', 'Matplotlib 3.10.1']}
+            'libraries':capabilities['libraries'], 'memory_limit':capabilities['memory_limit']}
 
     def audit(self, owner, operation, result, identifier=None):
         with self.agent.database.transaction() as c:
@@ -159,7 +166,8 @@ class PythonExecution:
             run = dict(id=str(uuid4()),origin=origin,request_key=payload['request_key'],
                 code=payload['code'],stdin=payload['stdin'],status='queued',created_at=utc_timestamp(),
                 finished_at=None,result=None,reason=None,
-                environment=dict(image=self.image,libraries=info['libraries'],timeout_seconds=settings['timeout_seconds'],memory_mb=settings['memory_mb']))
+                environment=dict(image=self.image,libraries=info['libraries'],timeout_seconds=settings['timeout_seconds'],
+                    memory_mb=settings['memory_mb'] if info.get('memory_limit',True) else None))
             with source_operation(self.materials):
                 self.write(owner,origin,lambda runs:[*runs,run])
                 self.audit(owner,'PythonExecution','accepted',run['id'])
@@ -186,14 +194,17 @@ class PythonExecution:
         process=None;reader=None;status='failed';result=None;reason='execution_failed'
         try:
             self.update(job,status='running')
-            process=await asyncio.create_subprocess_exec('docker','run','--rm','--pull=never','--name',name,
-                '--label','nautilus.python='+self.instance,'--network','none','--read-only','--cap-drop','ALL',
-                '--security-opt','no-new-privileges','--pids-limit','64','--memory',str(env['memory_mb'])+'m',
-                '--memory-swap',str(env['memory_mb'])+'m','--cpus','1','--ulimit','core=0',
-                '--tmpfs','/work:rw,nosuid,nodev,noexec,size=64m,uid=65534,gid=65534',
-                '--user','65534:65534','-i',env['image'],
-                stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
-            reader=asyncio.create_task(exchange(process,json.dumps({'code':run['code'],'stdin':run['stdin']}).encode()))
+            if self.executor is not None:
+                reader=asyncio.create_task(self.executor.run(run['code'],run['stdin']))
+            else:
+                process=await asyncio.create_subprocess_exec('docker','run','--rm','--pull=never','--name',name,
+                    '--label','nautilus.python='+self.instance,'--network','none','--read-only','--cap-drop','ALL',
+                    '--security-opt','no-new-privileges','--pids-limit','64','--memory',str(env['memory_mb'])+'m',
+                    '--memory-swap',str(env['memory_mb'])+'m','--cpus','1','--ulimit','core=0',
+                    '--tmpfs','/work:rw,nosuid,nodev,noexec,size=64m,uid=65534,gid=65534',
+                    '--user','65534:65534','-i',env['image'],
+                    stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+                reader=asyncio.create_task(exchange(process,json.dumps({'code':run['code'],'stdin':run['stdin']}).encode()))
             deadline=asyncio.get_running_loop().time()+env['timeout_seconds']
             while not reader.done():
                 if asyncio.get_running_loop().time()>=deadline:
@@ -203,9 +214,12 @@ class PythonExecution:
                     raise DomainError('python_source_unavailable')
                 await asyncio.wait({reader},timeout=.2)
             else:
-                raw,_=reader.result()
+                if self.executor is not None:
+                    raw=json.dumps(reader.result(),ensure_ascii=False).encode()
+                else:
+                    raw,_=reader.result()
                 ensure_capacity(len(raw))
-                if process.returncode == 0:
+                if self.executor is not None or process.returncode == 0:
                     value=json.loads(raw)
                     if (not isinstance(value,dict) or type(value.get('exit_code')) is not int
                         or not isinstance(value.get('stdout'),str) or not isinstance(value.get('stderr'),str)
@@ -224,8 +238,9 @@ class PythonExecution:
         except Exception:
             status,reason='failed','execution_failed'
         finally:
-            try: await docker('rm','-f',name,timeout=10)
-            except (OSError,asyncio.TimeoutError): pass
+            if self.executor is None:
+                try: await docker('rm','-f',name,timeout=10)
+                except (OSError,asyncio.TimeoutError): pass
             if process is not None and process.returncode is None:
                 process.kill();await process.wait()
             if reader is not None:
@@ -259,11 +274,12 @@ class PythonExecution:
     async def recover(self):
         # Only this database's containers belong to this runtime. Never touch
         # other Docker workloads or another trial's executions.
-        try:
-            code,raw=await docker('ps','-aq','--filter','label=nautilus.python='+self.instance,timeout=5)
-            if code==0:
-                for identifier in raw.decode().split():await docker('rm','-f',identifier)
-        except (OSError,asyncio.TimeoutError):pass
+        if self.executor is None:
+            try:
+                code,raw=await docker('ps','-aq','--filter','label=nautilus.python='+self.instance,timeout=5)
+                if code==0:
+                    for identifier in raw.decode().split():await docker('rm','-f',identifier)
+            except (OSError,asyncio.TimeoutError):pass
         for db,table,field in ((self.chats.database,'ai_run','config_snapshot_json'),(self.agent.database,'learning_discussion_turn','provider_snapshot_json')):
             with db.transaction() as c:
                 for row in c.execute(f"SELECT id,{field} FROM {table} WHERE json_type({field}, '$.python_runs')='array'").fetchall():

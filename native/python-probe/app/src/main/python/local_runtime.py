@@ -152,7 +152,9 @@ async def _serve(directory, web_root, state, configure):
         # install stays unbound; missing authority for enrolled DBs is an error.
         return HostBinding(materials.conversations.credentials).resume(materials)
     from android_vault import AndroidObsidianService
-    application = create_app(settings, credential_store_factory=AndroidCredentials,
+    from app.pyodide_executor import AndroidPyodideExecutor
+    python_executor = AndroidPyodideExecutor(directory / "pyodide-runtime")
+    application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.
@@ -192,5 +194,6 @@ async def _serve(directory, web_root, state, configure):
         await task
     finally:
         state['inventory_requests'].close()
+        python_executor.close()
         if cleanup:
             cleanup()

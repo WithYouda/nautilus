@@ -47,12 +47,12 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java")
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }
 val copyBusiness by tasks.registering(Sync::class) {
-    from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json") }
+    from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js") }
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")
     from("../python-probe/app/src/main/python/android_vault.py")
@@ -67,7 +67,12 @@ val copyInventory by tasks.registering(Copy::class) {
     from("../python-probe/app/src/main/assets/sync-inventory.js")
     into(layout.buildDirectory.dir("shared-assets"))
 }
-tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory) }
+val copyPyodide by tasks.registering(Sync::class) {
+    from("../../tmp/nautilus-pyodide-probe/runtime")
+    into(layout.buildDirectory.dir("shared-assets/pyodide"))
+    doFirst { require(source.files.any { it.name == "pyodide.asm.wasm" }) { "Download the pinned Pyodide runtime first." } }
+}
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
     if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)

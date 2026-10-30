@@ -89,6 +89,7 @@ def create_app(
     sync_restore_binding=None,
     credential_store_factory=CredentialStore,
     obsidian_service_factory=ObsidianService,
+    python_executor=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -280,7 +281,7 @@ def create_app(
         app.state.conversation_state = current_state
         app.state.model_control = model_control_service
         app.state.agent_runtime = agent_runtime
-        app.state.python_execution = PythonExecution(agent_runtime, material_service, credential_store)
+        app.state.python_execution = PythonExecution(agent_runtime, material_service, credential_store, executor=python_executor)
         await app.state.python_execution.recover()
         app.state.state_derivation = state_derivation_service
         app.state.review = review_service

@@ -157,7 +157,7 @@ def _python_run(value):
         "created_at": _s, "finished_at": NS, "reason": NS,
         "result": _nullable(_shape({"exit_code": _i, "stdout": _s, "stderr": _s, "figures": _figures},
                                    required=("exit_code", "stdout", "stderr", "figures"))),
-        "environment": _shape({"image": NS, "libraries": SS, "timeout_seconds": _i, "memory_mb": _i},
+        "environment": _shape({"image": NS, "libraries": SS, "timeout_seconds": _i, "memory_mb": _nullable(_i)},
                                required=("libraries",), omit={"image", "timeout_seconds", "memory_mb"}),
     }, required=("id", "origin", "code", "stdin", "status", "created_at", "finished_at", "result", "reason"), omit={"request_key"})
     if result["status"] in {"queued", "running"}:
