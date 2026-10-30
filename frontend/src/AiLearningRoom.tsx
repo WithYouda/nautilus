@@ -20,6 +20,7 @@ import { LearningChatPanel, LearningComposer, LearningMessage, LearningUserMessa
 import QuestionDiscussion from "./QuestionDiscussion";
 import { setReviewLocation } from "./LearningRecords";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
+import { useSyncRefresh } from './SyncUpdates';
 import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
 import SearchControls, { type SearchSelection } from "./SearchControls";
@@ -506,6 +507,11 @@ export default function AiLearningRoom({
     if (conversationIdRef.current === conversationId && contentEpochRef.current === epoch) setDetail(next);
   });
   const sourceScope = sharedState.sourceScope;
+  useSyncRefresh(async () => {
+    await reloadConversationHistory();
+    if (conversationId) await sharedState.reload();
+  }, !entryReady || sharedState.busy || branchBusy || !!editingMessageId || !!currentRun ||
+    ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status));
   const setSourceScope = (value: SourceScope) => sharedState.save({ source_scope: value });
   const searchChoice = sharedState.search;
   function changeSearchSelection(value: SearchSelection) {

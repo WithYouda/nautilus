@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, getLearningRoom, getLearningState, type LearningRoomBrief, type LearningState, type PurgeReport } from './api';
@@ -74,6 +75,7 @@ export default function LearningPaths({ planId, state, onLearning, onOpenRecord,
     if (identity.current === planId && sequence === serial.current) { setView(value); setError(''); setLoading(false); }
     return value;
   }
+  useSyncRefresh(() => read().catch(reason => setError(failure(reason))), busy || !!editor || !!previewId || purging || !!taskTarget || !!removal);
   async function readWithFacts() { const value = await read(); await onRefresh(); return value; }
   useEffect(() => {
     setView(null); setLoading(true); setError(''); setSelection(null); setSelectedTask(null); setEditor(null); setPreviewId(null); setTaskTarget(null); setRemoval(null);

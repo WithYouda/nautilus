@@ -1,0 +1,22 @@
+{
+  "source": "https://github.com/justjake/quickjs-emscripten",
+  "versions": {
+    "quickjs-emscripten-core": "0.32.0",
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0"
+  },
+  "entry_point": "quickjs.js",
+  "format": "browser-esm-singlefile-inline-wasm",
+  "total_bytes": 874090,
+  "files": [
+    {
+      "file": "quickjs.js",
+      "bytes": 870653,
+      "sha256": "9639e0ba1509224efb302e312f2984ec30c981f41e39d16162a9d6d1fed8eac7"
+    },
+    {
+      "file": "LICENSE.txt",
+      "bytes": 3437,
+      "sha256": "7833614004c62466abf24f53dd9e1b74ef2b99ab16d4aacd2b46db4639fccb19"
+    }
+  ]
+}

@@ -8,6 +8,24 @@ def no_cache(response:Response):response.headers['Cache-Control']='no-store'
 router=APIRouter(prefix='/api/sync',dependencies=[Depends(no_cache)])
 
 
+@router.get('/revision')
+def revision(request: Request, identity=Depends(current_identity)):
+    """An invalidation token, read only after all business partitions are ready."""
+    runtime = getattr(request.app.state, 'sync_capture', None)
+    if runtime is None:
+        return {'revision': None}
+    import hashlib
+    import json
+    with runtime.access():
+        if identity['id'] not in runtime.owner_mapping:
+            raise HTTPException(403, detail='sync_owner_scope')
+        generations = [(name, store.db.fetchone(
+            'SELECT generation FROM sync_transport_notify WHERE singleton=1')[0])
+            for name, store in sorted(runtime.stores.items())]
+        value = json.dumps([runtime.workspace, generations]).encode()
+        return {'revision': hashlib.sha256(value).hexdigest()}
+
+
 @router.get('/status')
 def status(request:Request,identity=Depends(current_identity)):
     service=getattr(request.app.state,'sync_transport',None)

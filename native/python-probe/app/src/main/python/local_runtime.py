@@ -167,7 +167,9 @@ async def _serve(directory, web_root, state, configure):
         return HostBinding(materials.conversations.credentials).resume(materials)
     from android_vault import AndroidObsidianService
     from app.pyodide_executor import AndroidPyodideExecutor
+    from app.search_wasm_executor import AndroidSearchExecutor
     python_executor = AndroidPyodideExecutor(directory / "pyodide-runtime")
+    search_executor = AndroidSearchExecutor(directory / "search-runtime")
     application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
@@ -197,6 +199,7 @@ async def _serve(directory, web_root, state, configure):
     if not server.started:
         await task
         raise RuntimeError('本机业务未启动。')
+    application.state.search.script_executor = search_executor
     from app.sync_inventory_request import InventoryRequests
     state['inventory_requests']=InventoryRequests(application.state.credentials,
         lambda token:bool(jclass('com.nautilus.pythonprobe.LocalRuntimeService').requestInventory(token)))
@@ -220,5 +223,6 @@ async def _serve(directory, web_root, state, configure):
         await asyncio.gather(activity, return_exceptions=True)
         state['inventory_requests'].close()
         python_executor.close()
+        search_executor.close()
         if cleanup:
             cleanup()

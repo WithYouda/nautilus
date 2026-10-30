@@ -50,6 +50,7 @@ class SearchService:
     def __init__(self, credentials: CredentialStore, transport=None):
         self.credentials = credentials
         self.transport = transport
+        self.script_executor = None
         self._lock = threading.RLock()
         self._key_positions = {}
 
@@ -251,7 +252,8 @@ class SearchService:
             raise SearchError("尚未选择外部搜索服务", "service_unavailable")
         if run.service["kind"] == "custom_js":
             from .search_scripts import execute_script
-            return await execute_script(run.service["options"], params, run.common, fetch=fetch, **({"before_request": before_request} if before_request else {}))
+            return await execute_script(run.service["options"], params, run.common, fetch=fetch,
+                                        before_request=before_request, executor=self.script_executor)
         method = scrape if fetch else search
         return await method(run.service["kind"], params, run.common, run.service["options"], transport=self.transport, **({"before_request": before_request} if before_request else {}))
 

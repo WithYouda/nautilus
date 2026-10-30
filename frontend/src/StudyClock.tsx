@@ -1,4 +1,5 @@
 import { Clock3 } from 'lucide-react';
+import { useSyncRefresh } from './SyncUpdates';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { changeClock, getClock, timeText, type ClockState } from './home-api';
 import { coachKey } from './background-coach-api';
@@ -10,6 +11,7 @@ export function StudyClockProvider({ children }: { children: ReactNode }) {
   const sample = useRef({ at: performance.now(), state: null as ClockState | null });
   const retry = useRef<{ operation: string; revision: number; key: string } | null>(null);
   const lock = useRef(false), readEpoch = useRef(0);
+  useSyncRefresh(refresh, busy);
   function accept(value: ClockState) { sample.current = { at: performance.now(), state: value }; setState(value); setSeconds(value.period?.seconds ?? 0); }
   async function refresh() {
     if (lock.current) return;

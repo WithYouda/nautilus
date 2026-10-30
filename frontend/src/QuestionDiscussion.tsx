@@ -10,6 +10,7 @@ import BranchMap from './BranchMap';
 import MergedConversationContext from './MergedConversationContext';
 import useReplyHistory from './useReplyHistory';
 import { useEffect, useRef, useState } from 'react';
+import { useSyncRefresh } from './SyncUpdates';
 import { ArrowLeft, Bot, Square } from 'lucide-react';
 import { LearningChatPanel, LearningComposer, LearningMessage, LearningUserMessage, LearningReplyActions } from './LearningRoomLayout';
 import DiscussionSources from './DiscussionSources';
@@ -117,6 +118,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     return () => window.removeEventListener('nautilus:image-settings-changed', update);
   }, [id]);
   const runningTurn = discussion?.turns.find(turn => turn.status === 'running');
+  useSyncRefresh(() => sharedState.reload(), !discussion || sharedState.busy || busy || branchBusy || !!runningTurn || !!editingTurnId);
   const running = Boolean(runningTurn);
   const previousRun = useRef<string | null>(null);
   useEffect(() => {

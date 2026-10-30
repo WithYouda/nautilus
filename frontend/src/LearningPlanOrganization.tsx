@@ -1,3 +1,4 @@
+import { useSyncRevision } from './SyncUpdates';
 import { usePurgeScope, PurgeScopeNotice, PurgeDeviceStatus } from './SyncPurgeScope';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, getLearningState, getOutcomeGraph, type LearningOutcome, type LearningStandard, type PurgeReport } from './api';
@@ -45,12 +46,13 @@ function ConflictNotice({ state, busy, onRead, onReviewed }: { state: 'stale' | 
   return <div className="learning-organization-conflict" role="alert"><p>{state === 'stale' ? '计划或任务已变化。你的输入已保留，请读取最新状态后重新核对。' : '已读取最新状态，输入仍保留。请核对当前归属和顺序，再保存。'}</p><button className="button button--quiet" type="button" disabled={busy} onClick={state === 'stale' ? onRead : onReviewed}>{state === 'stale' ? '读取最新状态' : '已核对，继续编辑'}</button></div>;
 }
 
-export default function LearningPlanOrganization({ planId, renderTask, onRefresh, closed }: {
-  planId: string; renderTask: (actionId: string) => ReactNode; onRefresh: () => Promise<void> | void; closed: boolean;
+export default function LearningPlanOrganization({ planId, renderTask, onRefresh, closed, taskRevision }: {
+  planId: string; taskRevision: string; renderTask: (actionId: string) => ReactNode; onRefresh: () => Promise<void> | void; closed: boolean;
 }) {
   const [data, setData] = useState<PlanOrganization | null>(null), [error, setError] = useState(''), [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true), [purging, setPurging] = useState(false);
   const serial = useRef(0), identity = useRef(planId); identity.current = planId;
+  const syncRevision = useSyncRevision();
   async function read() {
     const request = ++serial.current;
     const value = await getPlanOrganization(planId);
@@ -58,10 +60,10 @@ export default function LearningPlanOrganization({ planId, renderTask, onRefresh
     return value;
   }
   useEffect(() => {
-    setData(null); setLoading(true); setError(''); setEditing(false);
+    if (editing || purging) return;
     void read().catch(reason => { if (identity.current === planId) { setError(message(reason)); setLoading(false); } });
     return () => { serial.current++; };
-  }, [planId]);
+  }, [planId, taskRevision, syncRevision, editing, purging]);
   async function written(result: OrganizationWriteResult) {
     if (identity.current !== planId) return;
     setData(result.organization);

@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { useEffect, useRef, useState } from 'react';
 import DialogPortal from './DialogPortal';
 import DeviceSync from './DeviceSync';
@@ -47,6 +48,7 @@ export default function SyncConflicts() {
   const [selected, setSelected] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState('');
   const [epoch, setEpoch] = useState(0), [loading, setLoading] = useState(false);
   const panel = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null), operation = useRef(false);
+  useSyncRefresh(() => setEpoch(n => n + 1), busy);
   useEffect(()=>{let active=true;getDeviceSync().then(value=>{if(active)setDevicesState(value);}).catch(()=>{});return()=>{active=false;};},[epoch]);
   useEffect(() => { let active = true; getConflicts().then(value => { if (active) { setInventory(value); setListError(''); } }).catch(() => { if (active) setListError('无法读取设备同步状态。'); }); return () => { active = false; }; }, [epoch]);
   useEffect(() => {

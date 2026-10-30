@@ -108,7 +108,7 @@ def _normalize_scrape(result):
     return {"urls": urls, "retrieved_at": _stamp()}
 
 
-async def execute_script(options: dict, params: dict, common: dict, fetch: bool = False, *, before_request=None) -> dict:
+async def execute_script(options: dict, params: dict, common: dict, fetch: bool = False, *, before_request=None, executor=None) -> dict:
     """Execute search(query,maxResults) or scrape(urls) in a killable QuickJS worker."""
     if not isinstance(options, dict) or not isinstance(params, dict) or not isinstance(common, dict):
         raise SearchError("自定义脚本配置格式不正确", "invalid_config")
@@ -129,11 +129,36 @@ async def execute_script(options: dict, params: dict, common: dict, fetch: bool 
         argument = params.get("query")
         if not isinstance(argument, str) or not argument.strip() or len(argument) > 8000:
             raise SearchError("请填写搜索词", "invalid_query")
-    payload = json.dumps({"script": script, "argument": argument, "mode": mode,
-                          "result_size": size, "timeout": timeout, "max_requests": max_requests,
-                          "approval_bridge": before_request is not None}, ensure_ascii=False).encode()
+    request = {"script": script, "argument": argument, "mode": mode,
+               "result_size": size, "timeout": timeout, "max_requests": max_requests,
+               "approval_bridge": before_request is not None}
+    payload = json.dumps(request, ensure_ascii=False).encode()
     if len(payload) > 300_000:
         raise SearchError("自定义脚本输入超过大小限制", "invalid_config")
+    if executor is not None:
+        approval_error = None
+
+        async def authorize(outbound):
+            nonlocal approval_error
+            try:
+                await before_request(outbound)
+            except BaseException as error:
+                approval_error = error
+                raise
+
+        try:
+            result = await executor.run(request, before_request=authorize if before_request is not None else None)
+        except BaseException as error:
+            if approval_error is not None:
+                raise approval_error
+            if isinstance(error, asyncio.TimeoutError):
+                raise SearchError("自定义脚本执行超时", "timeout") from None
+            if isinstance(error, Exception) and not isinstance(error, SearchError):
+                raise SearchError("自定义脚本执行失败，请检查脚本和服务配置", "script_failed") from None
+            raise
+        if approval_error is not None:
+            raise approval_error
+        return _normalize_scrape(result) if fetch else _normalize_search(result, size)
     process = None
     approval_error = None
     try:

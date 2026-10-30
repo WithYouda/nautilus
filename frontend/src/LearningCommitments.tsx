@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { deviceTimeZone } from './device-timezone';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, getLearningRoom, type LearningRoomBrief, type LearningState } from './api';
@@ -36,6 +37,7 @@ export default function LearningCommitments({ planId, state, onLearning, onOpenR
     }
     return { next, route };
   }
+  useSyncRefresh(() => read(true).catch(reason => setError(commitmentFailure(reason))), busy || !!editor || !!previewDraft || !!changing || availability || run?.status === 'running');
   async function refresh() { const next = await read(true); await onRefresh(); return next; }
   async function changed(next: CommitmentView) { setView(next); await onRefresh(); }
   useEffect(() => { setView(null); setPath(null); setLoading(true); setError(''); setEditor(null); setPreviewDraft(null); setRun(null); setChanging(null); setMissingAnchor(null); attempt.current = null; void read(true).catch(reason => { if (identity.current === planId) { setError(commitmentFailure(reason)); setLoading(false); } }); return () => { serial.current++; }; }, [planId]);

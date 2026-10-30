@@ -8,6 +8,7 @@ import pytest
 from app.search_adapters import SearchError
 from app.search_script_worker import _fetch_request
 from app.search_scripts import execute_script
+from app.search_service import SearchRun, SearchService
 
 
 @pytest.mark.asyncio
@@ -103,3 +104,73 @@ def test_fetch_rejects_redirect_and_host_override():
     with pytest.raises(ValueError, match="redirect_blocked"):
         _fetch_request("https://example.com/", {}, resolver=resolver,
                        transport=httpx.MockTransport(lambda _: httpx.Response(302, headers={"Location": "http://localhost/"})))
+
+
+@pytest.mark.asyncio
+async def test_injected_executor_uses_service_hook_and_shared_search_scrape_normalization(monkeypatch):
+    calls = []
+    approved = []
+
+    async def forbidden_subprocess(*_args, **_kwargs):
+        pytest.fail("injected execution must not launch a Python subprocess")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", forbidden_subprocess)
+
+    class Executor:
+        async def run(self, request, before_request=None):
+            calls.append(request)
+            if before_request:
+                await before_request(httpx.Request("POST", "https://example.com/api", content=b"query"))
+            if request["mode"] == "scrape":
+                return {"urls": [{"url": request["argument"][0], "content": "body",
+                                  "metadata": {"publishedDate": "2026-01-02"}}]}
+            return {"items": [{"title": title, "url": "https://example.com", "publishedDate": "2026-01-01"}
+                              for title in ("One", "Two")]}
+
+    async def before_request(request):
+        approved.append(request.content)
+
+    service = SearchService(None)
+    service.script_executor = Executor()
+    run = SearchRun({"mode": "external"}, {"result_size": "1", "max_requests": "2", "timeout_seconds": "5"},
+                    {"kind": "custom_js", "options": {"search_script": "function search(){}", "scrape_script": "function scrape(){}"}})
+    result = await service.invoke(run, {"query": "hello"}, before_request=before_request)
+    assert approved == [b"query"]
+    assert [item["title"] for item in result["items"]] == ["One"]
+    assert result["items"][0]["published_date"] == "2026-01-01"
+    assert calls[0] == {"script": "function search(){}", "argument": "hello", "mode": "search",
+                        "result_size": 1, "timeout": 5.0, "max_requests": 2, "approval_bridge": True}
+    scraped = await service.invoke(run, {"url": "https://example.com/page"}, fetch=True)
+    assert calls[1]["argument"] == ["https://example.com/page"]
+    assert calls[1]["approval_bridge"] is False
+    assert scraped["urls"][0]["metadata"]["published_date"] == "2026-01-02"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("denial", [RuntimeError("denied"), TimeoutError("approval timed out")])
+async def test_injected_executor_preserves_approval_error_even_if_adapter_wraps_it(denial):
+    class Executor:
+        async def run(self, request, before_request=None):
+            try:
+                await before_request(httpx.Request("GET", "https://example.com"))
+            except Exception:
+                raise SearchError("script wrapper", "script_failed") from None
+
+    async def before_request(_request):
+        raise denial
+
+    with pytest.raises(type(denial)) as error:
+        await execute_script({"search_script": "function search(){}"}, {"query": "q"}, {},
+                             executor=Executor(), before_request=before_request)
+    assert error.value is denial
+
+
+@pytest.mark.asyncio
+async def test_injected_executor_still_rejects_invalid_result_urls():
+    class Executor:
+        async def run(self, request, before_request=None):
+            return {"items": [{"title": "bad", "url": "http://127.0.0.1/private"}]}
+
+    with pytest.raises(SearchError) as error:
+        await execute_script({"search_script": "function search(){}"}, {"query": "q"}, {}, executor=Executor())
+    assert error.value.kind == "invalid_response"

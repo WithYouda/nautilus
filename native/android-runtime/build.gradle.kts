@@ -47,12 +47,12 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java")
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }
 val copyBusiness by tasks.registering(Sync::class) {
-    from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js") }
+    from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js", "search_wasm_assets/*.html", "search_wasm_assets/*.js") }
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")
     from("../python-probe/app/src/main/python/android_vault.py")
@@ -72,7 +72,13 @@ val copyPyodide by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("shared-assets/pyodide"))
     doFirst { require(source.files.any { it.name == "pyodide.asm.wasm" }) { "Download the pinned Pyodide runtime first." } }
 }
-tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide) }
+val copySearch by tasks.registering(Sync::class) {
+    from("../../tmp/nautilus-search-runtime")
+    include("quickjs.js", "LICENSE.txt", "runtime-manifest.json")
+    into(layout.buildDirectory.dir("shared-assets/search-runtime"))
+    doFirst { require(source.files.any { it.name == "quickjs.js" }) { "Build the pinned search runtime first." } }
+}
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide, copySearch) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
     if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)

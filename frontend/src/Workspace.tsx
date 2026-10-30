@@ -1,5 +1,6 @@
 import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native-client';
 import { AnswerMetricsProvider } from './AnswerInfo';
+import { SyncUpdates } from './SyncUpdates';
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, Home, Library, UserRound, Maximize2, Minimize2 } from 'lucide-react';
 import { getAiProvider, getReturnReview, chooseReturnReview, getLearningRoom, type Health, type Identity, type AiProvider, type AiContextScope, type LearningRoomBrief } from './api';
@@ -45,7 +46,7 @@ function restoredRoom(): RoomEntry | null {
 function closeStoredRoom(){try{for(const key of [ROOM_KEY,COACH_SESSION_KEY]){const raw=sessionStorage.getItem(key);if(raw)sessionStorage.setItem(key,JSON.stringify({...JSON.parse(raw),open:false}));}}catch{/* Navigation works without browser storage. */}}
 
 export default function Workspace(props: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
-  return <AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider>;
+  return <SyncUpdates><AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider></SyncUpdates>;
 }
 function WorkspaceContent({ identity, onLogout }: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
   const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0),[immersive,setImmersive]=useState(false);

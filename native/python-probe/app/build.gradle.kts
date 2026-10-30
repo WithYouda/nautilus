@@ -34,7 +34,7 @@ chaquopy {
     sourceSets.getByName("main") { srcDir(layout.buildDirectory.dir("business-python")) }
 }
 val copyBusiness by tasks.registering(Sync::class) {
-    from("../../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js") }
+    from("../../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js", "search_wasm_assets/*.html", "search_wasm_assets/*.js") }
     from("../../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../../../scripts/mock-openai-provider.py") { rename { "probe_provider.py" } }
     into(layout.buildDirectory.dir("business-python"))
@@ -43,5 +43,10 @@ val copyPyodide by tasks.registering(Sync::class) {
     from("../../../tmp/nautilus-pyodide-probe/runtime")
     into(layout.buildDirectory.dir("shared-assets/pyodide"))
 }
-tasks.named("preBuild") { dependsOn(copyBusiness, copyPyodide) }
+val copySearch by tasks.registering(Sync::class) {
+    from("../../../tmp/nautilus-search-runtime")
+    include("quickjs.js", "LICENSE.txt", "runtime-manifest.json")
+    into(layout.buildDirectory.dir("shared-assets/search-runtime"))
+}
+tasks.named("preBuild") { dependsOn(copyBusiness, copyPyodide, copySearch) }
 tasks.configureEach { if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness) }

@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { useEffect, useRef, useState } from 'react';
 import { chooseReturnReview, getLearningRoom, getLearningState, getReturnReview, type LearningRoomBrief, type LearningState } from './api';
 import LearningPageHeader from './LearningPageHeader';
@@ -20,6 +21,7 @@ export default function LearningPlans({ onCreate, onOpenRecord, onLearning }: {
   const [taskPlanId, setTaskPlanId] = useState<string | null>(null);
   const coachEntryOpened = useRef(false);
   const [planView, setPlanView] = useState<'tasks'|'path'|'commitments'>(() => {const value=new URLSearchParams(window.location.search).get('plan_view');return value==='path'||value==='commitments'?value:'tasks';});
+  useSyncRefresh(() => refresh().catch(reason => setError(reason.message)), busy || creatingPlan || !!taskPlanId || !!reviewGoalId);
   useEffect(() => { getLearningState().then(setState).catch(reason => setError(reason.message)); }, []);
   const plans = state?.plans ?? [];
   const selected = plans.find(plan => plan.id === planId) ?? (planId ? null : plans[0]);
@@ -94,7 +96,7 @@ export default function LearningPlans({ onCreate, onOpenRecord, onLearning }: {
         <div className="learning-plan-detail__heading"><h3>学习任务</h3>{selected.status === 'active' && !closedGoal && <button className="button button--accent" onClick={() => setTaskPlanId(selected.id)}>添加任务</button>}</div>
         {targetAction && !tasks.some(item => item.id === targetAction) && <p role="alert">建议指向的任务当前不可查看。请核对原复盘的依据。</p>}
         {closedGoal && <p>目标{goalStatusLabel(goal!.status)}。已有任务和学习记录仍可查看；重新开启目标后可继续安排学习。</p>}
-        <LearningPlanOrganization key={`${selected.id}:${tasks.map(task => task.id).join(',')}`} planId={selected.id} renderTask={renderTask} onRefresh={refresh} closed={closedGoal || selected.status !== 'active'} />
+        <LearningPlanOrganization key={selected.id} taskRevision={tasks.map(task => task.id).join(',')} planId={selected.id} renderTask={renderTask} onRefresh={refresh} closed={closedGoal || selected.status !== 'active'} />
         {!tasks.length && <p>{closedGoal ? '这个目标尚无任务。' : '还没有任务，添加任务后选择从哪里开始。'}</p>}
         </>}
       </section> : <p>这个计划不存在或当前不可查看，请从左侧重新选择。</p>}

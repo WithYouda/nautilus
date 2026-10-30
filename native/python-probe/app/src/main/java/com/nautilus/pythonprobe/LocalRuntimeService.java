@@ -44,6 +44,7 @@ public class LocalRuntimeService extends Service {
                 } else {
                     File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
                     copyAssets("pyodide", new File(getFilesDir(), "pyodide-runtime"));
+                    copyAssets("search-runtime", new File(getFilesDir(), "search-runtime"));
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
                     data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
                 }
@@ -118,6 +119,10 @@ public class LocalRuntimeService extends Service {
     public static PyodideExecutor pythonExecutor() {
         if (application == null) throw new IllegalStateException();
         return new PyodideExecutor(application);
+    }
+    public static SearchScriptExecutor searchExecutor() {
+        if (application == null) throw new IllegalStateException();
+        return new SearchScriptExecutor(application);
     }
     public static boolean requestInventory(String token) { return LocalAppActivity.requestInventory(token); }
     public static SafVaultAccess vaultPlatform() {

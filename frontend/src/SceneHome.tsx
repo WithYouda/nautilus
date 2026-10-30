@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { getCoach, type CoachView } from './background-coach-api';
@@ -33,6 +34,7 @@ export default function SceneHome({ onResume, onPlans, onReview, onCoach, onNew,
   const todayScrollRef=useRef<HTMLDivElement>(null);
   const rootRef=useRef<HTMLElement>(null),canvasRef=useRef<HTMLCanvasElement>(null),motion=useRef<ReturnType<typeof createSceneMotion>|null>(null);
   const panelRef = useRef<HTMLElement>(null), trigger = useRef<HTMLElement | null>(null);
+  useSyncRefresh(() => setReload(n => n + 1));
   useEffect(()=>{
     let alive = true;
     setOverview(null);setStats(null);setCoach(null);setErrors({});

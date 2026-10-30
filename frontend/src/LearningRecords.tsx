@@ -1,3 +1,4 @@
+import { useSyncRefresh } from './SyncUpdates';
 import { useEffect, useState } from 'react';
 import { listLearningRecords, getLearningRecord, type LearningRecord, type LearningRecordDetail, type LearningRoomBrief } from './api';
 import VerificationReview from './VerificationReview';
@@ -28,11 +29,12 @@ export default function LearningRecords({ onClose, onLearning }: { onClose: () =
   const [discussionId, setDiscussionId] = useState<string | null>(query.get('discussion'));
   const [error, setError] = useState('');
   const [recordRefresh, setRecordRefresh] = useState(0);
+  useSyncRefresh(refreshRecords);
   useEffect(() => { listLearningRecords().then(setItems).catch(reason => setError(reason.message)); }, []);
   useEffect(() => {
     let active = true;
-    setRecord(null);
-    if (recordId) getLearningRecord(recordId).then(value => { if (active) setRecord(value); }).catch(reason => { if (active) setError(reason.message); });
+    if (record?.record.id !== recordId) setRecord(null);
+    if (recordId) getLearningRecord(recordId).then(value => { if (active) setRecord(value); }).catch(reason => { if (active) { setRecord(null); setError(reason.message); } });
     return () => { active = false; };
   }, [recordId, recordRefresh]);
   function refreshRecords() {
