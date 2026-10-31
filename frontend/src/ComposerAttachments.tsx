@@ -191,7 +191,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     </div>
     {(cards.length > 0 || busy || error) && <div className="composer-attachment-cards" aria-label="待发送附件">
       {busy && !history && <p role="status">正在保存附件：{uploading || '正在打开对话…'}</p>}
-      {id && cards.map(version => <AttachmentCard key={version.id} kind={kind} id={id} version={version} disabled={disabled || busy} pending={unselected.includes(version.id) && !scope.version_ids.includes(version.id)} onOpen={() => setPreview(version)} onRemove={() => void removeReference(version)} onRetry={() => void reference([version])} />)}
+      {id && cards.length > 0 && <div className="composer-attachment-strip">{cards.map(version => <AttachmentCard key={version.id} kind={kind} id={id} version={version} disabled={disabled || busy} pending={unselected.includes(version.id) && !scope.version_ids.includes(version.id)} onOpen={() => setPreview(version)} onRemove={() => void removeReference(version)} onRetry={() => void reference([version])} />)}</div>}
       {imageSelected && supportsImages !== true && <p className="attachment-model-hint">{supportsImages === false ? '当前模型不支持图片。' : '当前模型的图片能力未确认。'}{discussionModel ? '可到学习室更换模型，或识别文字。' : '可更换模型，或识别文字。'} <button className="text-button" type="button" onClick={() => setSettings(true)}>图片与 OCR 模型设置</button></p>}
       {error && !history && <p className="form-error" role="alert">{error}</p>}
     </div>}

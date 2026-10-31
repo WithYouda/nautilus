@@ -25,9 +25,9 @@ async function shot(page: Page, name: string) {
 async function fit(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   const composer = await page.locator('.scene-composer').boundingBox();
-  const nav = await page.getByRole('navigation', { name: '主导航' }).boundingBox();
+  await expect(page.getByRole('navigation', { name: '主导航' })).toHaveCount(0);
   const messages = await page.locator('.ai-message-list').boundingBox();
-  expect(composer!.y + composer!.height).toBeLessThanOrEqual(nav!.y);
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(messages!.height).toBeGreaterThan(100);
 }
 

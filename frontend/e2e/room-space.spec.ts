@@ -86,7 +86,7 @@ test('compact room menu preserves readable titles, clock controls and immersion'
   await expect(nav).toHaveCount(0);
   await page.getByLabel('对话更多操作', { exact: true }).click();
   await menu.getByRole('button', { name: '退出沉浸', exact: true }).click();
-  await expect(nav).toBeVisible();
+  await expect(nav).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '../tmp/room-space-check/room-wide.png' });
   expect(errors).toEqual([]);

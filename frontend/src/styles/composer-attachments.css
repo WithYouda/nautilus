@@ -9,6 +9,15 @@
 .attachment-picker-menu small { line-height: 1.5; }
 .composer-attachment-cards, .message-attachments { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .composer-attachment-cards { grid-row: 1; grid-column: 1 / -1; max-height: 190px; overflow: auto; padding: 2px 0; }
+.composer-attachment-strip { display: flex; flex-wrap: nowrap; gap: 10px; width: 100%; min-width: 0; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; scrollbar-color: #cbd5dc transparent; overscroll-behavior-x: contain; }
+.composer-attachment-strip .composer-attachment-card { flex: 0 0 192px; min-height: 88px; border-color: #dce3e8; background: #fff; }
+.composer-attachment-strip .composer-attachment-card--image { flex-basis: 88px; width: 88px; height: 88px; }
+.composer-attachment-strip .attachment-card-open { padding: 12px 34px 12px 12px; }
+.composer-attachment-strip .composer-attachment-card--image .attachment-card-open { padding: 0; }
+.attachment-card-copy { display: grid; gap: 5px; min-width: 0; }
+.attachment-card-copy small { font-size: 11px; font-weight: 400; color: var(--muted, #73808a); }
+.composer-attachment-strip .attachment-card-copy > span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.4; }
+.composer-attachment-strip .attachment-card-remove { width: 28px; height: 28px; top: 3px; right: 3px; border: 0; box-shadow: 0 1px 4px #0002; }
 .composer-attachment-card { position: relative; display: flex; flex: 0 1 220px; min-width: 0; max-width: 100%; min-height: 66px; border: 1px solid var(--line, #ccc); border-radius: 12px; background: var(--paper-soft, #f6f7f4); }
 .composer-attachment-card--image { flex: 0 0 76px; width: 76px; height: 76px; }
 .attachment-card-open { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; border: 0; border-radius: inherit; background: transparent; padding: 12px 30px 12px 12px; color: inherit; cursor: pointer; text-align: left; font: inherit; font-size: .85rem; }
