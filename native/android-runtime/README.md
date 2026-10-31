@@ -1,9 +1,9 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v11包已交付下载目录及Google Drive；原安装尚未覆盖，真实数据迁移与小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v12包已交付下载目录及Google Drive；原安装尚未覆盖，真实数据迁移与小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 11；关闭 WebView 调试。原 v9 尚未更新。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 12；关闭 WebView 调试。原 v9 尚未更新。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
 
@@ -136,6 +136,14 @@ Python共用HTTP桥保留真实逻辑请求冻结、审批先于DNS、所有解�
 
 ## v11学习室导航与附件（10-31）
 
-当前交付更新为 `Downloads/Nautilus/学海无涯-20261031-v11-独立运行.apk`，[Drive文件](https://drive.google.com/file/d/11-Zr6wEToit3_iI_LZ0WfdmHXqIZLPnF/view?usp=drivesdk)，69663943字节，SHA256 `f3fd970c9361121cca8339ae35244bc21079a692c68c3ad47eb1bffac1d3059b`，versionCode11/versionName2026.10.31.11。实际学习对话页自动隐藏应用底部导航，返回原页恢复；待发送图片/文件以输入框上方横向缩略条显示，保留原预览/取消选用/草稿与发送逻辑。
+此前交付为 `Downloads/Nautilus/学海无涯-20261031-v11-独立运行.apk`，[Drive文件](https://drive.google.com/file/d/11-Zr6wEToit3_iI_LZ0WfdmHXqIZLPnF/view?usp=drivesdk)，69663943字节，SHA256 `f3fd970c9361121cca8339ae35244bc21079a692c68c3ad47eb1bffac1d3059b`，versionCode11/versionName2026.10.31.11。实际学习对话页自动隐藏应用底部导航，返回原页恢复；待发送图片/文件以输入框上方横向缩略条显示，保留原预览/取消选用/草稿与发送逻辑。
 
 一条隔离浏览器真实上传旅程通过：图片/PDF/文本卡片、图片预览、移除保留原件、重开恢复、发送2份附件及返回后导航恢复；主Agent查看390、360短屏与1280宽屏实际画面，无横向溢出。类型/共享构建、ARM64发布构建/发布检查、签名与原版一致、版本/对齐和77个当前网页资源包内一致通过。复用未变host和同步/执行器证据；未新跑模拟器或真机，不宣称用户验收通过。本地旧v10安装文件已清理，云端旧文件和用户数据保持。
+
+## v12文件选择兼容修复（10-31）
+
+当前交付为 `Downloads/Nautilus/学海无涯-20261031-v12-独立运行.apk`，[Drive文件](https://drive.google.com/file/d/11LO7oYflBwqdT6aKNtQBEh1fl7LAwoss/view?usp=drivesdk)，69664435字节，SHA256 `986319cda5555772a5564bd00e17a047b1aa50f1cba245b87902b0549c0bb7a0`，versionCode12/versionName2026.10.31.12。
+
+原WebView `FileChooserParams.parseResult`仅取data URI，漏掉ClipData列表（[Chromium实现](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/android_webview/java/src/org/chromium/android_webview/AwContentsClient.java)）；[小米文件选择器说明](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2220)要求处理列表。新增FileSelection统一解析列表和单URI、保持取消语义、拒绝非content URI；成功返回空结果或Activity回调已丢失时提示重选，不静默忽略。扩展名accept转换系统MIME过滤，图片入口按PNG/JPEG/WebP筛选；平台不识别的代码扩展名保持可选，由现有上传规则判断，不新增存储权限。
+
+旧v11实际多选两张合成截图后无change/无上传，复现静默失败。当前v12在独立检查模拟器中从空白对话多选同两图后收到两文件并显示卡片；图片入口为image/*，取消不上传，单选合成PNG后已上传列表包含全部三份，主Agent已查看实际页面。`checks/FileSelectionCheck.java`在Android app_process执行通过，覆盖ClipData仅一项/多项/重复、单URI、取消/空/无效URI及MIME转换。发布构建/检查、原签名/版本/对齐与77个网页资源和v11一致通过；无共享前端修改，不重复前端/业务全套测试。本地旧v11安装文件已清理，云端旧文件不动。小米13实际选择器回调尚待作者覆盖安装验证；没有把模拟器复现当真机已修复。

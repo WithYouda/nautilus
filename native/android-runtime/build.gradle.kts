@@ -10,8 +10,8 @@ android {
         applicationId = "com.nautilus.homepreview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "2026.10.31.11"
+        versionCode = 12
+        versionName = "2026.10.31.12"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -47,7 +47,7 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java", "**/FileExport.java")
+        include("**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java", "**/FileExport.java", "**/FileSelection.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }

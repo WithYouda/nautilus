@@ -147,12 +147,7 @@ public class LocalAppActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (files != null) files.onReceiveValue(null);
                 files = callback;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                java.util.ArrayList<String> types = new java.util.ArrayList<>();
-                for (String type : params.getAcceptTypes()) if (type.contains("/")) types.add(type);
-                if (!types.isEmpty()) intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent intent = FileSelection.intent(params.getAcceptTypes(), params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try { startActivityForResult(intent, PICK_FILES); }
                 catch (android.content.ActivityNotFoundException e) { files.onReceiveValue(null); files = null; Toast.makeText(LocalAppActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show(); }
                 return true;
@@ -164,7 +159,15 @@ public class LocalAppActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == FileExport.SAVE_FILE && exports != null) exports.result(result, data);
-        if (request == PICK_FILES && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); files = null; }
+        if (request == PICK_FILES) {
+            ValueCallback<Uri[]> callback = files;
+            files = null;
+            Uri[] selected = FileSelection.result(result, data);
+            if (callback != null) callback.onReceiveValue(selected);
+            if (result == RESULT_OK && (callback == null || selected == null)) {
+                Toast.makeText(this, callback == null ? "文件选择已中断，请重新选择。" : "未能取得所选文件，请重新选择。", Toast.LENGTH_LONG).show();
+            }
+        }
         if (request == PICK_VAULT) {
             String path = null, error = null;
             if (result == RESULT_OK && data != null && data.getData() != null) {
