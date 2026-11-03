@@ -318,7 +318,7 @@ export default function AiLearningRoom({
   draftOwnerId,
   coachMode = false,
   teacherName = "老师",
-  sceneControls,
+  sceneClock,
   initialConversationId,
   initialAnchor,
   newConversation = false,
@@ -334,7 +334,7 @@ export default function AiLearningRoom({
   draftOwnerId: string | null;
   coachMode?: boolean;
   teacherName?: string;
-  sceneControls?: ReactNode;
+  sceneClock?: ReactNode;
   initialConversationId?: string;
   initialAnchor?: LearningRoomBrief["path_anchor"];
   newConversation?: boolean;
@@ -346,7 +346,7 @@ export default function AiLearningRoom({
   onBack: () => void;
   onProviderOpen: () => void;
 }) {
-  const scene = Boolean(sceneControls) && !coachMode;
+  const scene = Boolean(sceneClock) && !coachMode;
   const storageKey = coachMode ? COACH_SESSION_KEY : SESSION_KEY;
   const readCurrentSession = () => readSession(storageKey);
   const readConversation = useCallback((id: string) => coachMode ? getCoachConversation(id) : getAiConversation(id), [coachMode]);
@@ -1485,7 +1485,7 @@ export default function AiLearningRoom({
         </div>
         {scene ? <details className="room-more">
           <summary aria-label="对话更多操作" title="对话更多操作"><MoreHorizontal size={22}/></summary>
-          <div className="room-more-panel"><p className="room-menu-title">{conversationTitle}</p>{contextControl}{sceneControls}{roomActions}</div>
+          <div className="room-more-panel"><p className="room-menu-title">{conversationTitle}</p>{contextControl}{roomActions}</div>
         </details> : roomActions}
 
       </header>
@@ -1509,7 +1509,7 @@ export default function AiLearningRoom({
           {status === "failed" && !pendingSubmissionRef.current && !editingMessageId && detail?.messages.some((message) => message.role === "user") && (
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
-      </>} composer={<LearningComposer nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
+      </>} composer={<LearningComposer inputError={error} clock={sceneClock} collapseSignal={attachmentClearSignal} nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
         sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}

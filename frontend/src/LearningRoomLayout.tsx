@@ -1,6 +1,6 @@
 import { readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
-import { ArrowUp, Bot, Check, ChevronLeft, ChevronRight, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
+import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken }: {
@@ -142,7 +142,8 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
   return <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector, nextSuggestion = '' }: {
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '' }: {
+  clock?: ReactNode; inputError?: string; collapseSignal?: number;
   nextSuggestion?: string; scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
@@ -152,26 +153,90 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   const ref = textareaRef ?? localRef;
   const suggested = !value.trim() && Boolean(nextSuggestion) && !disabled;
   const suggestionRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const input = ref.current;
-    if (input) { input.style.height = 'auto'; input.style.height = `${Math.max(input.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + 12 : 0)}px`; }
-  }, [value, ref, suggested, nextSuggestion]);
-  const input = (<div className="next-suggestion-input"><textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
-      onKeyDown={onKeyDown ?? (event => {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  // Collapse only when the parent confirms a send; failed sends retain the editor.
+  useEffect(() => { setExpanded(false); }, [collapseSignal]);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (!scene) {
+      node.style.height = 'auto';
+      node.style.height = `${Math.max(node.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + 12 : 0)}px`;
+      return;
+    }
+    const resize = () => {
+      const scrollTop = node.scrollTop;
+      node.style.height = '0px';
+      const style = getComputedStyle(node);
+      const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const natural = Math.max(node.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + padding : 0);
+      const limit = parseFloat(style.lineHeight) * 4 + padding;
+      setOverflows(scene && natural > limit + 1);
+      node.style.height = expanded && scene ? '100%' : `${scene ? Math.min(natural, limit) : natural}px`;
+      node.scrollTop = scrollTop;
+    };
+    resize();
+    let width = node.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (node.clientWidth !== width) { width = node.clientWidth; resize(); }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [value, ref, suggested, nextSuggestion, scene, expanded]);
+  useLayoutEffect(() => {
+    if (!expanded || !scene) return;
+    const form = formRef.current;
+    const viewport = window.visualViewport;
+    const place = () => {
+      form?.style.setProperty('--composer-top', `${viewport?.offsetTop ?? 0}px`);
+      form?.style.setProperty('--composer-left', `${viewport?.offsetLeft ?? 0}px`);
+      form?.style.setProperty('--composer-width', `${viewport?.width ?? window.innerWidth}px`);
+      form?.style.setProperty('--composer-height', `${viewport?.height ?? window.innerHeight}px`);
+    };
+    place();
+    viewport?.addEventListener('resize', place);
+    viewport?.addEventListener('scroll', place);
+    window.addEventListener('resize', place);
+    return () => {
+      viewport?.removeEventListener('resize', place);
+      viewport?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, [expanded, scene]);
+  function toggleExpanded() {
+    setExpanded(previous => !previous);
+    ref.current?.focus({ preventScroll: true });
+  }
+  const input = (<div className={`next-suggestion-input${scene && (overflows || expanded) ? ' has-expand-control' : ''}`}>
+    {scene && (overflows || expanded) && <button className="composer-expand" type="button" aria-label={expanded ? '收起全屏输入' : '展开全屏输入'} aria-expanded={expanded} aria-controls={id}
+      onPointerDown={event => event.preventDefault()} onClick={toggleExpanded}>{expanded ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}</button>}
+    <textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
+      onKeyDown={event => {
+        // Full-screen editing uses Return for a new line, as in the approved mobile editor.
+        if (scene && expanded && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return;
+        if (onKeyDown) { onKeyDown(event); return; }
         if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
           event.preventDefault();
           if (!disabled && !sendDisabled && (value.trim() || suggested)) event.currentTarget.form?.requestSubmit();
         }
-      })} placeholder={suggested ? '' : placeholder} rows={1} maxLength={maxLength} disabled={disabled} />
+      }} placeholder={suggested ? '' : placeholder} rows={1} maxLength={maxLength} disabled={disabled} />
       {suggested && <button ref={suggestionRef} className="next-suggestion-text" type="button" aria-label="编辑建议" onClick={() => { onChange(nextSuggestion); ref.current?.focus(); }}>{nextSuggestion}</button>}
+      {scene && expanded && inputError && <p className="composer-error" role="alert">{inputError}</p>}
     </div>);
-  if (scene) return <form className="ai-composer scene-composer" onSubmit={onSubmit}>
+  if (scene) return <form ref={formRef} className={`ai-composer scene-composer${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
+    onKeyDown={event => {
+      if (expanded && event.key === 'Escape' && !document.querySelector('[role="dialog"], .conversation-model-backdrop, .reasoning-popover, .search-picker-panel, .chat-materials-panel') && !formRef.current?.querySelector('details[open], .attachment-picker-menu')) {
+        event.preventDefault(); event.stopPropagation(); toggleExpanded();
+      }
+    }}>
     <label htmlFor={id}>{label}</label>
     {attachments}
     {input}
     <div className="scene-composer-toolbar">
       {modelSelector}{sendSettings}
-      {tools}
+      {tools}{clock}
       {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className={`scene-send${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
     </div>

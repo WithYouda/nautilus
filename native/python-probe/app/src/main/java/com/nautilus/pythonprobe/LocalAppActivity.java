@@ -335,7 +335,7 @@ public class LocalAppActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
-        web.evaluateJavascript("(()=>{const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
+        web.evaluateJavascript("(()=>{const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
             if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
         });
     }

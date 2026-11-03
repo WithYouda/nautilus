@@ -89,5 +89,6 @@
 .next-suggestion-input { position: relative; min-width: 0; width: 100%; }
 .next-suggestion-input > textarea { display: block; width: 100%; box-sizing: border-box; }
 .next-suggestion-text { position: absolute; top: 8px; left: 12px; right: 12px; padding: 0; border: 0; background: transparent; color: #7b858d; font: inherit; line-height: 1.6; text-align: left; cursor: text; }
-.scene-study-room .next-suggestion-text { top: 8px; left: 1px; right: 1px; font-size: 14px; }
+.scene-study-room .next-suggestion-text { top: 2px; left: 0; right: 0; max-height: 100%; overflow: auto; scrollbar-width: thin; font-size: 16px; line-height: 24px; }
+.scene-study-room .has-expand-control .next-suggestion-text { top: 22px; max-height: calc(100% - 22px); }
 .ai-composer button.is-suggested { outline: 2px solid #202a30; outline-offset: 2px; }

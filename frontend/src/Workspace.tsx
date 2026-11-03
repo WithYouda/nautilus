@@ -2,7 +2,7 @@ import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { SyncUpdates } from './SyncUpdates';
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, Home, Library, UserRound, Maximize2, Minimize2 } from 'lucide-react';
+import { BookOpen, CalendarDays, Home, Library, UserRound } from 'lucide-react';
 import { getAiProvider, getReturnReview, chooseReturnReview, getLearningRoom, type Health, type Identity, type AiProvider, type AiContextScope, type LearningRoomBrief } from './api';
 import AiLearningRoom from './AiLearningRoom';
 import AiProviderDialog from './AiProviderDialog';
@@ -50,7 +50,7 @@ export default function Workspace(props: { health: Health | null; identity: Iden
   return <SyncUpdates><AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider></SyncUpdates>;
 }
 function WorkspaceContent({ identity, onLogout }: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
-  const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0),[immersive,setImmersive]=useState(false);
+  const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0);
   const [provider,setProvider]=useState<AiProvider|null>(null),[providerOpen,setProviderOpen]=useState(false),[searchOpen,setSearchOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[settingsSection,setSettingsSection]=useState<SettingsSection>('general');
   const [opening,setOpening]=useState(false),[error,setError]=useState(''),[teacher,setTeacher]=useState('老师'),[creation,setCreation]=useState<{planId?:string}|null>(null);
   const epoch=useRef(0), lock=useRef(false), coachRequest=useRef<string|null>(null);
@@ -63,18 +63,18 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
     const settings=(section:SettingsSection)=>()=>{setSettingsSection(section);setSettingsOpen(true);};
     const search=settings('search'),coach=settings('coach'),reminders=settings('reminders');
     window.addEventListener('nautilus:preferences-changed',preference);window.addEventListener('nautilus:open-search-settings',search);window.addEventListener('nautilus:open-coach-settings',coach);window.addEventListener('nautilus:open-coach-reminder-settings',reminders);
-    const pop=()=>{epoch.current++;closeStoredRoom();setRoom(null);setImmersive(false);setView(restoredView());setCreation(null);setPageKey(k=>k+1);};
+    const pop=()=>{epoch.current++;closeStoredRoom();setRoom(null);setView(restoredView());setCreation(null);setPageKey(k=>k+1);};
     const navigate=(e:Event)=>{const href=coachHref((e as CustomEvent<{href?:string}>).detail?.href);if(href){history.pushState({},'',href);pop();}};
     window.addEventListener('popstate',pop);window.addEventListener('nautilus:coach-navigate',navigate);
     return()=>{window.removeEventListener('nautilus:preferences-changed',preference);window.removeEventListener('nautilus:open-search-settings',search);window.removeEventListener('nautilus:open-coach-settings',coach);window.removeEventListener('nautilus:open-coach-reminder-settings',reminders);window.removeEventListener('popstate',pop);window.removeEventListener('nautilus:coach-navigate',navigate);};
   },[]);
   useEffect(()=>{const open=()=>void openCoach();window.addEventListener('nautilus:open-coach-room',open);return()=>window.removeEventListener('nautilus:open-coach-room',open);});
   function choose(next:View,extra:Record<string,string>={}){
-    epoch.current++;closeStoredRoom();setRoom(null);setView(next);setCreation(null);setImmersive(false);setPageKey(k=>k+1);setError('');
+    epoch.current++;closeStoredRoom();setRoom(null);setView(next);setCreation(null);setPageKey(k=>k+1);setError('');
     const url=new URL(location.href);url.search=new URLSearchParams({view:next,...extra}).toString();history.pushState({},'',url);
   }
   function openRoom(entry:RoomEntry){
-    epoch.current++;closeStoredRoom();setImmersive(false);
+    epoch.current++;closeStoredRoom();
     try{const key=entry.coach?COACH_SESSION_KEY:ROOM_KEY;const previous=JSON.parse(sessionStorage.getItem(key)??'{}');const same=previous.contextScope===entry.scope&&previous.targetId===entry.targetId&&previous.learningBrief?.delegation_id===entry.learningBrief?.delegation_id;
       sessionStorage.setItem(key,JSON.stringify({...previous,contextScope:entry.scope,targetId:entry.targetId,taskId:entry.scope==='task'?entry.targetId:null,conversationId:entry.conversationId??(!entry.newConversation&&same?previous.conversationId:null),runId:entry.conversationId===previous.conversationId?previous.runId:null,learningBrief:entry.learningBrief,initialDraft:entry.initialDraft,open:true,pending:undefined,draftConfig:null}));
     }catch{/* Server history remains available. */}
@@ -96,19 +96,19 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   function learning(initialDraft:string,learningBrief?:LearningRoomBrief){openRoom({scope:'independent',targetId:null,initialDraft,learningBrief});}
   const newLearning=()=>openRoom({scope:'independent',targetId:null,newConversation:true});
   function openSettings(section:SettingsSection){setSettingsSection(section);setSettingsOpen(true);}
-  return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}${immersive?' is-immersive':''}`}>
+  return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}`}>
     {error&&<div className="workspace-alert" role="alert">{error}<button onClick={()=>setError('')}>关闭提示</button></div>}
-    {room?.coach&&<header className="formal-room-header"><span>{room.coach?teacher:'学习室'}</span><StudyClock compact allowStart/><button aria-label={immersive?'退出沉浸':'进入沉浸'} onClick={()=>setImmersive(!immersive)}>{immersive?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button></header>}
+    {room?.coach&&<header className="formal-room-header"><span>{teacher}</span><StudyClock compact allowStart/></header>}
     {!room&&view!=='home'&&<StudyClock compact allowStart={view==='room'}/>}
     <div className="formal-content">
-      {room?<AiLearningRoom draftOwnerId={identity?.id ?? null} key={pageKey} sceneControls={!room.coach && <><StudyClock compact allowStart/><button className="room-immersive" aria-label={immersive?'退出沉浸':'进入沉浸'} onClick={event=>{setImmersive(!immersive);event.currentTarget.closest('details.room-more')?.removeAttribute('open');}}>{immersive?<Minimize2 size={20}/>:<Maximize2 size={20}/>}<span>{immersive?'退出沉浸':'进入沉浸'}</span></button></>} task={null} teacherName={teacher} coachMode={room.coach} initialConversationId={room.conversationId} initialAnchor={room.anchor} newConversation={room.newConversation} contextScope={room.scope} targetId={room.targetId} initialDraft={room.initialDraft} learningBrief={room.learningBrief} provider={provider} onBack={()=>{epoch.current++;closeStoredRoom();setRoom(null);setImmersive(false);setPageKey(k=>k+1);}} onProviderOpen={()=>setProviderOpen(true)}/>
+      {room?<AiLearningRoom draftOwnerId={identity?.id ?? null} key={pageKey} sceneClock={!room.coach && <StudyClock popover/>} task={null} teacherName={teacher} coachMode={room.coach} initialConversationId={room.conversationId} initialAnchor={room.anchor} newConversation={room.newConversation} contextScope={room.scope} targetId={room.targetId} initialDraft={room.initialDraft} learningBrief={room.learningBrief} provider={provider} onBack={()=>{epoch.current++;closeStoredRoom();setRoom(null);setPageKey(k=>k+1);}} onProviderOpen={()=>setProviderOpen(true)}/>
       :view==='home'?(legacyHome?<><button className="legacy-back" onClick={()=>choose('home')}>← 返回首页</button><CoachSourceBar key={`source-${pageKey}`}/><DelayedHomePanel key={`delayed-${pageKey}`}/><FactWorkspace key={pageKey} creation={creation} onOpenPlans={id=>choose('plans',id?{plan:id}:{})} onOpenRecord={(id,verification)=>choose('records',{record:id,...(verification?{verification}:{})})} onOpenLearningRoom={learning} onOpenCoach={draft=>void openCoach(draft)} coachOpening={opening}/></>:<><SceneHome key={pageKey} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></>)
       :view==='plans'?<LearningPlans key={pageKey} onCreate={planId=>{choose('home');setCreation({planId});}} onOpenRecord={id=>choose('records',{record:id})} onLearning={brief=>learning('',brief)}/>
       :view==='room'?<ConversationHub key={pageKey} onOpen={openConversation} onNew={newLearning} busy={opening}/>
       :view==='records'?<LearningLibrary key={pageKey} onClose={()=>choose('home')} onLearning={brief=>learning('',brief)}/>
       :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries"><SyncConflicts/>{isLocalAndroid && <InitialImport/>}{isAndroidClient && !isLocalAndroid && <button onClick={openServiceConnection}><strong>连接服务</strong><span>{window.location.origin}</span></button>}<button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>openSettings('diagnostics')}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
     </div>
-    {!room&&!immersive&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
+    {!room&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
     <Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>
     <SearchSettings open={searchOpen} onClose={()=>setSearchOpen(false)}/><AiProviderDialog open={providerOpen} provider={provider} onClose={()=>setProviderOpen(false)} onChanged={p=>{setProvider(p);window.dispatchEvent(new Event('nautilus:model-settings-changed'));}}/>
     <CoachReminderHost/><Diagnostics key={identity?.id??'local'}/>

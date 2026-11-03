@@ -44,9 +44,10 @@ export function StudyClockProvider({ children }: { children: ReactNode }) {
 export function useStudyClock() { const value = useContext(Context); if (!value) throw new Error('Clock provider missing'); return value; }
 export default function StudyClock({ compact = false, allowStart = false, popover = false }: { compact?: boolean; allowStart?: boolean; popover?: boolean }) {
   const { state, seconds, busy, error, act, refresh } = useStudyClock();
+  const elapsed = timeText(seconds);
   if (compact && !allowStart && !state?.period && !error) return null;
   if (popover) return <details className="room-clock">
-    <summary aria-label="学习计时" title="学习计时"><Clock3 size={17}/><span>{state?.period ? timeText(seconds) : '计时'}</span></summary>
+    <summary aria-label="学习计时" title={state?.period?.status === 'paused' ? '学习计时 · 已暂停' : '学习计时'}><Clock3 size={16}/><span>{state?.period ? elapsed.startsWith('00:') ? elapsed.slice(3) : elapsed : '计时'}</span></summary>
     <div className="room-clock-panel">
       {state ? <>{state.period && <p>{state.period.status === 'running' ? '计时中' : '已暂停'} · {timeText(seconds)}</p>}
         {!state.period ? <button type="button" onClick={() => void act('start')} disabled={busy}>开始计时</button> : <><button type="button" onClick={() => void act(state.period!.status === 'running' ? 'pause' : 'resume')} disabled={busy}>{state.period.status === 'running' ? '暂停' : '继续计时'}</button><button type="button" onClick={() => void act('finish')} disabled={busy}>结束计时</button></>}

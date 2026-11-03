@@ -38,7 +38,7 @@ test('log floating visibility is device-local and independent from recording', a
   expect(errors).toEqual([]);
 });
 
-test('compact room menu preserves readable titles, clock controls and immersion', async ({ page }) => {
+test('compact room preserves readable titles and accessible clock controls', async ({ page }) => {
   test.setTimeout(60000); page.setDefaultTimeout(15000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 393, height: 825 });
@@ -76,16 +76,17 @@ test('compact room menu preserves readable titles, clock controls and immersion'
   await menu.getByRole('button', { name: '当前对话信息' }).click();
   await expect(page.locator('#ai-conversation-context-panel')).toBeVisible();
   await page.getByRole('button', { name: '关闭当前对话信息' }).click();
-  await menu.getByRole('button', { name: '开始计时' }).click();
-  await expect(menu.getByRole('button', { name: '暂停', exact: true })).toBeVisible();
-  await menu.getByRole('button', { name: '暂停', exact: true }).click();
-  await expect(menu.getByRole('button', { name: '继续计时' })).toBeVisible();
-  await page.screenshot({ path: '../tmp/room-space-check/menu-360.png' });
-  await menu.getByRole('button', { name: '结束', exact: true }).click();
-  await menu.getByRole('button', { name: '进入沉浸', exact: true }).click();
-  await expect(nav).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '进入沉浸', exact: true })).toHaveCount(0);
   await page.getByLabel('对话更多操作', { exact: true }).click();
-  await menu.getByRole('button', { name: '退出沉浸', exact: true }).click();
+  const clock = page.locator('.scene-composer .room-clock');
+  await clock.getByLabel('学习计时', { exact: true }).click();
+  await clock.getByRole('button', { name: '开始计时' }).click();
+  await expect(clock.getByRole('button', { name: '暂停', exact: true })).toBeVisible();
+  await clock.getByRole('button', { name: '暂停', exact: true }).click();
+  await expect(clock.getByRole('button', { name: '继续计时' })).toBeVisible();
+  await page.screenshot({ path: '../tmp/room-space-check/clock-360.png' });
+  await clock.getByRole('button', { name: '结束计时', exact: true }).click();
+  await clock.getByLabel('学习计时', { exact: true }).click();
   await expect(nav).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '../tmp/room-space-check/room-wide.png' });

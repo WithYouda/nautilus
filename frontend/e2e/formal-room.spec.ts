@@ -71,9 +71,8 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await page.locator('.room-clock > summary').click();
   await expect(page.getByRole('button', { name: '开始计时', exact: true })).toBeVisible();
   await page.locator('.room-clock > summary').click();
-  await page.getByRole('button', { name: '进入沉浸', exact: true }).click();
+  await expect(page.getByRole('button', { name: '进入沉浸', exact: true })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: '主导航' })).toHaveCount(0);
-  await page.getByRole('button', { name: '退出沉浸', exact: true }).click();
 
   await page.locator('.ai-message--user').getByRole('button', { name: '修改', exact: true }).click();
   await expect(page.getByLabel('修改消息内容')).toBeFocused();
