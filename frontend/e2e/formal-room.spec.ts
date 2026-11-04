@@ -51,6 +51,33 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await finish(page);
   await expect(page.locator('.ai-message--user')).toContainText('words[-1]');
   await expect(page.locator('.room-conversation-title')).not.toHaveText('学习室');
+  const userMessage = page.locator('.ai-message--user').first();
+  const userBubble = userMessage.locator('.ai-user-bubble');
+  const userActions = userMessage.getByRole('group', { name: '消息操作' });
+  await expect(userBubble).toBeVisible();
+  expect(await userActions.locator('.icon-button').count()).toBe(2);
+  expect(await userActions.evaluate(node => node.closest('.ai-user-bubble'))).toBeNull();
+  const userLayout = await userMessage.evaluate(node => {
+    const bubble = node.querySelector('.ai-user-bubble')!.getBoundingClientRect();
+    const actions = node.querySelector('.ai-user-actions')!.getBoundingClientRect();
+    return { bubbleWidth: bubble.width, messageWidth: node.getBoundingClientRect().width, gap: actions.top - bubble.bottom };
+  });
+  expect(userLayout.bubbleWidth).toBeLessThan(userLayout.messageWidth * .9);
+  expect(userLayout.gap).toBeGreaterThanOrEqual(-1);
+  expect(userLayout.gap).toBeLessThanOrEqual(2);
+  const assistant = page.locator('.ai-message--assistant').first();
+  const answerLayout = await assistant.evaluate(node => {
+    const blocks = [...node.querySelectorAll('.ai-assistant-response .ai-message-content, .ai-assistant-response .python-block')]
+      .filter(item => item.getBoundingClientRect().height > 0);
+    const content = blocks.at(-1)!.getBoundingClientRect();
+    const actions = node.querySelector('.ai-reply-actions')!.getBoundingClientRect();
+    const icon = node.querySelector('.ai-reply-actions .icon-button svg')!.getBoundingClientRect();
+    return { gap: actions.top - content.bottom, iconGap: icon.top - content.bottom };
+  });
+  expect(answerLayout.gap).toBeGreaterThanOrEqual(-1);
+  expect(answerLayout.gap).toBeLessThanOrEqual(6);
+  expect(answerLayout.iconGap).toBeGreaterThanOrEqual(-1);
+  expect(answerLayout.iconGap).toBeLessThanOrEqual(4);
   await fit(page);
   await shot(page, 'reading-412');
 
