@@ -130,10 +130,8 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
       <button className="button button--accent" type="submit" disabled={submitting || sendDisabled || !draft.trim()}>{submitting ? '发送中…' : '发送'}</button>
     </div>
   </form> : <>
-    <div className="ai-user-bubble">
-      {attachments}
-      <div className="ai-message-content">{content}</div>
-    </div>
+    {attachments}
+    <div className="ai-message-content">{content}</div>
     <div className="ai-reply-actions ai-user-actions" role="group" aria-label="消息操作">
       <MessageVersions version={version} label="消息" />
       <CopyMessageButton content={content} />
