@@ -1,5 +1,6 @@
 /* Approved ordinary learning room. Coach/discussion views keep their existing presentation. */
-.scene-study-room {
+.ai-room.scene-study-room {
+  --room-header-height: calc(68px + max(12px, env(safe-area-inset-top)));
   --ink: #21323d;
   --ink-soft: #36576c;
   --muted: #668499;
@@ -25,23 +26,21 @@
   gap: 0;
   flex: none;
   margin: 0;
-  max-height: 108px;
-  min-height: 0;
-  overflow: hidden;
   padding: max(12px, env(safe-area-inset-top)) 20px 8px;
   border: 0;
   z-index: 20;
   background: transparent;
-  transition: max-height 180ms ease, padding 180ms ease;
+
 }
-.scene-study-room.room-header-hidden .ai-room-header { max-height: 0; padding-top: 0; padding-bottom: 0; pointer-events: none; }
+.scene-study-room .room-scroll-header { position: absolute; inset: 0 0 auto; z-index: 20; transform: translate3d(0, 0, 0); transition: transform 160ms ease-out; will-change: transform; }
+.scene-study-room .room-header-hidden .room-scroll-header { transform: translate3d(0, -100%, 0); pointer-events: none; }
 .scene-study-room .ai-room-heading { gap: 6px; min-width: 0; align-items: center; }
 .scene-study-room .ai-room-heading > button { flex: 0 0 30px; width: 30px; min-height: 44px; padding: 0; border: 0; background: none; color: #161b1f; }
 .scene-study-room .ai-room-heading > button svg { width: 21px; height: 21px; }
 .scene-study-room .ai-room-heading > button span { display: none; }
 .scene-study-room .room-conversation-title { position: relative; display: flex; align-items: center; width: max-content; min-width: 0; max-width: 100%; height: 60px; padding: 0 22px 4px 18px; margin: 0; }
 .room-conversation-title > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
-.room-conversation-title > span { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #161b1f; --room-title-size: 26px; font: 700 var(--room-title-size)/1.4 SceneGeometry,'Microsoft YaHei',sans-serif; letter-spacing: 0; transform: rotate(var(--room-title-frame-angle, -2deg)) skew(-11deg); }
+.room-conversation-title > span { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #161b1f; --room-title-size: 26px; font: 700 var(--room-title-size)/1.4 SceneGeometry,'Microsoft YaHei',sans-serif; letter-spacing: -.5px; transform: rotate(var(--room-title-frame-angle, -2deg)) skew(-11deg); }
 .room-more { align-self: center; }
 .room-more > summary { list-style: none; cursor: pointer; }
 .room-more > summary::-webkit-details-marker, .scene-composer-tools > summary::-webkit-details-marker { display: none; }
@@ -66,7 +65,8 @@
 .scene-study-room .ai-chat-with-map { gap: 0; }
 .scene-study-room .ai-room-chat { display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
 .scene-study-room .ai-chat-titlebar { display: none; }
-.scene-study-room .ai-message-list { flex: 1; min-height: 0; padding: 28px 20px 24px; scrollbar-width: thin; scrollbar-color: #d8e3ea transparent; }
+.scene-study-room .ai-message-list { flex: 1; min-height: 0; padding: calc(var(--room-header-height) + 20px) 20px 24px; clip-path: inset(var(--room-header-height) 0 0); transition: clip-path 160ms ease-out; scrollbar-width: thin; scrollbar-color: #d8e3ea transparent; }
+.scene-study-room .room-header-hidden .ai-message-list { clip-path: inset(0 0 0); }
 .scene-study-room .ai-message { max-width: 100%; min-width: 0; padding: 0; border: 0; margin: 0 0 28px; background: none; }
 .scene-study-room .ai-message--user, .scene-study-room .scene-composer { position: relative; isolation: isolate; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .scene-study-room .ai-message--user { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin: 0 8px 24px 26px; padding: 0; color: #21323d; width: auto; max-width: calc(100% - 34px); }
@@ -130,7 +130,7 @@
 .scene-study-room .scene-send:disabled { color: #9cabb4; background: #e7edf1; }
 .scene-study-room .scene-send:hover:not(:disabled) { background: #be2f1e; }
 @media (min-width: 700px) {
-  .scene-study-room .ai-message-list { padding: 30px 40px 24px; }
+  .scene-study-room .ai-message-list { padding-inline: 40px; }
 .scene-study-room .ai-message--user { max-width: 75%; margin-left: auto; }
 .scene-study-room .ai-user-bubble { padding: 14px 18px; }
   .scene-study-room .scene-composer:not(.is-expanded) { margin-right: 24px; margin-left: 20px; }
@@ -141,6 +141,7 @@
   .scene-study-room .ai-user-bubble { padding: 11px 14px; }
 }
 @media (max-height: 620px) {
+  .ai-room.scene-study-room { --room-header-height: calc(52px + max(8px, env(safe-area-inset-top))); }
   .scene-study-room .ai-room-header { padding-top: max(8px, env(safe-area-inset-top)); }
   .scene-study-room .room-conversation-title { height: 44px; }
   .room-conversation-title > span { --room-title-size: 24px; }
@@ -151,3 +152,5 @@
 .scene-study-room .room-more-panel > .ai-room-layer-anchor > button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: #fff; color: #3d5e72; font-size: 13px; text-align: left; }
 
 .scene-study-room .room-more-panel .ai-context-trigger span { display: inline; }
+
+@media (prefers-reduced-motion: reduce) { .scene-study-room .room-scroll-header, .scene-study-room .ai-message-list { transition: none; } }

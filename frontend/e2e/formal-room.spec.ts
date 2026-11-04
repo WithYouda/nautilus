@@ -29,6 +29,7 @@ async function fit(page: Page) {
   const messages = await page.locator('.ai-message-list').boundingBox();
   expect(composer!.y + composer!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(messages!.height).toBeGreaterThan(100);
+  expect(composer!.y + composer!.height).toBeGreaterThan(page.viewportSize()!.height - 20);
 }
 
 test('approved room keeps real message, attachment, edit, stop and menu flows usable', async ({ page }) => {
@@ -67,7 +68,9 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   expect(userBubbleBox!.width).toBeLessThan(await page.locator('.ai-message-list').evaluate(node => node.clientWidth * 0.8));
   expect(userActionsBox!.y).toBeGreaterThanOrEqual(userBubbleBox!.y + userBubbleBox!.height - 1);
   const titleFrame = page.locator('.room-conversation-title svg');
-  await expect(titleFrame).toHaveCSS('fill', 'none');
+  await expect(titleFrame.locator('path').first()).toHaveAttribute('fill', '#D73520');
+  await expect(titleFrame.locator('path').nth(1)).toHaveAttribute('fill', '#161B1F');
+  await expect(page.locator('.room-scroll-header')).toHaveCSS('transition-property', 'transform');
   await expect(page.locator('.ai-room-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await fit(page);
   await shot(page, 'reading-412');
@@ -78,10 +81,18 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   const listBox = await messageList.boundingBox();
   await page.mouse.move(listBox!.x + listBox!.width / 2, listBox!.y + listBox!.height / 2);
   await page.mouse.wheel(0, 650);
-  await expect(page.locator('.scene-study-room')).toHaveClass(/room-header-hidden/);
+  await expect(page.locator('.ai-room-chat')).toHaveClass(/room-header-hidden/);
+  // Hiding must not resize the scroller or bounce back on its own.
+  await page.waitForTimeout(220);
+  await expect(page.locator('.ai-room-chat')).toHaveClass(/room-header-hidden/);
+  const hiddenBox = await messageList.boundingBox();
+  expect(hiddenBox!.height).toBeCloseTo(listBox!.height, 0);
+  expect(hiddenBox!.y).toBeCloseTo(listBox!.y, 0);
   await page.mouse.wheel(0, -650);
-  await expect(page.locator('.scene-study-room')).not.toHaveClass(/room-header-hidden/);
-  await page.locator('.ai-room-header').waitFor();
+  await expect(page.locator('.ai-room-chat')).not.toHaveClass(/room-header-hidden/);
+  await page.waitForTimeout(220);
+  await expect(page.locator('.ai-room-chat')).not.toHaveClass(/room-header-hidden/);
+  expect((await messageList.boundingBox())!.height).toBeCloseTo(listBox!.height, 0);
   await page.setViewportSize({ width: 412, height: 915 });
 
   await page.getByRole('button', { name: '复制代码', exact: true }).click();

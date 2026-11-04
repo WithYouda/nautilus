@@ -3,35 +3,62 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, ty
 import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
-export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, onScrollDirection }: {
+export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, scrollHeader, scrollKey }: {
   title: string; children: ReactNode; notice?: ReactNode; composer?: ReactNode;
   messagesRef?: RefObject<HTMLDivElement | null>; autoFollow?: boolean; followToken?: string | number;
-  onScrollDirection?: (direction: 'up' | 'down') => void;
+  scrollHeader?: ReactNode; scrollKey?: string;
 }) {
   const localRef = useRef<HTMLDivElement>(null);
   const ref = messagesRef ?? localRef;
   const pinned = useRef(true);
   const lastScrollTop = useRef(0);
-  const programmaticScroll = useRef(false);
+  const directionDistance = useRef(0);
+  const userScrollUntil = useRef(0);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  useLayoutEffect(() => {
+    setHeaderHidden(false);
+    directionDistance.current = 0;
+    userScrollUntil.current = 0;
+  }, [scrollKey]);
   useLayoutEffect(() => { pinned.current = true; }, [followToken]);
   useLayoutEffect(() => {
     if (autoFollow && pinned.current && ref.current) {
-      programmaticScroll.current = true;
       ref.current.scrollTop = ref.current.scrollHeight;
-      requestAnimationFrame(() => { programmaticScroll.current = false; });
+      // Record the actual clamped position now, so follow scrolling has no direction.
+      lastScrollTop.current = ref.current.scrollTop;
+      directionDistance.current = 0;
     }
   }, [children, autoFollow, ref]);
-  useLayoutEffect(() => { lastScrollTop.current = ref.current?.scrollTop ?? 0; }, [followToken, ref]);
-  return <section className="ai-room-chat tool-panel">
+  function markUserScroll(target: EventTarget) {
+    if (target instanceof Element && target.closest('.room-scroll-header')) return;
+    userScrollUntil.current = performance.now() + 1500;
+  }
+  return <section className={`ai-room-chat tool-panel${headerHidden ? ' room-header-hidden' : ''}`}>
     <div className="ai-chat-titlebar"><div className="ai-chat-title-copy"><h2>{title}</h2></div></div>
-    <div className="ai-message-list" ref={ref} onScroll={event => {
-      const node = event.currentTarget;
-      const next = node.scrollTop;
-      pinned.current = node.scrollHeight - next - node.clientHeight < 48;
-      const delta = next - lastScrollTop.current;
-      lastScrollTop.current = next;
-      if (!programmaticScroll.current && Math.abs(delta) > 2) onScrollDirection?.(delta > 0 ? 'down' : 'up');
-    }} aria-live="off">{children}</div>
+    {scrollHeader && <div className="room-scroll-header" inert={headerHidden}>{scrollHeader}</div>}
+    <div className="ai-message-list" ref={ref}
+      onWheel={event => markUserScroll(event.target)}
+      onTouchMove={event => markUserScroll(event.target)}
+      onPointerDown={event => markUserScroll(event.target)}
+      onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) markUserScroll(event.target); }}
+      onScroll={event => {
+        const node = event.currentTarget;
+        const next = Math.max(0, node.scrollTop);
+        pinned.current = node.scrollHeight - next - node.clientHeight < 48;
+        const delta = next - lastScrollTop.current;
+        lastScrollTop.current = next;
+        if (!scrollHeader) return;
+        if (next <= 0) { setHeaderHidden(false); directionDistance.current = 0; return; }
+        if (performance.now() > userScrollUntil.current || Math.abs(delta) < 0.5) return;
+        // A reversal starts a fresh threshold; tiny finger movements don't toggle the header.
+        directionDistance.current = Math.sign(delta) === Math.sign(directionDistance.current) ? directionDistance.current + delta : delta;
+        if (Math.abs(directionDistance.current) >= 18) {
+          setHeaderHidden(directionDistance.current > 0);
+          directionDistance.current = 0;
+        }
+      }} aria-live="off">
+      {children}
+    </div>
     <div className="ai-chat-notice">{notice}</div>
     {composer}
   </section>;
