@@ -15,7 +15,7 @@ def private(response: Response):
     response.headers['Cache-Control'] = 'no-store'
 
 router = APIRouter(prefix='/api/learning/home', dependencies=[Depends(private)])
-ERRORS = {'invalid_date_range': '请选择有效的起止日期。', 'invalid_timezone': '请选择有效时区。', 'version_conflict': '计时已在另一处更新，请刷新后操作。', 'clock_state_conflict': '计时状态已变化，请刷新后操作。', 'clock_regression': '服务时间发生回退，请校准时间后重试。', 'idempotency_conflict': '重试内容已变化，请刷新后操作。'}
+ERRORS = {'invalid_date_range': '请选择有效的起止日期。', 'invalid_timezone': '请选择有效时区。', 'version_conflict': '计时已在另一处更新，请刷新后操作。', 'invalid_duration': '请选择1分钟至23小时59分钟。', 'clock_state_conflict': '计时状态已变化，请刷新后操作。', 'clock_regression': '服务时间发生回退，请校准时间后重试。', 'idempotency_conflict': '重试内容已变化，请刷新后操作。'}
 
 def invoke(method, *args):
     try: return method(*args)
@@ -24,7 +24,8 @@ def invoke(method, *args):
 
 class ClockChange(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    operation: Literal['start', 'pause', 'resume', 'finish']
+    operation: Literal['start', 'restart', 'pause', 'resume', 'finish']
+    duration_seconds: int | None = Field(default=None, ge=60, le=86340, strict=True)
     expected_revision: int = Field(ge=0)
     request_key: str = Field(min_length=1, max_length=200)
 
@@ -34,7 +35,7 @@ def clock(request: Request, identity=Depends(current_identity)):
 
 @router.post('/clock')
 def change(payload: ClockChange, request: Request, identity=Depends(current_identity)):
-    return invoke(request.app.state.study_clock.change, identity, payload.operation, payload.expected_revision, payload.request_key)
+    return invoke(request.app.state.study_clock.change, identity, payload.operation, payload.expected_revision, payload.request_key, payload.duration_seconds)
 
 @router.get('/statistics')
 def stats(request: Request, anchor: date, timezone: str = 'UTC', kind: Literal['day','week','month','year','range'] = 'week', end: date | None = None, identity=Depends(current_identity)):

@@ -82,6 +82,9 @@ public class LocalRuntimeService extends Service {
         LocalRuntimeService service = instance;
         if (service != null) service.main.post(() -> { if (instance == service) service.showGeneration(value); });
     }
+    public static void clockState(String value) {
+        if (application != null) StudyClockAlarm.update(application, value);
+    }
     public static boolean generating() { return instance != null && !"[]".equals(instance.generations); }
     private void showGeneration(String value) {
         if (generations.equals(value)) return;

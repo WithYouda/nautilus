@@ -1,12 +1,20 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v12仍是最后交付下载目录及Google Drive的包；11-04的v13仅为已安装到Nautilus_S5_Check的本地试用构建，未交付。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v14已安装到Nautilus_S5_Check并放入下载目录供真机测试；Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新本地版本号 13（`2026.11.01.13`）；关闭 WebView 调试。已覆盖安装到 `Nautilus_S5_Check`；作者最后收到的包仍为v12，v13未发布。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 14（`2026.11.04.14`）；关闭 WebView 调试。已覆盖安装到 `Nautilus_S5_Check`；本次需验收原生触觉与锁屏提醒，v14已留真机包。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## 学习计时与倒计时（2026-11-04）
+
+v14按通过的原型提供直接暂停/结束、模式切换、循环滚轮与分层模糊。原生桥只开放触觉tick及通知权限请求，不接受网页提交任意闹钟；受信Python在计时事务提交后读取本机身份下的截止时间并同步系统闹钟，暂停/结束撤销，过期通知按period去重。触觉采用CLOCK_TICK，遵守系统设置且40ms节流。返回先收滚轮、再收浮层，之后才收全屏编辑。
+
+StudyClockAlarm使用setAndAllowWhileIdle，不新增精确闹钟特殊权限或长期前台服务；后台或进程退出仍可通知，但系统可延迟投递（模拟器已观察到延迟）。强制停止/设备重启不保证通知。数据在运行服务或再次启动时按原截止时间核对，不多记延迟时长。Android启动使用既有upgrade_learning_database，自动保留学习库升级前后备份及完整性检查。057仅增加本地倒计时执行设置；导入时清除，不启动源设备计时。
+
+独立检查包的暂停撤销、进程终止后通知、启动核对及返回交互已通过；正式包升级保留已有计时/草稿，包内77个网页资源与构建一致。小米13的震感、HyperOS锁屏/权限及键盘仍待真实验收。
 
 ## 当前证据
 

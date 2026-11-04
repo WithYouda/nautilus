@@ -80,9 +80,9 @@ test('compact room preserves readable titles and accessible clock controls', asy
   await page.getByLabel('对话更多操作', { exact: true }).click();
   const clock = page.locator('.scene-composer .room-clock');
   await clock.getByLabel('学习计时', { exact: true }).click();
-  await clock.getByRole('button', { name: '开始计时' }).click();
-  await expect(clock.getByRole('button', { name: '暂停', exact: true })).toBeVisible();
-  await clock.getByRole('button', { name: '暂停', exact: true }).click();
+  await page.getByRole('button', { name: '计时', exact: true }).click();
+  await expect(clock.getByRole('button', { name: '暂停计时', exact: true })).toBeVisible();
+  await clock.getByRole('button', { name: '暂停计时', exact: true }).click();
   await expect(clock.getByRole('button', { name: '继续计时' })).toBeVisible();
   await page.screenshot({ path: '../tmp/room-space-check/clock-360.png' });
   await clock.getByRole('button', { name: '结束计时', exact: true }).click();

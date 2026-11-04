@@ -55,12 +55,12 @@ test('room draft grows to four lines and survives full-screen editing, tools and
   expect(ordered[0]).toBeLessThan(ordered[1]); expect(ordered[1]).toBeLessThan(ordered[2]);
   const clock = composer.locator('.room-clock');
   await clock.getByLabel('学习计时', { exact: true }).click();
-  await clock.getByRole('button', { name: '开始计时', exact: true }).click();
-  await clock.getByRole('button', { name: '暂停', exact: true }).click();
+  await page.getByRole('button', { name: '计时', exact: true }).click();
+  await clock.getByRole('button', { name: '暂停计时', exact: true }).click();
   await expect(clock.getByRole('button', { name: '继续计时', exact: true })).toBeVisible();
   await clock.getByRole('button', { name: '结束计时', exact: true }).click();
   await input.click({ position: { x: 8, y: 8 } });
-  await expect(clock).not.toHaveAttribute('open');
+  await expect(page.getByRole('dialog', { name: '计时设置' })).toHaveCount(0);
   await expect(input).toHaveValue(draft);
   await collapse.click();
   await expect.poll(height).toBe(100);

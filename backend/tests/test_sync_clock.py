@@ -50,9 +50,9 @@ def change(service, operation, revision, at):
 def runtime(database):
     store = SyncStore(database, PayloadCipher(Fernet.generate_key()), workspace_id="synthetic-workspace",
                       actor_id="synthetic-actor", device_id="synthetic-device", partition="learning")
-    result = SimpleNamespace(stores={"learning": store}, owner_mapping={OWNER: PORTABLE_OWNER},
+    result = SimpleNamespace(local=SimpleNamespace(baseline=False), stores={"learning": store}, owner_mapping={OWNER: PORTABLE_OWNER},
                              workspace="synthetic-workspace", device="synthetic-device",
-                             check_revision=lambda *_: None)
+                             check_revision=lambda *_: None, source_device=lambda _: "synthetic-device")
     # Exercise the existing record primitive without requiring trigger/host integration.
     result._record = MethodType(CaptureRuntime._record, result)
     return result

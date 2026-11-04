@@ -1,6 +1,8 @@
 """Manual stopwatch and calendar statistics. No inferred or backfilled study time."""
 from __future__ import annotations
 
+import asyncio
+import logging
 import calendar
 import json
 import uuid
@@ -36,6 +38,8 @@ class StudyClock:
         self.learning = learning
         self.db = learning.database
         self.now = lambda: datetime.now(UTC)
+        self.monitor = None
+        self.on_change = lambda: None
 
     def _state(self, owner, now):
         clock = self.db.fetchone('SELECT revision FROM study_clock WHERE owner_id=?', (owner,))
@@ -44,17 +48,30 @@ class StudyClock:
         if period:
             intervals = self.db.fetchall('SELECT * FROM study_clock_interval WHERE period_id=? ORDER BY started_at', (period['id'],))
             period['seconds'] = sum((max(instant(i['started_at']), instant(i['ended_at']) if i['ended_at'] else now) - instant(i['started_at'])).total_seconds() for i in intervals)
-        return {'revision': clock['revision'] if clock else 0, 'period': period, 'server_now': now.isoformat()}
+            countdown = self.db.fetchone('SELECT duration_seconds FROM study_countdown WHERE period_id=?', (period['id'],))
+            period['duration_seconds'] = countdown['duration_seconds'] if countdown else None
+            period['deadline_at'] = (now + timedelta(seconds=max(0, countdown['duration_seconds'] - period['seconds']))).isoformat() if countdown and period['status'] == 'running' else None
+        completed = self.db.fetchone('''SELECT c.period_id,c.completed_at FROM study_countdown c
+            JOIN study_clock_period p ON p.id=c.period_id WHERE p.owner_id=? AND p.execution_device_id=''
+            AND c.completed_at IS NOT NULL ORDER BY c.completed_at DESC LIMIT 1''', (owner,))
+        return {'revision': clock['revision'] if clock else 0, 'period': period, 'server_now': now.isoformat(),
+                'completed': dict(completed) if completed else None}
 
     def get(self, identity):
         self.learning.principal(identity)
+        self.expire()
         with self.db.transaction():
             return self._state(identity['id'], self.now())
 
-    def change(self, identity, operation, revision, key):
+    def change(self, identity, operation, revision, key, duration_seconds=None):
         self.learning.principal(identity)
         owner = identity['id']
-        fingerprint = json.dumps([operation, revision])
+        if operation not in ('start', 'restart', 'pause', 'resume', 'finish'):
+            raise DomainError('clock_state_conflict', 409)
+        if duration_seconds is not None and (operation not in ('start', 'restart') or type(duration_seconds) is not int or not 60 <= duration_seconds <= 86340):
+            raise DomainError('invalid_duration', 422)
+        self.expire()
+        fingerprint = json.dumps([operation, revision] + ([duration_seconds] if duration_seconds is not None else []))
         with self.db.transaction(immediate=True) as conn:
             now = self.now()
             stamp = now.isoformat()
@@ -73,10 +90,15 @@ class StudyClock:
             status = period['status'] if period else None
             if (operation == 'start' and status is not None) or (operation == 'pause' and status != 'running') or (operation == 'resume' and status != 'paused') or (operation == 'finish' and status is None):
                 raise DomainError('clock_state_conflict', 409)
-            if operation == 'start':
+            if operation == 'restart' and period:
+                conn.execute('UPDATE study_clock_interval SET ended_at=? WHERE period_id=? AND ended_at IS NULL', (stamp, period['id']))
+                conn.execute("UPDATE study_clock_period SET status='finished',finished_at=? WHERE id=?", (stamp, period['id']))
+            if operation in ('start', 'restart'):
                 period = {'id': str(uuid.uuid4())}
                 conn.execute("INSERT INTO study_clock_period (id,owner_id,status,started_at,finished_at,execution_device_id) VALUES (?,?,'running',?,NULL,'')", (period['id'], owner, stamp))
-            if operation in ('start', 'resume'):
+                if duration_seconds is not None:
+                    conn.execute('INSERT INTO study_countdown VALUES (?,?,NULL)', (period['id'], duration_seconds))
+            if operation in ('start', 'restart', 'resume'):
                 conn.execute('INSERT INTO study_clock_interval VALUES (?,?,?,NULL)', (str(uuid.uuid4()), period['id'], stamp))
                 conn.execute("UPDATE study_clock_period SET status='running' WHERE id=? AND owner_id=? AND execution_device_id=''", (period['id'],owner))
             else:
@@ -84,10 +106,70 @@ class StudyClock:
                 conn.execute("UPDATE study_clock_period SET status=?, finished_at=? WHERE id=? AND owner_id=? AND execution_device_id=''", ('finished' if operation == 'finish' else 'paused', stamp if operation == 'finish' else None, period['id'],owner))
             conn.execute('INSERT INTO study_clock VALUES (?,?,?) ON CONFLICT(owner_id) DO UPDATE SET revision=excluded.revision, changed_at=excluded.changed_at', (owner, revision + 1, stamp))
             conn.execute('INSERT INTO study_clock_request VALUES (?,?,?)', (owner, key, fingerprint))
-            return self._state(owner, now)
+            result = self._state(owner, now)
+        self.notify_change()
+        return result
+
+    def expire(self):
+        """Close due local countdowns at the budget boundary, even after process downtime."""
+        if not self.db.fetchone("""SELECT 1 FROM study_clock_period p JOIN study_countdown c ON c.period_id=p.id
+                WHERE p.status='running' AND p.execution_device_id='' LIMIT 1"""):
+            return
+        changed = False
+        with self.db.transaction(immediate=True) as conn:
+            now = self.now()
+            rows = conn.execute("""SELECT p.id,p.owner_id,c.duration_seconds FROM study_clock_period p
+                JOIN study_countdown c ON c.period_id=p.id
+                WHERE p.status='running' AND p.execution_device_id=''""").fetchall()
+            for row in rows:
+                intervals = conn.execute('SELECT * FROM study_clock_interval WHERE period_id=?', (row['id'],)).fetchall()
+                closed = sum((instant(i['ended_at']) - instant(i['started_at'])).total_seconds() for i in intervals if i['ended_at'])
+                active = next((i for i in intervals if i['ended_at'] is None), None)
+                if active is None: continue
+                deadline = instant(active['started_at']) + timedelta(seconds=max(0, row['duration_seconds'] - closed))
+                if deadline > now: continue
+                stamp = deadline.isoformat()
+                conn.execute('UPDATE study_clock_interval SET ended_at=? WHERE id=?', (stamp, active['id']))
+                conn.execute("UPDATE study_clock_period SET status='finished',finished_at=? WHERE id=?", (stamp, row['id']))
+                conn.execute('UPDATE study_countdown SET completed_at=? WHERE period_id=?', (stamp, row['id']))
+                conn.execute('UPDATE study_clock SET revision=revision+1,changed_at=? WHERE owner_id=?', (stamp, row['owner_id']))
+                changed = True
+        if changed: self.notify_change()
+
+    def notify_change(self):
+        # A platform notification failure must not turn a committed record into an API failure.
+        try: self.on_change()
+        except Exception: logging.getLogger('nautilus.clock').exception('Countdown platform update failed')
+
+    def native_state(self, owner, publish=lambda _: None):
+        with self.db.transaction():
+            state = self._state(owner, self.now())
+            period = state['period']
+            deadline = period and period['deadline_at']
+            result = {'period': period['id'] if deadline else '',
+                    'deadline': round(instant(deadline).timestamp() * 1000) if deadline else 0,
+                    'completed': state['completed']['period_id'] if state['completed'] else ''}
+            publish(result)
+            return result
+
+    def start_monitor(self):
+        async def watch():
+            while True:
+                try:
+                    self.expire()
+                    self.notify_change()
+                except Exception: logging.getLogger('nautilus.clock').exception('Countdown expiration failed')
+                await asyncio.sleep(1)
+        self.monitor = asyncio.create_task(watch())
+
+    async def shutdown(self):
+        if self.monitor:
+            self.monitor.cancel()
+            await asyncio.gather(self.monitor, return_exceptions=True)
 
     def stats(self, identity, kind, anchor, timezone_name, end=None):
         self.learning.principal(identity)
+        self.expire()
         tz = zone(timezone_name)
         if kind == 'range':
             if end is None or end < anchor or not (1900 <= anchor.year <= end.year <= 9998):

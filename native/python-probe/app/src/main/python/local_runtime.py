@@ -190,7 +190,8 @@ async def _serve(directory, web_root, state, configure):
     root.mkdir(exist_ok=True)
     migrations = Path(app.__file__).parent / 'migrations'
     Database(root/'nautilus.sqlite3', migrations).close()
-    open_learning_database(root/'learning.sqlite3').close()
+    from app.learning_production import upgrade_learning_database
+    upgrade_learning_database(root/'learning.sqlite3', root/'backups/schema', authorized=True)
     settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
                         runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
                         session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
@@ -255,6 +256,15 @@ async def _serve(directory, web_root, state, configure):
     from app.generation_activity import watch as watch_answers
     activity = asyncio.create_task(watch_answers(application,
         lambda value:jclass('com.nautilus.pythonprobe.LocalRuntimeService').generationState(value)))
+    clock = application.state.study_clock
+    clock_owner = application.state.auth.ensure_local_identity()['id']
+    def clock_changed():
+        # Read and deliver under one DB lock so concurrent pause/start cannot reorder alarms.
+        clock.native_state(clock_owner, lambda snapshot:
+            jclass('com.nautilus.pythonprobe.LocalRuntimeService').clockState(json.dumps(snapshot)))
+    clock.on_change = clock_changed
+    clock.expire()
+    clock.notify_change()
     finish_initial_import_startup(directory)
     state['ready'].set()
     try:

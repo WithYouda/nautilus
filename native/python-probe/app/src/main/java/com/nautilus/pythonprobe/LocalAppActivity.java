@@ -96,6 +96,7 @@ public class LocalAppActivity extends Activity {
         web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
         web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
         web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
+        web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
         web.setDownloadListener((url, userAgent, disposition, mime, length) -> {
             if (onLocalPage()) exports.download(url, disposition, mime);
         });
@@ -318,6 +319,20 @@ public class LocalAppActivity extends Activity {
         });
         return true;
     }
+    private final class ClockEntry {
+        private long lastTick;
+        @JavascriptInterface public void tick() {
+            runOnUiThread(() -> {
+                long now = SystemClock.elapsedRealtime();
+                if (!onLocalPage() || !hasWindowFocus() || now - lastTick < 40) return;
+                lastTick = now;
+                web.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            });
+        }
+        @JavascriptInterface public void notifications() {
+            runOnUiThread(() -> { if (onLocalPage()) requestGenerationNotifications(); });
+        }
+    }
     public static void requestGenerationNotifications() {
         LocalAppActivity activity = current.get();
         if (activity == null || Build.VERSION.SDK_INT < 33) return;
@@ -335,7 +350,7 @@ public class LocalAppActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
-        web.evaluateJavascript("(()=>{const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
+        web.evaluateJavascript("(()=>{if(document.querySelector('.clock-veil')){window.dispatchEvent(new Event('nautilus:clock-back'));return true;}const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
             if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
         });
     }

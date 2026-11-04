@@ -316,6 +316,7 @@ def create_app(
                     from .sync_storage import SyncStorageError
                     raise SyncStorageError('sync_transport_requires_runtime')
                 app.state.sync_transport=await sync_transport_factory(app.state.sync_capture)
+            app.state.study_clock.start_monitor()
             coach_service.start_monitor()
             yield
         finally:
@@ -324,6 +325,7 @@ def create_app(
                 await control.close()
             if app.state.sync_transport is not None:
                 await app.state.sync_transport.close();app.state.sync_transport=None
+            await app.state.study_clock.shutdown()
             outbound_approvals.close()
             await app.state.python_execution.shutdown()
             await coach_service.shutdown()

@@ -51,7 +51,7 @@ def test_stage_upgrades_pair_preserves_original_and_keeps_old_execution_remote(t
             assert db.execute('SELECT device_id FROM local_identity').fetchone()[0] == 'new-android-device'
             assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     with closing(sqlite3.connect(stage / 'learning.sqlite3')) as db:
-        assert db.execute('SELECT count(*) FROM schema_migrations').fetchone()[0] == 46
+        assert db.execute('SELECT count(*) FROM schema_migrations').fetchone()[0] == 47
         assert db.execute('SELECT content FROM learning_material_original').fetchone()[0] == b'synthetic-original-bytes'
         assert db.execute('SELECT status,execution_device_id FROM study_clock_period').fetchone() == ('running', 'old-device')
         assert db.execute('SELECT ended_at FROM study_clock_interval').fetchone()[0] is None
@@ -117,3 +117,18 @@ def test_legacy_task_timer_is_not_silently_resumed_or_completed_on_another_devic
             prepare_initial_import(source, tmp_path / 'stage', device_id='new-android-device')
         assert main.fetchone('SELECT status,ended_at FROM study_session')[:] == ('running', None)
         assert not (tmp_path / 'stage').exists()
+
+
+def test_import_does_not_resume_source_countdown(tmp_path):
+    with source_pair(tmp_path, learning_version=57) as (main, learning):
+        with learning.transaction() as c:
+            c.execute("INSERT INTO study_clock_period VALUES ('countdown','owner','running',?,NULL,'')", (STAMP,))
+            c.execute("INSERT INTO study_clock_interval VALUES ('interval','countdown',?,NULL)", (STAMP,))
+            c.execute("INSERT INTO study_countdown VALUES ('countdown',300,NULL)")
+        source=tmp_path/'snapshot'
+        create_initial_import_snapshot(main.database_path,learning.database_path,source)
+    stage=tmp_path/'stage'
+    prepare_initial_import(source,stage,device_id='new-android-device')
+    with closing(sqlite3.connect(stage/'learning.sqlite3')) as db:
+        assert db.execute('SELECT count(*) FROM study_countdown').fetchone()[0]==0
+        assert db.execute('SELECT status,execution_device_id FROM study_clock_period').fetchone()==('running','old-device')

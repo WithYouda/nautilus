@@ -38,8 +38,8 @@
 .room-conversation-title > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room-conversation-title > span { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #161b1f; --room-title-size: 30px; font: 700 var(--room-title-size)/1.4 SceneGeometry,'Microsoft YaHei',sans-serif; letter-spacing: -.5px; transform: skew(-9deg); }
 .room-more { align-self: center; }
-.room-more > summary, .room-clock > summary { list-style: none; cursor: pointer; }
-.room-more > summary::-webkit-details-marker, .room-clock > summary::-webkit-details-marker, .scene-composer-tools > summary::-webkit-details-marker { display: none; }
+.room-more > summary { list-style: none; cursor: pointer; }
+.room-more > summary::-webkit-details-marker, .scene-composer-tools > summary::-webkit-details-marker { display: none; }
 .room-more > summary { display: grid; place-items: center; width: 44px; height: 44px; color: #6d7c85; }
 .room-more[open] > summary { color: #d73520; background: #f5f8fa; }
 .room-more-panel { position: absolute; z-index: 40; top: calc(100% - 4px); right: 20px; width: min(320px, calc(100vw - 40px)); max-height: calc(100dvh - 200px); overflow: auto; background: #fff; border: 1px solid #bdced9; padding: 10px; box-shadow: 0 12px 35px #1c33431c; }
@@ -58,12 +58,6 @@
 .room-context-row .ai-context-trigger svg { display: none; }
 .room-context-row .ai-context-trigger:before { content: ''; height: 10px; width: 3px; flex: none; background: #7597ac; margin-right: 3px; }
 .scene-study-room .room-context-row .ai-context-trigger span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.room-clock { position: relative; flex: none; }
-.room-clock > summary { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #34576c; cursor: pointer; }
-.room-clock svg { color: #7796a9; }
-.room-clock-panel { position: absolute; z-index: 50; right: 0; bottom: calc(100% + 8px); min-width: 170px; max-height: 50dvh; overflow: auto; padding: 12px; border: 1px solid #bdced9; background: #fff; box-shadow: 0 12px 35px #1c33431c; font-size: 13px; }
-.room-clock-panel p { margin: 0 0 8px; }
-.room-clock-panel button { display: block; min-height: 44px; border: 0; background: none; color: #36576c; width: 100%; text-align: left; }
 .scene-study-room .ai-chat-with-map { gap: 0; }
 .scene-study-room .ai-room-chat { display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
 .scene-study-room .ai-chat-titlebar { display: none; }

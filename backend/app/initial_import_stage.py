@@ -167,6 +167,7 @@ def prepare_initial_import(snapshot: Path, destination: Path, *, device_id: str,
             for table in ('learning_coach_run', 'learning_commitment_run', 'learning_graph_run', 'learning_session',
                           'learning_coach_reminder', 'study_clock_period'):
                 db.execute(f"UPDATE {table} SET execution_device_id=? WHERE execution_device_id=''", (source_device,))
+            db.execute('DELETE FROM study_countdown')
             db.execute('UPDATE learning_coach_settings SET enabled=0')
             for row in db.execute('SELECT owner_id,settings_json FROM learning_coach_reminder_settings').fetchall():
                 settings = json.loads(row['settings_json']); settings.update(enabled=False, browser_enabled=False)
