@@ -19,7 +19,10 @@ export default function ConversationTitle({ title }: { title: string }) {
         text.style.fontSize = `${size}px`;
         while (size > 20 && text.scrollWidth > text.clientWidth) text.style.fontSize = `${--size}px`;
       }
-      setWidth(node.getBoundingClientRect().width);
+      const frameWidth = node.getBoundingClientRect().width;
+      const frameAngle = -Math.atan2(8, Math.max(1, frameWidth - 17)) * 180 / Math.PI;
+      text.style.setProperty('--room-title-frame-angle', `${frameAngle.toFixed(2)}deg`);
+      setWidth(frameWidth);
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node.parentElement ?? node);
