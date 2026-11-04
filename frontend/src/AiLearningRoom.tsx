@@ -359,6 +359,7 @@ export default function AiLearningRoom({
   const effectiveScope: AiContextScope = contextScope ?? (task ? "task" : "independent");
   const effectiveTargetId = targetId ?? (effectiveScope === "task" ? task?.id ?? null : null);
   const [detail, setDetail] = useState<AiConversationDetail | null>(null);
+  const [roomHeaderHidden, setRoomHeaderHidden] = useState(false);
   const [context, setContext] = useState<AiLearningContext | null>(null);
   const [status, setStatus] = useState<RoomStatus>("loading");
   const [entryReady, setEntryReady] = useState(false);
@@ -498,6 +499,7 @@ export default function AiLearningRoom({
   },[status,currentRun?.id,runProgress?.id,runProgress?.progress.phase]);
 
   const conversationId = detail?.conversation.id ?? null;
+  useEffect(() => { setRoomHeaderHidden(false); }, [conversationId]);
   const modelControl = useModelControl(conversationId ? 'conversation' : learningBrief?.action_id ? 'task' : 'global', conversationId ?? learningBrief?.action_id ?? 'default');
   const modelEffective = modelControl.config?.effective;
   const sharedState = useConversationState('conversation', detail?.conversation.identity_id ?? null, conversationId, async () => {
@@ -1472,7 +1474,7 @@ export default function AiLearningRoom({
       <button className="button button--quiet" type="button" onClick={() => setCompletionOpen(false)}>返回学习室</button>
       <LearningCompletion key={learningBrief.delegation_id} delegationId={learningBrief.delegation_id} onCompleted={onBack} />
     </div></div>}
-    <div ref={roomRef} className={`ai-room${coachMode ? " coach-room" : ""}${scene ? " scene-study-room" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
+    <div ref={roomRef} className={`ai-room${coachMode ? " coach-room" : ""}${scene ? " scene-study-room" : ""}${scene && roomHeaderHidden ? " room-header-hidden" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
       <header className="ai-room-header">
         <div className="ai-room-heading">
           <button className="button button--quiet button--compact button--with-icon" onClick={onBack} disabled={branchBusy} aria-label="返回工作区">
@@ -1498,7 +1500,7 @@ export default function AiLearningRoom({
       <ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: detail?.messages.filter(message => !message.source_scope?.purged).at(-1)?.id ?? null, paths: {} }); }} />
       {anchorRestoreFailed && <button className="text-button" type="button" disabled={sharedState.busy} onClick={() => {void sharedState.reload().then(()=>{setError('');setAnchorRetry(value=>value+1);});}}>重试恢复原位置</button>}
       {!scene && branchMap}
-      <LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} notice={<>
+      <LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} onScrollDirection={direction => setRoomHeaderHidden(direction === 'down')} notice={<>
           {status==='submitting' && <p role="status">准备请求…</p>}
           <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun)} />
           {detail?.branch_origin && <p className="ai-branch-origin">从另一对话分出 · <button className="text-button" type="button" disabled={branchBusy} onClick={() => void handleConversationSwitch(detail.branch_origin!.conversation_id)}>返回原对话</button></p>}

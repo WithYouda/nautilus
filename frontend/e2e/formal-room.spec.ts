@@ -51,8 +51,38 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await finish(page);
   await expect(page.locator('.ai-message--user')).toContainText('words[-1]');
   await expect(page.locator('.room-conversation-title')).not.toHaveText('学习室');
+  const teacherBody = page.locator('.ai-message--assistant .ai-message-content').first();
+  const teacherActions = page.locator('.ai-message--assistant .ai-reply-actions').first();
+  const teacherBodyBox = await teacherBody.boundingBox();
+  const teacherActionsBox = await teacherActions.boundingBox();
+  expect(teacherBodyBox).not.toBeNull();
+  expect(teacherActionsBox).not.toBeNull();
+  expect(teacherActionsBox!.y - (teacherBodyBox!.y + teacherBodyBox!.height)).toBeLessThan(28);
+  const userBubble = page.locator('.ai-message--user .ai-user-bubble').first();
+  const userActions = page.locator('.ai-message--user .ai-user-actions').first();
+  const userBubbleBox = await userBubble.boundingBox();
+  const userActionsBox = await userActions.boundingBox();
+  expect(userBubbleBox).not.toBeNull();
+  expect(userActionsBox).not.toBeNull();
+  expect(userBubbleBox!.width).toBeLessThan(await page.locator('.ai-message-list').evaluate(node => node.clientWidth * 0.8));
+  expect(userActionsBox!.y).toBeGreaterThanOrEqual(userBubbleBox!.y + userBubbleBox!.height - 1);
+  const titleFrame = page.locator('.room-conversation-title svg');
+  await expect(titleFrame).toHaveCSS('fill', 'none');
+  await expect(page.locator('.ai-room-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await fit(page);
   await shot(page, 'reading-412');
+
+  await page.setViewportSize({ width: 412, height: 600 });
+  const messageList = page.locator('.ai-message-list');
+  await messageList.evaluate(node => { node.scrollTop = 0; });
+  const listBox = await messageList.boundingBox();
+  await page.mouse.move(listBox!.x + listBox!.width / 2, listBox!.y + listBox!.height / 2);
+  await page.mouse.wheel(0, 650);
+  await expect(page.locator('.scene-study-room')).toHaveClass(/room-header-hidden/);
+  await page.mouse.wheel(0, -650);
+  await expect(page.locator('.scene-study-room')).not.toHaveClass(/room-header-hidden/);
+  await page.locator('.ai-room-header').waitFor();
+  await page.setViewportSize({ width: 412, height: 915 });
 
   await page.getByRole('button', { name: '复制代码', exact: true }).click();
   await expect(page.locator('.python-block')).toContainText('已复制');

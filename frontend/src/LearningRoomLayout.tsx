@@ -3,20 +3,35 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, ty
 import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
-export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken }: {
+export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, onScrollDirection }: {
   title: string; children: ReactNode; notice?: ReactNode; composer?: ReactNode;
   messagesRef?: RefObject<HTMLDivElement | null>; autoFollow?: boolean; followToken?: string | number;
+  onScrollDirection?: (direction: 'up' | 'down') => void;
 }) {
   const localRef = useRef<HTMLDivElement>(null);
   const ref = messagesRef ?? localRef;
   const pinned = useRef(true);
+  const lastScrollTop = useRef(0);
+  const programmaticScroll = useRef(false);
   useLayoutEffect(() => { pinned.current = true; }, [followToken]);
   useLayoutEffect(() => {
-    if (autoFollow && pinned.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+    if (autoFollow && pinned.current && ref.current) {
+      programmaticScroll.current = true;
+      ref.current.scrollTop = ref.current.scrollHeight;
+      requestAnimationFrame(() => { programmaticScroll.current = false; });
+    }
   }, [children, autoFollow, ref]);
+  useLayoutEffect(() => { lastScrollTop.current = ref.current?.scrollTop ?? 0; }, [followToken, ref]);
   return <section className="ai-room-chat tool-panel">
     <div className="ai-chat-titlebar"><div className="ai-chat-title-copy"><h2>{title}</h2></div></div>
-    <div className="ai-message-list" ref={ref} onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48; }} aria-live="off">{children}</div>
+    <div className="ai-message-list" ref={ref} onScroll={event => {
+      const node = event.currentTarget;
+      const next = node.scrollTop;
+      pinned.current = node.scrollHeight - next - node.clientHeight < 48;
+      const delta = next - lastScrollTop.current;
+      lastScrollTop.current = next;
+      if (!programmaticScroll.current && Math.abs(delta) > 2) onScrollDirection?.(delta > 0 ? 'down' : 'up');
+    }} aria-live="off">{children}</div>
     <div className="ai-chat-notice">{notice}</div>
     {composer}
   </section>;
@@ -117,7 +132,7 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
     try { if (await onSendEdit(draft.trim())) { writeLocalDraft(draftKey ?? null, null); onCancelEdit(); } }
     finally { sending.current = false; setSubmitting(false); }
   }
-  const body = editing ? <form className="ai-message-editor" aria-label="修改消息" onSubmit={event => { event.preventDefault(); void submit(); }}>
+  const body = editing ? <div className="ai-user-bubble"><form className="ai-message-editor" aria-label="修改消息" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <textarea ref={input} aria-label="修改消息内容" value={draft} onChange={event => { const text = event.target.value; setDraft(text); setDraftError(!writeLocalDraft(draftKey ?? null, { text })); }} maxLength={maxLength} rows={2} disabled={submitting}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -129,9 +144,8 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
       <button className="button button--quiet" type="button" disabled={submitting} onClick={cancel}>取消</button>
       <button className="button button--accent" type="submit" disabled={submitting || sendDisabled || !draft.trim()}>{submitting ? '发送中…' : '发送'}</button>
     </div>
-  </form> : <>
-    {attachments}
-    <div className="ai-message-content">{content}</div>
+  </form></div> : <>
+    <div className="ai-user-bubble">{attachments}<div className="ai-message-content">{content}</div></div>
     <div className="ai-reply-actions ai-user-actions" role="group" aria-label="消息操作">
       <MessageVersions version={version} label="消息" />
       <CopyMessageButton content={content} />
