@@ -154,3 +154,26 @@
 .scene-study-room .room-more-panel .ai-context-trigger span { display: inline; }
 
 @media (prefers-reduced-motion: reduce) { .scene-study-room .room-scroll-header, .scene-study-room .ai-message-list { transition: none; } }
+
+/* Approved A layout: model / reasoning / clock, then more and send. */
+.scene-study-room .scene-composer.composer-revised{grid-template-columns:minmax(0,1fr) 44px 40px;column-gap:4px}
+.scene-study-room .scene-composer.composer-revised>.next-suggestion-input{padding-bottom:4px;border-bottom:1px solid #e2eaf0}
+.scene-study-room .scene-composer.composer-revised .scene-composer-toolbar{display:contents}
+.scene-study-room .scene-composer.composer-revised .scene-primary-tools{grid-row:3;grid-column:1;display:flex;align-items:center;gap:12px;min-width:0;padding-top:4px}
+.scene-study-room .scene-composer.composer-revised .scene-primary-tools:has(.clock-time){gap:4px}
+.scene-study-room .scene-composer.composer-revised .attachment-picker{grid-row:3;grid-column:2;border:0;align-self:center;padding-top:4px}
+.scene-study-room .scene-composer.composer-revised .scene-send{grid-row:3;grid-column:3;align-self:center;justify-self:end;width:36px;height:36px;margin:4px 0 0;padding:0}
+.scene-study-room .scene-composer.composer-revised :is(.attachment-plus,.conversation-model-trigger,.reasoning-quick){width:44px;min-width:44px;min-height:44px;height:44px;justify-content:center;padding:0;flex:none}
+.scene-study-room .scene-composer.composer-revised .reasoning-quick>.reasoning-dial{width:24px;height:24px}
+.scene-study-room .scene-composer.composer-revised .reasoning-trigger-label{display:none}
+.scene-study-room .scene-composer.composer-revised .clock-controls .clock-idle{width:44px;height:44px}
+.scene-study-room .scene-composer.composer-revised .clock-controls .clock-direct{width:36px;height:44px}
+.scene-study-room .scene-composer.composer-revised .clock-controls .clock-time{min-width:51px;height:44px;padding:0 2px;font-size:14px}
+@media(max-width:380px){
+ .scene-study-room .scene-composer.composer-revised{column-gap:2px;grid-template-columns:minmax(0,1fr) 40px 36px;padding-inline:8px}
+ .scene-study-room .scene-composer.composer-revised .scene-primary-tools{gap:8px}
+ .scene-study-room .scene-composer.composer-revised .scene-primary-tools:has(.clock-time){gap:0}
+ .scene-study-room .scene-composer.composer-revised :is(.attachment-plus,.conversation-model-trigger,.reasoning-quick){width:40px;min-width:40px}
+ .scene-study-room .scene-composer.composer-revised .clock-controls .clock-direct{width:34px}
+ .scene-study-room .scene-composer.composer-revised .clock-controls .clock-time{min-width:47px;font-size:13px}
+}

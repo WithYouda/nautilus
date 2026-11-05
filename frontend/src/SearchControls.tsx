@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, Globe2, Search, Settings2, Sparkles, X } from 'lucide-react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import ComposerDrawer, { ComposerToolsContext } from './ComposerDrawer';
+import { Check, Globe2, Search, Settings2, Sparkles } from 'lucide-react';
 import { getSearchCatalog, getSearchSettings, type SearchCatalogItem, type SearchParameterSchema, type SearchService } from './searchApi';
 
 export type SearchSelection = { mode: 'off' | 'external' | 'native'; service_id?: string; query?: string; parameters?: Record<string, unknown> };
@@ -24,15 +24,14 @@ function Parameters({ schema, value, onChange, disabled }: { schema?: SearchPara
 }
 export { Parameters as SearchParameters };
 export default function SearchControls({ value, onChange, disabled, providerKind, onOpenSettings, onReset, overridden, publicQuery = '', onPublicQueryChange }: { value: SearchSelection; onChange: (value: SearchSelection) => void; disabled?: boolean; providerKind?: string; onOpenSettings?: () => void; onReset?: () => void; overridden?: boolean; publicQuery?: string; onPublicQueryChange?: (value: string) => void }) {
+  const inMore = useContext(ComposerToolsContext) !== null;
   const [services, setServices] = useState<SearchService[]>([]);
   const [catalog, setCatalog] = useState<SearchCatalogItem[]>([]);
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ left: number; bottom: number } | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const lastExternalId = useRef<string | undefined>(undefined);
   const lastExternalParameters = useRef<Record<string, unknown> | undefined>(undefined);
   useEffect(() => {
@@ -49,39 +48,8 @@ export default function SearchControls({ value, onChange, disabled, providerKind
   const definition = useMemo(() => catalog.find((entry) => entry.kind === service?.kind), [catalog, service?.kind]);
   const nativeAllowed = nativeKinds.has(providerKind ?? '');
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
-  useEffect(() => {
-    if (!open) return;
-    const updatePosition = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (rect) setPosition({ left: Math.max(16, Math.min(rect.left, window.innerWidth - 376)), bottom: window.innerHeight - rect.top + 8 });
-    };
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => { window.removeEventListener('resize', updatePosition); window.removeEventListener('scroll', updatePosition, true); };
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    panelRef.current?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      if (!panelRef.current?.contains(event.target as Node) && !triggerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('pointerdown', onPointerDown); document.removeEventListener('keydown', onKeyDown); };
-  }, [open]);
   const close = () => { setOpen(false); triggerRef.current?.focus(); };
-  const toggle = () => {
-    if (open) { close(); return; }
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) setPosition({ left: Math.max(16, Math.min(rect.left, window.innerWidth - 376)), bottom: window.innerHeight - rect.top + 8 });
-    setOpen(true);
-  };
+  const toggle = () => setOpen(previous => !previous);
   const changeMode = (mode: SearchSelection['mode']) => {
     if (value.mode === 'external') { lastExternalId.current = value.service_id; lastExternalParameters.current = value.parameters; }
     if (mode === 'off' || mode === 'native') { onChange({ mode }); close(); return; }
@@ -100,9 +68,10 @@ export default function SearchControls({ value, onChange, disabled, providerKind
   return <div className="search-controls">
     <button ref={triggerRef} type="button" className={`search-picker-trigger ${value.mode !== 'off' ? 'is-active' : ''}`} aria-label={triggerLabel} title={triggerLabel} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={toggle}>
       {value.mode === 'native' ? <Sparkles size={17} /> : value.mode === 'external' ? <Globe2 size={17} /> : <Search size={17} />}
+      {inMore && <span>联网搜索<small>{value.mode === 'off' ? '关闭' : value.mode === 'native' ? '模型内置' : service?.name ?? '选择服务'}</small></span>}
     </button>
-    {open && createPortal(<div className="search-picker-layer"><div ref={panelRef} className="search-picker-panel" style={window.innerWidth > 700 && position ? position : undefined} role="dialog" aria-label="联网搜索选择" tabIndex={-1}>
-      <div className="search-picker-header"><strong>联网搜索</strong><div><button type="button" className="search-picker-icon-button" aria-label="搜索设置" onClick={() => { close(); onOpenSettings ? onOpenSettings() : window.dispatchEvent(new Event('nautilus:open-search-settings')); }}><Settings2 size={17} /></button><button type="button" className="search-picker-icon-button" aria-label="关闭搜索选择" onClick={close}><X size={18} /></button></div></div>
+    <ComposerDrawer open={open} onClose={close} title="联网搜索选择" className="search-drawer"><div className="search-picker-panel">
+      <div className="search-picker-header"><strong>联网搜索</strong><div><button type="button" className="search-picker-icon-button" aria-label="搜索设置" onClick={() => { close(); onOpenSettings ? onOpenSettings() : window.dispatchEvent(new Event('nautilus:open-search-settings')); }}><Settings2 size={17} /></button></div></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {onReset && <p className="form-hint">{overridden ? '当前对话已单独设置' : '沿用设置页默认值'}{overridden && <button type="button" className="text-button" onClick={() => { onReset(); close(); }}>恢复默认</button>}</p>}
       {value.mode === 'native' && !nativeAllowed && <p className="form-error">当前模型不支持内置搜索，请选择其他联网方式或关闭。</p>}
@@ -117,6 +86,6 @@ export default function SearchControls({ value, onChange, disabled, providerKind
         {services.length ? <div className="search-picker-service-list">{services.map((item) => <button type="button" key={item.id} className={item.id === value.service_id ? 'is-active' : ''} onClick={() => chooseService(item.id)}>{item.name}{item.id === value.service_id && <Check size={15} />}</button>)}</div> : <p className="form-hint">还没有配置搜索服务。请打开搜索设置添加。</p>}
         {service && definition && <div className="search-picker-advanced"><button className="search-text-toggle" type="button" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{advanced ? '收起高级参数' : '展开高级参数'}</button>{advanced && <Parameters schema={definition.search_parameters} value={value.parameters ?? {}} onChange={(parameters) => { onChange({ ...value, parameters }); lastExternalParameters.current = parameters; }} disabled={disabled} />}</div>}
       </div>}
-    </div></div>, document.body)}
+    </div></ComposerDrawer>
   </div>;
 }

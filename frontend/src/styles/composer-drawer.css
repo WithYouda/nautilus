@@ -1,0 +1,36 @@
+.composer-drawer-layer{position:fixed;inset:0;z-index:145;display:flex;align-items:flex-end;justify-content:center;background:#17314336;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:composer-shade-in 200ms ease-out;color:#263943}
+.composer-drawer{position:relative;box-sizing:border-box;width:min(100%,540px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:23px 23px 0 0;padding:0 24px max(24px,env(safe-area-inset-bottom));outline:none;box-shadow:0 -8px 35px #18314314;transform:translateY(var(--drawer-drag,0));animation:composer-sheet-in 280ms cubic-bezier(.22,.8,.24,1);font:14px/1.6 system-ui,'Microsoft YaHei',sans-serif}
+.composer-drawer-layer.is-closing{pointer-events:none;animation:composer-shade-out 220ms ease-in forwards}
+.composer-drawer-layer.is-closing>.composer-drawer{animation:composer-sheet-out 220ms cubic-bezier(.4,0,.7,.2) forwards}
+.composer-drawer-layer[inert]{backdrop-filter:none;-webkit-backdrop-filter:none}
+.composer-drawer-layer[inert]>.composer-drawer{filter:blur(3px)}
+.composer-drawer .composer-drawer-handle{display:flex;align-items:center;justify-content:center;height:32px;width:100%;padding:0;border:0;background:none;color:inherit;cursor:grab;touch-action:none;flex:none}
+.composer-drawer-handle span{display:block;width:33px;height:4px;border-radius:4px;background:#c8d6de}
+.composer-drawer h2,.composer-drawer h3{margin:0 0 17px;font-size:20px;font-weight:600}
+.composer-drawer button:focus-visible{outline:2px solid #63879d;outline-offset:2px}
+@keyframes composer-sheet-in{from{transform:translateY(103%)}to{transform:translateY(0)}}
+@keyframes composer-sheet-out{to{transform:translateY(103%)}}
+@keyframes composer-shade-in{from{opacity:0}to{opacity:1}}
+@keyframes composer-shade-out{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.composer-drawer-layer,.composer-drawer{animation:none!important;transition:none!important}}
+
+/* Each original feature retains its own data and content inside the shared sheet. */
+body .composer-drawer .conversation-model-picker,body .composer-drawer .search-picker-panel,body .composer-drawer .chat-materials-panel{position:static!important;inset:auto!important;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#fff;outline:none}
+body .composer-drawer .conversation-model-picker:before{display:none}
+body .composer-drawer .model-picker-list{overflow:visible}
+body .composer-drawer .search-picker-header{margin-bottom:17px}
+body .composer-drawer .search-picker-header strong{font-size:20px;font-weight:600}
+.composer-more-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px}
+.composer-more-actions>div{min-width:0;display:contents}
+.composer-more-actions>button,.composer-more-actions>div>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:88px;width:100%;padding:10px 4px;border:0;border-radius:12px;background:#f4f7f9;color:#52768d;font:inherit;font-size:13px;line-height:1.5;font-weight:400;cursor:pointer}
+.composer-more-actions button>span{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.5;color:#304c60;font-size:12px}
+.composer-more-actions button small{font-size:10px;font-weight:400;color:#8196a3}
+.composer-more-actions button.is-active{background:#eaf2f7}
+.composer-more-actions button:disabled{opacity:.5;cursor:default}
+.composer-drawer.clock-drawer{padding:0 12px max(12px,env(safe-area-inset-bottom));border:0}
+.clock-drawer .clock-track{height:138px}
+.clock-drawer.countdown .clock-track{height:275px}
+.clock-drawer:has([inert]){overflow-x:hidden}
+.clock-drawer[inert]{filter:blur(10px)}
+.composer-drawer-layer.clock-veil{animation:composer-shade-in 200ms ease-out}
+.composer-drawer-layer.clock-veil.is-closing{animation:composer-shade-out 220ms ease-in forwards}

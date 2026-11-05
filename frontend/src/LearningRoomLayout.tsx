@@ -1,3 +1,4 @@
+import { ComposerToolsContext } from './ComposerDrawer';
 import { readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
@@ -266,7 +267,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
       {suggested && <button ref={suggestionRef} className="next-suggestion-text" type="button" aria-label="编辑建议" onClick={() => { onChange(nextSuggestion); ref.current?.focus(); }}>{nextSuggestion}</button>}
       {scene && expanded && inputError && <p className="composer-error" role="alert">{inputError}</p>}
     </div>);
-  if (scene) return <form ref={formRef} className={`ai-composer scene-composer${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
+  if (scene) return <ComposerToolsContext.Provider value={{ tools }}><form ref={formRef} className={`ai-composer scene-composer composer-revised${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
     onKeyDown={event => {
       if (expanded && event.key === 'Escape' && !document.querySelector('[role="dialog"], .conversation-model-backdrop, .reasoning-popover, .search-picker-panel, .chat-materials-panel') && !formRef.current?.querySelector('details[open], .attachment-picker-menu')) {
         event.preventDefault(); event.stopPropagation(); toggleExpanded();
@@ -276,12 +277,11 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     {attachments}
     {input}
     <div className="scene-composer-toolbar">
-      {modelSelector}{sendSettings}
-      {tools}{clock}
+      <div className="scene-primary-tools">{modelSelector}{sendSettings}{clock}</div>
       {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className={`scene-send${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
     </div>
-  </form>;
+  </form></ComposerToolsContext.Provider>;
   return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
     {suggestions && <div className="ai-composer-suggestions">{suggestions}</div>}
     <label htmlFor={id}>{label}</label>

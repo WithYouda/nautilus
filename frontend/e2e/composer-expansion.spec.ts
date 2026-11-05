@@ -11,7 +11,7 @@ test('room draft grows to four lines and survives full-screen editing, tools and
   expect((await page.request.put('/api/ai/provider', { data: { display_name: '输入检查', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL, model: 'mock-success', api_key: 'synthetic-composer-key', enabled: true, request_timeout_seconds: 20 } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: /新的学习/ }).click();
+  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   const composer = page.locator('.scene-composer');
   const expand = page.getByRole('button', { name: '展开全屏输入', exact: true });
@@ -51,8 +51,8 @@ test('room draft grows to four lines and survives full-screen editing, tools and
   const box = await send.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(460);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const ordered = await composer.locator('.composer-materials-trigger, .room-clock, .scene-send').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
-  expect(ordered[0]).toBeLessThan(ordered[1]); expect(ordered[1]).toBeLessThan(ordered[2]);
+  const ordered = await composer.evaluate(node => ['.conversation-model-trigger', '.room-clock', '.attachment-plus', '.scene-send'].map(selector => node.querySelector(selector)!.getBoundingClientRect().left));
+  expect(ordered[0]).toBeLessThan(ordered[1]); expect(ordered[1]).toBeLessThan(ordered[2]); expect(ordered[2]).toBeLessThan(ordered[3]);
   const clock = composer.locator('.room-clock');
   await clock.getByLabel('学习计时', { exact: true }).click();
   await page.getByRole('button', { name: '计时', exact: true }).click();

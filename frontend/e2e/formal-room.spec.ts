@@ -41,7 +41,7 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await configure(page, 'mock-python');
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   await expect(input).toBeEnabled();
   await input.fill('为什么 words[-1] 会取到最后一项？');
@@ -127,7 +127,7 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await expect(page.locator('.ai-message--user')).toContainText('倒数第二项');
   await expect(page.getByLabel('消息 2/2')).toBeVisible();
 
-  await page.getByRole('button', { name: '添加图片或文件' }).click();
+  await page.getByRole('button', { name: '更多输入功能' }).click();
   await expect(page.getByRole('button', { name: '上传文件', exact: true })).toBeVisible();
   await page.getByLabel('选择上传文件').setInputFiles({ name: 'room-check.txt', mimeType: 'text/plain', buffer: Buffer.from('合成学习资料：负数索引从末尾计算。') });
   await expect(page.getByLabel('待发送附件')).toContainText('room-check.txt');
@@ -137,8 +137,11 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await finish(page);
   await expect(page.locator('.ai-message--user').last()).toContainText('room-check.txt');
   await expect(page.locator('.scene-composer-tools')).toHaveCount(0);
+  await page.getByRole('button', { name: '更多输入功能', exact: true }).click();
   await expect(page.getByRole('button', { name: '本次对话资料', exact: true })).toBeVisible();
-  await expect(page.locator('.scene-composer .search-picker-trigger')).toBeVisible();
+  await expect(page.locator('.composer-more-actions .search-picker-trigger')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '更多输入功能', exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await fit(page);

@@ -34,3 +34,28 @@
 .reasoning-parameters pre { max-width: 100%; overflow: auto; font-size: .72rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reasoning-error { color: var(--danger, #a44234); }
 @media (max-width: 480px) { .reasoning-quick { font-size: .72rem; padding-inline: .3rem; } }
+
+.reasoning-dial{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:color 220ms ease}
+.reasoning-dial [data-needle]{transform-box:view-box;transform-origin:12px 16px;transition:transform 240ms cubic-bezier(.2,.8,.25,1),opacity 100ms}
+.reasoning-dial [data-off],.reasoning-dial [data-auto]{transition:opacity 140ms}
+.reasoning-content{display:grid;gap:0}
+.reasoning-content p{margin:0;line-height:1.6}
+.reasoning-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:104px;margin:0 0 20px}
+.reasoning-hero small{display:block;color:#8196a3;font-size:12px;margin-bottom:9px}
+.reasoning-hero strong{display:block;font-size:31px;line-height:1.2;color:#294c62;font-weight:500;animation:reasoning-label-in 130ms ease-out}
+.reasoning-route{width:104px;height:104px;flex:none;overflow:visible}
+.reasoning-route *{vector-effect:non-scaling-stroke}
+.reasoning-drawer .reasoning-slider{height:44px;margin:6px 0 0}
+.reasoning-drawer .reasoning-slider-track{inset:17.5px 11px auto;height:9px;background:linear-gradient(to right,var(--reasoning-accent) var(--reasoning-progress),#e2eaf0 var(--reasoning-progress))}
+.reasoning-drawer .reasoning-slider input{height:44px;inset:0;touch-action:pan-y}
+.reasoning-drawer .reasoning-slider input::-webkit-slider-runnable-track{height:9px}
+.reasoning-drawer .reasoning-slider input::-webkit-slider-thumb{width:22px;height:22px;margin-top:-6.5px;background:#fff;border:3px solid var(--reasoning-accent);box-shadow:0 2px 5px #24435b20}
+.reasoning-drawer .reasoning-slider input::-moz-range-track{height:9px}
+.reasoning-drawer .reasoning-slider input::-moz-range-thumb{width:18px;height:18px;background:white;border:3px solid var(--reasoning-accent)}
+.reasoning-drawer .reasoning-slider-labels{display:flex;justify-content:space-between;gap:0;margin:0 -10px 5px}
+.reasoning-drawer .reasoning-slider-labels button{flex:1;min-width:0;min-height:40px;white-space:nowrap;font-size:12px;padding:0 2px;color:#8a9ca8}
+.reasoning-drawer .reasoning-slider-labels button[aria-pressed=true]{color:#315f79;font-weight:600}
+.reasoning-drawer .reasoning-auto-hint{font-size:12px;color:#8196a3}
+.reasoning-done{display:block;margin:18px 0 0 auto;min-height:42px;padding:5px 15px;border:0;background:none;color:#4f748b;font:inherit;cursor:pointer}
+@keyframes reasoning-label-in{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.reasoning-dial,.reasoning-dial *,.reasoning-hero strong{transition:none!important;animation:none!important}}
