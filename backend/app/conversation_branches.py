@@ -106,6 +106,9 @@ def create_branch(self, identity_id, conversation_id, message_id, request_key):
             snapshot.pop('learning_position', None)
             from .teaching_runtime import remap as remap_teaching
             remap_teaching(snapshot, ids)
+            if snapshot.get('interactive_attempt'):
+                attempt = snapshot['interactive_attempt']
+                attempt['answer_id'] = ids.get(attempt['answer_id'], attempt['answer_id'])
             context_id = run['context_snapshot_id']
             if context_id:
                 context = dict(c.execute('SELECT * FROM context_snapshot WHERE id=?', (context_id,)).fetchone())

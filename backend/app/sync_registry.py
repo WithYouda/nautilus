@@ -349,7 +349,7 @@ def setting_definition(
                        and all(value is None or type(value) is str and bool(value) for value in parts[4:]))
             elif valid:
                 valid=(len(parts)==3 and parts[1] in {'conversation','discussion','edit-conversation','edit-discussion',
-                                                    'attachments-conversation','attachments-discussion'}
+                                                    'attachments-conversation','attachments-discussion','interactive-conversation','interactive-discussion','interactive-index'}
                        and type(parts[2]) is str and bool(parts[2]))
             if not valid:raise ValueError()
         except (ValueError,TypeError):

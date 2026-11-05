@@ -1,4 +1,5 @@
-import ReactMarkdown from "react-markdown";
+import { InteractiveCode } from "./InteractiveLearning";
+import ReactMarkdown, { type Components } from "react-markdown";
 import { isValidElement, type ReactElement } from "react";
 import { PythonCode } from "./PythonCode";
 import remarkGfm from "remark-gfm";
@@ -63,16 +64,19 @@ export function normalizeMathDelimiters(source: string): string {
   return result;
 }
 
+const markdownComponents: Components = { pre: ({children: block}) => {
+      if (isValidElement(block)) {
+        const props=(block as ReactElement<{className?:string;children?:string}>).props;
+        if (props.className === 'language-nautilus-ui' && typeof props.children === 'string') return <InteractiveCode code={props.children} />;
+        if (/^language-(python|py|python3)$/.test(props.className??'') && typeof props.children==='string') return <PythonCode code={props.children}/>;
+      }
+      return <pre>{block}</pre>;
+    }, a: ({ children: label, ...props }) => <a {...props} target="_blank" rel="noreferrer">{label}</a> };
+
 export default function LearningMarkdown({ children }: { children: string }) {
   return <ReactMarkdown
     remarkPlugins={[remarkGfm, remarkMath]}
     rehypePlugins={[[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]]}
-    components={{ pre: ({children: block}) => {
-      if (isValidElement(block)) {
-        const props=(block as ReactElement<{className?:string;children?:string}>).props;
-        if (/^language-(python|py|python3)$/.test(props.className??'') && typeof props.children==='string') return <PythonCode code={props.children}/>;
-      }
-      return <pre>{block}</pre>;
-    }, a: ({ children: label, ...props }) => <a {...props} target="_blank" rel="noreferrer">{label}</a> }}
+    components={markdownComponents}
   >{normalizeMathDelimiters(children)}</ReactMarkdown>;
 }

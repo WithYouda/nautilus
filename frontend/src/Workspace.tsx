@@ -1,3 +1,4 @@
+import { useInteractiveDraftMaintenance } from "./interactive-drafts";
 import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native-client';
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { SyncUpdates } from './SyncUpdates';
@@ -50,6 +51,7 @@ export default function Workspace(props: { health: Health | null; identity: Iden
   return <SyncUpdates><AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider></SyncUpdates>;
 }
 function WorkspaceContent({ identity, onLogout }: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
+  const interactiveDraftError = useInteractiveDraftMaintenance(identity?.id ?? null);
   const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0);
   const [provider,setProvider]=useState<AiProvider|null>(null),[providerOpen,setProviderOpen]=useState(false),[searchOpen,setSearchOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[settingsSection,setSettingsSection]=useState<SettingsSection>('general');
   const [opening,setOpening]=useState(false),[error,setError]=useState(''),[teacher,setTeacher]=useState('老师'),[creation,setCreation]=useState<{planId?:string}|null>(null);
@@ -111,6 +113,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
     {!room&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
     <Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>
     <SearchSettings open={searchOpen} onClose={()=>setSearchOpen(false)}/><AiProviderDialog open={providerOpen} provider={provider} onClose={()=>setProviderOpen(false)} onChanged={p=>{setProvider(p);window.dispatchEvent(new Event('nautilus:model-settings-changed'));}}/>
+    {interactiveDraftError && <p role="alert" className="form-error">{interactiveDraftError}</p>}
     <CoachReminderHost/><Diagnostics key={identity?.id??'local'}/>
   </main>;
 }

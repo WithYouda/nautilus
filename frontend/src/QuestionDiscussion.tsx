@@ -1,3 +1,6 @@
+import { clearUnavailableInteractiveDrafts } from "./interactive-drafts";
+import { InteractiveContext, InteractiveInvite } from "./InteractiveLearning";
+import { pendingInteractiveId, type InteractiveAttempt } from "./interactive-learning";
 import { deviceDraftKey, readLocalDraft, writeLocalDraft, acceptDraftAttachments } from './device-drafts';
 import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
@@ -28,7 +31,7 @@ import { attachmentError } from './AttachmentSupport';
 import TaskMaterials, { MaterialUse, emptySourceScope, webMaterialCandidates } from './TaskMaterials';
 import { ApiError, getQuestionDiscussion, branchQuestionDiscussion, sendDiscussionMessage, streamDiscussionTurn, cancelDiscussionTurn, recordDiscussionHelpDisplay, recordReferenceHelpDisplay, type ModelOverride, type HelpRequestKind, type TeachingSelection, type TeachingAction, type QuestionDiscussion as Discussion, type SourceScope, type MaterialVersion } from './api';
 
-type FrozenDiscussionSend = { modelOverride: ModelOverride | null; modelConfigToken: string | null; search: SearchSelection; publicQuery: string; content: string; helpRequest: HelpRequestKind | null; teachingMode: TeachingSelection | null; teachingAction: TeachingAction | null; sourceScope: SourceScope; attachmentVersionIds: string[]; parentTurnId?: string; regenerateTurnId?: string; editTurnId?: string; retry: boolean };
+type FrozenDiscussionSend = { interactiveAttemptJson?: string; modelOverride: ModelOverride | null; modelConfigToken: string | null; search: SearchSelection; publicQuery: string; content: string; helpRequest: HelpRequestKind | null; teachingMode: TeachingSelection | null; teachingAction: TeachingAction | null; sourceScope: SourceScope; attachmentVersionIds: string[]; parentTurnId?: string; regenerateTurnId?: string; editTurnId?: string; retry: boolean };
 type DiscussionDraft = { text: string; publicQuery: string; request?: { key: string; snapshot: FrozenDiscussionSend; preserveDraft: boolean } };
 
 const requestId = (): string => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -117,6 +120,9 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     window.addEventListener('nautilus:image-settings-changed', update);
     return () => window.removeEventListener('nautilus:image-settings-changed', update);
   }, [id]);
+  useEffect(() => {
+    if (discussion) clearUnavailableInteractiveDrafts(discussion.identity_id ?? null, 'discussion', id, discussion.turns);
+  }, [discussion, id]);
   const runningTurn = discussion?.turns.find(turn => turn.status === 'running');
   useSyncRefresh(() => sharedState.reload(), !discussion || sharedState.busy || busy || branchBusy || !!runningTurn || !!editingTurnId);
   const running = Boolean(runningTurn);
@@ -189,7 +195,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     return () => controller.abort();
   }, [id, runningTurn?.id, reconnect]);
 
-  async function send(text = content, requestKey = key.current, retry = false, preserveDraft = false, regenerateTurnId?: string, editTurnId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null): Promise<boolean> {
+  async function send(text = content, requestKey = key.current, retry = false, preserveDraft = false, regenerateTurnId?: string, editTurnId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null, interactiveAttempt?: InteractiveAttempt): Promise<boolean> {
     if (attachmentBusy || !text.trim() || sending.current || branching.current || running) return false;
     const unresolved = [...searchByRequestKey.current].find(([, saved]) => saved.content === text && saved.regenerateTurnId === regenerateTurnId && saved.editTurnId === editTurnId);
     if (unresolved) requestKey = unresolved[0];
@@ -207,22 +213,23 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     const frozenHelp = searchByRequestKey.current.has(requestKey) ? searchByRequestKey.current.get(requestKey)!.helpRequest : (requestedHelp !== undefined ? requestedHelp : regenerateTurnId ? discussion?.turns.find(turn => turn.id === regenerateTurnId)?.help_record?.request?.kind ?? null : null);
     const frozenTeachingMode = searchByRequestKey.current.has(requestKey) ? searchByRequestKey.current.get(requestKey)!.teachingMode : regenerateTurnId ? discussion?.turns.find(turn => turn.id === regenerateTurnId)?.teaching?.requested_mode ?? null : selectedTeachingMode;
     const frozenTeachingAction = searchByRequestKey.current.has(requestKey) ? searchByRequestKey.current.get(requestKey)!.teachingAction : regenerateTurnId ? discussion?.turns.find(turn => turn.id === regenerateTurnId)?.teaching?.requested_action ?? null : requestedAction ?? null;
+    const interactiveAttemptJson = searchByRequestKey.current.get(requestKey)?.interactiveAttemptJson ?? (interactiveAttempt ? JSON.stringify(interactiveAttempt) : undefined);
     const frozenScope = searchByRequestKey.current.get(requestKey)?.sourceScope ?? sourceScope;
-    const frozenAttachments = searchByRequestKey.current.get(requestKey)?.attachmentVersionIds ?? (regenerateTurnId || editTurnId ? [] : attachmentDraftIds.filter(id => frozenScope.version_ids.includes(id)));
+    const frozenAttachments = interactiveAttemptJson ? [] : searchByRequestKey.current.get(requestKey)?.attachmentVersionIds ?? (regenerateTurnId || editTurnId ? [] : attachmentDraftIds.filter(id => frozenScope.version_ids.includes(id)));
     if (!retry && !regenerateTurnId && !editTurnId) { setPending({ attachmentVersionIds: frozenAttachments, content: text, key: requestKey, failed: false, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope }); if (!preserveDraft) { setContent(''); } }
     try {
       const frozenSearch = searchByRequestKey.current.get(requestKey)?.search ?? freezeSearchSelection(searchSelection);
-      const frozenPublicQuery = searchByRequestKey.current.get(requestKey)?.publicQuery ?? (!regenerateTurnId && !editTurnId && frozenSearch.mode === 'external' ? publicQuery.trim() : '');
+      const frozenPublicQuery = interactiveAttemptJson ? '' : searchByRequestKey.current.get(requestKey)?.publicQuery ?? (!regenerateTurnId && !editTurnId && frozenSearch.mode === 'external' ? publicQuery.trim() : '');
       const priorModel = searchByRequestKey.current.get(requestKey);
       const frozenModel = priorModel ? { model_override: priorModel.modelOverride, model_config_token: priorModel.modelConfigToken } : await modelControl.forSend();
-      const frozen: FrozenDiscussionSend = { modelOverride: frozenModel.model_override, modelConfigToken: frozenModel.model_config_token, attachmentVersionIds: frozenAttachments, search: frozenSearch, publicQuery: frozenPublicQuery, content: text, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope,
+      const frozen: FrozenDiscussionSend = { interactiveAttemptJson, modelOverride: frozenModel.model_override, modelConfigToken: frozenModel.model_config_token, attachmentVersionIds: frozenAttachments, search: frozenSearch, publicQuery: frozenPublicQuery, content: text, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope,
         parentTurnId: priorModel ? priorModel.parentTurnId : regenerateTurnId || editTurnId ? undefined : replyHistory.leaf ?? undefined,
         regenerateTurnId: priorModel?.regenerateTurnId ?? regenerateTurnId, editTurnId: priorModel?.editTurnId ?? editTurnId, retry: priorModel?.retry ?? retry };
       searchByRequestKey.current.set(requestKey, frozen);
       saveDraft({ text: preserveDraft ? content : text, request: { key: requestKey, snapshot: frozen, preserveDraft } });
-      const saved = await sendDiscussionMessage(id, text, requestKey, frozen.retry, { ...frozenModel, current_state_revision: sharedState.revisionFor(id), regenerate_turn_id: frozen.regenerateTurnId, edit_turn_id: frozen.editTurnId, parent_turn_id: frozen.parentTurnId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== 'off' ? { search: frozenSearch } : {}), ...(frozenPublicQuery ? { public_search_query: frozenPublicQuery } : {}) });
+      const saved = await sendDiscussionMessage(id, text, requestKey, frozen.retry, { ...frozenModel, ...(frozen.interactiveAttemptJson ? { interactive_attempt: JSON.parse(frozen.interactiveAttemptJson) as InteractiveAttempt } : {}), current_state_revision: sharedState.revisionFor(id), regenerate_turn_id: frozen.regenerateTurnId, edit_turn_id: frozen.editTurnId, parent_turn_id: frozen.parentTurnId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== 'off' ? { search: frozenSearch } : {}), ...(frozenPublicQuery ? { public_search_query: frozenPublicQuery } : {}) });
       if (generation.current !== currentGeneration) return false;
-      if (!regenerateTurnId && !editTurnId) setAttachmentClearSignal(value => value + 1);
+      if (!regenerateTurnId && !editTurnId && !interactiveAttemptJson) setAttachmentClearSignal(value => value + 1);
       if (frozenPublicQuery) setPublicQuery(previous => previous.trim() === frozenPublicQuery ? '' : previous);
       modelControl.clearOnce();
       searchByRequestKey.current.delete(requestKey);
@@ -355,7 +362,11 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
                 onPrevious: () => { const target = questionVersions[questionIndex - 1]; replyHistory.switchVersion(replyHistory.preferredVersion(target.question_id, target.id)); },
                 onNext: () => { const target = questionVersions[questionIndex + 1]; replyHistory.switchVersion(replyHistory.preferredVersion(target.question_id, target.id)); } }} />
             <LearningMessage role="assistant" state={turn.status === 'running' ? 'streaming' : turn.status === 'failed' ? (turn.reason === 'cancelled' ? 'canceled' : 'failed') : undefined} status={turn.status === 'running' ? '生成中' : turn.status === 'failed' ? (turn.reason === 'cancelled' ? '已取消' : '失败') : undefined}>
-              <PythonContext.Provider value={turn.status === 'succeeded' && !turn.inherited_from && !turn.source_scope?.purged ? {kind:'discussion',id,answer_id:turn.id}:null}><AssistantResponse key={turn.id} trace={turn.generation_trace} content={turn.assistant_content ?? ''} reasoningContent={turn.reasoning_content} searchTrace={turn.search_trace} streaming={turn.status === 'running'} /></PythonContext.Provider>
+              <InteractiveContext.Provider value={!turn.source_scope?.purged && turn.status !== 'purged' ? {
+                owner: discussion.identity_id ?? null, kind: 'discussion', id, answerId: turn.id, definitions: turn.interactive, attempts: visibleTurns.flatMap(t => t.interactive_attempt ? [t.interactive_attempt] : []), complete: turn.status === 'succeeded', streaming: turn.status === 'running',
+                disabled: busy || branchBusy || running || Boolean(editingTurnId) || sharedState.blocked, pendingAttemptId: pending ? pendingInteractiveId(searchByRequestKey.current.get(pending.key)?.interactiveAttemptJson) : undefined,
+                onSubmit: (text, attempt) => send(text, requestId(), false, true, undefined, undefined, undefined, undefined, attempt),
+              } : null}><PythonContext.Provider value={turn.status === 'succeeded' && !turn.inherited_from && !turn.source_scope?.purged ? {kind:'discussion',id,answer_id:turn.id}:null}><AssistantResponse key={turn.id} trace={turn.generation_trace} content={turn.assistant_content ?? ''} reasoningContent={turn.reasoning_content} searchTrace={turn.search_trace} streaming={turn.status === 'running'} /></PythonContext.Provider></InteractiveContext.Provider>
               {turn.inherited_from ? turn.help_record && <div className="help-record"><details><summary>帮助记录（继承自原讨论）</summary><HelpRecordFacts record={turn.help_record} /></details></div> : <HelpRecord key={`help:${turn.id}`} record={turn.help_record} body={turn.assistant_content ?? ''} terminal={turn.status !== 'running'} onDisplay={characters => recordDiscussionHelpDisplay(id, turn.id, characters)} />}
               {turn.status === 'failed' && <div role="status"><p>{turn.reason === 'cancelled' ? '已取消生成，已收到的内容保留。' : '这次回复未完成，问题和已收到的内容已保存。'}</p></div>}
               {!turn.branch_conclusion && turn.status === 'succeeded' && turn.sources.length === 0 && <p className="form-hint">{turn.history_searched ? '本轮检索没有找到匹配的历史记录。' : '本轮依据这道题和当前讨论回答，未检索其他历史。'}</p>}
@@ -367,6 +378,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
                 version={{ disabled: busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId), index: discussion.turns.filter(item => item.question_id === turn.question_id).findIndex(item => item.id === turn.id), count: discussion.turns.filter(item => item.question_id === turn.question_id).length,
                   onPrevious: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) - 1].id); },
                   onNext: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) + 1].id); } }} />
+              {turnIndex === visibleTurns.length - 1 && turn.status === 'succeeded' && !turn.source_scope?.purged && !turn.interactive?.some(d => d.spec) && <InteractiveInvite disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} onClick={() => { void send('请围绕刚才这个知识点，做一个可以先预测、再操作并解释发现的交互演示。', requestId(), false, true); }} />}
             </LearningMessage>
           </>}
         </div>; })}

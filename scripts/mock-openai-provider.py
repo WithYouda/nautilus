@@ -13,6 +13,7 @@ import threading
 import time
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
 
@@ -703,6 +704,21 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                     delay = .08 if '[C2慢流]' in c1_request else .005
             elif practice_context and practice_context.get('output_format') == 'json':
                 chunks = teaching_chunks(chunks, {'step': None, 'attempt': None, 'mode': None, 'help': None, 'practice': None}, practice_context)
+            if model == 'mock-interactive':
+                if '本轮提交的交互操作记录' in c1_request:
+                    answer = '你的预测与观察一致：低温使分布更集中。还可以比较温度改变时，候选排序是否变化。'
+                elif '[interactive:invalid]' in c1_request:
+                    answer = '保留这段文字解释。\n\n```nautilus-ui\n{"version":1,"html":"<script>window.untrustedExecuted=true</script>"}\n```'
+                elif '[interactive:' in c1_request or '交互演示' in c1_request:
+                    name = 'newton' if '[interactive:newton]' in c1_request else 'sorting' if '[interactive:sorting]' in c1_request else 'softmax'
+                    definition = (Path(__file__).resolve().parents[1] / 'examples' / 'interactive-learning' / (name + '.json')).read_text()
+                    answer = '先写下你的判断，再通过操作检查。\n\n```nautilus-ui\n' + definition + '```'
+                else:
+                    answer = 'Softmax 把分数转换为概率。温度会改变概率的集中程度。'
+                chunks = [answer[i:i + 80] for i in range(0, len(answer), 80)]
+                if practice_context and practice_context.get('output_format') == 'json':
+                    chunks = teaching_chunks(chunks, {'step': None, 'attempt': None, 'mode': None, 'help': None, 'practice': None}, practice_context)
+                delay = .006
             if scenario == "mock-first-response":
                 time.sleep(.8)
             if scenario in {"mock-reasoning", "mock-first-response"} or discussion_stream:

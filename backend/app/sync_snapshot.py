@@ -296,8 +296,17 @@ def _suggestion(value):
     return saved
 
 
+def _interactive_attempt(value):
+    from .interactive_learning import validate_attempt, InteractiveError
+    try:
+        return validate_attempt(value)
+    except (InteractiveError, TypeError, ValueError):
+        raise SyncSnapshotError('invalid_interactive_attempt') from None
+
+
 _RUN_SNAPSHOT = _object({
     "schema_version": I,
+    "interactive_attempt": _interactive_attempt,
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),
     "model": _object({"id": S, "model_id": S, "display_name": S, "capabilities": _CAPABILITIES}),
     "effective": _object({"timeout_seconds": I, "idle_timeout_seconds": _number, "conversation_config_version": I}),

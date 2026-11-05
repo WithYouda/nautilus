@@ -313,6 +313,7 @@ class ConversationUpdateRequest(BaseModel):
 
 
 class MessageSendRequest(BaseModel):
+    interactive_attempt: dict[str, Any] | None = None
     model_override: dict[str, Any] | None = None
     model_config_token: str | None = Field(default=None, min_length=1, max_length=100)
     teaching_mode: Literal['default', 'stepwise', 'socratic', 'feynman', 'practice_first', 'project', 'adaptive'] | None = None
@@ -662,6 +663,7 @@ class QuestionDiscussionCreateRequest(BaseModel):
 
 
 class QuestionDiscussionMessageRequest(BaseModel):
+    interactive_attempt: dict[str, Any] | None = None
     model_override: dict[str, Any] | None = None
     model_config_token: str | None = Field(default=None, min_length=1, max_length=100)
     teaching_mode: Literal['default', 'stepwise', 'socratic', 'feynman', 'practice_first', 'project', 'adaptive'] | None = None

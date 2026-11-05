@@ -590,6 +590,8 @@ def _snapshot_dependencies(snapshot):
     for key in ("question_id", "question_version_id", "parent_answer_id", "retry_of", "requested_parent", "edit_of"):
         if reply.get(key):
             result.add(("message", reply[key], "content"))
+    if snapshot.get("interactive_attempt"):
+        result.add(("message", snapshot["interactive_attempt"]["answer_id"], "content"))
     for point in snapshot.get("learning_position", []):
         result.update(("message", identifier, "content") for identifier in point.get("basis_message_ids", []))
     if snapshot.get("coach"):

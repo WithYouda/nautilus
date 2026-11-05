@@ -224,6 +224,10 @@ class QuestionDiscussionService:
         turn['parent_turn_id'] = reply.get('parent_turn_id', turn.get('parent_turn_id'))
         turn['help_record'] = public_help(snapshot, turn.get('assistant_content'), turn['status'], turn.get('finished_at'))
         turn['teaching'] = teaching.public(snapshot, turn['status'])
+        from .interactive_learning import definitions
+        readable = turn['status'] != 'purged' and not (turn['source_scope'] or {}).get('purged')
+        turn['interactive'] = definitions(turn.get('assistant_content'), complete=readable and turn['status'] == 'succeeded')
+        turn['interactive_attempt'] = snapshot.get('interactive_attempt') if readable else None
         turn['sources'] = [{**source, **(self._resolve(owner, delegation_id, source) or {'excerpt': '来源已不可用'})}
                            for source in json.loads(turn.pop('sources_json'))]
         return turn
@@ -282,7 +286,7 @@ class QuestionDiscussionService:
     def start(self, identity, discussion_id, content, request_key, retry=False,
               regenerate_turn_id=None, parent_turn_id=None, edit_turn_id=None, search=None, help_request=None, source_scope=None,
               current_state_revision=None, public_search_query=None, attachment_version_ids=None, teaching_mode=None, teaching_action=None,
-              model_override=None, model_config_token=None):
+              model_override=None, model_config_token=None, interactive_attempt=None):
         from .model_control import normalize_override
         normalized_model_override = normalize_override(model_override)
         if retry:
@@ -337,6 +341,8 @@ class QuestionDiscussionService:
                     teaching_mode = original_snapshot.get('teaching_mode')
                 if teaching_action is None:
                     teaching_action = original_snapshot.get('teaching_action')
+                if interactive_attempt is None:
+                    interactive_attempt = original_snapshot.get('interactive_attempt')
         # Resolve once before accepting a new turn. The same immutable config
         # drives both model calls; later settings and duplicate requests cannot
         # replace the saved execution configuration.
@@ -396,6 +402,7 @@ class QuestionDiscussionService:
                         or saved_snapshot.get('search_request', {'mode': 'off'}) != (search or {'mode': 'off'})
                         or saved_snapshot.get('teaching_mode') != teaching_mode
                         or saved_snapshot.get('teaching_action') != teaching_action
+                        or saved_snapshot.get('interactive_attempt') != interactive_attempt
                         or (saved_snapshot.get('help_request') or {}).get('kind') != help_request):
                     raise DomainError('idempotency_conflict', 409)
                 turn_id = None
@@ -435,6 +442,14 @@ class QuestionDiscussionService:
                         break
                     history_path.append(item)
                 history_path.reverse()
+                if interactive_attempt is not None:
+                    from .interactive_learning import bind_attempt, InteractiveError
+                    try:
+                        bind_attempt(interactive_attempt, [by_id[item] for item in history_path], discussion=True)
+                        if not regenerate_turn_id and any((m.get('interactive_attempt') or {}).get('id') == interactive_attempt['id'] for m in records):
+                            raise DomainError('interactive_attempt_already_saved', 409)
+                    except InteractiveError as error:
+                        raise DomainError('interactive_attempt_invalid', 422) from error
                 reply = dict(schema_version=1, question_id=question_id,
                     question_version_id=question_version_id, parent_turn_id=path[-1] if path else None,
                     history_turn_ids=history_path, retry_of=regenerate_turn_id,
@@ -454,6 +469,7 @@ class QuestionDiscussionService:
                                            requested_mode=teaching_mode, help_kind=help_request, action=teaching_action, default_mode=teaching_default, output=teaching_output, adaptive_profile=adaptive_profile,
                                            coach_context=coach_context(c,owner,'discussion',discussion_id)),
                                        'attachment_version_ids': attached,
+                                       **({'interactive_attempt': interactive_attempt} if interactive_attempt is not None else {}),
                                        **({'help_request': {'kind': help_request, 'at': utc_timestamp()}} if help_request else {})}), turn_id))
                 if self.current_state is not None:
                     self.current_state.advance(owner, 'discussion', discussion_id, turn_id, c)
@@ -658,6 +674,8 @@ class QuestionDiscussionService:
                 help_kind = snapshot.get('help_request', {}).get('kind')
                 if help_kind in HELP_PROMPTS:
                     messages[0] = {**messages[0], 'content': messages[0]['content'] + '\n' + HELP_PROMPTS[help_kind]}
+                from .interactive_learning import add_prompt as add_interactive_prompt
+                messages = add_interactive_prompt(messages, snapshot.get('interactive_attempt'))
                 teaching_stream = None
                 if snapshot.get('teaching'):
                     record = snapshot['teaching']

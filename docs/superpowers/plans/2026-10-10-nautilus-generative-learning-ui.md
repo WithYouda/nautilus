@@ -1,7 +1,7 @@
 # Nautilus 生成式交互学习界面：产品方向与验证计划
 
 记录日期：2026-10-10  
-状态：**作者已确认纳入后续重要产品方向，作为差异化卖点重点研究；实施范围、排期、技术选型尚未批准。**  
+状态：**10-10确认长期方向；11-06作者已授权继续深化至完成，并将未决选择委托主Agent采用推荐项。当前v1实施范围见[11-06规格](../specs/2026-11-06-nautilus-interactive-learning.md)。下文保留原方向研究，不能将旧“尚未批准”当作当前阻断，也不能把所有远期候选都当作已交付。**
 关联：[当前产品路线](2026-09-27-nautilus-product-roadmap.md) · [产品设计决定](../../progress/nautilus-product-design-decisions.md) · [PRD V2](../specs/2026-09-02-nautilus-prd-v2.md) · [开发状态](../../progress/nautilus-development-status.md)
 
 ## 1. 方向与产品价值

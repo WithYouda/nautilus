@@ -1,12 +1,20 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v20已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v21已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 20（`2026.11.06.20`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 21（`2026.11.06.21`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v21生成式交互学习（2026-11-06）
+
+共享学习室/题目讨论接入受控`nautilus-ui`定义：参数、数学表达式、指标、分布/曲线、步骤和选择练习，由当前模型组合；预测或明确跳过、操作、解释、请求反馈，保留版本与尝试。无新增schema、Provider/任意JS执行器或同步通道；未提交草稿使用本机DeviceDraftStore，已提交尝试沿既有运行快照及同步历史，不改正式验证/掌握结论。详见[实施规格](../../docs/superpowers/specs/2026-11-06-nautilus-interactive-learning.md)。
+
+67项后端、3项前端数值、4条Windows浏览器流程通过。独立`.interactivecheck`合成模型检查包在原模拟器上验证系统触摸输入、进程实际消失并以新PID重开后恢复预测/温度3.6/解释、提交只保留一条尝试并取得反馈、刷新保持；处理检查包首次通知弹窗后，以Android系统触摸再次调至4.2并目视正式画面。原App提供方未被改成合成模型；本轮独立包和端口转发已清理，既有其他检查包不动。
+
+最终ARM64发布含lint、签名、16KB对齐、77项网页文件/12个相关Python模块/同步registry与源码一致通过；`install -r`覆盖主包至21，运行中的网页脚本逐字匹配。原2对话/10消息及6项本机草稿摘要保持；新增体验对话的真实请求返回提供方`auth_error`，未生成正文，不能声称实际账号的生成/反馈已经通过。已打开原App提供方设置，等待作者更新后继续原请求。未交付新APK，小米13与真实双端/旧数据迁入仍另验。
 
 ## v20搜索红蓝界面（2026-11-06）
 

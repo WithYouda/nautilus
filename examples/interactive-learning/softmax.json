@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "title": "温度怎样改变选择？",
+  "description": "保持三个候选的分数不变，观察 Softmax 温度对概率分布的影响。",
+  "prediction": "把温度从 1 降到 0.2，概率会更平均，还是更集中？为什么？",
+  "explanation": "哪一个结果支持或改变了你的预测？用自己的话解释温度的作用。",
+  "parameters": [
+    {
+      "id": "temperature",
+      "label": "温度",
+      "min": 0.1,
+      "max": 5,
+      "step": 0.1,
+      "initial": 1
+    },
+    {
+      "id": "score_a",
+      "label": "候选 A 分数",
+      "min": -5,
+      "max": 5,
+      "step": 0.5,
+      "initial": 1
+    },
+    {
+      "id": "score_b",
+      "label": "候选 B 分数",
+      "min": -5,
+      "max": 5,
+      "step": 0.5,
+      "initial": 2
+    },
+    {
+      "id": "score_c",
+      "label": "候选 C 分数",
+      "min": -5,
+      "max": 5,
+      "step": 0.5,
+      "initial": 3
+    }
+  ],
+  "derived": [
+    {
+      "id": "peak",
+      "expression": [
+        "max",
+        "score_a",
+        "score_b",
+        "score_c"
+      ]
+    },
+    {
+      "id": "e_a",
+      "expression": [
+        "exp",
+        [
+          "div",
+          [
+            "sub",
+            "score_a",
+            "peak"
+          ],
+          "temperature"
+        ]
+      ]
+    },
+    {
+      "id": "e_b",
+      "expression": [
+        "exp",
+        [
+          "div",
+          [
+            "sub",
+            "score_b",
+            "peak"
+          ],
+          "temperature"
+        ]
+      ]
+    },
+    {
+      "id": "e_c",
+      "expression": [
+        "exp",
+        [
+          "div",
+          [
+            "sub",
+            "score_c",
+            "peak"
+          ],
+          "temperature"
+        ]
+      ]
+    },
+    {
+      "id": "total",
+      "expression": [
+        "add",
+        "e_a",
+        "e_b",
+        "e_c"
+      ]
+    },
+    {
+      "id": "p_a",
+      "expression": [
+        "div",
+        "e_a",
+        "total"
+      ]
+    },
+    {
+      "id": "p_b",
+      "expression": [
+        "div",
+        "e_b",
+        "total"
+      ]
+    },
+    {
+      "id": "p_c",
+      "expression": [
+        "div",
+        "e_c",
+        "total"
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "type": "bars",
+      "id": "probabilities",
+      "title": "选择概率",
+      "unit": "%",
+      "items": [
+        {
+          "label": "候选 A",
+          "expression": [
+            "mul",
+            100,
+            "p_a"
+          ]
+        },
+        {
+          "label": "候选 B",
+          "expression": [
+            "mul",
+            100,
+            "p_b"
+          ]
+        },
+        {
+          "label": "候选 C",
+          "expression": [
+            "mul",
+            100,
+            "p_c"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "id": "ranking",
+      "title": "再想一步",
+      "question": "只改变温度，会改变分数最高的候选是谁吗？",
+      "options": [
+        {
+          "label": "会改变",
+          "feedback": "正温度会改变差距，但不会改变分数的排序。试着比较最高的一根柱子。"
+        },
+        {
+          "label": "不会改变",
+          "feedback": "正温度不会颠倒大小关系；它改变的是概率分布有多集中。"
+        }
+      ]
+    }
+  ]
+}

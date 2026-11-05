@@ -1570,7 +1570,11 @@ class ConversationService:
             item["source_scope"] = public_scope(snapshot.get("source_scope"), item["content"])
             item["attachment_version_ids"] = snapshot.get("attachment_version_ids", [])
             item["branch_conclusion"] = bool(snapshot.get("branch_merge"))
+            if item['role'] == 'user' and not (item['source_scope'] or {}).get('purged'):
+                item['interactive_attempt'] = snapshot.get('interactive_attempt')
             if item["role"] == "assistant":
+                from .interactive_learning import definitions
+                item['interactive'] = definitions(item['content'], complete=item['status'] == 'complete' and not (item['source_scope'] or {}).get('purged'))
                 if snapshot.get('branch_merge'):
                     from .branch_maps import public_merge_sources
                     item['merge_sources'] = public_merge_sources(self.database, identity_id, snapshot['branch_merge'].get('parents', []), 'conversation')
@@ -1720,7 +1724,7 @@ class ConversationService:
         self, conversation_id, client_message_id, content, *, connection=None,
         regenerate_message_id=None, parent_message_id=None, edit_message_id=None, search=None, help_request=None, source_scope=None,
         attachment_version_ids=None, teaching_mode=None, teaching_action=None,
-        model_override=None,
+        model_override=None, interactive_attempt=None,
     ):
         query = connection.execute if connection is not None else self.database.connection.execute
         existing = query("SELECT * FROM message WHERE conversation_id=? AND client_message_id=?",
@@ -1735,6 +1739,8 @@ class ConversationService:
         from .model_control import normalize_override
         if normalize_override(snapshot.get('model_override')) != normalize_override(model_override):
             raise ConversationConflict('同一 client_message_id 已用于不同的模型设置')
+        if snapshot.get('interactive_attempt') != interactive_attempt:
+            raise ConversationConflict('同一 client_message_id 已用于不同的交互尝试')
         if snapshot.get("attachment_version_ids", []) != (attachment_version_ids or []):
             raise ConversationConflict("同一 client_message_id 已用于不同的附件")
         if snapshot.get("source_request", {"mode": "unspecified", "version_ids": []}) != (source_scope or {"mode": "unspecified", "version_ids": []}):
@@ -1773,6 +1779,7 @@ class ConversationService:
         help_request: str | None = None,
         teaching_mode: str | None = None,
         teaching_action: str | None = None,
+        interactive_attempt: dict | None = None,
         source_scope: dict | None = None,
         attachment_version_ids: list[str] | None = None,
         current_state_revision: int | None = None,
@@ -1790,7 +1797,7 @@ class ConversationService:
         if coach:
             if (search and search.get('mode','off') != 'off' or source_scope and source_scope.get('mode','unspecified') != 'unspecified'
                     or source_scope and any(source_scope.get(k) for k in ('version_ids','image_version_ids','knowledge_base'))
-                    or attachment_version_ids or help_request or teaching_mode or teaching_action):
+                    or attachment_version_ids or help_request or teaching_mode or teaching_action or interactive_attempt):
                 raise ConversationError('教练对话当前只使用最小摘要；资料、搜索和任务教学请在原任务入口处理')
         text = content.strip()
         if not text:
@@ -1815,8 +1822,10 @@ class ConversationService:
                     teaching_mode = original_snapshot.get('teaching_mode')
                 if teaching_action is None:
                     teaching_action = original_snapshot.get('teaching_action')
+                if interactive_attempt is None:
+                    interactive_attempt = original_snapshot.get('interactive_attempt')
 
-        replayed = self._existing_submission(conversation_id, client_message_id, text, regenerate_message_id=regenerate_message_id, parent_message_id=parent_message_id, edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override)
+        replayed = self._existing_submission(conversation_id, client_message_id, text, regenerate_message_id=regenerate_message_id, parent_message_id=parent_message_id, edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override, interactive_attempt=interactive_attempt)
         if replayed:
             return replayed
         if self.current_state is not None:
@@ -1891,7 +1900,7 @@ class ConversationService:
                 replayed = self._existing_submission(
                     conversation_id, client_message_id, text, connection=connection,
                     regenerate_message_id=regenerate_message_id, parent_message_id=parent_message_id,
-                    edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override
+                    edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override, interactive_attempt=interactive_attempt
                 )
                 if replayed:
                     return replayed
@@ -1961,6 +1970,14 @@ class ConversationService:
                 if parent_id and (parent_id not in by_id or by_id[parent_id]["role"] != "assistant"):
                     raise ConversationError("回答上下文不存在")
                 teaching_path = scoped_path(self.message_path(messages, parent_id), frozen)
+                if interactive_attempt is not None:
+                    from .interactive_learning import bind_attempt, InteractiveError
+                    try:
+                        config_snapshot['interactive_attempt'] = bind_attempt(interactive_attempt, teaching_path)
+                        if not regenerate_message_id and any((m.get('interactive_attempt') or {}).get('id') == interactive_attempt['id'] for m in messages):
+                            raise ConversationConflict('这次交互尝试已保存，请查看原反馈或选择重新生成')
+                    except InteractiveError as error:
+                        raise ConversationError(str(error)) from error
                 history_items = [item for item in teaching_path
                                  if item['status'] == 'complete' and item['content']]
                 history = [self._history_message(connection, item, bool(search_run and search_run.selection['mode'] == 'external'
@@ -2089,7 +2106,7 @@ class ConversationService:
         except sqlite3.IntegrityError as error:
             # 并发提交命中唯一索引：另一个协程已经写入了同一个 client_message_id。
             # 返回对方的运行记录，不重复追加消息，也不报错。
-            replayed = self._existing_submission(conversation_id, client_message_id, text, regenerate_message_id=regenerate_message_id, parent_message_id=parent_message_id, edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override)
+            replayed = self._existing_submission(conversation_id, client_message_id, text, regenerate_message_id=regenerate_message_id, parent_message_id=parent_message_id, edit_message_id=edit_message_id, search=search, help_request=help_request, source_scope=source_scope, attachment_version_ids=attachment_version_ids, teaching_mode=teaching_mode, teaching_action=teaching_action, model_override=model_override, interactive_attempt=interactive_attempt)
             if replayed:
                 return replayed
             active = self.active_run(identity_id, conversation_id)

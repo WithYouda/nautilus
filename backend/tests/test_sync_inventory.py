@@ -34,6 +34,20 @@ def test_actual_drafts_include_nested_paths_but_never_values_or_export():
         with pytest.raises(SyncRegistryError,match='excluded_export_setting'):prepare_setting_export(store,key(),value)
 
 
+def test_interactive_progress_and_pending_attempts_stay_device_local():
+    values = {key(kind): json.dumps({'text': 'PRIVATE-INTERACTIVE-DRAFT'})
+              for kind in ('interactive-conversation', 'interactive-discussion', 'interactive-index')}
+    values[key()] = json.dumps({'text': '', 'pending': {'interactiveAttemptJson': '{"explanation":"PRIVATE-ATTEMPT"}'}})
+    values[key('discussion')] = json.dumps({'text': '', 'request': {'snapshot': {'interactiveAttemptJson': '{"prediction":"PRIVATE-PREDICTION"}'}}})
+    result = collect_inventory(credentials(), browser={'local_storage': inventory_from_values(values), 'session_storage': {}}, android_drafts=values)
+    assert 'PRIVATE-' not in json.dumps(result)
+    for store in ('local_storage', 'android_device_drafts'):
+        for name, raw in values.items():
+            assert setting_definition(store, name)['classification'] == 'device_local'
+            with pytest.raises(SyncRegistryError, match='excluded_export_setting'):
+                prepare_setting_export(store, name, json.loads(raw))
+
+
 @pytest.mark.parametrize('kind,parts',[('future-draft',()),('conversation',('id','extra')),('entry',(False,'future',None,None)),('entry',('false','task',None,None))])
 def test_unknown_or_malformed_draft_kinds_cannot_hide_under_a_known_prefix(kind,parts):
     with pytest.raises(SyncRegistryError,match='unclassified_setting'):

@@ -109,6 +109,7 @@ class AiRunManager:
         help_request: str | None = None,
         teaching_mode: str | None = None,
         teaching_action: str | None = None,
+        interactive_attempt: dict | None = None,
         source_scope: dict | None = None,
         attachment_version_ids: list[str] | None = None,
         current_state_revision: int | None = None,
@@ -125,6 +126,7 @@ class AiRunManager:
             public_search_query=public_search_query,
             help_request=help_request,
             teaching_mode=teaching_mode, teaching_action=teaching_action,
+            interactive_attempt=interactive_attempt,
             **({"source_scope": source_scope} if source_scope is not None else {}),
             attachment_version_ids=attachment_version_ids,
             current_state_revision=current_state_revision,
@@ -165,6 +167,9 @@ class AiRunManager:
             help_kind = json.loads(run.get("config_snapshot_json") or "{}").get("help_request", {}).get("kind")
             if help_kind in HELP_PROMPTS:
                 messages[0] = {**messages[0], "content": messages[0]["content"] + "\n" + HELP_PROMPTS[help_kind]}
+            if not coach:
+                from .interactive_learning import add_prompt as add_interactive_prompt
+                messages = add_interactive_prompt(messages, json.loads(run.get('config_snapshot_json') or '{}').get('interactive_attempt'))
             teaching = json.loads(run.get('config_snapshot_json') or '{}').get('teaching')
             if teaching:
                 from .teaching_runtime import add_prompt, TeachingStream
