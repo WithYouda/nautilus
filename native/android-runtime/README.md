@@ -1,12 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v19已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v20已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 19（`2026.11.06.19`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 20（`2026.11.06.20`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v20搜索红蓝界面（2026-11-06）
+
+作者确认直接移植网页稿，并否定复杂重绘：恢复首稿地球/轨迹与模型内置四角星，去两个红点；调和选中背景/检索词背景、黑色主文字和删除标题上下辅助行保持。`SearchControls/SearchModeArt/SearchDisclosure/search.css`沿用真实服务、参数和保存行为；19种服务与v19的Bing语言/外发语义不改，未引入网页示例数据。原思考、计时、标题、草稿与学习历史不变。
+
+前端构建与两条Windows Edge搜索流程通过，主Agent目视正常/窄屏及内置模式；发布构建含lint、签名/16KB对齐及77项网页资源匹配通过，未变Rust/后端证据复用。原`emulator-5556`以同包`install -r`更新至20；实际核对无红点、黑字/调和色、检索词展开、有限图形动画、19目录和Android返回/触摸下滑，主Agent已查看。原2对话/10消息正文及6项本机草稿摘要相同，临时搜索选择已恢复，并打开搜索页供体验。仅模拟器更新，不发APK或处理真实迁移；小米13体验仍另验。
 
 ## v19联网搜索设置链（2026-11-06）
 

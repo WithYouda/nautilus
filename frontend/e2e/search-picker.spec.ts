@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { authorize } from './fact-helpers';
 
-const out = fileURLToPath(new URL('../../tmp/search-settings-v19', import.meta.url));
+const out = fileURLToPath(new URL('../../tmp/search-settings-v20', import.meta.url));
 const pickerOf = (page: Page) => page.getByRole('dialog', { name: '联网搜索选择', exact: true });
 const managerOf = (page: Page) => page.getByRole('dialog', { name: '联网搜索设置', exact: true });
 async function setup(page: Page) {
@@ -55,13 +55,25 @@ test('search choices remain open through persisted saves; nested exits and froze
   const type = picker.getByRole('combobox', { name: '搜索类型' });
   await type.selectOption('deep'); await expect(type).toBeEnabled();
   await expect.poll(async () => (await read()).search_override?.parameters?.type).toBe('deep');
-  await picker.getByRole('button', { name: /^指定检索词/ }).click();
+  await expect(picker.getByRole('button', { name: /^指定检索词/ })).toHaveAttribute('aria-expanded', 'true');
   await picker.getByRole('textbox', { name: '公开检索词' }).fill('Python 官方文档');
   await picker.locator('.search-disclosure').filter({ has: page.getByRole('button', { name: /^高级参数/ }) }).getByRole('button', { name: /^高级参数/ }).click();
   await picker.evaluate(n => { n.scrollTop = 0; });
   await picker.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
   await page.screenshot({ path: `${out}/picker-390.png` }); await fit(page, picker);
-  await mode(page, '关闭'); await mode(page, '模型内置'); await mode(page, '外部服务');
+  await expect(picker.locator('.search-mode-hero h3')).toHaveText('外部服务');
+  await expect(picker.locator('.search-mode-hero h3')).toHaveCSS('color', 'rgb(25, 25, 29)');
+  await expect(picker.locator('.search-hero-art circle[fill="#d73520"]')).toHaveCount(0);
+  await expect(picker.getByText('当前联网方式', { exact: true })).toHaveCount(0);
+  await expect(picker.locator('.search-mode-hint')).toHaveCount(0);
+  expect(await picker.locator('.search-picker-service-list button.is-active').evaluate(n => getComputedStyle(n).backgroundImage)).toBe(await picker.locator('.search-query-disclosure').evaluate(n => getComputedStyle(n).backgroundImage));
+  await mode(page, '关闭'); await mode(page, '模型内置');
+  await expect(picker.locator('.search-hero-art')).toHaveAttribute('data-mode', 'native');
+  await page.screenshot({ path: `${out}/native-mode-390.png`, animations: 'disabled' });
+  await mode(page, '外部服务');
+  await page.setViewportSize({ width: 360, height: 760 }); await fit(page, picker);
+  await page.screenshot({ path: `${out}/picker-360.png`, animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await read()).search_override?.parameters?.type).toBe('deep');
   await picker.getByRole('button', { name: 'Bing', exact: true }).click();
   await expect.poll(async () => (await read()).search_override?.service_id).toBe('bing-ui-check');
