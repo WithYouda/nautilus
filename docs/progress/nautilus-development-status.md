@@ -1,4 +1,4 @@
-**11-05 当前：航线已选，静止等级辨识三稿已交手机文件。** 新增 `reasoning-route-20261105/{index.html,comparison.png,README.md}`：图内档位旗/三航标/三格刻度，独立表达关闭/自动，增加“只看图形”和低中高对照。HTML为18,805字节单文件、无外部依赖，已通过离线file://打开/重载、三方案五态、触摸滑杆吸附、尺寸稳定、360px边界和减少动态检查，无外网请求/脚本错误；主Agent目视三终态及对照。已上传本人Drive普通HTML并读回名称/MIME/大小，[下载文件](https://drive.google.com/file/d/1Ue04O5pl7oMX2U5W7PDHdDrLs_BDhSfK/view?usp=drivesdk)，Windows Downloads/Nautilus保留副本。仅原型/记录改变，无正式源码/schema/Android或模拟器更新，当前App仍v16。下一项作者在手机打开并选择静态标识，再接入正式UI；厂商文件打开体验尚待作者反馈。
+**11-05 当前：输入栏思考小图标四稿待选，抽屉原航线冻结。** 作者橙圈截图指出上轮改错对象；`reasoning-route-20261105` 的大图标识方案未采纳。新增 `reasoning-toolbar-icons-20261105/{index.html,comparison.png,README.md}`：20px星芒/叠翼/光芒/航迹，44px按钮，低中高同时改变形状/颜色，切换短动画；关闭/自动另有形态。四入口打开的航线绘图/插值/配色与11-04已选原稿函数段逐字一致。离线移动文件、4稿5态、实际尺寸、快速切换清理、触摸选档→入口更新、360px边界、减少动态均通过，无外部请求/脚本错误，主Agent目视。已交24,822字节[HTML](https://drive.google.com/file/d/1BBBlOUI15zSbW-QJvTW3mK4uVPlEx4o_/view?usp=drivesdk)及[对照PNG](https://drive.google.com/file/d/1zzcSsKkLFtvlp13-r0WCiwtg1FD0gdT5/view?usp=drivesdk)，读回元数据，Windows下载目录保留副本。仅原型/记录修改，正式App/模拟器仍v16，无schema变化；下一项作者选小图标后接入已确认工具栏与抽屉。
 
 **11-04 学习室标题与滚动修正（v16已在模拟器打开，待作者体验）：** 作者否定v15装饰改形和动画卡顿。恢复原C1红黑SVG轮廓与字距，标题区域和装饰内部透明；改为独立标题位移＋正文裁剪，滚动容器尺寸不变、输入框保持底部。显隐状态留在聊天面板，不再使整页重渲染/自动跟随互相触发；用户手势门控、18px反向阈值、切换对话复位和减少动态偏好已接入。修复通用`.ai-room`覆盖场景flex布局的优先级。文件：`AiLearningRoom.tsx`、`LearningRoomLayout.tsx`、`ConversationTitle.tsx`、`study-room.css`、`formal-room.spec.ts`及Android版本/README。TSC/Vite与定向Playwright通过，覆盖显隐后无反弹、滚动区几何不变、输入栏贴底、原装饰及菜单/编辑/附件/宽窄屏；Android ARM64 release含lint通过，包内77项网页资源匹配。无schema、业务或真实迁移变更；v16仅本地模拟器更新，不交付APK。下一项作者体验动画和原装饰，真机流畅度未验收。
 
@@ -1993,3 +1993,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-04：落实作者已选A＋计时常驻到独立原型，新增思考聚焦/叠页/航线三种原创SVG动效。定向检查真实拖动、离散选择、静止/退出停机、三尺寸工具栏和减少动态通过，主Agent目视并导出对照图；桌面帧采样如当前摘要，未宣称Android已验收。当前只交Windows预览地址，正式v16及业务不动；下一项作者选择。
 
 - 2026-11-05：按作者选择航线并要求静止可辨识，制作档位旗/三航标/三格刻度及手机纵向预览。离线移动浏览器定向检查、图内标记与静止/触摸/减少动态通过；交自包含HTML至本人Drive，读回文件元数据，附静态对照。原型说明不进入正式App；无schema/业务/模拟器更新，下一项作者手机选稿。
+
+- 2026-11-05：按作者橙圈纠正只改输入栏思考入口，原航线形状动态保持。新增20px四稿及实际工具栏/五态对照，前轮大图试稿标未采纳。离线移动定向检查及原航线函数一致核对通过，上传可下载HTML/PNG并读回元数据；无正式源码/业务/schema/原生包变化。下一项作者选入口。
