@@ -1,12 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v17已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v18已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 17（`2026.11.05.17`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 18（`2026.11.05.18`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v18思考抽屉修正（2026-11-05）
+
+自动说明保持占位，仅切换透明度，避免自动/低之间的抽屉高度跳动；移除“完成”。已选档位仍直接保存，思考标题/图形等非控件区域可下滑关闭，滑杆和预算字段排除手势；外部点击、手柄与系统返回保持。
+
+TSC/Vite、1条定向E2E、ARM64发布构建含lint及77项资源一致通过。同包覆盖模拟器保留数据；真实触摸预览自动/低的顶部和高度差均0px，预览取消未写模型设置，下滑/外部关闭与背景恢复通过，主Agent已查看安卓画面。只更新模拟器，不交付APK；真机流畅度仍待用户体验。
 
 ## v17输入栏与抽屉（2026-11-05）
 

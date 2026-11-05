@@ -90,3 +90,36 @@ test('more drawers, attachments and running timer fit narrow/full-screen compose
   await clock.getByRole('button',{name:'结束计时',exact:true}).click();await page.getByRole('button',{name:'收起全屏输入',exact:true}).click();await page.setViewportSize({width:390,height:844});await fit(page);await page.screenshot({path:`${out}/idle-390.png`});
   await page.emulateMedia({reducedMotion:'reduce'});await more.click();expect(await extras.evaluate(n=>n.getAnimations({subtree:true}).length)).toBe(0);await dismiss(page,'更多输入功能');expect(errors).toEqual([]);
 });
+
+test('reasoning sheet stays still between auto and low and dismisses without a completion button', async ({ page }) => {
+  await setup(page);
+  const quick = page.getByRole('button', { name: '思考设置', exact: true });
+  const dialog = page.getByRole('dialog', { name: '思考设置', exact: true });
+  await quick.click();
+  await expect(dialog.getByRole('slider')).toBeEnabled();
+  await dialog.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
+  const original = (await dialog.boundingBox())!;
+  await expect(dialog.getByRole('button', { name: '完成', exact: true })).toHaveCount(0);
+  for (const name of ['低', '自动', '低', '自动']) {
+    await dialog.getByRole('button', { name: `设为${name}`, exact: true }).click();
+    const frames = await dialog.evaluate(n => new Promise<Array<{ y: number; height: number }>>(resolve => {
+      const result: Array<{ y: number; height: number }> = [];
+      const sample = () => { const { y, height } = n.getBoundingClientRect(); result.push({ y, height }); if (result.length === 12) resolve(result); else requestAnimationFrame(sample); };
+      requestAnimationFrame(sample);
+    }));
+    for (const frame of frames) { expect(Math.abs(frame.y - original.y)).toBeLessThan(.5); expect(Math.abs(frame.height - original.height)).toBeLessThan(.5); }
+    await expect(dialog.getByRole('slider')).toBeEnabled();
+    await expect(quick).toHaveAttribute('title', `思考：${name}`);
+  }
+  await page.screenshot({ path: `${out}/reasoning-stable-auto.png` });
+  await dialog.getByRole('button', { name: '设为低', exact: true }).click();
+  await expect(quick).toHaveAttribute('title', '思考：低');
+  await page.mouse.click(16, original.y - 25);
+  await expect(dialog).toHaveCount(0);
+  await quick.click(); await expect(dialog.getByRole('slider')).toHaveAttribute('aria-valuetext', '低');
+  await dialog.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
+  const heading = (await dialog.getByRole('heading', { name: '思考设置' }).boundingBox())!;
+  await page.mouse.move(heading.x + 30, heading.y + 10); await page.mouse.down(); await page.mouse.move(heading.x + 30, heading.y + 95, { steps: 8 }); await page.mouse.up();
+  await expect(dialog).toHaveCount(0); await expect(quick).toBeFocused();
+  await page.reload(); await expect(quick).toHaveAttribute('title', '思考：低');
+});

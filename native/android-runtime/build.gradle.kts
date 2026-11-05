@@ -15,8 +15,8 @@ android {
         applicationId = "com.nautilus.homepreview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "2026.11.05.17"
+        versionCode = 18
+        versionName = "2026.11.05.18"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {

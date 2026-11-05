@@ -55,7 +55,8 @@
 .reasoning-drawer .reasoning-slider-labels{display:flex;justify-content:space-between;gap:0;margin:0 -10px 5px}
 .reasoning-drawer .reasoning-slider-labels button{flex:1;min-width:0;min-height:40px;white-space:nowrap;font-size:12px;padding:0 2px;color:#8a9ca8}
 .reasoning-drawer .reasoning-slider-labels button[aria-pressed=true]{color:#315f79;font-weight:600}
-.reasoning-drawer .reasoning-auto-hint{font-size:12px;color:#8196a3}
-.reasoning-done{display:block;margin:18px 0 0 auto;min-height:42px;padding:5px 15px;border:0;background:none;color:#4f748b;font:inherit;cursor:pointer}
+.reasoning-drawer .reasoning-auto-hint{font-size:12px;color:#8196a3;transition:opacity 120ms ease}
+.reasoning-drawer .reasoning-auto-hint[aria-hidden=true]{opacity:0;pointer-events:none;user-select:none}
+.reasoning-drawer:has(.reasoning-slider) .reasoning-content{touch-action:pan-x}
 @keyframes reasoning-label-in{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.reasoning-dial,.reasoning-dial *,.reasoning-hero strong{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.reasoning-dial,.reasoning-dial *,.reasoning-hero strong,.reasoning-auto-hint{transition:none!important;animation:none!important}}

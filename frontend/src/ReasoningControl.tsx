@@ -123,7 +123,7 @@ export default function ReasoningControl({ control, disabled = false, contextKey
   }
   return <>
     <button ref={trigger} type="button" className="reasoning-quick" aria-label="思考设置" title={`思考：${triggerLabel}`} aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled} onClick={() => void show()}><ReasoningDial choice={appliedChoice}/><span className="reasoning-trigger-label">思考：{triggerLabel}</span></button>
-    <ComposerDrawer open={open} onClose={() => close()} title="思考设置" className="reasoning-drawer">
+    <ComposerDrawer open={open} onClose={() => close()} title="思考设置" className="reasoning-drawer" swipeFromContent={!budget}>
       <div id={id} className="reasoning-content"><h2>思考设置</h2>
       {!target || !config || target !== scope ? <p role="status">正在准备当前对话…</p> : !choices.length ? <p>{capability?.state === 'unsupported' ? '这个模型不提供思考调节。' : '请在提供方设置中确认这个模型的思考规格。'}</p> : budget ? <>
         <label className="reasoning-budget-mode"><span>预算方式</span><select aria-label="思考预算方式" value={choices.some(item => item.key === reasoningKey(budgetDraft)) ? reasoningKey(budgetDraft) : ''} disabled={!ready} onChange={event => {
@@ -142,11 +142,11 @@ export default function ReasoningControl({ control, disabled = false, contextKey
             onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); commit(event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : Math.max(0, Math.min(choices.length - 1, Math.round(previewIndex) + (['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 1)))); } }} />
         </div>
         <div className="reasoning-slider-labels">{choices.map((item, index) => <button key={item.key} type="button" aria-label={`设为${item.label}`} aria-pressed={(savedIndex >= 0 || previewChanged) && nearest === index} disabled={!ready} onClick={() => { clockTick(); commit(index); }}>{item.label}</button>)}</div>
-        {shownChoice?.mode === 'default' && <p className="reasoning-auto-hint">沿用当前模型的默认思考设置。</p>}
+        <p className="reasoning-auto-hint" aria-hidden={shownChoice?.mode !== 'default'}>沿用当前模型的默认思考设置。</p>
 
       </>}
       {(error || control.error) && <p className="reasoning-error" role="alert">{error || control.error}</p>}
-      <button type="button" className="reasoning-done" onClick={() => close()}>完成</button></div>
+      </div>
     </ComposerDrawer>
   </>;
 }
