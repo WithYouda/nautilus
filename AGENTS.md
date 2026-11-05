@@ -45,6 +45,8 @@ Product design discussion continuity:
 - **Project chat names (owner confirmed 2026-10-03):** Use `学海无涯{工作类别}开发{序号}`. While developing functionality, use `学海无涯功能开发N`; the handoff requested on 2026-10-03 is `学海无涯功能开发7`, following `学海无涯功能开发6`. Continue the numbering for later chats, checking existing titles and honoring any explicit name/number from the owner. Do not rename historical chats unless asked.
 - New chats receive a compact handoff with the current commit, confirmed decisions, actual validation and trial state, unresolved questions and the exact next task. Create a new chat only when the owner asks; naming/model preferences do not themselves authorize automatic creation. Compaction counts may be checked from available local session metadata; report the observed scope and keep missing records unknown. A suggested count threshold is not an adopted automatic handoff rule.
 
+- **UI配色原则（作者2026-11-06明确要求）：** 颜色设计是UI设计的重要一环。以红色和蓝色为主色，需要补充颜色时，从两者之间选择并调和合适的颜色。具体色号、比例和分配通过设计稿审阅，不将Agent试稿值当作已确认规范；本次联网搜索先交网页预览，再由作者决定是否实施。
+
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.
 - **手机与桌面关闭交互（作者2026-10-25明确要求）：** 手机端不应频繁出现关闭叉号，不能照搬桌面鼠标界面。轻浮层和下拉选择优先点击外部收起；本次回答信息下拉不得撑开布局。 手机输入栏入口不展示桌面式下拉箭头；学习室附件/模型/思考/搜索/资料/发送同排（工具入口按作者后续要求暂时移除），模型入口只显示所选模型品牌图标。保留明确、可达的退出路径，取消生成/移除内容等实质操作不能只因图标类似而删除。
 
