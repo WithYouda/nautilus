@@ -1,9 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ComposerDrawer, { ComposerToolsContext } from './ComposerDrawer';
-import { Check, Globe2, Search, Settings2, Sparkles } from 'lucide-react';
-import { getSearchCatalog, getSearchSettings, type SearchCatalogItem, type SearchParameterSchema, type SearchService } from './searchApi';
+import { ArrowLeft, Check, Globe2, Search, Settings2, Sparkles } from 'lucide-react';
+import SearchDisclosure from './SearchDisclosure';
+import { getSearchCatalog, getSearchSettings, interfaceLocale, type SearchCatalogItem, type SearchParameterSchema, type SearchService } from './searchApi';
 
-export type SearchSelection = { mode: 'off' | 'external' | 'native'; service_id?: string; query?: string; parameters?: Record<string, unknown> };
+export type SearchSelection = { mode: 'off' | 'external' | 'native'; service_id?: string; query?: string; parameters?: Record<string, unknown>; ui_locale?: string };
+// Capture only at send time; locale is not part of the saved tool choice.
+export const freezeSearchSelection = (selection: SearchSelection): SearchSelection => ({ ...structuredClone(selection), ...(selection.mode === 'external' ? { ui_locale: interfaceLocale() } : {}) });
 const nativeKinds = new Set(['google', 'openai_responses', 'anthropic']);
 const label = (schema: SearchParameterSchema, key: string) => schema.title || key;
 function Parameters({ schema, value, onChange, disabled }: { schema?: SearchParameterSchema | null; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; disabled?: boolean }) {
@@ -30,7 +33,6 @@ export default function SearchControls({ value, onChange, disabled, providerKind
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastExternalId = useRef<string | undefined>(undefined);
   const lastExternalParameters = useRef<Record<string, unknown> | undefined>(undefined);
@@ -47,22 +49,18 @@ export default function SearchControls({ value, onChange, disabled, providerKind
   const service = services.find((entry) => entry.id === selectedId);
   const definition = useMemo(() => catalog.find((entry) => entry.kind === service?.kind), [catalog, service?.kind]);
   const nativeAllowed = nativeKinds.has(providerKind ?? '');
-  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   const close = () => { setOpen(false); triggerRef.current?.focus(); };
   const toggle = () => setOpen(previous => !previous);
   const changeMode = (mode: SearchSelection['mode']) => {
     if (value.mode === 'external') { lastExternalId.current = value.service_id; lastExternalParameters.current = value.parameters; }
-    if (mode === 'off' || mode === 'native') { onChange({ mode }); close(); return; }
+    if (mode === 'off' || mode === 'native') { onChange({ mode }); return; }
     const serviceId = value.mode === 'external' ? value.service_id : lastExternalId.current ?? defaultId ?? undefined;
     onChange({ mode: 'external', service_id: serviceId, parameters: serviceId === lastExternalId.current ? lastExternalParameters.current : undefined });
-    if (serviceId && services.some((entry) => entry.id === serviceId)) close();
   };
   const chooseService = (id: string) => {
     onChange({ mode: 'external', service_id: id, parameters: id === value.service_id ? value.parameters : undefined });
     lastExternalId.current = id;
     lastExternalParameters.current = id === value.service_id ? value.parameters : undefined;
-    setAdvanced(false);
-    close();
   };
   const triggerLabel = value.mode === 'off' ? '联网搜索：关闭' : value.mode === 'native' ? '联网搜索：模型内置' : `联网搜索：${service?.name ?? '请选择服务'}`;
   return <div className="search-controls">
@@ -70,22 +68,23 @@ export default function SearchControls({ value, onChange, disabled, providerKind
       {value.mode === 'native' ? <Sparkles size={17} /> : value.mode === 'external' ? <Globe2 size={17} /> : <Search size={17} />}
       {inMore && <span>联网搜索<small>{value.mode === 'off' ? '关闭' : value.mode === 'native' ? '模型内置' : service?.name ?? '选择服务'}</small></span>}
     </button>
-    <ComposerDrawer open={open} onClose={close} title="联网搜索选择" className="search-drawer"><div className="search-picker-panel">
-      <div className="search-picker-header"><strong>联网搜索</strong><div><button type="button" className="search-picker-icon-button" aria-label="搜索设置" onClick={() => { close(); onOpenSettings ? onOpenSettings() : window.dispatchEvent(new Event('nautilus:open-search-settings')); }}><Settings2 size={17} /></button></div></div>
+    <ComposerDrawer open={open} onClose={close} title="联网搜索选择" className="search-drawer" layerClassName="search-drawer-layer" swipeFromContent><div className="search-picker-panel search-surface">
+      <div className="search-picker-header"><button type="button" className="search-picker-icon-button" aria-label={inMore ? '返回更多功能' : '返回上一级'} onClick={close}><ArrowLeft size={21} /></button><h2>联网搜索</h2><button type="button" className="search-picker-icon-button" aria-label="搜索设置" disabled={disabled} onClick={() => { onOpenSettings ? onOpenSettings() : window.dispatchEvent(new Event('nautilus:open-search-settings')); }}><Settings2 size={21} /></button></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {onReset && <p className="form-hint">{overridden ? '当前对话已单独设置' : '沿用设置页默认值'}{overridden && <button type="button" className="text-button" onClick={() => { onReset(); close(); }}>恢复默认</button>}</p>}
+      {onReset && <p className="search-choice-origin">{overridden ? '当前对话已单独设置' : '沿用设置页默认值'}{overridden && <button type="button" className="text-button" disabled={disabled} onClick={onReset}>恢复默认</button>}</p>}
       {value.mode === 'native' && !nativeAllowed && <p className="form-error">当前模型不支持内置搜索，请选择其他联网方式或关闭。</p>}
       <div className="search-picker-options" role="group" aria-label="本轮搜索模式">
-        <button type="button" className={value.mode === 'off' ? 'is-active' : ''} onClick={() => changeMode('off')}><Search size={17} /><span><strong>关闭</strong><small>不使用联网搜索</small></span>{value.mode === 'off' && <Check size={16} />}</button>
-        <button type="button" className={value.mode === 'external' ? 'is-active' : ''} onClick={() => changeMode('external')}><Globe2 size={17} /><span><strong>外部服务</strong><small>{value.mode === 'external' ? service?.name ?? '请选择服务' : services.find((entry) => entry.id === (lastExternalId.current ?? defaultId))?.name ?? '选择已配置服务'}</small></span>{value.mode === 'external' && <Check size={16} />}</button>
-        <button type="button" className={value.mode === 'native' ? 'is-active' : ''} disabled={!nativeAllowed} title={nativeAllowed ? '' : '当前模型提供方未接入内置搜索'} onClick={() => changeMode('native')}><Sparkles size={17} /><span><strong>模型内置</strong><small>{nativeAllowed ? '由当前模型决定是否调用' : '当前模型不可用'}</small></span>{value.mode === 'native' && <Check size={16} />}</button>
+        <button type="button" disabled={disabled} aria-pressed={value.mode === 'off'} className={value.mode === 'off' ? 'is-active' : ''} onClick={() => changeMode('off')}><Search size={17} /><span><strong>关闭</strong><small>不使用联网搜索</small></span>{value.mode === 'off' && <Check size={16} />}</button>
+        <button type="button" disabled={disabled} aria-pressed={value.mode === 'external'} className={value.mode === 'external' ? 'is-active' : ''} onClick={() => changeMode('external')}><Globe2 size={17} /><span><strong>外部服务</strong><small>{value.mode === 'external' ? service?.name ?? '请选择服务' : services.find((entry) => entry.id === (lastExternalId.current ?? defaultId))?.name ?? '选择已配置服务'}</small></span>{value.mode === 'external' && <Check size={16} />}</button>
+        <button type="button" aria-pressed={value.mode === 'native'} className={value.mode === 'native' ? 'is-active' : ''} disabled={disabled || !nativeAllowed} title={nativeAllowed ? '' : '当前模型提供方未接入内置搜索'} onClick={() => changeMode('native')}><Sparkles size={17} /><span><strong>模型内置</strong><small>{nativeAllowed ? '由当前模型决定是否调用' : '当前模型不可用'}</small></span>{value.mode === 'native' && <Check size={16} />}</button>
       </div>
-      {value.mode === 'external' && onPublicQueryChange && <details className="search-public-query-details"><summary>指定检索词（可选）</summary><label className="field search-public-query"><span>公开检索词（可选，仅下一次发送）</span><textarea rows={2} value={publicQuery} disabled={disabled} onChange={event => onPublicQueryChange(event.target.value)} placeholder="输入可公开发送的准确检索词" /><small className="form-hint">这组词可发送给所选服务；其他请求会按实际内容核对。</small></label></details>}
+      <p className="search-mode-hint">{value.mode === 'off' ? '不使用联网搜索' : value.mode === 'external' ? '由 AI 按需调用所选服务' : '由当前模型决定是否调用'}</p>
       {(value.mode === 'external' || !services.length) && <div className="search-picker-services"><div className="search-picker-section-title"><strong>搜索服务</strong>{service && <span>当前：{service.name}</span>}</div>
         {value.mode === 'external' && value.service_id && !service && <p className="form-error">所选服务已不存在，请重新选择。</p>}
-        {services.length ? <div className="search-picker-service-list">{services.map((item) => <button type="button" key={item.id} className={item.id === value.service_id ? 'is-active' : ''} onClick={() => chooseService(item.id)}>{item.name}{item.id === value.service_id && <Check size={15} />}</button>)}</div> : <p className="form-hint">还没有配置搜索服务。请打开搜索设置添加。</p>}
-        {service && definition && <div className="search-picker-advanced"><button className="search-text-toggle" type="button" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{advanced ? '收起高级参数' : '展开高级参数'}</button>{advanced && <Parameters schema={definition.search_parameters} value={value.parameters ?? {}} onChange={(parameters) => { onChange({ ...value, parameters }); lastExternalParameters.current = parameters; }} disabled={disabled} />}</div>}
+        {services.length ? <div className="search-picker-service-list">{services.map((item) => <button type="button" disabled={disabled} key={item.id} className={item.id === value.service_id ? 'is-active' : ''} onClick={() => chooseService(item.id)}>{item.name}{item.id === value.service_id && <Check size={15} />}</button>)}</div> : <p className="form-hint">还没有配置搜索服务。请打开搜索设置添加。</p>}
+        {service && definition && Object.keys(definition.search_parameters?.properties ?? {}).some(key => key !== 'query') && <SearchDisclosure key={service.id} title="高级参数" hint={Object.keys(value.parameters ?? {}).length ? `已调整 ${Object.keys(value.parameters ?? {}).length} 项` : '按需调整本次对话的检索范围'}><Parameters schema={definition.search_parameters} value={value.parameters ?? {}} onChange={(parameters) => { onChange({ ...value, parameters }); lastExternalParameters.current = parameters; }} disabled={disabled} /></SearchDisclosure>}
       </div>}
+      {value.mode === 'external' && onPublicQueryChange && <SearchDisclosure title="指定检索词" hint={publicQuery.trim() ? '已填写 · 仅下一次发送' : '可选 · 仅下一次发送'}><label className="field search-public-query"><span className="visually-hidden">公开检索词</span><textarea rows={3} value={publicQuery} disabled={disabled} onChange={event => onPublicQueryChange(event.target.value)} placeholder="输入可公开发送的准确检索词" /><small className="form-hint">这组词可发送给所选服务；其他请求仍按实际内容核对。</small></label></SearchDisclosure>}
     </div></ComposerDrawer>
   </div>;
 }

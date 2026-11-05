@@ -148,15 +148,22 @@ async def _bing_request(query, *, common, transport=None, headers=None, before_r
     """
     timeout = _timeout(common)
     allowed_hosts = {"www.bing.com", "cn.bing.com", "bing.com"}
+    locale = _bing_locale(common.get("ui_locale", "zh-CN"))
     headers = dict(headers or {})
     headers.pop("Cookie", None)
     approval_error = None
     try:
         async with asyncio.timeout(timeout) as network_deadline:
             async with httpx.AsyncClient(transport=transport, timeout=timeout, follow_redirects=False, trust_env=False) as client:
-                client.cookies.set("SRCHHPGUSR", "ULSR=1", domain=".bing.com", path="/")
-                target = httpx.URL("https://www.bing.com/search", params={"q": query})
+                target = httpx.URL("https://www.bing.com/search", params={"q": query, **locale})
                 for redirect_count in range(4):
+                    # A regional redirect or response cookie must not replace
+                    # the app's explicit language/market with IP-derived values.
+                    target = target.copy_merge_params(locale)
+                    for cookie in list(client.cookies.jar):
+                        if cookie.name in {"SRCHHPGUSR", "_EDGE_S"}:
+                            client.cookies.delete(cookie.name, domain=cookie.domain, path=cookie.path)
+                    client.cookies.set("SRCHHPGUSR", f"ULSR=1&SRCHLANG={locale['setlang']}", domain=".bing.com", path="/")
                     request = client.build_request("GET", target, headers=headers)
                     if before_request is not None:
                         remaining = max(0, network_deadline.when() - asyncio.get_running_loop().time())
@@ -363,6 +370,26 @@ def _bing_language(options):
     return language if language.lower() == primary.lower() else f"{language},{primary};q=0.9"
 
 
+def _bing_locale(locale):
+    """Use the interface's regional locale, never the host locale or GeoIP.
+
+    The current UI declares zh-CN. A regional tag is required so a missing
+    country cannot silently delegate region selection to Bing.
+    """
+    if not isinstance(locale, str) or not re.fullmatch(r"[a-zA-Z]{2,3}(?:-(?:Hans|Hant))?-[a-zA-Z]{2}", locale):
+        raise SearchError("界面语言缺少有效的语言与地区设置。", "invalid_config")
+    parts = locale.split("-")
+    language, country = parts[0].lower(), parts[-1].upper()
+    display = language
+    if language == "zh":
+        display = "zh-hant" if "Hant" in parts or country in {"TW", "HK"} else "zh-hans"
+    elif language == "en" and country == "GB":
+        display = "en-gb"
+    elif language == "pt":
+        display = f"pt-{country.lower()}"
+    return {"mkt": f"{language}-{country}", "setlang": display, "cc": country}
+
+
 async def search(kind: str, params: dict, common: dict, options: dict, *, transport: httpx.AsyncBaseTransport | None = None, before_request=None) -> dict:
     if kind not in KINDS:
         raise SearchError("不支持该搜索服务。", "unknown_service")
@@ -379,16 +406,15 @@ async def search(kind: str, params: dict, common: dict, options: dict, *, transp
     url = ""
     request_params = None
     if kind == "bing":
-        language = _bing_language(options)
+        locale = _bing_locale(common.get("ui_locale", "zh-CN"))
+        language = _bing_language({"language": locale["mkt"]})
         bing_headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
             "Accept-Charset": "utf-8",
             "Referer": "https://www.bing.com/",
-            "Cookie": "SRCHHPGUSR=ULSR=1",
+            "Accept-Language": language,
         }
-        if language:
-            bing_headers["Accept-Language"] = language
         raw = await _bing_request(query, common=common, transport=transport, headers=bing_headers, before_request=before_request)
         parser = _BingParser()
         parser.feed(raw.decode("utf-8", "replace"))

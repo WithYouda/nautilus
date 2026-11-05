@@ -22,12 +22,13 @@ def test_actual_drafts_include_nested_paths_but_never_values_or_export():
            'pending':{'clientMessageId':'request','modelConfigToken':'SYNTHETIC-TOKEN',
                       'modelOverride':{'reasoning':{'mode':'budget','budget_tokens':1024}},
                       'sourceScope':{'mode':'reference','version_ids':['version']},
-                      'search':{'mode':'external','parameters':{'includeDomains':['example.test']}}}}
+                      'search':{'mode':'external','ui_locale':'zh-CN','parameters':{'includeDomains':['example.test']}}}}
     native={key():json.dumps(value),key('edit-discussion'):'null',key('attachments-conversation'):json.dumps({'ids':['version'],'unselected':[]})}
     browser={'local_storage':inventory_from_values({key('entry',False,'task','task',None):json.dumps(value)}),'session_storage':{}}
     result=collect_inventory(credentials(),browser=browser,android_drafts=native)
     assert result['android_device_drafts'][key('edit-discussion')]==['$']
     assert 'pending.sourceScope.version_ids[]' in result['android_device_drafts'][key()]
+    assert 'pending.search.ui_locale' in result['android_device_drafts'][key()]
     assert all(text not in json.dumps(result) for text in ['SYNTHETIC-UNSENT-TEXT','SYNTHETIC-TOKEN','SYNTHETIC-PRIVATE-KEY','example.test'])
     for store in ('local_storage','android_device_drafts'):
         with pytest.raises(SyncRegistryError,match='excluded_export_setting'):prepare_setting_export(store,key(),value)
@@ -58,7 +59,7 @@ def test_missing_stores_and_unknown_actual_keys_are_not_treated_as_empty():
 
 
 def test_learning_session_classifies_real_nested_state_without_an_opaque_bypass():
-    session={'pending':{'clientMessageId':'request','modelOverride':{'reasoning':{'mode':'off'}}},
+    session={'pending':{'clientMessageId':'request','search':{'mode':'external','ui_locale':'zh-CN'},'modelOverride':{'reasoning':{'mode':'off'}}},
              'draftConfig':{'providerProfileId':'profile','providerModelId':'model'},
              'learningBrief':{'session_id':'session','path_anchor':{'paths':{'message':'leaf'}}}}
     browser={'local_storage':{},'session_storage':inventory_from_values({'nautilus.ai.learning-room':json.dumps(session)})}

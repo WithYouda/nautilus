@@ -23,7 +23,7 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, typ
 import { useSyncRefresh } from './SyncUpdates';
 import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
-import SearchControls, { type SearchSelection } from "./SearchControls";
+import SearchControls, { freezeSearchSelection, type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
 import type { SearchTrace } from "./SearchResults";
 import AssistantResponse, { type GenerationTrace } from "./AssistantResponse";
@@ -1037,7 +1037,7 @@ export default function AiLearningRoom({
       const automatic = !regenerateMessageId && !editMessageId && Boolean(learningBrief && initialDraft?.trim() === content);
       const clientMessageId = canReusePending ? savedPending!.clientMessageId : `${automatic ? LEARNING_PROMPT_ID_PREFIX : ""}${makeClientMessageId()}`;
       const parentMessageId = canReusePending ? savedPending!.parentMessageId : (!regenerateMessageId && !editMessageId ? replyHistory.leaf ?? undefined : undefined);
-      const frozenSearch = coachMode ? { mode: "off" as const } : canReusePending ? savedPending!.search ?? { mode: "off" as const } : automatic ? { mode: "off" as const } : structuredClone(searchSelection);
+      const frozenSearch = coachMode ? { mode: "off" as const } : canReusePending ? savedPending!.search ?? { mode: "off" as const } : automatic ? { mode: "off" as const } : freezeSearchSelection(searchSelection);
       const frozenPublicQuery = canReusePending ? savedPending!.publicQuery ?? publicQuery.trim() : !automatic && !regenerateMessageId && !editMessageId && frozenSearch.mode === 'external' ? publicQuery.trim() : '';
       const frozenHelp = coachMode ? null : canReusePending ? savedPending!.helpRequest ?? null : requestedHelp !== undefined ? requestedHelp : regenerateMessageId ? detail?.messages.find(message => message.id === regenerateMessageId)?.help_record?.request?.kind ?? null : null;
       const frozenTeachingMode = coachMode ? null : canReusePending ? savedPending!.teachingMode ?? null : requestedTeachingMode;

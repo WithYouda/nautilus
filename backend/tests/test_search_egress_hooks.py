@@ -55,7 +55,8 @@ async def test_bing_redirect_requires_second_exact_request_approval():
         await search("bing", {"query": "public"}, {}, {},
                      transport=httpx.MockTransport(handler), before_request=before_request)
     assert len(sent) == 1
-    assert seen == ["https://www.bing.com/search?q=public", "https://www.bing.com/search?q=changed"]
+    assert [httpx.URL(url).params["q"] for url in seen] == ["public", "changed"]
+    assert all(httpx.URL(url).params["mkt"] == "zh-CN" for url in seen)
 
 
 @pytest.mark.asyncio

@@ -305,7 +305,7 @@ _RUN_SNAPSHOT = _object({
     "model_control": _MODEL_CONTROL, "model_override": _OVERRIDE,
     "attachment_version_ids": SS, "persona": _nullable(_object({"profile_id": S, "version": I})),
     "source_request": _SOURCE_REQUEST, "source_scope": _nullable(_SOURCE_SCOPE),
-    "search_request": _object({"mode": S, "service_id": NS, "query": NS, "parameters": _unsupported}),
+    "search_request": _object({"mode": S, "service_id": NS, "query": NS, "parameters": _unsupported, "ui_locale": S}),
     "search_trace": _SEARCH_TRACE,
     "teaching_mode": NS, "teaching_action": NS, "help_request": _HELP_REQUEST, "help_display": _HELP_DISPLAY,
     "source_history_message_ids": SS, "teaching": _nullable(_TEACHING),

@@ -250,3 +250,11 @@ def test_other_provenance_kinds_and_unknown_nested_fields_fail_closed():
                        {"kind": "user_text", "api_key": "synthetic-secret"}):
         with pytest.raises(SyncSnapshotError):
             export_material_provenance(provenance)
+
+
+def test_search_interface_locale_is_preserved_without_mutating_history():
+    snapshot = synthetic_snapshot()
+    snapshot["search_request"] = {"mode": "external", "service_id": "local-bing", "ui_locale": "zh-CN"}
+    exported = export_run_snapshot(snapshot)
+    assert exported["search_request"]["ui_locale"] == "zh-CN"
+    assert snapshot["search_request"]["service_id"] == "local-bing"

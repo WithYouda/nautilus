@@ -16,7 +16,7 @@ import { LearningChatPanel, LearningComposer, LearningMessage, LearningUserMessa
 import DiscussionSources from './DiscussionSources';
 import QuestionFeedbackContent from './QuestionFeedbackContent';
 import LearningMarkdown from './LearningMarkdown';
-import SearchControls, { type SearchSelection } from './SearchControls';
+import SearchControls, { freezeSearchSelection, type SearchSelection } from './SearchControls';
 import OutboundApproval from './OutboundApproval';
 import AssistantResponse from './AssistantResponse';
 import HelpControls from './HelpControls';
@@ -211,7 +211,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     const frozenAttachments = searchByRequestKey.current.get(requestKey)?.attachmentVersionIds ?? (regenerateTurnId || editTurnId ? [] : attachmentDraftIds.filter(id => frozenScope.version_ids.includes(id)));
     if (!retry && !regenerateTurnId && !editTurnId) { setPending({ attachmentVersionIds: frozenAttachments, content: text, key: requestKey, failed: false, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope }); if (!preserveDraft) { setContent(''); } }
     try {
-      const frozenSearch = searchByRequestKey.current.get(requestKey)?.search ?? structuredClone(searchSelection);
+      const frozenSearch = searchByRequestKey.current.get(requestKey)?.search ?? freezeSearchSelection(searchSelection);
       const frozenPublicQuery = searchByRequestKey.current.get(requestKey)?.publicQuery ?? (!regenerateTurnId && !editTurnId && frozenSearch.mode === 'external' ? publicQuery.trim() : '');
       const priorModel = searchByRequestKey.current.get(requestKey);
       const frozenModel = priorModel ? { model_override: priorModel.modelOverride, model_config_token: priorModel.modelConfigToken } : await modelControl.forSend();

@@ -61,7 +61,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   useEffect(()=>{
     const preference=(e:Event)=>setTeacher((e as CustomEvent<UserPreferences>).detail.teacher_display_name||'老师');
     const settings=(section:SettingsSection)=>()=>{setSettingsSection(section);setSettingsOpen(true);};
-    const search=settings('search'),coach=settings('coach'),reminders=settings('reminders');
+    const search=()=>setSearchOpen(true),coach=settings('coach'),reminders=settings('reminders');
     window.addEventListener('nautilus:preferences-changed',preference);window.addEventListener('nautilus:open-search-settings',search);window.addEventListener('nautilus:open-coach-settings',coach);window.addEventListener('nautilus:open-coach-reminder-settings',reminders);
     const pop=()=>{epoch.current++;closeStoredRoom();setRoom(null);setView(restoredView());setCreation(null);setPageKey(k=>k+1);};
     const navigate=(e:Event)=>{const href=coachHref((e as CustomEvent<{href?:string}>).detail?.href);if(href){history.pushState({},'',href);pop();}};

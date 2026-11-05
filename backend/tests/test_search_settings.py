@@ -118,6 +118,35 @@ def test_bing_language_setting_and_legacy_default(client):
     assert client.get("/api/search/settings").json() == updated.json()
 
 
+@pytest.mark.asyncio
+async def test_bing_locale_flows_through_settings_test_and_frozen_chat_runtime(client):
+    authorize(client)
+    initial = client.get("/api/search/settings").json()
+    bing = {"id": "locale-bing", "kind": "bing", "options": {"language": "ja-JP"}}
+    saved = client.put("/api/search/settings", json=payload(initial, [bing], bing["id"]))
+    assert saved.status_code == 200
+    seen = []
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, text='<li class="b_algo"><h2><a href="https://example.com">A</a></h2><p>text</p></li>')
+    service = client.app.state.search
+    service.transport = httpx.MockTransport(handler)
+    result = client.post("/api/search/test", json={"service": bing, "query": "public", "ui_locale": "zh-CN"})
+    assert result.json()["ok"] is True
+    assert seen[-1].url.params["mkt"] == "zh-CN"
+    owner = client.app.state.auth.ensure_local_identity()["id"]
+    selection = {"mode": "external", "service_id": bing["id"], "ui_locale": "en-US"}
+    run = service.prepare(owner, selection)
+    selection["ui_locale"] = "ja-JP"
+    await service.invoke(run, {"query": "public"})
+    assert seen[-1].url.params["mkt"] == "en-US"
+    assert seen[-1].headers["Accept-Language"] == "en-US,en;q=0.9"
+    assert client.get("/api/search/settings").json()["services"][0]["options"]["language"] == "ja-JP"
+    # Legacy callers have the same actual zh-CN interface, never the host locale.
+    await service.invoke(service.prepare(owner, {"mode": "external", "service_id": bing["id"]}), {"query": "public"})
+    assert seen[-1].url.params["mkt"] == "zh-CN"
+
+
 def test_secret_keep_clear_and_api_errors_never_echo_content(client):
     authorize(client)
     original = client.get("/api/search/settings").json()

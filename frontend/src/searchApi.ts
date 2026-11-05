@@ -33,6 +33,9 @@ export type SearchResult = {
   urls?: Array<{ url: string; content: string; metadata?: Record<string, unknown> }>; retrieved_at?: string;
 };
 export type SearchTestResponse = { ok: boolean; result?: SearchResult; kind?: string; message?: string };
+// The document declares the app's language. Browser/OS locale and IP location
+// are deliberately not fallbacks (the current interface is zh-CN).
+export const interfaceLocale = () => document.documentElement.lang || 'zh-CN';
 export class SearchApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -62,6 +65,6 @@ export const getSearchCatalog = () => searchRequest<SearchCatalogItem[]>('/api/s
 export const getSearchSettings = () => searchRequest<SearchSettingsData>('/api/search/settings');
 export const putSearchSettings = (draft: SearchSettingsDraft) => searchRequest<SearchSettingsData>('/api/search/settings', { method: 'PUT', body: JSON.stringify(draft) });
 export const testSearchService = (service: SearchServiceDraft, query: string, parameters?: Record<string, unknown>) =>
-  searchRequest<SearchTestResponse>('/api/search/test', { method: 'POST', body: JSON.stringify({ service, query, parameters }) });
+  searchRequest<SearchTestResponse>('/api/search/test', { method: 'POST', body: JSON.stringify({ service, query, parameters, ui_locale: interfaceLocale() }) });
 export const testSearchScrape = (service: SearchServiceDraft, urls: string[], parameters?: Record<string, unknown>) =>
   searchRequest<SearchTestResponse>('/api/search/scrape', { method: 'POST', body: JSON.stringify({ service, urls, parameters }) });

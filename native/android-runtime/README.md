@@ -1,12 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v18已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v19已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 18（`2026.11.05.18`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 19（`2026.11.06.19`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v19联网搜索设置链（2026-11-06）
+
+联网搜索模式/服务/恢复默认留页、左上返回，设置直达真实管理；现有19种服务保留，服务卡片/添加/独立配置/检索词/高级参数采用自然白界面和连贯动效。参照现场核实的RikkaHub3.1.1固定源码，未移植其Kotlin代码或资产，具体路径和AGPL来源见[搜索规格](../../docs/superpowers/specs/2026-09-26-nautilus-web-search.md)。Bing从实际界面locale冻结语言/地区（当前zh-CN），出站参数、Accept-Language及跳转处理不被旧首选语言或地区Cookie覆盖。新增运行locale的历史分类与设备本地草稿分类；无schema迁移。
+
+36项不同后端定向检查、2条Windows Edge流程、TSC/Vite、ARM64发布含lint、签名/16KB对齐、77项网页及搜索Python/分类合同资源一致通过。实装检查模式/服务留页、管理深链、19种添加目录、取消添加不写配置、配置/管理/搜索/加号的Android逐层返回和真实触摸外部/下滑；主Agent目视。原2对话/10消息及6项本机草稿摘要保持，检查临时选择已恢复。最终资源仅补回旧回答搜索结果共用样式，复用未变流程证据。仅在原`Nautilus_S5_Check / emulator-5556`用`install -r`更新，不交付新APK、不操作原Xiaomi_13_UI、不迁入真实历史。下一项作者体验；真实服务付费账号、小米13流畅度和生命周期另验。
 
 ## v18思考抽屉修正（2026-11-05）
 

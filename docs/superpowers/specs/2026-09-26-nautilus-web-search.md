@@ -4,9 +4,23 @@
 
 ## 参考与范围
 
+**2026-11-06 UI与语言修订：** 本轮实时读取官方`releases/latest`、最近发布列表及对应源码，最新稳定发布仍为[3.1.1（2026-10-24）](https://github.com/rikkahub/rikkahub/releases/tag/3.1.1)，固定提交`ad2c4430d50ba52392b2941367f98ef59614cb73`，不是沿用旧记录推定最新。具体参照：
+
+- [`SettingSearchPage.kt`](https://github.com/rikkahub/rikkahub/blob/ad2c4430d50ba52392b2941367f98ef59614cb73/app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingSearchPage.kt)：带图标/能力标签的服务卡片、单独添加选择、排序的`animateItem`、通用设置分组。
+- [`SettingSearchDetailPage.kt`](https://github.com/rikkahub/rikkahub/blob/ad2c4430d50ba52392b2941367f98ef59614cb73/app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingSearchDetailPage.kt)：独立配置页、返回、分组字段与连接测试、`animateContentSize`。
+- [`SearchPicker.kt`](https://github.com/rikkahub/rikkahub/blob/ad2c4430d50ba52392b2941367f98ef59614cb73/app/src/main/java/me/rerere/rikkahub/ui/components/ai/SearchPicker.kt)：加号内二级页返回、连接式模式按钮及选中宽度/图标展开动效。
+- [`BingSearchService.kt`](https://github.com/rikkahub/rikkahub/blob/ad2c4430d50ba52392b2941367f98ef59614cb73/search/src/main/java/me/rerere/search/BingSearchService.kt)：公开HTML请求及Locale语言头。Nautilus按作者要求使用自身界面locale，另外固定市场/地区，不能直接采用运行主机的默认locale。
+
+源码许可证现场核对为[AGPL-3.0](https://github.com/rikkahub/rikkahub/blob/ad2c4430d50ba52392b2941367f98ef59614cb73/LICENSE)。本轮借鉴信息结构与交互行为，以现有React/CSS独立实现连接式选项、折叠高度/箭头转动、配置页平移和列表排序位移；未复制Kotlin实现、品牌资产或提示词。最新参考目录另外有DeepSeek搜索，而Nautilus实际目录仍是下表19种；本轮完整保留这19种，不借UI修改扩展新的服务接入。
+
+管理入口直达实际服务列表；列表→单项配置、添加选择均可返回。密钥留空保留、明确清除、配置revision冲突、测试使用当前编辑配置、同类多实例、删除/排序及默认服务继续可用。管理页仍显式保存，保存后留在当前页；取消添加不创建实例，放弃未保存修改须确认。搜索抽屉的检索词可选、只作用于下一次发送，原10-25外发核对合同不变。
+
+Bing从`frontend/index.html`声明的界面locale取值，当前只有`zh-CN`界面，并无语言设置项。两类对话在首次提交时冻结locale，未确认发送的重试沿用冻结值；连接测试也发送当前locale。Bing使用`mkt=zh-CN`、`setlang=zh-hans`、`cc=CN`和`Accept-Language: zh-CN,zh;q=0.9`，不读取浏览器/操作系统语言或IP来选地区；重定向中重复应用这些参数并排除冲突的语言/市场Cookie。市场/语言代码核对自[微软代码表](https://github.com/MicrosoftDocs/bing-docs/blob/main/bing-docs/bing-web-search/reference/market-codes.md)，当前公开网页也实测返回`CN / zh-CN`标记；这不是已退役Bing API的接入或全部结果语言/排名质量保证。旧实例语言值继续保存，不回写历史，但不能覆盖本轮界面语言；SearXNG等其他服务的显式配置保持。新增运行locale按历史上下文导出，未发送草稿中的locale仍仅设备本地；无数据库迁移。
+
+
 参考 [RikkaHub 固定版本](https://github.com/rikkahub/rikkahub/tree/8b696c0cfc301754689c0bb04e965fe60af6277c) 的 SearchService、设置页、SearchPicker、SearchTools，以及 ChatMessageCot / ChainOfThought / ChatMessageReasoning / ChatMessageTools。该项目为 AGPL-3.0；本项目独立实现 Python/React 适配与界面，使用公开协议与功能事实，不移植 Kotlin 代码、原提示词或 Android 运行时。
 
-普通学习室及题目讨论支持关闭、外部搜索服务、模型内置搜索。新进入会话默认关闭，启用后按当前选择发送；自动学习提示、标题生成、验证出题/评分不因此自动联网。09-26按作者纠正：搜索按钮融入输入框工具栏，点击打开桌面浮层/手机底部面板；选择后自动收起，点击外部、再点图标、关闭按钮或Esc均可关闭。普通对话不再放置手动查询输入框；高级筛选保留在面板内折叠区。启用仅授予工具，AI结合完整对话先判断是否需要搜索、解析追问指代并生成关键词，不先自动搜索整条消息；不自动把历史对话、原验证材料或整份学习记录发送给新搜索服务。原生搜索由当前模型厂商在既有对话请求中执行。
+普通学习室及题目讨论支持关闭、外部搜索服务、模型内置搜索。新进入会话默认关闭，启用后按当前选择发送；自动学习提示、标题生成、验证出题/评分不因此自动联网。09-26按作者纠正：搜索按钮融入输入框工具栏，点击打开桌面浮层/手机底部面板；选择模式/服务/恢复默认后留在当前页，左上返回箭头、外部点击、下滑或Esc/Android返回逐层退出。普通对话不再放置手动查询输入框；高级筛选保留在面板内折叠区。启用仅授予工具，AI结合完整对话先判断是否需要搜索、解析追问指代并生成关键词，不先自动搜索整条消息；不自动把历史对话、原验证材料或整份学习记录发送给新搜索服务。原生搜索由当前模型厂商在既有对话请求中执行。
 
 全局可设置结果数量（默认10，1–50）、单次外部请求超时（默认30秒，5–120）、每轮外部检索次数（默认3，1–5）。支持同类型多个实例、命名、修改、删除、排序、稳定ID选择、能力标识、未保存配置的查询测试和网页读取测试。高级工具参数也在界面中提供，不能只有后端支持。
 
@@ -22,7 +36,7 @@ API密钥均按实例配置；多个密钥可按逗号或换行分隔，在运�
 
 | 服务 | 实例设置 | 额外工具参数 | 网页读取 |
 | --- | --- | --- | --- |
-| Bing | 无需密钥，公开搜索页面；首选语言（默认zh-CN，可留空） | 无 | 否 |
+| Bing | 无需密钥，公开搜索页面；语言/地区跟随界面locale（当前zh-CN） | 无 | 否 |
 | RikkaHub | 服务账户API密钥、standard/deep深度 | 无 | 否 |
 | 智谱 | API密钥 | 无 | 否 |
 | 豆包 | API密钥、custom/global模式 | 无 | 否 |
@@ -44,7 +58,7 @@ API密钥均按实例配置；多个密钥可按逗号或换行分隔，在运�
 
 各服务API自己的数量、套餐和地区限制仍有效；“结果数量”是返回上限，不保证取得同样多的结果。Bing依赖公开HTML结构，不是已停用的传统Bing Search API。RikkaHub与Ollama服务需要各自云端账户，不能因为软件开源或本机已有Ollama就视为免密钥服务。
 
-09-26进一步核查：作者确认RikkaHub在另一网络正常，切到与Nautilus相同网络后也出现偏日文/不相关结果；不是只有Nautilus出现该现象。相同WSL的Chromium测试又能取得相关资料，Python请求的结果也有变化，因此目前只确认结果受网络/客户端条件影响，尚未定位到具体出口、代理、DNS或服务端策略。不能把收到HTTP响应/解析出链接当作检索质量验收，也不能据此认定必须改用付费API。保留Bing与既有服务选择，首选语言只是请求偏好。
+09-26进一步核查：作者确认RikkaHub在另一网络正常，切到与Nautilus相同网络后也出现偏日文/不相关结果；不是只有Nautilus出现该现象。相同WSL的Chromium测试又能取得相关资料，Python请求的结果也有变化，因此目前只确认结果受网络/客户端条件影响，尚未定位到具体出口、代理、DNS或服务端策略。不能把收到HTTP响应/解析出链接当作检索质量验收，也不能据此认定必须改用付费API。当时保留Bing与既有服务选择，首选语言只是请求偏好；当前请求规则已由上方11-06修订覆盖。
 
 Bing公开网页请求对齐RikkaHub的必要重定向行为：只在已知Bing HTTPS域名间最多跟随3次跳转，单次链内保存Cookie，整条链共享超时与2MiB响应限制；其他携带密钥的搜索服务仍不跟随重定向。超时、连接失败、HTTP 403/429及跳转异常分别提示，不暴露响应正文或凭据。搜索设置新增实例在HTTP局域网地址下也须可用：UUID缺少randomUUID接口时以getRandomValues生成，不依赖localhost的安全上下文例外。
 

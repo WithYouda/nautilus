@@ -10,7 +10,7 @@ from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 from .credentials import CredentialStore, mask_secret
-from .search_adapters import SearchError, _bing_language, search, scrape
+from .search_adapters import SearchError, _bing_language, _bing_locale, search, scrape
 from .search_catalog import SEARCH_CATALOG
 
 
@@ -189,12 +189,14 @@ class SearchService:
 
     def prepare(self, owner, selection, provider_kind="openai_compatible"):
         selected = copy.deepcopy(selection or {"mode": "off"})
-        if not isinstance(selected, dict) or set(selected) - {"mode", "service_id", "query", "parameters"}:
+        if not isinstance(selected, dict) or set(selected) - {"mode", "service_id", "query", "parameters", "ui_locale"}:
             raise SearchError("搜索选择包含未知字段", "invalid_settings")
         mode = selected.get("mode", "off")
         if mode not in {"off", "external", "native"}:
             raise SearchError("搜索模式不支持", "invalid_settings")
         selected["mode"] = mode
+        if "ui_locale" in selected:
+            _bing_locale(selected["ui_locale"])
         query = selected.get("query")
         if query is not None and (not isinstance(query, str) or len(query) > 2000):
             raise SearchError("搜索词过长", "invalid_query")
@@ -220,6 +222,8 @@ class SearchService:
                     raise SearchError("所选搜索服务不存在，请重新选择；不会自动更换服务", "service_unavailable")
                 self._validate_parameters(self._catalog(service["kind"])["search_parameters"], selected.get("parameters", {}))
                 selected["service_id"] = service_id
+                if service["kind"] == "bing":
+                    common["ui_locale"] = selected.get("ui_locale", "zh-CN")
                 service["options"] = self._runtime_options(service)
                 service.pop("secrets", None)
             return SearchRun(selected, common, service)
@@ -268,6 +272,9 @@ class SearchService:
             service["options"] = self._runtime_options(service)
             service.pop("secrets", None)
             run = SearchRun({"mode": "external"}, {key: current[key] for key in ("result_size", "timeout_seconds", "max_requests")}, service)
+            if service["kind"] == "bing":
+                _bing_locale(payload.get("ui_locale", "zh-CN"))
+                run.common["ui_locale"] = payload.get("ui_locale", "zh-CN")
         params = copy.deepcopy(payload.get("parameters") or {})
         if not isinstance(params, dict):
             raise SearchError("检索参数格式不正确", "invalid_settings")

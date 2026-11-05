@@ -117,7 +117,8 @@ async def test_bing_empty_or_blocked_page_is_not_search_success():
 
 
 @pytest.mark.asyncio
-async def test_bing_preserves_full_query_and_sets_language_preference():
+async def test_bing_uses_interface_locale_despite_legacy_language_and_host_locale(monkeypatch):
+    monkeypatch.setenv("LANG", "ja_JP.UTF-8")
     query = "今日 中国 科技新闻 TOP companies"
     seen = []
 
@@ -125,26 +126,52 @@ async def test_bing_preserves_full_query_and_sets_language_preference():
         seen.append(request)
         return httpx.Response(200, text='<li class="b_algo"><h2><a href="https://example.com/a">A</a></h2><p>Snippet</p></li>')
 
-    for options, expected in (({}, "zh-CN,zh;q=0.9"), ({"language": "en-US"}, "en-US,en;q=0.9"), ({"language": ""}, None)):
-        await search("bing", {"query": query}, {}, options, transport=httpx.MockTransport(handler))
-        request = seen[-1]
-        assert request.url.params["q"] == query
-        assert dict(request.url.params) == {"q": query}
-        assert request.headers.get("Accept-Language") == expected
-        assert "Windows NT 10.0" in request.headers["User-Agent"]
-        assert "text/html" in request.headers["Accept"]
-        assert request.headers["Accept-Charset"] == "utf-8"
-        assert request.headers["Referer"] == "https://www.bing.com/"
-        assert request.headers["Cookie"] == "SRCHHPGUSR=ULSR=1"
+    for locale, market, display, country, expected in (
+        ("zh-CN", "zh-CN", "zh-hans", "CN", "zh-CN,zh;q=0.9"),
+        ("zh-TW", "zh-TW", "zh-hant", "TW", "zh-TW,zh;q=0.9"),
+        ("en-US", "en-US", "en", "US", "en-US,en;q=0.9"),
+    ):
+        for legacy in ({}, {"language": "ja-JP"}, {"language": ""}):
+            await search("bing", {"query": query}, {"ui_locale": locale}, legacy, transport=httpx.MockTransport(handler))
+            request = seen[-1]
+            assert dict(request.url.params) == {"q": query, "mkt": market, "setlang": display, "cc": country}
+            assert request.headers["Accept-Language"] == expected
+            assert "Windows NT 10.0" in request.headers["User-Agent"]
+            assert "text/html" in request.headers["Accept"]
+            assert request.headers["Accept-Charset"] == "utf-8"
+            assert request.headers["Referer"] == "https://www.bing.com/"
+            assert f"SRCHLANG={display}" in request.headers["Cookie"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("language", ["zh-CN\r\nX-Injected: yes", "zh_CN", "a" * 36, "-zh", 7, None])
-async def test_bing_rejects_invalid_language_before_outbound(language):
+@pytest.mark.parametrize("locale", ["zh-CN\r\nX-Injected: yes", "zh_CN", "a" * 36, "zh", "", 7, None])
+async def test_bing_rejects_locale_without_explicit_language_and_region(locale):
     with pytest.raises(SearchError) as caught:
-        await search("bing", {"query": "example"}, {}, {"language": language},
+        await search("bing", {"query": "example"}, {"ui_locale": locale}, {},
                      transport=httpx.MockTransport(lambda request: pytest.fail("unexpected request")))
     assert caught.value.kind == "invalid_config"
+
+
+@pytest.mark.asyncio
+async def test_bing_keeps_interface_locale_across_region_redirect_and_conflicting_cookies():
+    seen = []
+    def handler(request):
+        seen.append(request)
+        assert request.url.params["mkt"] == "zh-CN"
+        assert request.url.params["cc"] == "CN"
+        assert request.url.params["setlang"] == "zh-hans"
+        assert request.headers["Accept-Language"] == "zh-CN,zh;q=0.9"
+        assert "ja-JP" not in request.headers["Cookie"]
+        assert "SRCHLANG=zh-hans" in request.headers["Cookie"]
+        if len(seen) == 1:
+            return httpx.Response(302, headers=[
+                ("Location", "https://cn.bing.com/search?q=public&mkt=ja-JP&setlang=ja&cc=JP"),
+                ("Set-Cookie", "SRCHHPGUSR=SRCHLANG=ja-JP; Domain=.bing.com; Path=/"),
+                ("Set-Cookie", "_EDGE_S=mkt=ja-JP; Domain=.bing.com; Path=/"),
+            ])
+        return httpx.Response(200, text='<li class="b_algo"><h2><a href="https://example.com/a">A</a></h2><p>Snippet</p></li>')
+    await search("bing", {"query": "public"}, {}, {"language": "ja-JP"}, transport=httpx.MockTransport(handler))
+    assert len(seen) == 2
 
 
 @pytest.mark.asyncio
