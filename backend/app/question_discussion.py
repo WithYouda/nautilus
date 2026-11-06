@@ -225,8 +225,9 @@ class QuestionDiscussionService:
         turn['help_record'] = public_help(snapshot, turn.get('assistant_content'), turn['status'], turn.get('finished_at'))
         turn['teaching'] = teaching.public(snapshot, turn['status'])
         from .interactive_learning import definitions
+        from .generative_ui import generation_allowed
         readable = turn['status'] != 'purged' and not (turn['source_scope'] or {}).get('purged')
-        turn['interactive'] = definitions(turn.get('assistant_content'), complete=readable and turn['status'] == 'succeeded')
+        turn['interactive'] = definitions(turn.get('assistant_content'), complete=readable and turn['status'] == 'succeeded', allow_generation=generation_allowed(snapshot))
         turn['interactive_attempt'] = snapshot.get('interactive_attempt') if readable else None
         turn['sources'] = [{**source, **(self._resolve(owner, delegation_id, source) or {'excerpt': '来源已不可用'})}
                            for source in json.loads(turn.pop('sources_json'))]
@@ -368,6 +369,8 @@ class QuestionDiscussionService:
                 if model_snapshot:
                     runtime_snapshot['model_control'] = model_snapshot['model_control']
                     runtime_snapshot['provider_model_id'] = model_snapshot['model']['id']
+                if getattr(self.chats, 'generative_ui', None):
+                    runtime_snapshot['presentation'] = self.chats.generative_ui.freeze(owner)
                 if getattr(self.chats, 'search_service', None):
                     search_run = self.chats.search_service.prepare(owner, search, config.provider_kind)
             except (SearchError, ConversationError, DomainError) as error:
@@ -674,8 +677,6 @@ class QuestionDiscussionService:
                 help_kind = snapshot.get('help_request', {}).get('kind')
                 if help_kind in HELP_PROMPTS:
                     messages[0] = {**messages[0], 'content': messages[0]['content'] + '\n' + HELP_PROMPTS[help_kind]}
-                from .interactive_learning import add_prompt as add_interactive_prompt
-                messages = add_interactive_prompt(messages, snapshot.get('interactive_attempt'))
                 teaching_stream = None
                 if snapshot.get('teaching'):
                     record = snapshot['teaching']
@@ -698,6 +699,25 @@ class QuestionDiscussionService:
                     teaching_stream = teaching.TeachingStream(snapshot['teaching'])
                 if self.chats.personas:
                     messages = self.chats.personas.add_prompt(owner, messages, snapshot.get('persona'))
+                from .generative_ui import add_prompt as add_generative_prompt
+                presentation = snapshot.get('presentation') or {'mode': 'model', 'revision': 0}
+                routing_messages = []
+                for previous in history:
+                    if previous is not None:
+                        routing_messages.extend([{'role': 'user', 'content': previous['user_content']},
+                                                 {'role': 'assistant', 'content': previous['assistant_content']}])
+                routing_messages.append({'role': 'user', 'content': content})
+                service = getattr(self.chats, 'generative_ui', None)
+                decision = await service.decide(owner, presentation, routing_messages) if service else None
+                check_running()
+                if decision is not None:
+                    presentation = {**presentation, 'decision': decision}
+                    with self.db.transaction() as c:
+                        if not self._active(c, discussion_id, turn_id, attempt_id):
+                            raise asyncio.CancelledError()
+                        c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=json_patch(provider_snapshot_json,?) WHERE id=?',
+                                  (json.dumps({'presentation': presentation}), turn_id))
+                messages = add_generative_prompt(messages, presentation, decision, snapshot.get('interactive_attempt'))
                 def active():
                     # Also used inside KnowledgeRun's learning DB transaction:
                     # do not start a nested transaction on the same connection.

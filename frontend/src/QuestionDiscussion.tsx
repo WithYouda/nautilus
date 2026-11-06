@@ -1,6 +1,6 @@
 import { clearUnavailableInteractiveDrafts } from "./interactive-drafts";
-import { InteractiveContext, InteractiveInvite } from "./InteractiveLearning";
-import { pendingInteractiveId, type InteractiveAttempt } from "./interactive-learning";
+import { InteractiveContext } from "./InteractiveLearning";
+import { pendingInteractiveId, type InteractionSubmission as InteractiveAttempt } from "./interactive-learning";
 import { deviceDraftKey, readLocalDraft, writeLocalDraft, acceptDraftAttachments } from './device-drafts';
 import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
@@ -378,7 +378,6 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
                 version={{ disabled: busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId), index: discussion.turns.filter(item => item.question_id === turn.question_id).findIndex(item => item.id === turn.id), count: discussion.turns.filter(item => item.question_id === turn.question_id).length,
                   onPrevious: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) - 1].id); },
                   onNext: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) + 1].id); } }} />
-              {turnIndex === visibleTurns.length - 1 && turn.status === 'succeeded' && !turn.source_scope?.purged && !turn.interactive?.some(d => d.spec) && <InteractiveInvite disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} onClick={() => { void send('请围绕刚才这个知识点，做一个可以先预测、再操作并解释发现的交互演示。', requestId(), false, true); }} />}
             </LearningMessage>
           </>}
         </div>; })}

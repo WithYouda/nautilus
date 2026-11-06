@@ -112,7 +112,7 @@ def test_generated_interface_attempt_feedback_retry_and_branch_are_version_bound
         answer, frames, _ = send(client, cid, '给我一个 Softmax 交互实验')
         assert frames[-1][0] == 'done'
         assert answer['interactive'][0]['spec'] == example()
-        assert '交互学习呈现约定' in provider.calls[-1][0]['messages'][0]['content']
+        assert 'OpenIntelligentUI HTML/CSS/JavaScript' in provider.calls[-1][0]['messages'][0]['content']
         record = attempt(answer); record['parameters']['temperature'] = .2
         record['checkpoints'] = [{'parameters': dict(record['parameters']), 'selections': {}}]
         provider.next = {'body': '你的观察支持概率更集中，但排名保持不变。', 'proposal': proposal()}
@@ -186,13 +186,21 @@ def test_portable_attempt_and_checkpoint_bounds_exclude_execution_fields():
 
 
 @pytest.mark.asyncio
-async def test_discussion_attempt_survives_history_and_purge_clears_it(tmp_path):
+@pytest.mark.parametrize('generation', ['legacy', 'open'])
+async def test_discussion_attempt_survives_history_and_purge_clears_it(tmp_path, generation):
     from app.question_discussion import QuestionDiscussionService
     from app.sync_assessment import _provider_snapshot, _snapshot_dependencies
     from test_learning_verifications import IDENTITY
     from test_verification_review import attempt as verification_attempt
-    provider = StructuredTeachingProvider(); transport = httpx.MockTransport(provider)
-    with make_client(tmp_path, provider) as client:
+    from test_generative_ui import answer_body, jev_choice
+    provider = StructuredTeachingProvider()
+    def handler(request):
+        if request.url.host == 'api.typesafe.ai':
+            latest = json.loads(request.content)['state']['conversation'][-1]['content']
+            return httpx.Response(200, json=jev_choice('interactive_diagram' if '棋盘' in latest else 'text'))
+        return provider(request)
+    transport = httpx.MockTransport(handler)
+    with make_client(tmp_path, handler) as client:
         chats = client.app.state.conversations
         database = client.app.state.learning.database
         for db in (chats.database, database):
@@ -201,13 +209,19 @@ async def test_discussion_attempt_survives_history_and_purge_clears_it(tmp_path)
                           (IDENTITY['id'], IDENTITY['device_id'], IDENTITY['display_name'], IDENTITY['timezone'], IDENTITY['created_at'], IDENTITY['created_at']))
         verification, original = await verification_attempt(database)
         chats.save_provider(IDENTITY['id'], display_name='合成模型', base_url='https://api.example.com/v1', model='gpt-4o', api_key=FAKE_API_KEY)
+        if generation == 'open':
+            chats.generative_ui.configure(IDENTITY['id'], {'mode': 'jev', 'revision': 0, 'api_key': 'synthetic-discussion-jev'})
         verification.conversations = chats; verification.transport = transport
         service = QuestionDiscussionService(verification)
         did = service.create(IDENTITY, original['id'], original['latest_submission_id'], 'q1', 'interactive-discussion')['id']
-        provider.next = {'body': body('newton'), 'proposal': proposal()}
-        initial = (await service.send(IDENTITY, did, '用交互解释合力', 'first'))['turns'][-1]
-        record = attempt(initial, 'newton')
-        record['parameters']['mass'] = 4
+        provider.next = {'body': answer_body() if generation == 'open' else body('newton'), 'proposal': proposal()}
+        initial = (await service.send(IDENTITY, did, '做一个棋盘' if generation == 'open' else '用交互解释合力', 'first'))['turns'][-1]
+        if generation == 'open':
+            assert initial['interactive'][0]['spec']['version'] == 2
+            record = {'version': 2, 'id': str(uuid4()), 'answer_id': initial['id'], 'digest': initial['interactive'][0]['digest'], 'text': '解释这次摆放', 'state': {'moves': [1, 2]}}
+        else:
+            record = attempt(initial, 'newton')
+            record['parameters']['mass'] = 4
         provider.next = {'body': '质量加倍时加速度减半。', 'proposal': proposal()}
         result = await service.send(IDENTITY, did, '我的解释：位移变成一半。', 'second', parent_turn_id=initial['id'], interactive_attempt=record)
         assert result['turns'][-1]['interactive_attempt'] == record

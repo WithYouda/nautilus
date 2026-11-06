@@ -10,6 +10,10 @@ import android.widget.TextView;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONObject;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
+import java.util.UUID;
 import java.io.*;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -92,18 +96,32 @@ public class LocalAppActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
-        web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
-        web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
-        web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
-        web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
+        boolean isolatedWidgets = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+        TrustedHostBridge trusted = isolatedWidgets ? new TrustedHostBridge(web) : null;
+        if (trusted != null) {
+            web.addJavascriptInterface(trusted, "NautilusHost");
+            WebViewCompat.addDocumentStartJavaScript(web, trusted.bootstrap(), Collections.singleton(origin));
+            // Apply to descendants too: a new nested document must not recover
+            // a WebRTC constructor and bypass the widget's HTTP/content policy.
+            WebViewCompat.addDocumentStartJavaScript(web,
+                "if(window.top!==window){['RTCPeerConnection','webkitRTCPeerConnection'].forEach(function(k){try{Object.defineProperty(window,k,{value:undefined,configurable:false});}catch(e){}});}",
+                Collections.singleton("*"));
+        } else {
+            // Older WebViews retain their existing host functionality, but the
+            // shared UI refuses generated scripts without NautilusGenerative/1.
+            web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
+            web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
+            web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
+            web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
+            web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
+        }
         web.setDownloadListener((url, userAgent, disposition, mime, length) -> {
             if (onLocalPage()) exports.download(url, disposition, mime);
         });
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(true);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " NautilusAndroid/10 NautilusLocal/1");
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " NautilusAndroid/10 NautilusLocal/1 NautilusGenerative/" + (isolatedWidgets ? "1" : "0"));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
@@ -118,6 +136,7 @@ public class LocalAppActivity extends Activity {
                 } catch (IOException error) { inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory("null")); }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return true;
                 Uri uri = request.getUrl();
                 if (origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return false;
                 if (request.isForMainFrame() && request.hasGesture() && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) {
@@ -128,17 +147,20 @@ public class LocalAppActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                if (!trustedDocument(url)) { result.cancel(); return true; }
                 new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message)
                     .setPositiveButton("确定", (dialog, which) -> result.confirm()).setOnCancelListener(dialog -> result.cancel()).show();
                 return true;
             }
             @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                if (!trustedDocument(url)) { result.cancel(); return true; }
                 new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message)
                     .setPositiveButton("确定", (dialog, which) -> result.confirm()).setNegativeButton("取消", (dialog, which) -> result.cancel())
                     .setOnCancelListener(dialog -> result.cancel()).show();
                 return true;
             }
             @Override public boolean onJsPrompt(WebView view, String url, String message, String value, JsPromptResult result) {
+                if (!trustedDocument(url)) { result.cancel(); return true; }
                 EditText input = new EditText(LocalAppActivity.this); input.setText(value);
                 new android.app.AlertDialog.Builder(LocalAppActivity.this).setMessage(message).setView(input)
                     .setPositiveButton("确定", (dialog, which) -> result.confirm(input.getText().toString())).setNegativeButton("取消", (dialog, which) -> result.cancel())
@@ -146,6 +168,7 @@ public class LocalAppActivity extends Activity {
                 return true;
             }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (trusted != null && !trusted.consumeFileGesture()) { callback.onReceiveValue(null); return true; }
                 if (files != null) files.onReceiveValue(null);
                 files = callback;
                 Intent intent = FileSelection.intent(params.getAcceptTypes(), params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
@@ -156,6 +179,54 @@ public class LocalAppActivity extends Activity {
         });
         root.removeAllViews(); root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(origin); });
+    }
+    private boolean trustedDocument(String url) {
+        if (url == null || localOrigin == null) return false;
+        Uri uri = Uri.parse(url);
+        return localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
+    }
+
+    /** A document-start closure grants synchronous native calls only to the host.
+     * JavaScriptInterface objects themselves are visible to every WebView frame. */
+    private final class TrustedHostBridge {
+        private final String capability = UUID.randomUUID().toString();
+        private final WebView boundView;
+        private final DeviceDraftStore drafts = new DeviceDraftStore(getApplicationContext());
+        private final VaultPicker vault = new VaultPicker();
+        private final SessionEntry session = new SessionEntry();
+        private final ExportEntry exporter = new ExportEntry();
+        private final ClockEntry clock = new ClockEntry();
+        private long fileGesture;
+        TrustedHostBridge(WebView view) { boundView = view; }
+        private boolean allowed(String token) { return boundView == web && capability.equals(token); }
+        @JavascriptInterface public String readDraft(String token, String key) { return allowed(token) ? drafts.read(key) : null; }
+        @JavascriptInterface public boolean writeDraft(String token, String key, String value) { return allowed(token) && drafts.write(key, value); }
+        @JavascriptInterface public boolean chooseVault(String token, String request) { return allowed(token) && vault.choose(request); }
+        @JavascriptInterface public boolean enterSession(String token, String request) { return allowed(token) && session.enter(request); }
+        @JavascriptInterface public boolean restartForImport(String token, String request) { return allowed(token) && session.restartForImport(request); }
+        @JavascriptInterface public void saveJson(String token, String name, String content) { if (allowed(token)) exporter.saveJson(name, content); }
+        @JavascriptInterface public void tick(String token) { if (allowed(token)) clock.tick(); }
+        @JavascriptInterface public void notifications(String token) { if (allowed(token)) clock.notifications(); }
+        @JavascriptInterface public synchronized void armFilePicker(String token) { if (allowed(token)) fileGesture = SystemClock.elapsedRealtime(); }
+        synchronized boolean consumeFileGesture() {
+            long saved = fileGesture; fileGesture = 0;
+            return saved > 0 && SystemClock.elapsedRealtime() - saved < 1500;
+        }
+        String bootstrap() {
+            // This code is not placed in the DOM. Child frames neither receive
+            // the closure nor learn its capability; public wrappers retain the
+            // existing synchronous API so already saved drafts stay readable.
+            return "(function(){if(window.top!==window)return;var native=window.NautilusHost,cap=" + JSONObject.quote(capability) + ";"
+                + "function expose(name,value){Object.defineProperty(window,name,{value:Object.freeze(value),configurable:false});}"
+                + "expose('NautilusDrafts',{read:function(k){return native.readDraft(cap,k)},write:function(k,v){return native.writeDraft(cap,k,v)}});"
+                + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
+                + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)}});"
+                + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)}});"
+                + "expose('NautilusClock',{tick:function(){native.tick(cap)},notifications:function(){native.notifications(cap)}});"
+                + "var last=0;document.addEventListener('click',function(e){if(e.isTrusted)last=performance.now();"
+                + "if(e.target instanceof HTMLInputElement&&e.target.type==='file'&&(e.isTrusted||performance.now()-last<1000))native.armFilePicker(cap);},true);"
+                + "})();";
+        }
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);

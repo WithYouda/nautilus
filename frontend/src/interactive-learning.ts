@@ -14,7 +14,10 @@ export type InteractiveSpec = {
 };
 // These definitions are validated by the local host from the completed answer.
 // The Markdown renderer must match the exact code; it never trusts arbitrary fences.
-export type InteractiveDefinition = { code: string; digest: string; spec?: InteractiveSpec; error?: string };
+export type GenerativeSpec = { version: 2; initialHeight: number; css: string; html: string; jsFunctions: string; jsExpressions: string[] };
+export type GenerativeAttempt = { version: 2; id: string; answer_id: string; digest: string; text: string; state: unknown };
+export type InteractionSubmission = InteractiveAttempt | GenerativeAttempt;
+export type InteractiveDefinition = { code: string; digest: string; spec?: InteractiveSpec | GenerativeSpec; error?: string };
 export type Checkpoint = { parameters: Record<string, number>; selections: Record<string, number> };
 export type InteractiveAttempt = Checkpoint & {
   version: 1; id: string; answer_id: string; digest: string; prediction: string; skipped_prediction: boolean;

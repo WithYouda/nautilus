@@ -4584,6 +4584,66 @@
         "adapter_kinds": []
       },
       {
+        "key_pattern": "generative-ui:{owner}",
+        "classification": "device_local",
+        "domain": "device_execution",
+        "stable_id": {
+          "source": "setting_key_and_explicit_mapped_owner",
+          "status": "not_transmitted"
+        },
+        "owner": {
+          "source": "key_pattern_owner",
+          "status": "not_transmitted"
+        },
+        "workspace": {
+          "source": "authorized_workspace_binding",
+          "status": "not_transmitted"
+        },
+        "source": [
+          "backend/app/generative_ui.py"
+        ],
+        "aggregate": "whole_typed_setting",
+        "merge_policy": "never_import",
+        "references": {
+          "status": "not_transmitted"
+        },
+        "lineage": {
+          "status": "not_transmitted"
+        },
+        "purge": {
+          "status": "not_transmitted"
+        },
+        "redaction": {
+          "policy": "typed_allowlist_only",
+          "adapter": null,
+          "status": "not_transmitted"
+        },
+        "required_capabilities": [],
+        "implementation": {
+          "capture": "not_applicable",
+          "export": "not_applicable",
+          "import": "not_applicable",
+          "project": "not_applicable",
+          "purge": "not_applicable"
+        },
+        "fields": {
+          "mode": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "api_key": {
+            "classification": "device_local",
+            "export_policy": "never"
+          },
+          "revision": {
+            "classification": "device_local",
+            "export_policy": "never"
+          }
+        },
+        "note": "Local presentation routing choice and Jev credential never enable external processing on another device.",
+        "adapter_kinds": []
+      },
+      {
         "key_pattern": "python-plugin:{owner}",
         "classification": "device_local",
         "domain": "device_execution",
@@ -5582,6 +5642,7 @@
       "backend/app/obsidian.py": ["self._key(owner)"],
       "backend/app/personas.py": ["self._key(owner)"],
       "backend/app/preferences.py": ["f'learning-preferences:{owner}'"],
+      "backend/app/generative_ui.py": ["f'generative-ui:{owner}'"],
       "backend/app/python_execution.py": ["'python-plugin:' + owner"],
       "backend/app/search_service.py": ["f'search-settings:{owner}'"]
     },

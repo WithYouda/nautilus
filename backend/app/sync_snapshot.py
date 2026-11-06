@@ -306,6 +306,8 @@ def _interactive_attempt(value):
 
 _RUN_SNAPSHOT = _object({
     "schema_version": I,
+    "presentation": _object({"mode": S, "revision": I,
+        "decision": _object({"renderer": S, "visualization": S, "confidence": _number, "source": S})}),
     "interactive_attempt": _interactive_attempt,
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),
     "model": _object({"id": S, "model_id": S, "display_name": S, "capabilities": _CAPABILITIES}),

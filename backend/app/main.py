@@ -65,6 +65,8 @@ from .verification import VerificationService
 from .question_discussion import QuestionDiscussionService
 from .model_discovery import ModelDiscoveryService
 from .materials import MaterialService
+from .generative_ui import GenerativeUIService
+from .routers import generative_ui
 from .material_ocr import MaterialOCR
 from .obsidian import ObsidianService
 from .conversation_state import CurrentConversationState
@@ -163,6 +165,7 @@ def create_app(
         # Reads may enter through either a provider or a material transaction.
         # Use the databases' reentrant gate before dependent services cache locks.
         conversation_service._provider_lock = workspace_gate.lock
+        conversation_service.generative_ui = GenerativeUIService(credential_store, transport=provider_transport)
         search_service = SearchService(credential_store, transport=provider_transport)
         outbound_approvals = OutboundApprovals()
         conversation_service.outbound = outbound_approvals
@@ -431,6 +434,7 @@ def create_app(
     from .routers import next_suggestion
     app.include_router(next_suggestion.router)
     app.include_router(preferences.router)
+    app.include_router(generative_ui.router)
     app.include_router(adaptive_preferences.router)
     app.include_router(personas.router)
     app.include_router(python_execution.router)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, getQuestionDiscussion, getAiConversation } from './api';
 import { deviceDraftKey, readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useSyncRefresh } from './SyncUpdates';
-import type { InteractiveDefinition, InteractiveDraft } from './interactive-learning';
+import type { InteractiveDefinition } from './interactive-learning';
 
 type Source = { kind: 'conversation' | 'discussion'; scope: string; answer: string; digest: string };
 const indexKey = (owner: string) => deviceDraftKey(owner, 'interactive-index', 'v1');
@@ -20,7 +20,7 @@ function index(owner: string): Source[] {
 }
 const sameSource = (a: Source, b: Source) => a.kind === b.kind && a.scope === b.scope && a.answer === b.answer;
 
-export function saveInteractiveDraft(owner: string | null, kind: Source['kind'], scope: string, answer: string, draft: InteractiveDraft): boolean {
+export function saveInteractiveDraft<T extends { digest: string }>(owner: string | null, kind: Source['kind'], scope: string, answer: string, draft: T): boolean {
   if (!owner) return false;
   const source = { kind, scope, answer, digest: draft.digest };
   const sources = index(owner);

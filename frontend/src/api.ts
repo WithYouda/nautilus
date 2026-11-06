@@ -1,4 +1,4 @@
-import type { InteractiveDefinition, InteractiveAttempt } from "./interactive-learning";
+import type { InteractiveDefinition, InteractionSubmission as InteractiveAttempt } from "./interactive-learning";
 import type { SearchSelection } from "./SearchControls";
 import type { SearchTrace } from "./SearchResults";
 import type { GenerationTrace } from "./AssistantResponse";

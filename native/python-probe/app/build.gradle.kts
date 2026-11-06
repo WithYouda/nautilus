@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("com.chaquo.python")
 }
+dependencies { implementation("androidx.webkit:webkit:1.14.0") }
 repositories { google(); mavenCentral() }
 android {
     namespace = "com.nautilus.pythonprobe"

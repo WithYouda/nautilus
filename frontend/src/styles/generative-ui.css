@@ -1,0 +1,13 @@
+.generative-widget { min-width: 0; margin: 16px 0; }
+.generative-widget iframe { display: block; }
+.generative-loading { color: #7d7d85; font-size: 13px; }
+.generative-error { margin-top: 8px; color: #a43d32; font-size: 13px; }
+.generative-error p { margin: 0 0 5px; }
+.generative-error button { padding: 6px 0; border: 0; background: none; color: #397cb7; }
+.embedded-composer-slot { flex: none; display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms cubic-bezier(.2,.8,.2,1); }
+.embedded-composer-slot > div { min-height: 0; overflow: hidden; }
+.embedded-composer-slot .ai-composer { transform: translateY(0); transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.embedded-composer-slot.is-hidden { grid-template-rows: 0fr; pointer-events: none; }
+.embedded-composer-slot.is-hidden .ai-composer { transform: translateY(calc(100% + 16px)); }
+.embedded-composer-slot:has(.is-expanded) > div { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .embedded-composer-slot, .embedded-composer-slot .ai-composer { transition: none; } }

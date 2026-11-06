@@ -1,6 +1,6 @@
 import { clearUnavailableInteractiveDrafts } from "./interactive-drafts";
-import { InteractiveContext, InteractiveInvite } from "./InteractiveLearning";
-import { pendingInteractiveId, type InteractiveAttempt } from "./interactive-learning";
+import { InteractiveContext } from "./InteractiveLearning";
+import { pendingInteractiveId, type InteractionSubmission as InteractiveAttempt } from "./interactive-learning";
 import { deviceDraftKey, writeLocalDraft, acceptDraftAttachments, readDraftStorage, writeDraftStorage } from './device-drafts';
 import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
@@ -1544,7 +1544,7 @@ export default function AiLearningRoom({
                 attempts: visibleMessages.flatMap(m => m.interactive_attempt ? [m.interactive_attempt] : []), complete: message.status === 'complete', streaming: message.status === 'streaming',
                 disabled: !entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || ["loading", "submitting", "streaming", "reconnecting"].includes(status) || Boolean(editingMessageId), pendingAttemptId: pendingSubmissionRef.current ? pendingInteractiveId(pendingSubmissionRef.current.interactiveAttemptJson) : undefined,
                 onSubmit: (text, attempt) => submitMessage(text, true, undefined, undefined, undefined, undefined, attempt),
-              } : null}><MessageBubble interactiveRequest={!coachMode && index === visibleMessages.length - 1 && message.role === 'assistant' && message.status === 'complete' && !message.source_scope?.purged && !message.interactive?.some(d => d.spec) ? () => { void submitMessage('请围绕刚才这个知识点，做一个可以先预测、再操作并解释发现的交互演示。', true); } : undefined} editDraftKey={deviceDraftKey(draftOwnerId, 'edit-conversation', message.id)} assistantLabel={scene ? teacherName : undefined} phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
+              } : null}><MessageBubble editDraftKey={deviceDraftKey(draftOwnerId, 'edit-conversation', message.id)} assistantLabel={scene ? teacherName : undefined} phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
                 onHelpDisplay={async characters => {
                   try {
                     const record = await recordAiHelpDisplay(message.conversation_id, message.id, characters);
@@ -1768,8 +1768,8 @@ function ConversationDeleteDialog({
   );
 }
 
-function MessageBubble({ interactiveRequest, editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
-  interactiveRequest?: () => void; editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
+function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
+  editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
   onHelpDisplay: (characters: number) => Promise<NonNullable<AiMessage['help_record']>>;
   version?: { disabled?: boolean; index: number; count: number; onPrevious: () => void; onNext: () => void };
   editing: boolean; editDisabled: boolean; sendDisabled: boolean; onStartEdit: () => void; onCancelEdit: () => void; onSendEdit: (text: string) => Promise<boolean>;
@@ -1787,7 +1787,6 @@ function MessageBubble({ interactiveRequest, editDraftKey, message, assistantLab
       {!coachMode && !message.inherited_from && <HelpRecord key={`help:${message.id}`} record={message.help_record} body={message.content} terminal={message.status !== 'streaming'} showDetails={false} onDisplay={onHelpDisplay} />}
       <AnswerMetrics trace={message.generation_trace} />
       <LearningReplyActions info={<AnswerInfo config={message.model_config} trace={message.generation_trace}/>} hideBranch={coachMode} version={version} content={message.content} onRetry={onRetry} retryDisabled={retryDisabled || Boolean(message.branch_conclusion) || message.status === 'streaming'} onBranch={onBranch} branchDisabled={branchDisabled} more={!coachMode && <MaterialUse scope={message.source_scope} versions={materialVersions} kind="conversation" scopeId={message.conversation_id} />} />
-      {interactiveRequest && <InteractiveInvite disabled={retryDisabled || branchDisabled} onClick={interactiveRequest} />}
     </LearningMessage>
   );
 }

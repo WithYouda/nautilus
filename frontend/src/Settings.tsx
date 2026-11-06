@@ -14,6 +14,7 @@ import TeachingRecordSettings from './TeachingRecordSettings';
 import AdaptiveLearningSettings from './AdaptiveLearningSettings';
 import BackgroundCoachSettings from './BackgroundCoachSettings';
 import CoachReminderSettings from './CoachReminderSettings';
+import GenerativeSettings, { generativeDraft, getGenerativeSettings, saveGenerativeSettings, type GenerativeSettingsDraft, type GenerativeSettingsValue } from './GenerativeSettings';
 
 export type SettingsSection = 'general' | 'search' | 'provider' | 'coach' | 'reminders' | 'statistics' | 'diagnostics';
 const initial: UserPreferences = { teaching_mode: 'stepwise', conflict_policy: 'ask', search: { mode: 'off' } };
@@ -29,22 +30,29 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [generativeBaseline, setGenerativeBaseline] = useState<GenerativeSettingsValue>({ mode: 'model', key_configured: false, revision: 0 });
+  const [generative, setGenerative] = useState<GenerativeSettingsDraft>(() => generativeDraft(generativeBaseline));
   useEffect(() => {
     if (!open) return;
     let active = true;
     setLoading(true); setLoaded(false); setError('');
-    void Promise.all([getPreferences(), listAiProviders()]).then(([value, models]) => { if (active) { setDraft(value); setBaseline(value); setProviders(models); setLoaded(true); } })
+    void Promise.all([getPreferences(), listAiProviders(), getGenerativeSettings()]).then(([value, models, generated]) => { if (active) { setDraft(value); setBaseline(value); setProviders(models); setGenerativeBaseline(generated); setGenerative(generativeDraft(generated)); setLoaded(true); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : '无法读取学习设置。'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [open]);
   useEffect(() => { if (open && loaded) { const id = {coach:'background-coach-settings', reminders:'coach-reminder-settings', statistics:'statistics-settings', provider:'auxiliary-model-settings', diagnostics:'diagnostic-settings'}[section as 'coach' | 'reminders' | 'statistics' | 'provider' | 'diagnostics']; if(id) document.getElementById(id)?.scrollIntoView({ block: 'start' }); } }, [open, loaded, section]);
   if (!open) return null;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const close = () => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) onClose(); };
+  const preferencesDirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const generativeDirty = generative.mode !== generativeBaseline.mode || Boolean(generative.api_key.trim()) || generative.clear_api_key;
+  const dirty = preferencesDirty || generativeDirty;
+  const close = () => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { setGenerative(generativeDraft(generativeBaseline)); onClose(); } };
   const save = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true); setError('');
-    try { const value = await savePreferences(draft); setDraft(value); setBaseline(value); }
+    try {
+      if (preferencesDirty) { const value = await savePreferences(draft); setDraft(value); setBaseline(value); }
+      if (generativeDirty) { const value = await saveGenerativeSettings(generative); setGenerativeBaseline(value); setGenerative(generativeDraft(value)); }
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : '保存失败。'); }
     finally { setSaving(false); }
   };
@@ -100,6 +108,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
               </label>;
             })}
           </section>
+          <GenerativeSettings value={generative} disabled={saving} onChange={setGenerative} />
           <section className={section === 'provider' ? 'is-target' : ''}><h3>AI 提供方</h3><p>配置模型、协议与凭据。</p><button className="button button--quiet" type="button" onClick={onOpenProviderSettings}>打开提供方设置</button></section>
           <section id="diagnostic-settings"><DiagnosticSettings expanded={section === 'diagnostics'} onOpen={() => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { onClose(); window.dispatchEvent(new Event('nautilus:open-diagnostics')); } }} /></section>
           <ImageModelSettings />

@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("com.chaquo.python")
 }
+dependencies { implementation("androidx.webkit:webkit:1.14.0") }
 repositories {
     maven { url = uri(System.getProperty("user.home") + "/.local/share/nautilus-toolchains/maven-http-cache/google") }
     maven { url = uri(System.getProperty("user.home") + "/.local/share/nautilus-toolchains/maven-http-cache/central") }
@@ -15,8 +16,8 @@ android {
         applicationId = "com.nautilus.homepreview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "2026.11.06.22"
+        versionCode = 23
+        versionName = "2026.11.07.23"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {

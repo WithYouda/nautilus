@@ -84,8 +84,6 @@
 .interactive-pending { display: flex; align-items: center; gap: 9px; padding: 20px 16px; margin: 14px 0; border: 1px solid #e7eaf1; border-radius: 16px; color: #7e8796; font-size: 13px; }
 .interactive-fallback { margin: 16px 0; padding: 14px; border: 1px solid #e5e8ee; border-radius: 13px; color: #757b85; font-size: 12px; }
 .interactive-fallback pre { max-height: 240px; overflow: auto; white-space: pre-wrap; }
-.interactive-invite { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 9px 0; color: #6b7488; font-size: 12px; cursor: pointer; }
-.interactive-invite:disabled { opacity: .45; cursor: default; }
 @media (max-width: 600px) { .interactive-card { padding: 17px 15px; border-radius: 17px; margin: 15px 0; } .interactive-card .interactive-heading h3 { font-size: 16px; } .interactive-controls { padding: 13px; gap: 14px 16px; } .interactive-control input[type=range] { height: 38px; } .interactive-bar-row { grid-template-columns: 55px minmax(0,1fr) 59px; gap: 7px; } .interactive-card textarea { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .interactive-bar-track>div { transition: none; } }
 

@@ -1,6 +1,8 @@
 import { ComposerToolsContext } from './ComposerDrawer';
 import { readLocalDraft, writeLocalDraft } from './device-drafts';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
+import { EmbeddedInputContext, isTextInput } from './embedded-input';
+import './styles/generative-ui.css';
 import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
@@ -16,10 +18,16 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
   const directionDistance = useRef(0);
   const userScrollUntil = useRef(0);
   const [headerHidden, setHeaderHidden] = useState(false);
+  const [inputSource, setInputSource] = useState<string | null>(null);
+  const focusEmbedded = useCallback((source: string, active: boolean) => {
+    setInputSource(current => active ? source : current === source ? null : current);
+  }, []);
+  const embeddedInput = useMemo(() => ({ focus: focusEmbedded }), [focusEmbedded]);
   useLayoutEffect(() => {
     setHeaderHidden(false);
     directionDistance.current = 0;
     userScrollUntil.current = 0;
+    setInputSource(null);
   }, [scrollKey]);
   useLayoutEffect(() => { pinned.current = true; }, [followToken]);
   useLayoutEffect(() => {
@@ -34,10 +42,13 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
     if (target instanceof Element && target.closest('.room-scroll-header')) return;
     userScrollUntil.current = performance.now() + 1500;
   }
-  return <section className={`ai-room-chat tool-panel${headerHidden ? ' room-header-hidden' : ''}`}>
+  return <EmbeddedInputContext.Provider value={embeddedInput}><section className={`ai-room-chat tool-panel${headerHidden ? ' room-header-hidden' : ''}`}
+    onPointerDownCapture={event => { if (!isTextInput(event.target)) setInputSource(null); }}>
     <div className="ai-chat-titlebar"><div className="ai-chat-title-copy"><h2>{title}</h2></div></div>
     {scrollHeader && <div className="room-scroll-header" inert={headerHidden}>{scrollHeader}</div>}
     <div className="ai-message-list" ref={ref}
+      onFocusCapture={event => { if (isTextInput(event.target) && event.target.closest('.interactive-card')) setInputSource('legacy'); }}
+      onBlurCapture={event => { if (isTextInput(event.target) && !isTextInput(event.relatedTarget)) focusEmbedded('legacy', false); }}
       onWheel={event => markUserScroll(event.target)}
       onTouchMove={event => markUserScroll(event.target)}
       onPointerDown={event => markUserScroll(event.target)}
@@ -61,8 +72,8 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
       {children}
     </div>
     <div className="ai-chat-notice">{notice}</div>
-    {composer}
-  </section>;
+    <div className={`embedded-composer-slot${inputSource ? ' is-hidden' : ''}`} inert={Boolean(inputSource)} aria-hidden={Boolean(inputSource)}><div>{composer}</div></div>
+  </section></EmbeddedInputContext.Provider>;
 }
 
 export function LearningMessage({ id, role, status, state, children, assistantLabel = 'AI 学习伙伴' }: { id?: string; role: 'user' | 'assistant'; status?: string; state?: string; children: ReactNode; assistantLabel?: string }) {

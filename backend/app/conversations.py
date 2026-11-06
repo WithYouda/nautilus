@@ -1574,7 +1574,8 @@ class ConversationService:
                 item['interactive_attempt'] = snapshot.get('interactive_attempt')
             if item["role"] == "assistant":
                 from .interactive_learning import definitions
-                item['interactive'] = definitions(item['content'], complete=item['status'] == 'complete' and not (item['source_scope'] or {}).get('purged'))
+                from .generative_ui import generation_allowed
+                item['interactive'] = definitions(item['content'], complete=item['status'] == 'complete' and not (item['source_scope'] or {}).get('purged'), allow_generation=generation_allowed(snapshot))
                 if snapshot.get('branch_merge'):
                     from .branch_maps import public_merge_sources
                     item['merge_sources'] = public_merge_sources(self.database, identity_id, snapshot['branch_merge'].get('parents', []), 'conversation')
@@ -1844,6 +1845,8 @@ class ConversationService:
         profile, config, config_snapshot = self.runtime_for_conversation(
             identity_id, conversation_id, model_override, model_config_token
         )
+        if getattr(self, 'generative_ui', None):
+            config_snapshot['presentation'] = self.generative_ui.freeze(identity_id)
 
         frozen = None
         if self.materials is not None and source_scope not in (None, {'mode': 'unspecified', 'version_ids': []}):

@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/build-generative-libraries.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "test:e2e": "npm run build && playwright test",
     "test:interactive": "node --experimental-strip-types --test tests/interactive-learning.test.ts"
   },
   "dependencies": {
+    "@jetbrains/websandbox": "1.2.1",
+    "chart.js": "4.5.1",
+    "d3": "7.9.0",
+    "gsap": "3.13.0",
     "katex": "^0.16.47",
     "lucide-react": "^1.28.0",
     "qrcode.react": "^4.2.0",
@@ -19,7 +23,9 @@
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
-    "remark-math": "^6.0.0"
+    "remark-math": "^6.0.0",
+    "three": "0.181.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

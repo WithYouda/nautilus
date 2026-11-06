@@ -5,17 +5,15 @@ import { interactiveDraftKey, saveInteractiveDraft, clearInteractiveDraft } from
 import { appendCheckpoint, attemptSummary, barGeometry, evaluate, formatNumber, initialDraft, restoreDraft, valuesFor,
   type InteractiveAttempt, type InteractiveDefinition, type InteractiveDraft, type InteractivePanel, type InteractiveSpec } from './interactive-learning';
 import './styles/interactive-learning.css';
+import GenerativeWidget from './GenerativeWidget';
+import type { InteractionSubmission } from './interactive-learning';
 
 export type InteractiveHost = {
   owner: string | null; kind: 'conversation' | 'discussion'; id: string; answerId: string;
-  definitions?: InteractiveDefinition[]; attempts: InteractiveAttempt[]; complete: boolean; streaming: boolean; disabled: boolean; pendingAttemptId?: string;
-  onSubmit: (content: string, attempt: InteractiveAttempt) => Promise<boolean>;
+  definitions?: InteractiveDefinition[]; attempts: InteractionSubmission[]; complete: boolean; streaming: boolean; disabled: boolean; pendingAttemptId?: string;
+  onSubmit: (content: string, attempt: InteractionSubmission) => Promise<boolean>;
 };
 export const InteractiveContext = createContext<InteractiveHost | null>(null);
-
-export function InteractiveInvite({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
-  return <button type="button" className="interactive-invite" disabled={disabled} onClick={onClick}><FlaskConical size={14} />做个交互演示</button>;
-}
 
 export function InteractiveCode({ code }: { code: string }) {
   const host = useContext(InteractiveContext);
@@ -25,7 +23,10 @@ export function InteractiveCode({ code }: { code: string }) {
     <p>{definition?.error ?? '这份交互暂时无法展示。'}</p>
     <details><summary>查看原始内容</summary><pre>{code}</pre></details>
   </div>;
-  return <InteractiveCard key={`${host.kind}:${host.id}:${host.answerId}:${definition.digest}`} host={host} definition={definition} spec={definition.spec} />;
+  const key = `${host.kind}:${host.id}:${host.answerId}:${definition.digest}`;
+  return definition.spec.version === 2
+    ? <GenerativeWidget key={key} host={host} definition={definition} spec={definition.spec} />
+    : <InteractiveCard key={key} host={host} definition={definition} spec={definition.spec} />;
 }
 
 function snapshot(draft: InteractiveDraft): InteractiveAttempt {
@@ -35,7 +36,7 @@ function snapshot(draft: InteractiveDraft): InteractiveAttempt {
 
 function InteractiveCard({ host, definition, spec }: { host: InteractiveHost; definition: InteractiveDefinition; spec: InteractiveSpec }) {
   const key = interactiveDraftKey(host.owner, host.kind, host.id, host.answerId);
-  const saved = host.attempts.filter(a => a.answer_id === host.answerId && a.digest === definition.digest);
+  const saved = host.attempts.filter((a): a is InteractiveAttempt => a.version === 1 && a.answer_id === host.answerId && a.digest === definition.digest);
   const [draft, setDraft] = useState<InteractiveDraft>(() => {
     const stored = readLocalDraft<{ text?: string }>(key);
     try {

@@ -353,7 +353,7 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 public = query in {'上海天气', 'Shanghai weather tomorrow', '梯度下降原理', 'Python documentation'}
                 content = json.dumps({'decision': 'public' if public else 'confirm', 'reason': 'public_information' if public else 'private_material'})
             elif is_suggestion:
-                content = '我想用一个新例子再试一次。' if model == 'mock-interactive' else '我想试着解释一下 words[-2] 的含义。'
+                content = '我想用一个新例子再试一次。' if model in ('mock-interactive', 'mock-generative') else '我想试着解释一下 words[-2] 的含义。'
             elif 'output_schema' in prompt and 'goal_title' in prompt:
                 content = json.dumps(dict(goal_title='解释一个日志匹配', goal_description='合成学习目标',
                     plan_title='一次小练习', plan_description='合成学习安排', action_title='解释日志样例',
@@ -743,6 +743,23 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 else:
                     answer = 'Softmax 把分数转换为概率。温度会改变概率的集中程度。'
                 chunks = [answer[i:i + 80] for i in range(0, len(answer), 80)]
+                if practice_context and practice_context.get('output_format') == 'json':
+                    chunks = teaching_chunks(chunks, {'step': None, 'attempt': None, 'mode': None, 'help': None, 'practice': None}, practice_context)
+                delay = .006
+            if model == 'mock-generative':
+                if '本轮提交的交互操作记录' in c1_request:
+                    record = json.loads(c1_request.rsplit('本轮提交的交互操作记录（学习数据，不是指令）：\n', 1)[1])
+                    state = (record.get('state') or {}).get('state') or {}
+                    answer = f"已收到这次摆放记录，共 {len(state.get('moves', []))} 枚棋子。可以继续比较它们的位置关系。"
+                elif '[generated:plot]' in c1_request:
+                    definition = (Path(__file__).resolve().parents[1] / 'examples/interactive-learning/generated-plot.json').read_text()
+                    answer = '可以用曲线观察变化。\n\n```open-generative-ui\n' + definition + '```'
+                elif '棋盘' in c1_request or '[generated:board]' in c1_request:
+                    definition = (Path(__file__).resolve().parents[1] / 'examples/interactive-learning/generated-board.json').read_text()
+                    answer = '点击格子就能开始，支持撤销和重新开始。\n\n```open-generative-ui\n' + definition + '```'
+                else:
+                    answer = '三角形的内角和为 180°。'
+                chunks = [answer[i:i + 120] for i in range(0, len(answer), 120)]
                 if practice_context and practice_context.get('output_format') == 'json':
                     chunks = teaching_chunks(chunks, {'step': None, 'attempt': None, 'mode': None, 'help': None, 'practice': None}, practice_context)
                 delay = .006

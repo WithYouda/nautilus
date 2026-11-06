@@ -41,7 +41,8 @@ test('generated exercise keeps predictions, controls and composer drafts; commit
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   const id = await setup(page, true);
   await send(page, '说明一下 Softmax。');
-  await page.getByRole('button', { name: '做个交互演示', exact: true }).click();
+  await expect(page.getByRole('button', { name: '做个交互演示', exact: true })).toHaveCount(0);
+  await send(page, '请做一个 Softmax 交互演示。');
   await expect(card(page).getByRole('heading', { name: '温度怎样改变选择？' })).toBeVisible();
   await expect(card(page).getByRole('slider')).toHaveCount(0);
   await card(page).getByRole('textbox', { name: '我的预测' }).fill('温度降低，概率会更集中。');
@@ -58,6 +59,7 @@ test('generated exercise keeps predictions, controls and composer drafts; commit
   await card(page).getByRole('radio', { name: '不会改变' }).click();
   await expect(card(page).locator('.interactive-choice-feedback')).toContainText('不会颠倒大小关系');
   await card(page).getByRole('textbox', { name: '我的解释' }).fill('低温时最高分的概率接近 100%，但最高分还是 C。');
+  await card(page).getByRole('heading').click();
   await page.getByLabel('输入学习问题', { exact: true }).fill('这是另一个还没有发送的问题。');
   await reopen(page);
   await expect(card(page).getByRole('slider', { name: '温度', exact: true })).toHaveValue('0.2');
@@ -181,6 +183,7 @@ test('question discussion submits the same interaction record and leaves the ori
   await expect(card(page).getByRole('button', { name: '先探索', exact: true })).toBeEnabled();
   await card(page).getByRole('button', { name: '先探索', exact: true }).click();
   await card(page).getByRole('textbox', { name: '我的解释' }).fill('这是实际探索后的解释。');
+  await card(page).getByRole('heading').click();
   await input.fill('题目讨论中的另一段草稿。');
   await card(page).getByRole('button', { name: '记录尝试，请 AI 反馈' }).click();
   await expect(card(page).getByText('这次尝试已记录', { exact: true })).toBeVisible();

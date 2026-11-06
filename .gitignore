@@ -14,6 +14,13 @@ dist/
 coverage/
 .vite/
 *.tsbuildinfo
+/frontend/public/generative-libraries/
+/frontend/public/licenses/Websandbox.txt
+/frontend/public/licenses/D3.txt
+/frontend/public/licenses/Three.txt
+/frontend/public/licenses/ChartJS.txt
+/frontend/public/licenses/Zod.txt
+/frontend/public/licenses/GSAP.txt
 playwright-report/
 test-results/
 

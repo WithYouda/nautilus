@@ -178,7 +178,7 @@ def _blocks(content):
         match = FENCE.match(line.rstrip('\n'))
         if fence is None:
             if match and not (match[2][0] == '`' and '`' in match[3]):
-                fence = (match[2][0], len(match[2]), len(match[1]), match[3].strip() == 'nautilus-ui')
+                fence = (match[2][0], len(match[2]), len(match[1]), match[3].strip() in ('nautilus-ui', 'open-generative-ui'))
                 collected = []
         elif match and match[2][0] == fence[0] and len(match[2]) >= fence[1] and not match[3].strip():
             if fence[3]: result.append(''.join(collected).strip())
@@ -189,9 +189,9 @@ def _blocks(content):
     return result
 
 
-def definitions(content, *, complete=True):
+def definitions(content, *, complete=True, allow_generation=True):
     """Read at most one bounded, complete data block. Never repair model data."""
-    if not complete or not content or 'nautilus-ui' not in content:
+    if not complete or not content or not any(tag in content for tag in ('nautilus-ui', 'open-generative-ui')):
         return []
     matches = _blocks(content)
     if not matches:
@@ -199,10 +199,13 @@ def definitions(content, *, complete=True):
     code = matches[0]
     result = {'code': code, 'digest': hashlib.sha256(code.encode('utf-8')).hexdigest()}
     try:
-        if len(matches) != 1 or len(code.encode('utf-8')) > MAX_BYTES:
+        if not allow_generation:
+            _fail('本轮选择了文字或表格，未启用这段交互内容')
+        from .generative_ui import MAX_BYTES as GENERATED_MAX_BYTES, validate_content
+        if len(matches) != 1 or len(code.encode('utf-8')) > GENERATED_MAX_BYTES:
             _fail('每次回答只支持一份适量的交互内容')
         value = json.loads(code, object_pairs_hook=_pairs, parse_constant=lambda _: _fail())
-        result['spec'] = validate_definition(value)
+        result['spec'] = validate_content(value) if isinstance(value, dict) and value.get('version') == 2 else validate_definition(value)
     except (ValueError, TypeError, RecursionError, OverflowError, UnicodeError) as error:
         result['error'] = str(error) if isinstance(error, InteractiveError) else '交互内容无法读取'
     return [result]
@@ -243,6 +246,16 @@ def values_for(spec, parameters):
 
 def validate_attempt(attempt, spec=None):
     """Portable history is bounded and contains no execution authority."""
+    if spec is not None and isinstance(attempt, dict) and attempt.get('version') != spec.get('version'):
+        _fail('交互记录与原作品不匹配')
+    if isinstance(attempt, dict) and attempt.get('version') == 2:
+        from .generative_ui import validate_interaction
+        try:
+            if spec is not None and spec.get('version') != 2:
+                _fail('交互记录与原作品不匹配')
+            return validate_interaction(attempt)
+        except ValueError:
+            _fail('交互记录格式或来源不正确')
     _object(attempt, {'version', 'id', 'answer_id', 'digest', 'prediction', 'skipped_prediction',
                      'parameters', 'selections', 'checkpoints', 'explanation', 'omitted_checkpoints'})
     if type(attempt['version']) is not int or attempt['version'] != 1:
@@ -300,7 +313,8 @@ def bind_attempt(attempt, path, *, discussion=False):
     if not discussion and source.get('role') != 'assistant':
         completed = False
     content = source.get('assistant_content') if discussion else source.get('content')
-    definition = next((d for d in definitions(content, complete=completed)
+    available = (source['interactive'] if 'interactive' in source else definitions(content)) if completed else []
+    definition = next((d for d in available
                        if d['digest'] == attempt['digest'] and 'spec' in d), None)
     if definition is None:
         _fail('交互版本不匹配，请重新打开原回答')

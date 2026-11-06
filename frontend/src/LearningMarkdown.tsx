@@ -67,7 +67,7 @@ export function normalizeMathDelimiters(source: string): string {
 const markdownComponents: Components = { pre: ({children: block}) => {
       if (isValidElement(block)) {
         const props=(block as ReactElement<{className?:string;children?:string}>).props;
-        if (props.className === 'language-nautilus-ui' && typeof props.children === 'string') return <InteractiveCode code={props.children} />;
+        if (/^language-(nautilus-ui|open-generative-ui)$/.test(props.className ?? '') && typeof props.children === 'string') return <InteractiveCode code={props.children} />;
         if (/^language-(python|py|python3)$/.test(props.className??'') && typeof props.children==='string') return <PythonCode code={props.children}/>;
       }
       return <pre>{block}</pre>;

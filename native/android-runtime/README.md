@@ -1,12 +1,20 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v22已保留数据覆盖安装到`emulator-5556`，并按作者要求交付到下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)供真机测试。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v23已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
 - `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 22（`2026.11.06.22`）；关闭 WebView 调试。v22包含既有C1标题、滚动、计时/触觉及本轮交互学习与刷新修复；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v23 OpenIntelligentUI接入（2026-11-07）
+
+复用原开源渲染/HTML/schema/主题/提示词/Websandbox和Jev合同，Nautilus适配已有模型、消息版本、草稿与同步；提供当前模型/Jev可选判断，固定邀请移除，作品输入与原输入栏滑动联动。具体来源与改动见[复用记录](../../frontend/src/vendor/openintelligentui/REUSE.md)。原生接口改为主框架文档开始脚本持有私有能力凭据，子框架不能访问原草稿、文件、目录等能力；旧WebView缺少该特性时不执行新作品。
+
+独立检查包已验证系统触摸落子/撤销、进程结束后重开恢复、原草稿保持、原生接口拒绝、子框架文件选择拒绝而主页面上传可打开。随后系统Files选择器出现ANR，已关闭其弹窗；不据此宣称真机文件流程全验收。前端/定向浏览器及后台检查通过，完整作品初始高度动画导致的偶发点击丢失已修正，仅复验受影响棋盘3次。真实模型直连及既有代理均网络失败、Jev真实账号未配置，保留未验证标记。
+
+最终ARM64发布（含lint）、原签名、16KB对齐、90项网页/11个相关Python模块/同步registry及重建ARM同步程序一致通过；版本23 / 2026.11.07.23，70604415字节，SHA256 `5f15559a1ced8e148ca5b40bef1d6b71a968c24d43ad488499ee44be07598a69`。同包覆盖后原6对话/24消息、原提供方配置和18项草稿摘要相同。新增非默认模拟服务仅绑定“模拟验证 · 自由棋盘”，已在实际v23打开并验证落子/撤销；主Agent目视。未交付APK，真机体验待作者。
 
 ## v21/v22生成式交互学习与模拟验证（2026-11-06）
 

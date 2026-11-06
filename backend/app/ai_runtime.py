@@ -167,9 +167,6 @@ class AiRunManager:
             help_kind = json.loads(run.get("config_snapshot_json") or "{}").get("help_request", {}).get("kind")
             if help_kind in HELP_PROMPTS:
                 messages[0] = {**messages[0], "content": messages[0]["content"] + "\n" + HELP_PROMPTS[help_kind]}
-            if not coach:
-                from .interactive_learning import add_prompt as add_interactive_prompt
-                messages = add_interactive_prompt(messages, json.loads(run.get('config_snapshot_json') or '{}').get('interactive_attempt'))
             teaching = json.loads(run.get('config_snapshot_json') or '{}').get('teaching')
             if teaching:
                 from .teaching_runtime import add_prompt, TeachingStream
@@ -231,6 +228,20 @@ class AiRunManager:
                 state.recorder = GenerationRecorder(lambda trace: self._publish_generation(state, trace))
                 diagnostic.on_generation = state.recorder.record_usage
                 async with asyncio.timeout(float(config.timeout_seconds)) as deadline:
+                    snapshot = json.loads(self.conversations.owned_run(state.identity_id, state.run_id)['config_snapshot_json'])
+                    if not snapshot.get('coach'):
+                        from .generative_ui import add_prompt as add_generative_prompt
+                        presentation = snapshot.get('presentation') or {'mode': 'model', 'revision': 0}
+                        service = getattr(self.conversations, 'generative_ui', None)
+                        decision = await service.decide(state.identity_id, presentation, messages) if service else None
+                        if state.cancel_requested:
+                            raise asyncio.CancelledError()
+                        if decision is not None:
+                            presentation = {**presentation, 'decision': decision}
+                            with self.conversations.database.transaction() as connection:
+                                connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
+                                                   (json.dumps({'presentation': presentation}), state.run_id))
+                        messages = add_generative_prompt(messages, presentation, decision, snapshot.get('interactive_attempt'))
                     def active():
                         if state.finished or state.cancel_requested:
                             return False
