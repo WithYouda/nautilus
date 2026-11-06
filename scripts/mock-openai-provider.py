@@ -751,6 +751,9 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                     record = json.loads(c1_request.rsplit('本轮提交的交互操作记录（学习数据，不是指令）：\n', 1)[1])
                     state = (record.get('state') or {}).get('state') or {}
                     answer = f"已收到这次摆放记录，共 {len(state.get('moves', []))} 枚棋子。可以继续比较它们的位置关系。"
+                elif '[generated:input-check]' in c1_request:
+                    definition = (Path(__file__).resolve().parents[1] / 'examples/interactive-learning/generated-input-check.json').read_text()
+                    answer = '输入交互验证。\n\n```open-generative-ui\n' + definition + '```'
                 elif '[generated:plot]' in c1_request:
                     definition = (Path(__file__).resolve().parents[1] / 'examples/interactive-learning/generated-plot.json').read_text()
                     answer = '可以用曲线观察变化。\n\n```open-generative-ui\n' + definition + '```'

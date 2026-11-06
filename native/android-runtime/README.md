@@ -1,12 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v23已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v24已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 22（`2026.11.06.22`）；关闭 WebView 调试。v22包含既有C1标题、滚动、计时/触觉及本轮交互学习与刷新修复；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 24（`2026.11.07.24`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v24移除默认备注（2026-11-07）
+
+生成指导不默认附加备注/留言/感想/反馈表单，任务必要输入仍可生成。普通模拟棋盘移除备注，原输入联动样例仅作为专用测试夹具；无前端产品代码或原生接口变更。已用正常回答版本处理App三份已有棋盘，旧回答与备注草稿不覆盖，当前棋子2/0/1保持；无备注、落子/撤销、刷新恢复通过，真实棋盘重开清空单独通过，主Agent已目视。模型重生成中的状态遗漏/重开语义变化经针对性纠正，不能把这组通过推广为所有生成质量。
+
+ARM64发布含lint、16KB对齐、包内新Python提示和90项未变网页一致通过；同包覆盖前后9对话/32消息、26项草稿及提供方配置摘要一致。版本24 / 2026.11.07.24，70604679字节，SHA256 `8debb3e414796c00932842ac03fdcfd25b774f41429a810faff7dd4514e6667e`。仅更新模拟器，不交付新APK；旧工程证据复用，未跑全套或重建未变前端。下一项是harness小切片方案，真机与整体视觉另验。
 
 ## v23 OpenIntelligentUI接入（2026-11-07）
 

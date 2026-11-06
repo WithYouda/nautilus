@@ -34,7 +34,7 @@ test('generated board operates immediately, preserves drafts, coordinates input 
   await send(page, '三角形内角和是多少？');
   await expect(page.locator('.ai-message--assistant').last()).toContainText('180°');
   await expect(page.getByRole('button', { name: '做个交互演示', exact: true })).toHaveCount(0);
-  await send(page, '做一个八乘八棋盘，能落子、撤销和重新开始。');
+  await send(page, '[generated:input-check] 做一个带备注输入的棋盘，用于验证输入联动。');
   const widget = page.frameLocator('.generative-widget iframe').last();
   await expect(widget.getByRole('gridcell')).toHaveCount(64);
   await expect(page.getByRole('textbox', { name: '我的预测' })).toHaveCount(0);
@@ -114,7 +114,7 @@ test('Jev settings survive reopening and bundled D3 works without external resou
 test('opaque frame cannot access host data, send automatic prompts or mutate RPC prototypes', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   const id = await setup(page);
-  await send(page, '做一个棋盘。');
+  await send(page, '[generated:input-check] 做一个带备注输入的棋盘，用于验证隔离和保存边界。');
   const frame = page.frameLocator('.generative-widget iframe').last();
   await expect(frame.getByRole('gridcell')).toHaveCount(64);
   const result = await frame.locator('body').evaluate(async () => {
