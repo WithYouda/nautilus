@@ -1,16 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v21已保留数据覆盖安装到`emulator-5556`；v14仍留在下载目录供真机测试，Google Drive仍为v12。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v22已保留数据覆盖安装到`emulator-5556`，并按作者要求交付到下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)供真机测试。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 22（`2026.11.06.22`）；关闭 WebView 调试。v16恢复原C1标题装饰、稳定滚动区域并已更新到`emulator-5556`；v14仍留真机包供计时触觉与锁屏提醒验收。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 22（`2026.11.06.22`）；关闭 WebView 调试。v22包含既有C1标题、滚动、计时/触觉及本轮交互学习与刷新修复；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
 
 ## v21/v22生成式交互学习与模拟验证（2026-11-06）
 
-**作者随后要求先用模拟数据验证：** 原主包现有三段“模拟验证”对话，分别为Softmax温度、力与运动、排序步骤；只为这三段对话选择非默认本地模拟提供方，真实默认服务保持。均已在实际App完成操作、解释、一次保存、反馈和刷新恢复；模拟反馈展示实际参数，跳过预测时不宣称预测正确。此前3段对话内容及8项草稿保持。当前Softmax已打开，本地模拟服务8110与对应端口转发保留供体验；模拟器已更新v22：定向浏览器检查发现题目讨论刷新时提供方/数据库读取锁顺序反转，现统一为既有workspace gate；2项并发回归及实际讨论刷新通过，相关后台35项通过，另4项旧失败在修改前相同复现，详见开发状态。ARM64发布含lint、签名/16KB对齐、77项网页及更新Python入口包内一致通过；覆盖升级保持当前6段对话/24条消息、提供方配置及18项本机草稿，Softmax重开可操作并已目视。不外发APK，真实模型接入留待后续。
+当前交付：`Downloads/Nautilus/学海无涯-20261106-v22-独立运行.apk`，[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)，69726487字节，SHA256 `c4f404e463da5454e40e97e2c884223efac2c666a80fe9295b7784fd11b521b2`。复用当前已通过构建/签名/对齐/包内一致及保留数据安装证据；本地复制摘要一致，上传完成并回读云端名称、类型和大小。云端接口未返回请求的checksum字段，不声称云端摘要核对。旧本地v14已清理，其他平台、备份、签名及云端历史文件未动。APK不携带模拟器内的三段课例、历史或本地服务配置。
+
+**作者随后要求先用模拟数据验证：** 原主包现有三段“模拟验证”对话，分别为Softmax温度、力与运动、排序步骤；只为这三段对话选择非默认本地模拟提供方，真实默认服务保持。均已在实际App完成操作、解释、一次保存、反馈和刷新恢复；模拟反馈展示实际参数，跳过预测时不宣称预测正确。此前3段对话内容及8项草稿保持。当前Softmax已打开，本地模拟服务8110与对应端口转发保留供体验；模拟器已更新v22：定向浏览器检查发现题目讨论刷新时提供方/数据库读取锁顺序反转，现统一为既有workspace gate；2项并发回归及实际讨论刷新通过，相关后台35项通过，另4项旧失败在修改前相同复现，详见开发状态。ARM64发布含lint、签名/16KB对齐、77项网页及更新Python入口包内一致通过；覆盖升级保持当前6段对话/24条消息、提供方配置及18项本机草稿，Softmax重开可操作并已目视。作者随后索取APK，已交付同一v22；真实模型接入留待后续。
 
 共享学习室/题目讨论接入受控`nautilus-ui`定义：参数、数学表达式、指标、分布/曲线、步骤和选择练习，由当前模型组合；预测或明确跳过、操作、解释、请求反馈，保留版本与尝试。无新增schema、Provider/任意JS执行器或同步通道；未提交草稿使用本机DeviceDraftStore，已提交尝试沿既有运行快照及同步历史，不改正式验证/掌握结论。详见[实施规格](../../docs/superpowers/specs/2026-11-06-nautilus-interactive-learning.md)。
 
@@ -185,7 +187,7 @@ Python共用HTTP桥保留真实逻辑请求冻结、审批先于DNS、所有解�
 
 ## v12文件选择兼容修复（10-31）
 
-当前交付为 `Downloads/Nautilus/学海无涯-20261031-v12-独立运行.apk`，[Drive文件](https://drive.google.com/file/d/11LO7oYflBwqdT6aKNtQBEh1fl7LAwoss/view?usp=drivesdk)，69664435字节，SHA256 `986319cda5555772a5564bd00e17a047b1aa50f1cba245b87902b0549c0bb7a0`，versionCode12/versionName2026.10.31.12。
+此前交付为 `Downloads/Nautilus/学海无涯-20261031-v12-独立运行.apk`，[Drive文件](https://drive.google.com/file/d/11LO7oYflBwqdT6aKNtQBEh1fl7LAwoss/view?usp=drivesdk)，69664435字节，SHA256 `986319cda5555772a5564bd00e17a047b1aa50f1cba245b87902b0549c0bb7a0`，versionCode12/versionName2026.10.31.12。
 
 原WebView `FileChooserParams.parseResult`仅取data URI，漏掉ClipData列表（[Chromium实现](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/android_webview/java/src/org/chromium/android_webview/AwContentsClient.java)）；[小米文件选择器说明](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2220)要求处理列表。新增FileSelection统一解析列表和单URI、保持取消语义、拒绝非content URI；成功返回空结果或Activity回调已丢失时提示重选，不静默忽略。扩展名accept转换系统MIME过滤，图片入口按PNG/JPEG/WebP筛选；平台不识别的代码扩展名保持可选，由现有上传规则判断，不新增存储权限。
 
