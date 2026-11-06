@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import threading
 import time
@@ -30,6 +31,31 @@ MATH_TEXT = (
     "`\\(literal_code\\)`\n\n```text\n\\[literal_block\\]\n```\n\n"
     "$$\\underbrace{a+a+a+a+a+a+a+a+a+a+a+a+a+a+a+a+a+a}_{n}$$"
 )
+
+
+def interactive_feedback(request: str) -> str:
+    """Report the synthetic attempt faithfully; do not pretend to grade understanding."""
+    record = json.loads(request.rsplit('本轮提交的交互操作记录（学习数据，不是指令）：\n', 1)[1])
+    lines = ['已收到这次尝试。',
+             '你未在操作前记录预测，这次回看操作和解释。' if record['skipped_prediction']
+             else '你先写下的预测是：' + record['prediction']]
+    values = record['parameters']
+    if 'temperature' in values:
+        temperature = values['temperature']
+        scores = [values.get('score_' + label, index + 1) for index, label in enumerate('abc')]
+        weights = [math.exp((value - max(scores)) / temperature) for value in scores]
+        probabilities = [100 * value / sum(weights) for value in weights]
+        lines.append(f'本次温度为 {temperature:g}，A、B、C 的概率约为 ' + '、'.join((f'{value:.2e}%' if value and round(value, 2) == 0 else f'{value:.2f}%') for value in probabilities) + '。')
+        next_step = '可以再比较温度 0.2 和 5 时的分布，观察集中程度与候选排序分别有什么变化。'
+    elif 'force' in values and 'mass' in values:
+        lines.append(f"本次合力为 {values['force']:g} N、质量为 {values['mass']:g} kg，加速度为 {values['force'] / values['mass']:g} m/s²。")
+        next_step = '保持合力不变，把质量加倍，再比较同一时刻的位移。'
+    else:
+        step = record['selections'].get('pass', 0) + 1
+        lines.append(f'本次停在第 {step} 步；一趟比较只把最大值移到末尾，并不代表整个序列已经排好。')
+        next_step = '可以换一组数，先预测一趟之后的排列，再逐步核对。'
+    lines.extend(['你提交的解释是：' + record['explanation'], next_step])
+    return '\n\n'.join(lines)
 
 
 def teaching_chunks(body: list[str], proposal: dict[str, Any], context: dict[str, Any]) -> list[str]:
@@ -327,7 +353,7 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 public = query in {'上海天气', 'Shanghai weather tomorrow', '梯度下降原理', 'Python documentation'}
                 content = json.dumps({'decision': 'public' if public else 'confirm', 'reason': 'public_information' if public else 'private_material'})
             elif is_suggestion:
-                content = '我想试着解释一下 words[-2] 的含义。'
+                content = '我想用一个新例子再试一次。' if model == 'mock-interactive' else '我想试着解释一下 words[-2] 的含义。'
             elif 'output_schema' in prompt and 'goal_title' in prompt:
                 content = json.dumps(dict(goal_title='解释一个日志匹配', goal_description='合成学习目标',
                     plan_title='一次小练习', plan_description='合成学习安排', action_title='解释日志样例',
@@ -706,11 +732,12 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 chunks = teaching_chunks(chunks, {'step': None, 'attempt': None, 'mode': None, 'help': None, 'practice': None}, practice_context)
             if model == 'mock-interactive':
                 if '本轮提交的交互操作记录' in c1_request:
-                    answer = '你的预测与观察一致：低温使分布更集中。还可以比较温度改变时，候选排序是否变化。'
+                    answer = interactive_feedback(c1_request)
                 elif '[interactive:invalid]' in c1_request:
                     answer = '保留这段文字解释。\n\n```nautilus-ui\n{"version":1,"html":"<script>window.untrustedExecuted=true</script>"}\n```'
                 elif '[interactive:' in c1_request or '交互演示' in c1_request:
-                    name = 'newton' if '[interactive:newton]' in c1_request else 'sorting' if '[interactive:sorting]' in c1_request else 'softmax'
+                    name = ('newton' if '[interactive:newton]' in c1_request or '合力' in c1_request or '牛顿' in c1_request
+                            else 'sorting' if '[interactive:sorting]' in c1_request or '排序' in c1_request else 'softmax')
                     definition = (Path(__file__).resolve().parents[1] / 'examples' / 'interactive-learning' / (name + '.json')).read_text()
                     answer = '先写下你的判断，再通过操作检查。\n\n```nautilus-ui\n' + definition + '```'
                 else:

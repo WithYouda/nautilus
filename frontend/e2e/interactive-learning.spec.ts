@@ -72,7 +72,8 @@ test('generated exercise keeps predictions, controls and composer drafts; commit
   await expect(card(page).getByRole('alert')).toContainText('内容已保留');
   await card(page).getByRole('button', { name: '记录尝试，请 AI 反馈' }).click();
   await expect(card(page).getByText('这次尝试已记录', { exact: true })).toBeVisible();
-  await expect(page.locator('.ai-message--assistant').last()).toContainText('你的预测与观察一致');
+  await expect(page.locator('.ai-message--assistant').last()).toContainText('已收到这次尝试');
+  await expect(page.locator('.ai-message--assistant').last()).toContainText('本次温度为 0.2');
   expect(requests).toHaveLength(2);
   expect(requests[1].interactive_attempt).toEqual(requests[0].interactive_attempt);
   expect(requests[1].client_message_id).toEqual(requests[0].client_message_id);
@@ -183,7 +184,9 @@ test('question discussion submits the same interaction record and leaves the ori
   await input.fill('题目讨论中的另一段草稿。');
   await card(page).getByRole('button', { name: '记录尝试，请 AI 反馈' }).click();
   await expect(card(page).getByText('这次尝试已记录', { exact: true })).toBeVisible();
-  await expect(room.locator('.discussion-turn').last()).toContainText('你的预测与观察一致');
+  await expect(room.locator('.discussion-turn').last()).toContainText('已收到这次尝试');
+  await expect(room.locator('.discussion-turn').last()).toContainText('未在操作前记录预测');
+  await expect(room.locator('.discussion-turn').last()).not.toContainText('预测与观察一致');
   await expect(input).toHaveValue('题目讨论中的另一段草稿。');
   await page.reload();
   await expect(card(page).getByText('这次尝试已记录', { exact: true })).toBeVisible();

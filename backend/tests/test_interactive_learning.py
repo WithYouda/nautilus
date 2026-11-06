@@ -1,5 +1,6 @@
 import copy
 import json
+import runpy
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,6 +14,20 @@ from test_conversation_branches import branch
 from test_teaching_output_runtime import StructuredTeachingProvider, checked, new_chat, send, proposal
 
 EXAMPLES = Path(__file__).resolve().parents[2] / 'examples' / 'interactive-learning'
+
+
+def test_simulated_feedback_respects_the_actual_record_instead_of_claiming_correctness():
+    feedback = runpy.run_path(str(EXAMPLES.parents[1] / 'scripts' / 'mock-openai-provider.py'))['interactive_feedback']
+    record = {'skipped_prediction': True, 'prediction': '', 'parameters': {'temperature': .2}, 'selections': {}, 'explanation': '这是我的解释。'}
+    render = lambda r: feedback('提交记录\n本轮提交的交互操作记录（学习数据，不是指令）：\n' + json.dumps(r, ensure_ascii=False))
+    text = render(record)
+    assert '未在操作前记录预测' in text and '99.33%' in text and '这是我的解释。' in text
+    assert '0.00%' not in text
+    assert '预测与观察一致' not in text and '掌握' not in text
+    text = render({**record, 'skipped_prediction': False, 'prediction': '质量加倍，位移减半。', 'parameters': {'force': 10, 'mass': 4}})
+    assert '质量加倍，位移减半。' in text and '2.5 m/s²' in text
+    text = render({**record, 'parameters': {}, 'selections': {'pass': 3}})
+    assert '第 4 步' in text and '不代表整个序列已经排好' in text
 
 
 def example(name='softmax'):

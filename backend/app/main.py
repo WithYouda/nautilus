@@ -160,6 +160,9 @@ def create_app(
         measurement_service = MeasurementService(learning_service)
         credential_store = credential_store_factory(app_settings.credentials_dir)
         conversation_service = ConversationService(database, plan_service, credential_store)
+        # Reads may enter through either a provider or a material transaction.
+        # Use the databases' reentrant gate before dependent services cache locks.
+        conversation_service._provider_lock = workspace_gate.lock
         search_service = SearchService(credential_store, transport=provider_transport)
         outbound_approvals = OutboundApprovals()
         conversation_service.outbound = outbound_approvals
@@ -169,6 +172,7 @@ def create_app(
         adaptive_service = AdaptivePreferencesService(conversation_service, learning_database, credential_store)
         conversation_service.adaptive_preferences = adaptive_service
         material_service = MaterialService(learning_service, conversation_service, preferences_service)
+        material_service.lock = workspace_gate.lock
         material_service.workspace_gate=workspace_gate
         conversation_service.materials = material_service
         app.state.sync_capture=None
