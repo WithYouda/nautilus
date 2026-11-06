@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "scope": "H1 original-core host feasibility; scripted models only; not a product benchmark",
+  "source_review_commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+  "dependency_lock_sha256": "f5bb07db017e9be32f4243cce9bc1a2be4dbbf7fa50c7c842d445ceda74823de",
+  "android_entry_sha256": "e15fdf99c7c3e727b53e032d49fdf5b98cfa5e998afc015d1bc3103cf0e5053c",
+  "runtime_release": "fogtape/nodejs-mobile v24.22.1-0 (prerelease)",
+  "runtime_archive_sha256": "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250",
+  "linux": {
+    "schema_version": 1,
+    "experiment": "DeepSeek public headless core",
+    "created_at": "2026-11-06T23:08:33.715Z",
+    "source_review_commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+    "npm_package_version": "0.2.2-rc.1",
+    "node": "v24.21.0",
+    "platform": "linux",
+    "arch": "x64",
+    "model": "scripted-model",
+    "paid_model_requests": 0,
+    "persistence": "memory-only",
+    "production_integration": false,
+    "android_verified": false,
+    "results": [
+      {
+        "case_id": "tool-roundtrip",
+        "status": "passed",
+        "model_calls": 2,
+        "event_types": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "turn_endings": [
+          {
+            "kind": "completed"
+          }
+        ],
+        "elapsed_ms": 49.647
+      },
+      {
+        "case_id": "invalid-arguments-repaired",
+        "status": "passed",
+        "model_calls": 3,
+        "event_types": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "turn_endings": [
+          {
+            "kind": "completed"
+          }
+        ],
+        "elapsed_ms": 19.672
+      },
+      {
+        "case_id": "cancel-active-tool",
+        "status": "passed",
+        "model_calls": 1,
+        "event_types": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "turn/end"
+        ],
+        "turn_endings": [
+          {
+            "kind": "aborted",
+            "reason": {
+              "kind": "user"
+            }
+          }
+        ],
+        "elapsed_ms": 12.374
+      }
+    ]
+  },
+  "android_first_run": {
+    "cases": {
+      "schema_version": 1,
+      "experiment": "DeepSeek public headless core",
+      "created_at": "2026-11-06T23:17:38.683Z",
+      "source_review_commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "npm_package_version": "0.2.2-rc.1",
+      "node": "v24.22.1",
+      "platform": "android",
+      "arch": "x64",
+      "model": "scripted-model",
+      "paid_model_requests": 0,
+      "persistence": "memory-only",
+      "production_integration": false,
+      "android_product_verified": false,
+      "results": [
+        {
+          "case_id": "tool-roundtrip",
+          "status": "passed",
+          "model_calls": 2,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 202.241
+        },
+        {
+          "case_id": "invalid-arguments-repaired",
+          "status": "passed",
+          "model_calls": 3,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 55.119
+        },
+        {
+          "case_id": "cancel-active-tool",
+          "status": "passed",
+          "model_calls": 1,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "aborted",
+              "reason": {
+                "kind": "user"
+              }
+            }
+          ],
+          "elapsed_ms": 27.665
+        }
+      ]
+    },
+    "host": {
+      "before_library_pss_kib": 35041,
+      "library_load_ms": 40,
+      "after_library_pss_kib": 49600,
+      "exit_code": 0,
+      "after_execution_pss_kib": 88964,
+      "host_total_ms": 4070,
+      "pid": 16351,
+      "product_integration": false
+    },
+    "process": {
+      "VmHWM": "205060 kB",
+      "VmRSS": "182592 kB",
+      "Threads": "24"
+    }
+  },
+  "android_after_restart": {
+    "cases": {
+      "schema_version": 1,
+      "experiment": "DeepSeek public headless core",
+      "created_at": "2026-11-06T23:21:41.634Z",
+      "source_review_commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "npm_package_version": "0.2.2-rc.1",
+      "node": "v24.22.1",
+      "platform": "android",
+      "arch": "x64",
+      "model": "scripted-model",
+      "paid_model_requests": 0,
+      "persistence": "memory-only",
+      "production_integration": false,
+      "android_product_verified": false,
+      "results": [
+        {
+          "case_id": "tool-roundtrip",
+          "status": "passed",
+          "model_calls": 2,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 132.507
+        },
+        {
+          "case_id": "invalid-arguments-repaired",
+          "status": "passed",
+          "model_calls": 3,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 39.998
+        },
+        {
+          "case_id": "cancel-active-tool",
+          "status": "passed",
+          "model_calls": 1,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "aborted",
+              "reason": {
+                "kind": "user"
+              }
+            }
+          ],
+          "elapsed_ms": 29.686
+        }
+      ]
+    },
+    "host": {
+      "old_pid": 16351,
+      "new_pid": 16524,
+      "old_process_gone_before_launch": true,
+      "apk_bytes": 44949355,
+      "host": {
+        "unpack_ms": 2715,
+        "before_library_pss_kib": 34997,
+        "library_load_ms": 131,
+        "after_library_pss_kib": 49759,
+        "exit_code": 0,
+        "node_execution_ms": 714,
+        "after_execution_pss_kib": 89450,
+        "host_total_ms": 3579,
+        "pid": 16524,
+        "product_integration": false
+      },
+      "process": {
+        "VmHWM": "204904 kB",
+        "VmRSS": "176324 kB",
+        "Threads": "25"
+      },
+      "cases": [
+        {
+          "id": "tool-roundtrip",
+          "status": "passed",
+          "elapsed_ms": 132.507
+        },
+        {
+          "id": "invalid-arguments-repaired",
+          "status": "passed",
+          "elapsed_ms": 39.998
+        },
+        {
+          "id": "cancel-active-tool",
+          "status": "passed",
+          "elapsed_ms": 29.686
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "No real provider request",
+    "No durable execution recovery",
+    "x86_64 emulator, not ARM64 device",
+    "Full Node Mobile prerelease is not adopted production dependency",
+    "Single observations do not establish latency distribution or efficiency ranking"
+  ]
+}
