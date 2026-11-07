@@ -214,7 +214,16 @@ def definitions(content, *, complete=True, allow_generation=True):
 def answer_definitions(answer, snapshot):
     from .generative_ui import generation_allowed
     complete = answer['status'] == 'complete' and not (snapshot.get('source_scope') or {}).get('purged')
-    return definitions(answer['content'], complete=complete, allow_generation=generation_allowed(snapshot))
+    items = definitions(answer['content'], complete=complete, allow_generation=generation_allowed(snapshot))
+    revision = snapshot.get('artifact_revision') or {}
+    attempt = snapshot.get('interactive_attempt') or {}
+    if (items and items[0].get('spec') and items[0]['digest'] == revision.get('candidate_digest')
+            and attempt.get('version') == 2 and attempt.get('answer_id') == revision.get('parent_answer_id')
+            and attempt.get('digest') == revision.get('parent_digest')):
+        from .harness_journal import digest
+        if digest(attempt.get('state')) == revision.get('state_digest'):
+            items[0]['initial_state'] = attempt['state']
+    return items
 
 
 def evaluate(expression, values):

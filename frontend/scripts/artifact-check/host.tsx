@@ -5,8 +5,8 @@ import { createRoot } from 'react-dom/client';
 import GenerativeWidget from '../../src/GenerativeWidget';
 import { interactiveDraftKey } from '../../src/interactive-drafts';
 import { readLocalDraft } from '../../src/device-drafts';
-import type { GenerativeSpec, GenerativeAttempt } from '../../src/interactive-learning';
-import type { WidgetState } from '../../src/generative-frame';
+import type { GenerativeSpec } from '../../src/interactive-learning';
+import { validWidgetState, type WidgetState } from '../../src/generative-frame';
 
 const owner = 'verifier', scope = 'artifact-check';
 const root = createRoot(document.getElementById('root')!);
@@ -19,17 +19,15 @@ Object.assign(window, {
   mountArtifact({ answer, digest, spec, initial }: {
     answer: string; digest: string; spec: GenerativeSpec; initial?: WidgetState;
   }) {
-    const attempts: GenerativeAttempt[] = initial ? [{
-      version: 2, id: 'seed', answer_id: answer, digest, state: initial, text: '检查状态恢复',
-    }] : [];
+    if (initial != null && !validWidgetState(initial)) throw Error('提交状态与当前作品不兼容');
     const host = { owner, kind: 'conversation' as const, id: scope, answerId: answer,
-      attempts, complete: true, streaming: false, disabled: false,
+      attempts: [], complete: true, streaming: false, disabled: false,
       onSubmit: async (_text: string, attempt: unknown) => {
         // Capture to the host, with no connection to a provider or real chat.
         Object.assign(window, { submitted: attempt });
         return true;
       } };
     root.render(<GenerativeWidget key={answer + digest} host={host}
-      definition={{ code: '', digest, spec }} spec={spec} />);
+      definition={{ code: '', digest, spec, initial_state: initial }} spec={spec} />);
   },
 });

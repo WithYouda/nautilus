@@ -296,6 +296,7 @@ const OpenGenUIActivityRendererInner = React.memo(
               for (const code of queue) {
                 await sandbox.run(code);
               }
+              if (!cancelled && !content.generating) sandbox.iframe.dataset.executed = "true";
             })().catch(() => host.error?.());
           }).catch(() => host.error?.());
         })

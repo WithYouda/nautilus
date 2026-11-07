@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
+from .artifact_checker import DesktopArtifactChecker
 from .function_tools import ToolCall
 from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
 from .harness_process import run_harness
@@ -26,14 +27,20 @@ class HarnessRuntime:
     """Opt-in host wiring while the packaged Android runtime is being integrated."""
     executable: Path
     script: Path
+    checker: DesktopArtifactChecker | None = None
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None):
         durable = {}
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
-            durable = prepare(chats, state, provider, messages, toolset, check)
-        steps = 1 + (toolset.budget if toolset else 0) + len(durable.get('tools', ()))
+            durable = prepare(chats, state, provider, messages, toolset, check, self.checker)
+        messages = durable.pop('messages', messages)
+        from .artifact_revision import MAX_CANDIDATES, MAX_CHECKS
+        work_tools = durable.get('tools', [])
+        revision = any(tool.schema['name'] == 'artifact_commit' for tool in work_tools)
+        work_steps = 2 + MAX_CANDIDATES + MAX_CHECKS if revision else len(work_tools)
+        steps = 1 + (toolset.budget if toolset else 0) + work_steps
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
                               toolset=toolset, **durable)
@@ -239,7 +246,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     yield ProviderChunk('content', value.get('text', ''))
                 if toolset:
                     toolset.finish()
-                artifact_called = (any(item.get('name') == 'artifact_read' for item in pending_starts.values())
+                artifact_called = (any(item.get('name', '').startswith('artifact_') for item in pending_starts.values())
                                    or session.resuming and 'artifact_read' in session.tools)
                 if not artifact_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
                     yield ProviderChunk('model_turn', json.dumps(session.session.export_turn(), ensure_ascii=False))

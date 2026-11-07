@@ -17,19 +17,25 @@ def retire_committed(chats):
     """Reconcile only already-saved answers after a crash in cleanup; never run AI."""
     materials = chats.materials
     for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE state='succeeded' AND header_json IS NOT NULL"):
-        saved = chats.database.fetchone("SELECT config_snapshot_json FROM ai_run WHERE id=? AND identity_id=? AND status='succeeded'",
+        saved = chats.database.fetchone("SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=? AND identity_id=?",
                                          (row['id'], row['owner_id']))
-        if saved is None or json.loads(saved[0]).get('executor', {}).get('persistence') != 'references':
+        if saved is None or json.loads(saved['config_snapshot_json']).get('executor', {}).get('persistence') != 'references':
+            continue
+        rejected = saved['status'] == 'failed' and (saved['error_kind'] or '').startswith(('artifact_', 'journal_artifact_'))
+        if saved['status'] != 'succeeded' and not rejected:
             continue
         try:
             journal = HarnessJournal(materials.db, materials.workspace_gate, owner=row['owner_id'], run_id=row['id'],
                                      check=lambda: None, bodies_authorized=True)
-            journal.retire_content()
+            if rejected:
+                journal.reject_publication()
+            else:
+                journal.retire_content()
         except Exception:
             logger.warning('Committed harness replay cleanup remains pending for run %s', row['id'])
 
 
-def prepare(chats, state, provider, messages, toolset, check):
+def prepare(chats, state, provider, messages, toolset, check, checker=None):
     run = chats.owned_run(state.identity_id, state.run_id)
     snapshot = json.loads(run['config_snapshot_json'])
     # These routes keep their existing behavior until their dedicated host and
@@ -59,7 +65,18 @@ def prepare(chats, state, provider, messages, toolset, check):
                 'prompt_schema_version': 1,
                 'policy_time': toolset.policy_time if toolset else None,
                 'policy_query': toolset.policy_query if toolset else None}
+    tools = []
     if artifact:
+        from .generative_ui import generation_allowed
+        from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
+        tools.append(artifact.tool(references, restored['sources']))
+        if checker is not None and generation_allowed(snapshot):
+            state.artifact_revision = ArtifactRevision(artifact, journal, checker)
+            tools.extend(state.artifact_revision.tools())
+            executor['artifact_contract'] = CONTRACT
+            initial = revision_prompt(initial)
+            if toolset:
+                toolset.messages = initial
         executor['artifact_source'] = artifact.reference
     with chats.database.transaction() as connection:
         connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND identity_id=? AND status='running'",
@@ -72,7 +89,7 @@ def prepare(chats, state, provider, messages, toolset, check):
         value = current.get('search_trace') or {'mode': 'off', 'status': 'off', 'items': []}
         return {**value, 'requests': value.get('requests', [])}
 
-    return {'tools': [artifact.tool(references, restored['sources'])] if artifact else [],
+    return {'messages': initial, 'tools': tools,
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,
             'binding': {'application_run_id': state.run_id,

@@ -34,7 +34,7 @@ def test_scoped_work_is_read_through_the_app_loop(tmp_path):
             results.append(json.loads(result['content']))
             event = answer_chunk('已读取本轮作品。')
         elif tools:
-            assert [item['function']['name'] for item in tools] == ['artifact_read']
+            assert 'artifact_read' in [item['function']['name'] for item in tools]
             event = {'delta': {'tool_calls': [{'index': 0, 'id': str(uuid4()), 'type': 'function',
                 'function': {'name': 'artifact_read', 'arguments': '{}'}}]}, 'finish_reason': 'tool_calls'}
         else:
@@ -84,3 +84,205 @@ def test_other_paths_and_mismatched_submissions_cannot_select_an_artifact():
     assert select_artifact({**snap, 'prompt_history_message_ids': ['b']}, {'a': item}) is None
     assert select_artifact({**snap, 'interactive_attempt': {
         'version': 2, 'answer_id': 'a', 'digest': 'different'}}, {'a': item}) is None
+
+
+def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
+    from app.artifact_checker import DesktopArtifactChecker
+    from app.config import PROJECT_ROOT
+    from app.sync_snapshot import export_run_snapshot
+    from test_generative_ui import EXAMPLES
+    require_core()
+    if not DesktopArtifactChecker.available(NODE, PROJECT_ROOT):
+        pytest.skip('The actual desktop renderer needs Chromium and frontend dependencies')
+    parent = (EXAMPLES / 'generated-input-check.json').read_text().strip()
+    good = (EXAMPLES / 'generated-board.json').read_text().strip()
+    bad = good.replace('moves=[];window.nautilusState.write', 'moves.pop();window.nautilusState.write')
+    assert good != bad
+    initial = {'state': {'moves': [{'cell': 9, 'color': 'black'}, {'cell': 28, 'color': 'white'}]}, 'controls': []}
+    plan = [
+        {'op': 'absent', 'selector': '#board-note'},
+        {'op': 'text', 'selector': '#board button:nth-child(10)', 'value': '●'},
+        {'op': 'text', 'selector': '#board button:nth-child(29)', 'value': '○'},
+        {'op': 'click', 'selector': '#board button:nth-child(54)'},
+        {'op': 'reload'}, {'op': 'text', 'selector': '#board button:nth-child(54)', 'value': '●'},
+        {'op': 'click', 'selector': '#undo'}, {'op': 'state', 'value': json.dumps(initial['state'])},
+        {'op': 'click', 'selector': '#reset'}, {'op': 'state', 'value': '{"moves":[]}'},
+    ]
+    verdicts = []
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
+        results = [json.loads(m['content'].removeprefix('Error: ')) for m in body['messages'] if m.get('role') == 'tool']
+        tools = {t['function']['name'] for t in body.get('tools', [])}
+        if not results and not tools:
+            event = answer_chunk('初始棋盘\n```open-generative-ui\n' + parent + '\n```')
+        else:
+            index = len(results)
+            if index == 0:
+                name, args = 'artifact_read', {}
+            elif index in (1, 3):
+                if index == 3:
+                    assert results[-1]['passed'] is False and results[-1]['failed_step'] == '10.state'
+                    verdicts.append(False)
+                name, args = 'artifact_propose', {'parent_digest': results[0]['digest'], 'code': bad if index == 1 else good}
+            elif index in (2, 4):
+                name, args = 'artifact_verify', {'candidate_digest': results[-1]['candidate_digest'], 'checks': plan}
+            elif index == 5:
+                assert results[-1]['passed'] and results[-1]['steps'][-1] == 'reload_state'
+                verdicts.append(True)
+                name, args = 'artifact_commit', {k: results[-1][k] for k in ('candidate_digest', 'receipt')}
+            else:
+                name, args = None, {}
+            if name:
+                event = {'delta': {'tool_calls': [{'index': 0, 'id': f'op-{index}', 'type': 'function',
+                    'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}]}, 'finish_reason': 'tool_calls'}
+            else:
+                event = answer_chunk('已移除备注。')
+        return httpx.Response(200, text=chat_stream(event))
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '创建棋盘')
+        attempt = {'version': 2, 'answer_id': old['id'], 'digest': old['interactive'][0]['digest'],
+                   'text': '移除备注，保留棋盘和状态', 'state': initial, 'id': str(uuid4())}
+        answer, events, payload = send(client, cid, attempt['text'], interactive_attempt=attempt, parent_message_id=old['id'])
+        assert events[-1][1]['status'] == 'succeeded', events[-1]
+        assert verdicts == [False, True]
+        assert answer['interactive'][0]['initial_state'] == initial
+        assert answer['interactive'][0]['code'] == good
+        assert events[-1][1]['content'] == answer['content']
+        assert ''.join(p['text'] for p in answer['generation_trace']['parts'] if p['type'] == 'text') == answer['content']
+        detail = client.get(f'/api/ai/conversations/{cid}').json()['messages']
+        assert next(m['content'] for m in detail if m['id'] == old['id']) == old['content']
+        run = app.state.database.fetchone('SELECT * FROM ai_run WHERE response_message_id=?', (answer['id'],))
+        snapshot = json.loads(run['config_snapshot_json'])
+        exported = export_run_snapshot(snapshot)
+        assert exported['artifact_revision']['candidate_digest'] == answer['interactive'][0]['digest']
+        assert 'executor' not in exported
+        receipts = app.state.learning.database.fetchall('SELECT state,result_json FROM learning_harness_effect WHERE run_id=?', (run['id'],))
+        assert len(receipts) == 5 and all(tuple(row) == ('applied', None) for row in receipts)
+        assert client.post(f'/api/ai/conversations/{cid}/messages', json=payload).json()['created'] is False
+        copied = client.post(f'/api/ai/conversations/{cid}/branches', json={'message_id': answer['id'], 'request_key': 'copy-revision'})
+        assert copied.is_success, copied.text
+        branch_id = copied.json()['conversation']['id']
+        history = client.get(f'/api/ai/conversations/{branch_id}').json()['messages']
+        assert history[-1]['interactive'][0]['initial_state'] == initial
+        assert history[-1]['content'] == answer['content']
+
+
+
+def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_available(tmp_path):
+    from test_generative_ui import EXAMPLES
+    from app.config import PROJECT_ROOT
+    from app.artifact_checker import DesktopArtifactChecker
+    require_core()
+    if not DesktopArtifactChecker.available(NODE, PROJECT_ROOT):
+        pytest.skip('Desktop artifact tools unavailable')
+    phase = 'original'
+    standalone = (EXAMPLES / 'generated-plot.json').read_text().strip()
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
+        if phase == 'standalone' and not any(m.get('role') == 'tool' for m in body['messages']):
+            assert 'artifact_create' in body['messages'][0]['content']
+            event = {'delta': {'tool_calls': [{'index': 0, 'id': 'new-plot', 'type': 'function',
+                'function': {'name': 'artifact_create', 'arguments': json.dumps({'code': standalone})}}]}, 'finish_reason': 'tool_calls'}
+        else:
+            event = answer_chunk('新曲线。' if phase == 'standalone' else answer_body())
+        return httpx.Response(200, text=chat_stream(event))
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '创建棋盘')
+        phase = 'unchecked'
+        failed, events, _ = send(client, cid, '修改棋盘', parent_message_id=old['id'])
+        assert events[-1][1]['kind'] == 'artifact_unverified'
+        assert failed['status'] == 'failed' and not failed['interactive']
+        phase = 'standalone'
+        new, _, _ = send(client, cid, '另画一条曲线', parent_message_id=old['id'])
+        assert new['interactive'][0]['code'] == standalone
+        assert 'initial_state' not in new['interactive'][0]
+
+
+@pytest.mark.parametrize('fault', ['different_final_code', 'parent_changed_at_save'])
+def test_editor_refuses_mismatched_final_answer_or_late_parent_change(tmp_path, fault, monkeypatch):
+    from test_generative_ui import EXAMPLES
+    require_core()
+    good = (EXAMPLES / 'generated-board.json').read_text().strip()
+    changed = (EXAMPLES / 'generated-input-check.json').read_text().strip()
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
+        results = [json.loads(m['content']) for m in body['messages'] if m.get('role') == 'tool']
+        if not body.get('tools') and not results:
+            event = answer_chunk('原作品\n```open-generative-ui\n' + changed + '\n```')
+        else:
+            n = len(results)
+            if n == 0: name, args = 'artifact_read', {}
+            elif n == 1: name, args = 'artifact_propose', {'parent_digest': results[0]['digest'], 'code': good}
+            elif n == 2: name, args = 'artifact_verify', {'candidate_digest': results[-1]['candidate_digest'],
+                                                          'checks': [{'op': 'visible', 'selector': '#board'}]}
+            elif n in (3, 4):
+                # Deliberately replay a completed selection with a new call ID.
+                name, args = 'artifact_commit', {k: results[2][k] for k in ('candidate_digest', 'receipt')}
+            else: name, args = None, None
+            event = {'delta': {'tool_calls': [{'index': 0, 'id': f'c{n}', 'type': 'function',
+                'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}]}, 'finish_reason': 'tool_calls'} if name else answer_chunk(
+                    '改好了。' + ('\n```open-generative-ui\n' + changed + '\n```' if fault == 'different_final_code' else ''))
+        return httpx.Response(200, text=chat_stream(event))
+    class Check:
+        async def check(self, request, parent, candidate):
+            return {'contract': 'interaction/1', 'parent_digest': parent, 'candidate_digest': candidate,
+                    'passed': True, 'steps': ['render', '1.visible', 'reload_state']}
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, checker=Check())
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        parent, _, _ = send(client, cid, '创建棋盘')
+        if fault == 'parent_changed_at_save':
+            chats = app.state.conversations
+            original = chats.finalize_run
+            def finalize(*args, **kwargs):
+                if kwargs.get('artifact_revision'):
+                    with chats.database.transaction() as conn:
+                        conn.execute("UPDATE message SET content='' WHERE id=?", (parent['id'],))
+                return original(*args, **kwargs)
+            monkeypatch.setattr(chats, 'finalize_run', finalize)
+        failed, events, _ = send(client, cid, '移除备注', parent_message_id=parent['id'])
+        assert failed['status'] == 'failed' and not failed['interactive']
+        assert events[-1][1]['kind'] == ('artifact_version_mismatch' if fault == 'different_final_code' else 'artifact_source_unavailable')
+        row = app.state.database.fetchone('SELECT id,config_snapshot_json FROM ai_run WHERE response_message_id=?', (failed['id'],))
+        assert 'artifact_revision' not in json.loads(row['config_snapshot_json'])
+        assert app.state.learning.database.fetchone('SELECT state FROM learning_harness_run WHERE id=?', (row['id'],))[0] == 'failed'
+        assert app.state.learning.database.fetchone(
+            "SELECT count(*) FROM learning_harness_effect WHERE run_id=? AND tool_name='artifact_commit' AND state='applied'", (row['id'],))[0] == 1
+
+
+def test_exported_revision_retains_parent_dependency_without_local_execution_authority():
+    from app.sync_snapshot import export_run_snapshot, SyncSnapshotError
+    from app.sync_snapshot_ext import history_dependencies
+    parent = {'kind': 'artifact_answer', 'answer_id': 'board', 'digest': '1' * 64}
+    revision = {'parent_answer_id': parent['answer_id'], 'parent_digest': parent['digest'],
+                'candidate_digest': '2' * 64, 'state_digest': '3' * 64, 'contract': 'interaction/1'}
+    snapshot = {'executor': {'artifact_source': parent, 'artifact_contract': 'interaction/1'},
+                'prompt_schema_version': 1, 'prompt_replay_tools': True, 'prompt_history_message_ids': ['board'],
+                'artifact_revision': revision}
+    exported = export_run_snapshot(snapshot)
+    assert exported == {'artifact_revision': revision}
+    from app.sync_conversation import export_snapshot, _snapshot_dependencies
+    attempt = {'version': 2, 'id': 'attempt', 'answer_id': parent['answer_id'], 'digest': parent['digest'],
+               'text': '移除备注', 'state': {'state': {}, 'controls': []}}
+    portable = export_snapshot({**snapshot, 'interactive_attempt': attempt})
+    assert _snapshot_dependencies(portable) == {('message', 'board', 'content')}
+    assert history_dependencies(exported)['message_ids'] == {'board'}
+    with pytest.raises(SyncSnapshotError):
+        export_run_snapshot({'artifact_revision': {**revision, 'candidate_digest': 'invalid'}})

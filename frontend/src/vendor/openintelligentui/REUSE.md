@@ -22,3 +22,5 @@ Local module bundles offer D3, Three.js (including OrbitControls), Chart.js and 
 Android uses an origin-limited document-start script and a private closure capability for the existing synchronous native interfaces. Subframes cannot obtain that capability. Older WebViews without document-start support retain the existing host but do not execute generated widgets.
 
 Files under `examples/interactive-learning/generated-*.json` are synthetic verification fixtures only. The ordinary board has no notes field; `generated-input-check.json` is selected only by the explicit input-test marker. They are not imported by the renderer or shipped as built-in chess/chart capabilities; production content comes from the configured model.
+
+The desktop work verifier mounts the production renderer in a fresh, isolated browser context. The final renderer marks its host iframe once the initial execution queue has completed so behavior checks can wait for actual execution.

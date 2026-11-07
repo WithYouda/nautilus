@@ -561,7 +561,8 @@ def _context_dependencies(context):
 def _snapshot_dependencies(snapshot):
     # Reuse the typed teaching-span walk, with an explicit ordinary origin.
     from .sync_assessment import _snapshot_dependencies as teaching_dependencies
-    rest = {key: item for key, item in snapshot.items() if key not in {"branch_origin", "branch_merge", "python_runs", "reply", "coach"}}
+    rest = {key: item for key, item in snapshot.items() if key not in {"branch_origin", "branch_merge", "python_runs", "reply", "coach",
+                                                                       "interactive_attempt", "artifact_revision"}}
     result = teaching_dependencies({key: value for key, value in rest.items() if key != "teaching"})
     teaching = snapshot.get("teaching")
     scopes = set()

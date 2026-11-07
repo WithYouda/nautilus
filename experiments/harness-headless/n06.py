@@ -8,11 +8,11 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import time
 
 import httpx
 
+from app.artifact_checker import DesktopArtifactChecker
 from app.harness_model import HarnessModelSession, HarnessTool, HarnessToolError
 from app.harness_process import run_harness
 from app.interactive_learning import definitions
@@ -32,30 +32,10 @@ def sha(text):
 
 
 async def inspect_candidate(node, parent, candidate):
-    # The model supplies candidate contents, never an executable, path, test
-    # action or grader. Bound the whole process tree, including hung user JS.
-    process = await asyncio.create_subprocess_exec(node, ROOT / 'frontend/scripts/artifact-check/run.mjs',
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        start_new_session=True, env={name: os.environ[name] for name in (
-            'HOME', 'PATH', 'TMPDIR', 'LANG', 'LC_ALL', 'PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH',
-            'PLAYWRIGHT_BROWSERS_PATH', 'LD_LIBRARY_PATH') if name in os.environ})
-    request = json.dumps({'contract': CONTRACT, 'parent': parent, 'candidate': candidate}, ensure_ascii=False).encode()
-    try:
-        stdout, _ = await asyncio.wait_for(process.communicate(request), timeout=40)
-    finally:
-        if process.returncode is None:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            await process.wait()
-    if process.returncode:
-        raise HarnessToolError('作品检查宿主不可用')
-    receipt = json.loads(stdout)
-    if (receipt.get('contract') != CONTRACT or receipt.get('parent_digest') != sha(parent)
-            or receipt.get('candidate_digest') != sha(candidate) or type(receipt.get('passed')) is not bool):
-        raise HarnessToolError('作品检查回执与本轮候选不符')
-    return receipt
+    checker = DesktopArtifactChecker(node, ROOT / 'frontend/scripts/artifact-check/run.mjs',
+                                     os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH'))
+    return await checker.check({'contract': CONTRACT, 'parent': parent, 'candidate': candidate},
+                               sha(parent), sha(candidate))
 
 
 def tool(name, description, fields, execute):

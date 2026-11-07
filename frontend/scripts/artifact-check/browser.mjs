@@ -28,7 +28,7 @@ export const digest = code => createHash('sha256').update(code).digest('hex');
 export async function withBrowser(check) {
   assets ??= bundle();
   const files = await assets;
-  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
+  const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
   try {
     const context = await browser.newContext({ acceptDownloads: false,
       viewport: { width: 390, height: 844 } });

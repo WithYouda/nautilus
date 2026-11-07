@@ -9,6 +9,7 @@ New fields fail closed until their meaning is classified here.
 from __future__ import annotations
 
 import math
+import re
 from pathlib import PurePosixPath, PureWindowsPath
 from urllib.parse import urlsplit
 
@@ -304,11 +305,26 @@ def _interactive_attempt(value):
         raise SyncSnapshotError('invalid_interactive_attempt') from None
 
 
+def _artifact_revision(value):
+    fields = {'parent_answer_id', 'parent_digest', 'candidate_digest', 'state_digest', 'contract'}
+    if type(value) is not dict or value.keys() != fields or value.get('contract') != 'interaction/1':
+        _invalid()
+    if not S(value['parent_answer_id']) or any(
+            not re.fullmatch(r'[0-9a-f]{64}', S(value[key])) for key in ('parent_digest', 'candidate_digest', 'state_digest')):
+        _invalid()
+    return dict(value)
+
+
 _RUN_SNAPSHOT = _object({
     "schema_version": I,
     "presentation": _object({"mode": S, "revision": I,
         "decision": _object({"renderer": S, "visualization": S, "confidence": _number, "source": S})}),
     "interactive_attempt": _interactive_attempt,
+    "artifact_revision": _artifact_revision,
+    "executor": _object({"kind": S, "adapter_version": I, "persistence": S, "prompt_schema_version": I,
+        "policy_time": NS, "policy_query": NS, "artifact_contract": S,
+        "artifact_source": _object({"kind": S, "answer_id": S, "digest": S})}),
+    "prompt_schema_version": I, "prompt_history_message_ids": SS, "prompt_replay_tools": B,
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),
     "model": _object({"id": S, "model_id": S, "display_name": S, "capabilities": _CAPABILITIES}),
     "effective": _object({"timeout_seconds": I, "idle_timeout_seconds": _number, "conversation_config_version": I}),
@@ -336,7 +352,7 @@ _RUN_SNAPSHOT = _object({
     "model_turn": _extension('model_turn'), "python_runs": _extension('python_runs'),
     "branch_material_version_ids": _extension('branch_material_version_ids'),
     "knowledge_references": _extension('knowledge_references'),
-}, omit={"credential", "model_override"})
+}, omit={"credential", "model_override", "executor", "prompt_schema_version", "prompt_history_message_ids", "prompt_replay_tools"})
 
 
 def export_run_snapshot(snapshot: dict) -> dict:

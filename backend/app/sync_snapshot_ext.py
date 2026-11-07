@@ -195,6 +195,10 @@ def _generation_part(value):
     if value.get("type") != "tool":
         _fail("unsupported_snapshot_section")
     name = value.get("name")
+    if name in {"artifact_read", "artifact_create", "artifact_propose", "artifact_verify", "artifact_commit"}:
+        return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
+                            "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
+                    required=("id", "type", "name", "status", "started_at", "duration_ms"))
     if name not in {"search_web", "scrape_web", "native_search", "search_knowledge_base", "read_knowledge_note"}:
         _fail("unsupported_snapshot_section")
     return _obj(value, {
@@ -450,6 +454,8 @@ def history_dependencies(snapshot):
         _fail()
     result = {"material_version_ids": set(), "message_ids": set(), "run_ids": set(), "conversation_ids": set()}
     materials, messages, conversations = (result[key] for key in ("material_version_ids", "message_ids", "conversation_ids"))
+    if snapshot.get("artifact_revision"):
+        messages.add(_base("_artifact_revision", snapshot["artifact_revision"])["parent_answer_id"])
     if snapshot.get("branch_origin"):
         origin = _branch_origin(snapshot["branch_origin"])
         if "discussion_id" in origin:

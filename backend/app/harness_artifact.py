@@ -23,6 +23,21 @@ def select_artifact(snapshot, messages):
     return None
 
 
+def source_spec(database, conversation_id, snapshot, reference):
+    source = database.fetchone(
+        """SELECT m.id,m.status,m.content,r.config_snapshot_json FROM message m
+           LEFT JOIN ai_run r ON r.response_message_id=m.id
+           JOIN conversation c ON c.id=m.conversation_id AND c.deleted_at IS NULL
+           WHERE m.id=? AND m.conversation_id=? AND m.role='assistant'""",
+        (reference['answer_id'], conversation_id))
+    if source is None:
+        raise HarnessJournalError('artifact_source_unavailable')
+    answer = {'id': source['id'], 'interactive': answer_definitions(source, json.loads(source['config_snapshot_json'] or '{}'))}
+    if select_artifact(snapshot, {answer['id']: answer}) != reference:
+        raise HarnessJournalError('artifact_source_unavailable')
+    return next(item['spec'] for item in answer['interactive'] if item['digest'] == reference['digest'])
+
+
 class ArtifactRead:
     def __init__(self, chats, owner, run_id, reference, check):
         self.chats, self.owner, self.run_id = chats, owner, run_id
@@ -38,19 +53,9 @@ class ArtifactRead:
         # The existing projection checks answer completion, presentation policy,
         # content clearing, ownership, and the authoritative code digest.
         self.chats.owned_conversation(self.owner, run['conversation_id'])
-        source = self.chats.database.fetchone(
-            """SELECT m.id,m.status,m.content,r.config_snapshot_json FROM message m
-               LEFT JOIN ai_run r ON r.response_message_id=m.id
-               WHERE m.id=? AND m.conversation_id=? AND m.role='assistant'""",
-            (reference['answer_id'], run['conversation_id']))
-        if source is None:
-            raise HarnessJournalError('artifact_source_unavailable')
-        answer = {'id': source['id'], 'interactive': answer_definitions(source, json.loads(source['config_snapshot_json'] or '{}'))}
-        if select_artifact(snapshot, {answer['id']: answer}) != reference:
-            raise HarnessJournalError('artifact_source_unavailable')
-        spec = next(item['spec'] for item in answer['interactive'] if item['digest'] == reference['digest'])
+        spec = source_spec(self.chats.database, run['conversation_id'], snapshot, reference)
         attempt = snapshot.get('interactive_attempt') or {}
-        return canonical({'answer_id': answer['id'], 'digest': reference['digest'], 'spec': spec,
+        return canonical({'answer_id': reference['answer_id'], 'digest': reference['digest'], 'spec': spec,
                           'submitted_state': attempt.get('state')})
 
     def tool(self, references, sources):

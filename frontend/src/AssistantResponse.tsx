@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, Search, X } from 'lucide-react';
+import { BookOpen, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, Search, X } from 'lucide-react';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
 import DialogPortal from './DialogPortal';
@@ -50,6 +50,13 @@ function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: bool
   </div>;
 }
 
+const artifactActions: Record<string, string> = {
+  artifact_read: '读取原作品', artifact_create: '创作新作品', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
+};
+const actionStatus: Record<ProcessStatus, string> = {
+  running: '进行中', succeeded: '已完成', failed: '失败', canceled: '已取消', interrupted: '已中断',
+};
+
 function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: () => void }) {
   const [open, setOpen] = useState(true);
   const [showDetail, setShowDetail] = useState(false);
@@ -76,6 +83,10 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
     document.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('keydown', handleKey); triggerRef.current?.focus(); };
   }, [showDetail]);
+  const action = part.name && artifactActions[part.name];
+  if (action) return <div className="ai-process-step ai-process-tool"><div className="ai-process-step-head">
+    <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{actionStatus[part.status]}</small>
+  </div></div>;
   return <div className="ai-process-step ai-process-tool">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{part.status === 'running' ? '进行中' : part.status === 'failed' ? '失败' : part.status === 'canceled' ? '已取消' : part.status === 'interrupted' ? '已中断' : `${count} 条来源`}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

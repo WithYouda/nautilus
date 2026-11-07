@@ -2216,6 +2216,7 @@ class ConversationService:
         teaching_not_applied_reason: str | None = None,
         teaching_reply_start: int = 0,
         coach_proposal: dict | None = None,
+        artifact_revision: dict | None = None,
     ) -> str | None:
         """收敛运行记录与助手消息。已经是终态的运行不会被再次改写。"""
         if status not in {"succeeded", "failed", "canceled"}:
@@ -2232,6 +2233,12 @@ class ConversationService:
             if row["status"] not in {"queued", "running"}:
                 return str(row["status"])
             snapshot = json.loads(row['config_snapshot_json'] or '{}')
+            if artifact_revision and status == 'succeeded':
+                from .artifact_revision import validate_publication
+                validate_publication(self.database, row['conversation_id'], snapshot, content, artifact_revision)
+                snapshot['artifact_revision'] = artifact_revision
+                connection.execute('UPDATE ai_run SET config_snapshot_json=? WHERE id=?',
+                                   (json.dumps(snapshot, ensure_ascii=False), run_id))
             if snapshot.get('coach') and self.coach_conversations:
                 owner = connection.execute('SELECT identity_id FROM ai_run WHERE id=?',(run_id,)).fetchone()[0]
                 self.coach_conversations.check(owner, row['conversation_id'], snapshot)

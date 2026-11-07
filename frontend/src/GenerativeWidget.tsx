@@ -39,7 +39,8 @@ export default function GenerativeWidget({ host, definition, spec }: {
       if (saved?.version === 2 && saved.digest === definition.digest && validWidgetState(saved.value)) return saved.value;
     } catch { /* An invalid local draft never changes the trusted definition. */ }
     const latest = host.attempts.filter((a): a is GenerativeAttempt => a.version === 2 && a.answer_id === host.answerId && a.digest === definition.digest).at(-1);
-    return validWidgetState(latest?.state) ? latest.state : { state: null, controls: [] };
+    if (validWidgetState(latest?.state)) return latest.state;
+    return validWidgetState(definition.initial_state) ? definition.initial_state : { state: null, controls: [] };
   });
   const state = useRef(initial);
   const nativeSupported = !navigator.userAgent.includes('NautilusLocal/') || navigator.userAgent.includes('NautilusGenerative/1');

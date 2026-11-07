@@ -64,4 +64,4 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 PYTHONPATH=backend .venv/bin/python experiments/harness-headless/n06.py
 ```
 
-真实配置通过 `--live` 运行，使用 `N06_PROTOCOL`、`N06_BASE_URL`、`N06_MODEL`、`N06_API_KEY`。工具和评分器由宿主固定，每次最多9个模型步骤、3次浏览器检查、240秒。选定候选只产生评测输出；正式 App 目前接入作品读取。重开语义和旧版检查只适用于冻结的 N06 棋盘。
+真实配置通过 `--live` 运行，使用 `N06_PROTOCOL`、`N06_BASE_URL`、`N06_MODEL`、`N06_API_KEY`。工具和评分器由宿主固定，每次最多9个模型步骤、3次浏览器检查、240秒。选定候选只产生评测输出；带有本地Chromium和前端依赖的电脑聊天已接通实际候选检查与回答发布，见REUSE中H3发布一节。N06独立评分器的格子、重开及旧版检查只适用于冻结的公开棋盘。

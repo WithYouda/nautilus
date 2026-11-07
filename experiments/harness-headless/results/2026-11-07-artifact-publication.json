@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-07",
+  "case": "N06",
+  "platform": "desktop",
+  "mode": "scripted provider via production chat API",
+  "loop": "pinned DeepSeek core",
+  "fixture": "generated-input-check.json",
+  "checks_requested_by_model": [
+    "absence of note",
+    "black and white positions",
+    "place third piece",
+    "reload",
+    "undo",
+    "restart"
+  ],
+  "rejected_candidate": {
+    "cause": "restart removed one piece instead of clearing the board",
+    "failed_step": "10.state"
+  },
+  "published_candidate": {
+    "contract": "N06/board-v1",
+    "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+    "candidate_digest": "7c7ec35c0ea9918c347556f88e46483e91eb1078dfabd156f4652da253c032cb",
+    "steps": [
+      "parent_state",
+      "remove_note_restore_parent_positions",
+      "alternate_turn_and_occupied_cell",
+      "reload_persisted_positions",
+      "undo_and_followup",
+      "restart_clears_and_black_moves_first",
+      "original_history_and_draft"
+    ],
+    "passed": true
+  },
+  "additional_app_checks": [
+    "SSE, generation trace and stored body agree",
+    "source and submitted state retained",
+    "same submission reused",
+    "copy branch retains seed",
+    "late parent change and different final code refuse publication",
+    "duplicate commit produces one selection receipt",
+    "unchecked fenced revision rejected; separate work remains available",
+    "portable lineage without execution authority"
+  ],
+  "normal_frontend": {
+    "viewport": [
+      390,
+      844
+    ],
+    "checks": [
+      "old note and new board both render",
+      "two inherited positions",
+      "new move independent of original",
+      "reload restores third piece",
+      "undo preserves two original positions"
+    ]
+  },
+  "cancellation": "11 observed checker and Chromium descendants stopped after cancellation during a real run",
+  "schema_migrations": [],
+  "cost": null,
+  "efficiency_comparison": null,
+  "scope": "Engineering fixture with actual Chromium and actual application storage. No real model/Android result for the new publication path."
+}

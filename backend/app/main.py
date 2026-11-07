@@ -232,9 +232,11 @@ def create_app(
         ai_run_manager = AiRunManager(conversation_service, transport=provider_transport)
         if app_settings.harness_node:
             from .config import PROJECT_ROOT
+            from .artifact_checker import DesktopArtifactChecker
             from .harness_stream import HarnessRuntime
             ai_run_manager.harness = HarnessRuntime(app_settings.harness_node,
-                PROJECT_ROOT / 'experiments' / 'harness-headless' / 'bridge.mjs')
+                PROJECT_ROOT / 'experiments' / 'harness-headless' / 'bridge.mjs',
+                DesktopArtifactChecker.available(app_settings.harness_node, PROJECT_ROOT))
         from .next_suggestion import NextSuggestionService
         suggestions = NextSuggestionService(conversation_service, discussion_service, ai_run_manager)
         ai_run_manager.suggestions = suggestions

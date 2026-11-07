@@ -61,6 +61,8 @@ class RunState:
     teaching_stream: Any = None
     coach_stream: Any = None
     harness_journal: Any = None
+    artifact_revision: Any = None
+    artifact_publication: dict | None = None
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
@@ -326,6 +328,15 @@ class AiRunManager:
                                     {"kind": chunk.kind, "text": accepted},
                                 ),
                             )
+            if state.artifact_revision and not state.cancel_requested:
+                publication = state.artifact_revision.publication(state.text)
+                if publication:
+                    state.artifact_publication, suffix = publication
+                    if suffix:
+                        ensure_capacity((state.response_chars + len(suffix)) * 4)
+                        state.chunks.append(suffix)
+                        state.response_chars += len(suffix)
+                        state.recorder.observe(ProviderChunk('content', suffix))
             if not state.cancel_requested and not state.text.strip():
                 raise ProviderError('提供方没有返回回答正文', kind='empty_response')
             self._finish(state, "canceled" if state.cancel_requested else "succeeded")
@@ -541,15 +552,20 @@ class AiRunManager:
                 reasoning_content=state.reasoning_text,
                 error_kind=kind,
                 error_message=message,
+                artifact_revision=state.artifact_publication if status == 'succeeded' else None,
                 **({'coach_proposal':state.coach_stream.proposal()} if state.coach_stream and status=='succeeded' else {}),
                 **(state.teaching_stream.outcome()
                    if state.teaching_stream and status == 'succeeded' else {}),
             )
-        except Exception:  # noqa: BLE001 - 收敛失败不能再抛进后台 task
-            logger.exception("无法收敛 AI 运行记录：%s", state.run_id)
+        except Exception as error:  # noqa: BLE001 - 收敛失败不能再抛进后台 task
             status = "failed"
-            kind = "persistence_error"
-            message = "AI 回复保存失败，请重新加载后重试"
+            if state.artifact_publication and isinstance(error, (ProviderError, HarnessJournalError)):
+                kind = error.kind if isinstance(error, ProviderError) else 'artifact_source_unavailable'
+                message = str(error) if isinstance(error, ProviderError) else '原作品已变化，本次修改未发布。'
+            else:
+                logger.exception("无法收敛 AI 运行记录：%s", state.run_id)
+                kind = "persistence_error"
+                message = "AI 回复保存失败，请重新加载后重试"
             try:
                 persisted_status = self.conversations.finalize_run(
                     state.run_id,
@@ -561,13 +577,19 @@ class AiRunManager:
                 )
             except Exception:  # noqa: BLE001 - 数据库持续失败时只能在内存中报错
                 logger.exception("无法记录 AI 持久化失败：%s", state.run_id)
-                persisted_status = status
+                persisted_status = None
         state.status = persisted_status or status
         if state.status == 'succeeded' and state.harness_journal is not None:
             try:
                 state.harness_journal.retire_content()
             except Exception:
                 logger.warning('Harness replay cleanup deferred for run %s', state.run_id)
+        if (persisted_status == 'failed' and state.harness_journal is not None
+                and (kind or '').startswith(('artifact_', 'journal_artifact_'))):
+            try:
+                state.harness_journal.reject_publication()
+            except Exception:
+                logger.warning('Artifact rejection reconciliation deferred for run %s', state.run_id)
         if state.status == "failed":
             state.error_kind = kind
             state.error_message = message
