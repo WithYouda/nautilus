@@ -141,3 +141,9 @@ python3 experiments/harness-headless/evaluation/public_terminal_results.py "$JOB
 ```bash
 python3 experiments/harness-headless/evaluation/analyze_artifact_pairs.py experiments/harness-headless/results/2026-11-08-artifact-pairs/trials.jsonl
 ```
+
+[用编号选取的六次比较](../results/2026-11-08-receipt-choice/README.md)沿用上轮六次新入口的基线。两个采集时段不是交错随机分配。可在仓库根目录离线重算。
+
+```bash
+python3 experiments/harness-headless/evaluation/analyze_receipt_choice.py experiments/harness-headless/results/2026-11-08-receipt-choice/trials.jsonl
+```

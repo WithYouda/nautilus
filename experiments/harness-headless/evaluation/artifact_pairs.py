@@ -73,7 +73,8 @@ def main(args):
             try:
                 with observe(config.base_url,wire):
                     row = run(SimpleNamespace(case=item['case'],product=item['product'],node=args.node,
-                        desktop_trial=args.desktop_trial,artifacts=args.output/'candidates',grader_contract=case['grader']))
+                        desktop_trial=args.desktop_trial,artifacts=args.output/'candidates',grader_contract=case['grader'],
+                        adapter_version=plan.get('adapter_version')))
             except Exception as error:
                 row = {'product':item['product'],'case_id':item['case'],'reward':0,'failure':'evaluation_exception',
                        'error_type':type(error).__name__,'attempt_wall_seconds':round(time.monotonic()-start,3)}

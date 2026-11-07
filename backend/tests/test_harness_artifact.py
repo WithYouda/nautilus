@@ -87,7 +87,8 @@ def test_other_paths_and_mismatched_submissions_cannot_select_an_artifact():
         'version': 2, 'answer_id': 'a', 'digest': 'different'}}, {'a': item}) is None
 
 
-def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
+@pytest.mark.parametrize('version', [12, 13])
+def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, version):
     from app.artifact_checker import DesktopArtifactChecker
     from app.config import PROJECT_ROOT
     from app.sync_snapshot import export_run_snapshot
@@ -132,7 +133,9 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
             elif index == 5:
                 assert results[-1]['passed'] and results[-1]['steps'][-1] == 'reload_state'
                 verdicts.append(True)
-                name, args = 'artifact_commit', {'choice': results[-1]['choice']}
+                name = 'artifact_commit'
+                args = {'choice': results[-1]['choice']} if version == 13 else {
+                    key: results[-1][key] for key in ('candidate_digest','receipt')}
             else:
                 name, args = None, {}
             if name:
@@ -143,6 +146,9 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
         return httpx.Response(200, text=chat_stream(event))
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
     with TestClient(app) as client:
+        assert app.state.ai_runs.harness.adapter_version == 12
+        if version == 13:
+            app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
         authorize(client)
         configure_provider(client)
         cid = new_chat(client)
@@ -244,7 +250,7 @@ def test_editor_refuses_mismatched_final_answer_or_late_parent_change(tmp_path, 
                     'passed': True, 'steps': ['render', '1.visible', 'reload_state']}
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
     with TestClient(app) as client:
-        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, checker=Check())
+        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, checker=Check(), adapter_version=13)
         authorize(client)
         configure_provider(client)
         cid = new_chat(client)

@@ -1,0 +1,16 @@
+{
+  "scope": "Desktop source-location probe of the original public fixture, not a treatment trial.",
+  "actions": [
+    "next",
+    "reload",
+    "next"
+  ],
+  "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+  "error": "Cannot read properties of undefined (reading 'push')",
+  "stack_frame": "at document.getElementById.onclick (<anonymous>:16:61)",
+  "matching_field": "jsFunctions",
+  "line": 16,
+  "column": 61,
+  "source_line": "  document.getElementById('next').onclick = () => { visited.push(x); move(x+1); };",
+  "limitation": "The anonymous frame has no script identity. The location is corroborated in this fixture only; field disambiguation and Android have not been demonstrated."
+}

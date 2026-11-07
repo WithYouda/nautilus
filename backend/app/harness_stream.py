@@ -33,6 +33,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
+    adapter_version: int = 12
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}

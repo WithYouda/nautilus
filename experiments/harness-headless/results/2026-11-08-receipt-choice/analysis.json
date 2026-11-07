@@ -1,0 +1,276 @@
+{
+  "cases": {
+    "N06": {
+      "before": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 25.844,
+        "seconds_per_success": 25.843999999999998,
+        "usage": {
+          "requests": 23,
+          "generation_ms": 56419,
+          "input_tokens": 157614,
+          "cached_tokens": 141184,
+          "output_tokens": 8300
+        },
+        "captured_requests": 23,
+        "total_wire_bytes": 594416,
+        "wire_bytes_by_field": {
+          "system": 147223,
+          "user": 19573,
+          "assistant": 213940,
+          "tool": 93243
+        },
+        "tool_definition_bytes": 116058,
+        "action_ms": {
+          "artifact_commit": 520,
+          "artifact_edit": 345,
+          "artifact_propose": 91,
+          "artifact_read": 128,
+          "artifact_verify": 16852
+        },
+        "failed_actions": {
+          "artifact_commit": 5,
+          "artifact_verify": 1
+        },
+        "billed_usd": null,
+        "attempts_with_failed_commit": 3,
+        "failed_commits": 5,
+        "originals_retained": 3
+      },
+      "numbered": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 22.654333333333334,
+        "seconds_per_success": 22.65433333333333,
+        "usage": {
+          "requests": 18,
+          "generation_ms": 45879,
+          "input_tokens": 110628,
+          "cached_tokens": 102400,
+          "output_tokens": 5822
+        },
+        "captured_requests": 18,
+        "total_wire_bytes": 411873,
+        "wire_bytes_by_field": {
+          "system": 115218,
+          "user": 15318,
+          "assistant": 120790,
+          "tool": 66329
+        },
+        "tool_definition_bytes": 90828,
+        "action_ms": {
+          "artifact_commit": 238,
+          "artifact_edit": 292,
+          "artifact_read": 134,
+          "artifact_verify": 18779
+        },
+        "failed_actions": {
+          "artifact_edit": 1,
+          "artifact_verify": 2
+        },
+        "billed_usd": null,
+        "attempts_with_failed_commit": 0,
+        "failed_commits": 0,
+        "originals_retained": 3
+      }
+    },
+    "N08": {
+      "before": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 64.89733333333334,
+        "seconds_per_success": 64.89733333333334,
+        "usage": {
+          "requests": 23,
+          "generation_ms": 164207,
+          "input_tokens": 246613,
+          "cached_tokens": 239488,
+          "output_tokens": 32136
+        },
+        "captured_requests": 23,
+        "total_wire_bytes": 882412,
+        "wire_bytes_by_field": {
+          "system": 147223,
+          "user": 8487,
+          "assistant": 544588,
+          "tool": 61693
+        },
+        "tool_definition_bytes": 116058,
+        "action_ms": {
+          "artifact_commit": 434,
+          "artifact_edit": 388,
+          "artifact_inspect": 10649,
+          "artifact_propose": 696,
+          "artifact_read": 184,
+          "artifact_verify": 14754
+        },
+        "failed_actions": {
+          "artifact_verify": 3,
+          "artifact_commit": 2
+        },
+        "billed_usd": null,
+        "attempts_with_failed_commit": 2,
+        "failed_commits": 2,
+        "originals_retained": 3
+      },
+      "numbered": {
+        "attempts": 3,
+        "passed": 1,
+        "mean_seconds": 59.43833333333333,
+        "seconds_per_success": 178.315,
+        "usage": {
+          "requests": 20,
+          "generation_ms": 146586,
+          "input_tokens": 178745,
+          "cached_tokens": 172032,
+          "output_tokens": 25673
+        },
+        "captured_requests": 20,
+        "total_wire_bytes": 642202,
+        "wire_bytes_by_field": {
+          "system": 128020,
+          "user": 7380,
+          "assistant": 351538,
+          "tool": 50570
+        },
+        "tool_definition_bytes": 100920,
+        "action_ms": {
+          "artifact_commit": 287,
+          "artifact_inspect": 10947,
+          "artifact_propose": 881,
+          "artifact_read": 135,
+          "artifact_verify": 16528
+        },
+        "failed_actions": {
+          "artifact_verify": 2
+        },
+        "billed_usd": null,
+        "attempts_with_failed_commit": 0,
+        "failed_commits": 0,
+        "originals_retained": 3
+      }
+    }
+  },
+  "pairs": [
+    {
+      "case": "N06",
+      "replicate": 1,
+      "before_slot": 1,
+      "after_slot": 1,
+      "failed_commits": [
+        1,
+        0
+      ],
+      "delta_commit_failures": -1,
+      "delta_reward": 0,
+      "delta_seconds": 11.321
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "before_slot": 3,
+      "after_slot": 2,
+      "failed_commits": [
+        0,
+        0
+      ],
+      "delta_commit_failures": 0,
+      "delta_reward": -1,
+      "delta_seconds": -10.654
+    },
+    {
+      "case": "N06",
+      "replicate": 3,
+      "before_slot": 6,
+      "after_slot": 3,
+      "failed_commits": [
+        1,
+        0
+      ],
+      "delta_commit_failures": -1,
+      "delta_reward": 0,
+      "delta_seconds": -2.099
+    },
+    {
+      "case": "N08",
+      "replicate": 1,
+      "before_slot": 7,
+      "after_slot": 4,
+      "failed_commits": [
+        1,
+        0
+      ],
+      "delta_commit_failures": -1,
+      "delta_reward": -1,
+      "delta_seconds": -6.519
+    },
+    {
+      "case": "N08",
+      "replicate": 2,
+      "before_slot": 10,
+      "after_slot": 5,
+      "failed_commits": [
+        1,
+        0
+      ],
+      "delta_commit_failures": -1,
+      "delta_reward": 0,
+      "delta_seconds": 0.796
+    },
+    {
+      "case": "N06",
+      "replicate": 2,
+      "before_slot": 12,
+      "after_slot": 6,
+      "failed_commits": [
+        3,
+        0
+      ],
+      "delta_commit_failures": -3,
+      "delta_reward": 0,
+      "delta_seconds": -18.791
+    }
+  ],
+  "descriptive_task_intervals": {
+    "delta_seconds": {
+      "mean_delta": -4.324333333333334,
+      "task_resample_means": [
+        -3.189666666666667,
+        -4.324333333333334,
+        -4.324333333333334,
+        -5.459
+      ],
+      "percentile_95": [
+        -5.459,
+        -3.189666666666667
+      ]
+    },
+    "delta_reward": {
+      "mean_delta": -0.3333333333333333,
+      "task_resample_means": [
+        0,
+        -0.3333333333333333,
+        -0.3333333333333333,
+        -0.6666666666666666
+      ],
+      "percentile_95": [
+        -0.6666666666666666,
+        0
+      ]
+    },
+    "delta_commit_failures": {
+      "mean_delta": -1.1666666666666667,
+      "task_resample_means": [
+        -1.6666666666666667,
+        -1.1666666666666667,
+        -1.1666666666666667,
+        -0.6666666666666666
+      ],
+      "percentile_95": [
+        -1.6666666666666667,
+        -0.6666666666666666
+      ]
+    }
+  }
+}

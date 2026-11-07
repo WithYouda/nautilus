@@ -151,6 +151,8 @@ def run(args):
                          credential_store_factory=FixtureCredentials)
         with TestClient(app) as client:
             configure(client, config.base_url, config.model, config.provider_kind, suite['provider_timeout_seconds'])
+            if current and getattr(args, 'adapter_version', None) is not None:
+                app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=args.adapter_version)
             evidence = None
             if current and args.case in ('N08','N09-repair'):
                 runtime = app.state.ai_runs.harness
