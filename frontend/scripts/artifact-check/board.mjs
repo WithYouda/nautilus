@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { digest, withBrowser } from './browser.mjs';
 
-export async function verifyBoardRevision({ parent, candidate }) {
+export async function verifyBoardRevision(request) {
+  const { parent, candidate, contract } = request;
   const parentDigest = digest(parent), candidateDigest = digest(candidate);
   const steps = [];
   let stage = 'parse';
-  const result = { contract: 'N06/board-v1', parent_digest: parentDigest, candidate_digest: candidateDigest, steps };
+  const result = { contract, parent_digest: parentDigest, candidate_digest: candidateDigest, steps };
   try {
     const oldSpec = JSON.parse(parent), newSpec = JSON.parse(candidate);
     stage = 'browser_start';
@@ -52,7 +53,10 @@ export async function verifyBoardRevision({ parent, candidate }) {
         original = await draft('parent');
       });
       await step('remove_note_restore_parent_positions', async () => {
-        await mount('candidate', newSpec, candidateDigest, original.value);
+        // The reference challenge supplies the old state to isolated CLI
+        // candidates. For an App trial, use what the saved answer really exposes.
+        const initial = contract === 'N06/published-v1' ? request.published_initial : original.value;
+        await mount('candidate', newSpec, candidateDigest, initial);
         await expect(note).toHaveCount(0);
         await expect(frame.getByText('备注', { exact: true })).toHaveCount(0);
         await pieces([black, white]);

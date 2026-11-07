@@ -1,0 +1,19 @@
+{
+  "suite_version": "nautilus-n01-dev/1",
+  "case_id": "N01",
+  "split": "development",
+  "repeats": 1,
+  "wall_seconds": 90,
+  "task": "n01.txt",
+  "grader": "grade_n01.py",
+  "require_zero_tools": true,
+  "products": {
+    "nautilus-legacy": {"model": "desktop trial default", "executor": "legacy App route"},
+    "nautilus-core": {"model": "desktop trial default", "executor": "original DeepSeek core App route"},
+    "deepseek-harness": {"model": "deepseek-flash", "profile": "headless"},
+    "codex": {"model": "gpt-6.1-sol", "effort": "medium"},
+    "opencode": {"model": "opencode/deepseek-v4.1-flash-free"},
+    "claude-code": {"model": "sonnet", "effort": "medium"}
+  },
+  "interpretation": "Adapter pilot. Only the two Nautilus routes are a matched pair if their frozen provider settings match. External CLIs are product-track observations. No ranking or population claim."
+}

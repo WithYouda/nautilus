@@ -1,0 +1,30 @@
+{
+  "release": "2026-11-07 development smoke",
+  "application_commit": "7f9a18b52ef1bdccc17c6269aca338aadb1fa947",
+  "only_synthetic_inputs": true,
+  "environment": {
+    "python": "3.12.3",
+    "node_harness": "24.21.0",
+    "chromium": "Chrome for Testing 148.0.7778.96",
+    "playwright": "1.62.1",
+    "mcp_python": "1.30.0",
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "claude-code": "2.1.291",
+    "opencode": "1.19.5"
+  },
+  "hashes": {
+    "experiments/harness-headless/evaluation/n01-suite.json": "503c9b1a0d7918a1467d0a09905106177efd8fcea30cb8ee3be8d23240534a3d",
+    "experiments/harness-headless/evaluation/n01-extra-routes.json": "09d413e93f8ca6e1182425ef27c0905d9a5768bc4c6932e1090d02c953ccfd26",
+    "experiments/harness-headless/evaluation/n01.txt": "e39083bd36abe6fc4ef988b8982b83c9531a719842f9f84dc3a36ec558c47090",
+    "experiments/harness-headless/evaluation/n01-data.json": "f2da8919bd8a5b80eea2fe3f54b881e640d6253e77a85c6c2d8c241cc8454272",
+    "experiments/harness-headless/evaluation/grade_n01.py": "5737f6b835cb66ea806a1353e8c65e81c16a0dfe910ccc469bd64cacef0749d6",
+    "experiments/harness-headless/evaluation/n06-app-suite.json": "f15ce4e5402c31770956f71fc245ad58277fc5737080b0bb65dc78adebe76a90",
+    "experiments/harness-headless/evaluation/n06-native-suite.json": "8a21e632b19ff8d60092b4defdceeac1e54c48f90893642f7054cd724e01d6c6",
+    "frontend/scripts/artifact-check/board.mjs": "3a0c62c703dc9a5cbaf6477a0a50e77a42d1fc0615905b9017a13f19a1d61563",
+    "frontend/scripts/artifact-check/browser.mjs": "3ad749805d1d6dbc4f968bc589909631e1a17e746a80ce8cd34bf290ddb2484e",
+    "frontend/scripts/artifact-check/host.tsx": "576cc747bdaeef5e4460d27bb68690514656103c434de3c8cddfaed3a4323dfe"
+  },
+  "trials_sha256": "01648e11c8060006148af15d21472bfae2aab61552eaf5272ebff99f9929c1ba",
+  "scoring": "N01 strict original, supplementary equation-presence diagnostic only when an answer survives; N06 independent browser. billed_usd unknown for every trial."
+}

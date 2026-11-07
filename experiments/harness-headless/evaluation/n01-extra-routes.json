@@ -1,0 +1,4 @@
+{
+  "claude-code-deepseek": {"model": "deepseek-flash", "effort": "medium", "route": "official DeepSeek Anthropic API"},
+  "opencode-deepseek": {"model": "deepseek/deepseek-flash", "route": "official DeepSeek API"}
+}

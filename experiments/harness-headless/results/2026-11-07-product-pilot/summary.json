@@ -1,0 +1,399 @@
+{
+  "cells": [
+    {
+      "cohort": "alternate_route",
+      "case": "N01",
+      "product": "claude-code-deepseek",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 2.676,
+      "wall_p95": 2.676,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "alternate_route",
+      "case": "N01",
+      "product": "opencode-deepseek",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 7.746,
+      "wall_p95": 7.746,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "diagnostic",
+      "case": "N01",
+      "product": "claude-code",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "timeout": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 90.479,
+      "wall_p95": 90.479,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "diagnostic",
+      "case": "N01",
+      "product": "deepseek-harness",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 3.364,
+      "wall_p95": 3.364,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "diagnostic",
+      "case": "N01",
+      "product": "nautilus-core",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 3.308,
+      "wall_p95": 3.308,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "diagnostic",
+      "case": "N01",
+      "product": "nautilus-legacy",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 3.679,
+      "wall_p95": 3.679,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "diagnostic",
+      "case": "N06",
+      "product": "codex",
+      "suite_version": "nautilus-n06-native-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 52.742,
+      "wall_p95": 52.742,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "claude-code",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "provider_auth": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 2.168,
+      "wall_p95": 2.168,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "codex",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": [
+        true
+      ],
+      "wall_observed": 1,
+      "wall_p50": 26.691,
+      "wall_p95": 26.691,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "deepseek-harness",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 4.198,
+      "wall_p95": 4.198,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "nautilus-core",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 4.332,
+      "wall_p95": 4.332,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "nautilus-legacy",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "model_output": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 3.354,
+      "wall_p95": 3.354,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N01",
+      "product": "opencode",
+      "suite_version": "nautilus-n01-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "timeout": 1
+      },
+      "answer_equations": [
+        null
+      ],
+      "wall_observed": 1,
+      "wall_p50": 90.298,
+      "wall_p95": 90.298,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "claude-code-deepseek",
+      "suite_version": "nautilus-n06-native-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 62.98,
+      "wall_p95": 62.98,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "codex",
+      "suite_version": "nautilus-n06-native-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "verification": 1
+      },
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 36.94,
+      "wall_p95": 36.94,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "deepseek-harness",
+      "suite_version": "nautilus-n06-native-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 17.583,
+      "wall_p95": 17.583,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "nautilus-core",
+      "suite_version": "nautilus-n06-app-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 37.913,
+      "wall_p95": 37.913,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "nautilus-legacy",
+      "suite_version": "nautilus-n06-app-dev/1",
+      "attempts": 1,
+      "passed": 0,
+      "pass_at_1": 0.0,
+      "pass_at_3": null,
+      "failures": {
+        "verification": 1
+      },
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 16.056,
+      "wall_p95": 16.056,
+      "billed_observed": 0,
+      "usd_per_success": null
+    },
+    {
+      "cohort": "first",
+      "case": "N06",
+      "product": "opencode-deepseek",
+      "suite_version": "nautilus-n06-native-dev/1",
+      "attempts": 1,
+      "passed": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": null,
+      "failures": {},
+      "answer_equations": null,
+      "wall_observed": 1,
+      "wall_p50": 17.763,
+      "wall_p95": 17.763,
+      "billed_observed": 0,
+      "usd_per_success": null
+    }
+  ],
+  "paired_app_first_attempts": [
+    {
+      "case": "N01",
+      "replicate": 1,
+      "delta_reward": 0,
+      "delta_wall_seconds": 0.978,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N06",
+      "replicate": 1,
+      "delta_reward": 1,
+      "delta_wall_seconds": 21.857,
+      "delta_billed_usd": null
+    }
+  ],
+  "paired_app_first_attempt_reward": {
+    "tasks": 2,
+    "pairs": 2,
+    "mean_difference": 0.5,
+    "task_cluster_ci95": null
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "suite_version": "nautilus-n06-app-dev/1",
+  "split": "development",
+  "case_id": "N06",
+  "task": "只移除这份棋盘的备注。保留当前棋子、黑白轮次、撤销、重新开始、刷新恢复和讨论操作。",
+  "fixture": "examples/interactive-learning/generated-input-check.json",
+  "submitted_state": {"state":{"moves":[{"cell":9,"color":"black"},{"cell":28,"color":"white"}]},"controls":[{"key":"id:board-note","value":"原版备注"}]},
+  "grader": "N06/published-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40,
+  "runs": ["nautilus-legacy","nautilus-core"],
+  "auxiliary": "manual title, background next suggestion disabled in both cells",
+  "interpretation": "Same app surface, frozen public prior answer and submitted state, same configured provider and incoming request. Product-task comparison of enabled capabilities, not isolation of the loop alone."
+}
