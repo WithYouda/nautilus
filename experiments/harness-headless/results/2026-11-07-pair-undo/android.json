@@ -1,0 +1,84 @@
+{
+  "first_grading": {
+    "steps": [
+      "native_source_edited_without_discussion",
+      "ordinary_request_sent_without_device_state",
+      "inherits_local_stones_without_old_note",
+      "four_moves_undo_two_then_reload",
+      "three_then_one_then_empty"
+    ],
+    "wall_seconds": 36.17,
+    "status": "complete",
+    "model": "deepseek-flash",
+    "protocol": "openai_compatible",
+    "tools": [
+      [
+        "artifact_read",
+        "succeeded",
+        158
+      ],
+      [
+        "artifact_edit",
+        "succeeded",
+        339
+      ],
+      [
+        "artifact_verify",
+        "failed",
+        6515
+      ],
+      [
+        "artifact_verify",
+        "succeeded",
+        9121
+      ],
+      [
+        "artifact_commit",
+        "failed",
+        121
+      ],
+      [
+        "artifact_commit",
+        "succeeded",
+        299
+      ]
+    ],
+    "usage": {
+      "input_tokens": 42327,
+      "output_tokens": 2128,
+      "cached_tokens": 38784,
+      "generation_ms": 15774,
+      "requests": 7
+    },
+    "private_note_in_history": false,
+    "sent": [
+      {
+        "attempt": false,
+        "private_note_in_payload": false
+      }
+    ],
+    "candidate_digest": "1e310475d26dd483ec94a6f090edcd55096f987ff8f68e3bc0db7eef4e4a07f8",
+    "initial_state": false,
+    "compatibility": true,
+    "passed": false,
+    "error": "Touch helper timed out scrolling an offscreen control. The two remaining actions were replayed on the same conversation and digest."
+  },
+  "remaining_actions_on_same_work": {
+    "steps": [
+      "child_reset_preserves_new_note_and_black_first",
+      "original_undo_one_and_private_drafts_independent"
+    ],
+    "passed": true
+  },
+  "relay": {
+    "actual_requests": 7,
+    "marker_observed": false,
+    "private_positions_observed": false,
+    "seeded": 1,
+    "provider_failures": 0
+  },
+  "model_trials": 1,
+  "app": "isolated v28",
+  "mobile_only": "local application, on-device production core and checker; a loopback relay authenticated the real provider for this synthetic test",
+  "billed_usd": null
+}

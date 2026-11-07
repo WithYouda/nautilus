@@ -6,7 +6,7 @@ import GenerativeWidget from '../../src/GenerativeWidget';
 import { interactiveDraftKey } from '../../src/interactive-drafts';
 import { readLocalDraft } from '../../src/device-drafts';
 import { widgetStateShape, compatibleWidgetState } from '../../src/widget-state-shape';
-import type { GenerativeSpec } from '../../src/interactive-learning';
+import type { GenerativeSpec, InteractiveDefinition } from '../../src/interactive-learning';
 import { validWidgetState, type WidgetState } from '../../src/generative-frame';
 
 const owner = 'verifier', scope = 'artifact-check';
@@ -19,8 +19,8 @@ Object.assign(window, {
     const draft = readLocalDraft<{ text: string }>(interactiveDraftKey(owner, 'conversation', scope, answer));
     return draft ? JSON.parse(draft.text) : null;
   },
-  mountArtifact({ answer, digest, spec, initial }: {
-    answer: string; digest: string; spec: GenerativeSpec; initial?: WidgetState;
+  mountArtifact({ answer, digest, spec, initial, localParent }: {
+    answer: string; digest: string; spec: GenerativeSpec; initial?: WidgetState; localParent?: InteractiveDefinition['local_state_parent'];
   }) {
     if (initial != null && !validWidgetState(initial)) throw Error('提交状态与当前作品不兼容');
     const host = { owner, kind: 'conversation' as const, id: scope, answerId: answer,
@@ -31,6 +31,6 @@ Object.assign(window, {
         return true;
       } };
     root.render(<div data-check-answer={answer}><GenerativeWidget key={answer + digest} host={host} observationHead={(window as Window & { checkerHead?: string }).checkerHead}
-      definition={{ code: '', digest, spec, initial_state: initial }} spec={spec} /></div>);
+      definition={{ code: '', digest, spec, initial_state: initial, local_state_parent: localParent }} spec={spec} /></div>);
   },
 });

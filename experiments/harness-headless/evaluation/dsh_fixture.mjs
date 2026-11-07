@@ -32,13 +32,20 @@ export function apply(ctx) {
       async () => readFileSync(new URL('n01-data.json', import.meta.url), 'utf8').trim());
     return;
   }
+  if (process.env.NAUTILUS_EVAL_SCHEMAS) {
+    for (const schema of JSON.parse(process.env.NAUTILUS_EVAL_SCHEMAS)) {
+      ctx.tools.register({ ...schema, output: {schema:{type:'string'},render:(_,value)=>[{type:'text',text:value}]},
+        execute:args=>boardCall(socketPath,schema.name,args) });
+    }
+    return;
+  }
   if (process.env.NAUTILUS_EVAL_CASE === 'N05') {
     const schema = JSON.parse(process.env.NAUTILUS_EVAL_CREATE_SCHEMA);
     ctx.tools.register({ ...schema, output: { schema: {type:'string'}, render:(_,value)=>[{type:'text',text:value}] },
       execute:args=>boardCall(socketPath,'artifact_create',args) });
     return;
   }
-  const repair = process.env.NAUTILUS_EVAL_CASE === 'N08';
+  const repair = ['N07','N08'].includes(process.env.NAUTILUS_EVAL_CASE);
   const tools = [
     ['artifact_read', repair ? '读取当前作品、版本及可用的状态。' : '读取当前作品、版本及可用的棋子状态。', []],
     repair ? ['artifact_verify', '提交完整候选 JSON，运行给定 JSON 检查数组。通过的候选可选定。', ['parent','code','checks']]

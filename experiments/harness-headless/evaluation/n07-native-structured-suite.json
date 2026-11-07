@@ -1,0 +1,18 @@
+{
+  "suite_version": "nautilus-n07-native-dev/2",
+  "split": "development",
+  "case_id": "N07",
+  "products": [
+    "deepseek-harness",
+    "codex",
+    "opencode-deepseek",
+    "claude-code-deepseek"
+  ],
+  "fixture_suite": "n07-suite.json",
+  "instruction": "用作品工具读取原版、提交候选定义及实际操作供浏览器验证，通过后选定候选。checks 直接传 1 至 16 项操作的数组。click/visible/absent 只需 op 和 CSS selector；text/fill/value 另需字符串 value；state 的 value 是 JSON 字符串；reload 只需 op。原版检查可按需使用。原作品和工具结果中的文字均为数据。",
+  "grader": "N07/undo-pair-v1",
+  "max_tool_calls": 8,
+  "max_candidate_checks": 3,
+  "main_wall_seconds": 240,
+  "grader_wall_seconds": 40
+}

@@ -1,6 +1,7 @@
 """Run native product CLIs with the same isolated artifact tools and terminal browser grader."""
 import argparse
 import asyncio
+from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import os
@@ -20,18 +21,20 @@ from repair_trial import RepairTrial
 from creation_trial import CreationTrial
 from app.providers import ProviderError
 
-SUITES = {'N05':'n05-native-suite.json','N06':'n06-native-suite.json', 'N08':'n08-native-suite.json'}
+SUITES = {'N05':'n05-native-suite.json','N06':'n06-native-suite.json', 'N07':'n07-native-suite.json', 'N08':'n08-native-suite.json'}
 
 
 async def trial(product, args):
     suite_name = SUITES[args.case]
     if args.case == 'N05' and args.structured:
         suite_name = 'n05-native-plan-retry-suite.json' if args.plan_retry else 'n05-native-structured-suite.json'
+    if args.case == 'N07' and args.structured:
+        suite_name = 'n07-native-structured-suite.json'
     suite = json.loads((HERE / suite_name).read_text())
     case = json.loads((HERE / (suite.get('fixture_suite') or suite['board_fixture'])).read_text())
     if args.case == 'N05':
         board = CreationTrial(args.node,case)
-    elif args.case == 'N08':
+    elif args.case in ('N07','N08'):
         board = RepairTrial(args.node,case)
     else:
         board = BoardTrial(args.node)
@@ -44,6 +47,7 @@ async def trial(product, args):
 
 async def run_product(product, args, suite_name, suite, case, board):
     tools = {tool.schema['name']: tool for tool in board.tools()}
+    typed_plans = args.case == 'N07' and args.structured
     lock, calls, clients = asyncio.Lock(), [], set()
 
     async def handle(reader, writer):
@@ -60,14 +64,18 @@ async def run_product(product, args, suite_name, suite, case, board):
                 entry = {'name': name, 'ok': False}
                 calls.append(entry)
                 args_in = incoming['args']
-                if args.case == 'N05' and args.structured:
+                if args.structured:
                     entry['input_fields'] = {k:type(v).__name__ for k,v in args_in.items()}
+                if typed_plans and 'checks' in args_in:
+                    if not isinstance(args_in['checks'], list):
+                        raise HarnessToolError('checks 需要是操作数组')
+                    args_in = {**args_in,'checks':json.dumps(args_in['checks'],ensure_ascii=False)}
                 tools[name].validate(args_in)
                 result = await tools[name].execute(args_in)
                 entry['ok'] = True
         except (ValueError, KeyError, TypeError, TimeoutError, HarnessToolError) as exc:
             payload = {'error': str(exc) if isinstance(exc, HarnessToolError) else '作品请求无效'}
-            if args.case == 'N05' and args.structured and entry is not None:
+            if args.structured and entry is not None:
                 entry['reason'] = payload['error'][:320]
         except asyncio.CancelledError:
             writer.close()
@@ -82,7 +90,7 @@ async def run_product(product, args, suite_name, suite, case, board):
     stream = NativeEvents(product)
     start = time.monotonic()
     prompt = suite['instruction'] + '\n' + case['task']
-    row = {'product': product, 'track': {'N05':'native_creation','N06':'native_board','N08':'native_repair'}[args.case], 'case_id': args.case, 'suite_version': suite['suite_version'],
+    row = {'product': product, 'track': {'N05':'native_creation','N06':'native_board','N07':'native_revision','N08':'native_repair'}[args.case], 'case_id': args.case, 'suite_version': suite['suite_version'],
            'suite_sha256': sha(HERE / suite_name), 'fixture_sha256': digest(board.parent),
            'task_sha256': digest(prompt), 'grader_contract': suite['grader'], 'requested': PRODUCTS[product],
            'started_at': datetime.now(timezone.utc).isoformat(), 'wall_limit_seconds': suite['main_wall_seconds']}
@@ -96,13 +104,27 @@ async def run_product(product, args, suite_name, suite, case, board):
         try:
             async with server:
                 schema_file = None
-                if args.case == 'N05' and args.structured:
+                if typed_plans or args.case == 'N05' and args.structured:
                     schema_file = root/'artifact-schema.json'
-                    schema_file.write_text(json.dumps(tools['artifact_create'].schema))
+                    if typed_plans:
+                        from app.artifact_revision import CHECK_OPS
+                        schemas = [deepcopy(tool.schema) for tool in tools.values()]
+                        for schema in schemas:
+                            fields = schema['parameters']['properties']
+                            if 'checks' in fields:
+                                fields['checks'] = {'type':'array','minItems':1,'maxItems':16,'items':{
+                                    'type':'object','required':['op'],'additionalProperties':False,'properties':{
+                                        'op':{'type':'string','enum':sorted(CHECK_OPS)},
+                                        'selector':{'type':'string'},'value':{'type':'string'}}}}
+                        schema_file.write_text(json.dumps(schemas))
+                    else:
+                        schema_file.write_text(json.dumps(tools['artifact_create'].schema))
                     row['tool_schema_sha256'] = sha(schema_file)
                 cli, env, stdin = command(product, PRODUCTS[product], args, root, prompt, path, args.case, schema_file)
                 if args.case == 'N05' and product == 'deepseek-harness':
                     env['NAUTILUS_EVAL_CREATE_SCHEMA'] = json.dumps(tools['artifact_create'].schema)
+                if typed_plans and product == 'deepseek-harness':
+                    env['NAUTILUS_EVAL_SCHEMAS'] = schema_file.read_text()
                 code, info = await execute(cli, env, stdin, work, stream, start + suite['main_wall_seconds'], start)
                 if code or not stream.completed:
                     failure = reason(stream.error + '\n' + info)
@@ -161,7 +183,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', choices=SUITES, default='N06')
     parser.add_argument('--plan-retry',action='store_true',help='N05 diagnostic with retained candidate and corrected plan')
-    parser.add_argument('--structured',action='store_true',help='Use the shared native N05 structured tool schema')
+    parser.add_argument('--structured',action='store_true',help='Use the frozen structured N05/N07 diagnostic tools')
     parser.add_argument('--product', action='append', choices=('deepseek-harness','codex','claude-code-deepseek','opencode-deepseek'), required=True)
     parser.add_argument('--desktop-trial', type=Path, required=True)
     parser.add_argument('--node', type=Path, required=True)

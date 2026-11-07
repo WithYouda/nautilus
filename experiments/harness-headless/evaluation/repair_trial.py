@@ -1,4 +1,4 @@
-"""Native N08 task tools. The terminal curve grader is never exposed to the model."""
+"""Native revision task tools. The terminal behavior grader is never exposed to the model."""
 import json
 
 from app.artifact_revision import candidate_code, check_plan
@@ -53,5 +53,7 @@ class RepairTrial(BoardTrial):
 
     async def final_grade(self):
         request = {'contract':self.case['grader'], 'parent':self.parent, 'candidate':self.selected,
-                   'published_initial':None, 'reference':self.case['reference_positions'], 'tolerance':self.case['reference_tolerance']}
+                   'published_initial':None}
+        if self.case['case_id'] == 'N08':
+            request.update(reference=self.case['reference_positions'], tolerance=self.case['reference_tolerance'])
         return await self.checker.check(request, sha(self.parent), sha(self.selected))

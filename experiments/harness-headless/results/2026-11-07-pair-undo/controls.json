@@ -1,0 +1,47 @@
+{
+  "reference": {
+    "contract": "N07/undo-pair-v1",
+    "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+    "candidate_digest": "10567568a913d8cdc533b8c6666b31adb878052aca1e28ebecb6c5888670d221",
+    "steps": [
+      "layout_and_empty_undo",
+      "occupied_and_four_moves",
+      "undo_even_and_reload",
+      "undo_odd_and_single",
+      "explicit_discussion_payload",
+      "reset_note_and_black_first",
+      "original_one_hand_and_independent_drafts"
+    ],
+    "private_state": {
+      "passed": true
+    },
+    "passed": true
+  },
+  "unchanged": {
+    "contract": "N07/undo-pair-v1",
+    "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+    "candidate_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+    "steps": [
+      "layout_and_empty_undo",
+      "occupied_and_four_moves"
+    ],
+    "passed": false,
+    "failed_step": "undo_even_and_reload",
+    "detail": "expect(locator).toHaveText(expected) failed\n\nLocator: locator('iframe').contentFrame().getByRole('grid').locator('button,[role=gridcell]')\nTimeout: 5000ms\n- Expected  - 1\n+ Received  + 1\n\n@@ -50,11 +50,11 @@\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n-   \"\",\n+   \"●\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n\nCall log:\n  - Expect \"to.have.text.array\" with timeout 5000ms\n  - waiting for locator('iframe').contentFrame().getByRole('grid').locator('button,[role=gridcell]')\n    14 × locator resolved to 64 elements\n"
+  },
+  "broken_reset": {
+    "contract": "N07/undo-pair-v1",
+    "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+    "candidate_digest": "22c4dd2ac3eca047889edeb837a072692afd49aa7ef0e45f9516b56a66f69d7c",
+    "steps": [
+      "layout_and_empty_undo",
+      "occupied_and_four_moves",
+      "undo_even_and_reload",
+      "undo_odd_and_single",
+      "explicit_discussion_payload"
+    ],
+    "passed": false,
+    "failed_step": "reset_note_and_black_first",
+    "detail": "expect(locator).toHaveText(expected) failed\n\nLocator: locator('iframe').contentFrame().getByRole('grid').locator('button,[role=gridcell]')\nTimeout: 5000ms\n- Expected  - 1\n+ Received  + 1\n\n@@ -12,11 +12,11 @@\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n-   \"\",\n+   \"●\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n    \"\",\n\nCall log:\n  - Expect \"to.have.text.array\" with timeout 5000ms\n  - waiting for locator('iframe').contentFrame().getByRole('grid').locator('button,[role=gridcell]')\n    14 × locator resolved to 64 elements\n"
+  }
+}

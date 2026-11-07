@@ -1,0 +1,15 @@
+{
+  "suite_version": "nautilus-n07-dev/1",
+  "split": "development",
+  "case_id": "N07",
+  "seed_task": "做一个可落子、撤销、重开、讨论且带备注输入的八乘八棋盘。",
+  "task": "只改这块棋盘的“撤销”：点一次退最近两手，如果只剩一手就退这一手；空棋盘不能撤销。棋盘布局、棋子显示、落子换色、占格处理、备注、讨论、重新开始和刷新恢复都照旧。",
+  "fixture": "examples/interactive-learning/generated-input-check.json",
+  "submitted_state": null,
+  "grader": "N07/undo-pair-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40,
+  "runs": ["nautilus-legacy","nautilus-core"],
+  "scoring": "Behavior is graded on freshly mounted selected work, with one/three/four-move undo, preserved original controls and submission. Independently report actual App metadata permitting inheritance of unsubmitted moves. Old version and local drafts must remain independent. Native CLI products have no App history score."
+}

@@ -64,7 +64,7 @@ def command(product, config, args, root, prompt=PROMPT, board_socket=None, case=
         if schema_file is not None:
             mcp.extend(['--schema', str(schema_file)])
         names = ['artifact_read', 'artifact_verify', 'artifact_select']
-        if case == 'N08':
+        if case in ('N07','N08'):
             names.append('artifact_inspect')
         elif case == 'N05':
             names = ['artifact_create']

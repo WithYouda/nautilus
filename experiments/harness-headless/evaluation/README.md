@@ -60,3 +60,14 @@ python3 -c 'import json,sys; from pathlib import Path; print(json.dumps(dict(con
 ```
 
 Android 的 `android/check_new_board.cjs` 使用同一套操作，参数为测试设备本地 WebView 的调试连接、已生成的合成对话 ID、发布摘要。它从空棋盘开始，使用实际学习室并在结束时清空棋盘。
+
+## N07 只改撤销
+
+用上方同一套环境运行 `n06_app.py --case N07` 并分别传 `--product nautilus-legacy` 和 `--product nautilus-core`。四个原生客户端运行 `n06_native.py --case N07`；加 `--structured` 单独测可直接提交数组的检查工具。两组都限制最多八次工具调用、三次实际检查、240 秒。
+
+```sh
+.venv/bin/python "$EVAL/n07_controls.py" --node "$NODE"
+.venv/bin/python "$EVAL/regrade_n07.py" --node "$NODE" --candidates "$OUT/candidates" "$OUT/trials.jsonl"
+```
+
+N07 独立检查三手、四手、单手和空盘，各按可见棋子验证；再操作原作品的一手撤销、备注、讨论和刷新。App 的普通聊天额外使用实际回答携带的继承信息，旧备注与新版操作分别留在自己的草稿。首版按精确按钮名找“撤销”，行为复评也接受“撤销（退两手）”，只重放保存的相同候选。Android 的 `android/check_pair_undo.cjs` 可对已完成两手/单手测试的空棋盘补验触摸清空和跨版草稿，不发起模型请求。

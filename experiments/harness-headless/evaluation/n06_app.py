@@ -25,7 +25,7 @@ from trial_provider import default_provider
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SUITES = {'N06': 'n06-app-suite.json', 'N08': 'n08-suite.json'}
+SUITES = {'N06': 'n06-app-suite.json', 'N07': 'n07-suite.json', 'N08': 'n08-suite.json'}
 
 
 def sha(data):
@@ -188,6 +188,8 @@ def run(args):
                 raise RuntimeError('missing_browser')
             start = time.monotonic()
             request = {'contract': suite['grader'], 'parent': parent, 'candidate': code, 'published_initial': item.get('initial_state')}
+            if args.case == 'N07':
+                request.update(parent_answer_id=source['id'], local_parent=item.get('local_state_parent'))
             if args.case == 'N08':
                 request.update(reference=suite['reference_positions'], tolerance=suite['reference_tolerance'])
             checked = asyncio.run(checker.check(request, sha(parent.encode()), sha(code.encode())))

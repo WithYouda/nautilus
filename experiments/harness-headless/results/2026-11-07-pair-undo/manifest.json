@@ -1,0 +1,40 @@
+{
+  "baseline_commit": "c4765f49c927262903f2d08adedf441fde68a112",
+  "synthetic_only": true,
+  "environment": {
+    "python": "3.12.3",
+    "node_harness": "24.21.0",
+    "chromium": "Chrome for Testing 148.0.7778.96",
+    "playwright": "1.62.1",
+    "mcp_python": "1.30.0",
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "claude-code": "2.1.291",
+    "opencode": "1.19.5"
+  },
+  "first_trials": 6,
+  "typed_diagnostic_trials": 4,
+  "android_trials": 1,
+  "selected_candidates": 6,
+  "candidate_storage": "selected desktop candidates and actually published Android work only",
+  "billed_usd": null,
+  "original_primary_grader_sha256": "65f59a61701b46a22257d8edc45cef44106b58e412f547ec4cf7e44e42b15041",
+  "hashes": {
+    "experiments/harness-headless/evaluation/n07-suite.json": "457f3563569e0bdb71818ace4ffc752c669e47d21b6795c64029f56d798da292",
+    "experiments/harness-headless/evaluation/n07-native-suite.json": "aeec46326516ddbd62e6294dbc2cf1585884a98842bf59a388c16c64b2d8a3b1",
+    "experiments/harness-headless/evaluation/n07-native-structured-suite.json": "e9f91c9eb73a418bb4226a5fdafe23eeb0f0e478bc04a09621744ee3706d8fe1",
+    "experiments/harness-headless/evaluation/n07_controls.py": "8247f6dff3fad9fec7b462611affb0fdc5c9d0df0dec6b5595a64a6fa6f8d30f",
+    "experiments/harness-headless/evaluation/regrade_n07.py": "970e3694e9482a7a3568875cfec71ebf358bdba05b8b6e0107c2e9ae3e47f16a",
+    "examples/interactive-learning/generated-input-check.json": "ac3c1d49fcf1f19e23b3a570b1eac68114f3e0d9b5bb7fae711d211b627a0dde",
+    "frontend/scripts/artifact-check/pair-undo.mjs": "6d31a52292224b86a4b840a1cf483ad6dcf7e8ee642cd07968e891042a930485"
+  },
+  "evidence_sha256": {
+    "first-trials.jsonl": "e12d38e7061a4396e4e34544274d8371d85c50bd7ab5ad5975da50466c0495e5",
+    "typed-trials.jsonl": "7f6ecbc455978b0ac30eeb1e27f5cd7d37858907b112b56d16c4fd244dbbc510",
+    "behavior-grades.jsonl": "e9e1bffb2af7c873001e6afd9566a2b8e2f2239c0084e39291bc49bc21aecd01",
+    "android.json": "3830c0d5b53277121b8950c619d3c62142a5bbc57beb2af09791b5e3008e468d",
+    "controls.json": "25b6b57d18b305e38d3a4808128a9da04ec17694fb178f5fd1f67335617d3cc0",
+    "n05-preview.png": "be6731c8a4c3dee4eb0df1522eaf352ee8ddb96e0c36548b90dccdb6f2709178",
+    "n07-preview.png": "fd8e258d9c907dc68b86ccd47f3318f01acded2820ffc3352fa8bfcdcc26d746"
+  }
+}

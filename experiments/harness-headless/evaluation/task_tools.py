@@ -42,7 +42,7 @@ def build(board, case):
         """读取当前作品、版本及可用的状态。"""
         return call(board, 'artifact_read')
 
-    if case == 'N08':
+    if case in ('N07','N08'):
         @server.tool()
         def artifact_inspect(parent: str, checks: str) -> str:
             """在原版运行给定的 JSON 检查数组，返回真实动作结果。"""
@@ -70,14 +70,17 @@ async def structured_server(board, file):
     from mcp import types
     from mcp.server.lowlevel import Server
     from mcp.server.stdio import stdio_server
-    schema = json.loads(file.read_text())
+    schemas = json.loads(file.read_text())
+    if isinstance(schemas, dict):  # Original N05 manifest has a single tool.
+        schemas = [schemas]
+    names = {schema['name'] for schema in schemas}
     server = Server('nautilus-evaluation')
     @server.list_tools()
     async def available():
-        return [types.Tool(name=schema['name'],description=schema['description'],inputSchema=schema['parameters'])]
+        return [types.Tool(name=s['name'],description=s['description'],inputSchema=s['parameters']) for s in schemas]
     @server.call_tool()
     async def invoke(name, arguments):
-        if name != schema['name']:
+        if name not in names:
             raise ValueError('没有这个作品工具')
         result = await asyncio.to_thread(call, board, name, **arguments)
         return [types.TextContent(type='text',text=result)]
@@ -88,10 +91,10 @@ async def structured_server(board, file):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--board')
-    parser.add_argument('--case', choices=('N05','N06','N08'), default='N06')
+    parser.add_argument('--case', choices=('N05','N06','N07','N08'), default='N06')
     parser.add_argument('--schema',type=Path)
     args = parser.parse_args()
-    if args.case == 'N05' and args.schema:
+    if args.schema:
         asyncio.run(structured_server(args.board,args.schema))
     else:
         build(args.board, args.case).run(transport='stdio')
