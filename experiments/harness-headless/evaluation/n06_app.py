@@ -118,13 +118,14 @@ class RepairEvidence:
 def run(args):
     suite_path = HERE / SUITES[args.case]
     suite = json.loads(suite_path.read_text())
+    grader_contract = getattr(args, 'grader_contract', None) or suite['grader']
     config = default_provider(args.desktop_trial)
     parent = (ROOT / suite['fixture']).read_text().strip()
     result = {'case_id': args.case, 'product': args.product, 'suite_version': suite['suite_version'],
         'started_at': datetime.now(timezone.utc).isoformat(), 'limits': {k: v for k, v in suite.items() if 'seconds' in k},
         'fixture_sha256': sha(parent.encode()), 'task_sha256': sha(suite['task'].encode()),
         'suite_sha256': sha(suite_path.read_bytes()),
-        'grader_contract': suite['grader'], 'model': config.model, 'protocol': config.provider_kind, 'cost': None}
+        'grader_contract': grader_contract, 'model': config.model, 'protocol': config.provider_kind, 'cost': None}
     with tempfile.TemporaryDirectory(prefix='nautilus-artifact-app-') as path:
         root = Path(path)
         settings = replace(Settings.from_env(), data_dir=root, database_path=root / 'nautilus.sqlite3',
@@ -189,7 +190,7 @@ def run(args):
             if not checker:
                 raise RuntimeError('missing_browser')
             start = time.monotonic()
-            request = {'contract': suite['grader'], 'parent': parent, 'candidate': code, 'published_initial': item.get('initial_state')}
+            request = {'contract': grader_contract, 'parent': parent, 'candidate': code, 'published_initial': item.get('initial_state')}
             if args.case == 'N07':
                 request.update(parent_answer_id=source['id'], local_parent=item.get('local_state_parent'))
             if args.case == 'N08':

@@ -1,0 +1,100 @@
+{
+  "id": "H5-artifact-revision-pairs/1",
+  "product_commit": "f8297c1e1a9e9bc44350038d90db90ff9b37da05",
+  "question": "For removing UI while retaining submitted state (N06), and repairing a reproducible browser fault (N08), does checked revision improve usable delivery enough to explain its waiting cost versus direct legacy generation?",
+  "selection": "These two existing, contrasting development cases exercise exactly the decision. N09 measures second-turn layout correction and is not pooled. Product pilot / earlier N08 samples use prior code, exploratory settings or a different grader and do not count toward this replicate set.",
+  "design": "Two task clusters, three adjacent same-condition pairs per task; pre-shuffled blocks, balanced route order, serial execution, fresh isolated databases per attempt. Same synthetic parent, registered state, prompt, actual DeepSeek Flash provider route and budgets within each pair. Only the executor differs; this measures enabled tool/verification behavior, not the pure cost of the loop.",
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "cases": {
+    "N06": {
+      "suite": "n06-app-suite.json",
+      "suite_sha256": "f15ce4e5402c31770956f71fc245ad58277fc5737080b0bb65dc78adebe76a90",
+      "task_sha256": "4318cb96e08569ff47cb878381b240c070c14e7646cf9a2b54dc2a090ff5c50a",
+      "fixture_sha256": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+      "grader": "N06/published-v1",
+      "grader_files": {
+        "board.mjs": "3a0c62c703dc9a5cbaf6477a0a50e77a42d1fc0615905b9017a13f19a1d61563"
+      },
+      "time_limit_s": 240
+    },
+    "N08": {
+      "suite": "n08-suite.json",
+      "suite_sha256": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+      "task_sha256": "d5c0dece3af48e63f81c869be4308b0e3303ad85e0036bcfd622865ba052d32b",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "grader": "N08/behavior-v2",
+      "grader_files": {
+        "curve-repair.mjs": "3084dff11ee90af20277ab4ea92030db443954d746de6ed1682debf0dde0afa5",
+        "curve-observation.mjs": "87b08401e34933f46c87ffee98a4be5e1bb37aacddcc320991b2419340b1033f"
+      },
+      "time_limit_s": 240
+    }
+  },
+  "schedule": [
+    {
+      "case": "N06",
+      "pair": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N06",
+      "pair": 1,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N08",
+      "pair": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 3,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N06",
+      "pair": 3,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N06",
+      "pair": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 1,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N08",
+      "pair": 2,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N08",
+      "pair": 2,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N06",
+      "pair": 2,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case": "N06",
+      "pair": 2,
+      "product": "nautilus-core"
+    }
+  ],
+  "measures": "Primary binary outcome: saved, within time limit, original answer retained, all independent behavioral checks pass. Primary latency: entire main API send-to-read wall time including failed deliveries, excluding seeding and final external grading. Secondary: elapsed seconds per successful delivery including failures, requests and provider-reported tokens/cache, browser/tool waits, wire sizes; billed USD remains null.",
+  "analysis": "Report each case and paired core-minus-legacy rewards and wall seconds. Equal weight per task. Enumerate the two-task cluster bootstrap for descriptive 95% intervals; it has only three possible values and cannot establish general superiority. Do not substitute run-level intervals. Do not estimate effective cost for a cell with no successes.",
+  "decision": "Keep preservation and actual repair gates when they avoid a user-visible failure. If quality gains cost time, identify a repeated avoidable cost in captured requests before optimizing. If both routes deliver comparably on these cases, prioritize reducing measured delay without weakening checks.",
+  "stop": "Run the listed twelve attempts once. Keep failures, no retries to change scores. Stop on configuration/hash drift or two consecutive infrastructure failures, preserve partial data, and diagnose instead of adding samples. No external products or devices repeated."
+}
