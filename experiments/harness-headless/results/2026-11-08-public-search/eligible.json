@@ -1,0 +1,149 @@
+{
+  "started_at": "2026-11-07T17:53:09.273153+00:00",
+  "cases": [
+    "N03",
+    "N04"
+  ],
+  "suite_sha256": "f578ec3e20ae44ac34b62620cb3bc1713e6b2bf7203c0eeb65e1824f45f72db7",
+  "model": "deepseek-flash",
+  "initial_reader": false,
+  "case_scores": {
+    "N03": 0,
+    "N04": 1
+  },
+  "executor": "deepseek_core",
+  "adapter_version": 10,
+  "status": "succeeded",
+  "error_kind": null,
+  "seconds": 12.619,
+  "model_steps": [
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web"
+      ]
+    },
+    {
+      "prior_errors": [
+        "call_00_prGw2o0seJqqEhHRcWHT5002"
+      ],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [
+        "call_00_prGw2o0seJqqEhHRcWHT5002"
+      ],
+      "tools_offered": [
+        "artifact_create"
+      ]
+    }
+  ],
+  "auxiliary_model_requests": 3,
+  "search_endpoint": [
+    {
+      "action": "/search",
+      "query": "RFC 7538 rfc-editor.org",
+      "model_step": 1,
+      "http": 503,
+      "returned": []
+    },
+    {
+      "action": "/search",
+      "query": "RFC 7238 \"Permanent Redirect\" rfc-editor",
+      "model_step": 1,
+      "http": 200,
+      "returned": [
+        "7238"
+      ]
+    },
+    {
+      "action": "/search",
+      "query": "\"RFC 7538\" \"HTTP Status Code 308\" Permanent Redirect obsoletes",
+      "model_step": 2,
+      "http": 200,
+      "returned": [
+        "7538"
+      ]
+    },
+    {
+      "action": "/extract",
+      "query": "https://www.rfc-editor.org/info/rfc7238/",
+      "model_step": 2,
+      "http": 200,
+      "returned": [
+        "7238"
+      ]
+    }
+  ],
+  "core_receipts": [
+    {
+      "id": "call_00_prGw2o0seJqqEhHRcWHT5002",
+      "failed": true
+    },
+    {
+      "id": "call_01_zefIqYDEQmBfKFsfZL4N2452",
+      "failed": false
+    },
+    {
+      "id": "call_00_OUjH4SNBX3ScYml2RBYA2655",
+      "failed": false
+    },
+    {
+      "id": "call_01_Q4pLxO7vaSHsmv9Uymon2337",
+      "failed": false
+    }
+  ],
+  "saved_requests": [
+    {
+      "call_id": "call_00_prGw2o0seJqqEhHRcWHT5002",
+      "action": "search",
+      "status": "failed",
+      "query": "RFC 7538 rfc-editor.org",
+      "message": "搜索服务请求失败。"
+    },
+    {
+      "call_id": "call_01_zefIqYDEQmBfKFsfZL4N2452",
+      "action": "search",
+      "status": "succeeded",
+      "query": "RFC 7238 \"Permanent Redirect\" rfc-editor",
+      "message": null
+    },
+    {
+      "call_id": "call_00_OUjH4SNBX3ScYml2RBYA2655",
+      "action": "search",
+      "status": "succeeded",
+      "query": "\"RFC 7538\" \"HTTP Status Code 308\" Permanent Redirect obsoletes",
+      "message": null
+    },
+    {
+      "call_id": "call_01_Q4pLxO7vaSHsmv9Uymon2337",
+      "action": "scrape",
+      "status": "succeeded",
+      "query": null,
+      "message": null
+    }
+  ],
+  "answer": "我先检索 RFC 7538 的官方页面。\n\nRFC 7538 第一次检索失败，我按提示改用更具体的检索词重试，同时读取 RFC 7238 的官方信息页。\n\n第一次检索“RFC 7538 rfc-editor.org”时服务返回失败，我改用更具体的检索词（带上标题和“obsoletes”等词）重查后拿到了结果。核对结论：**RFC 7538 取代的是 RFC 7238**；随后我单独检索了 RFC 7238 的官方信息页。\n\n按旧到新，每份一行：\n\n- **RFC 7238**（HTTP Status Code 308 / Permanent Redirect，后由 RFC 7538 取代）— 2014 年 6 月发表，类别：Experimental（实验性）https://www.rfc-editor.org/info/rfc7238/\n- **RFC 7538**（HTTP Status Code 308 / Permanent Redirect，取代 RFC 7238）— 2015 年 4 月发表，类别：Standards Track（标准轨道），发表时状态为 Proposed Standard https://www.rfc-editor.org/info/rfc7538/\n\n一点值得注意的差别：同一套 308 语义从实验性文档升格为标准轨道文档，中间隔了约十个月，规范内容变化不大，主要是把 308 纳入正式标准体系。\n\n需要我去读 RFC 7538 原文正文（rfc-editor.org/rfc/rfc7538.txt）核对 “Obsoletes: 7238” 那一行的原文，或看它相对 7238 有哪些实质改动吗？",
+  "checks": {
+    "completed": true,
+    "correct_cited_comparison": true,
+    "sources_saved": true,
+    "dependent_lookups": false,
+    "failure_reached_core_and_model": true,
+    "bounded_reformulation": true
+  },
+  "reward": 0,
+  "usage": {
+    "input_tokens": 5416,
+    "output_tokens": 880,
+    "cached_tokens": 3200,
+    "generation_ms": 6830,
+    "requests": 3
+  },
+  "billed_usd": null
+}

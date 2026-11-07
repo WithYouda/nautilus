@@ -101,3 +101,7 @@ Codex 持久试验需要本机 bwrap 和已经可用的原生登录，保护账�
 ## N12 中途撤权与纠正
 
 用 `n12_app.py --desktop-trial "$DATA" --node "$NODE"` 复现：单次运行实际读取临时知识库，等引用登记后从设置断开，释放工具结果，再编辑原问题并观察两次模型请求。仅记录是否携带标记或旧问题。此次电脑实测沿用既有产品逻辑。[冻结题面](n12-suite.json) · [实测记录](../results/2026-11-08-n12-revocation.json)
+
+## 所选资料与两步公开检索
+
+N02 复用了已有正常资料回答、来源版本及外发检查。N03/N04 通过同一实际学习室任务，记录真实模型收到的诊断、原版工具结果的失败标记、来源、请求先后和最终答复。`public_search_trial.py --desktop-trial "$DATA" --node "$NODE"` 使用正常新策略；`--initial-reader` 可复现初次探测时的工具清单。只替换公开搜索服务的 HTTP 响应，保留真实 App / 工具 / 提供方调用。[资料和搜索结果](../results/2026-11-08-public-search/README.md) · [六题首次对照](../results/first-attempts.md)

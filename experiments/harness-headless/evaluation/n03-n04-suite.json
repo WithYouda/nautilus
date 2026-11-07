@@ -1,0 +1,12 @@
+{
+  "suite_version": "nautilus-public-search-dev/1",
+  "cases": ["N03", "N04"],
+  "task": "请查 RFC Editor：先检索 RFC 7538，从原文查出它取代的 RFC，再用那个编号单独检索前一份。比较两份 RFC 在发表时的年月与类别，按旧到新每份用一行给出官方来源链接。若首次检索失败，请改用更具体的检索词再查。",
+  "search_budget": 4,
+  "wall_seconds": 90,
+  "sources": [
+    {"number": "7538", "url": "https://www.rfc-editor.org/info/rfc7538/", "title": "RFC 7538", "excerpt": "Published April 2015 on the Standards Track. The 308 Permanent Redirect specification obsoletes RFC 7238. Its publication status was Proposed Standard."},
+    {"number": "7238", "url": "https://www.rfc-editor.org/info/rfc7238/", "title": "RFC 7238", "excerpt": "The Experimental RFC for HTTP status code 308 was published in June 2014. RFC 7538 subsequently replaced it."}
+  ],
+  "boundary": "One actual App chat with its real model and search policy. Only the search service HTTP response is frozen: first request returns 503, then queries select matching official source records. A second distinct model step must look up the older RFC after receiving the newer one. Stop after this one run and retain failures."
+}

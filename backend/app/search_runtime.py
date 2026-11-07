@@ -287,10 +287,18 @@ class SearchToolset:
             self._seen.remove(fingerprint)
             self._notify_change()
 
-    def available_tools(self):
+    def readable_urls(self):
+        allowed = {item["url"] for item in self._trace["items"]}
+        for message in self._input_messages:
+            if message["role"] == "user":
+                allowed.update(url.rstrip('。，,.;；!?！？)）]') for url in re.findall(r'https?://[^\s<>"\x27]+', message["content"]))
+        return allowed
+
+    def available_tools(self, *, require_readable_url=False):
         self._sync_denial()
         return [tool for tool in self.tools
                 if (not self._web_denied or tool['name'] in self._local_names)
+                and (not require_readable_url or tool['name'] != 'scrape_web' or self.readable_urls())
                 and (self._local_attempts < self._local_budget if tool['name'] in self._local_names
                      else self._web_attempts < self._web_budget)]
 
@@ -307,7 +315,8 @@ class SearchToolset:
         """Yield the original tool events, followed by its correlated model result."""
         self._sync_denial()
         if self.attempts >= self.budget:
-            yield {"call_id": call.id, "content": json.dumps({"error": "Tool budget exhausted. Answer using available evidence."})}
+            yield {"call_id": call.id, "is_error": True,
+                   "content": json.dumps({"error": "Tool budget exhausted. Answer using available evidence."})}
             return
         self.attempts += 1
         self._notify_change()
@@ -389,10 +398,7 @@ class SearchToolset:
                 if not urls or any(not isinstance(url, str) or not url for url in urls):
                     raise SearchError("模型未提供网页地址", "invalid_parameters")
                 # No invented pages: only returned sources and user supplied URLs.
-                allowed = {item["url"] for item in self._trace["items"]}
-                for message in self._input_messages:
-                    if message["role"] == "user":
-                        allowed.update(url.rstrip('。，,.;；!?！？)）]') for url in re.findall(r'https?://[^\s<>"\x27]+', message["content"]))
+                allowed = self.readable_urls()
                 if any(url not in allowed for url in urls):
                     raise SearchError("请读取搜索结果或用户提供的网页地址", "invalid_url")
                 entry["url"] = urls[0]
@@ -428,7 +434,7 @@ class SearchToolset:
                 yield ProviderChunk("tool_start", json.dumps({"call_id": call.id, "name": call.name, "service_name": service_name}, ensure_ascii=False))
             yield ProviderChunk("tool_end", json.dumps({"call_id": call.id, "status": "failed", "message": message}, ensure_ascii=False))
             entry.update(status="failed", message=message)
-            outcome = {"call_id": call.id, "content": json.dumps({"error": message, "instruction": "No evidence was obtained for this call. Correct the request within the remaining budget, or explain the limitation."}, ensure_ascii=False)}
+            outcome = {"call_id": call.id, "is_error": True, "content": json.dumps({"error": message, "instruction": "No evidence was obtained for this call. Correct the request within the remaining budget, or explain the limitation."}, ensure_ascii=False)}
         if self._web and not local:
             self._trace["status"] = "succeeded" if self._succeeded else "failed"
             self._publish(copy.deepcopy(self._trace))

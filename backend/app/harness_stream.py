@@ -117,7 +117,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
-                         whole_steps=False):
+                         whole_steps=False, search_tool_version='2'):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = asyncio.Queue()
@@ -212,21 +212,16 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     outcome = event
             if outcome is None:
                 raise ProviderError('工具没有返回执行结果', kind='harness_protocol')
-            if journal and toolset.knowledge and schema['name'] in {item['name'] for item in toolset.knowledge.tools}:
+            if outcome.get('is_error'):
+                if search_tool_version == '2':
+                    raise HarnessToolError(outcome['content'])
+            elif journal and toolset.knowledge and schema['name'] in {item['name'] for item in toolset.knowledge.tools}:
                 reference = outcome.get('replay_reference')
                 if reference is None:
-                    # Failed calls carry only their bounded diagnostic, not a
-                    # private note body. Successful reads must have a source.
-                    try:
-                        failed = isinstance(json.loads(outcome['content']).get('error'), str)
-                    except (ValueError, AttributeError):
-                        failed = False
-                    if not failed:
-                        raise HarnessJournalError('source_reference_required')
-                else:
-                    journal.references.admit(outcome['content'], reference, sources=[
-                        {'kind': toolset.knowledge.kind, 'id': toolset.knowledge.scope_id},
-                        *({'kind': 'material', 'id': ref['material_id']} for ref in reference['references'])])
+                    raise HarnessJournalError('source_reference_required')
+                journal.references.admit(outcome['content'], reference, sources=[
+                    {'kind': toolset.knowledge.kind, 'id': toolset.knowledge.scope_id},
+                    *({'kind': 'material', 'id': ref['material_id']} for ref in reference['references'])])
             return outcome['content']
 
         async def unscoped(args):
@@ -234,7 +229,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
 
         # Approval waits and knowledge registration retain their existing
         # serial ownership. Only separately declared pure reads opt into overlap.
-        return HarnessTool(schema, validate, unscoped, execute_scoped=execute)
+        return HarnessTool(schema, validate, unscoped, execute_scoped=execute,
+                           version=search_tool_version)
 
     def runtime_checkpoint():
         return {'version': 1, 'toolset': toolset.checkpoint(),
@@ -260,7 +256,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
         whole_steps=whole_steps,
         available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
-            *(toolset.available_tools() if toolset and toolset.attempts < toolset.budget else [])])
+            *(toolset.available_tools(require_readable_url=search_tool_version == '2')
+              if toolset and toolset.attempts < toolset.budget else [])])
             if toolset or available_work_tools else None,
         runtime_checkpoint=runtime_checkpoint if durable_tools else None,
         restore_runtime=restore_runtime if durable_tools else None,

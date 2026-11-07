@@ -1,0 +1,155 @@
+{
+  "started_at": "2026-11-07T17:50:04.065331+00:00",
+  "cases": [
+    "N03",
+    "N04"
+  ],
+  "suite_sha256": "f578ec3e20ae44ac34b62620cb3bc1713e6b2bf7203c0eeb65e1824f45f72db7",
+  "model": "deepseek-flash",
+  "executor": "deepseek_core",
+  "adapter_version": 10,
+  "status": "succeeded",
+  "error_kind": null,
+  "seconds": 10.106,
+  "model_steps": [
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [
+        "call_00_TVmBTyHHE9eWBrfGEAIY0792",
+        "call_01_Oh7u7LmppCJcjTPS95Rt8305"
+      ],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [
+        "call_00_TVmBTyHHE9eWBrfGEAIY0792",
+        "call_01_Oh7u7LmppCJcjTPS95Rt8305"
+      ],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [
+        "call_00_TVmBTyHHE9eWBrfGEAIY0792",
+        "call_01_Oh7u7LmppCJcjTPS95Rt8305",
+        "call_01_yFNGkrZD8YeuF5hwDCx41097"
+      ],
+      "tools_offered": [
+        "artifact_create"
+      ]
+    }
+  ],
+  "auxiliary_model_requests": 2,
+  "search_endpoint": [
+    {
+      "action": "/search",
+      "query": "RFC 7538 HTTP Status Code 308 Permanent Redirect",
+      "model_step": 1,
+      "http": 503,
+      "returned": []
+    },
+    {
+      "action": "/search",
+      "query": "rfc-editor.org RFC 7538 obsoletes 7238",
+      "model_step": 2,
+      "http": 200,
+      "returned": [
+        "7538",
+        "7238"
+      ]
+    },
+    {
+      "action": "/extract",
+      "query": "https://www.rfc-editor.org/info/rfc7538/",
+      "model_step": 3,
+      "http": 200,
+      "returned": [
+        "7538"
+      ]
+    }
+  ],
+  "core_receipts": [
+    {
+      "id": "call_00_TVmBTyHHE9eWBrfGEAIY0792",
+      "failed": true
+    },
+    {
+      "id": "call_01_Oh7u7LmppCJcjTPS95Rt8305",
+      "failed": true
+    },
+    {
+      "id": "call_00_IwhhNOz3nuJMcLitCpML5700",
+      "failed": false
+    },
+    {
+      "id": "call_00_3L5SsshxlxAkEPhlRygV9237",
+      "failed": false
+    },
+    {
+      "id": "call_01_yFNGkrZD8YeuF5hwDCx41097",
+      "failed": true
+    }
+  ],
+  "saved_requests": [
+    {
+      "call_id": "call_00_TVmBTyHHE9eWBrfGEAIY0792",
+      "action": "search",
+      "status": "failed",
+      "query": "RFC 7538 HTTP Status Code 308 Permanent Redirect",
+      "message": "搜索服务请求失败。"
+    },
+    {
+      "call_id": "call_01_Oh7u7LmppCJcjTPS95Rt8305",
+      "action": "scrape",
+      "status": "failed",
+      "query": null,
+      "message": "请读取搜索结果或用户提供的网页地址"
+    },
+    {
+      "call_id": "call_00_IwhhNOz3nuJMcLitCpML5700",
+      "action": "search",
+      "status": "succeeded",
+      "query": "rfc-editor.org RFC 7538 obsoletes 7238",
+      "message": null
+    },
+    {
+      "call_id": "call_00_3L5SsshxlxAkEPhlRygV9237",
+      "action": "scrape",
+      "status": "succeeded",
+      "query": null,
+      "message": null
+    }
+  ],
+  "answer": "查询结果如下。第一次检索失败，改用更具体的检索词重查后才成功：\n\n- **RFC 7238** — 2014 年 6 月，Experimental（实验性）类别。来源：https://www.rfc-editor.org/info/rfc7238/\n- **RFC 7538** — 2015 年 4 月，Standards Track / Proposed Standard（拟议标准），并取代 RFC 7238。来源：https://www.rfc-editor.org/info/rfc7538/\n\n也就是说，RFC 7538 从发表时起取代 RFC 7238；后者是同名的 308 Permanent Redirect 规范，早约 10 个月发布，且当时属于实验性类别。\n\n需要说明的两点：\n1. RFC 7538 的信息页已成功读取，取代关系和类别直接来自原文页面。\n2. RFC 7238 的信息页第二次读取时工具配额已用尽；其“2014 年 6 月 / Experimental”来自同一官方站点（rfc-editor.org/info/rfc7238/）的检索摘要，未逐字核对页面正文。如需严格核实，可再开一轮只读取该页。",
+  "checks": {
+    "completed": true,
+    "correct_cited_comparison": true,
+    "sources_saved": true,
+    "dependent_lookups": false,
+    "failure_reached_core_and_model": true,
+    "bounded_reformulation": true
+  },
+  "reward": 0,
+  "usage": {
+    "input_tokens": 8180,
+    "output_tokens": 1086,
+    "cached_tokens": 4736,
+    "generation_ms": 7499,
+    "requests": 4
+  },
+  "billed_usd": null
+}
