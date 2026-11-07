@@ -110,3 +110,8 @@ v25复用固定Node Mobile的两个ABI、原包DeepSeek的桥/持久化模块及
 ## H3 Android 正式作品修改（11-07）
 
 v26沿用原版 DeepSeek core、Python 的版本/工具回执及桌面检查器所用的正式 GenerativeWidget。Android 私有 WebView 进程对隔离子帧做真实触摸、输入和重载检查，模型不能提交自己的判定。独立 App 包通过伪造文字/输入、跨来源请求、取消并重新检查。在原模拟器正式 App，真实 GPT-6.1 Sol 修改了已提交的棋盘，独立评分器对已保存的作品完成七步，旧版和原备注可用。首个请求网络失败，未消去这次记录。实测、耗时与适用边界见[Android 作品结果](results/2026-11-07-android-artifact-runtime.json)。
+
+
+## N08 诊断与局部编辑（11-07）
+
+原版检查、候选检查和正式提交都经过同一 DeepSeek core 与已有权限/回执宿主。对局部替换核对了 MIT 包 `@deepseek-ai/dsh-tool-fs` 与 `@deepseek-ai/dsh-fs-local` 0.2.0-rc.2 的 `parseEditArgs` / `applyLiteralEdit`。采用非空原文、唯一匹配和版本保护的做法。上游文件系统执行器包含路径、写回和符号链接语义，本功能的输入是绑定作品的内存字段，Python 使用现有权威源、字符串操作及已验证候选事务。另拒绝发生重叠的第二处匹配。未将这部分适配描述成直接调用上游文件编辑器。[上游工具包](https://www.npmjs.com/package/@deepseek-ai/dsh-tool-fs/v/0.2.0-rc.2) · [上游实现包](https://www.npmjs.com/package/@deepseek-ai/dsh-fs-local/v/0.2.0-rc.2) · [实测](results/2026-11-07-curve-repair/README.md)。

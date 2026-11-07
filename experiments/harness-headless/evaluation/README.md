@@ -34,3 +34,12 @@ node experiments/harness-headless/android/check_local_board.cjs "$APP_CDP" "$SYN
 ```
 
 未提交状态的 DeepSeek 成功试验在隔离检查包内完成。测量中使用临时鉴权转发，将主请求交给官方 DeepSeek，在转发前检查合成备注标记和具体两枚棋子的状态是否出现在请求与工具结果中；原版种子棋盘由固定夹具提供。9 个主模型请求均通过，本机 App 自行运行循环、验证和发布。临时提供方已移除，原正式 App 的配置未动。
+
+
+## N08 刷新后故障
+
+[N08 报告与原始试验](../results/2026-11-07-curve-repair/README.md)保留首版及补充行为分。沿用上面的依赖和命令。App 用 `n06_app.py --case N08` 分别选择 `nautilus-legacy` / `nautilus-core`，原生四产品用 `n06_native.py --case N08`。每次用新的结果路径；配置版本、准入工具、原版/候选检查次数与墙钟上限在 `n08-suite.json`、`n08-native-suite.json` 中冻结。N08 原生组最多三次原版与候选合计的有效检查；Nautilus 新增诊断后的额度独立。补充评分离线重放保存的合成候选：
+
+```sh
+PYTHONPATH=backend .venv/bin/python experiments/harness-headless/evaluation/regrade_n08.py --node "$NODE" experiments/harness-headless/results/2026-11-07-curve-repair/candidates/*.json
+```

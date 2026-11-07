@@ -31,12 +31,12 @@ final class BoardArchiveProbe {
         PyObject globals = python.getBuiltins().callAttr("dict");
         globals.callAttr("__setitem__", "context", context);
         globals.callAttr("__setitem__", "check_name", checkName);
-        globals.callAttr("__setitem__", "fixture",asset(test.getContext(),"checker-stone.json"));
+        globals.callAttr("__setitem__", "fixture",asset(test.getContext(), "repair".equals(checkName) ? "n08-broken-curve.json" : "checker-stone.json"));
         python.getBuiltins().callAttr("exec",asset(test.getContext(),"check_artifact_runtime.py"),globals);
         JSONObject cases = new JSONObject(globals.callAttr("__getitem__","report").toString());
         report.putString("checks",cases.toString());
-        if ("network".equals(checkName)) {
-            if (!cases.getBoolean("passed")) throw new IllegalStateException("Isolation failed: " + cases);
+        if ("network".equals(checkName) || "repair".equals(checkName)) {
+            if (!cases.getBoolean("passed")) throw new IllegalStateException("Device check failed: " + cases);
         } else if (!"1.text".equals(cases.getJSONObject("false_claim").optString("failed_step"))
                 || !"1.value".equals(cases.getJSONObject("fake_value").optString("failed_step"))
                 || !cases.getJSONObject("touched").has("local_state_shape")

@@ -23,7 +23,7 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         try {
             String app = getTargetContext().getPackageName();
             if (!app.equals("com.nautilus.homepreview.harnesscheck")) throw new IllegalStateException("wrong target");
-            if ("archive".equals(checkName) || "network".equals(checkName)) {
+            if ("archive".equals(checkName) || "network".equals(checkName) || "repair".equals(checkName)) {
                 BoardArchiveProbe.run(this, report, checkName);
                 finish(Activity.RESULT_OK, report);
                 return;

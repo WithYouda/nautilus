@@ -91,7 +91,8 @@ class Interaction:
         self.healthy()
 
     def healthy(self):
-        require(not self.eval("!!document.querySelector('#root [role=alert]')"), '作品报告了运行错误')
+        issue = self.eval("window.checkerRuntimeError() || (document.querySelector('#root [role=alert]') ? '作品报告了运行错误' : null)")
+        require(not issue, issue or '作品报告了运行错误')
 
     def snapshot(self):
         self.eval('window.checkerResetMirror()')
@@ -115,11 +116,17 @@ class Interaction:
 
     def click(self, selector, node, first=False):
         require(node.get('visible') and node.get('enabled'), '目标不可点击')
-        target = self.fields(selector, first)['target']
+        sample = self.fields(selector, first)
+        target = sample['target']
         require(target and target['id'] == node['id'] and target['tag'] == node['tag'], '目标已变化或被遮挡')
         point = self.eval('window.checkerTouchPoint(' + js(target['x']) + ',' + js(target['y']) + ')')
         require(point, '目标在触摸区域之外')
         self.view.tap(*point)
+        def delivered():
+            receipt = self.eval('window.checkerTouchReceipt()')
+            return receipt if receipt and receipt['serial'] > sample['touchSerial'] else None
+        receipt = self.until(delivered, '本机未收到这次点击')
+        require(receipt['intended'], '实际点击目标与选择器不符')
 
     def reload(self):
         before = self.fields()
@@ -154,6 +161,7 @@ class Interaction:
                 self.until(lambda: self.control_value(item['selector'], item['value']), '输入值没有保存')
         else:
             def asserted():
+                self.healthy()
                 node = self.observe(item['selector'])
                 if op == 'absent':
                     return node['count'] == 0
@@ -166,7 +174,13 @@ class Interaction:
                 if op == 'value':
                     return self.control_value(item['selector'], item['value'], node)
                 return False
-            self.until(asserted, '目标与' + op + '断言不同')
+            try:
+                self.until(asserted, '目标与' + op + '断言不同')
+            except ValueError as error:
+                if op == 'text' and str(error) == '目标与text断言不同':
+                    observed = self.observe(item['selector'])
+                    raise ValueError('文本断言不同，实际为 ' + str(observed.get('text', '目标缺失或不唯一'))[:160]) from error
+                raise
         self.healthy()
 
     def control_value(self, selector, expected, node=None):
@@ -254,7 +268,7 @@ def check(view, raw):
         run.reload()
         result['steps'].append(stage)
         try:
-            shape = run.compatibility()
+            shape = None if request.get('inspect_original') else run.compatibility()
         except ValueError:
             shape = None
         if shape:

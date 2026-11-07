@@ -17,8 +17,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 26
-        versionName = "2026.11.07.26"
+        versionCode = 27
+        versionName = "2026.11.07.27"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -71,6 +71,14 @@ val prepareCheckerAssets by tasks.registering(Exec::class) {
 }
 android.sourceSets.getByName("main").assets.srcDir(checkerAssets.get().asFile)
 tasks.named("preBuild") { dependsOn(prepareCheckerAssets) }
+
+val repairTestAssets = layout.buildDirectory.dir("artifact-repair-test-assets")
+val copyRepairFixture by tasks.registering(Copy::class) {
+    from(rootProject.file("../../experiments/harness-headless/evaluation/n08-broken-curve.json"))
+    into(repairTestAssets)
+}
+android.sourceSets.getByName("androidTest").assets.srcDir(repairTestAssets.get().asFile)
+tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach { dependsOn(copyRepairFixture) }
 
 val coreRoot = rootProject.file("../../experiments/harness-headless")
 val prepareHarness by tasks.registering(Exec::class) {

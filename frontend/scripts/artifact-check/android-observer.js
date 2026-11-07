@@ -27,6 +27,21 @@
     const rectW = get(DOMRectReadOnly.prototype, 'width'), rectH = get(DOMRectReadOnly.prototype, 'height');
     const input = get(HTMLInputElement.prototype, 'value'), checked = get(HTMLInputElement.prototype, 'checked');
     const textarea = get(HTMLTextAreaElement.prototype, 'value'), select = get(HTMLSelectElement.prototype, 'value');
+    let intendedTarget, touchSerial = 0;
+    const eventTarget = get(Event.prototype, 'target');
+    window.addEventListener('click', event => {
+      if (!event.isTrusted) return;
+      const el = eventTarget(event);
+      send({touch:{serial:++touchSerial, intended:!!intendedTarget &&
+        (intendedTarget === el || contains(intendedTarget, el))}});
+    }, true);
+    const errorMessage = get(ErrorEvent.prototype, 'message');
+    window.addEventListener('error', event => {
+      if (event.isTrusted && event instanceof ErrorEvent) send({runtimeError: errorMessage(event).slice(0, 400)});
+    }, true);
+    window.addEventListener('unhandledrejection', event => {
+      if (event.isTrusted) send({runtimeError: '作品的异步操作失败'});
+    }, true);
     port.onmessage = event => {
       const { key, selector, first } = data(event);
       const nodes = query('input:not([type=file]):not([type=password]),textarea,select');
@@ -44,18 +59,21 @@
         const matches = query(selector);
         if (listSize(matches) === 1 || (first && listSize(matches) > 0)) {
           const el = item(matches, 0);
+          intendedTarget = el;
           scroll(el, {block: 'center', inline: 'nearest', behavior: 'instant'});
           const rect = bounds(el), x = rectX(rect) + rectW(rect) / 2, y = rectY(rect) + rectH(rect) / 2;
           const hitNode = hit(x, y);
           if (hitNode === el || contains(el, hitNode)) target = {x, y, id: id(el), tag: tagName(el)};
         }
       }
-      send({ key, state: readState(), controls: fields, focused, target });
+      send({ key, state: readState(), controls: fields, focused, target, touchSerial });
     };
     window.parent.postMessage({ type: 'nautilus-check-channel' }, '*', [channel.port2]);
   }
   window.checkerHead = '<script>(' + connectObserver.toString() + ')()</script>';
-  const ports = new WeakMap();
+  const ports = new WeakMap(), errors = new WeakMap(), touches = new WeakMap();
+  window.checkerTouchReceipt = () => touches.get(live()?.contentWindow) ?? null;
+  window.checkerRuntimeError = () => errors.get(live()?.contentWindow) ?? null;
   window.addEventListener('message', event => {
     const source = event.source;
     if (!source || ![...document.querySelectorAll('#root iframe')].some(f => f.contentWindow === source) ||
@@ -63,7 +81,12 @@
         event.data?.type !== 'nautilus-check-channel' || ports.has(source)) return;
     const port = event.ports[0];
     ports.set(source, port);
-    port.onmessage = reply => { if (live()?.contentWindow === source) window.measuredState = reply.data; };
+    port.onmessage = reply => {
+      if (live()?.contentWindow !== source) return;
+      if (typeof reply.data?.runtimeError === 'string') errors.set(source, reply.data.runtimeError);
+      else if (reply.data?.touch) touches.set(source, reply.data.touch);
+      else window.measuredState = reply.data;
+    };
   });
   window.measureLogicalState = (key, selector = null, first = false) => {
     const port = ports.get(live()?.contentWindow);

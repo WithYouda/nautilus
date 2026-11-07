@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from .generative_ui import MAX_BYTES, generation_allowed
 from .harness_journal import canonical, digest
@@ -13,6 +14,7 @@ from .providers import ProviderError
 CONTRACT = 'interaction/1'
 MAX_CANDIDATES = 3
 MAX_CHECKS = 3
+MAX_INSPECTIONS = 2
 CHECK_OPS = {'click', 'fill', 'visible', 'absent', 'text', 'value', 'state', 'reload'}
 ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state'}
 
@@ -62,8 +64,13 @@ def fence(code):
     return '\n\n```open-generative-ui\n' + code + '\n```'
 
 
-def revision_prompt(messages):
+def revision_prompt(messages, *, local_edits=True):
     messages = [dict(message) for message in messages]
+    if local_edits:
+        messages[0]['content'] += ('\n本轮有当前作品。先用artifact_read读取。修复报错时用artifact_inspect在原版复现。'
+            '只修局部行为时优先用artifact_edit逐字替换必要片段，保留其他内容；需要整体改写时使用artifact_propose。'
+            '候选用artifact_verify检查实际操作和刷新，再用artifact_commit提交。另做独立作品用artifact_create；宿主负责附上作品。')
+        return messages
     messages[0]['content'] += ('\n本轮有当前作品。修改它时先artifact_read，使用artifact_propose、artifact_verify、artifact_commit。'
         '检查实际操作、刷新状态和用户指定的改变；失败时按检查结果修正。若要另做独立作品，用artifact_create给出完整定义。'
         '这两种方式都由宿主把选定作品附到回答；正文只写给用户的话。单纯解释可直接回答。')
@@ -83,8 +90,9 @@ def candidate_code(raw, *, allow_legacy=False):
 
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker):
+    def __init__(self, source, journal, checker, *, local_edits=True):
         self.source, self.journal, self.checker = source, journal, checker
+        self.local_edits = local_edits
 
     @property
     def parent(self):
@@ -106,7 +114,10 @@ class ArtifactRevision:
         self.source.resolve(self.source.reference)
         if self.records('artifact_standalone'):
             raise HarnessToolError('本轮已生成独立作品')
-        code, candidate = candidate_code(args['code'])
+        return self.store_candidate(args['code'])
+
+    def store_candidate(self, raw):
+        code, candidate = candidate_code(raw)
         key = 'candidate:' + candidate
         existing = self.records('artifact_candidate')
         if len(existing) >= MAX_CANDIDATES and not any(r['operation_key'] == key for r in existing):
@@ -114,6 +125,46 @@ class ArtifactRevision:
         meta = {'parent_digest': self.parent, 'candidate_digest': candidate}
         self.journal.apply_transactional(key, 'artifact_candidate', meta, lambda *_: {**meta, 'code': code})
         return canonical(meta)
+
+    @staticmethod
+    def validate_edit(args):
+        if (not isinstance(args, dict) or set(args) != {'base_digest', 'edits'} or not isinstance(args['base_digest'], str)
+                or not isinstance(args['edits'], list) or not 1 <= len(args['edits']) <= 16):
+            raise HarnessToolError('请选择原版或本轮候选，提供1至16处替换')
+        for edit in args['edits']:
+            strings(edit, ('field', 'old_string', 'new_string'))
+            if not edit['old_string'] or edit['old_string'] == edit['new_string']:
+                raise HarnessToolError('待替换的片段须非空，且须与替换后内容不同')
+        if sum(len((e['old_string'] + e['new_string']).encode()) for e in args['edits']) > MAX_BYTES:
+            raise HarnessToolError('替换内容过大')
+
+    async def edit(self, args):
+        self.validate_edit(args)
+        definition, _ = self.source.bound(self.source.reference)
+        if self.records('artifact_standalone'):
+            raise HarnessToolError('本轮已生成独立作品')
+        base = args['base_digest']
+        code = definition['code'] if base == self.parent else self.result('artifact_candidate', 'candidate:' + base)['code']
+        spec = json.loads(code)
+        for edit in args['edits']:
+            field = edit['field']
+            container, key = spec, field
+            if field not in ('html', 'css', 'jsFunctions'):
+                match = re.fullmatch(r'jsExpressions\.(0|[1-9][0-9]{0,3})', field)
+                if match is None or int(match[1]) >= len(spec.get('jsExpressions', [])):
+                    raise HarnessToolError('请选择现有的HTML、CSS、函数或表达式字段')
+                container, key = spec['jsExpressions'], int(match[1])
+            if isinstance(container, dict) and not isinstance(container.get(key), str):
+                raise HarnessToolError('所选字段不是现有文本')
+            text = container[key]
+            old = edit['old_string']
+            first = text.find(old)
+            if first == -1 or text.find(old, first + 1) != -1:
+                raise HarnessToolError('片段需要在所选字段中恰好出现一次，请读取源并补足上下文')
+            container[key] = text.replace(old, edit['new_string'], 1)
+        if spec == json.loads(code):
+            raise HarnessToolError('这些替换没有改变作品')
+        return self.store_candidate(json.dumps(spec, ensure_ascii=False, separators=(',', ':')))
 
     async def create(self, args):
         strings(args, ('code',))
@@ -129,23 +180,42 @@ class ArtifactRevision:
     async def verify(self, args, call_id):
         self.validate_verify(args)
         candidate = self.result('artifact_candidate', 'candidate:' + args['candidate_digest'])
-        source = json.loads(self.source.resolve(self.source.reference))
-        initial = source['submitted_state']
-        key = 'verify:' + call_id
-        info = {'contract': CONTRACT, 'parent_digest': self.parent, 'candidate_digest': args['candidate_digest'],
-                'checks_digest': digest(args['checks']), 'state_digest': digest(initial)}
-        attempts = self.records('artifact_verdict')
-        if len(attempts) >= MAX_CHECKS and not any(r['operation_key'] == key for r in attempts):
-            raise HarnessToolError('本轮作品检查次数已用完')
-        prior = self.journal.prepare_effect(key, 'artifact_verdict', info)
+        definition, initial = self.source.bound(self.source.reference)
+        result = await self.run_checks(candidate, args['checks'], call_id, definition, initial, original=False)
+        if not result['passed']:
+            raise HarnessToolError(canonical(result))
+        return canonical(result)
+
+    def validate_inspect(self, args):
+        if not isinstance(args, dict) or set(args) != {'parent_digest', 'checks'} or args['parent_digest'] != self.parent:
+            raise HarnessToolError('请选择本轮原作品及需要检查的操作')
+        check_plan(args['checks'])
+
+    async def inspect(self, args, call_id):
+        self.validate_inspect(args)
+        definition, initial = self.source.bound(self.source.reference)
+        original = {'candidate_digest': self.parent, 'code': definition['code']}
+        result = await self.run_checks(original, args['checks'], call_id, definition, initial, original=True)
+        return canonical(result)
+
+    async def run_checks(self, candidate, checks, call_id, definition, initial, *, original):
+        name = 'artifact_diagnosis' if original else 'artifact_verdict'
+        limit = MAX_INSPECTIONS if original else MAX_CHECKS
+        key = ('inspect:' if original else 'verify:') + call_id
+        info = {'contract': CONTRACT, 'parent_digest': self.parent, 'candidate_digest': candidate['candidate_digest'],
+                'checks_digest': digest(checks), 'state_digest': digest(initial)}
+        attempts = self.records(name)
+        if len(attempts) >= limit and not any(r['operation_key'] == key for r in attempts):
+            raise HarnessToolError('本轮原版检查次数已用完' if original else '本轮作品检查次数已用完')
+        prior = self.journal.prepare_effect(key, name, info)
         if prior['state'] == 'applied':
-            if not prior['result']['passed']:
-                raise HarnessToolError(canonical(prior['result']))
-            return canonical(prior['result'])
+            return prior['result']
         if prior['state'] != 'new':
             raise HarnessToolError('此前检查尚无可用回执，请重新发起检查')
         request = {'contract': CONTRACT, 'parent_digest': self.parent, 'candidate': candidate['code'],
-                   'checks': args['checks'], 'initial': initial, 'parent_spec': source['spec']}
+                   'checks': checks, 'initial': initial, 'parent_spec': definition['spec']}
+        if original:
+            request['inspect_original'] = True
         try:
             verdict = await self.checker.check(request, self.parent, candidate['candidate_digest'])
         except (OSError, HarnessToolError) as error:
@@ -153,10 +223,8 @@ class ArtifactRevision:
                        str(error) if isinstance(error, HarnessToolError) else '作品检查宿主不可用'}
         self.source.check()
         result = {**verdict, **info, 'receipt': key}
-        self.journal.apply_transactional(key, 'artifact_verdict', info, lambda *_: result)
-        if not result['passed']:
-            raise HarnessToolError(canonical(result))
-        return canonical(result)
+        self.journal.apply_transactional(key, name, info, lambda *_: result)
+        return result
 
     @staticmethod
     def validate_verify(args):
@@ -188,11 +256,18 @@ class ArtifactRevision:
             'required': ['op'], 'additionalProperties': False}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
-        return [
+        tools = [
             HarnessTool(tool_schema('artifact_create', '仅用于用户要另做独立作品。提供完整JSON，宿主随回答附上；不继承旧作品状态。'
                 '修改当前作品请用artifact_propose。', {'code': string}), lambda a: strings(a, ('code',)), self.create),
             HarnessTool(tool_schema('artifact_propose', '修改当前作品时先读取原版并提交完整候选JSON。后续必须检查并提交，通过前不覆盖原版。',
                 {'parent_digest': string, 'code': string}), lambda a: strings(a, ('parent_digest', 'code')), self.propose),
+            HarnessTool(tool_schema('artifact_edit', '局部修复优先逐字替换。base_digest为原版或本轮候选摘要，field为html、css、'
+                'jsFunctions或jsExpressions.索引。每个old_string必须唯一，全部成功后返回新候选摘要；仍须检查和提交。',
+                {'base_digest': string, 'edits': {'type': 'array', 'items': parameters({
+                    'field': string, 'old_string': string, 'new_string': string})}}), self.validate_edit, self.edit),
+            HarnessTool(tool_schema('artifact_inspect', '在原作品按给定动作复现故障。用artifact_read的digest；checks与artifact_verify相同。'
+                '原版结果仅用于诊断。', {'parent_digest': string, 'checks': {'type': 'array', 'items': step}}),
+                self.validate_inspect, unavailable, execute_scoped=self.inspect),
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'
                 'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。',
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),
@@ -201,6 +276,9 @@ class ArtifactRevision:
                 {'candidate_digest': string, 'receipt': string}), self.validate_commit, unavailable, effect='transactional',
                 operation_key=lambda _: 'answer', execute_transactional=lambda conn, args, key: canonical(args)),
         ]
+        if not self.local_edits:
+            return [tool for tool in tools if tool.schema['name'] not in ('artifact_edit', 'artifact_inspect')]
+        return tools
 
     def publication(self, text):
         commits = self.records('artifact_commit')

@@ -40,10 +40,12 @@ class HarnessRuntime:
             chats, state = conversation
             durable = prepare(chats, state, provider, messages, toolset, check, self.checker)
         messages = durable.pop('messages', messages)
-        from .artifact_revision import MAX_CANDIDATES, MAX_CHECKS
+        from .artifact_revision import MAX_CANDIDATES, MAX_CHECKS, MAX_INSPECTIONS
         work_tools = durable.get('tools', [])
         revision = any(tool.schema['name'] == 'artifact_commit' for tool in work_tools)
         work_steps = 2 + MAX_CANDIDATES + MAX_CHECKS if revision else len(work_tools)
+        if revision and any(tool.schema['name'] == 'artifact_inspect' for tool in work_tools):
+            work_steps += MAX_INSPECTIONS
         steps = 1 + (toolset.budget if toolset else 0) + work_steps
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,

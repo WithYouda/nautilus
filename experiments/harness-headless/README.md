@@ -1,6 +1,6 @@
 # DeepSeek headless core 可行性试验
 
-H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v26均已接原版循环和受检作品发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
+H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v27均已接原版循环、原作品诊断、局部编辑和受检发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org

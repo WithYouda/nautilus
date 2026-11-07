@@ -22,6 +22,8 @@ public final class ArtifactView implements AutoCloseable {
     private WebView view;
     private volatile boolean gone;
     private final int width, height;
+    private long lastTap;
+    private float lastX, lastY;
 
     ArtifactView(Context context) throws Exception {
         this.context = context;
@@ -55,6 +57,7 @@ public final class ArtifactView implements AutoCloseable {
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setBlockNetworkLoads(true);
+        view.getSettings().setSupportZoom(false);
         view.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
         CookieManager.getInstance().setAcceptCookie(false); // Dedicated process/profile.
         view.setWebViewClient(new WebViewClient() {
@@ -102,6 +105,14 @@ public final class ArtifactView implements AutoCloseable {
     public void tap(double fx, double fy) throws Exception {
         float x = (float)(fx * width), y = (float)(fy * width);
         if (!(x >= 0 && x < width && y >= 0 && y < height)) throw new IOException("Target outside viewport");
+        // Check plans specify separate taps. A second tap on the same control
+        // must not become a system double-tap/zoom, even across a fast reload.
+        int slop = ViewConfiguration.get(context).getScaledDoubleTapSlop();
+        long pause = lastTap + ViewConfiguration.getDoubleTapTimeout() + 1 - SystemClock.uptimeMillis();
+        if (pause > 0 && Math.abs(x-lastX) <= slop && Math.abs(y-lastY) <= slop) Thread.sleep(pause);
+        this.<Boolean>onUI(done -> view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long ignored) { done.accept(true); }
+        }));
         this.<Boolean>onUI(done -> {
             long start = SystemClock.uptimeMillis();
             for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
@@ -109,6 +120,7 @@ public final class ArtifactView implements AutoCloseable {
                 event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
                 view.dispatchTouchEvent(event); event.recycle();
             }
+            lastTap = SystemClock.uptimeMillis(); lastX = x; lastY = y;
             done.accept(true);
         });
     }

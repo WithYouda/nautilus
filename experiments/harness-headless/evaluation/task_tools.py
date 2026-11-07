@@ -26,7 +26,7 @@ def build(board, case):
             raise ValueError(receipt['error'])
         return receipt['result']
 
-    @server.tool()
+    @server.tool(description='读取当前作品、版本及可用的棋子状态。' if case == 'N06' else '读取当前作品、版本及可用的状态。')
     def artifact_read() -> str:
         """读取当前作品、版本及可用的状态。"""
         return call('artifact_read')

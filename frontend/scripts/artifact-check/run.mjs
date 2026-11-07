@@ -16,7 +16,7 @@ if (request.contract === 'interaction/1' && typeof request.candidate === 'string
     && (request.contract === 'N06/board-v1'
         || (request.contract === 'N06/published-v1' && Object.hasOwn(request, 'published_initial')))) {
   console.log(JSON.stringify(await verifyBoardRevision(request)));
-} else if (['N08/reproduce-v1','N08/repair-v1'].includes(request.contract)
+} else if (['N08/reproduce-v1','N08/repair-v1','N08/behavior-v2'].includes(request.contract)
     && typeof request.parent === 'string' && typeof request.candidate === 'string') {
   console.log(JSON.stringify(await gradeCurve(request)));
 } else {

@@ -79,10 +79,15 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
         from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
         tools.append(artifact.tool(references, restored['sources']))
         if checker is not None and generation_allowed(snapshot):
-            state.artifact_revision = ArtifactRevision(artifact, journal, checker)
+            previous = snapshot.get('executor') or {}
+            # Preserve the exact prompt, tool configuration and budget of v2 journals.
+            local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
+            if local_edits:
+                executor['adapter_version'] = 3
+            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
-            initial = revision_prompt(initial)
+            initial = revision_prompt(initial, local_edits=local_edits)
             if toolset:
                 toolset.messages = initial
         executor['artifact_source'] = artifact.reference

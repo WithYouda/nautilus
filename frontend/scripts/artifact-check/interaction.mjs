@@ -76,7 +76,7 @@ export async function verifyInteraction(request) {
       stage = 'reload_state';
       await reload();
       result.steps.push(stage);
-      const shape = await probeCompatibility({ page, frame, parent: request.parent_spec, candidate: spec, checks, mount, initial });
+      const shape = request.inspect_original ? null : await probeCompatibility({ page, frame, parent: request.parent_spec, candidate: spec, checks, mount, initial });
       return { ...result, passed: true, ...(shape ? { local_state_shape: shape } : {}) };
     });
   } catch (error) {

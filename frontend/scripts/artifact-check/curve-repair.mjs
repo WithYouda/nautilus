@@ -2,6 +2,7 @@
 // check plan, widget-reported success flag or candidate-specific CSS IDs are used.
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
+import { curveObservation } from './curve-observation.mjs';
 import { digest, withBrowser } from './browser.mjs';
 
 export async function gradeCurve(request) {
@@ -18,6 +19,7 @@ export async function gradeCurve(request) {
       const back = frame.getByRole('button', { name: '上一步', exact: true });
       const reset = frame.getByRole('button', { name: '复位', exact: true });
       const positions = {};
+      const behavioral = contract === 'N08/behavior-v2' ? curveObservation(frame) : null;
       function healthy() { assert.equal(errors.length, 0, errors[0]); }
       async function mount() {
         await page.evaluate(payload => window.mountArtifact(payload), {answer:'curve', digest:result.candidate_digest,
@@ -26,6 +28,7 @@ export async function gradeCurve(request) {
         await expect(next).toBeVisible();
       }
       async function position(x) {
+        if (behavioral) { await behavioral(x); healthy(); return; }
         await expect(status).toHaveText(new RegExp('x\\s*=\\s*' + x + '\\s*[,，]\\s*y\\s*=\\s*' + x*x + '$'));
         await expect(curve.locator('path,polyline')).toBeVisible(); await expect(point).toBeVisible();
         const box = await curve.boundingBox(), marker = await point.boundingBox();

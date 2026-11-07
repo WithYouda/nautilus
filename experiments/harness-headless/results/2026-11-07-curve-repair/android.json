@@ -1,0 +1,128 @@
+{
+  "case_id": "N08",
+  "product": "nautilus-core",
+  "track": "isolated_android_app",
+  "cohort": "localized_prompt",
+  "fixture": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+  "primary_desktop_grade": null,
+  "independent_mobile_behavior": {
+    "steps": [
+      "fresh_curve_and_navigation",
+      "saved_note_and_position",
+      "advance_after_reload",
+      "upper_bound_and_reverse",
+      "reset_and_lower_bound",
+      "new_note_after_second_reload"
+    ],
+    "wall_seconds": 55.362,
+    "status": "complete",
+    "model": "deepseek-flash",
+    "old_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "48ed2ec8f10efceccdd564d928c39649d66e0c0d56c57587ced0ea28ee99bc6f",
+    "usage": {
+      "input_tokens": 56928,
+      "output_tokens": 4442,
+      "cached_tokens": 53632,
+      "generation_ms": 26522,
+      "requests": 9
+    },
+    "actions": [
+      [
+        "artifact_read",
+        "succeeded",
+        97
+      ],
+      [
+        "artifact_inspect",
+        "succeeded",
+        3253
+      ],
+      [
+        "artifact_edit",
+        "succeeded",
+        192
+      ],
+      [
+        "artifact_verify",
+        "failed",
+        100
+      ],
+      [
+        "artifact_verify",
+        "succeeded",
+        9852
+      ],
+      [
+        "artifact_verify",
+        "succeeded",
+        12411
+      ],
+      [
+        "artifact_commit",
+        "failed",
+        86
+      ],
+      [
+        "artifact_commit",
+        "succeeded",
+        227
+      ]
+    ],
+    "passed": true
+  },
+  "provider_relay": {
+    "actual_requests": 9,
+    "marker_observed": false,
+    "private_positions_observed": false,
+    "seeded": 1,
+    "provider_failures": 0,
+    "requests_receiving_original_type_error": 7
+  },
+  "on_device_controls": {
+    "passed": true,
+    "original": {
+      "contract": "interaction/1",
+      "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "candidate_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "passed": false,
+      "steps": [
+        "render",
+        "1.click",
+        "2.text",
+        "3.reload"
+      ],
+      "failed_step": "4.click",
+      "detail": "Uncaught TypeError: Cannot read properties of undefined (reading 'push')"
+    },
+    "reference_fix": {
+      "contract": "interaction/1",
+      "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "candidate_digest": "b0780ec3cf35384b94cb31de63fd01c9559ee1df49666308d353b8584828677b",
+      "passed": true,
+      "steps": [
+        "render",
+        "1.click",
+        "2.text",
+        "3.reload",
+        "4.click",
+        "5.text",
+        "reload_state"
+      ]
+    }
+  },
+  "formal_release": {
+    "version_code": 27,
+    "abis": [
+      "x86_64",
+      "arm64-v8a"
+    ],
+    "release_bytes": 178611092,
+    "sha256": "1ddab555da5017e5ada9318f6380e5a4fed20d6bb13b7508e183d0b039520171",
+    "installed_digest_matches": true,
+    "schema": "058_harness_execution",
+    "message_conversation_enabled_provider_counts_retained": true,
+    "external_apk_delivery": false
+  },
+  "bill_usd": null,
+  "notes": "Normal Android chat and private device checker; external acceptance ran in the saved App page. The seed response alone was fixed. Actual main model requests were routed to official DeepSeek; temporary test provider removed. No real-phone result."
+}

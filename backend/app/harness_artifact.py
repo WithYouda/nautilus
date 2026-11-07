@@ -23,7 +23,7 @@ def select_artifact(snapshot, messages):
     return None
 
 
-def source_spec(database, conversation_id, snapshot, reference):
+def _source_definition(database, conversation_id, snapshot, reference):
     source = database.fetchone(
         """SELECT m.id,m.status,m.content,r.config_snapshot_json FROM message m
            LEFT JOIN ai_run r ON r.response_message_id=m.id
@@ -35,7 +35,11 @@ def source_spec(database, conversation_id, snapshot, reference):
     answer = {'id': source['id'], 'interactive': answer_definitions(source, json.loads(source['config_snapshot_json'] or '{}'))}
     if select_artifact(snapshot, {answer['id']: answer}) != reference:
         raise HarnessJournalError('artifact_source_unavailable')
-    return next(item['spec'] for item in answer['interactive'] if item['digest'] == reference['digest'])
+    return next(item for item in answer['interactive'] if item['digest'] == reference['digest'])
+
+
+def source_spec(database, conversation_id, snapshot, reference):
+    return _source_definition(database, conversation_id, snapshot, reference)['spec']
 
 
 class ArtifactRead:
@@ -43,7 +47,7 @@ class ArtifactRead:
         self.chats, self.owner, self.run_id = chats, owner, run_id
         self.reference, self.check = reference, check
 
-    def resolve(self, reference):
+    def bound(self, reference):
         self.check()
         run = self.chats.owned_run(self.owner, self.run_id)
         snapshot = json.loads(run['config_snapshot_json'])
@@ -53,10 +57,13 @@ class ArtifactRead:
         # The existing projection checks answer completion, presentation policy,
         # content clearing, ownership, and the authoritative code digest.
         self.chats.owned_conversation(self.owner, run['conversation_id'])
-        spec = source_spec(self.chats.database, run['conversation_id'], snapshot, reference)
-        attempt = snapshot.get('interactive_attempt') or {}
-        return canonical({'answer_id': reference['answer_id'], 'digest': reference['digest'], 'spec': spec,
-                          'submitted_state': attempt.get('state')})
+        definition = _source_definition(self.chats.database, run['conversation_id'], snapshot, reference)
+        return definition, (snapshot.get('interactive_attempt') or {}).get('state')
+
+    def resolve(self, reference):
+        definition, initial = self.bound(reference)
+        return canonical({'answer_id': reference['answer_id'], 'digest': reference['digest'], 'spec': definition['spec'],
+                          'submitted_state': initial})
 
     def tool(self, references, sources):
         def validate(args):

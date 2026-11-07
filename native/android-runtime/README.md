@@ -229,3 +229,10 @@ adb -s emulator-5556 shell am instrument -w -e check network com.nautilus.homepr
 ```
 
 第一项核对谎报棋子、原生落子/刷新、局部状态兼容、实际输入、伪造保存值、取消及再次检查。第二项通过移动端本机测试服务观察候选请求数，且检查候选无法访问父页。两者应返回 -1。正式模拟器 App 的独立 N06 评分用 [check_published_board.cjs](../../experiments/harness-headless/android/check_published_board.cjs) 访问已保存的合成分支；外部调试仅属于测量，正式检查器不依赖 ADB 或 DevTools。小米13与真实后台生命周期仍待覆盖。
+
+
+## v27 原作品报错与局部修复
+
+Android 作品专用进程从可信启动时建立的私有通道取得原版运行错误及实际点击回执。单击重放会等待渲染提交，连续点击同一位置按两个独立用户操作投递。原作品的诊断回执不能发布。局部替换、候选验证和发布继续由共享 Python / 原版 core 执行。独立模拟器的真实 DeepSeek 平方曲线修复通过正式界面的六组操作；正式 v27 已保留数据安装于原模拟器。[N08 设备结果](../../experiments/harness-headless/results/2026-11-07-curve-repair/android.json)。
+
+定向设备用例使用与 v26 相同的测试包目标，执行 `am instrument -w -e check repair com.nautilus.homepreview.harnesscheck.test/com.nautilus.runtime.HarnessRecoveryCheck`。它在原作品上复现刷新后前进的实际 TypeError，要求参考修复通过同一动作。结果码为 -1。

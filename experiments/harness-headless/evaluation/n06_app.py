@@ -32,11 +32,11 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def seed_provider(request, code):
+def seed_provider(request, code, introduction):
     body = json.loads(request.content)
     if not body.get('stream'):
         return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
-    text = '初始作品。\n```open-generative-ui\n' + code + '\n```'
+    text = introduction + '\n```open-generative-ui\n' + code + '\n```'
     event = {'choices': [{'delta': {'content': text}, 'finish_reason': 'stop'}]}
     return httpx.Response(200, text='data: ' + json.dumps(event) + '\n\ndata: [DONE]\n\n')
 
@@ -130,8 +130,9 @@ def run(args):
                            learning_database_path=root / 'learning.sqlite3', harness_node=None)
         Database(settings.database_path, settings.migrations_dir).close()
         open_learning_database(settings.learning_database_path, migrate=True).close()
-        with TestClient(create_app(settings, provider_transport=httpx.MockTransport(lambda req: seed_provider(req, parent)))) as client:
-            configure(client, 'https://fixture.invalid/v1', 'seed-work', 'openai_compatible', suite['provider_timeout_seconds'])
+        intro = '初始棋盘。' if args.case == 'N06' else '初始作品。'
+        with TestClient(create_app(settings, provider_transport=httpx.MockTransport(lambda req: seed_provider(req, parent, intro)))) as client:
+            configure(client, 'https://fixture.invalid/v1', 'seed-board' if args.case == 'N06' else 'seed-work', 'openai_compatible', suite['provider_timeout_seconds'])
             cid = api(client, 'POST', '/api/ai/conversations', {'title': args.case, 'context_scope': 'independent'})['conversation']['id']
             _, source, _ = send(client, cid, {'content': suite.get('seed_task', '做一个可落子、撤销、重开、讨论且带备注输入的八乘八棋盘。'),
                                               'client_message_id': 'artifact-seed'})

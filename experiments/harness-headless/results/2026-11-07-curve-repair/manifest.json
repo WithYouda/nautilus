@@ -8,5 +8,16 @@
     "experiments/harness-headless/evaluation/n08-native-suite.json": "0e6fa18b88e63c5c448f5b177e0d3767e4bb85fa6cf000eeefdf82a1f16e3914",
     "frontend/scripts/artifact-check/curve-repair.mjs": "d4d3a7de19592122f0dbf460c46749b0c86e54e52ed11e08a526603d03f9189c"
   },
-  "first_trials_sha256": "58dbb82f3c376795bbea7492e503218509dab399315ad61cdbc03d938f187353"
+  "first_trials_sha256": "58dbb82f3c376795bbea7492e503218509dab399315ad61cdbc03d938f187353",
+  "frozen_primary_grader_commit": "a43801c",
+  "diagnostic_trials_sha256": "af742f30bce5c904596318e4fed329c54aa924e2835045d9507b64ee601097b5",
+  "supplemental_contract": "N08/behavior-v2",
+  "supplemental_file_sha256": "87b08401e34933f46c87ffee98a4be5e1bb37aacddcc320991b2419340b1033f",
+  "shared_sequence_sha256": "3084dff11ee90af20277ab4ea92030db443954d746de6ed1682debf0dde0afa5",
+  "supplemental_controls": {
+    "restored_behavior": "b0780ec3cf35384b94cb31de63fd01c9559ee1df49666308d353b8584828677b",
+    "static_marker": "9463ed2076de1fc8e2b86cd69c746cc06425a47ffa2a1d615aa4822ba6cae1fe"
+  },
+  "desktop_trial_count": 9,
+  "mobile_trial_count": 1
 }

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from dataclasses import replace
 from uuid import uuid4
@@ -14,6 +15,7 @@ from test_ai_conversations import authorize, configure_provider
 from test_generative_ui import answer_body, board
 from test_harness_bridge import NODE, require_core
 from test_search_runtime import answer_chunk, chat_stream
+from test_harness_journal import journal_world
 from test_teaching_output_runtime import new_chat, send
 
 
@@ -309,3 +311,57 @@ async def test_local_inheritance_requires_the_candidate_to_restore_an_observable
                                    'initial': None}, old, new)
     assert verdict['passed'], verdict
     assert bool(verdict.get('local_state_shape')) == restore_moves
+
+
+def test_scoped_edits_and_original_diagnoses_use_distinct_receipts(journal_world):
+    from types import SimpleNamespace
+    from app.artifact_revision import ArtifactRevision, candidate_code, revision_prompt
+    from app.harness_model import HarnessToolError
+    from test_harness_journal import journal, start
+
+    from app.harness_journal import canonical
+    from test_generative_ui import EXAMPLES
+    store = journal(journal_world)
+    start(store)
+    code = (EXAMPLES / 'generated-board.json').read_text().strip()
+    _, parent = candidate_code(code)
+    spec = json.loads(code)
+    definition = {'spec': spec, 'code': code}
+    source = SimpleNamespace(reference={'digest':parent}, bound=lambda ref:(definition,None), check=lambda:None)
+    calls = []
+    class Checker:
+        async def check(self, request, parent_digest, candidate_digest):
+            calls.append(request)
+            return {'contract':request['contract'],'parent_digest':parent_digest,
+                    'candidate_digest':candidate_digest,'passed':True,'steps':['render']}
+
+    revision = ArtifactRevision(source, store, Checker())
+    legacy = ArtifactRevision(source, store, Checker(), local_edits=False)
+    assert [t.schema['name'] for t in legacy.tools()] == ['artifact_create','artifact_propose','artifact_verify','artifact_commit']
+    assert 'artifact_edit' not in revision_prompt([{'role':'system','content':'fixture'}], local_edits=False)[0]['content']
+    plan = {'parent_digest':parent,'checks':[{'op':'visible','selector':'#board'}]}
+    first = json.loads(asyncio.run(revision.inspect(plan,'source-call')))
+    assert first['passed'] and calls[0]['inspect_original'] and calls[0]['candidate'] == code
+    asyncio.run(revision.inspect(plan,'source-call'))
+    assert len(calls) == 1
+    with pytest.raises(HarnessToolError):
+        revision.validate_commit({'candidate_digest':parent,'receipt':first['receipt']})
+    with pytest.raises(HarnessToolError):
+        asyncio.run(revision.inspect(dict(plan,parent_digest='x'), 'foreign'))
+    change = {'field':'html','old_string':'棋盘探索','new_string':'棋盘练习'}
+    with pytest.raises(HarnessToolError):
+        asyncio.run(revision.edit({'base_digest': parent, 'edits':[change,dict(change,field='css',old_string='}')]}))
+    assert not revision.records('artifact_candidate')
+    for base, edits in [('unrelated',[change]),(parent,[dict(change,field='__proto__')]),
+                        (parent,[dict(change,field='jsExpressions.500')])]:
+        with pytest.raises(HarnessToolError):
+            asyncio.run(revision.edit({'base_digest':base,'edits':edits}))
+    result = json.loads(asyncio.run(revision.edit({'base_digest':parent,'edits':[change]})))
+    assert json.loads(asyncio.run(revision.edit({'base_digest':parent,'edits':[change]}))) == result
+    assert len(revision.records('artifact_candidate')) == 1
+    stored = revision.result('artifact_candidate','candidate:'+result['candidate_digest'])
+    assert json.loads(stored['code']) == {**spec, 'html':spec['html'].replace('棋盘探索','棋盘练习',1)}
+    update = dict(change, old_string='棋盘练习',new_string='棋盘推演')
+    second = json.loads(asyncio.run(revision.edit({'base_digest':result['candidate_digest'],'edits':[update]})))
+    assert second['parent_digest'] == parent and len(revision.records('artifact_candidate')) == 2
+    assert canonical(definition['spec']) == canonical(json.loads(code))
