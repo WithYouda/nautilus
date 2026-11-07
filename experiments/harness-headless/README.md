@@ -55,3 +55,13 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 当前普通聊天已开启引用journal，并用实际App记录验证了重新打开与明确继续；用户端保存/呈现语义尚待选择，续跑端点和入口仍未交付。图片、老师对话与原生搜索专用路径仍分开接入。配置、通过范围和旧失败见[复用记录](REUSE.md)。
 
 `conversation_prompt.py`共用实时与恢复的prompt组装；`harness_conversation.py`将执行绑定到现有owner/run；`harness_references.py`只解析宿主登记的精确引用。知识库恢复核对连接/当前选择及原始字节摘要，游标仅存版本ID和查询摘要。`knowledge-sources/2`要求可持久撤权fence，不把缺少该合同的早期实验记录当作等价权限。明确继续保留已消耗工具额度和模型尝试；未完成模型步骤可补一次，完整违规步骤不能借此越过预算。
+
+## N06 棋盘修改的工程试跑
+
+从项目根运行，沿用现有前端依赖、Chromium 和固定的原版 core 包。自装 Chromium 时设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`。默认使用故意损坏“重新开始”的脚本模型，返回逐步检查结果和选定版本。只使用公开棋盘，浏览器草稿在临时上下文中。
+
+```sh
+PYTHONPATH=backend .venv/bin/python experiments/harness-headless/n06.py
+```
+
+真实配置通过 `--live` 运行，使用 `N06_PROTOCOL`、`N06_BASE_URL`、`N06_MODEL`、`N06_API_KEY`。工具和评分器由宿主固定，每次最多9个模型步骤、3次浏览器检查、240秒。选定候选只产生评测输出；正式 App 目前接入作品读取。重开语义和旧版检查只适用于冻结的 N06 棋盘。

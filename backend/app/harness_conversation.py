@@ -5,6 +5,7 @@ import json
 import logging
 
 from .conversation_prompt import reload as reload_prompt
+from .harness_artifact import ArtifactRead
 from .harness_journal import HarnessJournal, HarnessJournalError, digest
 from .harness_references import HarnessReferences, PromptReference
 
@@ -47,6 +48,10 @@ def prepare(chats, state, provider, messages, toolset, check):
     resolvers = {'run_prompt': prompt.resolve}
     if toolset and toolset.knowledge:
         resolvers['knowledge_result'] = toolset.knowledge.resolve_result_reference
+    artifact = None
+    if restored['artifact']:
+        artifact = ArtifactRead(chats, state.identity_id, state.run_id, restored['artifact'], check)
+        resolvers['artifact_answer'] = artifact.resolve
     references = HarnessReferences(resolvers, check=check)
     journal = HarnessJournal(materials.db, materials.workspace_gate, owner=state.identity_id,
                              run_id=state.run_id, check=check, bodies_authorized=True, references=references)
@@ -54,6 +59,8 @@ def prepare(chats, state, provider, messages, toolset, check):
                 'prompt_schema_version': 1,
                 'policy_time': toolset.policy_time if toolset else None,
                 'policy_query': toolset.policy_query if toolset else None}
+    if artifact:
+        executor['artifact_source'] = artifact.reference
     with chats.database.transaction() as connection:
         connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND identity_id=? AND status='running'",
                            (json.dumps({'executor': executor}), state.run_id, state.identity_id))
@@ -65,7 +72,9 @@ def prepare(chats, state, provider, messages, toolset, check):
         value = current.get('search_trace') or {'mode': 'off', 'status': 'off', 'items': []}
         return {**value, 'requests': value.get('requests', [])}
 
-    return {'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
+    return {'tools': [artifact.tool(references, restored['sources'])] if artifact else [],
+            'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,
             'binding': {'application_run_id': state.run_id,
-                        'provider': snapshot['provider'], 'credential': snapshot['credential']}}
+                        'provider': snapshot['provider'], 'credential': snapshot['credential'],
+                        **({'artifact_source': artifact.reference} if artifact else {})}}

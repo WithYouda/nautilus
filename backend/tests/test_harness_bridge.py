@@ -302,3 +302,14 @@ async def test_context_or_outcome_mutations_are_rejected_before_next_request(mut
         assert len(requests) == 1
     finally:
         session.close()
+
+
+@pytest.mark.asyncio
+async def test_original_core_process_does_not_inherit_provider_environment(tmp_path, monkeypatch):
+    require_core()
+    monkeypatch.setenv('N06_API_KEY', 'synthetic-environment-check')
+    entry = tmp_path / 'check-environment.mjs'
+    entry.write_text("if (process.env.N06_API_KEY) process.exit(12);\n" + f"await import({json.dumps(SCRIPT.as_uri())});")
+    session = make_session('openai_compatible', lambda request: response('openai_compatible', call=False))
+    result = await run_harness(session, executable=NODE, script=entry, timeout=10)
+    assert result['status'] == 'succeeded', result

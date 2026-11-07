@@ -211,6 +211,12 @@ def definitions(content, *, complete=True, allow_generation=True):
     return [result]
 
 
+def answer_definitions(answer, snapshot):
+    from .generative_ui import generation_allowed
+    complete = answer['status'] == 'complete' and not (snapshot.get('source_scope') or {}).get('purged')
+    return definitions(answer['content'], complete=complete, allow_generation=generation_allowed(snapshot))
+
+
 def evaluate(expression, values):
     """Reference evaluator used for validation evidence and saved result summaries."""
     try:

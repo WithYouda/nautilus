@@ -1573,9 +1573,8 @@ class ConversationService:
             if item['role'] == 'user' and not (item['source_scope'] or {}).get('purged'):
                 item['interactive_attempt'] = snapshot.get('interactive_attempt')
             if item["role"] == "assistant":
-                from .interactive_learning import definitions
-                from .generative_ui import generation_allowed
-                item['interactive'] = definitions(item['content'], complete=item['status'] == 'complete' and not (item['source_scope'] or {}).get('purged'), allow_generation=generation_allowed(snapshot))
+                from .interactive_learning import answer_definitions
+                item['interactive'] = answer_definitions(item, snapshot)
                 if snapshot.get('branch_merge'):
                     from .branch_maps import public_merge_sources
                     item['merge_sources'] = public_merge_sources(self.database, identity_id, snapshot['branch_merge'].get('parents', []), 'conversation')

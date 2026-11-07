@@ -1,13 +1,14 @@
 """Private pipe transport for the original core.
 
 The application owns the fixed executable/script, total deadline and scope;
-no provider keys go into argv or IPC.
+the core receives only runtime environment variables and host-approved IPC.
 """
 from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
 import json
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -26,6 +27,9 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
     try:
         process = await asyncio.create_subprocess_exec(
             str(executable), str(script), stdin=asyncio.subprocess.PIPE,
+            env={name: os.environ[name] for name in (
+                'PATH', 'SystemRoot', 'WINDIR', 'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL',
+                'LD_LIBRARY_PATH', 'ANDROID_ROOT', 'ANDROID_DATA') if name in os.environ},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except BaseException as error:
         session.close()

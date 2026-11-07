@@ -33,8 +33,9 @@ class HarnessRuntime:
             from .harness_conversation import prepare
             chats, state = conversation
             durable = prepare(chats, state, provider, messages, toolset, check)
+        steps = 1 + (toolset.budget if toolset else 0) + len(durable.get('tools', ()))
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
-                              check=check, max_model_steps=toolset.budget + 1 if toolset else 1,
+                              check=check, max_model_steps=steps,
                               toolset=toolset, **durable)
 
 
@@ -238,7 +239,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     yield ProviderChunk('content', value.get('text', ''))
                 if toolset:
                     toolset.finish()
-                if not toolset or not toolset.knowledge or not toolset.knowledge.used:
+                artifact_called = (any(item.get('name') == 'artifact_read' for item in pending_starts.values())
+                                   or session.resuming and 'artifact_read' in session.tools)
+                if not artifact_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
                     yield ProviderChunk('model_turn', json.dumps(session.session.export_turn(), ensure_ascii=False))
                 yield ProviderChunk('completion', 'complete')
                 break

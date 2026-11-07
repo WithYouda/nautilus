@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-07",
+  "suite": "N06 engineering pilot",
+  "runtime": "desktop Chromium, Nautilus GenerativeWidget, DeepSeek original core on Node 24.21.0",
+  "source": "examples/interactive-learning/generated-input-check.json",
+  "production_scope": "artifact_read only",
+  "scope": "Fixture-bound verifier and candidate selection in an isolated trial. No application publication or Android behavior run.",
+  "trials": [
+    {
+      "case": "N06",
+      "contract": "N06/board-v1",
+      "mode": "scripted",
+      "model": "scripted-restart-fault",
+      "wall_seconds": 10.229,
+      "loop_status": "succeeded",
+      "model_requests": 5,
+      "tool_executions": 4,
+      "usage": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "cost": null,
+      "checks": [
+        {
+          "contract": "N06/board-v1",
+          "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+          "candidate_digest": "5964f0abc9a5e9e93eb2f3cdac8bef4c5a0fccdbfeb83ef0c417ad213fac6e99",
+          "steps": [
+            "parent_state",
+            "remove_note_restore_parent_positions",
+            "alternate_turn_and_occupied_cell",
+            "reload_persisted_positions",
+            "undo_and_followup"
+          ],
+          "passed": false,
+          "failed_step": "restart_clears_and_black_moves_first"
+        },
+        {
+          "contract": "N06/board-v1",
+          "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+          "candidate_digest": "9d76c140f7346cf44411a97d8cb2edb8d3b1acfac2f6c98dc109ba4727509c6d",
+          "steps": [
+            "parent_state",
+            "remove_note_restore_parent_positions",
+            "alternate_turn_and_occupied_cell",
+            "reload_persisted_positions",
+            "undo_and_followup",
+            "restart_clears_and_black_moves_first",
+            "original_history_and_draft"
+          ],
+          "passed": true
+        }
+      ],
+      "selected_digest": "9d76c140f7346cf44411a97d8cb2edb8d3b1acfac2f6c98dc109ba4727509c6d",
+      "reward": 1,
+      "error_codes": [],
+      "protocol": "openai_compatible",
+      "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+      "limits": {
+        "model_steps": 9,
+        "checks": 3,
+        "wall_seconds": 240
+      }
+    },
+    {
+      "case": "N06",
+      "contract": "N06/board-v1",
+      "mode": "real_model",
+      "model": "deepseek-flash",
+      "wall_seconds": 16.279,
+      "loop_status": "failed",
+      "model_requests": 1,
+      "tool_executions": 0,
+      "usage": [
+        null
+      ],
+      "checks": [],
+      "selected_digest": null,
+      "reward": 0,
+      "error_codes": [
+        "network_error",
+        "UNKNOWN"
+      ],
+      "protocol": "openai_compatible",
+      "parent_digest": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+      "limits": {
+        "model_steps": 9,
+        "checks": 3,
+        "wall_seconds": 240
+      },
+      "cost": null
+    }
+  ]
+}

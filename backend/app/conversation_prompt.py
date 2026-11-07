@@ -96,5 +96,6 @@ def reload(chats, owner, run_id):
         sources.add(('knowledge_scope', 'conversation:' + run['conversation_id']))
     for scope in [source, *(by_id[identifier].get('source_scope') for identifier in history_ids)]:
         sources.update(('material', identifier) for identifier in (scope or {}).get('material_ids', []))
-    return {'messages': messages, 'frozen_scope': frozen, 'snapshot': snapshot, 'run': run,
+    from .harness_artifact import select_artifact
+    return {'messages': messages, 'frozen_scope': frozen, 'artifact': select_artifact(snapshot, by_id), 'snapshot': snapshot, 'run': run,
             'sources': [{'kind': kind, 'id': identifier} for kind, identifier in sorted(sources)]}
