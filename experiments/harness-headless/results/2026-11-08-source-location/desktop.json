@@ -1,0 +1,22 @@
+{
+  "function": {
+    "contract": "interaction/1",
+    "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "steps": [
+      "render",
+      "1.click",
+      "2.reload"
+    ],
+    "source_location": {
+      "field": "jsFunctions",
+      "line": 16,
+      "column": 61,
+      "excerpt_column": 1,
+      "excerpt": "  document.getElementById('next').onclick = () => { visited.push(x); move(x+1); };"
+    },
+    "passed": false,
+    "failed_step": "3.click",
+    "detail": "TypeError: Cannot read properties of undefined (reading 'push')\n\n1 !== 0\n"
+  }
+}

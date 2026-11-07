@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "original": {
+    "contract": "interaction/1",
+    "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "passed": false,
+    "steps": [
+      "render",
+      "1.click",
+      "2.text",
+      "3.reload"
+    ],
+    "source_location": {
+      "column": 61,
+      "excerpt": "  document.getElementById('next').onclick = () => { visited.push(x); move(x+1); };",
+      "excerpt_column": 1,
+      "field": "jsFunctions",
+      "line": 16
+    },
+    "failed_step": "4.click",
+    "detail": "Uncaught TypeError: Cannot read properties of undefined (reading 'push')"
+  },
+  "reference_fix": {
+    "contract": "interaction/1",
+    "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "b0780ec3cf35384b94cb31de63fd01c9559ee1df49666308d353b8584828677b",
+    "passed": true,
+    "steps": [
+      "render",
+      "1.click",
+      "2.text",
+      "3.reload",
+      "4.click",
+      "5.text",
+      "reload_state"
+    ]
+  },
+  "webview": "124.0.6367.219",
+  "device": "Nautilus_S5_Check",
+  "route": "isolated Android WebView checker; no model"
+}

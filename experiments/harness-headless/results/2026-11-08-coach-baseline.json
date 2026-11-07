@@ -1,0 +1,14 @@
+{
+  "route": "learning coach normal conversation",
+  "provider": "synthetic",
+  "run_status": "succeeded",
+  "run_error_kind": null,
+  "model_requests": 1,
+  "executor": {
+    "kind": "deepseek_core",
+    "adapter_version": 12,
+    "persistence": "memory"
+  },
+  "journal_rows": 0,
+  "coach_output": "plain"
+}

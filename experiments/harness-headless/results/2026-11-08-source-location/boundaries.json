@@ -1,0 +1,42 @@
+{
+  "expression": {
+    "contract": "interaction/1",
+    "parent_digest": "25caf6f36a7abe149af2fa2414e478ff5144de714b583398b5e1a189d70d4260",
+    "candidate_digest": "25caf6f36a7abe149af2fa2414e478ff5144de714b583398b5e1a189d70d4260",
+    "steps": [
+      "render"
+    ],
+    "source_location": {
+      "field": "jsExpressions.1",
+      "line": 3,
+      "column": 11,
+      "excerpt_column": 1,
+      "excerpt": "  missing.push(1);"
+    },
+    "passed": false,
+    "failed_step": "1.click",
+    "detail": "TypeError: Cannot read properties of undefined (reading 'push')\n\n1 !== 0\n"
+  },
+  "author_source_url": {
+    "contract": "interaction/1",
+    "parent_digest": "23e0fcc151a4523eaa610d90c3369d150f2b0b2fddaf46f30f75bc8842fe854e",
+    "candidate_digest": "23e0fcc151a4523eaa610d90c3369d150f2b0b2fddaf46f30f75bc8842fe854e",
+    "steps": [
+      "render"
+    ],
+    "passed": false,
+    "failed_step": "1.click",
+    "detail": "TypeError: Cannot read properties of undefined (reading 'push')\n\n1 !== 0\n"
+  },
+  "old_contract": {
+    "contract": "interaction/1",
+    "parent_digest": "25caf6f36a7abe149af2fa2414e478ff5144de714b583398b5e1a189d70d4260",
+    "candidate_digest": "25caf6f36a7abe149af2fa2414e478ff5144de714b583398b5e1a189d70d4260",
+    "steps": [
+      "render"
+    ],
+    "passed": false,
+    "failed_step": "1.click",
+    "detail": "TypeError: Cannot read properties of undefined (reading 'push')\n\n1 !== 0\n"
+  }
+}

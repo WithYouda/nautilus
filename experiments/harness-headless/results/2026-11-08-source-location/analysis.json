@@ -1,0 +1,260 @@
+{
+  "cohorts": {
+    "12": {
+      "resources": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 64.89733333333334,
+        "seconds_per_success": 64.89733333333334,
+        "usage": {
+          "requests": 23,
+          "generation_ms": 164207,
+          "input_tokens": 246613,
+          "cached_tokens": 239488,
+          "output_tokens": 32136
+        },
+        "captured_requests": 23,
+        "total_wire_bytes": 882412,
+        "wire_bytes_by_field": {
+          "system": 147223,
+          "user": 8487,
+          "assistant": 544588,
+          "tool": 61693
+        },
+        "tool_definition_bytes": 116058,
+        "action_ms": {
+          "artifact_commit": 434,
+          "artifact_edit": 388,
+          "artifact_inspect": 10649,
+          "artifact_propose": 696,
+          "artifact_read": 184,
+          "artifact_verify": 14754
+        },
+        "failed_actions": {
+          "artifact_verify": 3,
+          "artifact_commit": 2
+        },
+        "billed_usd": null
+      },
+      "trials": [
+        {
+          "replicate": 3,
+          "reward": 1,
+          "original_retained": true,
+          "wall_seconds": 54.41,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": null
+        },
+        {
+          "replicate": 1,
+          "reward": 1,
+          "original_retained": true,
+          "wall_seconds": 72.573,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": null
+        },
+        {
+          "replicate": 2,
+          "reward": 1,
+          "original_retained": true,
+          "wall_seconds": 67.709,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": true,
+          "changed_fields": [
+            "css",
+            "html",
+            "jsFunctions"
+          ],
+          "failed_step": null
+        }
+      ]
+    },
+    "13": {
+      "resources": {
+        "attempts": 3,
+        "passed": 1,
+        "mean_seconds": 59.43833333333333,
+        "seconds_per_success": 178.315,
+        "usage": {
+          "requests": 20,
+          "generation_ms": 146586,
+          "input_tokens": 178745,
+          "cached_tokens": 172032,
+          "output_tokens": 25673
+        },
+        "captured_requests": 20,
+        "total_wire_bytes": 642202,
+        "wire_bytes_by_field": {
+          "system": 128020,
+          "user": 7380,
+          "assistant": 351538,
+          "tool": 50570
+        },
+        "tool_definition_bytes": 100920,
+        "action_ms": {
+          "artifact_commit": 287,
+          "artifact_inspect": 10947,
+          "artifact_propose": 881,
+          "artifact_read": 135,
+          "artifact_verify": 16528
+        },
+        "failed_actions": {
+          "artifact_verify": 2
+        },
+        "billed_usd": null
+      },
+      "trials": [
+        {
+          "replicate": 3,
+          "reward": 0,
+          "original_retained": true,
+          "wall_seconds": 43.756,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": "reset_and_lower_bound"
+        },
+        {
+          "replicate": 1,
+          "reward": 0,
+          "original_retained": true,
+          "wall_seconds": 66.054,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": "saved_note_and_position"
+        },
+        {
+          "replicate": 2,
+          "reward": 1,
+          "original_retained": true,
+          "wall_seconds": 68.505,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsExpressions",
+            "jsFunctions"
+          ],
+          "failed_step": null
+        }
+      ]
+    },
+    "14": {
+      "resources": {
+        "attempts": 3,
+        "passed": 1,
+        "mean_seconds": 42.022,
+        "seconds_per_success": 126.066,
+        "usage": {
+          "requests": 19,
+          "generation_ms": 100033,
+          "input_tokens": 152591,
+          "cached_tokens": 145792,
+          "output_tokens": 19462
+        },
+        "captured_requests": 19,
+        "total_wire_bytes": 547762,
+        "wire_bytes_by_field": {
+          "system": 121619,
+          "user": 7011,
+          "assistant": 269923,
+          "tool": 46887
+        },
+        "tool_definition_bytes": 98743,
+        "action_ms": {
+          "artifact_commit": 238,
+          "artifact_edit": 169,
+          "artifact_inspect": 7400,
+          "artifact_propose": 745,
+          "artifact_read": 145,
+          "artifact_verify": 14593
+        },
+        "failed_actions": {
+          "artifact_verify": 2
+        },
+        "billed_usd": null
+      },
+      "trials": [
+        {
+          "replicate": 3,
+          "reward": 1,
+          "original_retained": true,
+          "wall_seconds": 29.232,
+          "source_observed": true,
+          "source_delivered": true,
+          "edit_without_proposal": true,
+          "changed_fields": [
+            "jsFunctions"
+          ],
+          "failed_step": null
+        },
+        {
+          "replicate": 1,
+          "reward": 0,
+          "original_retained": true,
+          "wall_seconds": 46.548,
+          "source_observed": false,
+          "source_delivered": false,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": "upper_bound_and_reverse"
+        },
+        {
+          "replicate": 2,
+          "reward": 0,
+          "original_retained": true,
+          "wall_seconds": 50.286,
+          "source_observed": true,
+          "source_delivered": true,
+          "edit_without_proposal": false,
+          "changed_fields": [
+            "css",
+            "html",
+            "initialHeight",
+            "jsFunctions"
+          ],
+          "failed_step": "upper_bound_and_reverse"
+        }
+      ]
+    }
+  },
+  "registered_conditions_met": false
+}

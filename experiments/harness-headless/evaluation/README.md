@@ -147,3 +147,9 @@ python3 experiments/harness-headless/evaluation/analyze_artifact_pairs.py experi
 ```bash
 python3 experiments/harness-headless/evaluation/analyze_receipt_choice.py experiments/harness-headless/results/2026-11-08-receipt-choice/trials.jsonl
 ```
+
+[原版异常定位的三次实测](../results/2026-11-08-source-location/README.md)分别对齐上两批同题控制，仅有一道开发题。桌面和 Android 模拟器检查、模型实际收到的位置以及作品独立成绩分开记录。在仓库根目录可离线重算。
+
+```bash
+python3 experiments/harness-headless/evaluation/analyze_source_location.py experiments/harness-headless/results/2026-11-08-source-location
+```
