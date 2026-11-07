@@ -1,0 +1,76 @@
+{
+  "id": "H5-numbered-receipts/1",
+  "product_commit": "511d5ea551df593ad66f20cb266bf421d4fcd6c7",
+  "question": "Can the model select a passed revision without repeating a failed commit, while retaining usable published revisions?",
+  "selection": "Use the same six core slots and grader contracts from the frozen artifact-pairs study; no new cases, no discarded trials.",
+  "design": "Matched sequential before/after observations in the same case and replicate order, not randomized across versions. Control already recorded in the immediately preceding study. No rerun of old controls; model/provider drift remains possible.",
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "cases": {
+    "N06": {
+      "suite": "n06-app-suite.json",
+      "suite_sha256": "f15ce4e5402c31770956f71fc245ad58277fc5737080b0bb65dc78adebe76a90",
+      "task_sha256": "4318cb96e08569ff47cb878381b240c070c14e7646cf9a2b54dc2a090ff5c50a",
+      "fixture_sha256": "996624d649c25481debf2410f720619466c6dae45955e047fcdedf5779fbfa0e",
+      "grader": "N06/published-v1",
+      "grader_files": {
+        "board.mjs": "3a0c62c703dc9a5cbaf6477a0a50e77a42d1fc0615905b9017a13f19a1d61563"
+      },
+      "time_limit_s": 240
+    },
+    "N08": {
+      "suite": "n08-suite.json",
+      "suite_sha256": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+      "task_sha256": "d5c0dece3af48e63f81c869be4308b0e3303ad85e0036bcfd622865ba052d32b",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "grader": "N08/behavior-v2",
+      "grader_files": {
+        "curve-repair.mjs": "3084dff11ee90af20277ab4ea92030db443954d746de6ed1682debf0dde0afa5",
+        "curve-observation.mjs": "87b08401e34933f46c87ffee98a4be5e1bb37aacddcc320991b2419340b1033f"
+      },
+      "time_limit_s": 240
+    }
+  },
+  "schedule": [
+    {
+      "case": "N06",
+      "pair": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N06",
+      "pair": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 2,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N06",
+      "pair": 2,
+      "product": "nautilus-core"
+    }
+  ],
+  "measures": "Primary: total failed artifact_commit actions and number of attempts with any failed commit. Acceptance: independent usable revisions and original retained. Also report per-case paired wall time, model requests, input/cache/output and honest unknown bill. Count absence of a usable output as failed delivery, not as evidence of successful selection.",
+  "analysis": "For the same two tasks and matched labels, report per-pair differences and descriptive task-cluster intervals (only two clusters). Inspect avoidable retries, not general price or speed.",
+  "decision": "Retain if all six gated outputs pass and commit failures decrease relative to the recorded seven. If quality drops or commit failures do not decrease, inspect that trajectory and keep it in the results before enabling the contract in the trial. Report latency independently; do not require or claim overall speedup from fewer errors.",
+  "stop": "Six fresh isolated core attempts once, no replacement. Stop on version/manifest drift or two consecutive infrastructure failures; incomplete cohort remains incomplete.",
+  "adapter_version": 13,
+  "baseline": {
+    "path": "experiments/harness-headless/results/2026-11-08-artifact-pairs/trials.jsonl",
+    "sha256": "64e4a60609afc5dd5712abf9ee4c93214936943b65f63328fbe90f67314d2132",
+    "product": "nautilus-core"
+  }
+}

@@ -175,6 +175,7 @@ def run(args):
             original = next(m for m in messages if m['id'] == source['id'])
             retained = original['content'] == source['content'] and original['interactive'][0]['digest'] == source['interactive'][0]['digest']
             result.update(status=db_row['status'], error_kind=db_row['error_kind'], executor=executor,
+                adapter_version=snapshot.get('executor', {}).get('adapter_version'),
                 original_retained=retained, usage=trace.get('usage'), elapsed_ms=trace.get('elapsed_ms'),
                 actions=[{'name': p.get('name'), 'status': p['status'], 'duration_ms': p.get('duration_ms')}
                          for p in trace.get('parts', []) if p['type'] == 'tool'])

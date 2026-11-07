@@ -58,9 +58,9 @@ def observe(provider_url, requests):
 
 
 def main(args):
-    plan = json.loads(PLAN.read_text())
+    plan = json.loads(args.plan.read_text())
     config = verify(plan,args.desktop_trial)
-    fingerprint = digest(PLAN.read_bytes())
+    fingerprint = digest(args.plan.read_bytes())
     args.output.mkdir(parents=True,exist_ok=True)
     target = args.output/'trials.jsonl'
     # Refuse to append a second attempt to an old cohort.
@@ -82,6 +82,8 @@ def main(args):
             print(slot,item['case'],item['product'],row['reward'],row.get('main_wall_seconds'),flush=True)
             if row.get('model',config.model)!=plan['model'] or row.get('protocol',config.provider_kind)!=plan['protocol']:
                 raise RuntimeError('Provider changed during study')
+            if plan.get('adapter_version') and row.get('executor') and row.get('adapter_version') != plan['adapter_version']:
+                raise RuntimeError('Wrong execution contract')
             infrastructure = row.get('failure') in {'evaluation_exception','provider_network','network_error','timeout'}
             consecutive_failures = consecutive_failures+1 if infrastructure else 0
             if consecutive_failures >= 2:
@@ -91,6 +93,7 @@ def main(args):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--plan', type=Path, default=PLAN)
     parser.add_argument('--desktop-trial',required=True,type=Path)
     parser.add_argument('--node',required=True,type=Path)
     parser.add_argument('--output',required=True,type=Path)
