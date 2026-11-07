@@ -1,0 +1,59 @@
+{
+  "desktop_sigkill": {
+    "pending_model": {
+      "model_calls_after_reopen_before_explicit_continue": 0,
+      "answer_requests_after_continue": 1,
+      "additional_requests_on_repeated_read": 0,
+      "turn_unchanged": true
+    },
+    "completed_json": {
+      "model_calls_after_reopen_before_explicit_continue": 0,
+      "answer_requests_after_continue": 0,
+      "teaching_step_owned_by_original_turn": true,
+      "same_result_on_second_read": true,
+      "direct_verification_erasure_removed_journal": true
+    },
+    "knowledge": {
+      "initial_tool_reads_confirmed": 1,
+      "continued_answer_requests": 2,
+      "new_local_read_on_resume": 1,
+      "repeated_read_new_requests": 0,
+      "old_note_version_rebuilt": true,
+      "second_note_body_in_journal": false,
+      "turn_unchanged": true,
+      "deselect_reselect_rejected": true,
+      "current_and_registered_backup_erased": true
+    },
+    "external_search": {
+      "precut_approved_searches": 1,
+      "reopen_model_calls_before_continue": 0,
+      "continued_searches_requiring_new_approval": 1,
+      "old_approval_reusable": false,
+      "original_turn_preserved": true
+    }
+  },
+  "desktop_safety": {
+    "private_search_after_cancellation_sent": false,
+    "private_search_after_source_purge_sent": false,
+    "canceled_journal_derives_from_domain_status": true,
+    "scripted_input_only": true
+  },
+  "portability": {
+    "sync_outbound_executor": false,
+    "forged_inbound_executor_accepted": false,
+    "branch_or_full_import_inherits_executor": false,
+    "original_input_database_modified_by_export": false
+  },
+  "activation": {
+    "desktop": "API 8018, Web 5188 on 0.0.0.0",
+    "wsl_ip": "172.17.253.105",
+    "emulator": "Nautilus_S5_Check",
+    "official_version_code": 35,
+    "schema": "058",
+    "original_counts_preserved": [
+      "messages",
+      "conversations",
+      "enabled providers"
+    ]
+  }
+}

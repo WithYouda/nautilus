@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "requests_before_kill": 1,
+  "requests_after_restart": 0,
+  "teaching_step_owned": true,
+  "original_turn_preserved": true,
+  "source_and_answer_present": true
+}

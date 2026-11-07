@@ -26,6 +26,7 @@ class SearchRun:
     selection: dict
     common: dict
     service: dict | None = None
+    settings_revision: int | None = None
 
     def initial_trace(self):
         mode = self.selection["mode"]
@@ -226,7 +227,7 @@ class SearchService:
                     common["ui_locale"] = selected.get("ui_locale", "zh-CN")
                 service["options"] = self._runtime_options(service)
                 service.pop("secrets", None)
-            return SearchRun(selected, common, service)
+            return SearchRun(selected, common, service, settings['revision'])
 
     @staticmethod
     def _validate_parameters(schema, values):

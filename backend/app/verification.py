@@ -674,10 +674,13 @@ class VerificationService:
             if current["purged_at"]:
                 return self._public(current)
             now = _now()
-            for submission in connection.execute(
+            submissions = connection.execute(
                 "SELECT * FROM learning_verification_submission WHERE owner_id=? AND verification_id=?",
                 (principal.owner_id, verification_id),
-            ).fetchall():
+            ).fetchall()
+            from .purge_content import erase_discussion_execution
+            erase_discussion_execution(connection, principal.owner_id, [row['id'] for row in submissions])
+            for submission in submissions:
                 if submission["artifact_id"] and not submission["purged_at"]:
                     version = connection.execute(
                         "SELECT event_count FROM learning_stream_head WHERE owner_id=? AND aggregate_type='action' AND aggregate_id=?",

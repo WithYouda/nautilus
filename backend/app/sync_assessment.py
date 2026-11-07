@@ -144,10 +144,18 @@ def _displays(value):
 
 # The following keys are known local fields, checked before omission. Unknown
 # keys fail closed. No received local Provider binding is written into SQL.
+def _discussion_executor(value):
+    result = _shape({"kind": _enum("deepseek_core"), "version": _i,
+                     "policy_time": NS, "policy_query": NS})(value)
+    if result["version"] != 1:
+        _fail("snapshot")
+    return result
+
+
 _LOCAL_SNAPSHOT = {
     "runtime_snapshot_schema_version": _i, "provider_profile_id": NS,
     "provider_model_id": NS, "provider_config_version": NI, "base_url": _s,
-    "timeout_seconds": _i, "attempt_id": _s,
+    "timeout_seconds": _i, "attempt_id": _s, "executor": _discussion_executor,
 }
 _EXTRA_SNAPSHOT = {
     "model": _s, "provider_kind": _s, "verification_prompt_schema_version": _i,

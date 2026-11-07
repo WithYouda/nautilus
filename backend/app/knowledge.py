@@ -82,6 +82,11 @@ class KnowledgeRun:
         self._references = copy.deepcopy(frozen.get('knowledge_references', []))
         self.check()
 
+    def restore_registered_references(self, scope):
+        """The owning host supplies its revalidated persisted line registrations."""
+        self.check()
+        self._references = copy.deepcopy(scope.get('knowledge_references', []))
+
     def checkpoint(self):
         """Retain grants by immutable version, never note bodies, paths or queries."""
         self.check()

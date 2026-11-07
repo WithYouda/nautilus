@@ -57,6 +57,11 @@ def discard_imported_execution(connection):
     if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_harness_run'").fetchone():
         for table in ('learning_harness_effect', 'learning_harness_event', 'learning_harness_run'):
             connection.execute(f'DELETE FROM {table}')
+    if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_discussion_turn'").fetchone():
+        connection.execute("""UPDATE learning_discussion_turn
+            SET provider_snapshot_json=json_remove(provider_snapshot_json,'$.executor','$.attempt_id')
+            WHERE json_type(provider_snapshot_json,'$.executor') IS NOT NULL
+               OR json_type(provider_snapshot_json,'$.attempt_id') IS NOT NULL""")
 
 
 def rejected_output(error_kind, *, coach):
@@ -70,8 +75,8 @@ def erase_sources(connection, owner, sources, *, replay_only=False):
     targets = {(kind, identifier) for kind, identifier in sources}
     erased = []
     for row in connection.execute(
-            "SELECT id,scope_kind,scope_id,source_refs_json,state FROM learning_harness_run WHERE owner_id=? AND state<>'purged'", (owner,)):
-        if replay_only and row[4] in {'succeeded', 'canceled'}:
+            "SELECT id,scope_kind,scope_id,source_refs_json,state,json_extract(host_state_json,'$.retired') FROM learning_harness_run WHERE owner_id=? AND state<>'purged'", (owner,)):
+        if replay_only and (row[4] == 'canceled' or (row[4] == 'succeeded' and row[5])):
             continue
         refs = {(item["kind"], item["id"]) for item in json.loads(row[3])}
         refs.add((row[1], row[2]))
@@ -462,12 +467,13 @@ class HarnessJournal:
                 WHERE owner_id=? AND id=? AND epoch=? AND state='running'""",
                                (state, utc_timestamp(), self.owner, self.run_id, self.epoch))
 
-    def reject_publication(self):
-        """The application rejected the finished loop's output; retain its trace."""
+    def reject_publication(self, *, canceled=False):
+        """Keep the trace and apply the domain's terminal decision after the writer exits."""
         with self.gate.access(), self.transaction() as connection:
-            connection.execute("""UPDATE learning_harness_run SET state='failed',updated_at=?
-                WHERE owner_id=? AND id=? AND state='succeeded' AND writer_token IS NULL""",
-                (utc_timestamp(), self.owner, self.run_id))
+            connection.execute("""UPDATE learning_harness_run SET state=?,updated_at=?
+                WHERE owner_id=? AND id=? AND writer_token IS NULL AND (state='succeeded'
+                OR (? AND state IN ('queued','failed','interrupted')))""",
+                ('canceled' if canceled else 'failed', utc_timestamp(), self.owner, self.run_id, canceled))
 
     def retire_content(self):
         """After the application commits its answer, keep only execution metadata.

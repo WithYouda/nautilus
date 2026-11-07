@@ -1,0 +1,119 @@
+{
+  "case_id": "H4-discussion-submitted-q1-v1",
+  "mode": "scripted",
+  "started_at": "2026-11-07T21:18:08.094942+00:00",
+  "source_ref": "e3419e890cde6a4c744cacbb12054295c9e20715",
+  "source_file_sha256": {
+    "backend/app/main.py": "60c0e67fc42ee05997fb1515a819cfedcfc06c645f10288c0687b5698814d9bf",
+    "backend/app/question_discussion.py": "83758d3fc3d500cc8cce7dc5b894fbc5a9a7e2dded5b9a6090bd8a2187d1f8e6",
+    "backend/app/teaching_runtime.py": "382828847aafabc7e5e81417c635c8641816c204c13bce3dceeda27ab9388a46",
+    "backend/app/providers.py": "19dc70f94805856aa4787265dac08e192eb84d6badc4fdf097570daebbd8cbdf"
+  },
+  "evaluator_sha256": "0886884710f093f66441ccfb58795eb17b2a06df492b6a280927404c36bca687",
+  "fixture_sha256": "3c0aa63d5b99698210d12f0bdee4d31ff083965b8439b925e9b5cb0d02edaea1",
+  "conditions": {
+    "disposable_database": true,
+    "fixture_generation": "scripted_HTTP_start_submit_evaluate",
+    "structured_fixture_override": true,
+    "harness_node_configured": false,
+    "search": "off",
+    "materials": "none",
+    "timeout_seconds": 120,
+    "wall_limit_seconds": 180,
+    "credential_lookup": "in_memory_substitution",
+    "paid_call": false
+  },
+  "cost": null,
+  "cost_status": "unknown",
+  "prompt_bodies_saved": false,
+  "model": "synthetic-discussion",
+  "protocol": "openai_compatible",
+  "executor": {
+    "kind": "legacy"
+  },
+  "main_wall_seconds": 0.031,
+  "status": "succeeded",
+  "reason": null,
+  "timed_out": false,
+  "has_visible_answer": true,
+  "visible_answer_chars": 18,
+  "visible_answer_sha256": "5631793a8518e6e4829b04464bb87b070e282fe0bf5f85db96fed5ee98a23a93",
+  "scripted_answer_matches": true,
+  "stream_done": true,
+  "wire_requests": [
+    {
+      "stream": false,
+      "wire_bytes": 579,
+      "has_frozen_question": true,
+      "has_submitted_answer": false,
+      "has_current_question": true,
+      "tool_names": [],
+      "tool_count": 0,
+      "unnamed_or_unsafe_tools": 0,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    {
+      "stream": true,
+      "wire_bytes": 25570,
+      "has_frozen_question": true,
+      "has_submitted_answer": true,
+      "has_current_question": true,
+      "tool_names": [],
+      "tool_count": 0,
+      "unnamed_or_unsafe_tools": 0,
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  ],
+  "answer_requests": 1,
+  "frozen_question_reached_answer_model": true,
+  "submitted_answer_reached_answer_model": true,
+  "teaching": {
+    "output": {
+      "format": "json",
+      "version": 1
+    },
+    "status": "applied",
+    "mode": "stepwise",
+    "has_result": true,
+    "step": {
+      "source_answer_matches": true,
+      "start": 0,
+      "end": 18,
+      "text_sha256": "5631793a8518e6e4829b04464bb87b070e282fe0bf5f85db96fed5ee98a23a93"
+    },
+    "learning_observation_count": 0,
+    "learning_position_present": false
+  },
+  "formal_rows_unchanged": {
+    "learning_verification": true,
+    "learning_verification_submission": true,
+    "learning_verification_evaluation": true,
+    "learning_action": true,
+    "learning_delegation": true,
+    "learning_session": true,
+    "learning_event": true,
+    "learning_evidence_event": true
+  },
+  "formal_detail_unchanged": true,
+  "original_submission_retained": true,
+  "original_evaluation_retained": true,
+  "tool_events": [],
+  "usage": {
+    "generation_ms": 0,
+    "requests": 1
+  },
+  "elapsed_ms": 9,
+  "usage_source": "scripted_provider_no_usage_reported",
+  "journal_row": false,
+  "journal_attempt_id_matches": null,
+  "journal_scope_matches": null,
+  "journal_state": null,
+  "journal_retired": null,
+  "attempt_id_present": true,
+  "tool_names": [],
+  "smoke_passed": true
+}

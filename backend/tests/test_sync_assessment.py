@@ -261,3 +261,73 @@ async def test_owner_dependency_immutability_and_purge_boundaries(worlds):
     service.purge(IDENTITY, current["id"])
     with pytest.raises(SyncStorageError, match="purged_content"):
         capture(source, "verification", current["id"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("policy", [
+    {"policy_time": None, "policy_query": None},
+    {"policy_time": "LOCAL_POLICY_TIME", "policy_query": "LOCAL_POLICY_QUERY"},
+])
+async def test_discussion_executor_is_local_across_export_import_and_reimport(worlds, policy):
+    source, target = worlds
+    service, current = await verification(source)
+    discussions = QuestionDiscussionService(service)
+    discussion = discussions.create(IDENTITY, current["id"], current["latest_submission_id"], "q1", "discussion")
+    service.transport = response_transport(['{"history_query":null}', "portable discussion answer"])
+    discussion = await discussions.send(IDENTITY, discussion["id"], "portable question", "turn")
+    turn_id = discussion["turns"][0]["id"]
+    legacy = capture(source, "question_discussion", discussion["id"])[1]
+    executor = {"kind": "deepseek_core", "version": 1, **policy}
+    saved = json.loads(source.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0])
+    saved.update(attempt_id="LOCAL_ATTEMPT", executor=executor)
+    with source.transaction() as c:
+        c.execute("UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?", (json.dumps(saved), turn_id))
+
+    revision, body = capture(source, "question_discussion", discussion["id"])
+    assert body == legacy  # Snapshots predating durable discussion remain portable.
+    wire = encode(body)
+    assert all(value not in wire for value in (b'"executor"', b'"attempt_id"', b"LOCAL_", b"policy_time", b"policy_query"))
+    assert json.loads(source.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0]) == saved
+    seed_dependencies(source, target)
+    apply(target, *capture(source, "verification", current["id"]))
+    apply(target, revision, body)
+    apply(target, revision, body)
+    imported = json.loads(target.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0])
+    assert imported == body["turns"][0]["provider_snapshot"]
+    for local_fields in ({"executor": executor}, {"attempt_id": "FOREIGN_ATTEMPT"}, {"policy_query": "FOREIGN_POLICY"}):
+        altered = copy.deepcopy(body)
+        altered["turns"][0]["provider_snapshot"].update(local_fields)
+        with pytest.raises(SyncStorageError, match="private_snapshot|snapshot"):
+            apply(target, packet("question_discussion", altered), altered)
+    assert json.loads(target.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0]) == imported
+    with source.transaction() as c:
+        project(c, revision, body, IDENTITY["id"], lambda _: pytest.fail("No execution on reimport"))
+    assert json.loads(source.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0]) == imported
+    assert capture(source, "question_discussion", discussion["id"])[1] == legacy
+    assert source.fetchone("PRAGMA foreign_key_check") is None
+    assert target.fetchone("PRAGMA foreign_key_check") is None
+
+
+@pytest.mark.asyncio
+async def test_discussion_executor_requires_exact_supported_local_shape(worlds):
+    source, _ = worlds
+    service, current = await verification(source)
+    discussions = QuestionDiscussionService(service)
+    discussion = discussions.create(IDENTITY, current["id"], current["latest_submission_id"], "q1", "discussion")
+    service.transport = response_transport(['{"history_query":null}', "answer"])
+    discussion = await discussions.send(IDENTITY, discussion["id"], "question", "turn")
+    turn_id = discussion["turns"][0]["id"]
+    saved = json.loads(source.fetchone("SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?", (turn_id,))[0])
+    executor = {"kind": "deepseek_core", "version": 1, "policy_time": None, "policy_query": None}
+    invalid = [None, [], {}, executor | {"kind": "foreign"}, executor | {"version": 2},
+               executor | {"version": True}, executor | {"version": "1"},
+               executor | {"policy_time": 1}, executor | {"policy_query": []},
+               executor | {"credential": "FORBIDDEN_SECRET"},
+               {key: value for key, value in executor.items() if key != "policy_query"}]
+    for value in invalid:
+        with source.transaction() as c:
+            c.execute("UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?",
+                      (json.dumps(saved | {"executor": value}), turn_id))
+        with pytest.raises(SyncStorageError) as error:
+            capture(source, "question_discussion", discussion["id"])
+        assert "FORBIDDEN_SECRET" not in str(error.value)

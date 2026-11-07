@@ -1,0 +1,122 @@
+{
+  "case_id": "H4-discussion-submitted-q1-v1",
+  "mode": "live",
+  "started_at": "2026-11-07T21:28:53.319708+00:00",
+  "source_ref": null,
+  "source_file_sha256": {
+    "backend/app/main.py": "8cf02ada209fa992893ded5089db1f77dbe4e88f826dbe907b28975c518f0d4a",
+    "backend/app/question_discussion.py": "ec37a80f9f961348e262fa3885b429daac478b0ffedec6ab55e3cf9cce621a14",
+    "backend/app/teaching_runtime.py": "382828847aafabc7e5e81417c635c8641816c204c13bce3dceeda27ab9388a46",
+    "backend/app/providers.py": "19dc70f94805856aa4787265dac08e192eb84d6badc4fdf097570daebbd8cbdf",
+    "experiments/harness-headless/bridge.mjs": "f0af68af7641bd2a5d7086c1c377b93be1bb0da3c452d1ca040dddbadbdfb5f1",
+    "experiments/harness-headless/package-lock.json": "205dd36d544ca81f4b0a3fb3dccbd26b496d63b7540e0bd8392097baf7bb73ac"
+  },
+  "evaluator_sha256": "515ceb112bdc9f2e0a3d3f56c10f3bcc6e8acf0e608a1f216f1b653da8ab1ece",
+  "fixture_sha256": "3c0aa63d5b99698210d12f0bdee4d31ff083965b8439b925e9b5cb0d02edaea1",
+  "conditions": {
+    "disposable_database": true,
+    "fixture_generation": "scripted_HTTP_start_submit_evaluate",
+    "structured_fixture_override": true,
+    "harness_node_configured": true,
+    "bridge_prerequisite_ready": true,
+    "node_version": "v24.21.0",
+    "search": "off",
+    "materials": "none",
+    "timeout_seconds": 120,
+    "wall_limit_seconds": 180,
+    "credential_lookup": "in_memory_substitution",
+    "paid_call": true,
+    "app_harness_configured": true
+  },
+  "cost": null,
+  "cost_status": "unknown",
+  "prompt_bodies_saved": false,
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "executor": {
+    "kind": "deepseek_core",
+    "version": 1
+  },
+  "main_wall_seconds": 10.812,
+  "status": "succeeded",
+  "reason": null,
+  "timed_out": false,
+  "has_visible_answer": true,
+  "visible_answer_chars": 703,
+  "visible_answer_sha256": "fd3e123ac8e49cab766f8ee24c795d214483ea7e5a9202274ed9015d29f41988",
+  "scripted_answer_matches": null,
+  "stream_done": true,
+  "wire_requests": [
+    {
+      "stream": false,
+      "wire_bytes": 629,
+      "has_frozen_question": true,
+      "has_submitted_answer": false,
+      "has_current_question": true,
+      "tool_names": [],
+      "tool_count": 0,
+      "unnamed_or_unsafe_tools": 0,
+      "response_format_type": "json_object"
+    },
+    {
+      "stream": true,
+      "wire_bytes": 25651,
+      "has_frozen_question": true,
+      "has_submitted_answer": true,
+      "has_current_question": true,
+      "tool_names": [],
+      "tool_count": 0,
+      "unnamed_or_unsafe_tools": 0,
+      "response_format_type": "json_object"
+    }
+  ],
+  "answer_requests": 1,
+  "frozen_question_reached_answer_model": true,
+  "submitted_answer_reached_answer_model": true,
+  "teaching": {
+    "output": {
+      "format": "json",
+      "version": 1
+    },
+    "status": "applied",
+    "mode": "stepwise",
+    "not_applied_reason": null,
+    "has_result": true,
+    "step": null,
+    "learning_observation_count": 0,
+    "learning_position_present": false
+  },
+  "formal_rows_unchanged": {
+    "learning_verification": true,
+    "learning_verification_submission": true,
+    "learning_verification_evaluation": true,
+    "learning_action": true,
+    "learning_delegation": true,
+    "learning_session": true,
+    "learning_event": true,
+    "learning_evidence_event": true
+  },
+  "formal_detail_unchanged": true,
+  "original_submission_retained": true,
+  "original_evaluation_retained": true,
+  "tool_events": [],
+  "usage": {
+    "input_tokens": 5441,
+    "output_tokens": 945,
+    "cached_tokens": 0,
+    "generation_ms": 7792,
+    "requests": 1
+  },
+  "elapsed_ms": 10781,
+  "usage_source": "provider_reported",
+  "journal_row": true,
+  "journal_expected_scope_kind": "discussion",
+  "journal_scope_kind": "discussion",
+  "journal_attempt_id_matches": true,
+  "journal_scope_matches": true,
+  "journal_state": "succeeded",
+  "journal_retired": true,
+  "attempt_id_present": true,
+  "tool_names": [],
+  "smoke_passed": true
+}

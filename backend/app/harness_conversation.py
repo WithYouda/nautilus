@@ -24,7 +24,7 @@ def recover_device_runs(chats):
         HarnessJournal(materials.db, materials.workspace_gate, owner=run['owner_id'], run_id=run['id'],
                        check=lambda: None, bodies_authorized=True)
 
-    for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE state='succeeded' AND header_json IS NOT NULL"):
+    for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE scope_kind='conversation' AND state='succeeded' AND header_json IS NOT NULL"):
         saved = chats.database.fetchone("SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=? AND identity_id=?",
                                          (row['id'], row['owner_id']))
         executor = json.loads(saved['config_snapshot_json']).get('executor', {}) if saved else {}

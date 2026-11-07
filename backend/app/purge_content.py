@@ -143,6 +143,23 @@ def _erase_delayed(connection, owner, follow_up_ids, now):
             'owner_id=? AND follow_up_id=?', (owner, follow_up_id))
 
 
+def erase_discussion_execution(connection, owner, submissions):
+    """Erase each affected attempt, including discussions that used its replies."""
+    discussions = set()
+    for submission in submissions:
+        discussions.update(_ids(connection, 'learning_question_discussion', 'id', 'owner_id=? AND submission_id=?', (owner, submission)))
+    while True:
+        expanded = set(discussions)
+        for discussion in discussions:
+            expanded.update(_ids(connection, 'learning_discussion_dependency', 'discussion_id', 'source_discussion_id=?', (discussion,)))
+        if expanded == discussions:
+            break
+        discussions = expanded
+    from .harness_journal import erase_sources
+    erase_sources(connection, owner, [('discussion', identifier) for identifier in discussions])
+    return discussions
+
+
 def erase(connection, owner, kind, object_id, now, *, submission_ids=(), artifact_ids=()):
     artifact_ids = tuple(artifact_ids)
     from .harness_journal import erase_sources
@@ -220,18 +237,8 @@ def erase(connection, owner, kind, object_id, now, *, submission_ids=(), artifac
             submission_json=None, result_json=None, contract_snapshot_json='{"version":0,"stop_conditions":""}', purged_at=now),
             'owner_id=? AND id=?', (owner, object_id))
     # Also handles backups made before the discussion-erasure triggers existed.
-    discussions = set()
-    for submission in submissions:
-        discussions.update(_ids(connection, 'learning_question_discussion', 'id', 'owner_id=? AND submission_id=?', (owner, submission)))
-    while True:
-        expanded = set(discussions)
-        for discussion in discussions:
-            expanded.update(_ids(connection, 'learning_discussion_dependency', 'discussion_id', 'source_discussion_id=?', (discussion,)))
-        if expanded == discussions:
-            break
-        discussions = expanded
-    erase_sources(connection, owner, [('artifact', identifier) for identifier in artifacts]
-                  + [('discussion', identifier) for identifier in discussions])
+    discussions = erase_discussion_execution(connection, owner, submissions)
+    erase_sources(connection, owner, [('artifact', identifier) for identifier in artifacts])
     for discussion in discussions:
         _update(connection, 'learning_question_discussion', dict(purged_at=now, title=None, title_source='source'), 'owner_id=? AND id=?', (owner, discussion))
         _update(connection, 'learning_discussion_turn', dict(user_content=None, assistant_content=None, reasoning_content=None,

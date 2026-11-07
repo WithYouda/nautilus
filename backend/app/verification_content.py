@@ -35,6 +35,8 @@ def purge_artifact_copies(connection, owner_id, artifact_id, now):
     if submission is None:
         scrub_evidence_copies(connection, owner_id, artifact_id)
         return
+    from .purge_content import erase_discussion_execution
+    erase_discussion_execution(connection, owner_id, [submission['id']])
     connection.execute(
         "UPDATE learning_verification_submission SET content_json='{}', purged_at=? WHERE owner_id=? AND id=?",
         (now, owner_id, submission["id"]),

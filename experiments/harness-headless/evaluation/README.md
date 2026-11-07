@@ -157,3 +157,5 @@ python3 experiments/harness-headless/evaluation/analyze_source_location.py exper
 ### 学习教练恢复
 
 [实测与工程证据](../results/2026-11-08-coach-recovery/README.md)包含正常 API、已完成与未完成的真实进程中断、清除/备份和来源失效、Android 独立检查。原始真实尝试含一次结构化空正文。运行真实提供方夹具时，使用 `PYTHONPATH=backend:backend/tests .venv/bin/python experiments/harness-headless/evaluation/coach_runtime.py --desktop-trial <试用目录> --node <Node路径>`；`--structured` 选择结构化合同。日常查看结果无需再请求模型。
+
+[单题讨论结果](../results/2026-11-08-discussion-recovery/README.md)包含脚本与真实提供方的旧／新样本，以及恢复、清除、同步和模拟器检查。夹具 `discussion_runtime.py` 从正常验证、提交、评分和讨论入口运行；加 `--structured --node <Node路径>` 运行结构化对照。真实调用另需 `--live --desktop-trial <试用目录>`，阅读已有成绩不需要模型请求。

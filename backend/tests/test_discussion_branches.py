@@ -130,3 +130,30 @@ async def test_later_source_material_does_not_erase_an_earlier_branch(learning_d
         erase_learning(c,IDENTITY['id'],material['material_id'],'now')
     assert service.get(IDENTITY,fork['id'])['turns'][0]['assistant_content'] == first['assistant_content']
     assert service.get(IDENTITY,d['id'])['turns'][-1]['status']=='purged'
+
+
+@pytest.mark.asyncio
+async def test_discussion_branch_drops_device_execution_authority_from_inherited_turns(learning_database):
+    verification, original = await attempt(learning_database)
+    service = QuestionDiscussionService(verification)
+    discussion = service.create(IDENTITY, original['id'], original['latest_submission_id'], 'q1', 'source')
+    first = (await reply(service, discussion['id'], 'first', 'first'))['turns'][0]
+    second = (await reply(service, discussion['id'], 'second', 'second', parent_turn_id=first['id']))['turns'][-1]
+    originals = {}
+    with learning_database.transaction() as c:
+        for turn in (first, second):
+            snapshot = json.loads(c.execute('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn['id'],)).fetchone()[0])
+            snapshot.update(attempt_id='LOCAL_ATTEMPT_' + turn['id'], executor=dict(
+                kind='deepseek_core', version=1, policy_time='LOCAL_POLICY_TIME', policy_query='LOCAL_POLICY_QUERY'))
+            originals[turn['id']] = snapshot
+            c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?', (json.dumps(snapshot), turn['id']))
+    branch = create_branch(service, IDENTITY, discussion['id'], second['id'], 'branch')
+    nested = create_branch(service, IDENTITY, branch['id'], branch['turns'][-1]['id'], 'nested')
+    for copied in (branch, nested):
+        assert [turn['assistant_content'] for turn in copied['turns']] == [first['assistant_content'], second['assistant_content']]
+        for turn in copied['turns']:
+            snapshot = json.loads(learning_database.fetchone('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn['id'],))[0])
+            assert 'executor' not in snapshot and 'attempt_id' not in snapshot
+            assert 'LOCAL_POLICY_' not in json.dumps(snapshot)
+    for turn_id, snapshot in originals.items():
+        assert json.loads(learning_database.fetchone('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn_id,))[0]) == snapshot

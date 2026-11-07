@@ -69,6 +69,9 @@ def create_branch(self, identity, discussion_id, turn_id, request_key):
         for turn in path:
             row = c.execute('SELECT * FROM learning_discussion_turn WHERE id=?', (turn['id'],)).fetchone()
             snapshot = json.loads(row['provider_snapshot_json'])
+            # A branch inherits learning history, never a local execution lease.
+            snapshot.pop('attempt_id', None)
+            snapshot.pop('executor', None)
             history = (snapshot.get('reply') or {}).get('history_turn_ids', [])
             snapshot['reply'] = dict(schema_version=1, question_id=ids[turn['id']],
                 question_version_id=ids[turn['id']], parent_turn_id=ids.get(turn['parent_turn_id']),

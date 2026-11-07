@@ -79,6 +79,10 @@ class HarnessReferences:
         # body or a different owner's value merely because it has a valid shape.
         if digest(self.resolvers[reference['kind']](reference)) != fingerprint:
             raise HarnessJournalError('reference_changed')
+        self.include_sources(sources)
+        self._values[fingerprint] = reference
+
+    def include_sources(self, sources):
         self.check()
         admitted = set()
         for source in sources:
@@ -87,7 +91,6 @@ class HarnessReferences:
             admitted.add((source['kind'], source['id']))
         if not admitted:
             raise HarnessJournalError('reference_source_required')
-        self._values[fingerprint] = reference
         self._sources.update(admitted)
 
     def encode(self, value):

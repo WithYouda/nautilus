@@ -35,15 +35,14 @@ public final class HarnessRecoveryCheck extends Instrumentation {
             while (!Python.isStarted() && android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(100);
             if (!Python.isStarted()) throw new IllegalStateException("Python startup failed");
             String source;
-            String script = ("coach-start".equals(checkName) || "coach-resume".equals(checkName)) ? "coach_recovery.py" :
-                    "n11-arm".equals(checkName) ? "n11_arm.py"
+            if ("coach-start".equals(checkName) || "coach-resume".equals(checkName)) {
+                source = asset("coach_recovery.py") + "\n" + asset("domain_recovery.py");
+            } else if ("discussion-start".equals(checkName) || "discussion-resume".equals(checkName)) {
+                source = asset("discussion_recovery.py") + "\n" + asset("domain_recovery.py");
+            } else {
+                String script = "n11-arm".equals(checkName) ? "n11_arm.py"
                     : "n11-resume".equals(checkName) ? "n11_resume.py" : "resume_synthetic.py";
-            try (InputStream input = getContext().getAssets().open(script);
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[4096];
-                int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                source = output.toString(StandardCharsets.UTF_8.name());
+                source = asset(script);
             }
             Python python = Python.getInstance();
             com.chaquo.python.PyObject globals = python.getBuiltins().callAttr("dict");
@@ -54,6 +53,16 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         } catch (Exception error) {
             report.putString("failure", error.toString());
             finish(Activity.RESULT_CANCELED, report);
+        }
+    }
+
+    private String asset(String name) throws java.io.IOException {
+        try (InputStream input = getContext().getAssets().open(name);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return output.toString(StandardCharsets.UTF_8.name());
         }
     }
 }

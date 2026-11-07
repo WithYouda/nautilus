@@ -240,6 +240,7 @@ def create_app(
             ai_run_manager.harness = HarnessRuntime(app_settings.harness_node,
                 PROJECT_ROOT / 'experiments' / 'harness-headless' / 'bridge.mjs',
                 DesktopArtifactChecker.available(app_settings.harness_node, PROJECT_ROOT))
+        discussion_service.harness = ai_run_manager.harness
         from .next_suggestion import NextSuggestionService
         suggestions = NextSuggestionService(conversation_service, discussion_service, ai_run_manager)
         ai_run_manager.suggestions = suggestions
@@ -331,6 +332,8 @@ def create_app(
             if ai_run_manager.harness is not None:
                 from .harness_conversation import recover_device_runs
                 recover_device_runs(conversation_service)
+                from .harness_discussion import reconcile_discussion_outputs
+                reconcile_discussion_outputs(discussion_service)
             if sync_transport_factory is not None:
                 if app.state.sync_capture is None:
                     from .sync_storage import SyncStorageError
