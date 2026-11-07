@@ -20,7 +20,7 @@ from .content_resources import ensure_capacity
 from .outbound import OutboundApprovals, RunOutbound, ProviderLease
 from .provider_network import ProviderDiagnostics
 from .material_images import attach_material_images, check_image_sources
-from .harness_journal import HarnessJournalError
+from .harness_journal import HarnessJournalError, rejected_output
 
 logger = logging.getLogger("nautilus.ai")
 
@@ -65,6 +65,11 @@ class RunState:
     artifact_publication: dict | None = None
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
+
+    def release_harness(self):
+        self.harness_journal = None
+        self.artifact_revision = None
+        self.artifact_publication = None
 
     @property
     def text(self) -> str:
@@ -251,12 +256,14 @@ class AiRunManager:
                             'conversation', state.conversation_id, frozen_scope, active=active,
                             register=lambda version, reference: self.conversations.register_knowledge_reference(
                                 state.run_id, version, reference))
+                    coach_guard = (self.conversations.coach_conversations.send_guard(
+                        state.identity_id, state.conversation_id, snapshot['coach']['source_revision'])
+                        if state.coach_stream else None)
                     def check_request():
                         if not active():
                             raise asyncio.CancelledError()
-                        if state.coach_stream:
-                            snapshot=json.loads(self.conversations.owned_run(state.identity_id,state.run_id)['config_snapshot_json'])
-                            self.conversations.coach_conversations.check(state.identity_id,state.conversation_id,snapshot,sending=True)
+                        if coach_guard:
+                            coach_guard()
                         check_image_sources(self.conversations.materials, {'id': state.identity_id},
                             'conversation', state.conversation_id, frozen_scope)
                         if knowledge:
@@ -285,7 +292,8 @@ class AiRunManager:
                         with self.conversations.database.transaction() as connection:
                             connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
                                 (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': self.harness.adapter_version,
-                                                        'persistence': 'memory'}}), state.run_id))
+                                                        'persistence': 'memory',
+                                                        **({'coach_contract': 1} if snapshot.get('coach') else {})}}), state.run_id))
                         stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
                                                      conversation=(self.conversations, state))
                     elif knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
@@ -588,11 +596,12 @@ class AiRunManager:
             except Exception:
                 logger.warning('Harness replay cleanup deferred for run %s', state.run_id)
         if (persisted_status == 'failed' and state.harness_journal is not None
-                and (kind or '').startswith(('artifact_', 'journal_artifact_'))):
+                and rejected_output(kind, coach=state.coach_stream is not None)):
             try:
                 state.harness_journal.reject_publication()
             except Exception:
-                logger.warning('Artifact rejection reconciliation deferred for run %s', state.run_id)
+                logger.warning('Publication rejection reconciliation deferred for run %s', state.run_id)
+        state.release_harness()
         if state.status == "failed":
             state.error_kind = kind
             state.error_message = message
@@ -658,6 +667,7 @@ class AiRunManager:
             state.recorder = None
             state.teaching_stream = None
             state.coach_stream = None
+            state.release_harness()
             state.error_kind = state.error_message = None
             if state.task and not state.task.done():
                 state.task.cancel()

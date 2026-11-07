@@ -52,14 +52,8 @@ class HarnessRuntime:
                               check=check, max_model_steps=steps,
                               toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed, **durable)
 
-    async def checked_continuation(self, provider, messages, *, conversation, check, continue_authorized=False, toolset=None):
-        """Return a verified artifact from an authorized interrupted run, without changing its answer.
-
-        The caller supplies the normal scope/provider checks and owns the choice
-        of answer version. A previously finished model turn needs no new request.
-        """
-        if continue_authorized is not True:
-            raise HarnessJournalError('explicit_continue_required')
+    @staticmethod
+    def _continuation_guard(provider, conversation, check, contracts):
         chats,state = conversation
         def active():
             check()
@@ -68,7 +62,7 @@ class HarnessRuntime:
             executor = snapshot.get('executor') or {}
             if (run['conversation_id'] != state.conversation_id or run['status'] != 'failed'
                     or run['error_kind'] != 'interrupted' or executor.get('persistence') != 'references'
-                    or not (executor.get('artifact_contract') or executor.get('creation_contract'))
+                    or not any(executor.get(name) for name in contracts)
                     or (snapshot.get('source_scope') or {}).get('purged')):
                 raise HarnessJournalError('not_resumable')
             chats.owned_conversation(state.identity_id,state.conversation_id)
@@ -81,6 +75,18 @@ class HarnessRuntime:
                 or provider.config.model != current_config.model or provider.config.base_url != current_config.base_url
                 or provider.config.api_key != current_config.api_key):
             raise HarnessJournalError('configuration_changed')
+        return active, snapshot
+
+    async def checked_continuation(self, provider, messages, *, conversation, check, continue_authorized=False, toolset=None):
+        """Return a verified artifact from an authorized interrupted run, without changing its answer.
+
+        The caller supplies the normal scope/provider checks and owns the choice
+        of answer version. A previously finished model turn needs no new request.
+        """
+        if continue_authorized is not True:
+            raise HarnessJournalError('explicit_continue_required')
+        chats,state = conversation
+        active, _ = self._continuation_guard(provider, conversation, check, ('artifact_contract','creation_contract'))
         parts = []
         async for chunk in self.stream(provider,messages,check=active,toolset=toolset,conversation=conversation,
                                        continue_authorized=True,read_completed=True):
@@ -100,6 +106,37 @@ class HarnessRuntime:
             from .artifact_creation import validate_creation
             validate_creation(snapshot,content,meta)
         return content,meta
+
+    async def checked_coach_continuation(self, provider, messages, *, conversation, check, continue_authorized=False):
+        """Read or finish the interrupted reply using the coach's normal decoder and navigation rules."""
+        from .coach_conversation import CoachStream
+        if continue_authorized is not True:
+            raise HarnessJournalError('explicit_continue_required')
+        chats, state = conversation
+        current, snapshot = self._continuation_guard(provider, conversation, check, ('coach_contract',))
+        frozen = snapshot.get('coach')
+        if not frozen or snapshot['executor']['coach_contract'] != 1:
+            raise HarnessJournalError('not_resumable')
+        guard = chats.coach_conversations.send_guard(state.identity_id, state.conversation_id, frozen['source_revision'])
+        def active():
+            saved = current()
+            if (saved.get('coach') or {}).get('source_revision') != frozen['source_revision']:
+                raise HarnessJournalError('configuration_changed')
+            guard()
+            return saved
+        active()
+        decoder = CoachStream(frozen)
+        stream = self.stream(provider, messages, conversation=conversation, check=active,
+                             continue_authorized=True, read_completed=True)
+        parts = []
+        async for chunk in decoder.filter(stream):
+            if chunk.kind == 'content':
+                parts.append(chunk.text)
+        reply = ''.join(parts)
+        if not decoder.completed or not reply.strip():
+            raise ProviderError('未取得完整的教练回答。', 'empty_response')
+        finished = chats.coach_conversations.finish(state.identity_id, state.conversation_id, active()['coach'], decoder.proposal())
+        return reply, chats.coach_conversations.public(state.identity_id, state.conversation_id, finished)
 
     @staticmethod
     def step_budget(tools, toolset):

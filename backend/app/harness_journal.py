@@ -59,6 +59,10 @@ def discard_imported_execution(connection):
             connection.execute(f'DELETE FROM {table}')
 
 
+def rejected_output(error_kind, *, coach):
+    return (error_kind or '').startswith(('artifact_', 'journal_artifact_')) or (coach and error_kind == 'empty_response')
+
+
 def erase_sources(connection, owner, sources, *, replay_only=False):
     """Called inside the existing authorized erasure transaction, including backups."""
     if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_harness_run'").fetchone():

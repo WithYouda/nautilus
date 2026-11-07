@@ -93,6 +93,14 @@ def test_coach_purge_receipt_checks_both_databases_and_refuses_restored_text(tmp
     write_json(receipt_path(stage / 'learning.sqlite3', 'owner', 'coach_conversation', 'chat'),
                dict(kind='coach_conversation', owner='owner', object_id='chat', status='complete', updated_at=STAMP))
     assert validate_initial_import_pair(stage)['owner_id'] == 'owner'
+    with closing(sqlite3.connect(stage / 'learning.sqlite3')) as db, db:
+        db.execute('''INSERT INTO learning_harness_run(owner_id,id,scope_kind,scope_id,configuration_hash,
+            source_refs_json,host_state_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)''',
+            ('owner','stale','conversation','chat','frozen','[]','{"private":"old reply"}',STAMP,STAMP))
+    with pytest.raises(ProductionLearningDatabaseError,match='private content'):
+        validate_initial_import_pair(stage)
+    with closing(sqlite3.connect(stage / 'learning.sqlite3')) as db, db:
+        db.execute("DELETE FROM learning_harness_run WHERE id='stale'")
     with closing(sqlite3.connect(stage / 'nautilus.sqlite3')) as db, db:
         db.execute("UPDATE message SET content='Must not be resurrected'")
     with pytest.raises(InitialImportStageError, match='purged_content_present'):

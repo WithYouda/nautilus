@@ -47,7 +47,7 @@ def _private_main(connection):
 
 
 def _purges(root, main, learning):
-    from .coach_conversation_purge import erase_ordinary as erase_coach, erase_learning as erase_coach_learning
+    from .coach_conversation_purge import erase_ordinary as erase_coach
     from .material_purge import erase_ordinary as erase_material
     from .managed_purge import TABLES
     records = list(receipts(root / FILES['main'])) + list(receipts(root / FILES['learning']))
@@ -57,8 +57,6 @@ def _purges(root, main, learning):
             fail('purge_receipt_unsupported')
         if any(not isinstance(record.get(key), str) or not record[key] for key in ('owner', 'object_id', 'updated_at')):
             fail('purge_receipt_invalid')
-    _check_purge_receipts(root / FILES['learning'], root / FILES['learning'],
-                         receipt_records=[r for r in records if r['kind'] != 'coach_conversation'])
     # Existing erasure implementations act as read-only checks: if they would
     # erase additional private content, the candidate must not be activated.
     main.execute('BEGIN'); learning.execute('BEGIN')
@@ -79,11 +77,11 @@ def _purges(root, main, learning):
                 if learning.execute("SELECT 1 FROM learning_conversation_current_state WHERE owner_id=? AND kind='conversation' AND scope_id=?", (owner, identifier)).fetchone():
                     fail('purged_reading_state')
                 erase_coach(main, owner, stamp, conversations=[identifier])
-                erase_coach_learning(learning, owner, identifier, stamp)
         if _private_main(main) != before:
             fail('purged_content_present')
     finally:
         main.rollback(); learning.rollback()
+    _check_purge_receipts(root / FILES['learning'], root / FILES['learning'], receipt_records=records)
 
 
 def validate_initial_import_pair(root: Path) -> dict:

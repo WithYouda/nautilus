@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "requests_before_kill": 1,
+  "requests_after_restart": 0,
+  "actions": 1,
+  "original_messages_preserved": true,
+  "persistence": "references"
+}

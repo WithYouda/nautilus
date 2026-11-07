@@ -153,3 +153,7 @@ python3 experiments/harness-headless/evaluation/analyze_receipt_choice.py experi
 ```bash
 python3 experiments/harness-headless/evaluation/analyze_source_location.py experiments/harness-headless/results/2026-11-08-source-location
 ```
+
+### 学习教练恢复
+
+[实测与工程证据](../results/2026-11-08-coach-recovery/README.md)包含正常 API、已完成与未完成的真实进程中断、清除/备份和来源失效、Android 独立检查。原始真实尝试含一次结构化空正文。运行真实提供方夹具时，使用 `PYTHONPATH=backend:backend/tests .venv/bin/python experiments/harness-headless/evaluation/coach_runtime.py --desktop-trial <试用目录> --node <Node路径>`；`--structured` 选择结构化合同。日常查看结果无需再请求模型。

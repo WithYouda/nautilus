@@ -154,9 +154,27 @@ class CoachConversationService:
 
     def check(self, owner, identifier, snapshot, *, sending=False):
         self.require(owner,identifier)
-        frozen=snapshot.get('coach')
-        if sending and frozen and self.context(owner)['coach_inputs']['source_revision']!=frozen['source_revision']:
+        if sending and snapshot.get('coach'):
+            self._require_revision(owner, snapshot['coach']['source_revision'])
+
+    def _require_revision(self, owner, revision):
+        if self.context(owner)['coach_inputs']['source_revision'] != revision:
             raise ConversationConflict('教练依据已变化，请读取当前安排后重新发送')
+
+    def send_guard(self, owner, identifier, revision):
+        """Reuse only a successful check of the same committed learning database state."""
+        verified = None
+        def check():
+            nonlocal verified
+            self.require(owner, identifier)
+            with self.db._lock:
+                connection = self.db.connection
+                # Own writes and commits by other connections have separate SQLite counters.
+                stamp = (connection.total_changes, connection.execute('PRAGMA data_version').fetchone()[0])
+                if connection.in_transaction or stamp != verified:
+                    self._require_revision(owner, revision)
+                    verified = None if connection.in_transaction else stamp
+        return check
 
     def finish(self, owner, identifier, frozen, proposal):
         self.require(owner,identifier)

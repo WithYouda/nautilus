@@ -15,9 +15,32 @@ def has(c,table): return bool(c.execute("SELECT 1 FROM sqlite_master WHERE name=
 
 def erase_learning(c, owner, identifier, now):
     if not has(c,'learning_coach_conversation'): return
+    from .harness_journal import erase_sources
+    erase_sources(c, owner, [('conversation', identifier), ('coach_conversation', identifier)])
     c.execute('UPDATE learning_coach_conversation SET purged_at=?,updated_at=? WHERE owner_id=? AND conversation_id=?',(now,now,owner,identifier))
     if has(c,'learning_conversation_current_state'):
         c.execute("DELETE FROM learning_conversation_current_state WHERE owner_id=? AND kind='conversation' AND scope_id=?",(owner,identifier))
+
+
+def execution_sources(chats, owner, run_id):
+    """Follow the same frozen answer dependencies as erasure, back to their owning plans."""
+    rows = chats.database.fetchall("""
+        WITH RECURSIVE included(id) AS (
+            SELECT id FROM ai_run WHERE id=? AND identity_id=?
+            UNION
+            SELECT prior.id FROM included
+            JOIN ai_run current ON current.id=included.id
+            JOIN json_each(current.config_snapshot_json,'$.source_history_message_ids') history
+            JOIN ai_run prior ON prior.response_message_id=history.value AND prior.identity_id=?
+            WHERE json_extract(prior.config_snapshot_json,'$.coach.role')='coach'
+        )
+        SELECT 'coach_conversation', r.conversation_id FROM included JOIN ai_run r ON r.id=included.id
+        UNION
+        SELECT 'plan_content', json_extract(plan.value,'$.id')
+          FROM included JOIN ai_run r ON r.id=included.id
+          JOIN json_each(r.config_snapshot_json,'$.coach.inputs.plans') plan
+        """, (run_id, owner, owner))
+    return {(kind, identifier) for kind, identifier in rows}
 
 
 def affected(c,owner,*,conversations=(),run_ids=(),plan_id=None):

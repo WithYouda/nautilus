@@ -1,0 +1,70 @@
+{
+  "desktop_sigkill": {
+    "provider": "scripted",
+    "pending_plain": {
+      "requests_after_restart_before_continue": 0,
+      "requests_after_explicit_continue": 1,
+      "additional_requests_on_second_read": 0,
+      "old_messages_unchanged": true,
+      "purge": "conversation"
+    },
+    "completed_json": {
+      "requests_after_restart_before_continue": 0,
+      "requests_after_explicit_continue": 0,
+      "additional_requests_on_second_read": 0,
+      "old_messages_unchanged": true,
+      "purge": "source plan"
+    },
+    "current_and_registered_backup_erased": true,
+    "wrong_provider_and_source_revision_refused": true
+  },
+  "context_measurements": {
+    "before": {
+      "route": "learning coach normal conversation",
+      "provider": "synthetic",
+      "run_status": "succeeded",
+      "run_error_kind": null,
+      "model_requests": 1,
+      "executor": {
+        "kind": "deepseek_core",
+        "adapter_version": 12,
+        "persistence": "references",
+        "coach_contract": 1,
+        "prompt_schema_version": 1
+      },
+      "journal_rows": 1,
+      "coach_output": "plain",
+      "context_checks": 82,
+      "context_wall_ms": 30.2,
+      "elapsed_ms": 426.1
+    },
+    "after": {
+      "route": "learning coach normal conversation",
+      "provider": "synthetic",
+      "run_status": "succeeded",
+      "run_error_kind": null,
+      "model_requests": 1,
+      "executor": {
+        "kind": "deepseek_core",
+        "adapter_version": 12,
+        "persistence": "references",
+        "coach_contract": 1,
+        "prompt_schema_version": 1
+      },
+      "journal_rows": 1,
+      "coach_output": "plain",
+      "context_checks": 33,
+      "context_wall_ms": 12.1,
+      "elapsed_ms": 366.8
+    }
+  },
+  "activation": {
+    "desktop_api_port": 8018,
+    "desktop_web_port": 5188,
+    "wsl_address": "172.17.253.105",
+    "learning_schema": "058",
+    "emulator": "Nautilus_S5_Check",
+    "official_version_code": 34,
+    "official_messages_conversations_enabled_profiles_preserved": true
+  }
+}

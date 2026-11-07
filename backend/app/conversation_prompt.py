@@ -92,6 +92,9 @@ def reload(chats, owner, run_id):
     messages = attach_material_images(chats.materials, {'id': owner}, 'conversation', run['conversation_id'],
                                       frozen, messages)
     sources = {('conversation', run['conversation_id'])}
+    if snapshot.get('coach'):
+        from .coach_conversation_purge import execution_sources
+        sources.update(execution_sources(chats, owner, run_id))
     if source and source.get('knowledge_base'):
         sources.add(('knowledge_scope', 'conversation:' + run['conversation_id']))
     for scope in [source, *(by_id[identifier].get('source_scope') for identifier in history_ids)]:

@@ -1,0 +1,58 @@
+{
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "main_wall_seconds": 2.669,
+  "status": "succeeded",
+  "error_kind": null,
+  "executor": {
+    "kind": "deepseek_core",
+    "adapter_version": 12,
+    "persistence": "references",
+    "coach_contract": 1,
+    "prompt_schema_version": 1
+  },
+  "coach_format": "json",
+  "has_reply": true,
+  "reply_contains_envelope_token": false,
+  "action_count": 1,
+  "actions_allowed": true,
+  "learning_counts_unchanged": true,
+  "requests": [
+    {
+      "tools": 0,
+      "response_format": {
+        "type": "json_object"
+      },
+      "wire_bytes": 4177
+    }
+  ],
+  "usage": {
+    "input_tokens": 1371,
+    "output_tokens": 249,
+    "cached_tokens": 0,
+    "generation_ms": 2274,
+    "requests": 1
+  },
+  "journal_state": "succeeded",
+  "host_reference_released": true,
+  "structured_fixture_requested": true,
+  "envelope_observations": [
+    {
+      "decode_error": null,
+      "raw_chars": 273,
+      "valid_json": true,
+      "fields": [
+        "reply",
+        "coach",
+        "token"
+      ],
+      "reply_type": "str"
+    }
+  ],
+  "retired": true,
+  "source_kinds": [
+    "coach_conversation",
+    "conversation",
+    "plan_content"
+  ]
+}

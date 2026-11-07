@@ -6,7 +6,7 @@ import logging
 
 from .conversation_prompt import reload as reload_prompt
 from .harness_artifact import ArtifactRead
-from .harness_journal import HarnessJournal, HarnessJournalError, digest
+from .harness_journal import HarnessJournal, HarnessJournalError, digest, rejected_output
 from .harness_references import HarnessReferences, PromptReference
 
 
@@ -27,9 +27,10 @@ def recover_device_runs(chats):
     for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE state='succeeded' AND header_json IS NOT NULL"):
         saved = chats.database.fetchone("SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=? AND identity_id=?",
                                          (row['id'], row['owner_id']))
-        if saved is None or json.loads(saved['config_snapshot_json']).get('executor', {}).get('persistence') != 'references':
+        executor = json.loads(saved['config_snapshot_json']).get('executor', {}) if saved else {}
+        if executor.get('persistence') != 'references':
             continue
-        rejected = saved['status'] == 'failed' and (saved['error_kind'] or '').startswith(('artifact_', 'journal_artifact_'))
+        rejected = saved['status'] == 'failed' and rejected_output(saved['error_kind'], coach=executor.get('coach_contract') == 1)
         if saved['status'] != 'succeeded' and not rejected:
             continue
         try:
@@ -46,10 +47,12 @@ def recover_device_runs(chats):
 def prepare(chats, state, provider, messages, toolset, check, checker=None):
     run = chats.owned_run(state.identity_id, state.run_id)
     snapshot = json.loads(run['config_snapshot_json'])
-    # These routes keep their existing behavior until their dedicated host and
-    # source contracts join the durable adapter; no transient image is copied.
-    if snapshot.get('coach') or any(message.get('_images') for message in messages):
+    previous = snapshot.get('executor') or {}
+    coach = bool(snapshot.get('coach'))
+    if (coach and previous.get('coach_contract') != 1) or any(message.get('_images') for message in messages):
         return {}
+    if coach and toolset is not None:
+        raise HarnessJournalError('coach_tools_unavailable')
     materials = chats.materials
     identity = dict(chats.database.fetchone('SELECT * FROM local_identity WHERE id=?', (state.identity_id,)))
     materials.owned_scope(identity, 'conversation', state.conversation_id)
@@ -63,7 +66,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     if toolset and toolset.knowledge:
         resolvers['knowledge_result'] = toolset.knowledge.resolve_result_reference
     artifact = None
-    if restored['artifact']:
+    if not coach and restored['artifact']:
         artifact = ArtifactRead(chats, state.identity_id, state.run_id, restored['artifact'], check)
         resolvers['artifact_answer'] = artifact.resolve
     references = HarnessReferences(resolvers, check=check)
@@ -77,12 +80,13 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     from .generative_ui import generation_allowed
     from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
     from .artifact_creation import ArtifactCreation, creation_prompt
-    previous = snapshot.get('executor') or {}
+    if coach:
+        executor.update(coach_contract=1, adapter_version=previous['adapter_version'])
     allow_span = previous.get('adapter_version', 2) >= 12
-    window_enabled = previous.get('adapter_version', 2) >= 5
+    window_enabled = not coach and previous.get('adapter_version', 2) >= 5
     if window_enabled:
         executor['adapter_version'] = previous['adapter_version']
-    checked_work = checker is not None and generation_allowed(snapshot)
+    checked_work = not coach and checker is not None and generation_allowed(snapshot)
     creator = None
     compact = False
     available_work_tools = None
@@ -130,7 +134,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     return {'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
             'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
             'scoped_receipts':previous.get('adapter_version',2)>=8,
-            'whole_steps':previous.get('adapter_version',2)>=9,
+            'whole_steps':not coach and previous.get('adapter_version',2)>=9,
             'search_tool_version':('3' if previous.get('adapter_version',2)>=11 else
                                    '2' if previous.get('adapter_version',2)>=10 else '1'),
             'resume_state':state.artifact_revision.continuation_state if state.artifact_revision and previous.get('adapter_version',2)>=7 else None,

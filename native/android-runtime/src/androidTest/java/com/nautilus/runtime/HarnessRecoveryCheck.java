@@ -35,7 +35,8 @@ public final class HarnessRecoveryCheck extends Instrumentation {
             while (!Python.isStarted() && android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(100);
             if (!Python.isStarted()) throw new IllegalStateException("Python startup failed");
             String source;
-            String script = "n11-arm".equals(checkName) ? "n11_arm.py"
+            String script = ("coach-start".equals(checkName) || "coach-resume".equals(checkName)) ? "coach_recovery.py" :
+                    "n11-arm".equals(checkName) ? "n11_arm.py"
                     : "n11-resume".equals(checkName) ? "n11_resume.py" : "resume_synthetic.py";
             try (InputStream input = getContext().getAssets().open(script);
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -46,6 +47,7 @@ public final class HarnessRecoveryCheck extends Instrumentation {
             }
             Python python = Python.getInstance();
             com.chaquo.python.PyObject globals = python.getBuiltins().callAttr("dict");
+            globals.callAttr("__setitem__", "check_name", checkName == null ? "" : checkName);
             python.getBuiltins().callAttr("exec", source, globals);
             report.putString("recovery", globals.callAttr("__getitem__", "report").toString());
             finish(Activity.RESULT_OK, report);
