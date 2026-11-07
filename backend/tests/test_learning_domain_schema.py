@@ -110,6 +110,10 @@ def test_independent_schema_and_reopen_are_stable(tmp_path):
                 "052_reminder_execution_device",
                 "053_clock_execution_device",
                 "054_learning_artifact_branches",
+                "055_delayed_source_fact",
+                "056_core_branch_private",
+                "057_study_countdown",
+                "058_harness_execution",
             ]
             assert database.fetchone("PRAGMA integrity_check")[0] == "ok"
             assert database.fetchall("PRAGMA foreign_key_check") == []
@@ -210,6 +214,10 @@ def test_learning_database_upgrades_from_016_with_existing_rows(tmp_path):
             "052_reminder_execution_device",
             "053_clock_execution_device",
             "054_learning_artifact_branches",
+            "055_delayed_source_fact",
+            "056_core_branch_private",
+            "057_study_countdown",
+            "058_harness_execution",
         ]
         assert database.fetchone(
             "SELECT display_name FROM local_identity WHERE id='upgrade-owner'"

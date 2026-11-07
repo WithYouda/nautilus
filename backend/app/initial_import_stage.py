@@ -162,6 +162,9 @@ def prepare_initial_import(snapshot: Path, destination: Path, *, device_id: str,
                 with db:
                     db.execute('DELETE FROM sessions')
                     db.execute('UPDATE local_identity SET device_id=?', (device_id,))
+                    if filename == FILES['learning']:
+                        from .harness_journal import discard_imported_execution
+                        discard_imported_execution(db)
         upgrade = upgrade_learning_database(destination / FILES['learning'], destination / 'backups' / 'initial-import', authorized=True)
         with closing(connect(destination / FILES['learning'])) as db, db:
             for table in ('learning_coach_run', 'learning_commitment_run', 'learning_graph_run', 'learning_session',

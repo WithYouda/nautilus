@@ -51,7 +51,7 @@ def test_stage_upgrades_pair_preserves_original_and_keeps_old_execution_remote(t
             assert db.execute('SELECT device_id FROM local_identity').fetchone()[0] == 'new-android-device'
             assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     with closing(sqlite3.connect(stage / 'learning.sqlite3')) as db:
-        assert db.execute('SELECT count(*) FROM schema_migrations').fetchone()[0] == 47
+        assert db.execute('SELECT count(*) FROM schema_migrations').fetchone()[0] == 48
         assert db.execute('SELECT content FROM learning_material_original').fetchone()[0] == b'synthetic-original-bytes'
         assert db.execute('SELECT status,execution_device_id FROM study_clock_period').fetchone() == ('running', 'old-device')
         assert db.execute('SELECT ended_at FROM study_clock_interval').fetchone()[0] is None

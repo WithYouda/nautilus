@@ -12,6 +12,7 @@ from typing import Callable
 
 from .content_resources import ensure_capacity
 from .harness_model import HarnessModelSession
+from .harness_journal import HarnessJournalError
 from .providers import ProviderError
 
 
@@ -25,11 +26,13 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
     lock = asyncio.Lock()
     operation_lock = asyncio.Lock()
     requests: dict[str, asyncio.Task] = {}
+    request_operations = {}
     seen_ids = set()
     host_errors = []
     ready = asyncio.get_running_loop().create_future()
     finished = asyncio.get_running_loop().create_future()
     closing = False
+    final_state = 'interrupted'
 
     async def send(frame):
         body = json.dumps(frame, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
@@ -45,19 +48,28 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
         key = frame["id"]
         try:
             async with operation_lock:
-                session.check()
-                if frame["op"] == "model":
+                if frame['op'] == 'storage':
+                    if session.journal is None:
+                        raise ProviderError('当前运行没有持久存储', kind='harness_protocol')
+                    params = frame['params']
+                    value = session.journal.rpc(params['operation'], params)
+                    await send({'id': key, 'event': value})
+                elif frame["op"] == "model":
+                    session.check()
                     async for event in session.model_events(frame["params"]):
                         if on_chunk:
                             on_chunk(event)
                         await send({"id": key, "event": event})
                 else:
+                    session.check()
                     event = await session.execute_tool(frame["params"])
                     await send({"id": key, "event": event})
         except asyncio.CancelledError:
             error = {"code": "canceled", "message": "本轮已取消"}
         except ProviderError as exc:
             error = {"code": exc.kind, "message": str(exc)}
+        except HarnessJournalError as exc:
+            error = {'code': 'journal_' + exc.code, 'message': '执行日志未能完成本步骤：' + exc.code}
         except Exception:
             # An unexpected host failure has no trustworthy tool receipt.
             error = {"code": "harness_host_failed", "message": "运行宿主未能完成本步骤"}
@@ -65,6 +77,7 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
             if error is not None:
                 host_errors.append({"operation": frame["op"], "code": error["code"]})
             requests.pop(key, None)
+            request_operations.pop(key, None)
             if not closing:
                 try:
                     await send({"id": key, "done": True, **({"error": error} if error else {})})
@@ -86,25 +99,28 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                     if ready.done() or frame.get("protocol") != 1:
                         raise ValueError("Unsupported child protocol")
                     ready.set_result(True)
-                elif frame.get("op") in {"model", "tool"}:
+                elif frame.get("op") in {"model", "tool", "storage"}:
                     key = frame.get("id")
                     if not isinstance(key, str) or not key or key in seen_ids or not isinstance(frame.get("params"), dict):
                         raise ValueError("Invalid child request")
                     seen_ids.add(key)
+                    request_operations[key] = frame['op']
                     requests[key] = asyncio.create_task(serve(frame))
                 elif frame.get("op") == "cancel_request":
                     task = requests.get(frame.get("id"))
-                    if task and not task.cancelling():
+                    if task and request_operations.get(frame.get('id')) != 'storage' and not task.cancelling():
                         task.cancel()
                 elif frame.get("op") == "finished":
                     if finished.done() or frame.get("status") not in {"succeeded", "failed", "canceled"}:
                         raise ValueError("Invalid child terminal state")
                     if frame["status"] == "succeeded" and not session.completed:
                         raise ValueError("Child reported success without a complete provider turn")
+                    if session.journal and frame['status'] == 'succeeded':
+                        session.journal.assert_live(require_writer=False)
                     finished.set_result(frame)
                 else:
                     raise ValueError("Unknown child operation")
-        except (asyncio.IncompleteReadError, ConnectionError, ValueError, ProviderError):
+        except (asyncio.IncompleteReadError, ConnectionError, ValueError, ProviderError, HarnessJournalError):
             for future in (ready, finished):
                 if not future.done():
                     future.set_exception(ProviderError("运行进程连接中断", kind="harness_interrupted"))
@@ -118,8 +134,8 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
         await cancel.wait()
         session.closed = True
         await send({"op": "cancel"})
-        for task in list(requests.values()):
-            if not task.cancelling():
+        for key, task in list(requests.items()):
+            if request_operations.get(key) != 'storage' and not task.cancelling():
                 task.cancel()
 
     reader = asyncio.create_task(read())
@@ -132,6 +148,11 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
             if cancel is not None:
                 cancel_task = asyncio.create_task(cancel_run())
             result = await finished
+            final_state = result['status']
+            if session.resuming and session.completed and session.phase == 'complete':
+                # A complete host response may be durable before the child has
+                # logged its final assistant event. Recover that exact answer.
+                result['text'] = ''.join(block['text'] for block in session.blocks if block['type'] == 'text')
             return {**result, "model_steps": session.steps, "usage": session.usage,
                     "tool_executions": session.tool_executions, "host_errors": host_errors}
     finally:
@@ -141,8 +162,8 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
             cancel_task.cancel()
             await asyncio.gather(cancel_task, return_exceptions=True)
         tasks = list(requests.values())
-        for task in tasks:
-            if not task.cancelling():
+        for key, task in list(requests.items()):
+            if request_operations.get(key) != 'storage' and not task.cancelling():
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         session.close()
@@ -161,6 +182,9 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
             if not task.done():
                 task.cancel()
         await asyncio.gather(reader, stderr, return_exceptions=True)
+        if session.journal:
+            session.journal.mark_result(final_state)
+            session.journal.close()
         for future in (ready, finished):
             if future.done() and not future.cancelled():
                 future.exception()

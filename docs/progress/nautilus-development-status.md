@@ -1,4 +1,4 @@
-**11-07 当前：H1原包、四协议桥与Android独立进程已完成工程验证，接续H2可靠存储/恢复。** 作者要求参考并直接复用优秀开源代码，先建立可靠agent loop，再逐步形成完备高效harness；必须对照Codex、DeepSeek Harness、OpenCode、Claude Code并以真实数据分析效率。已新增[总体设计](../superpowers/specs/2026-11-07-nautilus-harness.md)、[实施计划](../superpowers/plans/2026-11-07-nautilus-harness-implementation.md)、[评测协议](../superpowers/specs/2026-11-07-nautilus-harness-evaluation.md)，记录现有入口、源码/许可、循环/回执/恢复、权限与清除、Android本机、作品反馈及双轨对照。DeepSeek/OpenCode/Codex固定提交已核查，Claude Code不视为开放核心源码；DeepSeek原包headless可组合但有Node依赖，已在独立Android宿主及子进程实跑，开发路线采用原版循环＋Python宿主；正式发行依赖与实际模型/性能验收仍未完成。
+**11-07 当前：H2执行存储与进程中断恢复已完成首片工程验证，完整harness仍在推进。** 作者要求参考并直接复用优秀开源代码，先建立可靠agent loop，再逐步形成完备高效harness；必须对照Codex、DeepSeek Harness、OpenCode、Claude Code并以真实数据分析效率。已新增[总体设计](../superpowers/specs/2026-11-07-nautilus-harness.md)、[实施计划](../superpowers/plans/2026-11-07-nautilus-harness-implementation.md)、[评测协议](../superpowers/specs/2026-11-07-nautilus-harness-evaluation.md)，记录现有入口、源码/许可、循环/回执/恢复、权限与清除、Android本机、作品反馈及双轨对照。DeepSeek/OpenCode/Codex固定提交已核查，Claude Code不视为开放核心源码；DeepSeek原包headless可组合但有Node依赖，已在独立Android宿主及子进程实跑，开发路线采用原版循环＋Python宿主；正式发行依赖与实际模型/性能验收仍未完成。
 
 **现有App与数据：** v24已保留数据更新模拟器，默认备注问题已修正；三个作品均通过正常新版本机制去掉无意义备注，原回答/备注草稿和棋子状态保留。落子/撤销/重新开始/刷新恢复的已有针对性证据继续有效；App仍用原Openai/gpt-6.1-sol配置，Jev/当前模型决策保持。总体视觉、Jev实连、小米13及真实双端/历史迁入仍未验收，不因本轮设计重复构建APK。
 
@@ -6,7 +6,11 @@
 
 **Android与工程选型：** 原JNI检查证据保留，另用已安装只读native runner在独立子进程跑通三条原包脚本流，父子PID分离、退出0；无网络/生产App权限。单次子进程执行614ms，主进程PSS35752→41578KiB，子进程峰值RSS123764KiB；约46.8MB增量构建检查APK不是正式包体增量，也不是性能分布。工程路线确定为DeepSeek原版循环＋Python领域宿主＋Android本机子进程；Node Mobile预发布候选尚未进入正式App，来源构建/许可、ARM64与实际App另验。代码、固定来源、实际合成/失败JSON和限制见[复用记录](../../experiments/harness-headless/REUSE.md)。
 
-**本轮范围与下一项：** 生产入口、schema、trial及v24保持；检查包已停止并回到原App。下一项H2复用上游SessionPersistence/检查点合同，建立执行日志、稳定操作键和本地回执，实测写入前后崩溃窗口；保留进程重启不自动付费调用/重放写入、私有资料不形成第二档案。H3作品反馈、H4能力整合、H5真实强产品对照、H6启用验收未完成；本轮不宣称完整harness或效率目标完成。
+**H2存储/恢复首片：** 新增学习库058（117表/1052列）及`harness_journal.py`，原版SessionPersistence/CheckpointPolicy经`persistence.mjs`写入同一学习库；沿用工作区内核锁、FULL提交、不可修改事件和epoch写入权。ToolSession新增原生历史快照/恢复，不改旧流的调用行为。稳定操作键与参数摘要绑定，合成领域写入和回执同事务；明确继续才恢复，已提交动作返回旧回执，未知外部写不重放，步骤/工具尝试与未知用量不因进程退出漏记。正文只允许宿主批准的可持久上下文；图片输入暂拒复制日志。删除/清除连到当前库及备份；首次迁出快照和迁入阶段剔除执行日志，普通同步登记never_import，不让另一设备取得执行权。
+
+**H2实际检查：** 原版core配合真实Python/Node进程组SIGKILL的9例通过：写前/事务中/提交后、4种协议原生签名续传、未知外部效果、部分流、最终正文已落库但未回传。重开只观察、双宿主互斥、明确继续和副作用一次均有断言。日志合同9项、现有清除入口5项、恢复候选1项、首次导入2项及旧版升级1项通过；受影响bridge16项通过，schema/registry36项有效，未变usage34项复用。取消迟到结果、配置/权限变化和坏检查点均被阻止；发现并修复备份扫描误将锁目录当sqlite文件的问题。恢复/清除详细范围见[复用记录](../../experiments/harness-headless/REUSE.md)。合成检查不代表真实模型质量、性能提升或手机恢复验收。
+
+**本轮范围与下一项：** 新迁移只在隔离库验证，只读核对电脑trial仍050、v24与正式聊天入口保持；未构建或交付APK。H2尚未全过阶段门：下一项接既有运行状态/过程投影与读取工具，覆盖剩余R01/R04预算停止、R06允许并行读取/冲突写和真实外发批准边界，再进入H3作品读取—修改—实际验证—提交闭环。Android持久恢复、正式运行库/ARM64、H4能力整合、H5强产品数据对照及H6启用验收未完成，不把当前存储子片或脚本模型结果当完整harness/效率目标完成。
 
 **11-04 学习室标题与滚动修正（v16已在模拟器打开，待作者体验）：** 作者否定v15装饰改形和动画卡顿。恢复原C1红黑SVG轮廓与字距，标题区域和装饰内部透明；改为独立标题位移＋正文裁剪，滚动容器尺寸不变、输入框保持底部。显隐状态留在聊天面板，不再使整页重渲染/自动跟随互相触发；用户手势门控、18px反向阈值、切换对话复位和减少动态偏好已接入。修复通用`.ai-room`覆盖场景flex布局的优先级。文件：`AiLearningRoom.tsx`、`LearningRoomLayout.tsx`、`ConversationTitle.tsx`、`study-room.css`、`formal-room.spec.ts`及Android版本/README。TSC/Vite与定向Playwright通过，覆盖显隐后无反弹、滚动区几何不变、输入栏贴底、原装饰及菜单/编辑/附件/宽窄屏；Android ARM64 release含lint通过，包内77项网页资源匹配。无schema、业务或真实迁移变更；v16仅本地模拟器更新，不交付APK。下一项作者体验动画和原装饰，真机流畅度未验收。
 
@@ -2057,3 +2061,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-07：H1开始落地，直接安装固定DeepSeek core原包，桌面三条脚本模型执行流通过；独立无网络Android宿主本机运行同三条并通过，新PID重开再通过。记录真实包体/时间/内存及公开依赖许可，未接真实模型或持久恢复、未采用生产Node依赖；原App/v24/数据不变，检查包停止，下一项Provider桥与移动宿主选型。
 
 - 2026-11-07：H1新增四协议Python桥、父子管道与精确用量映射，16项bridge和34项用量检查通过；未改旧搜索/ToolSession。独立Android native runner的三条原包流通过并确认父子PID及退出；选择原版core＋Python宿主＋手机本机子进程开发路线。电脑默认DeepSeek真实请求network_error且零工具执行，记录失败而不代表App其他配置。原v24/数据不变，下一项H2执行日志/检查点/幂等回执。
+
+- 2026-11-07：H2新增058本地执行存储、上游持久化/检查点桥及明确继续恢复；9例真实进程终止检查、9项日志合同、5项清除、1项恢复候选与2项首次导入检查通过，受影响bridge16项及旧升级1项通过，复用schema/registry36项和未变usage34项。写入/回执同事务，保留部分正文与未知用量，跨端快照排除执行正文；清除同时处理备份并修复目录误识别。trial/App未启用新循环，下一项H2运行投影、读取调度/预算和外发边界，再推进H3作品反馈；完整目标保持进行中。

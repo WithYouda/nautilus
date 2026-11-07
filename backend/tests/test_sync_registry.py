@@ -42,9 +42,9 @@ def test_registry_covers_actual_migrated_schemas(databases, registry):
     main = validate_schema_coverage(databases["main"], "main", registry)
     learning = validate_schema_coverage(databases["learning"], "learning", registry)
     assert (main.tables, main.columns) == (19, 208)
-    assert (learning.tables, learning.columns) == (114, 1020)
+    assert (learning.tables, learning.columns) == (117, 1052)
     assert registry["partitions"]["main"]["migration_ceiling"] == 10
-    assert registry["partitions"]["learning"]["migration_ceiling"] == 57
+    assert registry["partitions"]["learning"]["migration_ceiling"] == 58
 
 
 @pytest.mark.parametrize("partition", ["main", "learning"])
@@ -131,6 +131,19 @@ def test_local_execution_credentials_and_rebuildable_positions_are_explicit(regi
     learning = registry["partitions"]["learning"]["tables"]
     for table in ("learning_model_config", "learning_model_defaults", "learning_evidence_provider"):
         assert learning[table]["classification"] == "device_local"
+    for table in ("learning_harness_run", "learning_harness_event", "learning_harness_effect"):
+        entry = learning[table]
+        assert entry["domain"] == "device_execution"
+        assert entry["classification"] == "device_local"
+        assert entry["merge_policy"] == "never_import"
+        assert entry["adapter_kinds"] == []
+        assert entry["owner"] == {"mode": "explicit_mapping", "columns": ["owner_id"],
+                                  "status": "not_transmitted"}
+        assert entry["references"]["status"] == "not_transmitted"
+        assert all(field["classification"] == "device_local" and field["export_policy"] == "never"
+                   for field in entry["columns"].values())
+        with pytest.raises(SyncRegistryError, match="excluded_export_field"):
+            prepare_export_record("learning", table, {"owner_id": "synthetic-local-owner"}, registry)
     for table in ("learning_stream_head", "learning_projection_position", "learning_derived_state"):
         assert learning[table]["classification"] == "rebuildable"
     for table in ("study_clock_interval", "study_clock_period", "learning_session"):

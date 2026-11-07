@@ -10,12 +10,14 @@ import asyncio
 import copy
 from dataclasses import dataclass
 import json
+import time
 from typing import Any, AsyncIterator, Awaitable, Callable
 from uuid import uuid4
 
 from .content_resources import ensure_capacity
 from .function_tools import ToolSession, ToolTurn
 from .harness_usage import deepseek_usage, finalize_observation, usage_observation
+from .harness_journal import canonical, digest, HarnessJournalError
 from .provider_network import ProviderDiagnostics
 from .providers import ProviderError
 
@@ -29,6 +31,10 @@ class HarnessTool:
     schema: dict[str, Any]
     validate: Callable[[dict[str, Any]], None]
     execute: Callable[[dict[str, Any]], Awaitable[str]]
+    effect: str = 'read'
+    version: str = '1'
+    operation_key: Callable[[dict[str, Any]], str] | None = None
+    execute_transactional: Callable[[Any, dict[str, Any], str], str] | None = None
 
 
 def _protocol(message: str) -> ProviderError:
@@ -70,7 +76,7 @@ class HarnessModelSession:
     """Python retains provider secrets, native history, authority and outcomes."""
 
     def __init__(self, provider, messages: list[dict], tools: list[HarnessTool], *,
-                 check: Callable[[], None], max_model_steps: int):
+                 check: Callable[[], None], max_model_steps: int, journal=None, binding=None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         users = [message for message in messages if message.get("role") == "user"]
@@ -78,10 +84,25 @@ class HarnessModelSession:
             raise ValueError("The frozen application context needs a current user input")
         self.input = users[-1]["content"]
         self.provider = provider
+        self.journal = journal
+        self.binding = copy.deepcopy(binding or {})
+        self.phase = 'ready'
+        self.resuming = False
+        self.recovery_bootstrap = False
+        self.partial = []
+        self.partial_bytes = 0
+        self.last_partial_flush = -float('inf')
         self.session = ToolSession(provider, messages)
         self.tools = {tool.schema["name"]: tool for tool in tools}
         if len(self.tools) != len(tools):
             raise ValueError("Duplicate tool names")
+        for tool in tools:
+            if tool.effect not in {'read', 'transactional', 'external'}:
+                raise ValueError('Unknown tool effect policy')
+            if tool.effect != 'read' and (journal is None or tool.operation_key is None):
+                raise ValueError('Effectful tools require a journal and a stable operation key')
+            if tool.effect == 'transactional' and tool.execute_transactional is None:
+                raise ValueError('Transactional tools require a domain transaction callback')
         self.schemas = copy.deepcopy([tool.schema for tool in tools])
         self.check_scope = check
         self.max_model_steps = max_model_steps
@@ -110,12 +131,116 @@ class HarnessModelSession:
 
     def seed(self) -> dict:
         return {"model": self.provider.config.model, "input": self.input,
-                "tools": copy.deepcopy(self.schemas)}
+                "tools": copy.deepcopy(self.schemas),
+                **({'persistent': True, 'session_id': self.journal.run_id,
+                    'resume': self.resuming, 'recovered_complete': self.completed} if self.journal else {})}
+
+    def configuration(self):
+        config = self.provider.config
+        return {'version': 1, 'provider': {name: getattr(config, name, None) for name in (
+            'provider_kind', 'model', 'base_url', 'reasoning_parameters_json', 'max_output_tokens',
+            'timeout_seconds', 'idle_timeout_seconds', 'web_search')},
+            'tools': [{'schema': tool.schema, 'effect': tool.effect, 'version': tool.version} for tool in self.tools.values()],
+            'max_model_steps': self.max_model_steps, 'binding': self.binding}
+
+    def snapshot(self):
+        state = {'version': 1, 'phase': self.phase, 'input': self.input, 'prefix': self.prefix,
+                 'step_ref': self.step_ref, 'blocks': self.blocks, 'outcomes': self.outcomes,
+                 'steps': self.steps, 'tool_executions': self.tool_executions, 'usage': self.usage,
+                 'max_model_steps': self.max_model_steps, 'completed': self.completed,
+                 'binding': self.binding, 'wire': self.session.checkpoint()}
+        encoded = canonical(state)
+        if self.provider.config.api_key and self.provider.config.api_key in encoded:
+            raise _protocol('执行日志不能包含提供方密钥')
+        return state
+
+    def begin_journal(self, *, scope_kind, scope_id, sources=()):
+        if self.journal is None:
+            raise ValueError('No journal attached')
+        self.journal.begin(scope_kind=scope_kind, scope_id=scope_id, configuration=self.configuration(),
+                           sources=list(sources), host_state=self.snapshot())
+
+    def resume_journal(self, *, continue_authorized=False):
+        """Explicit continuation only; native history and receipts remain authoritative.
+
+        Upstream repairs its interrupted event tail, without executing tools. The
+        Python wire history independently resolves pending calls from host receipts;
+        synthetic upstream 'unknown' results never replace a committed domain fact.
+        """
+        if continue_authorized is not True:
+            raise HarnessJournalError('explicit_continue_required')
+        self.check_scope()
+        saved = self.journal.inspect(configuration=self.configuration())
+        if saved['state'] not in {'interrupted', 'failed'}:
+            raise HarnessJournalError('not_resumable')
+        state = saved['host_state']
+        if state.get('version') != 1 or state.get('binding') != self.binding:
+            raise HarnessJournalError('configuration_changed')
+        self.session = ToolSession.from_checkpoint(self.provider, state['wire'])
+        for name in ('phase', 'input', 'prefix', 'step_ref', 'blocks', 'outcomes',
+                     'steps', 'tool_executions', 'usage', 'completed'):
+            setattr(self, name, copy.deepcopy(state[name]))
+        self.pending = self.session.pending_turn
+        if self.phase in {'model_pending', 'model_incomplete'}:
+            # Only a complete admitted response can authorize tools. A killed
+            # request consumes its step budget even when its usage is unknown.
+            self.session.discard_unaccepted_turn()
+            self.pending = None
+            while len(self.usage) < self.steps:
+                self.usage.append(None)
+        elif self.pending:
+            receipts = {row['operation_key']: row for row in self.journal.effects()}
+            results = []
+            for call in self.pending.calls:
+                outcome = self.outcomes.get(call.id)
+                tool = self.tools.get(call.name)
+                if outcome is None and tool and tool.effect != 'read':
+                    args = json.loads(call.arguments)
+                    receipt = receipts.get(self._operation_key(tool, call.name, args))
+                    if receipt and (receipt['tool_name'] != call.name or receipt['arguments_hash'] != digest(args)):
+                        raise HarnessJournalError('effect_conflict')
+                    if receipt and receipt['state'] == 'applied':
+                        outcome = json.loads(receipt['result_json'])
+                content = outcome['content'] if outcome else (
+                    'Error: Execution interrupted; no confirmed result. Read-only or '
+                    'transactional operations may be requested again. External writes '
+                    'with an unknown outcome must be verified before retrying.')
+                results.append({'call_id': call.id, 'content': content})
+            self.session.append_results(self.pending, results)
+            self.pending = None
+        self.outcomes.clear()
+        self.resuming = True
+        if not self.completed:
+            self.input = ('Continue the interrupted task using the recorded tool results. '
+                          'Completed writes must not be repeated; unknown external effects '
+                          'require verification. Preserve the original task and constraints.')
+            self.session.append_recovery_notice(self.input)
+            self.recovery_bootstrap = True
+
+    def _operation_key(self, tool, name, args):
+        return 'harness:' + digest([self.journal.run_id, name, tool.version, tool.operation_key(args)])
+
+    def save_checkpoint(self, phase, *, clear_partial=False):
+        self.phase = phase
+        if self.journal:
+            self.journal.checkpoint(self.snapshot(), clear_partial=clear_partial)
+        if clear_partial:
+            self.partial.clear()
+            self.partial_bytes = 0
+
+    def flush_partial(self, *, force=False):
+        if self.journal and self.partial and (force or self.partial_bytes >= 65536 or time.monotonic() - self.last_partial_flush >= 0.2):
+            self.journal.append_partial(self.partial)
+            self.partial.clear()
+            self.partial_bytes = 0
+            self.last_partial_flush = time.monotonic()
 
     def check(self):
         if self.closed:
             raise asyncio.CancelledError()
         self.check_scope()
+        if self.journal:
+            self.journal.assert_live()
 
     def _usage_snapshot(self):
         if self.diagnostics.invalid:
@@ -136,7 +261,15 @@ class HarnessModelSession:
         messages = request.get("messages")
         if not isinstance(messages, list):
             raise _protocol("模型上下文格式无效")
-        if self.prefix is None:
+        if self.recovery_bootstrap:
+            # The restored native wire history is already authoritative. The
+            # repaired core prefix is used only for subsequent sequence checks;
+            # none of its text/signatures is copied into a provider request.
+            if not messages or messages[-1].get('role') != 'user' or messages[-1].get('content') != [
+                    {'type': 'text', 'text': self.input}]:
+                raise _protocol('恢复输入与明确继续请求不一致')
+            self.recovery_bootstrap = False
+        elif self.prefix is None:
             if len(messages) != 1 or messages[0].get("role") != "user" or messages[0].get("content") != [
                     {"type": "text", "text": self.input}]:
                 raise _protocol("模型初始上下文与冻结输入不一致")
@@ -190,8 +323,10 @@ class HarnessModelSession:
         self.step_ref = str(uuid4())
         self.blocks = []
         self.diagnostics.reset()
+        self.save_checkpoint('model_pending', clear_partial=True)
         stream = self.session.stream_turn(self.schemas, allow_tools=self.steps < self.max_model_steps)
         turn = None
+        usage_recorded = False
         try:
             async for item in stream:
                 self.check()
@@ -209,6 +344,10 @@ class HarnessModelSession:
                     self.blocks.append({"type": kind, "text": ""})
                     yield {"type": "block-start", "index": len(self.blocks) - 1, "blockType": kind}
                 self.blocks[-1]["text"] += item.text
+                if self.journal:
+                    self.partial.append({'step_ref': self.step_ref, 'kind': item.kind, 'text': item.text})
+                    self.partial_bytes += len(item.text.encode('utf-8'))
+                    self.flush_partial()
                 yield {"type": "text-delta" if kind == "text" else "reasoning-delta",
                        "index": len(self.blocks) - 1, "text": item.text}
             if self.blocks:
@@ -226,16 +365,22 @@ class HarnessModelSession:
                 yield {"type": "block-start", "index": index, "blockType": "tool-call"}
                 yield {"type": "block-end", "index": index, "block": copy.deepcopy(block)}
             known = self._usage_snapshot()
+            self.usage.append(known)
+            usage_recorded = True
             usage = deepseek_usage(known or {})
             if usage is not None:
                 yield {"type": "usage", "usage": usage}
             self.completed = not bool(turn.calls)
+            self.save_checkpoint('complete' if self.completed else 'awaiting_tools', clear_partial=True)
             yield {"type": "finish", "reason": {"kind": "tool-calls" if turn.calls else "stop"},
                    "replayState": {"response": {"step_ref": self.step_ref}}}
         finally:
             await stream.aclose()
             # Failed/canceled attempts still cost time and may have known usage.
-            self.usage.append(self._usage_snapshot())
+            if not usage_recorded:
+                self.usage.append(self._usage_snapshot())
+                self.flush_partial(force=True)
+                self.save_checkpoint('model_incomplete')
 
     async def execute_tool(self, request: dict) -> dict:
         self.check()
@@ -252,21 +397,60 @@ class HarnessModelSession:
         try:
             tool.validate(request["arguments"])
             self.check()
-            self.tool_executions += 1
-            content = await tool.execute(copy.deepcopy(request["arguments"]))
+            args = copy.deepcopy(request['arguments'])
+            if tool.effect == 'transactional':
+                key = self._operation_key(tool, call.name, args)
+                receipt = self.journal.prepare_effect(key, call.name, args)
+                if receipt['state'] != 'applied':
+                    self.tool_executions += 1
+                    self.save_checkpoint('awaiting_tools')
+                def apply(connection, values, operation_key):
+                    self.check()
+                    content = tool.execute_transactional(connection, values, operation_key)
+                    return self._tool_outcome(content)
+                outcome = self.journal.apply_transactional(key, call.name, args, apply)
+            elif tool.effect == 'external':
+                key = self._operation_key(tool, call.name, args)
+                if any(row['tool_name'] == call.name and row['state'] in {'started', 'unknown'} for row in self.journal.effects()):
+                    raise HarnessToolError('此前操作的结果尚未确认，不能再次执行')
+                receipt = self.journal.prepare_effect(key, call.name, args)
+                if receipt['state'] == 'applied':
+                    outcome = receipt['result']
+                elif receipt['state'] == 'new':
+                    self.tool_executions += 1
+                    self.save_checkpoint('awaiting_tools')
+                    try:
+                        outcome = self._tool_outcome(await tool.execute(args))
+                        self.journal.record_effect(key, outcome)
+                    except BaseException:
+                        self.journal.record_effect(key, None, unknown=True)
+                        raise
+                else:
+                    raise HarnessToolError('此前操作的结果尚未确认，不能再次执行')
+            else:
+                self.tool_executions += 1
+                self.save_checkpoint('awaiting_tools')
+                outcome = self._tool_outcome(await tool.execute(args))
             self.check()
-            if not isinstance(content, str):
-                raise _protocol("工具宿主必须返回完整字符串结果")
-            ensure_capacity(len(content.encode("utf-8")))
-            self.outcomes[call_id] = {"content": content, "is_error": False}
-            return {"content": content}
+            self.outcomes[call_id] = outcome
+            self.save_checkpoint('awaiting_tools')
+            return {'content': outcome['content']}
         except HarnessToolError as error:
             self.check()
             message = str(error)
             self.outcomes[call_id] = {"content": "Error: " + message, "is_error": True}
+            self.save_checkpoint('awaiting_tools')
             return {"error": message}
         finally:
             self.executing.discard(call_id)
+
+    def _tool_outcome(self, content):
+        if not isinstance(content, str):
+            raise _protocol('工具宿主必须返回完整字符串结果')
+        ensure_capacity(len(content.encode('utf-8')))
+        if self.journal and self.provider.config.api_key and self.provider.config.api_key in content:
+            raise _protocol('工具结果不能包含提供方密钥')
+        return {'content': content, 'is_error': False}
 
     def close(self):
         self.closed = True

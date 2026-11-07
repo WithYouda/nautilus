@@ -1,0 +1,104 @@
+{
+  "format": "nautilus-harness-evidence/1",
+  "date": "2026-11-07",
+  "phase": "H2 persistence and recovery slice",
+  "status": "slice_engineering_checks_passed; H2 stage gate incomplete",
+  "environment": {
+    "host": "Linux x64",
+    "node": "24.21.0",
+    "core_package": "@deepseek-ai/dsh-agent-loop@0.2.2-rc.1",
+    "learning_migration": 58,
+    "production_entry_enabled": false,
+    "paid_model_calls": 0
+  },
+  "validation": [
+    {
+      "suite": "test_harness_recovery.py",
+      "cases": 9,
+      "result": "passed",
+      "fault": "SIGKILL of actual Python/Node process group",
+      "windows": [
+        "before_write",
+        "inside_transaction",
+        "after_commit (4 protocols)",
+        "external_outcome_unknown",
+        "model_partial",
+        "model_complete_before_finish"
+      ]
+    },
+    {
+      "suite": "test_harness_journal.py",
+      "cases": 9,
+      "result": "passed",
+      "execution": "batched, unaffected passing cases reused"
+    },
+    {
+      "suite": "test_harness_purge.py",
+      "cases": 5,
+      "result": "passed",
+      "execution": "ordinary deletion plus four affected purge cases"
+    },
+    {
+      "suite": "test_harness_import.py",
+      "cases": 2,
+      "result": "passed"
+    },
+    {
+      "suite": "test_harness_restore.py",
+      "cases": 1,
+      "result": "passed",
+      "assertions": [
+        "clean candidate accepted",
+        "running body rollback refused",
+        "purged tombstone with restored bodies refused",
+        "candidate and current database unchanged"
+      ]
+    },
+    {
+      "suite": "test_initial_import_stage.py::test_stage_upgrades_pair_preserves_original_and_keeps_old_execution_remote",
+      "cases": 1,
+      "result": "passed"
+    },
+    {
+      "suite": "test_harness_bridge.py",
+      "cases": 16,
+      "result": "passed",
+      "execution": "rerun after host checkpoint/attempt changes"
+    },
+    {
+      "suite": "test_learning_domain_schema.py and test_sync_registry.py",
+      "cases": 36,
+      "result": "passed",
+      "execution": "existing current-schema evidence reused"
+    },
+    {
+      "suite": "test_harness_usage.py",
+      "cases": 34,
+      "result": "passed",
+      "execution": "unchanged H1 evidence reused"
+    }
+  ],
+  "claims": {
+    "automatic_resume": false,
+    "committed_fixture_effects_per_operation": 1,
+    "provider_wire_protocols": [
+      "openai_compatible",
+      "openai_responses",
+      "google",
+      "anthropic"
+    ],
+    "unknown_usage_is_zero": false,
+    "real_model_quality_proven": false,
+    "efficiency_improvement_proven": false,
+    "android_persistent_recovery_proven": false
+  },
+  "remaining": [
+    "H2 application run/progress projection",
+    "H2 allowed parallel reads and conflicting writes",
+    "H2 remaining budget and real outbound approval integration",
+    "H3 artifact feedback loop",
+    "H4 capabilities/context",
+    "H5 real comparative evaluation",
+    "H6 production and mobile acceptance"
+  ]
+}

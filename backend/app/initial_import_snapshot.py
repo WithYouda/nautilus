@@ -169,6 +169,14 @@ def create_initial_import_snapshot(main_path: Path, learning_path: Path, destina
                 target = destination / FILES[part]
                 register_backup(source, target)
                 _closed_backup(connections[part], target)
+                if part == 'learning':
+                    from .harness_journal import discard_imported_execution
+                    with closing(sqlite3.connect(target)) as copied:
+                        copied.execute('PRAGMA secure_delete=ON')
+                        with copied:
+                            discard_imported_execution(copied)
+                    with target.open('rb') as handle:
+                        os.fsync(handle.fileno())
                 databases[part] = dict(path=FILES[part], **_file(target), **metadata[part])
             copied_receipts = []
             for part, source, raw in receipts:

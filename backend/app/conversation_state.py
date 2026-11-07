@@ -225,3 +225,5 @@ class CurrentConversationState:
         with self.lock, self.db.transaction(immediate=True) as connection:
             connection.execute('DELETE FROM learning_conversation_current_state WHERE owner_id=? AND kind=? AND scope_id=?',
                                (owner, kind, scope_id))
+            from .harness_journal import erase_sources
+            erase_sources(connection, owner, [(kind, scope_id)])

@@ -109,6 +109,8 @@ def _erase_practices(connection, owner, practice_ids, now):
                 "OR json_extract(request_json,'$.previous_id')=?)", (owner, practice_id, practice_id)))
         pending = children - affected
         affected.update(pending)
+    from .harness_journal import erase_sources
+    erase_sources(connection, owner, [('practice', identifier) for identifier in affected])
     for practice_id in affected:
         _update(connection, 'learning_practice', dict(request_json=None, request_fingerprint=None,
             contract_snapshot_json=None, content_json=None, provider_name=None, model=None,
@@ -124,6 +126,9 @@ def _erase_delayed(connection, owner, follow_up_ids, now):
     """Explicitly scrub children, including snapshots without the 032 triggers."""
     if not columns(connection, 'learning_delayed_follow_up'):
         return
+    follow_up_ids = tuple(follow_up_ids)
+    from .harness_journal import erase_sources
+    erase_sources(connection, owner, [('delayed', identifier) for identifier in follow_up_ids])
     for follow_up_id in follow_up_ids:
         _update(connection, 'learning_delayed_follow_up', dict(
             standard_snapshot_json=None, request_fingerprint=None, history_json=None,
@@ -139,6 +144,10 @@ def _erase_delayed(connection, owner, follow_up_ids, now):
 
 
 def erase(connection, owner, kind, object_id, now, *, submission_ids=(), artifact_ids=()):
+    artifact_ids = tuple(artifact_ids)
+    from .harness_journal import erase_sources
+    erase_sources(connection, owner, [(kind, object_id),
+        *(('artifact', identifier) for identifier in artifact_ids)])
     from .coach_integrations import erase_managed as erase_coach
     if erase_coach(connection,owner,kind,object_id,now,submission_ids=submission_ids,artifact_ids=artifact_ids):
         return
@@ -221,6 +230,8 @@ def erase(connection, owner, kind, object_id, now, *, submission_ids=(), artifac
         if expanded == discussions:
             break
         discussions = expanded
+    erase_sources(connection, owner, [('artifact', identifier) for identifier in artifacts]
+                  + [('discussion', identifier) for identifier in discussions])
     for discussion in discussions:
         _update(connection, 'learning_question_discussion', dict(purged_at=now, title=None, title_source='source'), 'owner_id=? AND id=?', (owner, discussion))
         _update(connection, 'learning_discussion_turn', dict(user_content=None, assistant_content=None, reasoning_content=None,

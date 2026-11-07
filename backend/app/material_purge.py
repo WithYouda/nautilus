@@ -67,6 +67,10 @@ def erase_learning(c, owner, material_id, now, source_message_ids=(), source_tur
         affected_discussions.update(row[0] for row in c.execute('''SELECT id FROM learning_question_discussion
             WHERE owner_id=? AND branch_turn_id IN (''' + ','.join('?' for _ in affected) + ')',
             (owner, *affected)))
+    from .harness_journal import erase_sources
+    erase_sources(c, owner, [('material', material_id),
+        *(('conversation', identifier) for identifier in affected_conversation_ids),
+        *(('discussion', identifier) for identifier in affected_discussions)])
     if _has_table(c, 'learning_conversation_current_state'):
         versions = {row[0] for row in c.execute('''SELECT id FROM learning_task_material
             WHERE owner_id=? AND material_id=?''', (owner, material_id))}

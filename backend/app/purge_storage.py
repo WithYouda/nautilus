@@ -68,7 +68,8 @@ def backups(database_path: Path) -> list[Path]:
     catalogue = directory(database_path) / 'backups.json'
     paths = {Path(value) for value in json.loads(catalogue.read_text())} if catalogue.exists() else set()
     # Includes pre-catalogue trial snapshots and interrupted offline restores.
-    paths.update((database_path.parent / 'backups').rglob('*.sqlite3'))
+    paths.update(path for path in (database_path.parent / 'backups').rglob('*.sqlite3')
+                 if not path.is_dir())
     paths.update(database_path.parent.glob('.' + database_path.name + '.restore-*'))
     return sorted(path for path in paths if not str(path).endswith(('-wal', '-shm', '-journal')))
 

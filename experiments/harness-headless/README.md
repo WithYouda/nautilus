@@ -1,6 +1,6 @@
 # DeepSeek headless core 可行性试验
 
-H1 的隔离试验，直接运行固定的官方 npm core 包；不接生产聊天、真实账户或学习数据库。模型是脚本夹具，循环、工具校验/执行、Session 和投影来自原包。
+H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。正式聊天尚未启用。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
@@ -11,7 +11,7 @@ node smoke.mjs --output /absolute/path/to/report.json
 
 需要支持这些上游包的 Node 宿主。具体已验版本和结果见 [复用记录](REUSE.md)。无 CLI、shell、文件工具或 JSONL 存储插件；模型密钥和现有 App 设置不参与。依赖安装禁用生命周期脚本，lockfile 保留完整性摘要。
 
-当前桌面与x86_64安卓独立宿主三项通过，检查宿主重启通过。四协议Python桥与独立Android子进程也已有工程证据，见复用记录；下一阶段为持久日志/回执及App实际模型验证。当前内存存储不能证明跨进程恢复、幂等写入、真实模型表现或生产可用。
+当前桌面与x86_64安卓独立宿主三项通过，检查宿主重启通过。四协议Python桥与独立Android子进程也已有工程证据，见复用记录；H2新增持久日志/回执和真实进程终止恢复检查；内存smoke与持久恢复证据分别记录，均不代表真实模型质量或生产可用。
 
 ## Android 独立检查
 
@@ -39,3 +39,9 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 新环境运行前安装固定npm依赖，并用 `NAUTILUS_HARNESS_NODE` 指向可用Node；缺运行条件时集成检查会明确skip，不算通过。已执行的有效证据无需因交接重跑。
 
 安卓另打包只读 `libharness_runner.so`。以 `--ez subprocess true` 启动检查Activity时，Node在独立进程运行，结果中的Node PID须与Java宿主PID不同；默认JNI模式保留作原可行性证据。正式App仍未接入此进程或运行库。
+
+## 持久化与恢复
+
+`persistence.mjs`实现原版SessionPersistence的公开后端接口，复用上游检查点策略与恢复尾部修复。Python journal把事件、协议快照及本地写入回执放在学习库058内，沿用工作区锁；重开不执行模型/工具，`resume_journal(continue_authorized=True)`是明确继续入口，调用方必须重新核实实时scope及冻结binding。仅宿主批准的可持久正文可进入journal，当前图片输入拒绝持久复制。
+
+`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。工具调度目前仍串行，实际App入口、读取工具/SSE投影、手机恢复和作品闭环继续实施。

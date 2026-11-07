@@ -79,6 +79,80 @@ class ToolSession:
         self._pending: ToolTurn | None = None
         self._image_data: set[str] = set()
 
+    def checkpoint(self) -> dict:
+        """Internal replay snapshot; the owner separately authorizes body retention.
+
+        Raw input images are transient in the current application contract. A
+        durable harness must use source references before supporting those runs.
+        Provider credentials are deliberately absent.
+        """
+        if self._image_data or any(message.get('_images') for message in self.messages):
+            raise ProviderError('本轮图片输入不能复制到执行日志', kind='harness_ephemeral_context')
+        pending = None if self._pending is None else {
+            'calls': [dict(id=call.id, name=call.name, arguments=call.arguments) for call in self._pending.calls],
+            'continuation': copy.deepcopy(self._pending.continuation), 'completion': self._pending.completion,
+        }
+        value = {'version': 1, 'provider_kind': self.kind, 'model': self.provider.config.model,
+                 'base_url': self.provider.config.base_url, 'messages': copy.deepcopy(self.messages),
+                 'history': copy.deepcopy(self._history), 'initial_history_length': self._initial_history_length,
+                 'system': self._system, 'pending': pending}
+        ensure_capacity(len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')))
+        return value
+
+    @property
+    def pending_turn(self) -> ToolTurn | None:
+        return self._pending
+
+    def append_recovery_notice(self, content: str) -> None:
+        """Append an explicit host recovery notice after resolving any tool calls."""
+        if self._pending is not None:
+            raise _bad('工具结果尚未核对，不能继续本轮')
+        if self._history is None:
+            self._history = self._initial()
+            self._initial_history_length = len(self._history)
+        message = {'role': 'user', 'content': content}
+        self._history.append(encode_message(message, self.kind))
+
+    def discard_unaccepted_turn(self) -> None:
+        """A response never admitted by the host grants no tool execution rights."""
+        self._pending = None
+
+    @classmethod
+    def from_checkpoint(cls, provider, value: dict) -> 'ToolSession':
+        """Restore only the same wire route; never reconstruct opaque vendor blocks."""
+        if (not isinstance(value, dict) or value.get('version') != 1
+                or value.get('provider_kind') != provider.config.provider_kind
+                or value.get('model') != provider.config.model or value.get('base_url') != provider.config.base_url):
+            raise _bad('执行日志与当前模型配置不一致')
+        messages, history = value.get('messages'), value.get('history')
+        initial = value.get('initial_history_length')
+        if (not isinstance(messages, list) or not all(isinstance(message, dict) for message in messages)
+                or history is not None and (not isinstance(history, list) or not all(isinstance(item, dict) for item in history))
+                or type(initial) is not int or not 0 <= initial <= len(history or [])
+                or not isinstance(value.get('system'), str)):
+            raise _bad('执行日志中的模型历史无效')
+        restored = cls(provider, messages)
+        restored._history = copy.deepcopy(history)
+        restored._initial_history_length = initial
+        restored._system = value['system']
+        pending = value.get('pending')
+        if pending is not None:
+            if history is None or not isinstance(pending, dict) or pending.get('completion') not in {'complete', 'unknown'}:
+                raise _bad('执行日志中的工具轮次无效')
+            raw_calls = pending.get('calls')
+            if not isinstance(raw_calls, list) or not all(isinstance(item, dict) and isinstance(item.get('arguments'), str) for item in raw_calls):
+                raise _bad('执行日志中的工具调用无效')
+            continuation = pending.get('continuation')
+            expected = list if provider.config.provider_kind in {'anthropic', 'openai_responses'} else dict
+            if not isinstance(continuation, expected):
+                raise _bad('执行日志中的模型续传记录无效')
+            calls = [_call(item.get('id'), item.get('name'), item.get('arguments')) for item in raw_calls]
+            if not calls:
+                raise _bad('执行日志中的工具轮次无效')
+            restored._pending = ToolTurn(_bounded(calls), copy.deepcopy(pending.get('continuation')), pending['completion'])
+        restored.checkpoint()  # Capacity and transient-image admission also apply on restore.
+        return restored
+
     def _initial(self) -> list[dict]:
         for message in self.messages:
             self._image_data.update(image["data"] for image in message_images(message))

@@ -575,6 +575,12 @@ def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
                 'learning_material_original': ['filename','media_type','content','sha256'],
                 'learning_material_ocr': ['pages_json','model_json','error_code'],
                 'learning_conversation_current_state': ['search_override_json'],
+                'learning_harness_run': ['state','header_json','host_state_json','source_refs_json',
+                                         'configuration_hash','inherited_event_count','core_event_count',
+                                         'model_event_count','epoch','writer_host','writer_token'],
+                'learning_harness_event': ['owner_id','run_id','stream','seq','payload_json','sha256'],
+                'learning_harness_effect': ['owner_id','run_id','operation_key','tool_name',
+                                            'arguments_hash','state','result_json'],
             }
             def snapshot():
                 result = {}
@@ -585,6 +591,21 @@ def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
                 return result
             connection.execute('BEGIN')
             try:
+                # The eraser skips already-purged runs. A retained tombstone
+                # must therefore be empty before the rollback-only comparison,
+                # or restored bodies could hide behind its purged state.
+                if columns(connection, 'learning_harness_run') and connection.execute('''
+                    SELECT 1 FROM learning_harness_run r WHERE r.owner_id=? AND r.state='purged'
+                    AND (r.header_json IS NOT NULL OR r.host_state_json<>'{}'
+                        OR r.source_refs_json<>'[]' OR r.configuration_hash<>''
+                        OR r.core_event_count<>0 OR r.model_event_count<>0
+                        OR r.writer_host IS NOT NULL OR r.writer_token IS NOT NULL
+                        OR EXISTS (SELECT 1 FROM learning_harness_event e
+                            WHERE e.owner_id=r.owner_id AND e.run_id=r.id)
+                        OR EXISTS (SELECT 1 FROM learning_harness_effect e
+                            WHERE e.owner_id=r.owner_id AND e.run_id=r.id)) LIMIT 1''',
+                        (owner,)).fetchone():
+                    raise ProductionLearningDatabaseError('backup would restore purged private content')
                 before = snapshot()
                 if kind == 'material':
                     from .material_purge import erase_learning

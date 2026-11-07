@@ -10,6 +10,8 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
 import ToolRuntime from '@deepseek-ai/dsh-tools';
+import * as CheckpointPolicy from '@deepseek-ai/dsh-session-checkpoint-policy';
+import HostSessionPersistence from './persistence.mjs';
 
 function capacity(size) {
   if (!Number.isSafeInteger(size) || size <= 0 || size > 0xffffffff
@@ -82,12 +84,19 @@ class HostModel extends LlmAdapter {
   }
 }
 
+async function storageRequest(operation, params) {
+  let value;
+  for await (const event of rpc('storage', { operation, ...params })) value = event;
+  return value;
+}
+
 let handle;
 let running;
 let cancelRequested = false;
 async function run(seed) {
   const ctx = new Context();
   const errors = [];
+  let result;
   try {
     await ctx.plugin(LlmRuntime);
     await ctx.plugin(SessionStore);
@@ -97,6 +106,10 @@ async function run(seed) {
     await ctx.plugin(ToolRuntime);
     await ctx.plugin(NativeToolExecutor);
     await ctx.plugin(AgentRegistry);
+    if (seed.persistent) {
+      await ctx.plugin(HostSessionPersistence, { request: storageRequest });
+      await ctx.plugin(CheckpointPolicy);
+    }
     await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: 1 });
     ctx.llm.registerAdapter(['nautilus'], new HostModel());
     ctx.on('agent/error', ({ error }) => errors.push({ name: error.name, code: error.code }));
@@ -111,28 +124,37 @@ async function run(seed) {
         return result.content;
       },
     });
-    handle = await ctx.agents.create({ sessionId: 'nautilus-host-run',
-      agentOptions: { provider: 'nautilus', model: seed.model } });
+    const agentOptions = { provider: 'nautilus', model: seed.model };
+    handle = seed.resume
+      ? await ctx.agents.resume({ resumeSessionId: seed.session_id, agentOptions })
+      : await ctx.agents.create({ sessionId: seed.session_id ?? 'nautilus-host-run', agentOptions });
     if (cancelRequested) {
-      await send({ op: 'finished', status: 'canceled', ending: { kind: 'aborted', reason: { kind: 'user' } }, errors });
+      result = { op: 'finished', status: 'canceled', ending: { kind: 'aborted', reason: { kind: 'user' } }, errors };
       return;
     }
-    handle.agent.followup(createUserMessage({ content: [{ type: 'text', text: seed.input }], source: { kind: 'user' } }));
+    if (!seed.recovered_complete) handle.agent.followup(createUserMessage({
+      content: [{ type: 'text', text: seed.input }], source: { kind: 'user' } }));
     await handle.agent.whenIdle();
+    if (seed.persistent) await ctx.sessions.flush(handle.agent.session);
     const events = handle.agent.session.snapshotEvents();
     const ending = events.filter(event => event.type === 'turn/end').at(-1)?.data.reason;
-    const status = ending?.kind === 'completed' && !errors.length ? 'succeeded'
+    const status = (ending?.kind === 'completed' || seed.recovered_complete) && !errors.length ? 'succeeded'
       : ending?.kind === 'aborted' ? 'canceled' : 'failed';
-    await send({ op: 'finished', status, ending, errors,
+    result = { op: 'finished', status, ending, errors,
       text: events.filter(event => event.type === 'assistant/message')
         .flatMap(event => event.data.message.content).filter(block => block.type === 'text').map(block => block.text).join(''),
-      event_types: events.map(event => event.type) });
+      event_types: events.map(event => event.type) };
   } catch (error) {
-    await send({ op: 'finished', status: 'failed', errors: [{ name: error.name, code: error.code, message: error.message }] });
+    result = { op: 'finished', status: 'failed', errors: [{ name: error.name, code: error.code, message: error.message }] };
   } finally {
-    if (handle) await handle.dispose();
-    handle = undefined;
-    await ctx.fiber.dispose();
+    try {
+      if (handle) await handle.dispose();
+      handle = undefined;
+      await ctx.fiber.dispose();
+    } catch (error) {
+      result = { op: 'finished', status: 'failed', errors: [{ name: error.name, code: error.code, message: error.message }] };
+    }
+    await send(result);
   }
 }
 
