@@ -1,0 +1,21 @@
+{
+  "case": "R12/boundary-preflight",
+  "library": "@deepseek-ai/dsh-compaction",
+  "incomplete_pair_cut": false,
+  "complete_pair_cut": true,
+  "stale_cut_rejected": true,
+  "missing_source_references_rejected": true,
+  "covered_events_retained": true,
+  "fresh_process_restored_checkpoint": true,
+  "restored_unfinished": [
+    "verify change"
+  ],
+  "count_balanced_with_duplicate_id": true,
+  "production_compaction_enabled": false,
+  "node": "24.21.0",
+  "package": "@deepseek-ai/dsh-compaction@0.2.2-rc.1",
+  "npm_integrity": "sha512-KWn/GpZ5adrSkS4O6U25gvVdtNG4D8tZ/xdUCsIEftveCJvT4R0s38PPcmIALS92jxHjrrCa6msVanW3lh1S1Q==",
+  "package_file_sha256": "45e7dcbb13c770176799d7ba67b85c7a1c6167bcc966d4a46753b9668469af04",
+  "fixture_sha256": "d6cfafcde4e8fd0add55a3380e3c6d89d29c9bbd1bf8fc8682d258c24f27b6b1",
+  "scope": "Synthetic upstream Session event replay in a new Node process; no model, business database or App connection. The checkpoint is supplied by the fixture."
+}

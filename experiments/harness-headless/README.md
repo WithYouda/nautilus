@@ -79,3 +79,15 @@ python experiments/harness-headless/android/check_app_recovery.py --serial emula
 ## 从空白对话新建棋盘
 
 N05 使用正式聊天、原生外部客户端、实际 Chromium/WebView 和独立八组操作。逐次结果、成本观察和运行限制见[N05 实测](results/2026-11-07-new-board/README.md)，运行方式见[评测入口](evaluation/README.md)。
+
+## R12 压缩边界试跑
+
+`r12-boundaries.mjs` 直接使用上游 Session 与压缩包，不改变 App 配置。使用 Node 24、已安装的本项目依赖，在临时目录安装固定版本即可复现。
+
+```sh
+R12_PACKAGES="$(mktemp -d)"
+npm install --prefix "$R12_PACKAGES" --ignore-scripts @deepseek-ai/dsh-compaction@0.2.2-rc.1
+node experiments/harness-headless/r12-boundaries.mjs "$R12_PACKAGES/node_modules/@deepseek-ai/dsh-compaction/lib/index.js"
+```
+
+[工程结果](results/2026-11-07-compaction-boundaries.json)记录成组截断、来源引用、重新载入与重复调用 ID 反例。完整 R12 仍需应用内的回执、授权和原生协议历史重建。

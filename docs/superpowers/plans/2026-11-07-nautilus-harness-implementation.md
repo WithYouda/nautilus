@@ -61,6 +61,8 @@ N07 从普通聊天只改双手撤销，电脑与 Android 当前版实际保留�
 
 用 R12、N02—N04/N09—N12 与实际中断流程验收；验证模型签名兼容、跨端不自动续跑、删除/撤权不复活内容。移动端长任务另验后台/进程生命周期。
 
+R12 的第一项工程验收以含两个并行读取、一个已写入操作和一个未完成事项的合成会话为输入。先复用 DeepSeek 原包的工具分组边界，另由 Python 按调用 ID 对照实际回执；摘要保留权限、作品版本和待办，不能授予新权限。压缩中断后重开零请求，显式继续只读取已提交回执；版本或权限变化时拒绝复用失效引用。固定原包参考为 [DeepSeek 配对边界](https://github.com/deepseek-ai/deepseek-harness/blob/fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159/packages/compaction/compaction/src/tool-pairing.ts)；Codex 的[手动上下文预算](https://github.com/openai/codex/blob/0768988e5563dd78a6802be5bdffc9cc3eceee09/codex-rs/core/src/compact_token_budget.rs)提供无需额外模型请求的窗口更替参照。已实跑同版本发布包：两读只返回一个时不可切；替换要求列全来源事件，新进程可重放。两条结果冒用同一个 ID 时原包的数量检查仍可通过，故宿主必须逐 ID 核验。下一步只在权威回执全部匹配后构造协议检查点，并覆盖重开、撤权和原生签名。正式压缩尚未启用。见[原包回执](../../../experiments/harness-headless/results/2026-11-07-compaction-boundaries.json)。
+
 阶段门：统一执行行为覆盖当前必需任务，已有用户功能无实际退步；上下文压缩不会把未完成任务写成完成。多代理不是本阶段必选优化。
 
 ## H5：强产品对照与优化

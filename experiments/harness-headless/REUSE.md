@@ -119,3 +119,7 @@ v26沿用原版 DeepSeek core、Python 的版本/工具回执及桌面检查器�
 ## N05 独立新建与修正（11-07）
 
 Nautilus 复用原版 DeepSeek core 的工具循环、已有 SQLite 操作回执、受限作品解析、实际 Chromium/WebView 检查和回答事务。独立新建增加结构化作品、肯定断言、可重试的候选摘要与局部编辑。新建不读取父作品或设备草稿。四款外部产品各走原生循环，DSH 走 Cordis，另三款走受限 MCP。新旧实现、失败与原生接口变化逐条列在[N05 实测](results/2026-11-07-new-board/README.md)。
+
+## H4 · 上游压缩切点实测
+
+R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` 和已集成的同版本 `dsh-session`，比较实际导出的 `toolPairingBalancedBefore/After` 与 Nautilus 所需的调用身份检查。两个并行调用只收到一个结果时不能切，收到第二个可切；省略被覆盖事件的引用会被原版 Session 拒绝。正确替换后旧事件仍在原日志，新的 Node 进程还原了包含未完成事项的同一检查点。重复使用同一调用 ID 的两个结果仍可让上游数量检查平衡，Python 必须另核对宿主实际调用与回执。样本由宿主提供固定摘要，尚未测试真实模型总结、App 重启或跨协议继续。[包版本、摘要及运行结果](results/2026-11-07-compaction-boundaries.json)
