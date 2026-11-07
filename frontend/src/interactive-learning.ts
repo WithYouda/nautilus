@@ -17,7 +17,7 @@ export type InteractiveSpec = {
 export type GenerativeSpec = { version: 2; initialHeight: number; css: string; html: string; jsFunctions: string; jsExpressions: string[] };
 export type GenerativeAttempt = { version: 2; id: string; answer_id: string; digest: string; text: string; state: unknown };
 export type InteractionSubmission = InteractiveAttempt | GenerativeAttempt;
-export type InteractiveDefinition = { initial_state?: unknown; code: string; digest: string; spec?: InteractiveSpec | GenerativeSpec; error?: string };
+export type InteractiveDefinition = { local_state_parent?: { answer_id: string; digest: string; shape: string }; initial_state?: unknown; code: string; digest: string; spec?: InteractiveSpec | GenerativeSpec; error?: string };
 export type Checkpoint = { parameters: Record<string, number>; selections: Record<string, number> };
 export type InteractiveAttempt = Checkpoint & {
   version: 1; id: string; answer_id: string; digest: string; prediction: string; skipped_prediction: boolean;

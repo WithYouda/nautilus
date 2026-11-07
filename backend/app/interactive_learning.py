@@ -217,7 +217,11 @@ def answer_definitions(answer, snapshot):
     items = definitions(answer['content'], complete=complete, allow_generation=generation_allowed(snapshot))
     revision = snapshot.get('artifact_revision') or {}
     attempt = snapshot.get('interactive_attempt') or {}
-    if (items and items[0].get('spec') and items[0]['digest'] == revision.get('candidate_digest')
+    matches_revision = bool(items and items[0].get('spec') and items[0]['digest'] == revision.get('candidate_digest'))
+    if matches_revision and revision.get('contract') == 'interaction/1' and revision.get('local_state_shape'):
+        items[0]['local_state_parent'] = {'answer_id': revision['parent_answer_id'], 'digest': revision['parent_digest'],
+                                          'shape': revision['local_state_shape']}
+    if (matches_revision
             and attempt.get('version') == 2 and attempt.get('answer_id') == revision.get('parent_answer_id')
             and attempt.get('digest') == revision.get('parent_digest')):
         from .harness_journal import digest

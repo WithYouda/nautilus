@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import GenerativeWidget from '../../src/GenerativeWidget';
 import { interactiveDraftKey } from '../../src/interactive-drafts';
 import { readLocalDraft } from '../../src/device-drafts';
+import { widgetStateShape, compatibleWidgetState } from '../../src/widget-state-shape';
 import type { GenerativeSpec } from '../../src/interactive-learning';
 import { validWidgetState, type WidgetState } from '../../src/generative-frame';
 
@@ -12,6 +13,8 @@ const owner = 'verifier', scope = 'artifact-check';
 const root = createRoot(document.getElementById('root')!);
 
 Object.assign(window, {
+  describeState: widgetStateShape,
+  compatibleState: compatibleWidgetState,
   readDraft(answer: string) {
     const draft = readLocalDraft<{ text: string }>(interactiveDraftKey(owner, 'conversation', scope, answer));
     return draft ? JSON.parse(draft.text) : null;
@@ -27,7 +30,7 @@ Object.assign(window, {
         Object.assign(window, { submitted: attempt });
         return true;
       } };
-    root.render(<GenerativeWidget key={answer + digest} host={host}
-      definition={{ code: '', digest, spec, initial_state: initial }} spec={spec} />);
+    root.render(<div data-check-answer={answer}><GenerativeWidget key={answer + digest} host={host}
+      definition={{ code: '', digest, spec, initial_state: initial }} spec={spec} /></div>);
   },
 });

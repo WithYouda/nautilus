@@ -307,7 +307,10 @@ def _interactive_attempt(value):
 
 def _artifact_revision(value):
     fields = {'parent_answer_id', 'parent_digest', 'candidate_digest', 'state_digest', 'contract'}
-    if type(value) is not dict or value.keys() != fields or value.get('contract') != 'interaction/1':
+    if (type(value) is not dict or set(value) - {'local_state_shape'} != fields
+            or value.get('contract') != 'interaction/1'):
+        _invalid()
+    if 'local_state_shape' in value and not 1 <= len(S(value['local_state_shape'])) <= 2048:
         _invalid()
     if not S(value['parent_answer_id']) or any(
             not re.fullmatch(r'[0-9a-f]{64}', S(value[key])) for key in ('parent_digest', 'candidate_digest', 'state_digest')):

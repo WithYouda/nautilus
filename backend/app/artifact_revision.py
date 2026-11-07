@@ -172,7 +172,8 @@ class ArtifactRevision:
                 or receipt['candidate_digest'] != args['candidate_digest'] or receipt['state_digest'] != digest(source['submitted_state'])):
             raise HarnessToolError('此版本没有通过当前作品的检查')
         return {'parent_answer_id': source['answer_id'], 'parent_digest': self.parent,
-                'candidate_digest': args['candidate_digest'], 'contract': CONTRACT, 'state_digest': receipt['state_digest']}
+                'candidate_digest': args['candidate_digest'], 'contract': CONTRACT, 'state_digest': receipt['state_digest'],
+                **({'local_state_shape': receipt['local_state_shape']} if receipt.get('local_state_shape') else {})}
 
     def validate_commit(self, args):
         self.approved(args)

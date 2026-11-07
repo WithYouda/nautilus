@@ -4,6 +4,7 @@ import type { GenerativeAttempt, GenerativeSpec, InteractiveDefinition } from '.
 import { readLocalDraft } from './device-drafts';
 import { interactiveDraftKey, saveInteractiveDraft } from './interactive-drafts';
 import { frameHead, validWidgetState, type WidgetState } from './generative-frame';
+import { compatibleWidgetState } from './widget-state-shape';
 import { useEmbeddedInput } from './embedded-input';
 import { OpenGenUIContentSchema } from './vendor/openintelligentui/schema';
 import { OpenGenUIActivityRenderer } from './vendor/openintelligentui/renderer';
@@ -33,16 +34,29 @@ export default function GenerativeWidget({ host, definition, spec }: {
   const [reload, setReload] = useState(0);
   const live = useRef(true), sending = useRef(false);
   const pending = useRef<GenerativeAttempt | null>(null);
-  const [initial] = useState<WidgetState>(() => {
-    try {
-      const saved = JSON.parse(readLocalDraft<{ text?: string }>(interactiveDraftKey(host.owner, host.kind, host.id, host.answerId))?.text ?? 'null');
-      if (saved?.version === 2 && saved.digest === definition.digest && validWidgetState(saved.value)) return saved.value;
-    } catch { /* An invalid local draft never changes the trusted definition. */ }
+  const [seed] = useState<{ value: WidgetState; inherited?: boolean }>(() => {
+    const readSaved = (answer: string, digest: string): WidgetState | null => {
+      try {
+        const key = interactiveDraftKey(host.owner, host.kind, host.id, answer);
+        const saved = JSON.parse(readLocalDraft<{ text?: string }>(key)?.text ?? 'null');
+        if (saved?.version === 2 && saved.digest === digest && validWidgetState(saved.value)) return saved.value;
+      } catch { /* Missing or malformed local data does not seed a work. */ }
+      return null;
+    };
+    const own = readSaved(host.answerId, definition.digest);
+    if (own) return { value: own };
     const latest = host.attempts.filter((a): a is GenerativeAttempt => a.version === 2 && a.answer_id === host.answerId && a.digest === definition.digest).at(-1);
-    if (validWidgetState(latest?.state)) return latest.state;
-    return validWidgetState(definition.initial_state) ? definition.initial_state : { state: null, controls: [] };
+    if (validWidgetState(latest?.state)) return { value: latest.state };
+    if (validWidgetState(definition.initial_state)) return { value: definition.initial_state };
+    const parent = definition.local_state_parent;
+    if (parent && host.owner && host.kind === 'conversation' && parent.answer_id !== host.answerId) {
+      const old = readSaved(parent.answer_id, parent.digest);
+      const inherited = old && compatibleWidgetState(old.state, parent.shape);
+      if (inherited != null) return { value: { state: inherited, controls: [] }, inherited: true };
+    }
+    return { value: { state: null, controls: [] } };
   });
-  const state = useRef(initial);
+  const state = useRef(seed.value);
   const nativeSupported = !navigator.userAgent.includes('NautilusLocal/') || navigator.userAgent.includes('NautilusGenerative/1');
   useEffect(() => {
     live.current = true;
@@ -52,6 +66,14 @@ export default function GenerativeWidget({ host, definition, spec }: {
       .catch(() => { if (active) setError('交互组件暂时无法加载，请重新载入。'); });
     return () => { active = false; live.current = false; focus.focus(source, false); };
   }, [stableSpec, reload, nativeSupported, focus, source]);
+  useEffect(() => {
+    // Snapshot the child's initial state just once. Later loads use its own
+    // draft even when the parent has since been edited.
+    if (!seed.inherited || !host.owner) return;
+    const key = interactiveDraftKey(host.owner, host.kind, host.id, host.answerId);
+    if (!readLocalDraft(key) && !saveInteractiveDraft(host.owner, host.kind, host.id, host.answerId,
+      { version: 2, digest: definition.digest, value: seed.value })) setStorageError('这次操作暂时无法保存在本机。');
+  }, [definition.digest, host.owner, host.kind, host.id, host.answerId, seed]);
   const adapter = useMemo<SandboxHost>(() => ({
     frameHead: head ?? '',
     created: instance => {

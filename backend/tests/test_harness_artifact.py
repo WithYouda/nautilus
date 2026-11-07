@@ -286,3 +286,26 @@ def test_exported_revision_retains_parent_dependency_without_local_execution_aut
     assert history_dependencies(exported)['message_ids'] == {'board'}
     with pytest.raises(SyncSnapshotError):
         export_run_snapshot({'artifact_revision': {**revision, 'candidate_digest': 'invalid'}})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('restore_moves', [True, False])
+async def test_local_inheritance_requires_the_candidate_to_restore_an_observable_move(restore_moves):
+    import hashlib
+    from app.artifact_checker import DesktopArtifactChecker
+    from app.config import PROJECT_ROOT
+    from test_generative_ui import EXAMPLES
+    checker = DesktopArtifactChecker.available(NODE, PROJECT_ROOT)
+    if not checker:
+        pytest.skip('The desktop renderer needs Chromium and frontend dependencies')
+    parent = (EXAMPLES / 'generated-input-check.json').read_text().strip()
+    candidate = (EXAMPLES / 'generated-board.json').read_text().strip()
+    if not restore_moves:
+        candidate = candidate.replace('const restored=window.nautilusState.read();', 'const restored=null;')
+    old = hashlib.sha256(parent.encode()).hexdigest()
+    new = hashlib.sha256(candidate.encode()).hexdigest()
+    verdict = await checker.check({'contract': 'interaction/1', 'parent_digest': old, 'parent_spec': json.loads(parent),
+                                   'candidate': candidate, 'checks': [{'op': 'absent', 'selector': '#board-note'}],
+                                   'initial': None}, old, new)
+    assert verdict['passed'], verdict
+    assert bool(verdict.get('local_state_shape')) == restore_moves

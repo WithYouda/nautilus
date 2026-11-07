@@ -2,6 +2,7 @@
 // ordinary user actions and assertions; they never execute code in the grader.
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
+import { probeCompatibility } from './compatibility.mjs';
 import { digest, withBrowser } from './browser.mjs';
 
 export async function verifyInteraction(request) {
@@ -18,10 +19,10 @@ export async function verifyInteraction(request) {
         assert.equal(errors.length, 0, errors[0]);
         await expect(page.locator('.generative-widget [role=alert]')).toHaveCount(0, { timeout: 1200 });
       }
-      async function mount(answer = 'candidate', content = spec, version = result.candidate_digest) {
+      async function mount(answer = 'candidate', content = spec, version = result.candidate_digest, seed = initial) {
         await page.evaluate(payload => window.mountArtifact(payload), {
-          answer, spec: content, digest: version, initial });
-        await expect(page.locator('iframe[data-executed=true]')).toHaveCount(1, { timeout: 3500 });
+          answer, spec: content, digest: version, initial: seed });
+        await expect(page.locator('[data-check-answer="' + answer + '"] iframe[data-executed=true]')).toHaveCount(1, { timeout: 3500 });
         await healthy();
       }
       if (checks.every(check => !['text', 'value', 'visible', 'state'].includes(check.op))) {
@@ -75,7 +76,8 @@ export async function verifyInteraction(request) {
       stage = 'reload_state';
       await reload();
       result.steps.push(stage);
-      return { ...result, passed: true };
+      const shape = await probeCompatibility({ page, frame, parent: request.parent_spec, candidate: spec, checks, mount, initial });
+      return { ...result, passed: true, ...(shape ? { local_state_shape: shape } : {}) };
     });
   } catch (error) {
     return { ...result, passed: false, failed_step: stage,
