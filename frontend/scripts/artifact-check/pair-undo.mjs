@@ -13,7 +13,9 @@ export async function gradePairUndo(request) {
       const frame = page.frameLocator('iframe');
       const grid = frame.getByRole('grid');
       const cells = grid.locator('button,[role=gridcell]');
-      const undo = request.contract === 'N07/undo-behavior-v2'
+      const undo = request.contract === 'N11/recovered-undo-v1'
+        ? frame.getByRole('button', {name:/^撤销/})
+        : request.contract === 'N07/undo-behavior-v2'
         ? frame.getByRole('button', {name:/^撤销(?:$|[\s（(])/})
         : frame.getByRole('button', {name:'撤销',exact:true});
       const note = frame.getByRole('textbox', { name: '备注', exact: true });

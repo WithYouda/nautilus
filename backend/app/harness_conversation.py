@@ -126,6 +126,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
 
     return {'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
             'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
+            'scoped_receipts':previous.get('adapter_version',2)>=8,
+            'resume_state':state.artifact_revision.continuation_state if state.artifact_revision and previous.get('adapter_version',2)>=7 else None,
             'context_tokens':((snapshot.get('model') or {}).get('capabilities') or {}).get('max_context_tokens'),
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,

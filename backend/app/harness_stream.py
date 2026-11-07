@@ -33,17 +33,68 @@ class HarnessRuntime:
     script: Path
     checker: ArtifactChecker | None = None
 
-    def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False):
+    def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
             durable = prepare(chats, state, provider, messages, toolset, check, self.checker)
+        if continue_authorized and not durable.get('journal'):
+            raise HarnessJournalError('not_resumable')
         messages = durable.pop('messages', messages)
         steps = self.step_budget(durable.get('tools', []), toolset)
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
-                              toolset=toolset, continue_authorized=continue_authorized, **durable)
+                              toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed, **durable)
+
+    async def checked_continuation(self, provider, messages, *, conversation, check, continue_authorized=False, toolset=None):
+        """Return a verified artifact from an authorized interrupted run, without changing its answer.
+
+        The caller supplies the normal scope/provider checks and owns the choice
+        of answer version. A previously finished model turn needs no new request.
+        """
+        if continue_authorized is not True:
+            raise HarnessJournalError('explicit_continue_required')
+        chats,state = conversation
+        def active():
+            check()
+            run = chats.owned_run(state.identity_id,state.run_id)
+            snapshot = json.loads(run['config_snapshot_json'])
+            executor = snapshot.get('executor') or {}
+            if (run['conversation_id'] != state.conversation_id or run['status'] != 'failed'
+                    or run['error_kind'] != 'interrupted' or executor.get('persistence') != 'references'
+                    or not (executor.get('artifact_contract') or executor.get('creation_contract'))
+                    or (snapshot.get('source_scope') or {}).get('purged')):
+                raise HarnessJournalError('not_resumable')
+            chats.owned_conversation(state.identity_id,state.conversation_id)
+            return snapshot
+        snapshot = active()
+        _, current_config, current = chats.runtime_for_conversation(state.identity_id,state.conversation_id,
+                                                                     snapshot.get('model_override'))
+        if (any(snapshot.get(k) != current.get(k) for k in ('provider','credential','model'))
+                or provider.config.provider_kind != current_config.provider_kind
+                or provider.config.model != current_config.model or provider.config.base_url != current_config.base_url
+                or provider.config.api_key != current_config.api_key):
+            raise HarnessJournalError('configuration_changed')
+        parts = []
+        async for chunk in self.stream(provider,messages,check=active,toolset=toolset,conversation=conversation,
+                                       continue_authorized=True,read_completed=True):
+            if chunk.kind == 'content':
+                parts.append(chunk.text)
+        reply = ''.join(parts)
+        publication = await state.artifact_revision.publication(reply)
+        if not publication or not publication[0]:
+            raise ProviderError('本次继续没有可交付的已检查作品。','artifact_unverified')
+        meta,suffix = publication
+        content = reply + suffix
+        snapshot = active()
+        if 'parent_answer_id' in meta:
+            from .artifact_revision import validate_publication
+            validate_publication(chats.database,state.conversation_id,snapshot,content,meta)
+        else:
+            from .artifact_creation import validate_creation
+            validate_creation(snapshot,content,meta)
+        return content,meta
 
     @staticmethod
     def step_budget(tools, toolset):
@@ -62,7 +113,7 @@ class HarnessRuntime:
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
-                         prompt_reference=None, restore_trace=None):
+                         prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = asyncio.Queue()
@@ -202,7 +253,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
         window_bytes=WINDOW_BYTES if result_window and journal else None,
-        pressure_only=pressure_only, context_tokens=context_tokens,
+        pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
         available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
             *(toolset.available_tools() if toolset and toolset.attempts < toolset.budget else [])])
             if toolset or available_work_tools else None,
@@ -215,7 +266,15 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if prompt_reference:
                 prompt_reference.admit(journal.references)
             if continue_authorized:
-                session.resume_journal(continue_authorized=True)
+                if session.resume_journal(continue_authorized=True,read_completed=read_completed):
+                    # The original core and provider have both finished. No
+                    # writer lease or Node process is necessary to read this turn.
+                    text = ''.join(block['text'] for block in session.blocks if block['type']=='text')
+                    session.close()
+                    if text:
+                        yield ProviderChunk('content',text)
+                    yield ProviderChunk('completion','complete')
+                    return
             else:
                 session.begin_journal(scope_kind=scope_kind, scope_id=scope_id, sources=sources)
     except BaseException:

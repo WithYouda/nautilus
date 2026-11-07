@@ -83,3 +83,17 @@ N07 独立检查三手、四手、单手和空盘，各按可见棋子验证；�
 ```
 
 [逐次结果、统计及手机恢复](../results/2026-11-07-context-window/README.md)。正常桌面/Android 产品都受容量和预算门槛限制，强制对照是独立测量配置。
+
+## N11 真实中断与受检作品
+
+`n11-suite.json` 在通过的候选检查或正式选定写入后、工具回复前终止实际 App。另用 `completed` 测模型完成但 App 尚未发表；结果可按原摘要重复读取。App 使用隔离的临时库，正式试用只读解析模型配置。外部客户端保留自己的临时原生会话，使用持久化合成作品服务，未把数据库写入、客户端调用和实际浏览器检查混为一个计数。
+
+```sh
+.venv/bin/python "$EVAL/n11_app.py" --boundary verified --desktop-trial "$DATA" --node "$NODE" --artifacts "$OUT/candidates"
+.venv/bin/python "$EVAL/n11_native.py" --product deepseek-harness --product codex --product opencode-deepseek --product claude-code-deepseek --desktop-trial "$DATA" --node "$NODE" --mcp-python "$MCP_PY" --opencode "$OPENCODE" --artifacts "$OUT/candidates" --out "$OUT/native.jsonl"
+N11_RESULTS=experiments/harness-headless/results/2026-11-08-interrupted-work
+.venv/bin/python "$EVAL/regrade_n11.py" "$N11_RESULTS/trials.jsonl" --reuse "$N11_RESULTS/behavior.jsonl" --node "$NODE" --candidates "$N11_RESULTS/candidates"
+"$NODE" "$EVAL/preview_n11.mjs" "$N11_RESULTS/candidates/7e75fe343856a7c3227203d20f737944c3cef3c5c906a31dbf766c012f326546.json" "$OUT/recovered-board.html"
+```
+
+Codex 持久试验需要本机 bwrap 和已经可用的原生登录，保护账户文件并将会话保存在独立临时目录。Android 的 `android/check_interrupted_work.py` 只操作指定检查模拟器的 `.harnesscheck` 包；无 `--live` 使用合成提供方，真实试验只接受从标准输入传入的官方 DeepSeek 凭据。网页预览中的讨论由本机检查宿主接收。[结果与限制](../results/2026-11-08-interrupted-work/README.md)

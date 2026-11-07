@@ -5,7 +5,7 @@ import json
 
 from .artifact_revision import (
     CONTRACT, MAX_CANDIDATES, MAX_CHECKS, apply_edits, candidate_code, check_plan,
-    fence, parameters, strings, validate_edit, verify_answer,
+    fence, parameters, previous_pass, strings, validate_edit, verify_answer,
 )
 from .generative_ui import ARTIFACT_EXECUTION_GUIDE, CONTENT_FIELDS, DIRECT_ARTIFACT_DELIVERY, generation_allowed
 from .harness_journal import canonical, digest
@@ -48,6 +48,10 @@ class ArtifactCreation:
             raise HarnessToolError('这个候选不属于本轮新作品')
         return json.loads(row['result_json'])
 
+    def selected(self):
+        rows = self.records('artifact_standalone')
+        return next((json.loads(row['result_json']) for row in rows if row['state']=='applied'),None)
+
     def tool(self, *, compact=False, repair=False):
         string = {'type': 'string'}
         step = {'type':'object','properties':{'op':{'type':'string','enum':['click','fill','visible','absent','text','value','state','reload']},
@@ -66,7 +70,7 @@ class ArtifactCreation:
                   'parameters':{'type':'object','properties':properties,'additionalProperties':False}}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
-        return HarnessTool(schema, self.validate, unavailable, execute_scoped=self.create)
+        return HarnessTool(schema, self.validate, unavailable, execute_scoped=self.create, recover_result=self.recover_result, step_receipt=True)
 
     @staticmethod
     def validate(args):
@@ -97,6 +101,41 @@ class ArtifactCreation:
         self.check()
         return receipt
 
+    def candidate(self, args):
+        raw = (json.dumps(args['spec'], ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+               if args.get('spec') is not None else args.get('code'))
+        if raw is None:
+            base = self.result('artifact_new_candidate','new:'+args['base_digest'])
+            raw = apply_edits(base['code'],args['edits']) if args.get('edits') else base['code']
+        return candidate_code(raw, allow_legacy=True)
+
+    def recover_result(self, args, call_id):
+        self.check()
+        if not args:
+            return None
+        try:
+            _, version = self.candidate(args)
+        except (ValueError,HarnessToolError):
+            return None
+        chosen = self.selected()
+        if chosen is not None:
+            if chosen['digest'] == version:
+                return canonical({k:v for k,v in chosen.items() if k != 'code'}), False
+            return None
+        checks = args.get('checks')
+        if checks is None and 'code' in args:
+            checks = SMOKE
+        info = {'digest':version,'checks_digest':digest(checks)}
+        verdict = self.journal.applied_effect('new-check:'+call_id,'artifact_new_verdict',info)
+        if verdict is None:
+            return None
+        report = {'candidate_digest':version, **verdict}
+        if verdict['passed']:
+            # The browser finished but selection never committed. The matching
+            # plan may be completed explicitly without running the browser again.
+            report['retry'] = '已有通过的检查，本轮新作品尚未选定。用 base_digest 和相同的 checks 继续。'
+        return 'Error: ' + canonical(report), True
+
     async def create(self, args, call_id):
         self.validate(args)
         self.check()
@@ -105,15 +144,9 @@ class ArtifactCreation:
                 '用artifact_create提交spec和1至16项checks，通过后简短回答。')
         if self.records('artifact_candidate') or self.records('artifact_commit'):
             raise HarnessToolError('本轮已开始修改原作品')
-        raw = (json.dumps(args['spec'], ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-               if args.get('spec') is not None else args.get('code'))
-        if raw is None:
-            base = self.result('artifact_new_candidate','new:'+args['base_digest'])
-            raw = apply_edits(base['code'],args['edits']) if args.get('edits') else base['code']
-        code, version = candidate_code(raw, allow_legacy=True)
-        chosen = self.records('artifact_standalone')
-        if chosen:
-            prior = self.result('artifact_standalone','standalone')
+        code, version = self.candidate(args)
+        prior = self.selected()
+        if prior is not None:
             if prior['digest'] != version:
                 raise HarnessToolError('本轮已选定另一份新作品')
             return canonical({k:v for k,v in prior.items() if k != 'code'})
@@ -126,7 +159,10 @@ class ArtifactCreation:
         if json.loads(code).get('version') == 2:
             checks = args.get('checks')
             try:
-                if checks is None and 'code' in args and not candidates:
+                retry_smoke = (args.get('base_digest') == version and checks in (None, SMOKE)
+                               and previous_pass(self.records('artifact_new_verdict'),'new-check:'+call_id,
+                                                 {'digest':version,'checks_digest':digest(SMOKE)}) is not None)
+                if (checks is None and 'code' in args and not candidates) or retry_smoke:
                     checks = SMOKE
                 else:
                     check_plan(checks)
@@ -137,29 +173,42 @@ class ArtifactCreation:
                     'retry':'用base_digest及修正后的checks重试，无须再发作品正文。'})) from error
             verdict_key = 'new-check:' + call_id
             attempts = self.records('artifact_new_verdict')
-            if len(attempts) >= MAX_CHECKS and not any(r['operation_key'] == verdict_key for r in attempts):
-                raise HarnessToolError('本轮新作品检查次数已用完')
             info = {'digest':version,'checks_digest':digest(checks)}
-            pending = self.journal.prepare_effect(verdict_key,'artifact_new_verdict',info)
-            if pending['state'] == 'new':
-                verdict = await self.verify(code,version,checks)
-                self.journal.apply_transactional(verdict_key,'artifact_new_verdict',info,lambda *_:verdict)
-            elif pending['state'] == 'applied':
-                verdict = pending['result']
-            else:
-                raise HarnessToolError('此前检查尚无完整回执，请重新发起检查')
+            verdict = previous_pass(attempts,verdict_key,info)
+            if verdict is None:
+                if len(attempts) >= MAX_CHECKS and not any(r['operation_key'] == verdict_key for r in attempts):
+                    raise HarnessToolError('本轮新作品检查次数已用完')
+                pending = self.journal.prepare_effect(verdict_key,'artifact_new_verdict',info)
+                if pending['state'] == 'new':
+                    verdict = await self.verify(code,version,checks)
+                    self.journal.apply_transactional(verdict_key,'artifact_new_verdict',info,lambda *_:verdict)
+                elif pending['state'] == 'applied':
+                    verdict = pending['result']
+                else:
+                    raise HarnessToolError('此前检查尚无完整回执，请重新发起检查')
             if not verdict['passed']:
                 raise HarnessToolError(canonical({'candidate_digest':version, **verdict}))
             meta.update(contract=CONTRACT, verification='actions' if checks else 'render_reload')
         self.journal.apply_transactional('standalone','artifact_standalone',meta,lambda *_:{'code':code, **meta})
         return canonical(meta)
 
+    def continuation_state(self):
+        self.check()
+        chosen = self.selected()
+        if chosen is not None:
+            return {'selected':{'candidate_digest':chosen['digest']},'remaining':'已选定；简短回答即可，由宿主附上这份作品。'}
+        candidates = self.records('artifact_new_candidate')
+        if candidates:
+            return {'candidates':[row['operation_key'].removeprefix('new:') for row in candidates if row['state']=='applied'],
+                    'remaining':'新作品尚未选定；按本轮候选摘要完成检查和选定。'}
+        return None
+
     async def publication(self, text):
         parsed = definitions(text)
         if self.started():
-            if not self.records('artifact_standalone'):
+            chosen = self.selected()
+            if chosen is None:
                 raise ProviderError('新作品没有通过本轮检查。', 'artifact_unverified')
-            chosen = self.result('artifact_standalone','standalone')
             suffix = '' if parsed else fence(chosen['code'])
             items = definitions(text + suffix)
             if len(items) != 1 or not items[0].get('spec') or items[0]['code'] != chosen['code']:

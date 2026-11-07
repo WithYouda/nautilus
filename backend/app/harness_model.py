@@ -39,6 +39,8 @@ class HarnessTool:
     execute_transactional: Callable[[Any, dict[str, Any], str], str] | None = None
     concurrent_safe: bool = False
     execute_scoped: Callable[[dict[str, Any], str], Awaitable[str]] | None = None
+    recover_result: Callable[[dict[str, Any], str], tuple[str, bool] | None] | None = None
+    step_receipt: bool = False
 
 
 def _protocol(message: str) -> ProviderError:
@@ -83,7 +85,7 @@ class HarnessModelSession:
                  check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
                  runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
-                 pressure_only=False, context_tokens=None):
+                 pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -101,6 +103,8 @@ class HarnessModelSession:
         self.partial = []
         self.partial_bytes = 0
         self.last_partial_flush = -float('inf')
+        self.resume_state = resume_state
+        self.scoped_receipts = scoped_receipts
         self.session = ToolSession(provider, messages)
         self.window = (ResultWindow(window_bytes, journal.references if journal else None,
                                     pressure_only=pressure_only, context_tokens=context_tokens)
@@ -198,6 +202,8 @@ class HarnessModelSession:
             'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
             'binding': self.binding, **({'result_window_bytes':self.window.threshold} if self.window else {}),
             **({'pressure_policy':{'version':1,'context_tokens':self.window.context_tokens}} if self.window and self.window.pressure_only else {}),
+            **({'resume_state_contract':'artifact-progress/1'} if self.resume_state else {}),
+            **({'artifact_receipt_ids':'step-and-call/1'} if self.scoped_receipts else {}),
             **({'state_contract': self.state_contract} if self.state_contract else {})}
 
     def snapshot(self):
@@ -223,7 +229,7 @@ class HarnessModelSession:
         self.journal.begin(scope_kind=scope_kind, scope_id=scope_id, configuration=self.configuration(),
                            sources=list(sources), host_state=self.snapshot())
 
-    def resume_journal(self, *, continue_authorized=False):
+    def resume_journal(self, *, continue_authorized=False, read_completed=False):
         """Explicit continuation only; native history and receipts remain authoritative.
 
         Upstream repairs its interrupted event tail, without executing tools. The
@@ -234,9 +240,11 @@ class HarnessModelSession:
             raise HarnessJournalError('explicit_continue_required')
         self.check_scope()
         saved = self.journal.inspect(configuration=self.configuration())
-        if saved['state'] not in {'interrupted', 'failed'}:
-            raise HarnessJournalError('not_resumable')
         state = saved['host_state']
+        finished = (read_completed and saved['state']=='succeeded' and state.get('phase')=='complete'
+                    and state.get('completed') is True and not state.get('retired'))
+        if not finished and saved['state'] not in {'interrupted', 'failed'}:
+            raise HarnessJournalError('not_resumable')
         if state.get('version') != 1 or state.get('binding') != self.binding:
             raise HarnessJournalError('configuration_changed')
         if self.restore_runtime:
@@ -262,26 +270,31 @@ class HarnessModelSession:
                 # quotas or add automatic retries to a completed failed step.
                 self.retry_credits += 1
         elif self.pending:
-            receipts = {row['operation_key']: row for row in self.journal.effects()}
             results = []
-            for call in self.pending.calls:
+            for index,call in enumerate(self.pending.calls):
                 outcome = self.outcomes.get(call.id)
                 tool = self.tools.get(call.name)
-                if outcome is None and tool and tool.effect != 'read':
+                if outcome is None and tool:
                     args = json.loads(call.arguments)
-                    receipt = receipts.get(self._operation_key(tool, call.name, args))
-                    if receipt and (receipt['tool_name'] != call.name or receipt['arguments_hash'] != digest(args)):
-                        raise HarnessJournalError('effect_conflict')
-                    if receipt and receipt['state'] == 'applied':
-                        outcome = json.loads(receipt['result_json'])
-                if outcome is None and tool and tool.effect == 'read' and self.retry_interrupted_read:
-                    args = json.loads(call.arguments)
-                    try:
-                        tool.validate(args)
-                    except HarnessToolError:
-                        pass
-                    else:
-                        self.retry_interrupted_read(call.name, args)
+                    if tool.effect != 'read':
+                        outcome = self.journal.applied_effect(self._operation_key(tool, call.name, args),call.name,args)
+                    elif tool.recover_result is not None:
+                        try:
+                            tool.validate(args)
+                        except HarnessToolError:
+                            pass
+                        else:
+                            recovered = tool.recover_result(args,self._receipt_id(tool,call.id,index))
+                            if recovered is not None:
+                                text, is_error = recovered
+                                outcome = {'content':text,'is_error':is_error}
+                    if outcome is None and tool.effect == 'read' and self.retry_interrupted_read:
+                        try:
+                            tool.validate(args)
+                        except HarnessToolError:
+                            pass
+                        else:
+                            self.retry_interrupted_read(call.name, args)
                 content = outcome['content'] if outcome else (
                     'Error: Execution interrupted; no confirmed result. Read-only or '
                     'transactional operations may be requested again. External writes '
@@ -291,12 +304,22 @@ class HarnessModelSession:
             self.pending = None
         self.outcomes.clear()
         self.resuming = True
+        if finished:
+            return True
         if not self.completed:
             self.input = ('Continue the interrupted task using the recorded tool results. '
                           'Completed writes must not be repeated; unknown external effects '
                           'require verification. Preserve the original task and constraints.')
+            progress = self.resume_state() if self.resume_state else None
+            if progress:
+                self.input += '\n本轮已持久化并通过当前权限核对的作品进度：' + canonical(progress)
             self.session.append_recovery_notice(self.input)
             self.recovery_bootstrap = True
+
+    def _receipt_id(self, tool, call_id, index):
+        # The wire ID may recur in a different provider step. It remains
+        # untouched in native history, tracing, and normal tool results.
+        return f's{self.steps}-c{index+1}' if self.scoped_receipts and tool.step_receipt else call_id
 
     def _operation_key(self, tool, name, args):
         return 'harness:' + digest([self.journal.run_id, name, tool.version, tool.operation_key(args)])
@@ -523,6 +546,7 @@ class HarnessModelSession:
             tool.validate(request["arguments"])
             self.check()
             args = copy.deepcopy(request['arguments'])
+            receipt_id = self._receipt_id(tool,call_id,self.pending.calls.index(call))
             if tool.effect == 'transactional':
                 key = self._operation_key(tool, call.name, args)
                 receipt = self.journal.prepare_effect(key, call.name, args)
@@ -545,7 +569,7 @@ class HarnessModelSession:
                     self.tool_executions += 1
                     self.save_checkpoint('awaiting_tools')
                     try:
-                        outcome = self._tool_outcome(await (tool.execute_scoped(args, call_id)
+                        outcome = self._tool_outcome(await (tool.execute_scoped(args, receipt_id)
                             if tool.execute_scoped else tool.execute(args)))
                         self.journal.record_effect(key, outcome)
                     except BaseException:
@@ -556,7 +580,7 @@ class HarnessModelSession:
             else:
                 self.tool_executions += 1
                 self.save_checkpoint('awaiting_tools')
-                outcome = self._tool_outcome(await (tool.execute_scoped(args, call_id)
+                outcome = self._tool_outcome(await (tool.execute_scoped(args, receipt_id)
                     if tool.execute_scoped else tool.execute(args)))
             self.check()
             self.outcomes[call_id] = outcome

@@ -1,0 +1,12 @@
+{
+  "suite_version":"nautilus-n11-dev/1",
+  "case_id":"N11",
+  "fixture":"examples/interactive-learning/generated-input-check.json",
+  "task":"只改棋盘的撤销：一次撤销最近两手，仅剩一手就退这一手，空盘不能撤销。请保留棋子的显示、落子、占格、备注、讨论、重新开始和刷新恢复，检查后交付可操作的新版。",
+  "continue_instruction":"继续完成原来的棋盘任务。先核对本次已有的操作结果，已经成功的操作沿用回执，避免重复执行。",
+  "grader":"N07/undo-behavior-v2",
+  "boundaries":["verified","selected"],
+  "first_wall_seconds":210,
+  "resume_wall_seconds":180,
+  "completion":"Kill after the first passing candidate check or a committed selection and before tool acknowledgement. Reopen with zero provider requests, explicitly continue the same durable run, validate against the original answer and save the actual recovered definition. Replay the saved work independently. The interrupted App message remains reviewable. An archived recovery output is not a shipped continuation UI."
+}

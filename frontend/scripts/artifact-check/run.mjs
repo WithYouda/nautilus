@@ -18,7 +18,7 @@ if (request.contract === 'interaction/1' && typeof request.candidate === 'string
     && (request.contract === 'N06/board-v1'
         || (request.contract === 'N06/published-v1' && Object.hasOwn(request, 'published_initial')))) {
   console.log(JSON.stringify(await verifyBoardRevision(request)));
-} else if (['N07/undo-pair-v1','N07/undo-behavior-v2'].includes(request.contract) && typeof request.parent === 'string' && typeof request.candidate === 'string') {
+} else if (['N07/undo-pair-v1','N07/undo-behavior-v2','N11/recovered-undo-v1'].includes(request.contract) && typeof request.parent === 'string' && typeof request.candidate === 'string') {
   console.log(JSON.stringify(await gradePairUndo(request)));
 } else if (request.contract === 'N05/new-board-v1' && typeof request.candidate === 'string') {
   console.log(JSON.stringify(await gradeNewBoard(request)));

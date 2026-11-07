@@ -299,14 +299,18 @@ class ToolSession:
             self._history.extend(copy.deepcopy(turn.continuation))
             self._history.extend({"type": "function_call_output", "call_id": call.id, "output": by_id[call.id]} for call in turn.calls)
         elif self.kind == "google":
-            self._history.append(copy.deepcopy(turn.continuation))
+            native_calls = [p['functionCall'] for p in turn.continuation.get('parts', []) if 'functionCall' in p]
+            if len(native_calls) != len(turn.calls):
+                raise _bad('Google 工具调用与原始协议历史不一致')
             parts = []
-            for call in turn.calls:
+            for call, native in zip(turn.calls, native_calls, strict=True):
                 response: dict[str, Any] = {"name": call.name, "response": {"result": by_id[call.id]}}
-                if not call.id.startswith("google-local-"):
+                if native.get('id'):
+                    if native['id'] != call.id:
+                        raise _bad('Google 工具调用标识与原始协议历史不一致')
                     response["id"] = call.id
                 parts.append({"functionResponse": response})
-            self._history.append({"role": "user", "parts": parts})
+            self._history.extend([copy.deepcopy(turn.continuation), {"role": "user", "parts": parts}])
         else:
             self._history.append({"role": "assistant", "content": copy.deepcopy(turn.continuation)})
             self._history.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": call.id, "content": by_id[call.id]} for call in turn.calls]})

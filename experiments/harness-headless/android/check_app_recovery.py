@@ -132,6 +132,8 @@ class Device:
         req = urllib.request.Request('http://127.0.0.1:' + self.port + path, data=body, method=method,
                                      headers={'Content-Type': 'application/json'})
         with self.http.open(req, timeout=70) as response:
+            if response.status == 204:
+                return None
             if stream:
                 frames = [json.loads(line[6:]) for line in response if line.startswith(b'data: ')]
                 return frames[-1]

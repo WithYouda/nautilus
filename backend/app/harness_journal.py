@@ -390,6 +390,18 @@ class HarnessJournal:
                                (self.owner, self.run_id, key, name, fingerprint, now, now))
             return {"state": "new", "result": None}
 
+    def applied_effect(self, key, name, args):
+        """Look up a matching committed outcome without claiming a writer or replaying work."""
+        with self.access():
+            row = self.db.fetchone("""SELECT tool_name,arguments_hash,state,result_json
+                FROM learning_harness_effect WHERE owner_id=? AND run_id=? AND operation_key=?""",
+                (self.owner,self.run_id,key))
+            if row is None:
+                return None
+            if row['tool_name'] != name or row['arguments_hash'] != digest(args):
+                raise HarnessJournalError('effect_conflict')
+            return self._decode(json.loads(row['result_json'])) if row['state'] == 'applied' else None
+
     def apply_transactional(self, key, name, args, apply):
         """Domain write and receipt share this transaction; caller does no external I/O."""
         old = self.prepare_effect(key, name, args)

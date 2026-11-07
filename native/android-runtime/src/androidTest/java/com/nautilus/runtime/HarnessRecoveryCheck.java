@@ -35,7 +35,9 @@ public final class HarnessRecoveryCheck extends Instrumentation {
             while (!Python.isStarted() && android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(100);
             if (!Python.isStarted()) throw new IllegalStateException("Python startup failed");
             String source;
-            try (InputStream input = getContext().getAssets().open("resume_synthetic.py");
+            String script = "n11-arm".equals(checkName) ? "n11_arm.py"
+                    : "n11-resume".equals(checkName) ? "n11_resume.py" : "resume_synthetic.py";
+            try (InputStream input = getContext().getAssets().open(script);
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int count;

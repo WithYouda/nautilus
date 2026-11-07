@@ -1,0 +1,1 @@
+{"suite_version":"nautilus-n11-completed/1","fixture_suite":"n11-suite.json","boundary":"completed","success":"Terminate after both model and core succeed but before the App can publish. On two explicit reads obtain the same verified, playable output, without another model request, tool call or writer lease."}

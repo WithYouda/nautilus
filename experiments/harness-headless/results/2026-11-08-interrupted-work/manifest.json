@@ -1,0 +1,47 @@
+{
+  "baseline_commit": "4e23200",
+  "synthetic_only": true,
+  "registered_attempts": 23,
+  "source_fixture": "examples/interactive-learning/generated-input-check.json",
+  "app_attempts": 16,
+  "native_attempts": 5,
+  "real_android_attempts": 2,
+  "additional_synthetic_android_controls": 1,
+  "paired_strict": "2/4",
+  "paired_work_behavior": "4/4",
+  "first_recorder_failure_included": true,
+  "first_codex_admission_failure_included": true,
+  "unique_candidates": 17,
+  "environment": {
+    "python": "3.12.3",
+    "node_harness": "24.21.0",
+    "chromium": "Chrome for Testing 148.0.7778.96",
+    "playwright": "1.62.1",
+    "mcp_python": "1.30.0",
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "claude-code": "2.1.291",
+    "opencode": "1.19.5"
+  },
+  "hashes": {
+    "experiments/harness-headless/evaluation/n11-suite.json": "8cbd66ac24557849404e2e38c91374c30101f8f5bbd57aa2f2042530b2533ab7",
+    "experiments/harness-headless/evaluation/n11-completed-suite.json": "3af46708fb7055d1ecc8834e1f825e2f63cf89a089f2a4dfbfedfccaeac6c773",
+    "experiments/harness-headless/evaluation/n11-pairs.json": "32a61657d1d9f596c3b6d6181d02544c7a3f9c5d758fe4dd9c1b85fc1209c970",
+    "experiments/harness-headless/evaluation/n11-native-suite.json": "026c191a6f09f6d4f9b49442e52c0ba9cb4098790b736ad2158d364a6d47df2f",
+    "experiments/harness-headless/evaluation/n11_app.py": "276433f5f6beb634027768353065218a2601d6a45841a9e450a6cce5ebdea6aa",
+    "experiments/harness-headless/evaluation/n11_native.py": "a9cea85e72b869b284568904e71575e34c879fa7d0d38c0f26b32eeac1ec5bf3",
+    "experiments/harness-headless/evaluation/regrade_n11.py": "2e3c3b40b2a54dabf713126b25b4567d8125b97b34a7c3ac9139ac9e4cee4e53",
+    "experiments/harness-headless/evaluation/preview_n11.mjs": "e8fb93b5e632afacf6242fdb4f1a6dc99b0aeb977436300e013f4a0c6accf7b4",
+    "frontend/scripts/artifact-check/pair-undo.mjs": "7754e591106788ebffaf46f38224ce70ddc8cdb3d3204753845a6ebb386305d0",
+    "examples/interactive-learning/generated-input-check.json": "ac3c1d49fcf1f19e23b3a570b1eac68114f3e0d9b5bb7fae711d211b627a0dde",
+    "experiments/harness-headless/android/check_interrupted_work.py": "b8ec7ae212b9ac3426c214de84917861074901c01180d647fecad52f6aad5f10"
+  },
+  "evidence_hashes": {
+    "trials.jsonl": "298d3167fd1376cd8323a01900ab57c4c0d89285bf2d621b43a7578b18a9984b",
+    "behavior.jsonl": "e2d8e4077bbc57a8c1a60802c4c7cea15efc8de2b10eabc4608c2f78ddb14622",
+    "android.json": "a181f3b2cab3bede3294bf8206215cda46007ee416abd163acb1f2f8136e7183",
+    "review.png": "1d0121d0a27a1f2f19489362f0ab00b85fd7ed0f358d775706bea350980cbd9f"
+  },
+  "actual_billed_usd": null,
+  "local_preview_source_digest": "7e75fe343856a7c3227203d20f737944c3cef3c5c906a31dbf766c012f326546"
+}

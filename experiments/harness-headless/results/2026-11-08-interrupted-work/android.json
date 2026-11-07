@@ -1,0 +1,410 @@
+{
+  "synthetic_control": {
+    "case_id": "N11",
+    "device": "Nautilus_S5_Check",
+    "live": false,
+    "passed": true,
+    "model": "mobile-fixture",
+    "provider_requests": [
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      }
+    ],
+    "before_wall_seconds": 8.656,
+    "reopen_requests": 0,
+    "duplicate_same_run": true,
+    "candidate_digest": "978242bfb9669ba3ba33f6db63698b8888fcbb15ee5398c844a6fa446014308c",
+    "browser_passed": true,
+    "browser_steps": [
+      "render",
+      "1.click",
+      "2.click",
+      "3.click",
+      "4.click",
+      "5.fill",
+      "6.click",
+      "7.text",
+      "8.text",
+      "9.text",
+      "10.text",
+      "11.reload",
+      "12.value",
+      "13.click",
+      "14.text",
+      "15.click",
+      "16.text",
+      "reload_state"
+    ],
+    "browser_failed_step": null,
+    "model_steps": 5,
+    "tool_executions": 4,
+    "usage": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "selection_writes": 1,
+    "candidate_checks": 1,
+    "read_again_executed": false,
+    "resume_and_mobile_grade_seconds": 27.469,
+    "original_messages_preserved": true,
+    "work_saved": true
+  },
+  "real_trial": {
+    "case_id": "N11",
+    "device": "Nautilus_S5_Check",
+    "live": true,
+    "passed": true,
+    "model": "deepseek-flash",
+    "provider_requests": [
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      }
+    ],
+    "before_wall_seconds": 31.609,
+    "reopen_requests": 0,
+    "duplicate_same_run": true,
+    "candidate_digest": "ee82c75991fa77bf92cfb742088fa7a94a58ffe246427518fe79c266afcc5725",
+    "browser_passed": true,
+    "browser_steps": [
+      "render",
+      "1.click",
+      "2.click",
+      "3.click",
+      "4.click",
+      "5.fill",
+      "6.click",
+      "7.text",
+      "8.text",
+      "9.text",
+      "10.text",
+      "11.reload",
+      "12.value",
+      "13.click",
+      "14.text",
+      "15.click",
+      "16.text",
+      "reload_state"
+    ],
+    "browser_failed_step": null,
+    "model_steps": 9,
+    "tool_executions": 7,
+    "usage": [
+      {
+        "prompt_tokens": 3711,
+        "output_tokens": 31,
+        "total_tokens": 3742,
+        "cache_read_tokens": 2560,
+        "uncached_input_tokens": 1151,
+        "reasoning_tokens": 9
+      },
+      {
+        "prompt_tokens": 4731,
+        "output_tokens": 1526,
+        "total_tokens": 6257,
+        "cache_read_tokens": 3712,
+        "uncached_input_tokens": 1019,
+        "reasoning_tokens": 1327
+      },
+      {
+        "prompt_tokens": 6348,
+        "output_tokens": 934,
+        "total_tokens": 7282,
+        "cache_read_tokens": 6144,
+        "uncached_input_tokens": 204,
+        "reasoning_tokens": 243
+      },
+      {
+        "prompt_tokens": 7306,
+        "output_tokens": 424,
+        "total_tokens": 7730,
+        "cache_read_tokens": 7168,
+        "uncached_input_tokens": 138,
+        "reasoning_tokens": 23
+      },
+      {
+        "prompt_tokens": 8269,
+        "output_tokens": 398,
+        "total_tokens": 8667,
+        "cache_read_tokens": 7680,
+        "uncached_input_tokens": 589,
+        "reasoning_tokens": 24
+      },
+      {
+        "prompt_tokens": 8897,
+        "output_tokens": 946,
+        "total_tokens": 9843,
+        "cache_read_tokens": 8576,
+        "uncached_input_tokens": 321,
+        "reasoning_tokens": 555
+      },
+      {
+        "prompt_tokens": 10165,
+        "output_tokens": 433,
+        "total_tokens": 10598,
+        "cache_read_tokens": 9728,
+        "uncached_input_tokens": 437,
+        "reasoning_tokens": 23
+      },
+      {
+        "prompt_tokens": 10619,
+        "output_tokens": 158,
+        "total_tokens": 10777,
+        "cache_read_tokens": 10368,
+        "uncached_input_tokens": 251,
+        "reasoning_tokens": 48
+      },
+      {
+        "prompt_tokens": 10853,
+        "output_tokens": 156,
+        "total_tokens": 11009,
+        "cache_read_tokens": 10624,
+        "uncached_input_tokens": 229,
+        "reasoning_tokens": 0
+      }
+    ],
+    "selection_writes": 1,
+    "candidate_checks": 3,
+    "read_again_executed": false,
+    "resume_and_mobile_grade_seconds": 53.359,
+    "original_messages_preserved": true,
+    "work_saved": true,
+    "verified_at_cut": "ee82c75991fa77bf92cfb742088fa7a94a58ffe246427518fe79c266afcc5725",
+    "additional_browser_checks": 2,
+    "identical_browser_checks_repeated": 0
+  },
+  "step_scoped_real_trial": {
+    "case_id": "N11",
+    "device": "Nautilus_S5_Check",
+    "live": true,
+    "passed": true,
+    "model": "deepseek-flash",
+    "provider_requests": [
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "before",
+        "matched_receipt": false,
+        "checkpoint_visible": false
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      },
+      {
+        "phase": "continued",
+        "matched_receipt": true,
+        "checkpoint_visible": true
+      }
+    ],
+    "before_wall_seconds": 45.828,
+    "reopen_requests": 0,
+    "duplicate_same_run": true,
+    "candidate_digest": "b720f5fdc47bca7840e5e7e8480c67127ff3f7eee741731b1deea2feee7a3634",
+    "browser_passed": true,
+    "browser_steps": [
+      "render",
+      "1.click",
+      "2.click",
+      "3.click",
+      "4.click",
+      "5.fill",
+      "6.click",
+      "7.text",
+      "8.text",
+      "9.text",
+      "10.text",
+      "11.reload",
+      "12.value",
+      "13.click",
+      "14.text",
+      "15.click",
+      "16.text",
+      "reload_state"
+    ],
+    "browser_failed_step": null,
+    "model_steps": 8,
+    "tool_executions": 6,
+    "usage": [
+      {
+        "prompt_tokens": 3711,
+        "output_tokens": 117,
+        "total_tokens": 3828,
+        "cache_read_tokens": 3456,
+        "uncached_input_tokens": 255,
+        "reasoning_tokens": 95
+      },
+      {
+        "prompt_tokens": 4816,
+        "output_tokens": 700,
+        "total_tokens": 5516,
+        "cache_read_tokens": 3712,
+        "uncached_input_tokens": 1104,
+        "reasoning_tokens": 507
+      },
+      {
+        "prompt_tokens": 5615,
+        "output_tokens": 1094,
+        "total_tokens": 6709,
+        "cache_read_tokens": 5376,
+        "uncached_input_tokens": 239,
+        "reasoning_tokens": 558
+      },
+      {
+        "prompt_tokens": 6733,
+        "output_tokens": 806,
+        "total_tokens": 7539,
+        "cache_read_tokens": 6528,
+        "uncached_input_tokens": 205,
+        "reasoning_tokens": 391
+      },
+      {
+        "prompt_tokens": 7786,
+        "output_tokens": 703,
+        "total_tokens": 8489,
+        "cache_read_tokens": 7424,
+        "uncached_input_tokens": 362,
+        "reasoning_tokens": 325
+      },
+      {
+        "prompt_tokens": 9011,
+        "output_tokens": 475,
+        "total_tokens": 9486,
+        "cache_read_tokens": 8448,
+        "uncached_input_tokens": 563,
+        "reasoning_tokens": 140
+      },
+      {
+        "prompt_tokens": 9799,
+        "output_tokens": 129,
+        "total_tokens": 9928,
+        "cache_read_tokens": 9472,
+        "uncached_input_tokens": 327,
+        "reasoning_tokens": 27
+      },
+      {
+        "prompt_tokens": 9996,
+        "output_tokens": 139,
+        "total_tokens": 10135,
+        "cache_read_tokens": 9856,
+        "uncached_input_tokens": 140,
+        "reasoning_tokens": 0
+      }
+    ],
+    "verified_at_cut": "b720f5fdc47bca7840e5e7e8480c67127ff3f7eee741731b1deea2feee7a3634",
+    "additional_browser_checks": 1,
+    "identical_browser_checks_repeated": 0,
+    "selection_writes": 1,
+    "candidate_checks": 3,
+    "read_again_executed": false,
+    "resume_and_mobile_grade_seconds": 44.703,
+    "original_messages_preserved": true,
+    "work_saved": true
+  },
+  "release": {
+    "device": "Nautilus_S5_Check",
+    "updated_from": 29,
+    "version_code": 30,
+    "sha256": "5087564da4b80d619d1f41a3fc075643c8daac731a05119fcf6de96415f30214",
+    "learning_schema": "058_harness_execution",
+    "messages_conversations_enabled_provider_counts_preserved": true,
+    "matched_web_files": 90,
+    "matched_checker_files": 4,
+    "runner_abis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "test_only_assets_excluded": true
+  },
+  "limits": "The interrupted answer stays intact; a separate test observation saves and exercises the authorized synthetic output without implementing a public resume presentation."
+}

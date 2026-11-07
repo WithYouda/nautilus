@@ -3,7 +3,7 @@
 此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v25已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 29（`2026.11.07.29`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 30（`2026.11.08.30`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
@@ -244,3 +244,7 @@ Android 作品专用进程从可信启动时建立的私有通道取得原版运
 ## v29 工具结果压缩和恢复
 
 Android 独立进程使用原版 dsh-compaction 的安全切点与相同 Python 协议实现。隔离 App 在模拟容量拒绝后缩短旧结果，杀进程重开没有新增请求，明确继续后取得指定原文片段且没有重读原工具。正式 v29 已覆盖原模拟器，消息、对话与启用提供方计数保留，058 无迁移。重现工程用例可在既有恢复脚本增加 `--result-window`。该用例使用合成模型，不写用户版最终回答。详见[设备回执与发布摘要](../../experiments/harness-headless/results/2026-11-07-context-window/recovery.json)。
+
+## v30 中断作品的持久回执
+
+隔离包的 N11 检查在作品浏览器通过、模型尚未收到回复时终止进程。两次真实 DeepSeek 在设备内恢复，重开没有新增模型请求，继续后均保留原答复、只选定一份作品。恢复的棋盘在设备私有 WebView 的落子、撤销、备注与重载检查通过。正式 v30 覆盖原检查模拟器，058 无迁移，未交付外部 APK，小米13尚未验收。[Android 数据及正式包摘要](../../experiments/harness-headless/results/2026-11-08-interrupted-work/android.json)。

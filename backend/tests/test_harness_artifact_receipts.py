@@ -1,0 +1,173 @@
+"""Use the stored domain result after a crash between SQLite commit and IPC reply."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.artifact_creation import ArtifactCreation
+from app.artifact_revision import ArtifactRevision,candidate_code
+from app.harness_journal import HarnessJournalError,canonical
+from app.harness_model import HarnessToolError
+from test_generative_ui import EXAMPLES
+from test_harness_journal import journal,journal_world,start
+
+
+class Checker:
+    def __init__(self):
+        self.calls=[]
+        self.passed=True
+
+    async def check(self, request, parent, candidate):
+        self.calls.append(request['checks'])
+        return {'contract':request['contract'],'parent_digest':parent,'candidate_digest':candidate,
+                'passed':self.passed,'steps':['render','reload_state'] if self.passed else ['render']}
+
+
+@pytest.mark.asyncio
+async def test_recover_exact_candidate_verdict_and_failure_without_running_browser(journal_world):
+    store=journal(journal_world);start(store)
+    code,parent=candidate_code((EXAMPLES/'generated-input-check.json').read_text())
+    definition={'spec':json.loads(code),'code':code}
+    submitted=[None]
+    source=SimpleNamespace(reference={'digest':parent,'answer_id':'origin'},check=lambda:None,
+        bound=lambda _: (definition,submitted[0]),resolve=lambda _:canonical({'submitted_state':submitted[0]}))
+    checker=Checker();revision=ArtifactRevision(source,store,checker)
+    tools={t.schema['name']:t for t in revision.tools()}
+    edit={'base_digest':parent,'edits':[{'field':'jsFunctions','old_string':'moves.pop();','new_string':'moves.splice(-2,2);'}]}
+    assert tools['artifact_edit'].recover_result(edit,'first') is None
+    edited=await revision.edit(edit)
+    assert tools['artifact_edit'].recover_result(edit,'first')==(edited,False)
+    version=json.loads(edited)['candidate_digest']
+    proposal={'parent_digest':parent,'code':revision.result('artifact_candidate','candidate:'+version)['code']}
+    assert tools['artifact_propose'].recover_result(proposal,'proposal')==(edited,False)
+    args={'candidate_digest':version,'checks':[{'op':'visible','selector':'#undo'}]}
+    verdict=tools['artifact_verify']
+    assert verdict.recover_result(args,'before') is None
+    expected=await revision.verify(args,'real')
+    assert verdict.recover_result(args,'real')==(expected,False)
+    assert await revision.verify(args,'again')==expected
+    assert len(checker.calls)==1
+    other={**args,'checks':[{'op':'visible','selector':'#missing'}]}
+    with pytest.raises(HarnessJournalError,match='effect_conflict'):
+        verdict.recover_result(other,'real')
+    submitted[0]={'state':{'moves':[]},'controls':[]}
+    with pytest.raises(HarnessJournalError,match='effect_conflict'):
+        verdict.recover_result(args,'real')
+    submitted[0]=None
+    checker.passed=False
+    with pytest.raises(HarnessToolError) as failed: await revision.verify(other,'failure')
+    assert verdict.recover_result(other,'failure')==('Error: '+str(failed.value),True)
+    probe={'parent_digest':parent,'checks':other['checks']}
+    diagnostic=await revision.inspect(probe,'inspect')
+    assert tools['artifact_inspect'].recover_result(probe,'inspect')==(diagnostic,False)
+    assert len(checker.calls)==3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('raw_smoke',[False,True])
+async def test_new_work_resume_between_check_and_selection_reuses_saved_verdict(journal_world,raw_smoke):
+    store=journal(journal_world); start(store); checker=Checker()
+    creator=ArtifactCreation(store,checker,lambda:None)
+    code=(EXAMPLES/'generated-board.json').read_text().strip()
+    plan=[] if raw_smoke else [{'op':'visible','selector':'#board'}]
+    args={'code':code} if raw_smoke else {'spec':json.loads(code),'checks':plan}
+    original=store.apply_transactional
+    def stop(key,name,info,apply):
+        value=original(key,name,info,apply)
+        if name=='artifact_new_verdict':raise InterruptedError('test: receipt committed')
+        return value
+    store.apply_transactional=stop
+    with pytest.raises(InterruptedError):await creator.create(args,'cut')
+    store.apply_transactional=original
+    text,is_error=creator.recover_result(args,'cut')
+    assert is_error and not creator.records('artifact_standalone')
+    version=json.loads(text.removeprefix('Error: '))['candidate_digest']
+    # A second crash even closer to selection can leave only its write intent.
+    info={'digest':version,'contract':'interaction/1','verification':'render_reload' if raw_smoke else 'actions'}
+    store.prepare_effect('standalone','artifact_standalone',info)
+    assert 'selected' not in creator.continuation_state()
+    assert creator.recover_result(args,'cut')==(text,is_error)
+    retry={'base_digest':version,'checks':plan}
+    selected=await creator.create(retry,'continued')
+    assert creator.recover_result(args,'cut')==(selected,False)
+    assert len(checker.calls)==1 and len(creator.records('artifact_standalone'))==1
+    assert json.loads(selected)['verification']==('render_reload' if raw_smoke else 'actions')
+
+
+@pytest.mark.asyncio
+async def test_finished_replay_is_read_only_and_does_not_reopen_retired_work(journal_world):
+    from app.harness_process import run_harness
+    from test_harness_bridge import NODE,SCRIPT,make_session,require_core,response
+    require_core()
+    store=journal(journal_world);requests=[]
+    def answer(request):
+        requests.append(request)
+        return response('openai_compatible',call=False)
+    first=make_session('openai_compatible',answer);first.journal=store
+    first.begin_journal(scope_kind='conversation',scope_id='fixture')
+    assert (await run_harness(first,executable=NODE,script=SCRIPT))['status']=='succeeded'
+    assert len(requests)==1
+    finished=store.inspect()
+    for retired in [False,True]:
+        next_model=make_session('openai_compatible',answer);next_model.journal=store
+        try:
+            with pytest.raises(HarnessJournalError,match='explicit_continue_required'):
+                next_model.resume_journal(read_completed=True)
+            with pytest.raises(HarnessJournalError,match='not_resumable'):
+                next_model.resume_journal(continue_authorized=True)
+            if retired:
+                store.retire_content()
+                with pytest.raises(HarnessJournalError,match='not_resumable'):
+                    next_model.resume_journal(continue_authorized=True,read_completed=True)
+            else:
+                assert next_model.resume_journal(continue_authorized=True,read_completed=True) is True
+                assert next_model.completed and next_model.blocks==first.blocks
+                assert store.inspect()['epoch']==finished['epoch']
+            assert len(requests)==1
+        finally:
+            next_model.close()
+
+
+@pytest.mark.asyncio
+async def test_google_repeated_local_ids_have_distinct_step_receipts_and_preserve_wire_ids(journal_world):
+    import httpx
+    from app.harness_model import HarnessModelSession,HarnessTool
+    from app.harness_process import run_harness
+    from app.providers import ProviderConfig,build_provider
+    from test_harness_bridge import CONTEXT,NODE,SCRIPT,require_core,sse
+    require_core()
+    store=journal(journal_world);requests=[];receipt_keys=[]
+    def respond(request):
+        body=json.loads(request.content);requests.append(body);step=len(requests)
+        if step<=3:
+            native={'name':'check_work','args':{'step':str(step)}}
+            if step==3:native['id']='google-local-0'  # A genuine provider ID, not a locally inserted one.
+            parts=[{'functionCall':native,'thoughtSignature':f'signed-{step}'}]
+        else:
+            parts=[{'text':'finished'}]
+        return sse([('',{'candidates':[{'content':{'role':'model','parts':parts},'finishReason':'STOP'}]})])
+    async def execute(args,receipt):
+        receipt_keys.append(receipt)
+        return store.apply_transactional('verify:'+receipt,'fixture',args,lambda *_:args['step'])
+    async def unavailable(args):raise AssertionError('scoped call required')
+    schema={'name':'check_work','description':'check','parameters':{'type':'object','properties':{'step':{'type':'string'}},
+                                                                     'required':['step']}}
+    provider=build_provider(ProviderConfig('https://fixture.test/v1','fixture','fixture-secret',provider_kind='google'),
+                            transport=httpx.MockTransport(respond))
+    model=HarnessModelSession(provider,CONTEXT,[HarnessTool(schema,lambda _:None,unavailable,
+        execute_scoped=execute,step_receipt=True)],check=lambda:None,max_model_steps=5,journal=store,scoped_receipts=True)
+    model.begin_journal(scope_kind='conversation',scope_id='fixture')
+    result=await run_harness(model,executable=NODE,script=SCRIPT)
+    assert result['status']=='succeeded',result
+    assert receipt_keys==['s1-c1','s2-c1','s3-c1']
+    wire=[part['functionResponse'] for message in requests[-1]['contents'] for part in message['parts'] if 'functionResponse' in part]
+    assert [x.get('id') for x in wire]==[None,None,'google-local-0']
+    assert [x['response']['result'] for x in wire]==['1','2','3']
+
+
+def test_explicit_recovery_cannot_fall_through_to_a_new_unbound_run():
+    from app.harness_stream import HarnessRuntime
+    from test_harness_bridge import CONTEXT,NODE,SCRIPT
+    runtime=HarnessRuntime(NODE,SCRIPT)
+    with pytest.raises(HarnessJournalError,match='not_resumable'):
+        runtime.stream(None,CONTEXT,check=lambda:None,continue_authorized=True)

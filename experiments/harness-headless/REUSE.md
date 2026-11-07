@@ -127,3 +127,7 @@ R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` �
 ## H4 · 生产工具结果压缩
 
 正式 Node 桥直接使用同版本 MIT 原包 dsh-compaction 的 toolPairingBalancedBefore/After，向 Python 提供真实 Session 的步骤和调用/结果身份。Python 沿用实际 ToolSession 的四协议编码、宿主回执、来源引用与 WorkspaceGate；缩短操作只作用于下一次出站副本。已查阅同版本官方 dsh-compaction-tool-result-pruner 的模型无关首尾裁剪与 pruneSession 接口；该插件改写 Node Session 投影，当前实际提供方历史、原生签名和可撤回的资料在 Python。当前只在权威协议层派生请求，未把 Node 投影当作业务回执。完整任务摘要的上游复用仍待后续实现。[真实 N10 与设备回执](results/2026-11-07-context-window/README.md)。
+
+## H4 · 中断后交付原作品
+
+直接沿用 DeepSeek core 的 SessionPersistence、未完成调用修复、执行循环和已有 Python ToolSession。域工具补回的内容只来自同一运行的真实 SQLite 回执；不把上游为未知结果生成的占位符当作业务成功。Codex、DeepSeek Harness、OpenCode、Claude Code 的持久对照全部通过本机原生 CLI 的同会话恢复入口。正式数据、代码、失败配置及准入补测见[N11 记录](results/2026-11-08-interrupted-work/README.md)。
