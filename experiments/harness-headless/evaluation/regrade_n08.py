@@ -25,6 +25,6 @@ async def regrade(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--node', type=Path, required=True)
-    parser.add_argument('--contract', choices=('N08/behavior-v2','N08/behavior-v3'), default='N08/behavior-v2')
+    parser.add_argument('--contract', choices=('N08/behavior-v2','N08/behavior-v3','N08/behavior-v4'), default='N08/behavior-v2')
     parser.add_argument('candidate', type=Path, nargs='+')
     asyncio.run(regrade(parser.parse_args()))

@@ -25,7 +25,7 @@ if (request.contract === 'interaction/1' && typeof request.candidate === 'string
   console.log(JSON.stringify(await gradeNewBoard(request)));
 } else if (['N09/speed-distance-v1','N09/speed-distance-v2','N09/speed-distance-v3'].includes(request.contract) && typeof request.candidate === 'string') {
   console.log(JSON.stringify(await gradeSpeedDistance(request)));
-} else if (['N08/reproduce-v1','N08/repair-v1','N08/behavior-v2','N08/behavior-v3'].includes(request.contract)
+} else if (['N08/reproduce-v1','N08/repair-v1','N08/behavior-v2','N08/behavior-v3','N08/behavior-v4'].includes(request.contract)
     && typeof request.parent === 'string' && typeof request.candidate === 'string') {
   console.log(JSON.stringify(await gradeCurve(request)));
 } else {

@@ -15,11 +15,12 @@ export async function gradeCurve(request) {
       const frame = page.frameLocator('#root iframe'), note = frame.getByRole('textbox', { name: '随手记' });
       const curve = frame.locator('svg'), point = curve.locator('circle');
       const status = frame.getByLabel('当前位置');
-      const next = frame.getByRole('button', { name: '下一点', exact: true });
-      const back = frame.getByRole('button', { name: '上一步', exact: true });
-      const reset = frame.getByRole('button', { name: '复位', exact: true });
+      const button = label => frame.getByRole('button', contract === 'N08/behavior-v4'
+        ? {name:new RegExp('^[←→↑↓↔⇐⇒▶◀«»‹›\\s]*' + label + '[←→↑↓↔⇐⇒▶◀«»‹›\\s]*$')}
+        : {name:label,exact:true});
+      const next = button('下一点'), back = button('上一步'), reset = button('复位');
       const positions = {};
-      const behavioral = contract === 'N08/behavior-v3' ? curveObservation(frame, true)
+      const behavioral = ['N08/behavior-v3','N08/behavior-v4'].includes(contract) ? curveObservation(frame, true)
         : contract === 'N08/behavior-v2' ? curveObservation(frame) : null;
       function healthy() { assert.equal(errors.length, 0, errors[0]); }
       async function mount() {

@@ -1,0 +1,14 @@
+{
+  "different_button_action": {
+    "candidate_digest": "0b99edb78cbeb17a8dd49c3672be94c04eab43843ead27a9853f219d1d404760",
+    "contract": "N08/behavior-v4",
+    "passed": false,
+    "failed_step": "render"
+  },
+  "wrong_square": {
+    "candidate_digest": "7bd3cb3a87ee256950cf73615a1f4e7e813789b43dc7a7b0bc0f80b8f5d2bb14",
+    "contract": "N08/behavior-v4",
+    "passed": false,
+    "failed_step": "render"
+  }
+}
