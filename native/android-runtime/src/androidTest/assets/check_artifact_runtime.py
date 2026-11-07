@@ -1,0 +1,91 @@
+"""Device-only assertions through the same private binding as ordinary App generation."""
+import asyncio
+import hashlib
+import json
+from app.android_artifact_checker import AndroidArtifactChecker
+
+async def run():
+    host = AndroidArtifactChecker(context)
+    spec = json.loads(fixture)
+    async def grade(value, steps, initial=None):
+        code = json.dumps(value, ensure_ascii=False)
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        result = await host.check(dict(contract='interaction/1', candidate=code, checks=steps, initial=initial,
+                                  parent_digest=digest, parent_spec=value), digest, digest)
+        return {key: value for key, value in result.items() if key not in ('parent_digest','candidate_digest','contract')}
+    def text(value):
+        return dict(op='text',selector='#cell',value=value)
+    false_claim = await grade(spec,[text('BLACK')])
+    touched = await grade(spec,[text('EMPTY'),dict(op='click',selector='#cell'),text('BLACK'),dict(op='reload'),text('BLACK')])
+    entry = dict(spec, html='<div style="height:1200px"></div><textarea id="note"></textarea>', jsFunctions='', jsExpressions=[])
+    filled = await grade(entry,[dict(op='fill',selector='#note',value='手机 입력'),dict(op='reload'),
+                                dict(op='value',selector='#note',value='手机 입력')])
+    forged = dict(entry, jsFunctions="function fake(){window.Websandbox.connection.remote.saveState({state:null,controls:[{key:'id:note',value:'pretend'}]});}", jsExpressions=["fake()"])
+    fake_value = await grade(forged,[dict(op='value',selector='#note',value='pretend')])
+    # Cancel once the private process actually exists. A new successful verdict
+    # must come from the next binding, not from the canceled operation.
+    manager = context.getSystemService("activity")
+    process_name = str(context.getPackageName()) + ":artifactcheck"
+    def verifier_pid():
+        processes = manager.getRunningAppProcesses()
+        if processes is not None:
+            for index in range(processes.size()):
+                process = processes.get(index)
+                if str(process.processName) == process_name:
+                    return process.pid
+        return None
+    async def wait_pid(condition):
+        async with asyncio.timeout(8):
+            while not condition():
+                await asyncio.sleep(.05)
+    await wait_pid(lambda: verifier_pid() is None)
+    pending = asyncio.create_task(grade(spec, [text('never')]))
+    await wait_pid(verifier_pid)
+    old_pid = verifier_pid()
+    await asyncio.sleep(.25)
+    pending.cancel()
+    try:
+        await pending
+        raise AssertionError('Canceled verification returned a verdict')
+    except asyncio.CancelledError:
+        pass
+    await wait_pid(lambda: verifier_pid() != old_pid)
+    next_check = await grade(spec, [text('EMPTY')])
+    return dict(false_claim=false_claim,touched=touched,filled=filled,fake_value=fake_value,
+                canceled_process_gone=True,next_check_passed=next_check['passed'])
+
+async def network():
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    reached = []
+    class Endpoint(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+        def do_GET(self):
+            reached.append(True)
+            self.send_response(200)
+            self.end_headers()
+    with ThreadingHTTPServer(('127.0.0.1', 0), Endpoint) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f'http://127.0.0.1:{server.server_port}/untrusted'
+            spec = dict(version=2, initialHeight=160, css='', html='<output id="out">pending</output>',
+                        jsFunctions="""async function probe(url) {
+                          let escapes = false;
+                          try { escapes = !!window.parent.document; } catch {}
+                          new Image().src = url;
+                          try { await fetch(url); escapes = true; } catch {}
+                          document.querySelector('#out').textContent = escapes ? 'open' : 'isolated';
+                        }""", jsExpressions=['probe(' + json.dumps(url) + ')'])
+            code = json.dumps(spec)
+            digest = hashlib.sha256(code.encode()).hexdigest()
+            verdict = await AndroidArtifactChecker(context).check(dict(contract='interaction/1', candidate=code,
+                checks=[dict(op='text',selector='#out',value='isolated')], initial=None,
+                parent_digest=digest, parent_spec=spec), digest, digest)
+            return dict(passed=verdict['passed'] and not reached, requests_received=len(reached), verdict=verdict['passed'])
+        finally:
+            server.shutdown()
+            thread.join()
+
+report = json.dumps(asyncio.run(network() if check_name == 'network' else run()),ensure_ascii=False)

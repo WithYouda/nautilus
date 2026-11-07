@@ -17,8 +17,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 25
-        versionName = "2026.11.07.25"
+        versionCode = 26
+        versionName = "2026.11.07.26"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -60,17 +60,17 @@ val copyHost by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("host-java"))
 }
-val checkerTestAssets = layout.buildDirectory.dir("checker-test-assets")
-val prepareCheckerTestAssets by tasks.registering(Exec::class) {
+val checkerAssets = layout.buildDirectory.dir("checker-assets")
+val prepareCheckerAssets by tasks.registering(Exec::class) {
     val frontend = rootProject.file("../../frontend")
     inputs.dir(frontend.resolve("src"))
     inputs.dir(frontend.resolve("scripts/artifact-check"))
     inputs.file(frontend.resolve("package-lock.json"))
-    outputs.dir(checkerTestAssets)
-    commandLine("node", frontend.resolve("scripts/artifact-check/pack-android-test.mjs"), checkerTestAssets.get().asFile)
+    outputs.dir(checkerAssets)
+    commandLine("node", frontend.resolve("scripts/artifact-check/pack-android.mjs"), checkerAssets.get().asFile)
 }
-android.sourceSets.getByName("androidTest").assets.srcDir(checkerTestAssets.get().asFile)
-tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach { dependsOn(prepareCheckerTestAssets) }
+android.sourceSets.getByName("main").assets.srcDir(checkerAssets.get().asFile)
+tasks.named("preBuild") { dependsOn(prepareCheckerAssets) }
 
 val coreRoot = rootProject.file("../../experiments/harness-headless")
 val prepareHarness by tasks.registering(Exec::class) {
@@ -94,6 +94,7 @@ val copyBusiness by tasks.registering(Sync::class) {
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")
     from("../python-probe/app/src/main/python/android_vault.py")
+    from("../python-probe/app/src/main/python/android_artifact_view.py")
     into(layout.buildDirectory.dir("business-python"))
 }
 val copyWeb by tasks.registering(Sync::class) {

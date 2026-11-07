@@ -213,7 +213,11 @@ async def _serve(directory, web_root, state, configure):
     bridge = migrations.parent / 'harness-core/bridge.mjs'
     if bool(executable) != bridge.is_file():
         raise RuntimeError('本机对话运行组件不完整')
-    harness = HarnessRuntime(Path(str(executable)), bridge) if executable else None
+    harness = None
+    if executable:
+        from app.android_artifact_checker import AndroidArtifactChecker
+        context = jclass('com.nautilus.pythonprobe.LocalRuntimeService').runtimeContext()
+        harness = HarnessRuntime(Path(str(executable)), bridge, AndroidArtifactChecker(context))
     application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
                              harness_runtime=harness,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)

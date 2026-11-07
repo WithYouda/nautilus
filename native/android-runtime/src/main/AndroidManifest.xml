@@ -10,5 +10,6 @@
     </activity-alias>
     <receiver android:name="com.nautilus.pythonprobe.StudyClockAlarm" android:exported="false" />
     <service android:name="com.nautilus.pythonprobe.LocalRuntimeService" android:exported="false" android:foregroundServiceType="dataSync" />
+    <service android:name="com.nautilus.runtime.ArtifactCheckService" android:process=":artifactcheck" android:exported="false" />
   </application>
 </manifest>

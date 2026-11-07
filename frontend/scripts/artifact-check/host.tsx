@@ -1,5 +1,5 @@
 // Isolated verification origin. Use the exact production renderer and local
-// draft implementation. This entry is bundled by the checker, never by the app.
+// draft implementation. Only the isolated verifier page loads this entry.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import GenerativeWidget from '../../src/GenerativeWidget';
@@ -30,7 +30,7 @@ Object.assign(window, {
         Object.assign(window, { submitted: attempt });
         return true;
       } };
-    root.render(<div data-check-answer={answer}><GenerativeWidget key={answer + digest} host={host}
+    root.render(<div data-check-answer={answer}><GenerativeWidget key={answer + digest} host={host} observationHead={(window as Window & { checkerHead?: string }).checkerHead}
       definition={{ code: '', digest, spec, initial_state: initial }} spec={spec} /></div>);
   },
 });

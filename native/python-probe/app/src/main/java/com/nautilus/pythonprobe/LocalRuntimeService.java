@@ -123,6 +123,7 @@ public class LocalRuntimeService extends Service {
         String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
         Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
     }
+    public static Context runtimeContext() { return application; }
     public static String harnessExecutable() throws IOException {
         File directory = new File(application.getApplicationInfo().nativeLibraryDir).getCanonicalFile();
         File runner = new File(directory, "libharness_runner.so").getCanonicalFile();

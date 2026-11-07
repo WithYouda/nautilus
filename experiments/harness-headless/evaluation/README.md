@@ -23,3 +23,14 @@ python3 "$EVAL/analyze.py" experiments/harness-headless/results/2026-11-07-produ
 ```
 
 分析输入每行一个 trial。发布时给每行追加 `cohort`：首次为 `first`，诊断为 `diagnostic`，N01 替代提供方为 `alternate_route`。原生 N06 用宿主分派三个固定作品工具，每次最多八个准入调用、三次候选检查、240 秒主任务和 40 秒独立终验。Codex 的现行工具准入配置对应诊断行。N06 App 使用研究评分合同加载实际发布状态；正常代码路径的旧端与新端均通过同一 App 入口。N01 保留首轮原始严格评分，附加“答案含正确算式”指标仅供诊断。发布前核对候选与最终答案只含本次合成任务。
+
+## 手机作品验收
+
+[Android v26 结果](../results/2026-11-07-android-artifact-runtime.json)保留五次真实试验。正式 App 已提交状态的棋盘由独立脚本打开实际保存的学习室页面，逐项在设备上操作。未提交棋子场景使用普通输入框，验证旧版草稿、兼容状态投影和新版刷新。外部测量使用已授权的检查模拟器和该包自己的 WebView 转发端口；正式功能通过设备私有服务运行。前一条命令只对已保存的合成分支操作，后一条会从公开夹具新建合成分支并调用已配置的真实模型。
+
+```sh
+node experiments/harness-headless/android/check_published_board.cjs "$APP_CDP" "$SYNTHETIC_BRANCH" "$PUBLISHED_DIGEST"
+node experiments/harness-headless/android/check_local_board.cjs "$APP_CDP" "$SYNTHETIC_SOURCE" "$SOURCE_ANSWER"
+```
+
+未提交状态的 DeepSeek 成功试验在隔离检查包内完成。测量中使用临时鉴权转发，将主请求交给官方 DeepSeek，在转发前检查合成备注标记和具体两枚棋子的状态是否出现在请求与工具结果中；原版种子棋盘由固定夹具提供。9 个主模型请求均通过，本机 App 自行运行循环、验证和发布。临时提供方已移除，原正式 App 的配置未动。

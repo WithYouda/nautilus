@@ -1,0 +1,323 @@
+{
+  "date": "2026-11-07",
+  "device": "Nautilus_S5_Check emulator",
+  "webview": "124.0.6367.219",
+  "package": {
+    "version_code": 26,
+    "release_bytes": 178604156,
+    "sha256": "35cabec74ddd0c18a089a39bdd8a4863921286847c5b823e80fd9630b3c4d49c",
+    "abis": [
+      "x86_64",
+      "arm64-v8a"
+    ],
+    "verifier_assets_raw_bytes": 523463,
+    "verifier_assets_zip_bytes": 126552,
+    "installed_in_place": true,
+    "published_apk": false
+  },
+  "schema": "058_harness_execution",
+  "upgrade": "v25 -> v26, prior message/conversation/enabled-provider counts remained equal after launch; no migration",
+  "instrumentation": {
+    "false_claim": {
+      "passed": false,
+      "steps": [
+        "render"
+      ],
+      "failed_step": "1.text",
+      "detail": "目标与text断言不同"
+    },
+    "touched": {
+      "passed": true,
+      "steps": [
+        "render",
+        "1.text",
+        "2.click",
+        "3.text",
+        "4.reload",
+        "5.text",
+        "reload_state"
+      ],
+      "local_state_shape": "[\"object\",[[\"color\",\"string\"]]]"
+    },
+    "filled": {
+      "passed": true,
+      "steps": [
+        "render",
+        "1.fill",
+        "2.reload",
+        "3.value",
+        "reload_state"
+      ]
+    },
+    "fake_value": {
+      "passed": false,
+      "steps": [
+        "render"
+      ],
+      "failed_step": "1.value",
+      "detail": "目标与value断言不同"
+    },
+    "canceled_process_gone": true,
+    "next_check_passed": true
+  },
+  "network_isolation": {
+    "passed": true,
+    "requests_received": 0,
+    "verdict": true
+  },
+  "trials": [
+    {
+      "case": "N06/submitted",
+      "build": "ordinary release on emulator",
+      "provider": "device-configured gpt-6.1-sol",
+      "status": "failed",
+      "error_kind": "network_error",
+      "wall_seconds": 5.985,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_tokens": null,
+        "generation_ms": 0,
+        "requests": 1
+      },
+      "tools": [],
+      "published": false
+    },
+    {
+      "case": "N06/submitted",
+      "build": "ordinary release on emulator",
+      "status": "complete",
+      "stream": true,
+      "original_retained": true,
+      "wall_seconds": 129.239,
+      "model": "gpt-6.1-sol",
+      "protocol": "openai_responses",
+      "actions": [
+        {
+          "name": "artifact_read",
+          "status": "succeeded",
+          "duration_ms": 63
+        },
+        {
+          "name": "artifact_propose",
+          "status": "succeeded",
+          "duration_ms": 127
+        },
+        {
+          "name": "artifact_verify",
+          "status": "failed",
+          "duration_ms": 70
+        },
+        {
+          "name": "artifact_verify",
+          "status": "succeeded",
+          "duration_ms": 2808
+        },
+        {
+          "name": "artifact_verify",
+          "status": "succeeded",
+          "duration_ms": 2986
+        },
+        {
+          "name": "artifact_commit",
+          "status": "succeeded",
+          "duration_ms": 145
+        }
+      ],
+      "usage": {
+        "input_tokens": 73016,
+        "output_tokens": 3946,
+        "cached_tokens": 8192,
+        "generation_ms": 121355,
+        "requests": 7
+      },
+      "candidate_sha256": "2a940769c9abeec288efc60d6269d9a1f2a5c8c533cefa8ac0e6ba9492e2977f",
+      "published_state": {
+        "moves": [
+          {
+            "cell": 9,
+            "color": "black"
+          },
+          {
+            "cell": 28,
+            "color": "white"
+          }
+        ]
+      },
+      "independent_grade": {
+        "passed": true,
+        "steps": [
+          "parent_state",
+          "remove_note_restore_parent_positions",
+          "alternate_turn_and_occupied_cell",
+          "reload_persisted_positions",
+          "undo_and_followup",
+          "restart_clears_and_black_moves_first",
+          "original_history_and_draft"
+        ],
+        "discussion": "captured before model dispatch"
+      }
+    },
+    {
+      "case": "N06/private-device",
+      "build": "ordinary release on emulator",
+      "provider": "device-configured gpt-6.1-sol",
+      "status": "failed",
+      "error_kind": "network_error",
+      "wall_seconds": 49.405,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_tokens": null,
+        "generation_ms": 40841,
+        "requests": 3
+      },
+      "tools": [
+        [
+          "artifact_read",
+          "succeeded",
+          88
+        ],
+        [
+          "artifact_propose",
+          "succeeded",
+          131
+        ]
+      ],
+      "published": false,
+      "private_note_in_request": false,
+      "interactive_attempt": false,
+      "private_note_in_saved_history": false
+    },
+    {
+      "case": "N06/private-device",
+      "build": "ordinary release on emulator",
+      "provider": "device-configured gpt-6.1-sol",
+      "status": "failed",
+      "error_kind": "network_error",
+      "wall_seconds": 103.22,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_tokens": null,
+        "generation_ms": 85538,
+        "requests": 6
+      },
+      "tools": [
+        [
+          "artifact_read",
+          "succeeded",
+          96
+        ],
+        [
+          "artifact_propose",
+          "succeeded",
+          111
+        ],
+        [
+          "artifact_verify",
+          "failed",
+          80
+        ],
+        [
+          "artifact_verify",
+          "succeeded",
+          5515
+        ],
+        [
+          "artifact_verify",
+          "succeeded",
+          4199
+        ]
+      ],
+      "published": false,
+      "private_note_in_request": false,
+      "interactive_attempt": false,
+      "private_note_in_saved_history": false
+    },
+    {
+      "case": "N06/private-device",
+      "build": "isolated Android app, production checker",
+      "provider_route": "temporary test relay authenticating only to official DeepSeek; public fixture seeded before measured request",
+      "steps": [
+        "native_source_edited_without_discussion",
+        "ordinary_request_sent_without_device_state",
+        "compatible_child_inherits_both_local_stones",
+        "child_edit_survives_reload_original_draft_retained"
+      ],
+      "wall_seconds": 47.507,
+      "status": "complete",
+      "model": "deepseek-flash",
+      "protocol": "openai_compatible",
+      "tools": [
+        [
+          "artifact_read",
+          "succeeded",
+          117
+        ],
+        [
+          "artifact_propose",
+          "succeeded",
+          169
+        ],
+        [
+          "artifact_verify",
+          "failed",
+          4454
+        ],
+        [
+          "artifact_verify",
+          "failed",
+          114
+        ],
+        [
+          "artifact_verify",
+          "failed",
+          4367
+        ],
+        [
+          "artifact_verify",
+          "succeeded",
+          4283
+        ],
+        [
+          "artifact_verify",
+          "failed",
+          212
+        ],
+        [
+          "artifact_commit",
+          "succeeded",
+          310
+        ]
+      ],
+      "usage": {
+        "input_tokens": 55751,
+        "output_tokens": 4429,
+        "cached_tokens": 44544,
+        "generation_ms": 29773,
+        "requests": 9
+      },
+      "private_note_in_history": false,
+      "sent": [
+        {
+          "attempt": false,
+          "private_note_in_payload": false
+        }
+      ],
+      "candidate_digest": "8178596470dc4e36cb5f960bcb783e96e2039688dff905692dac110f3d171fe1",
+      "initial_state": false,
+      "compatibility": true,
+      "passed": true,
+      "relay": {
+        "actual_requests": 9,
+        "marker_observed": false,
+        "private_positions_observed": false,
+        "seeded": 1,
+        "provider_failures": 0
+      },
+      "temporary_profile_removed_and_prior_test_default_restored": true
+    }
+  ],
+  "interpretation": "Five measured real trials, including three network failures. No physical-phone acceptance or billing data. First submitted-case replay graded the saved answer in the official Android WebView via external CDP; the production checker does not use CDP. Subsequent scoped archive/targeting changes also passed isolated device checks. The relay audited every main model request of the successful private-device trial, including tool continuations, for the synthetic note prefix and exact two-stone state. The independent test intercepted discussion only after the normal frontend assembled the payload."
+}

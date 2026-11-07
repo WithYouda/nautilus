@@ -16,8 +16,9 @@ import './styles/generative-ui.css';
 // Same sendPrompt argument contract as OpenIntelligentUI's sandbox-functions.ts.
 const sendPromptParameters = z.object({ text: z.string().trim().min(1).max(4000) });
 
-export default function GenerativeWidget({ host, definition, spec }: {
+export default function GenerativeWidget({ host, definition, spec, observationHead }: {
   host: InteractiveHost; definition: InteractiveDefinition; spec: GenerativeSpec;
+  observationHead?: string; // Trusted checker instrumentation, supplied only by its isolated host.
 }) {
   // Polling/history refreshes replace metadata objects without changing the artifact.
   // Keep the upstream renderer mounted while this exact answer digest is unchanged.
@@ -62,10 +63,10 @@ export default function GenerativeWidget({ host, definition, spec }: {
     live.current = true;
     let active = true;
     setHead(null); setError(''); setStorageError(''); stateValid.current = true;
-    if (nativeSupported) void frameHead(stableSpec, state.current).then(value => { if (active) setHead(value); })
+    if (nativeSupported) void frameHead(stableSpec, state.current).then(value => { if (active) setHead(value + (observationHead ?? '')); })
       .catch(() => { if (active) setError('交互组件暂时无法加载，请重新载入。'); });
     return () => { active = false; live.current = false; focus.focus(source, false); };
-  }, [stableSpec, reload, nativeSupported, focus, source]);
+  }, [stableSpec, reload, nativeSupported, focus, source, observationHead]);
   useEffect(() => {
     // Snapshot the child's initial state just once. Later loads use its own
     // draft even when the parent has since been edited.

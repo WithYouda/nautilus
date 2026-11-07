@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from .artifact_checker import DesktopArtifactChecker
+from typing import Protocol
 from .function_tools import ToolCall
 from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
 from .harness_process import run_harness
@@ -22,12 +22,16 @@ from .search_service import SearchService
 from .teaching_wire import uses_json
 
 
+class ArtifactChecker(Protocol):
+    async def check(self, request, parent_digest, candidate_digest): ...
+
+
 @dataclass(frozen=True)
 class HarnessRuntime:
-    """Opt-in host wiring while the packaged Android runtime is being integrated."""
+    """Host bindings for the original core and the device-local artifact checker."""
     executable: Path
     script: Path
-    checker: DesktopArtifactChecker | None = None
+    checker: ArtifactChecker | None = None
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None):
         durable = {}

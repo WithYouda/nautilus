@@ -215,14 +215,17 @@ Python共用HTTP桥保留真实逻辑请求冻结、审批先于DNS、所有解�
 
 旧v11实际多选两张合成截图后无change/无上传，复现静默失败。当前v12在独立检查模拟器中从空白对话多选同两图后收到两文件并显示卡片；图片入口为image/*，取消不上传，单选合成PNG后已上传列表包含全部三份，主Agent已查看实际页面。`checks/FileSelectionCheck.java`在Android app_process执行通过，覆盖ClipData仅一项/多项/重复、单URI、取消/空/无效URI及MIME转换。发布构建/检查、原签名/版本/对齐与77个网页资源和v11一致通过；无共享前端修改，不重复前端/业务全套测试。本地旧v11安装文件已清理，云端旧文件不动。11-01作者确认HyperOS3.0.308.0小米13上传问题已修复；该项有用户真机确认，不代表全部格式/多选变体及整个App验收完成。
 
-## Android 作品检查器的观察能力（11-07）
+## Android 本机作品检查与发布（v26）
 
-独立检查包在 WebView 124 内载入与电脑检查器相同的 GenerativeWidget / Websandbox。合成作品一开始便向父页发“通过”，并改写页面查询方法，让它对指定棋子总返回黑色。判断在设备端读取浏览器生成的 MHTML，按可信页面指向的子帧标识定位隔离作品。实际读出空格，Android 原生触摸后读出黑棋，重新加载文档和作品后仍为黑棋。测试器没有向作品注册 Java 接口，也不通过 DevTools 获取结果。快照使用独立测试缓存并在结束后清理。[设备结果](../../experiments/harness-headless/results/2026-11-07-android-observer.json) · [Android WebView API](https://developer.android.com/reference/android/webkit/WebView)
+学习室通过原版模型循环读取父版、提出候选、执行检查并提交。Android 使用私有绑定服务启动专用 WebView 进程和独立数据目录。检查页加载与桌面相同的 GenerativeWidget 和 Websandbox，作品在不透明子帧执行。检查器读取 Chromium 存档里的实际 DOM，在禁止运行脚本的副本里核对选择器，同时从作品脚本运行前建立的私有消息通道读取实时状态、输入值与触摸目标。点击和输入走 Android 原生事件。设备上的聊天密钥、业务网页和原生草稿桥均不注入检查页。
 
-复现使用已安装的独立 `.harnesscheck` 目标及匹配的测试包。构建 `:runtime:assembleDebugAndroidTest`（`runtimeAbi=x86_64`、`runtimeCheckSuffix=.harnesscheck`），安装该 instrumentation APK，然后运行：
+检查期间的运行输入走私有管道；浏览器快照使用已取消目录项的文件描述符，进程退出即释放。每次只允许一个检查，取消会解除绑定并结束专用进程。通过回执仍由现有回答提交事务验证。已提交状态随新版保存，普通聊天改版的本机兼容性用合成操作核对，未提交的旧棋子及备注不进入验证输入。详情见[设备结果](../../experiments/harness-headless/results/2026-11-07-android-artifact-runtime.json)。
+
+独立检查目标使用 `.harnesscheck`，构建 `:runtime:assembleDebug :runtime:assembleDebugAndroidTest`（`runtimeAbi=x86_64`、`runtimeCheckSuffix=.harnesscheck`），安装到指定模拟器后执行：
 
 ```sh
 adb -s emulator-5556 shell am instrument -w -e check archive com.nautilus.homepreview.harnesscheck.test/com.nautilus.runtime.HarnessRecoveryCheck
+adb -s emulator-5556 shell am instrument -w -e check network com.nautilus.homepreview.harnesscheck.test/com.nautilus.runtime.HarnessRecoveryCheck
 ```
 
-应返回 `observed=["EMPTY","BLACK","BLACK"]` 和结果码 -1。坐标固定于这道合成题，尚未接入正式 App 的通用动作检查或发布。独立模拟器实验不代替真机验收。
+第一项核对谎报棋子、原生落子/刷新、局部状态兼容、实际输入、伪造保存值、取消及再次检查。第二项通过移动端本机测试服务观察候选请求数，且检查候选无法访问父页。两者应返回 -1。正式模拟器 App 的独立 N06 评分用 [check_published_board.cjs](../../experiments/harness-headless/android/check_published_board.cjs) 访问已保存的合成分支；外部调试仅属于测量，正式检查器不依赖 ADB 或 DevTools。小米13与真实后台生命周期仍待覆盖。

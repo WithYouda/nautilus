@@ -11,9 +11,9 @@ import java.nio.charset.StandardCharsets;
 
 /** Explicit device recovery and artifact checks. Included only in the instrumentation APK. */
 public final class HarnessRecoveryCheck extends Instrumentation {
-    private boolean archiveProbe;
+    private String checkName;
     @Override public void onCreate(Bundle args) {
-        archiveProbe = "archive".equals(args.getString("check"));
+        checkName = args.getString("check");
         super.onCreate(args);
         start();
     }
@@ -23,8 +23,8 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         try {
             String app = getTargetContext().getPackageName();
             if (!app.equals("com.nautilus.homepreview.harnesscheck")) throw new IllegalStateException("wrong target");
-            if (archiveProbe) {
-                BoardArchiveProbe.run(this, report);
+            if ("archive".equals(checkName) || "network".equals(checkName)) {
+                BoardArchiveProbe.run(this, report, checkName);
                 finish(Activity.RESULT_OK, report);
                 return;
             }
