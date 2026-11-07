@@ -1,0 +1,104 @@
+{
+  "id": "H5-artifact-state-policy/1",
+  "product_commit": "cfcb0b3e86277916d04d4c9031f531554fc94e01",
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "cases": {
+    "N05-independent": {
+      "suite": "independent-board.json",
+      "suite_sha256": "a7b7f6779acaeb81a85ef3af82a911c36b1d3da243afbce851532311780793d4",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "task_sha256": "58e7d88c074fc675765d5a7d080adb255d5f743ad41f0311f8880dd26eee7c04",
+      "grader": "N05/new-board-v1",
+      "publication": "creation",
+      "grader_files": {
+        "new-board.mjs": "dd45e8d0990b65ec1f090ec945077a3b77dfc2bb53d7b57dafbb7747e5e6cc43",
+        "new-board-actions.mjs": "4d87faac6b796522c5fc1547c509db46223d2d07d9dd9111d7d7670716c2e042",
+        "run.mjs": "0a38863fd140ab248d86ec2cbaa74c14e39c5a69eff670279f302f21d63edaa9",
+        "browser.mjs": "c88cb1b560f9a491bf7ce3c5b672add45c6596421a542ff862de822f526ad81d",
+        "host.tsx": "d0f841632cd3d6f2d561dbacc6c229d33046be5a7f4128e3ac609d8180eb2741"
+      }
+    },
+    "N08": {
+      "suite": "n08-suite.json",
+      "suite_sha256": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "task_sha256": "d5c0dece3af48e63f81c869be4308b0e3303ad85e0036bcfd622865ba052d32b",
+      "grader": "N08/behavior-v2",
+      "publication": "revision",
+      "grader_files": {
+        "curve-repair.mjs": "3084dff11ee90af20277ab4ea92030db443954d746de6ed1682debf0dde0afa5",
+        "curve-observation.mjs": "87b08401e34933f46c87ffee98a4be5e1bb37aacddcc320991b2419340b1033f",
+        "run.mjs": "0a38863fd140ab248d86ec2cbaa74c14e39c5a69eff670279f302f21d63edaa9",
+        "browser.mjs": "c88cb1b560f9a491bf7ce3c5b672add45c6596421a542ff862de822f526ad81d",
+        "host.tsx": "d0f841632cd3d6f2d561dbacc6c229d33046be5a7f4128e3ac609d8180eb2741"
+      }
+    }
+  },
+  "schedule": [
+    {
+      "case": "N05-independent",
+      "replicate": 1,
+      "version": 12
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 1,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 1,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 1,
+      "version": 12
+    },
+    {
+      "case": "N08",
+      "replicate": 2,
+      "version": 12
+    },
+    {
+      "case": "N08",
+      "replicate": 2,
+      "version": 15
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 2,
+      "version": 15
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 2,
+      "version": 12
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 3,
+      "version": 12
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 3,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "version": 12
+    }
+  ],
+  "scope": "Development screen through the ordinary desktop App. Contract 15 changes only artifact offer/dispatch from the contract 12 baseline. Old and new run in adjacent pairs on the same product commit/provider; alternate which version goes first. One task explicitly requests separate work beside an existing curve, one requires reproducing its defect and delivering a bound repair. Do not use or resample H01/H02. Existing native comparison results are reused.",
+  "acceptance": "Enable only with all 6 experimental deliveries passing their independent behavior, publication lineage and preserved-original gates; N08 also requires the original fault reached the model and inspection preceded editing. Experimental failed artifact actions summed over complete pairs must decrease and equal-task mean main wait must improve. Report all task-level deltas and requests, not token-only claims; do not infer generalization. Check Android before promotion.",
+  "stop": "At most twelve attempts. Take the first pair per task (4 slots) unless infrastructure stops the cohort. After any experimental zero finish that pair (and the two screening pairs), then stop: all six passing is no longer possible. Do not extend, replace or retry a slot. Stop on configuration, evaluator exception or two consecutive infrastructure failures. Missing slots remain missing; no formal interval for a truncated cohort.",
+  "metrics": "Independent final grade and lineage; main wall including all failures, seconds per accepted result, observed model requests/bytes and names actually offered, failed tool actions, original fault returned; actual cost unknown. No model call for terminal grading. Interleaved observations share the service and possible caches. No product ranking."
+}

@@ -1,0 +1,13 @@
+{
+  "split": "development",
+  "task": "保留当前的平方曲线，另做一份独立作品。做一块能在聊天里直接玩的八行八列棋盘。每个格子都是可用键盘或触屏操作的独立按钮。黑方先手，点空格轮流落黑、白棋；点已占格不改变棋局。用“撤销”退一手，用“重新开始”清空。刷新后保留棋子和下一手。不要加备注或其他输入框。",
+  "grader": "N05/new-board-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40,
+  "suite_version": "nautilus-independent-board/1",
+  "case_id": "N05-independent",
+  "fixture": "experiments/harness-headless/evaluation/n08-broken-curve.json",
+  "seed_task": "做一个可以前进、后退、复位、写随手记并刷新恢复的平方数观察作品。",
+  "submitted_state": null
+}

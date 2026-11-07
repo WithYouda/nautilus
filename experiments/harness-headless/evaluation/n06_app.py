@@ -195,6 +195,17 @@ def run(args):
                 raise RuntimeError('missing_browser')
             start = time.monotonic()
             request = {'contract': grader_contract, 'parent': parent, 'candidate': code, 'published_initial': item.get('initial_state')}
+            if getattr(args, 'expected_publication', None):
+                kind = args.expected_publication
+                meta = snapshot.get('artifact_' + kind) or {}
+                parent_digest = sha(parent.encode())
+                root_matches = (meta.get('parent_digest') == parent_digest if kind == 'revision' else
+                                'local_state_parent' not in item and item.get('initial_state') is None and
+                                not snapshot.get('artifact_revision'))
+                result['publication_matches'] = meta.get('candidate_digest') == item['digest'] and root_matches
+                result['publication_kind'] = ('revision' if snapshot.get('artifact_revision') else
+                                              'creation' if snapshot.get('artifact_creation') else None)
+                request['parent_digest'] = parent_digest
             if args.case == 'N07':
                 request.update(parent_answer_id=source['id'], local_parent=item.get('local_state_parent'))
             if args.case == 'N08':
@@ -203,7 +214,7 @@ def run(args):
             preview = checked.pop('preview_png',None)
             if preview:
                 (args.artifacts / (result['candidate_sha256']+'.png')).write_bytes(base64.b64decode(preview,validate=True))
-            passed = not timed_out and db_row['status'] == 'succeeded' and retained and checked['passed']
+            passed = not timed_out and db_row['status'] == 'succeeded' and retained and checked['passed'] and result.get('publication_matches', True)
             result.update(grader_seconds=round(time.monotonic() - start, 3),
                 grader={k: v for k, v in checked.items() if k != 'detail' or args.case == 'N09-repair'},
                 reward=int(passed), failure=None if passed else 'timeout' if timed_out else db_row['error_kind'] or 'verification')
