@@ -267,6 +267,97 @@ async def test_unsupported_capacity_or_budget_never_automatically_resends():
     assert any(e.get('code')=='context_limit' for e in result['host_errors'])
 
 
+
+@pytest.mark.asyncio
+async def test_whole_step_recalls_exact_argument_after_pressure_without_replaying_work(journal_world):
+    from app.harness_references import HarnessReferences
+    from app.harness_window import ResultWindow
+
+    prior = '先前的公开说明。' * 500 + '中间约束942' + '后文。' * 800
+    argument = 'a' * 3600 + 'source-point:7281' + 'z' * 3600
+    context = [CONTEXT[0], {'role':'user','content':'保留两次撤销。'},
+               {'role':'assistant','content':prior}, CONTEXT[1]]
+    source = {'text':prior}
+    refs = HarnessReferences({'answer':lambda _:source['text']},check=lambda:None)
+    refs.admit(prior, {'kind':'answer'}, sources=[{'kind':'answer','id':'example'}])
+    storage = journal(journal_world,references=refs)
+    requests, sizes, executed = [], [], []
+    pending = {'remaining':'候选仍需检查','candidates':['candidate-1']}
+    hidden = 'native reasoning for this step'
+    def send(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        sizes.append(len(request.content))
+        messages = body['messages']
+        if len(requests) == 1:
+            call = {'id':'long','index':0,'type':'function',
+                    'function':{'name':SCHEMA['name'],'arguments':json.dumps({'board':argument})}}
+            return sse([('', {'choices':[{'delta':{'content':'准备资料','reasoning_content':hidden,
+                               'tool_calls':[call]},'finish_reason':'tool_calls'}]})],done=True)
+        if len(requests) == 2:
+            return chat_call('recent',SCHEMA['name'],{'board':'small'})
+        if len(requests) == 3:
+            assert prior in str(messages) and argument in str(messages)
+            return httpx.Response(400,json={'error':{'code':'context_length_exceeded'}})
+        if len(requests) == 4:
+            assert context[0] in messages and context[1] in messages and context[-1] in messages
+            assert prior not in str(messages) and argument not in str(messages)
+            assert messages[-2:] == requests[2]['messages'][-2:]
+            assert sizes[3] < sizes[2]
+            previous = next(m for m in messages if m.get('reasoning_content') == hidden)
+            cp = json.loads(previous['content'])
+            assert cp['completed_calls'][0]['result'] == 'done once' and cp['current_artifact_work'] == pending
+            assert previous['role'] == 'assistant' and 'tool_calls' not in previous
+            return chat_call('recover',RECALL,{'step':cp['step'],'part':'arguments',
+                             'call_id':cp['completed_calls'][0]['call_id'],'match':'source-point'})
+        assert messages[-1]['tool_call_id'] == 'recover' and 'source-point:7281' in messages[-1]['content']
+        return response('openai_compatible',call=False)
+
+    async def execute(args):
+        executed.append(args['board'])
+        return 'done once' if args['board'] == argument else 'latest kept'
+
+    provider = build_provider(ProviderConfig('https://fixture.test/v1','fixture','fixture-secret'),
+                              transport=httpx.MockTransport(send))
+    model = HarnessModelSession(provider,context,[HarnessTool(SCHEMA,lambda _:None,execute)],check=lambda:None,
+        max_model_steps=6,window_bytes=2048,pressure_only=True,whole_steps=True,resume_state=lambda:pending,journal=storage)
+    model.begin_journal(scope_kind='conversation',scope_id='fixture')
+    result = await run_harness(model,executable=NODE,script=SCRIPT)
+    assert result['status'] == 'succeeded', result
+    assert len(requests) == 5 and executed == [argument,'small']
+    assert argument in str(model.session.export_turn()) and model.session.request_history[2] == context[2]
+    saved = storage.inspect(configuration=model.configuration())['host_state']['result_window']
+    restored = ResultWindow(2048,refs,whole_steps=True)
+    restored.restore(saved)
+    assert prior not in str(saved) and argument not in str(saved) and hidden not in str(saved)
+    prior_step = next(step for step in restored.archive.released if step.startswith('history-'))
+    tool_step = next(step for step in restored.archive.released if step != prior_step)
+    assert restored.recall(model.session,tool_step,None,'assistant') == '准备资料'
+    assert restored.recall(model.session,tool_step,'long','arguments') == json.dumps({'board':argument})
+    assert restored.recall(model.session,tool_step,'recent','arguments') is None
+    assert restored.recall(model.session,prior_step,None,'assistant') == prior
+    source['text'] = 'updated'
+    with pytest.raises(HarnessJournalError,match='reference_changed'):
+        restored.recall(model.session,prior_step,None,'assistant')
+
+
+def test_native_signed_blocks_are_ineligible_for_whole_step_replacement():
+    from app.function_tools import ToolCall, ToolTurn
+    from app.harness_steps import public_step
+
+    call = ToolCall('one','example','{}')
+    responses = {'type':'function_call','call_id':call.id,'name':call.name,'arguments':call.arguments}
+    google = {'functionCall':{'id':call.id,'name':call.name,'args':{}}}
+    anthropic = {'type':'tool_use','id':call.id,'name':call.name,'input':{}}
+    for kind, plain, signed in (
+        ('openai_responses', [responses], [{'type':'reasoning','encrypted_content':'signature'},responses]),
+        ('google', {'role':'model','parts':[google]}, {'role':'model','parts':[{**google,'thoughtSignature':'signature'}]}),
+        ('anthropic', [anthropic], [{'type':'thinking','thinking':'hidden','signature':'signature'},anthropic]),
+    ):
+        assert public_step(kind,ToolTurn([call],plain)) is not None
+        assert public_step(kind,ToolTurn([call],signed)) is None
+
+
 if __name__=='__main__':
     import sys
     from pathlib import Path

@@ -131,3 +131,8 @@ R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` �
 ## H4 · 中断后交付原作品
 
 直接沿用 DeepSeek core 的 SessionPersistence、未完成调用修复、执行循环和已有 Python ToolSession。域工具补回的内容只来自同一运行的真实 SQLite 回执；不把上游为未知结果生成的占位符当作业务成功。Codex、DeepSeek Harness、OpenCode、Claude Code 的持久对照全部通过本机原生 CLI 的同会话恢复入口。正式数据、代码、失败配置及准入补测见[N11 记录](results/2026-11-08-interrupted-work/README.md)。
+
+
+## H4 · 长参数和历史回答
+
+新运行同样直接调用已接入的 DeepSeek 配对边界。宿主用权威协议原文和经确认的回执生成步骤记录，并按当前权限找回助手正文、参数或结果。检查点只作用于出站副本。DeepSeek 的通用模型摘要器不参与此路径。原包循环、模拟容量拒绝及持久化恢复的覆盖范围见[窗口检查](../../backend/tests/test_harness_window.py)。

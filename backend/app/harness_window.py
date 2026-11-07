@@ -11,6 +11,7 @@ import json
 import re
 
 from .harness_journal import digest, HarnessJournalError
+from .harness_steps import StepArchive
 
 
 WINDOW_BYTES = 32 * 1024
@@ -75,27 +76,35 @@ def shorten_result(content, entry, step, terms):
 
 
 class ResultWindow:
-    def __init__(self, threshold, references=None, *, pressure_only=False, context_tokens=None):
+    def __init__(self, threshold, references=None, *, pressure_only=False, context_tokens=None, whole_steps=False):
         self.threshold = threshold
         self.references = references
         self.pressure_only = pressure_only
         self.context_tokens = context_tokens if type(context_tokens) is int and context_tokens > 0 else None
         self.groups = []
         self.released = set()
+        self.archive = StepArchive(references, MIN_RESULT_BYTES) if whole_steps else None
         self.projected_requests = 0
         self.content_bytes_saved = 0
 
     def snapshot(self):
         return {'groups':self.groups, 'released':[list(pair) for pair in sorted(self.released)],
-                'projected_requests':self.projected_requests,'content_bytes_saved':self.content_bytes_saved}
+                'projected_requests':self.projected_requests,'content_bytes_saved':self.content_bytes_saved,
+                **({'steps':self.archive.snapshot()} if self.archive else {})}
 
     def restore(self, state):
         self.groups = state['groups']
         self.released = {tuple(item) for item in state['released']}
         self.projected_requests = state['projected_requests']
         self.content_bytes_saved = state['content_bytes_saved']
+        if self.archive:
+            self.archive.restore(state['steps'])
 
-    def admit(self, step, proof, turn, results, outcomes, end):
+    @property
+    def has_recall(self):
+        return bool(self.released or self.archive and self.archive.released)
+
+    def admit(self, step, proof, turn, results, outcomes, end, *, session=None, start=None):
         # The native turn already matched Python's exact per-ID outcomes. Also
         # require the upstream session's balanced span and the identical call set.
         if proof is None:
@@ -117,28 +126,52 @@ class ResultWindow:
         evidence = [{'id':call.id,'name':call.name,'index':i} for i,call in enumerate(turn.calls)
                     if call.name in KNOWLEDGE and 0 < len(results[i]['content']) <= 8192]
         self.groups.append({'step':step,'end':end,'count':len(ids),'entries':entries,'evidence':evidence})
+        if self.archive:
+            self.archive.admit(session, step, start, turn)
 
-    def project(self, session, usage=(), *, overflow=False):
-        if self.pressure_only and not overflow and not self.released:
+    def project(self, session, usage=(), *, overflow=False, resume_state=None):
+        if self.pressure_only and not overflow and not self.has_recall:
             recent = usage[-1] if usage and usage[-1] else {}
             occupied = recent.get('prompt_tokens', 0) + recent.get('output_tokens', 0)
             if not self.context_tokens or occupied < self.context_tokens * 0.8:
                 return None
-        if len(self.groups) < 2:
+        if self.archive:
+            self.archive.index_prior(session)
+        elif len(self.groups) < 2:
             return None
-        if not overflow and not self.released and sum(entry['bytes'] for g in self.groups for entry in g['entries']) < self.threshold:
-            return None
+        old_groups = {g['step']:g for g in self.groups[:-1]}
+        candidates = {step:entry for step, entry in self.archive.entries.items()
+                      if not entry['calls'] or step in old_groups} if self.archive else {}
+        if not overflow and not self.has_recall:
+            source_bytes = sum(e['bytes'] for g in self.groups for e in g['entries'])
+            if source_bytes + sum(e['bytes'] for e in candidates.values()) < self.threshold:
+                return None
         projected = session.request_history.copy()
         saved = 0
-        recent = self.groups[-1]
+        recent = self.groups[-1] if self.groups else None
         terms = {}
-        for slot in recent['evidence']:
+        for slot in recent['evidence'] if recent else ():
             value = self._slot(session.kind,session.request_history,recent,slot)
             for item in source_items(json_object(value)):
                 for word in TOKEN.findall(item['text']):
                     if 4 <= len(word) <= 96 and len(terms) < 64:
                         terms[word] = None
+        # Replace complete slices from the end after processing output-only slots.
+        # Attach current work to the newest checkpoint that actually fits.
+        replacements = []
+        complete = set()
+        progress = resume_state() if candidates and resume_state else None
+        for step, entry in sorted(candidates.items(), key=lambda item:item[1]['start'], reverse=True):
+            message, savings = self.archive.checkpoint(
+                session, step, old_groups.get(step), terms, progress, self._slot, shorten_result)
+            if savings > 0:
+                complete.add(step)
+                replacements.append((entry, message))
+                progress = None
+                saved += savings
         for group in self.groups[:-1]:
+            if group['step'] in complete:
+                continue
             for entry in group['entries']:
                 content = self._content(session, group, entry)
                 replacement = shorten_result(content, entry, group['step'], terms)
@@ -147,6 +180,10 @@ class ResultWindow:
                     self._slot(session.kind,projected,group,entry,replacement)
                     self.released.add((group['step'],entry['id']))
                     saved += savings
+        for entry, message in replacements:
+            projected[entry['start']:entry['end']] = [message]
+        if self.archive:
+            self.archive.released.update(complete)
         if not saved:
             return None
         self.projected_requests += 1
@@ -195,8 +232,10 @@ class ResultWindow:
             return self.references.decode(self.references.encode(value))
         return value
 
-    def recall(self, session, step, call_id):
-        if (step,call_id) not in self.released:
+    def recall(self, session, step, call_id, part='result'):
+        if self.archive and step in self.archive.released:
+            return self.archive.recall(session, step, part, call_id, self._slot)
+        if part != 'result' or (step,call_id) not in self.released:
             return None
         for group in self.groups:
             if group['step'] == step:

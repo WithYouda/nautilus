@@ -43,6 +43,9 @@ class HarnessRuntime:
             raise HarnessJournalError('not_resumable')
         messages = durable.pop('messages', messages)
         steps = self.step_budget(durable.get('tools', []), toolset)
+        if steps == 1 and durable.get('whole_steps') and any(m.get('role') == 'assistant' for m in messages):
+            # Plain chat can recover from a capacity rejection and read archived text once.
+            steps = 3
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
                               toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed, **durable)
@@ -113,7 +116,8 @@ class HarnessRuntime:
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
-                         prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False):
+                         prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
+                         whole_steps=False):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = asyncio.Queue()
@@ -254,6 +258,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
         window_bytes=WINDOW_BYTES if result_window and journal else None,
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
+        whole_steps=whole_steps,
         available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
             *(toolset.available_tools() if toolset and toolset.attempts < toolset.budget else [])])
             if toolset or available_work_tools else None,

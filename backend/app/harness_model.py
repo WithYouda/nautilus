@@ -85,7 +85,7 @@ class HarnessModelSession:
                  check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
                  runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
-                 pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False):
+                 pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False, whole_steps=False):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -107,7 +107,7 @@ class HarnessModelSession:
         self.scoped_receipts = scoped_receipts
         self.session = ToolSession(provider, messages)
         self.window = (ResultWindow(window_bytes, journal.references if journal else None,
-                                    pressure_only=pressure_only, context_tokens=context_tokens)
+                                    pressure_only=pressure_only, context_tokens=context_tokens, whole_steps=whole_steps)
                        if window_bytes is not None else None)
         if self.window:
             tools = [*tools,self.recall_tool()]
@@ -159,16 +159,38 @@ class HarnessModelSession:
         provider.diagnostics = self.diagnostics
 
     def recall_tool(self):
+        whole = self.window.archive is not None
+        properties = {'step':{'type':'string'},'call_id':{'type':'string'},'match':{'type':'string'}}
+        description = '读取本轮已缩短的工具结果，不重新执行原操作。可给 match 查找原文片段，省略则取回全文。'
+        if whole:
+            description = ('取回本轮已缩短的原文。part 为 result 或 arguments 时需 call_id，assistant 取该步骤正文。'
+                           'match 查找原文片段，offset 按字符分页；均省略则取回全文。')
+            properties.update(part={'type':'string','enum':['result','arguments','assistant']},
+                              offset={'type':'integer','minimum':0})
+
         def validate(args):
+            if whole:
+                if (not isinstance(args,dict) or not args.keys() <= properties.keys()
+                        or not isinstance(args.get('step'),str) or not 0 < len(args['step']) <= 128
+                        or args.get('part','result') not in ('result','arguments','assistant')
+                        or ('call_id' in args) != (args.get('part') != 'assistant')
+                        or any(not isinstance(args[k],str) or not 0 < len(args[k]) <= 128 for k in ('match','call_id') if k in args)
+                        or 'offset' in args and ('match' in args or type(args['offset']) is not int or args['offset'] < 0)):
+                    raise HarnessToolError('请使用检查点中的 step、原文字段与调用编号')
+                return
             if (type(args) is not dict or set(args) not in ({'step','call_id'},{'step','call_id','match'})
                     or not all(isinstance(v,str) and 0 < len(v) <= 128 for v in args.values())):
                 raise HarnessToolError('请输入本轮结果中的 step 与 call_id')
 
         async def read(args):
             self.check()
-            content = self.window.recall(self.session, args['step'], args['call_id'])
+            content = self.window.recall(self.session, args['step'], args.get('call_id'), args.get('part','result'))
             if content is None:
                 raise HarnessToolError('本轮没有这份已缩短的结果')
+            if 'offset' in args:
+                start = args['offset']
+                return canonical({'text':content[start:start+2048],
+                                  'next_offset':start+2048 if start+2048 < len(content) else None})
             if not args.get('match'):
                 return content
             needle = args['match']
@@ -179,9 +201,9 @@ class HarnessModelSession:
                 start = at + len(needle)
             return canonical({'excerpts':matches,'more':at != -1})
 
-        return HarnessTool({'name':RECALL,'description':'读取本轮已缩短的工具结果，不重新执行原操作。可给 match 查找原文片段，省略则取回全文。',
-            'parameters':{'type':'object','properties':{'step':{'type':'string'},'call_id':{'type':'string'},'match':{'type':'string'}},
-                          'required':['step','call_id'],'additionalProperties':False}},validate,read,concurrent_safe=True)
+        return HarnessTool({'name':RECALL,'description':description,
+            'parameters':{'type':'object','properties':properties,
+                          'required':['step'] if whole else ['step','call_id'],'additionalProperties':False}},validate,read,concurrent_safe=True)
 
     def seed(self) -> dict:
         return {"model": self.provider.config.model, "input": self.input,
@@ -422,10 +444,11 @@ class HarnessModelSession:
                         self.tools_exhausted = True
                 results.append({"call_id": call.id, "content": content[0]["text"]})
             self.check()
+            start = len(self.session.request_history)
             self.session.append_results(self.pending, results)
             if self.window:
                 self.window.admit(self.step_ref,request.get('closed_group'),self.pending,results,self.outcomes,
-                                  len(self.session.request_history))
+                                  len(self.session.request_history), session=self.session, start=start)
             self.pending = None
             self.outcomes.clear()
         self.prefix = copy.deepcopy(messages)
@@ -434,7 +457,7 @@ class HarnessModelSession:
         self._validate_request(request)
         if self.steps - self.retry_credits >= self.max_model_steps:
             raise ProviderError("本轮已达到模型步骤预算", kind="tool_limit")
-        projected = self.window.project(self.session,self.usage) if self.window else None
+        projected = self.window.project(self.session,self.usage,resume_state=self.resume_state) if self.window else None
         try:
             async with aclosing(self._model_attempt(projected)) as attempt:
                 async for event in attempt:
@@ -446,7 +469,7 @@ class HarnessModelSession:
                     or not self.window.pressure_only or self.steps - self.retry_credits >= self.max_model_steps):
                 raise
             self.check()
-            smaller = self.window.project(self.session,self.usage,overflow=True)
+            smaller = self.window.project(self.session,self.usage,overflow=True,resume_state=self.resume_state)
             if smaller is None:
                 raise
             async with aclosing(self._model_attempt(smaller)) as attempt:
@@ -462,7 +485,7 @@ class HarnessModelSession:
         available = self.available_tools() if self.available_tools else self.schemas
         if self.window:
             available = [schema for schema in available if schema['name'] != RECALL]
-            if self.window.released:
+            if self.window.has_recall:
                 available.append(self.tools[RECALL].schema)
         if any(schema not in self.schemas for schema in available):
             raise _protocol('本轮工具策略不能扩大冻结的工具清单')

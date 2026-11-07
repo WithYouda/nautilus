@@ -169,7 +169,17 @@ class ToolSession:
         restored.checkpoint()  # Capacity and transient-image admission also apply on restore.
         return restored
 
-    def _initial(self) -> list[dict]:
+    def prior_assistant_positions(self) -> list[int]:
+        positions = []
+        frozen = self._initial(positions)
+        if self._history is None:
+            self._history = frozen
+            self._initial_history_length = len(frozen)
+        elif frozen != self._history[:self._initial_history_length]:
+            raise _bad('冻结的历史与原始模型上下文不一致')
+        return positions
+
+    def _initial(self, assistant_positions=None) -> list[dict]:
         for message in self.messages:
             self._image_data.update(image["data"] for image in message_images(message))
         self._system = "\n".join(str(m.get("content", "")) for m in self.messages if m.get("role") == "system")
@@ -211,8 +221,12 @@ class ToolSession:
                         and isinstance(runtime.get('content'), str) and history
                         and history[-1].get('role') == 'user'):
                     history.insert(len(history) - 1, encode_message(runtime, self.kind))
+                if assistant_positions is not None and len(selected[index]) == 1:
+                    assistant_positions.append(len(history))
                 history.extend(copy.deepcopy(selected[index]))
                 continue
+            if role == 'assistant' and assistant_positions is not None:
+                assistant_positions.append(len(history))
             if self.kind in {"openai_compatible", "openai_responses"}:
                 clean = {"role": role, "content": str(message.get("content", ""))}
                 if "_images" in message:
