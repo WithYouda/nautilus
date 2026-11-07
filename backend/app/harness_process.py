@@ -1,0 +1,166 @@
+"""Private pipe transport for the H1 original-core experiment.
+
+This is not a public endpoint or a production launch policy. Its caller owns the
+fixed executable/script, total deadline and scope; no keys go into argv or IPC.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Callable
+
+from .content_resources import ensure_capacity
+from .harness_model import HarnessModelSession
+from .providers import ProviderError
+
+
+async def run_harness(session: HarnessModelSession, *, executable: Path, script: Path,
+                      cancel: asyncio.Event | None = None, on_chunk: Callable[[dict], None] | None = None,
+                      timeout: float | None = None) -> dict:
+    """Run one original-core child; drain active provider/tools before returning."""
+    process = await asyncio.create_subprocess_exec(
+        str(executable), str(script), stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    lock = asyncio.Lock()
+    operation_lock = asyncio.Lock()
+    requests: dict[str, asyncio.Task] = {}
+    seen_ids = set()
+    host_errors = []
+    ready = asyncio.get_running_loop().create_future()
+    finished = asyncio.get_running_loop().create_future()
+    closing = False
+
+    async def send(frame):
+        body = json.dumps(frame, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+        ensure_capacity(len(body))
+        if not 0 < len(body) <= 0xffffffff:
+            raise ProviderError("运行桥消息大小无效", kind="harness_protocol")
+        async with lock:
+            process.stdin.write(len(body).to_bytes(4, "big") + body)
+            await process.stdin.drain()
+
+    async def serve(frame):
+        error = None
+        key = frame["id"]
+        try:
+            async with operation_lock:
+                session.check()
+                if frame["op"] == "model":
+                    async for event in session.model_events(frame["params"]):
+                        if on_chunk:
+                            on_chunk(event)
+                        await send({"id": key, "event": event})
+                else:
+                    event = await session.execute_tool(frame["params"])
+                    await send({"id": key, "event": event})
+        except asyncio.CancelledError:
+            error = {"code": "canceled", "message": "本轮已取消"}
+        except ProviderError as exc:
+            error = {"code": exc.kind, "message": str(exc)}
+        except Exception:
+            # An unexpected host failure has no trustworthy tool receipt.
+            error = {"code": "harness_host_failed", "message": "运行宿主未能完成本步骤"}
+        finally:
+            if error is not None:
+                host_errors.append({"operation": frame["op"], "code": error["code"]})
+            requests.pop(key, None)
+            if not closing:
+                try:
+                    await send({"id": key, "done": True, **({"error": error} if error else {})})
+                except (ConnectionError, BrokenPipeError):
+                    pass
+
+    async def read():
+        try:
+            while True:
+                header = await process.stdout.readexactly(4)
+                size = int.from_bytes(header, "big")
+                ensure_capacity(size)
+                if size == 0:
+                    raise ValueError("Empty child frame")
+                frame = json.loads(await process.stdout.readexactly(size))
+                if not isinstance(frame, dict):
+                    raise ValueError("Invalid child frame")
+                if frame.get("op") == "ready":
+                    if ready.done() or frame.get("protocol") != 1:
+                        raise ValueError("Unsupported child protocol")
+                    ready.set_result(True)
+                elif frame.get("op") in {"model", "tool"}:
+                    key = frame.get("id")
+                    if not isinstance(key, str) or not key or key in seen_ids or not isinstance(frame.get("params"), dict):
+                        raise ValueError("Invalid child request")
+                    seen_ids.add(key)
+                    requests[key] = asyncio.create_task(serve(frame))
+                elif frame.get("op") == "cancel_request":
+                    task = requests.get(frame.get("id"))
+                    if task and not task.cancelling():
+                        task.cancel()
+                elif frame.get("op") == "finished":
+                    if finished.done() or frame.get("status") not in {"succeeded", "failed", "canceled"}:
+                        raise ValueError("Invalid child terminal state")
+                    if frame["status"] == "succeeded" and not session.completed:
+                        raise ValueError("Child reported success without a complete provider turn")
+                    finished.set_result(frame)
+                else:
+                    raise ValueError("Unknown child operation")
+        except (asyncio.IncompleteReadError, ConnectionError, ValueError, ProviderError):
+            for future in (ready, finished):
+                if not future.done():
+                    future.set_exception(ProviderError("运行进程连接中断", kind="harness_interrupted"))
+
+    async def discard_stderr():
+        # Never retain arbitrary third-party log text as another content archive.
+        while await process.stderr.read(65536):
+            pass
+
+    async def cancel_run():
+        await cancel.wait()
+        session.closed = True
+        await send({"op": "cancel"})
+        for task in list(requests.values()):
+            if not task.cancelling():
+                task.cancel()
+
+    reader = asyncio.create_task(read())
+    stderr = asyncio.create_task(discard_stderr())
+    cancel_task = None
+    try:
+        async with asyncio.timeout(timeout):
+            await ready
+            await send({"op": "start", "seed": session.seed()})
+            if cancel is not None:
+                cancel_task = asyncio.create_task(cancel_run())
+            result = await finished
+            return {**result, "model_steps": session.steps, "usage": session.usage,
+                    "tool_executions": session.tool_executions, "host_errors": host_errors}
+    finally:
+        closing = True
+        session.closed = True
+        if cancel_task:
+            cancel_task.cancel()
+            await asyncio.gather(cancel_task, return_exceptions=True)
+        tasks = list(requests.values())
+        for task in tasks:
+            if not task.cancelling():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        session.close()
+        if process.stdin:
+            process.stdin.close()
+        try:
+            await asyncio.wait_for(process.wait(), 3)
+        except asyncio.TimeoutError:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), 3)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
+        for task in (reader, stderr):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(reader, stderr, return_exceptions=True)
+        for future in (ready, finished):
+            if future.done() and not future.cancelled():
+                future.exception()

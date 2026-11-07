@@ -198,6 +198,8 @@ async function main() {
     schema_version: 1, experiment: 'DeepSeek public headless core',
     created_at: new Date().toISOString(), source_review_commit: sourceCommit,
     npm_package_version: packageVersion, node: process.version, platform: process.platform, arch: process.arch,
+    pid: process.pid, parent_pid: process.ppid,
+    process_memory: { rss_bytes: process.memoryUsage().rss, peak_rss_kib: process.resourceUsage().maxRSS },
     model: 'scripted-model', paid_model_requests: 0, persistence: 'memory-only',
     production_integration: false, android_product_verified: false, results,
   };

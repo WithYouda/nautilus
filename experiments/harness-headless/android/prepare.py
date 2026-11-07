@@ -53,6 +53,12 @@ subprocess.run([
     '-L' + str(libs), '-lnode', '-Wl,-z,max-page-size=16384',
     '-Wl,-soname,libharness_probe.so', '-o', str(libs / 'libharness_probe.so'),
 ], check=True)
+subprocess.run([
+    str(toolchain / 'bin' / f'{target}26-clang++'), '-std=c++20', '-fPIE', '-pie', '-O2',
+    '-I' + str(runtime / 'include/node'), str(project / 'src/main/cpp/runner.cpp'),
+    '-L' + str(libs), '-lnode', '-Wl,-rpath,$ORIGIN', '-Wl,-z,max-page-size=16384',
+    '-o', str(libs / 'libharness_runner.so'),
+], check=True)
 modules = project.parent / 'node_modules'
 if not (modules / '@deepseek-ai/dsh-agent-loop/package.json').is_file():
     raise RuntimeError('Run npm ci in the headless experiment before preparing Android')
@@ -60,6 +66,7 @@ if not (modules / '@deepseek-ai/dsh-agent-loop/package.json').is_file():
 # Do not replace that original runtime behavior with a bundler shim.
 with zipfile.ZipFile(assets / 'headless.zip', 'w', zipfile.ZIP_DEFLATED) as code:
     code.write(project.parent / 'smoke.mjs', 'smoke.mjs')
+    code.write(project.parent / 'bridge.mjs', 'bridge.mjs')
     for path in sorted(modules.rglob('*')):
         if path.is_file() and not path.is_symlink():
             code.write(path, path.relative_to(project.parent).as_posix())

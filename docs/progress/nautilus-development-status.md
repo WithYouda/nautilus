@@ -1,10 +1,12 @@
-**11-07 当前：完整harness设计已形成，H1原版core在电脑与Android独立宿主实跑通过。** 作者要求参考并直接复用优秀开源代码，先建立可靠agent loop，再逐步形成完备高效harness；必须对照Codex、DeepSeek Harness、OpenCode、Claude Code并以真实数据分析效率。已新增[总体设计](../superpowers/specs/2026-11-07-nautilus-harness.md)、[实施计划](../superpowers/plans/2026-11-07-nautilus-harness-implementation.md)、[评测协议](../superpowers/specs/2026-11-07-nautilus-harness-evaluation.md)，记录现有入口、源码/许可、循环/回执/恢复、权限与清除、Android本机、作品反馈及双轨对照。DeepSeek/OpenCode/Codex固定提交已核查，Claude Code不视为开放核心源码；DeepSeek原包headless可组合但有Node依赖，已在独立Android宿主实跑，但尚未选定生产运行依赖或宣称效率提升。
+**11-07 当前：H1原包、四协议桥与Android独立进程已完成工程验证，接续H2可靠存储/恢复。** 作者要求参考并直接复用优秀开源代码，先建立可靠agent loop，再逐步形成完备高效harness；必须对照Codex、DeepSeek Harness、OpenCode、Claude Code并以真实数据分析效率。已新增[总体设计](../superpowers/specs/2026-11-07-nautilus-harness.md)、[实施计划](../superpowers/plans/2026-11-07-nautilus-harness-implementation.md)、[评测协议](../superpowers/specs/2026-11-07-nautilus-harness-evaluation.md)，记录现有入口、源码/许可、循环/回执/恢复、权限与清除、Android本机、作品反馈及双轨对照。DeepSeek/OpenCode/Codex固定提交已核查，Claude Code不视为开放核心源码；DeepSeek原包headless可组合但有Node依赖，已在独立Android宿主及子进程实跑，开发路线采用原版循环＋Python宿主；正式发行依赖与实际模型/性能验收仍未完成。
 
 **现有App与数据：** v24已保留数据更新模拟器，默认备注问题已修正；三个作品均通过正常新版本机制去掉无意义备注，原回答/备注草稿和棋子状态保留。落子/撤销/重新开始/刷新恢复的已有针对性证据继续有效；App仍用原Openai/gpt-6.1-sol配置，Jev/当前模型决策保持。总体视觉、Jev实连、小米13及真实双端/历史迁入仍未验收，不因本轮设计重复构建APK。
 
-**H1实现与证据：** 新增`experiments/harness-headless/`，锁定DeepSeek原包0.2.2-rc.1/21个依赖，公开host API组合，无CLI/shell/JSONL。桌面Node24.21.0工具往返、错误参数修正、执行中取消三项通过；同一原包以完整目录进入独立`com.nautilus.harnesscheck`，在emulator-5556 / Node24.22.1本机三项通过，明确结束进程后新PID重开同样通过。无付费模型请求、无生产账户/库/网络权限；不是持久执行恢复。宿主采用fogtape/nodejs-mobile预发布候选，下载摘要/包内库与1090个依赖文件匹配；源码/许可/合成JSON结果见[复用记录](../../experiments/harness-headless/REUSE.md)。约45MB检查APK、单次内存/耗时已记录，不能当正式App增量或性能分布。构建中C++标准、Gradle配置及报告读取已定向处理；单文件打包因上游相对package.json读取失败，改为保留原包目录，未改核心。
+**H1实现与证据：** `experiments/harness-headless/`直接使用DeepSeek0.2.2-rc.1原包与21个固定依赖；已新增`backend/app/harness_{model,process,usage}.py`和`bridge.mjs`，保留原ToolSession四协议、密钥/签名/回执在Python，Node经私有父子管道请求模型与工具。16项不同bridge检查、34项手算用量检查通过；涵盖原生续传/签名/ID、schema修正、unknown/truncated失败、模型/工具及启动前取消、撤权和前缀/回执篡改。旧ToolSession/搜索未改，既有有效证据复用。电脑真实deepseek-flash合成请求仍network_error（1步骤/0工具/3891ms），凭据摘要不变；不能推广到App另一配置，费用未知，没有模型成功或产品效率结论。
 
-**本轮范围与下一项：** 生产业务、schema、trial及v24保持；独立检查包已停止，回到原App。下一项H1的现有Provider桥与Android依赖维护/包体成本决策，随后H2可靠存储与恢复；H3作品反馈、H4能力整合、H5真实强产品对照、H6启用验收尚未完成。机器可读数据仅为脚本模型工程证据，无产品效率排名；不能据此关闭完整harness目标。
+**Android与工程选型：** 原JNI检查证据保留，另用已安装只读native runner在独立子进程跑通三条原包脚本流，父子PID分离、退出0；无网络/生产App权限。单次子进程执行614ms，主进程PSS35752→41578KiB，子进程峰值RSS123764KiB；约46.8MB增量构建检查APK不是正式包体增量，也不是性能分布。工程路线确定为DeepSeek原版循环＋Python领域宿主＋Android本机子进程；Node Mobile预发布候选尚未进入正式App，来源构建/许可、ARM64与实际App另验。代码、固定来源、实际合成/失败JSON和限制见[复用记录](../../experiments/harness-headless/REUSE.md)。
+
+**本轮范围与下一项：** 生产入口、schema、trial及v24保持；检查包已停止并回到原App。下一项H2复用上游SessionPersistence/检查点合同，建立执行日志、稳定操作键和本地回执，实测写入前后崩溃窗口；保留进程重启不自动付费调用/重放写入、私有资料不形成第二档案。H3作品反馈、H4能力整合、H5真实强产品对照、H6启用验收未完成；本轮不宣称完整harness或效率目标完成。
 
 **11-04 学习室标题与滚动修正（v16已在模拟器打开，待作者体验）：** 作者否定v15装饰改形和动画卡顿。恢复原C1红黑SVG轮廓与字距，标题区域和装饰内部透明；改为独立标题位移＋正文裁剪，滚动容器尺寸不变、输入框保持底部。显隐状态留在聊天面板，不再使整页重渲染/自动跟随互相触发；用户手势门控、18px反向阈值、切换对话复位和减少动态偏好已接入。修复通用`.ai-room`覆盖场景flex布局的优先级。文件：`AiLearningRoom.tsx`、`LearningRoomLayout.tsx`、`ConversationTitle.tsx`、`study-room.css`、`formal-room.spec.ts`及Android版本/README。TSC/Vite与定向Playwright通过，覆盖显隐后无反弹、滚动区几何不变、输入栏贴底、原装饰及菜单/编辑/附件/宽窄屏；Android ARM64 release含lint通过，包内77项网页资源匹配。无schema、业务或真实迁移变更；v16仅本地模拟器更新，不交付APK。下一项作者体验动画和原装饰，真机流畅度未验收。
 
@@ -2053,3 +2055,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-07：按作者完整harness目标建立三份设计文档，核查固定版本DeepSeek/Codex/OpenCode源码及Claude Code公开边界；定义原包可行性、可靠循环、作品反馈、能力整合、真实评测和启用阶段。更新确认方向与当前顺序；生产代码、schema及v24不变，下一项H1原包组合。
 
 - 2026-11-07：H1开始落地，直接安装固定DeepSeek core原包，桌面三条脚本模型执行流通过；独立无网络Android宿主本机运行同三条并通过，新PID重开再通过。记录真实包体/时间/内存及公开依赖许可，未接真实模型或持久恢复、未采用生产Node依赖；原App/v24/数据不变，检查包停止，下一项Provider桥与移动宿主选型。
+
+- 2026-11-07：H1新增四协议Python桥、父子管道与精确用量映射，16项bridge和34项用量检查通过；未改旧搜索/ToolSession。独立Android native runner的三条原包流通过并确认父子PID及退出；选择原版core＋Python宿主＋手机本机子进程开发路线。电脑默认DeepSeek真实请求network_error且零工具执行，记录失败而不代表App其他配置。原v24/数据不变，下一项H2执行日志/检查点/幂等回执。

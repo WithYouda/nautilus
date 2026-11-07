@@ -29,7 +29,7 @@ android {
 
 tasks.named("preBuild") {
     doFirst {
-        for (name in listOf("libnode.so", "libc++_shared.so", "libharness_probe.so")) {
+        for (name in listOf("libnode.so", "libc++_shared.so", "libharness_probe.so", "libharness_runner.so")) {
             check(layout.buildDirectory.file("probe-libs/$probeAbi/$name").get().asFile.isFile) {
                 "Run prepare.py --abi $probeAbi before building the probe"
             }

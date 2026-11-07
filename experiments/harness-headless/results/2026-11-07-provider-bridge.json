@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "scope": "H1 provider bridge and Android child hosting; not a product benchmark",
+  "core_version": "@deepseek-ai/dsh-agent-loop 0.2.2-rc.1",
+  "source_sha256": {
+    "backend/app/harness_model.py": "a67b1e7bf04d2a48228f0425f87192dff35cfe1ea591e400d4c6033cb093a61e",
+    "backend/app/harness_process.py": "152e3a189f0ef42e820b130dbff846bc8159c0fd9600fdd07b93addd879dde14",
+    "backend/app/harness_usage.py": "e7dc232840025e7d39b686b92cfd7b48dee1d5dceb9338e0ae87df8bba61fc64",
+    "experiments/harness-headless/bridge.mjs": "69be41dcb8f9ce757a07d196ae93e71193de1805c46d315845eb0ca8aef99292",
+    "experiments/harness-headless/android/src/main/cpp/runner.cpp": "01731ba334bd0aa5e0b1d3597fce208073351ec23bce8c7c94772588ec8bb655",
+    "experiments/harness-headless/android/src/main/java/com/nautilus/harnesscheck/MainActivity.java": "3de450cce91f1bb33ff554f811fcd0f2076d959cfeac430e9833f3748526e0d7"
+  },
+  "focused_checks": {
+    "usage_unit_cases": 34,
+    "bridge_cases": 16,
+    "android_child_scripted_cases": 3
+  },
+  "bridge_evidence": [
+    {
+      "selection": "context/outcome mutation cases",
+      "passed": 4,
+      "scope": "Python frozen-prefix and host-outcome admission"
+    },
+    {
+      "selection": "native continuation openai_compatible",
+      "passed": 1,
+      "scope": "original Node core and actual Python wire adapter"
+    },
+    {
+      "selection": "remaining selected integration cases except Anthropic",
+      "passed": 10,
+      "scope": "Responses/Gemini, schema repair, unknown/truncated, cancellation and revocation"
+    },
+    {
+      "selection": "native continuation anthropic",
+      "passed": 1,
+      "scope": "native thinking signature and tool result roundtrip"
+    }
+  ],
+  "corrected_setup_issues": [
+    "DeepSeek toolOrder requires its unlisted-tools marker",
+    "Anthropic fixture needs an explicit output limit to avoid unrelated catalog lookup",
+    "Anthropic fixture now sends text/thinking/tool deltas and block-stop events"
+  ],
+  "real_provider": {
+    "scope": "H1 real provider smoke; synthetic input; no product ranking",
+    "created_at": "2026-11-06T23:47:54.356740+00:00",
+    "provider_source": "desktop trial default via provider_runtime; no conversation overrides",
+    "provider_kind": "openai_compatible",
+    "model": "deepseek-flash",
+    "timeout_seconds": 60,
+    "elapsed_ms": 3891,
+    "credential_files_unchanged": true,
+    "cost": null,
+    "op": "finished",
+    "status": "failed",
+    "ending": {
+      "kind": "error",
+      "error": {
+        "message": "无法连接提供方：ConnectError",
+        "code": "UNKNOWN"
+      }
+    },
+    "errors": [
+      {
+        "name": "LlmError",
+        "code": "UNKNOWN"
+      }
+    ],
+    "text": "",
+    "event_types": [
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "system/message",
+      "user/message",
+      "request/header",
+      "request/context",
+      "assistant/attempt",
+      "step/end",
+      "turn/end"
+    ],
+    "model_steps": 1,
+    "usage": [
+      {}
+    ],
+    "tool_executions": 0,
+    "host_errors": [
+      {
+        "operation": "model",
+        "code": "network_error"
+      }
+    ],
+    "task_passed": false
+  },
+  "android_child": {
+    "host": {
+      "unpack_ms": 3034,
+      "before_library_pss_kib": 35752,
+      "host_mode": "child-process",
+      "exit_code": 0,
+      "node_execution_ms": 614,
+      "after_execution_pss_kib": 41578,
+      "host_total_ms": 3663,
+      "pid": 17035,
+      "product_integration": false
+    },
+    "report": {
+      "schema_version": 1,
+      "experiment": "DeepSeek public headless core",
+      "created_at": "2026-11-06T23:51:01.834Z",
+      "source_review_commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "npm_package_version": "0.2.2-rc.1",
+      "node": "v24.22.1",
+      "platform": "android",
+      "arch": "x64",
+      "pid": 17092,
+      "parent_pid": 17035,
+      "process_memory": {
+        "rss_bytes": 80015360,
+        "peak_rss_kib": 123764
+      },
+      "model": "scripted-model",
+      "paid_model_requests": 0,
+      "persistence": "memory-only",
+      "production_integration": false,
+      "android_product_verified": false,
+      "results": [
+        {
+          "case_id": "tool-roundtrip",
+          "status": "passed",
+          "model_calls": 2,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 99.653
+        },
+        {
+          "case_id": "invalid-arguments-repaired",
+          "status": "passed",
+          "model_calls": 3,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "step/start",
+            "assistant/message",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "completed"
+            }
+          ],
+          "elapsed_ms": 21.36
+        },
+        {
+          "case_id": "cancel-active-tool",
+          "status": "passed",
+          "model_calls": 1,
+          "event_types": [
+            "agent/inbox/spliced",
+            "turn/start",
+            "agent/inbox/spliced",
+            "step/start",
+            "system/message",
+            "user/message",
+            "request/header",
+            "request/context",
+            "assistant/message",
+            "tool/call",
+            "tool/result",
+            "step/end",
+            "turn/end"
+          ],
+          "turn_endings": [
+            {
+              "kind": "aborted",
+              "reason": {
+                "kind": "user"
+              }
+            }
+          ],
+          "elapsed_ms": 20.667
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Real desktop provider attempt failed at network connection; no successful live model loop yet",
+    "Android child test uses scripted models; Python provider bridge was exercised on desktop",
+    "No durable execution recovery or production enablement",
+    "Only x86_64 emulator execution; no ARM64 real-device result",
+    "Counters and one-off host timings are not product efficiency rankings"
+  ]
+}

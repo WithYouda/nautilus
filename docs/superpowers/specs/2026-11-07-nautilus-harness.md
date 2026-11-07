@@ -50,9 +50,9 @@ Harness 是模型之外使任务能够持续执行的系统：准备上下文、
 
 DeepSeek 的 `AgentLoop` 必需 `agents/sessions/llm/tools/systemPrompt/sessionProjections`，可用自定义存储而不带 CLI/JSONL；但入口引用 `node:crypto`，必需 agent 包使用 `AsyncLocalStorage`，session 包引用 `node:path`。Python SDK 也不能在未核查的情况下视为 Python 原生循环。普通 WebView/JS 引擎不天然满足这些依赖。
 
-候选路线按下列顺序评估，**H1 阶段门之前不改生产运行架构**：
+H1已取得原包、四协议Python桥和Android本机子进程证据，**采用路线1进入H2开发，尚未启用生产入口**；以下保留选型顺序和替代条件：
 
-1. 原样组合 DeepSeek headless core + Nautilus 宿主适配。验证 Node 兼容 Android 宿主的可维护性、生命周期、包增量、启动/内存和事件传输开销；桌面可用只算第一半。
+1. 原样组合 DeepSeek headless core + Nautilus Python宿主适配，Node运行在独立子进程。Android复用已安装只读native executable的托管模式，不在主应用JVM内常驻Node；x86_64模拟器已实跑，具体数据见[复用记录](../../../experiments/harness-headless/REUSE.md)。当前Node Mobile预发布构建仅作开发候选；发行前仍须完成来源/构建/许可、ARM64、实际App和资源影响验证。
 2. 若完整 core 的移动端代价不合适，评估可独立复用的 OpenCode loop 模块及依赖闭包。不能因为用了 TypeScript 就假定能放入 WebView。
 3. 前两条均不符合本机约束时，从已定位的许可源码做**明确标记的窄移植**，复用上游算法与行为夹具，在现有 Python 宿主运行；列出原文件、变更和差分测试。此路线是源码衍生移植，不写成“原包集成”，也不另造通用插件框架。
 
@@ -92,6 +92,8 @@ flowchart TD
 | `Verifier` | 输入候选版本及已声明要求，返回实际检查、失败定位、环境版本；不把“模型说成功”当执行成功 |
 
 首片只实现当前需要的工具；上述是兼容边界，不要求先搭一套泛化注册服务。现有外发批准、所选资料检查、ProviderLease 和会话访问控制继续由宿主执行。
+
+H1实际接线采用专属父子管道，无监听端口；容量检查沿用当前可用内存，不截断正文。Python保留单个ToolSession及四协议原生历史，Node仅携带不透明step引用；每次续传核对冻结前缀、实际assistant投影和宿主工具回执，再回填原ToolTurn对象。未知结束状态不得映射为成功，取消等待真实请求/工具退出，用量未知和失败尝试保留。尚未支持运行中编辑/压缩/新系统消息，出现时明确拒绝；H4需实现显式上下文重建，不能静默忽略。malformed JSON保持旧协议失败；合法JSON的schema错误已能反馈修正，后续延迟语法校验须按协议单独设计，不能伪造签名或原始输入。
 
 ### 4.2 运行与步骤状态
 
