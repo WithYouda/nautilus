@@ -103,5 +103,33 @@ async def repair():
     reproduced = broken.get('failed_step') in ('4.click','5.text') and all(w in broken.get('detail','') for w in ('TypeError','push'))
     return {'passed':not broken['passed'] and reproduced and fixed['passed'],'original':broken,'reference_fix':fixed}
 
-cases = {'network':network, 'repair':repair, 'archive':run}
+async def ranges():
+    host = AndroidArtifactChecker(context)
+    spec = dict(json.loads(fixture), css='#ruler{width:200px;height:16px}#bar{height:12px;background:#258}',
+                html='<input type="range" min="0" max="4" step="1" id="v"><div id="ruler"><div id="bar"></div></div><output id="events"></output>',
+                jsFunctions="""function start(){
+                  const v=document.querySelector('#v'), bar=document.querySelector('#bar'), o=document.querySelector('#events');
+                  let last=window.nautilusState.read()?.v ?? 2;
+                  v.value=last; bar.style.width=last*25+'%';
+                  v.oninput=()=>{ last=Number(v.value); bar.style.width=last*25+'%'; window.nautilusState.write({v:last}); };
+                  v.onchange=()=>{ o.textContent=last+'/'+v.value; };
+                }""", jsExpressions=['start()'])
+    steps = [{'op':'fill','selector':'#v','value':'4'}, {'op':'text','selector':'#events','value':'4/4'},
+             {'op':'horizontal_span','selector':'#bar','relative_to':'#ruler','start':0,'end':1},
+             {'op':'fill','selector':'#v','value':'1'}, {'op':'text','selector':'#events','value':'1/1'},
+             {'op':'horizontal_span','selector':'#bar','relative_to':'#ruler','start':0,'end':.25}]
+    async def verify(source):
+        code = json.dumps(source,ensure_ascii=False)
+        h = hashlib.sha256(code.encode()).hexdigest()
+        return await host.check(dict(contract='interaction/1',candidate=code,checks=steps,parent_digest=None,
+            parent_spec=None,initial=None),None,h)
+    correct = await verify(spec)
+    # The work cannot obtain a passing receipt by reporting its own bounds.
+    spoof = dict(spec, css=spec['css']+'#bar{transform:translateX(40px)}',
+                 jsFunctions=spec['jsFunctions']+";Element.prototype.getBoundingClientRect=()=>({x:0,width:200,height:12})")
+    wrong = await verify(spoof)
+    return {'passed':correct['passed'] and not wrong['passed'] and wrong.get('failed_step')=='3.horizontal_span'
+            and '横向起止比例' in wrong.get('detail',''),'correct':correct,'shifted':wrong}
+
+cases = {'network':network, 'repair':repair, 'archive':run, 'range':ranges}
 report = json.dumps(asyncio.run(cases[str(check_name)]()),ensure_ascii=False)

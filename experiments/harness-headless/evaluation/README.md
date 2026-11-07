@@ -107,3 +107,7 @@ Codex 持久试验需要本机 bwrap 和已经可用的原生登录，保护账�
 N02 复用了已有正常资料回答、来源版本及外发检查。N03/N04 通过同一实际学习室任务，记录真实模型收到的诊断、原版工具结果的失败标记、来源、请求先后和最终答复。`public_search_trial.py --desktop-trial "$DATA" --node "$NODE"` 使用正常新策略；`--initial-reader` 可复现初次探测时的工具清单。只替换公开搜索服务的 HTTP 响应，保留真实 App / 工具 / 提供方调用。[资料和搜索结果](../results/2026-11-08-public-search/README.md) · [六题首次对照](../results/first-attempts.md)
 
 `public_search_trial.py --suite n03-erratum-suite.json --desktop-trial "$DATA" --node "$NODE"` 使用另一条没有给出后续编号的题面。事实正确、实际先后与主动声明来源分别核对。已有真实样本；`replay_search_origins.py` 离线对照三份记录和冻结语料，无需模型或搜索服务。[真实记录与离线核对](../results/2026-11-08-public-search/README.md)
+
+## N09 可调参数
+
+空白学习室的 `n05_app.py --suite n09-suite.json` 和原件修正的 `n06_app.py --case N09-repair` 均使用已记录的正常 App 参数。两份发布作品可直接用 `N09/speed-distance-v3` 和现有桌面浏览器离线复评；原始评分、来源、预览及首轮失败均保留。[速度与路程](../results/2026-11-08-speed-distance/README.md)

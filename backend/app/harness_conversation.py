@@ -78,6 +78,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
     from .artifact_creation import ArtifactCreation, creation_prompt
     previous = snapshot.get('executor') or {}
+    allow_span = previous.get('adapter_version', 2) >= 12
     window_enabled = previous.get('adapter_version', 2) >= 5
     if window_enabled:
         executor['adapter_version'] = previous['adapter_version']
@@ -86,7 +87,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     compact = False
     available_work_tools = None
     if checked_work and previous.get('adapter_version', 2) >= 4:
-        creator = ArtifactCreation(journal, checker, check)
+        creator = ArtifactCreation(journal, checker, check, allow_span=allow_span)
         executor.update(adapter_version=previous['adapter_version'], creation_contract=CONTRACT)
     if artifact:
         tools.append(artifact.tool(references, restored['sources']))
@@ -94,7 +95,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             # Previously started runs retain their original model tools and prompt.
             local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
             executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
-            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator)
+            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator, allow_span=allow_span)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):

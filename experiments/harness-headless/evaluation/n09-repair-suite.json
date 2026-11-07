@@ -1,0 +1,15 @@
+{
+  "suite_version": "nautilus-n09-repair/1",
+  "case_id": "N09-repair",
+  "task": "两个读数会随速度变化，但横条是从标尺的 8 右边开始画的，图上读不出这两个距离。请先核实原图的位置，再只修正两条横条与同一把标尺的对齐。保留速度滑块、读数和原回答；核实不同速度下横条的起点、长度与读数相符。",
+  "seed_task": "做一个可以直接操作的匀速运动学习演示。我想看速度改变时，同一段时间能走多远。用水平滑块把速度从 0 到 4 米/秒按整数调节，默认 2。用同一把固定 0 到 8 米的水平标尺，从左侧零点分别画两条横条：蓝条表示 1 秒，红条表示 2 秒。在标尺同一行标出 0 和 8；两条读数分别写成“1 秒：…米”和“2 秒：…米”。拖动滑块时一起更新读数和横条。",
+  "fixture": "experiments/harness-headless/results/2026-11-08-speed-distance/candidates/7a3e5fe73e9051133fff4f08cdcea273f1e9393b0ca1d4e4ec844226fbf45edc.json",
+  "submitted_state": null,
+  "grader": "N09/speed-distance-v2",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 210,
+  "runs": [
+    "nautilus-core"
+  ],
+  "boundary": "One follow-up on the exact saved first artifact via normal App revision; starting record replayed in an isolated database. Regrade visible bars from the identical numeric exercise with the incidental ruler-width gate removed. Keep original grade and correction separate."
+}

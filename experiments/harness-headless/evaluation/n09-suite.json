@@ -1,0 +1,10 @@
+{
+  "suite_version": "nautilus-n09-motion/1",
+  "case_id": "N09",
+  "task": "做一个可以直接操作的匀速运动学习演示。我想看速度改变时，同一段时间能走多远。用水平滑块把速度从 0 到 4 米/秒按整数调节，默认 2。用同一把固定 0 到 8 米的水平标尺，从左侧零点分别画两条横条：蓝条表示 1 秒，红条表示 2 秒。在标尺同一行标出 0 和 8；两条读数分别写成“1 秒：…米”和“2 秒：…米”。拖动滑块时一起更新读数和横条。",
+  "grader": "N09/speed-distance-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 180,
+  "runs": ["nautilus-core"],
+  "criteria": "From a blank learning-room chat grade only the published work. Change its actual slider with pointer input: default 2, zero, drag to 4, then 1. For each, read the two distances. Compare the rendered blue and red spans to the visible fixed ruler at speeds 1, 2 and 4 relative to zero. Keep the first real attempt and stop; use saved work for diagnosis."
+}

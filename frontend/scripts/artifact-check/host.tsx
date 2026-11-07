@@ -1,5 +1,6 @@
 // Isolated verification origin. Use the exact production renderer and local
 // draft implementation. Only the isolated verifier page loads this entry.
+import { horizontalSpan } from './horizontal-span.mjs';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import GenerativeWidget from '../../src/GenerativeWidget';
@@ -13,7 +14,7 @@ const owner = 'verifier', scope = 'artifact-check';
 const root = createRoot(document.getElementById('root')!);
 
 Object.assign(window, {
-  describeState: widgetStateShape,
+  horizontalSpan, describeState: widgetStateShape,
   compatibleState: compatibleWidgetState,
   readDraft(answer: string) {
     const draft = readLocalDraft<{ text: string }>(interactiveDraftKey(owner, 'conversation', scope, answer));

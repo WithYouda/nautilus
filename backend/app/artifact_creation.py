@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from .artifact_revision import (
-    CONTRACT, MAX_CANDIDATES, MAX_CHECKS, apply_edits, candidate_code, check_plan,
+    CONTRACT, MAX_CANDIDATES, MAX_CHECKS, SPAN_GUIDE, apply_edits, candidate_code, check_plan, check_schema,
     fence, parameters, previous_pass, strings, validate_edit, verify_answer,
 )
 from .generative_ui import ARTIFACT_EXECUTION_GUIDE, CONTENT_FIELDS, DIRECT_ARTIFACT_DELIVERY, generation_allowed
@@ -33,8 +33,9 @@ def creation_prompt(messages, *, compact=False):
 
 
 class ArtifactCreation:
-    def __init__(self, journal, checker, check):
+    def __init__(self, journal, checker, check, *, allow_span=False):
         self.journal, self.checker, self.check = journal, checker, check
+        self.allow_span = allow_span
 
     def records(self, name):
         return [r for r in self.journal.effects() if r['tool_name'] == name]
@@ -54,8 +55,7 @@ class ArtifactCreation:
 
     def tool(self, *, compact=False, repair=False):
         string = {'type': 'string'}
-        step = {'type':'object','properties':{'op':{'type':'string','enum':['click','fill','visible','absent','text','value','state','reload']},
-                'selector':string,'value':string},'required':['op'],'additionalProperties':False}
+        step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span)
         spec = parameters({'version':{'type':'integer','enum':[2]},'initialHeight':{'type':'integer'},'css':string,
                            'html':string,'jsFunctions':string,'jsExpressions':{'type':'array','items':string}})
         properties = {'checks':{'type':'array','items':step}}
@@ -66,7 +66,7 @@ class ArtifactCreation:
                 'field':string,'old_string':string,'new_string':string})})
         description = ('修正本轮新作品，只需base_digest和新checks，修改内容时用edits做唯一匹配。' if repair else
             '创建并检查独立作品。优先直接提交spec对象与1至16项checks，包含肯定断言。空参数读取运行说明。')
-        schema = {'name':'artifact_repair' if repair else 'artifact_create','description':description,
+        schema = {'name':'artifact_repair' if repair else 'artifact_create','description':description + (SPAN_GUIDE if self.allow_span else ''),
                   'parameters':{'type':'object','properties':properties,'additionalProperties':False}}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
@@ -165,8 +165,8 @@ class ArtifactCreation:
                 if (checks is None and 'code' in args and not candidates) or retry_smoke:
                     checks = SMOKE
                 else:
-                    check_plan(checks)
-                    if not any(s['op'] in ('visible','text','value','state') for s in checks):
+                    check_plan(checks, allow_span=self.allow_span)
+                    if not any(s['op'] in ('visible','text','value','state','horizontal_span') for s in checks):
                         raise HarnessToolError('新作品需要肯定断言')
             except HarnessToolError as error:
                 raise HarnessToolError(canonical({'candidate_digest':version,'detail':str(error),

@@ -136,3 +136,7 @@ R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` �
 ## H4 · 长参数和历史回答
 
 新运行同样直接调用已接入的 DeepSeek 配对边界。宿主用权威协议原文和经确认的回执生成步骤记录，并按当前权限找回助手正文、参数或结果。检查点只作用于出站副本。DeepSeek 的通用模型摘要器不参与此路径。原包循环、模拟容量拒绝及持久化恢复的覆盖范围见[窗口检查](../../backend/tests/test_harness_window.py)。
+
+## H4 · 可调参数作品
+
+桌面沿用项目锁定的 Playwright 1.62.1，按真实控件和 Chromium 渲染框核验。Android 私有观察器适配其 range fill 的设置、浏览器规范值回读、input/change 分派语义，并在候选运行前保存 DOM 原始方法，校验本次命中的实际目标。打包时从同一依赖复制 LICENSE、NOTICE。作品模型与检查器共用已有 DeepSeek 循环和回执，学习室没有新增任意脚本工具。[Playwright 来源](https://github.com/microsoft/playwright/blob/v1.62.1/packages/injected/src/injectedScript.ts) · [N09 结果](results/2026-11-08-speed-distance/README.md)

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { probeCompatibility } from './compatibility.mjs';
+import { horizontalSpan } from './horizontal-span.mjs';
 import { digest, withBrowser } from './browser.mjs';
 
 export async function verifyInteraction(request) {
@@ -25,7 +26,7 @@ export async function verifyInteraction(request) {
         await expect(page.locator('[data-check-answer="' + answer + '"] iframe[data-executed=true]')).toHaveCount(1, { timeout: 3500 });
         await healthy();
       }
-      if (checks.length && checks.every(check => !['text', 'value', 'visible', 'state'].includes(check.op))) {
+      if (checks.length && checks.every(check => !['text', 'value', 'visible', 'state', 'horizontal_span'].includes(check.op))) {
         stage = 'parent_removal_target';
         await mount('parent', request.parent_spec, request.parent_digest);
         const targets = checks.filter(check => check.op === 'absent');
@@ -64,6 +65,17 @@ export async function verifyInteraction(request) {
           const options = { timeout: 1800 };
           if (check.op === 'click') await node.click(options);
           else if (check.op === 'fill') await node.fill(check.value, options);
+          else if (check.op === 'horizontal_span') {
+            const reference = frame.locator('css=' + check.relative_to);
+            let actual;
+            try {
+              await expect.poll(async () => {
+                const [a,b] = await Promise.all([node.boundingBox(options),reference.boundingBox(options)]);
+                actual = horizontalSpan(a,b,check.start,check.end);
+                return actual.passed;
+              },options).toBe(true);
+            } catch(error) { throw Error(actual?.detail ?? error.message); }
+          }
           else if (check.op === 'visible') await expect(node).toBeVisible(options);
           else if (check.op === 'absent') await expect(node).toHaveCount(0, options);
           else if (check.op === 'text') await expect(node).toHaveText(check.value, options);

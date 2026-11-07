@@ -16,7 +16,8 @@ MAX_CANDIDATES = 3
 MAX_CHECKS = 3
 MAX_INSPECTIONS = 2
 CHECK_OPS = {'click', 'fill', 'visible', 'absent', 'text', 'value', 'state', 'reload'}
-ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state'}
+ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state', 'horizontal_span'}
+SPAN_GUIDE = ' 对标尺、横条等需要实际对齐的图形，用horizontal_span断言：selector的左右端应位于relative_to元素宽度的start、end比例处（0至1）。'
 
 
 def previous_pass(attempts, key, info):
@@ -32,11 +33,21 @@ def previous_pass(attempts, key, info):
     return None
 
 
-def check_plan(value):
+def check_schema(operations, allow_span):
+    props = {'op':{'type':'string','enum':list(operations)}, 'selector':{'type':'string'}, 'value':{'type':'string'}}
+    if allow_span:
+        props['op']['enum'].append('horizontal_span')
+        props.update(relative_to={'type':'string'}, start={'type':'number','minimum':0,'maximum':1},
+                     end={'type':'number','minimum':0,'maximum':1})
+    return {'type':'object','properties':props,'required':['op'],'additionalProperties':False}
+
+
+def check_plan(value, *, allow_span=False):
     if type(value) is not list or not 1 <= len(value) <= 16:
         raise HarnessToolError('请提供1至16个实际操作或断言')
     for index, item in enumerate(value, 1):
-        if not isinstance(item, dict) or not isinstance(item.get('op'), str) or item['op'] not in CHECK_OPS:
+        if not isinstance(item, dict) or not isinstance(item.get('op'), str) or (
+                item['op'] not in CHECK_OPS and not (allow_span and item['op'] == 'horizontal_span')):
             raise HarnessToolError('作品检查动作无效')
         op = item['op']
         fields = {'op'}
@@ -45,6 +56,13 @@ def check_plan(value):
             selector = item.get('selector')
             if not isinstance(selector, str) or not 1 <= len(selector.strip()) <= 320 or '>>' in selector:
                 raise HarnessToolError('请使用作品内的单个CSS选择器')
+        if op == 'horizontal_span':
+            fields.update(('relative_to','start','end'))
+            reference = item.get('relative_to')
+            if (not isinstance(reference,str) or not 1 <= len(reference.strip()) <= 320 or '>>' in reference
+                    or any(type(item.get(k)) not in (int,float) for k in ('start','end'))
+                    or not 0 <= item['start'] <= item['end'] <= 1):
+                raise HarnessToolError('horizontal_span需要参照元素及从0到1的有序起止比例')
         if op in ('text', 'value', 'state', 'fill'):
             fields.add('value')
             if not isinstance(item.get('value'), str) or len(item['value']) > 4000:
@@ -151,10 +169,11 @@ def apply_edits(code, edits):
 
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker, *, local_edits=True, creator=None):
+    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
+        self.allow_span = allow_span
 
     @property
     def parent(self):
@@ -248,7 +267,7 @@ class ArtifactRevision:
     def validate_inspect(self, args):
         if not isinstance(args, dict) or set(args) != {'parent_digest', 'checks'} or args['parent_digest'] != self.parent:
             raise HarnessToolError('请选择本轮原作品及需要检查的操作')
-        check_plan(args['checks'])
+        check_plan(args['checks'], allow_span=self.allow_span)
 
     async def inspect(self, args, call_id):
         self.validate_inspect(args)
@@ -305,11 +324,10 @@ class ArtifactRevision:
         self.journal.apply_transactional(key, name, info, lambda *_: result)
         return result
 
-    @staticmethod
-    def validate_verify(args):
+    def validate_verify(self, args):
         if not isinstance(args, dict) or set(args) != {'candidate_digest', 'checks'} or not isinstance(args['candidate_digest'], str):
             raise HarnessToolError('请选择本轮候选及需要检查的操作')
-        check_plan(args['checks'])
+        check_plan(args['checks'], allow_span=self.allow_span)
 
     def approved(self, args):
         strings(args, ('candidate_digest', 'receipt'))
@@ -330,9 +348,7 @@ class ArtifactRevision:
 
     def tools(self):
         string = {'type': 'string'}
-        step = {'type': 'object', 'properties': {
-            'op': {'type': 'string', 'enum': sorted(CHECK_OPS)}, 'selector': string, 'value': string},
-            'required': ['op'], 'additionalProperties': False}
+        step = check_schema(sorted(CHECK_OPS), self.allow_span)
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
         tools = [
@@ -349,7 +365,8 @@ class ArtifactRevision:
                 self.validate_inspect, unavailable, execute_scoped=self.inspect,
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=True),step_receipt=True),
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'
-                'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。',
+                'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。' +
+                (SPAN_GUIDE if self.allow_span else ''),
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),
                 self.validate_verify, unavailable, execute_scoped=self.verify,
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=False),step_receipt=True),

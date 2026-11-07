@@ -105,22 +105,26 @@ class Interaction:
         require(isinstance(value, dict), '选择器无效')
         return value
 
-    def fields(self, selector=None, first=False):
+    def fields(self, selector=None, first=False, range_value=None, relative_to=None):
         key = uuid4().hex
-        self.until(lambda: self.eval('window.measureLogicalState(' + ','.join(js(arg) for arg in (key, selector, first)) + ')'), '作品观察通道未就绪', 1)
+        self.until(lambda: self.eval('window.measureLogicalState(' + ','.join(js(arg) for arg in (key, selector, first, range_value, relative_to)) + ')'), '作品观察通道未就绪', 1)
         self.until(lambda: self.eval('window.measuredState?.key===' + js(key)), '无法读取作品逻辑状态')
         return self.eval('window.measuredState')
 
     def state(self):
         return self.fields()['state']
 
-    def click(self, selector, node, first=False):
+    def touch_target(self, selector, node, first=False):
         require(node.get('visible') and node.get('enabled'), '目标不可点击')
         sample = self.fields(selector, first)
         target = sample['target']
         require(target and target['id'] == node['id'] and target['tag'] == node['tag'], '目标已变化或被遮挡')
         point = self.eval('window.checkerTouchPoint(' + js(target['x']) + ',' + js(target['y']) + ')')
         require(point, '目标在触摸区域之外')
+        return point, sample
+
+    def click(self, selector, node, first=False):
+        point, sample = self.touch_target(selector, node, first)
         self.view.tap(*point)
         def delivered():
             receipt = self.eval('window.checkerTouchReceipt()')
@@ -146,9 +150,28 @@ class Interaction:
         elif op == 'state':
             expected = json.loads(item['value'])
             self.until(lambda: same_value(self.state(), expected), '状态与断言不同')
+        elif op == 'horizontal_span':
+            verdict = {}
+            def measured():
+                nonlocal verdict
+                rects = self.fields(item['selector'],relative_to=item['relative_to'])['rects']
+                args = [*rects, item['start'], item['end']]
+                verdict = self.eval('window.horizontalSpan(' + ','.join(js(v) for v in args) + ')')
+                return verdict['passed']
+            try:
+                self.until(measured, '横向位置不符')
+            except ValueError as error:
+                raise ValueError(verdict.get('detail',str(error))) from error
         elif op in ('click', 'fill'):
             node = self.until(lambda: (n if (n := self.observe(item['selector'])).get('visible') else None),
                               '目标缺失、不唯一或不可操作')
+            if op == 'fill' and node.get('tag') == 'input' and node.get('type') == 'range':
+                self.touch_target(item['selector'], node)
+                value = item['value'].strip()
+                require(self.fields(item['selector'],range_value=value)['rangeFilled'], '滑块不能取这个值')
+                self.until(lambda: self.control_value(item['selector'], value), '滑块未保留指定值')
+                self.healthy()
+                return
             self.click(item['selector'], node)
             if op == 'fill':
                 require(node['tag'] in ('input', 'textarea') and node.get('type') not in ('file','password'),
@@ -248,7 +271,7 @@ def check(view, raw):
         require(request['contract'] == 'interaction/1', '检查合同无效')
         run = Interaction(view, request, digest)
         checks = request['checks']
-        if checks and not any(c['op'] in ('text','value','visible','state') for c in checks):
+        if checks and not any(c['op'] in ('text','value','visible','state','horizontal_span') for c in checks):
             stage = 'parent_removal_target'
             run.mount('parent', request['parent_spec'], request['parent_digest'], None)
             require(any(run.observe(c['selector'])['count'] for c in checks if c['op'] == 'absent'),

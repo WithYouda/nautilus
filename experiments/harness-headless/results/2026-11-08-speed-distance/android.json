@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "correct": {
+    "contract": "interaction/1",
+    "parent_digest": null,
+    "candidate_digest": "e14a7d570305fc4ab8556f33f88240a493a772f8e70e83104c35e682aaa41a00",
+    "passed": true,
+    "steps": [
+      "render",
+      "1.fill",
+      "2.text",
+      "3.horizontal_span",
+      "4.fill",
+      "5.text",
+      "6.horizontal_span",
+      "reload_state"
+    ]
+  },
+  "shifted": {
+    "contract": "interaction/1",
+    "parent_digest": null,
+    "candidate_digest": "8025c8627ecabd505e7c65251b4643fd21dcec959025ec18a029dafefae38975",
+    "passed": false,
+    "steps": [
+      "render",
+      "1.fill",
+      "2.text"
+    ],
+    "failed_step": "3.horizontal_span",
+    "detail": "横向起止比例为 0.200、1.200，期望 0、1"
+  },
+  "webview": "124.0.6367.219",
+  "device": "Nautilus_S5_Check",
+  "installed_version_code": 33,
+  "previous_version_code": 32,
+  "learning_schema": "058_harness_execution",
+  "existing_counts_preserved": true
+}

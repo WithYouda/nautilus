@@ -23,9 +23,17 @@
     const scroll = Function.prototype.call.bind(Element.prototype.scrollIntoView);
     const contains = Function.prototype.call.bind(Node.prototype.contains);
     const hit = Document.prototype.elementFromPoint.bind(document);
+    const computed = window.getComputedStyle.bind(window);
+    const styleValue = Function.prototype.call.bind(CSSStyleDeclaration.prototype.getPropertyValue);
     const rectX = get(DOMRectReadOnly.prototype, 'x'), rectY = get(DOMRectReadOnly.prototype, 'y');
     const rectW = get(DOMRectReadOnly.prototype, 'width'), rectH = get(DOMRectReadOnly.prototype, 'height');
     const input = get(HTMLInputElement.prototype, 'value'), checked = get(HTMLInputElement.prototype, 'checked');
+    const inputType = get(HTMLInputElement.prototype, 'type');
+    const setInput = Function.prototype.call.bind(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set);
+    const focus = Function.prototype.call.bind(HTMLElement.prototype.focus);
+    const matchesSelector = Function.prototype.call.bind(Element.prototype.matches);
+    const dispatch = Function.prototype.call.bind(EventTarget.prototype.dispatchEvent);
+    const DOMEvent = Event;
     const textarea = get(HTMLTextAreaElement.prototype, 'value'), select = get(HTMLSelectElement.prototype, 'value');
     let intendedTarget, touchSerial = 0;
     const eventTarget = get(Event.prototype, 'target');
@@ -42,8 +50,20 @@
     window.addEventListener('unhandledrejection', event => {
       if (event.isTrusted) send({runtimeError: '作品的异步操作失败'});
     }, true);
+    function layout(selector) {
+      const nodes = query(selector);
+      if (listSize(nodes) !== 1) return null;
+      const el = item(nodes,0), style = computed(el);
+      if (styleValue(style,'visibility') !== 'visible') return null;
+      const r = bounds(el);
+      return {x:rectX(r),width:rectW(r),height:rectH(r)};
+    }
     port.onmessage = event => {
-      const { key, selector, first } = data(event);
+      const { key, selector, first, rangeValue, relativeTo } = data(event);
+      if (relativeTo) {
+        send({key,rects:[layout(selector),layout(relativeTo)]});
+        return;
+      }
       const nodes = query('input:not([type=file]):not([type=password]),textarea,select');
       const fields = [];
       let focused = -1;
@@ -54,19 +74,34 @@
           configurable: true, enumerable: true});
         if (active(document) === el) focused = i;
       }
-      let target = null;
+      let target = null, rangeFilled = false;
       if (selector) {
         const matches = query(selector);
         if (listSize(matches) === 1 || (first && listSize(matches) > 0)) {
           const el = item(matches, 0);
+          const previouslyObserved = intendedTarget === el;
           intendedTarget = el;
           scroll(el, {block: 'center', inline: 'nearest', behavior: 'instant'});
           const rect = bounds(el), x = rectX(rect) + rectW(rect) / 2, y = rectY(rect) + rectH(rect) / 2;
           const hitNode = hit(x, y);
           if (hitNode === el || contains(el, hitNode)) target = {x, y, id: id(el), tag: tagName(el)};
+          // Range fill follows Playwright's injected fill implementation (Apache-2.0).
+          // The native binding requests this only after checking the hit point in the host.
+          if (typeof rangeValue === 'string' && target && previouslyObserved &&
+              tagName(el) === 'input' && inputType(el) === 'range' && !matchesSelector(el, ':disabled')) {
+            focus(el);
+            if (active(document) === el && inputType(el) === 'range' && !matchesSelector(el, ':disabled')) {
+              setInput(el, rangeValue);
+              if (input(el) === rangeValue) {
+                dispatch(el, new DOMEvent('input', {bubbles:true, composed:true}));
+                dispatch(el, new DOMEvent('change', {bubbles:true}));
+                rangeFilled = true;
+              }
+            }
+          }
         }
       }
-      send({ key, state: readState(), controls: fields, focused, target, touchSerial });
+      send({ key, state: readState(), controls: fields, focused, target, touchSerial, rangeFilled });
     };
     window.parent.postMessage({ type: 'nautilus-check-channel' }, '*', [channel.port2]);
   }
@@ -88,9 +123,9 @@
       else window.measuredState = reply.data;
     };
   });
-  window.measureLogicalState = (key, selector = null, first = false) => {
+  window.measureLogicalState = (key, selector = null, first = false, rangeValue = null, relativeTo = null) => {
     const port = ports.get(live()?.contentWindow);
-    if (port) port.postMessage({key, selector, first});
+    if (port) port.postMessage({key, selector, first, rangeValue, relativeTo});
     return !!port;
   };
   window.checkerResetMirror = () => { mirror?.remove(); mirror = null; };

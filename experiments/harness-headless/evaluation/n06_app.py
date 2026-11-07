@@ -1,5 +1,6 @@
 """Run a frozen artifact task through two App configurations and grade the saved answer."""
 import argparse
+import base64
 import asyncio
 from contextlib import nullcontext
 from dataclasses import replace
@@ -25,7 +26,7 @@ from trial_provider import default_provider
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SUITES = {'N06': 'n06-app-suite.json', 'N07': 'n07-suite.json', 'N08': 'n08-suite.json'}
+SUITES = {'N06': 'n06-app-suite.json', 'N07': 'n07-suite.json', 'N08': 'n08-suite.json', 'N09-repair':'n09-repair-suite.json'}
 
 
 def sha(data):
@@ -107,7 +108,8 @@ class RepairEvidence:
                     if isinstance(value, dict) and str(value.get('receipt','')).startswith('inspect:'):
                         detail = value.get('detail','')
                         receipts.append({'passed': value['passed'], 'failed_step': value.get('failed_step'),
-                            'observed_push_type_error': 'TypeError' in detail and 'push' in detail})
+                            'observed_push_type_error': 'TypeError' in detail and 'push' in detail,
+                            'observed_span_mismatch':'横向起止比例' in detail})
                 self.deliveries.append(receipts)
             return await send(client, request, *args, **kwargs)
         return patch.object(httpx.AsyncClient, 'send', measured)
@@ -149,7 +151,7 @@ def run(args):
         with TestClient(app) as client:
             configure(client, config.base_url, config.model, config.provider_kind, suite['provider_timeout_seconds'])
             evidence = None
-            if current and args.case == 'N08':
+            if current and args.case in ('N08','N09-repair'):
                 runtime = app.state.ai_runs.harness
                 evidence = RepairEvidence(runtime.checker)
                 app.state.ai_runs.harness = replace(runtime, checker=evidence)
@@ -193,9 +195,12 @@ def run(args):
             if args.case == 'N08':
                 request.update(reference=suite['reference_positions'], tolerance=suite['reference_tolerance'])
             checked = asyncio.run(checker.check(request, sha(parent.encode()), sha(code.encode())))
+            preview = checked.pop('preview_png',None)
+            if preview:
+                (args.artifacts / (result['candidate_sha256']+'.png')).write_bytes(base64.b64decode(preview,validate=True))
             passed = not timed_out and db_row['status'] == 'succeeded' and retained and checked['passed']
             result.update(grader_seconds=round(time.monotonic() - start, 3),
-                grader={k: v for k, v in checked.items() if k != 'detail'},
+                grader={k: v for k, v in checked.items() if k != 'detail' or args.case == 'N09-repair'},
                 reward=int(passed), failure=None if passed else 'timeout' if timed_out else db_row['error_kind'] or 'verification')
             return result
 
