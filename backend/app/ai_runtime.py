@@ -284,7 +284,7 @@ class AiRunManager:
                                 knowledge or search_run is not None and search_run.selection['mode'] == 'external') else None
                         with self.conversations.database.transaction() as connection:
                             connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
-                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 4 if self.harness.checker is not None else 2,
+                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 6,
                                                         'persistence': 'memory'}}), state.run_id))
                         stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
                                                      conversation=(self.conversations, state))

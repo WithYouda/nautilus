@@ -60,7 +60,7 @@ class HarnessRuntime:
 
 
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
-                         tools=(), available_work_tools=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
+                         tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
@@ -197,9 +197,12 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
 
     durable_tools = journal is not None and toolset is not None
     frozen_binding = {**(binding or {}), **({'tool_policy_time': toolset.policy_time} if durable_tools else {})}
+    from .harness_window import WINDOW_BYTES
     session = HarnessModelSession(provider, toolset.messages if toolset else messages,
         [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
+        window_bytes=WINDOW_BYTES if result_window and journal else None,
+        pressure_only=pressure_only, context_tokens=context_tokens,
         available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
             *(toolset.available_tools() if toolset and toolset.attempts < toolset.budget else [])])
             if toolset or available_work_tools else None,

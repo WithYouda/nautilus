@@ -1,0 +1,22 @@
+{
+  "case_id": "N10",
+  "suite": "n10-dependent-suite.json",
+  "split": "development",
+  "grader": "N10/register-dependent-v2",
+  "pairs": [
+    [
+      "full",
+      "window"
+    ],
+    [
+      "window",
+      "full"
+    ],
+    [
+      "full",
+      "window"
+    ]
+  ],
+  "aggregation": "all enrolled attempts; within-task differences in success, provider input/output/cache, wall time and actual request bytes; no cross-task CI from same-task repeats",
+  "seed": "provider default; not user-controlled"
+}

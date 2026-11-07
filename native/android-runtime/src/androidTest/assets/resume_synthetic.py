@@ -11,8 +11,8 @@ from app.providers import build_provider
 
 async def recover(application):
     chats, materials = application.state.conversations, application.state.materials
-    run = chats.database.fetchone("""SELECT r.* FROM ai_run r JOIN message m ON m.id=r.request_message_id
-        WHERE r.status='failed' AND r.error_kind='interrupted' AND m.content='crash-after-read'
+    run = chats.database.fetchone("""SELECT r.*,m.content AS fixture_task FROM ai_run r JOIN message m ON m.id=r.request_message_id
+        WHERE r.status='failed' AND r.error_kind='interrupted' AND m.content IN ('crash-after-read','crash-after-window')
         ORDER BY r.rowid DESC LIMIT 1""")
     assert run, 'expected the isolated interrupted synthetic run'
     owner, run_id = run['identity_id'], run['id']
@@ -34,7 +34,9 @@ async def recover(application):
                                   (owner,run_id))
     assert saved['state'] == 'interrupted'
     before = json.loads(saved['host_state_json'])['summary']
-    assert before['tool_executions'] == 1
+    window_run = run['fixture_task'] == 'crash-after-window'
+    assert before['tool_executions'] == (2 if window_run else 1)
+    if window_run: assert before['result_window']['projected_requests'] >= 1
     runtime = application.state.ai_runs.harness
     state = SimpleNamespace(identity_id=owner,conversation_id=run['conversation_id'],run_id=run_id,artifact_revision=None)
     chunks = [chunk async for chunk in runtime.stream(provider, initial, check=check,
@@ -42,10 +44,10 @@ async def recover(application):
     journal = state.harness_journal
     assert ''.join(chunk.text for chunk in chunks if chunk.kind == 'content') == 'Read the current board on Android.'
     final = journal.inspect()
-    assert final['state'] == 'succeeded' and final['host_state']['tool_executions'] == 1
-    assert final['host_state']['steps'] == before['steps'] + 1
+    assert final['state'] == 'succeeded' and final['host_state']['tool_executions'] == before['tool_executions'] + int(window_run)
+    assert final['host_state']['steps'] == before['steps'] + (2 if window_run else 1)
     return {'restored': True, 'before_epoch': saved['epoch'], 'after_epoch': final['epoch'],
-            'additional_model_requests': 1, 'repeated_tool_calls': 0, 'answer_saved_by_probe': False}
+            'additional_model_requests': 2 if window_run else 1, 'repeated_tool_calls': 0, 'answer_saved_by_probe': False}
 
 
 for _ in range(300):

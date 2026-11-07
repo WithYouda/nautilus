@@ -1,0 +1,39 @@
+{
+  "device_engineering": {
+    "checkpoint_after_reopen": "interrupted|2|18|1",
+    "model_requests_on_reopen": 0,
+    "duplicate_same_run": true,
+    "restored": true,
+    "before_epoch": 2,
+    "after_epoch": 3,
+    "additional_model_requests": 2,
+    "repeated_tool_calls": 0,
+    "answer_saved_by_probe": false,
+    "projected_before_death": true,
+    "exact_excerpt_after_restart": true,
+    "capacity_rejections": 1
+  },
+  "release": {
+    "version": 29,
+    "installed_from": 28,
+    "device": "Nautilus_S5_Check",
+    "release_sha256": "0e8c552c7eb94d73c6b1f942c178632f7572a9b05d44982efc86a1d8323968c7",
+    "learning_schema": "058_harness_execution",
+    "prior_message_conversation_enabled_provider_counts_retained": true,
+    "web_assets_matched": 90,
+    "checker_assets_matched": 4,
+    "runner_abis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "synthetic_probe_excluded": true,
+    "release_policy": "capacity-aware"
+  },
+  "normal_desktop_trial": {
+    "health": "ok",
+    "current_web_build_matched": true,
+    "migration": null
+  },
+  "process_death": "SIGKILL after the first read, a transactional write, and a projected provider request. Reopening made no requests. A changed material version and different provider configuration each prevented continuation, then explicit compatible continuation recalled the result and finished with one committed write.",
+  "scope": "The Android resume probe runs in an isolated App with a synthetic provider. The official v29 APK was installed and verified on the named emulator."
+}

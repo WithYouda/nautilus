@@ -1,6 +1,6 @@
 # DeepSeek headless core 可行性试验
 
-H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v28均已接原版循环、原作品诊断、局部编辑、独立新建和受检发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
+H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v29均已接原版循环、原作品诊断、局部编辑、独立新建和受检发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
@@ -91,3 +91,5 @@ node experiments/harness-headless/r12-boundaries.mjs "$R12_PACKAGES/node_modules
 ```
 
 [工程结果](results/2026-11-07-compaction-boundaries.json)记录成组截断、来源引用、重新载入与重复调用 ID 反例。完整 R12 仍需应用内的回执、授权和原生协议历史重建。
+
+N10 已在真实 App 及四个原生客户端运行；R12 已把较早工具结果的压缩和取回接进桌面及 Android，详见[运行结果、配对统计与限制](results/2026-11-07-context-window/README.md)。

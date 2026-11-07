@@ -41,6 +41,10 @@ def _summary(state):
     from .harness_usage import FIELDS
     result = {key: state[key] for key in ('steps', 'tool_executions', 'retry_credits')
               if type(state.get(key)) is int and state[key] >= 0}
+    if isinstance(state.get('result_window'), dict):
+        window = state['result_window']
+        result['result_window'] = {key:window[key] for key in ('projected_requests','content_bytes_saved')
+                                   if type(window.get(key)) is int and window[key] >= 0}
     if isinstance(state.get('usage'), list):
         result['usage'] = [None if item is None else {
             key: value for key, value in item.items() if key in FIELDS and type(value) is int and value >= 0}

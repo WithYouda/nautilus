@@ -123,3 +123,7 @@ Nautilus 复用原版 DeepSeek core 的工具循环、已有 SQLite 操作回执
 ## H4 · 上游压缩切点实测
 
 R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` 和已集成的同版本 `dsh-session`，比较实际导出的 `toolPairingBalancedBefore/After` 与 Nautilus 所需的调用身份检查。两个并行调用只收到一个结果时不能切，收到第二个可切；省略被覆盖事件的引用会被原版 Session 拒绝。正确替换后旧事件仍在原日志，新的 Node 进程还原了包含未完成事项的同一检查点。重复使用同一调用 ID 的两个结果仍可让上游数量检查平衡，Python 必须另核对宿主实际调用与回执。样本由宿主提供固定摘要，尚未测试真实模型总结、App 重启或跨协议继续。[包版本、摘要及运行结果](results/2026-11-07-compaction-boundaries.json)
+
+## H4 · 生产工具结果压缩
+
+正式 Node 桥直接使用同版本 MIT 原包 dsh-compaction 的 toolPairingBalancedBefore/After，向 Python 提供真实 Session 的步骤和调用/结果身份。Python 沿用实际 ToolSession 的四协议编码、宿主回执、来源引用与 WorkspaceGate；缩短操作只作用于下一次出站副本。已查阅同版本官方 dsh-compaction-tool-result-pruner 的模型无关首尾裁剪与 pruneSession 接口；该插件改写 Node Session 投影，当前实际提供方历史、原生签名和可撤回的资料在 Python。当前只在权威协议层派生请求，未把 Node 投影当作业务回执。完整任务摘要的上游复用仍待后续实现。[真实 N10 与设备回执](results/2026-11-07-context-window/README.md)。

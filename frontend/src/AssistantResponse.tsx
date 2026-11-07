@@ -51,7 +51,7 @@ function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: bool
 }
 
 const artifactActions: Record<string, string> = {
-  artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '局部修改作品',
+  harness_recall: '取回先前的结果', artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '局部修改作品',
   artifact_read: '读取原作品', artifact_create: '创作新作品', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
 };
 const actionStatus: Record<ProcessStatus, string> = {

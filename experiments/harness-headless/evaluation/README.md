@@ -71,3 +71,15 @@ Android 的 `android/check_new_board.cjs` 使用同一套操作，参数为测�
 ```
 
 N07 独立检查三手、四手、单手和空盘，各按可见棋子验证；再操作原作品的一手撤销、备注、讨论和刷新。App 的普通聊天额外使用实际回答携带的继承信息，旧备注与新版操作分别留在自己的草稿。首版按精确按钮名找“撤销”，行为复评也接受“撤销（退两手）”，只重放保存的相同候选。Android 的 `android/check_pair_undo.cjs` 可对已完成两手/单手测试的空棋盘补验触摸清空和跨版草稿，不发起模型请求。
+
+## N10 长资料与结果压缩
+
+从实际学习室选中临时知识库，在同一公开登记表和交班单中查找两站读数、修正差值和来源。App 模式包括旧执行器 `legacy`、不缩短 `full`、强制缩短 `window`、当前默认 `natural`，以及只为测量写入模型档案容量的 `known --context-size 30000`。六次开发配对的顺序记录在 `n10-pairs.json`。各原生客户端实际使用相同的 KnowledgeRun 搜索与受限读取。只有合成资料和原生客户端公开结果进入存档。
+
+```sh
+.venv/bin/python "$EVAL/n10_app.py" --mode natural --suite n10-dependent-suite.json --desktop-trial "$DATA" --node "$NODE"
+.venv/bin/python "$EVAL/n10_native.py" --desktop-trial "$DATA" --mcp-python "$MCP_PY" --opencode "$OPENCODE" --product deepseek-harness --product codex --product opencode-deepseek --product claude-code-deepseek --out "$OUT/n10-native.jsonl"
+.venv/bin/python "$EVAL/regrade_n10.py" experiments/harness-headless/results/2026-11-07-context-window/trials.jsonl
+```
+
+[逐次结果、统计及手机恢复](../results/2026-11-07-context-window/README.md)。正常桌面/Android 产品都受容量和预算门槛限制，强制对照是独立测量配置。

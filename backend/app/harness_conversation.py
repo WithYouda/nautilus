@@ -78,6 +78,9 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
     from .artifact_creation import ArtifactCreation, creation_prompt
     previous = snapshot.get('executor') or {}
+    window_enabled = previous.get('adapter_version', 2) >= 5
+    if window_enabled:
+        executor['adapter_version'] = previous['adapter_version']
     checked_work = checker is not None and generation_allowed(snapshot)
     creator = None
     compact = False
@@ -122,6 +125,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
         return {**value, 'requests': value.get('requests', [])}
 
     return {'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
+            'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
+            'context_tokens':((snapshot.get('model') or {}).get('capabilities') or {}).get('max_context_tokens'),
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,
             'binding': {'application_run_id': state.run_id,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+from contextlib import aclosing
 from dataclasses import dataclass
 import json
 import time
@@ -16,6 +17,7 @@ from uuid import uuid4
 
 from .content_resources import ensure_capacity
 from .function_tools import ToolSession, ToolTurn
+from .harness_window import RECALL, ResultWindow
 from .harness_usage import deepseek_usage, finalize_observation, usage_observation
 from .harness_journal import canonical, digest, HarnessJournalError
 from .provider_network import ProviderDiagnostics
@@ -80,7 +82,8 @@ class HarnessModelSession:
     def __init__(self, provider, messages: list[dict], tools: list[HarnessTool], *,
                  check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
-                 runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None):
+                 runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
+                 pressure_only=False, context_tokens=None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -99,6 +102,11 @@ class HarnessModelSession:
         self.partial_bytes = 0
         self.last_partial_flush = -float('inf')
         self.session = ToolSession(provider, messages)
+        self.window = (ResultWindow(window_bytes, journal.references if journal else None,
+                                    pressure_only=pressure_only, context_tokens=context_tokens)
+                       if window_bytes is not None else None)
+        if self.window:
+            tools = [*tools,self.recall_tool()]
         self.tools = {tool.schema["name"]: tool for tool in tools}
         if len(self.tools) != len(tools):
             raise ValueError("Duplicate tool names")
@@ -146,11 +154,37 @@ class HarnessModelSession:
         self.diagnostics = _UsageDiagnostics(target, provider.config.provider_kind)
         provider.diagnostics = self.diagnostics
 
+    def recall_tool(self):
+        def validate(args):
+            if (type(args) is not dict or set(args) not in ({'step','call_id'},{'step','call_id','match'})
+                    or not all(isinstance(v,str) and 0 < len(v) <= 128 for v in args.values())):
+                raise HarnessToolError('请输入本轮结果中的 step 与 call_id')
+
+        async def read(args):
+            self.check()
+            content = self.window.recall(self.session, args['step'], args['call_id'])
+            if content is None:
+                raise HarnessToolError('本轮没有这份已缩短的结果')
+            if not args.get('match'):
+                return content
+            needle = args['match']
+            matches = []
+            start = 0
+            while (at := content.find(needle,start)) != -1 and len(matches) < 5:
+                matches.append(content[max(0,at-160):at+len(needle)+160])
+                start = at + len(needle)
+            return canonical({'excerpts':matches,'more':at != -1})
+
+        return HarnessTool({'name':RECALL,'description':'读取本轮已缩短的工具结果，不重新执行原操作。可给 match 查找原文片段，省略则取回全文。',
+            'parameters':{'type':'object','properties':{'step':{'type':'string'},'call_id':{'type':'string'},'match':{'type':'string'}},
+                          'required':['step','call_id'],'additionalProperties':False}},validate,read,concurrent_safe=True)
+
     def seed(self) -> dict:
         return {"model": self.provider.config.model, "input": self.input,
                 "tools": copy.deepcopy(self.schemas),
                 'parallel_tools': [name for name, tool in self.tools.items() if tool.concurrent_safe],
                 'max_parallel_tools': self.max_parallel_tools,
+                **({'result_window': True} if self.window else {}),
                 **({'persistent': True, 'session_id': self.journal.run_id,
                     'resume': self.resuming, 'recovered_complete': self.completed} if self.journal else {})}
 
@@ -162,7 +196,9 @@ class HarnessModelSession:
             'tools': [{'schema': tool.schema, 'effect': tool.effect, 'version': tool.version,
                        'concurrent_safe': tool.concurrent_safe} for tool in self.tools.values()],
             'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
-            'binding': self.binding, **({'state_contract': self.state_contract} if self.state_contract else {})}
+            'binding': self.binding, **({'result_window_bytes':self.window.threshold} if self.window else {}),
+            **({'pressure_policy':{'version':1,'context_tokens':self.window.context_tokens}} if self.window and self.window.pressure_only else {}),
+            **({'state_contract': self.state_contract} if self.state_contract else {})}
 
     def snapshot(self):
         state = {'version': 1, 'phase': self.phase, 'input': self.input, 'prefix': self.prefix,
@@ -172,6 +208,8 @@ class HarnessModelSession:
                  'max_model_steps': self.max_model_steps, 'completed': self.completed,
                  'invalid_calls': self.invalid_calls, 'tools_exhausted': self.tools_exhausted,
                  'binding': self.binding, 'wire': self.session.checkpoint()}
+        if self.window:
+            state['result_window'] = self.window.snapshot()
         if self.runtime_checkpoint:
             state['runtime'] = self.runtime_checkpoint()
         encoded = canonical(state)
@@ -208,6 +246,8 @@ class HarnessModelSession:
                      'steps', 'tool_executions', 'usage', 'completed', 'invalid_calls', 'tools_exhausted'):
             setattr(self, name, copy.deepcopy(state[name]))
         self.retry_credits = state.get('retry_credits', 0)
+        if self.window:
+            self.window.restore(state['result_window'])
         self.pending = self.session.pending_turn
         if self.phase in {'model_pending', 'model_incomplete', 'model_failed'}:
             # Only a complete admitted response can authorize tools. A killed
@@ -287,7 +327,7 @@ class HarnessModelSession:
         if self.diagnostics.invalid:
             return None
         try:
-            return finalize_observation(self.diagnostics.values)
+            return finalize_observation(self.diagnostics.values) or None
         except ValueError:
             return None
 
@@ -329,9 +369,11 @@ class HarnessModelSession:
                     or source.get("replayState", {}).get("response") != {"step_ref": self.step_ref}):
                 raise _protocol("模型续传记录与实际响应不一致")
             results = []
-            for call, message in zip(self.pending.calls, suffix[1:], strict=True):
-                if message.get("role") != "tool" or message.get("toolCallId") != call.id:
-                    raise _protocol("工具结果与调用不匹配")
+            by_id = {message.get('toolCallId'):message for message in suffix[1:] if message.get('role')=='tool'}
+            if set(by_id) != {call.id for call in self.pending.calls}:
+                raise _protocol("工具结果与调用不匹配")
+            for call in self.pending.calls:
+                message = by_id[call.id]
                 content = message.get("content")
                 if not (isinstance(content, list) and len(content) == 1
                         and content[0].get("type") == "text" and isinstance(content[0].get("text"), str)):
@@ -358,6 +400,9 @@ class HarnessModelSession:
                 results.append({"call_id": call.id, "content": content[0]["text"]})
             self.check()
             self.session.append_results(self.pending, results)
+            if self.window:
+                self.window.admit(self.step_ref,request.get('closed_group'),self.pending,results,self.outcomes,
+                                  len(self.session.request_history))
             self.pending = None
             self.outcomes.clear()
         self.prefix = copy.deepcopy(messages)
@@ -366,16 +411,40 @@ class HarnessModelSession:
         self._validate_request(request)
         if self.steps - self.retry_credits >= self.max_model_steps:
             raise ProviderError("本轮已达到模型步骤预算", kind="tool_limit")
+        projected = self.window.project(self.session,self.usage) if self.window else None
+        try:
+            async with aclosing(self._model_attempt(projected)) as attempt:
+                async for event in attempt:
+                    yield event
+        except ProviderError as error:
+            # Retry only an explicit capacity rejection, before any output, if
+            # a smaller request exists and fits the original attempt budget.
+            if (error.kind != 'context_limit' or self.blocks or projected is not None or not self.window
+                    or not self.window.pressure_only or self.steps - self.retry_credits >= self.max_model_steps):
+                raise
+            self.check()
+            smaller = self.window.project(self.session,self.usage,overflow=True)
+            if smaller is None:
+                raise
+            async with aclosing(self._model_attempt(smaller)) as attempt:
+                async for event in attempt:
+                    yield event
+
+    async def _model_attempt(self, projected):
         self.steps += 1
         self.step_ref = str(uuid4())
         self.blocks = []
         self.diagnostics.reset()
         self.save_checkpoint('model_pending', clear_partial=True)
         available = self.available_tools() if self.available_tools else self.schemas
+        if self.window:
+            available = [schema for schema in available if schema['name'] != RECALL]
+            if self.window.released:
+                available.append(self.tools[RECALL].schema)
         if any(schema not in self.schemas for schema in available):
             raise _protocol('本轮工具策略不能扩大冻结的工具清单')
         allow_tools = self.steps - self.retry_credits < self.max_model_steps and not self.tools_exhausted and bool(available)
-        stream = self.session.stream_turn(available, allow_tools=allow_tools)
+        stream = self.session.stream_turn(available, allow_tools=allow_tools, projected=projected)
         turn = None
         usage_recorded = False
         try:

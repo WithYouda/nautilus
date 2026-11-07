@@ -1,0 +1,37 @@
+{
+  "baseline_commit": "3475f34",
+  "case": "N10",
+  "only_synthetic_inputs": true,
+  "all_real_trials": 20,
+  "development_probes": 6,
+  "paired_runs": 6,
+  "app_route_checks": 4,
+  "native_cli_runs": 4,
+  "environment": {
+    "python": "3.12.3",
+    "node_harness": "24.21.0",
+    "chromium": "Chrome for Testing 148.0.7778.96",
+    "playwright": "1.62.1",
+    "mcp_python": "1.30.0",
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "claude-code": "2.1.291",
+    "opencode": "1.19.5"
+  },
+  "core_packages": "@deepseek-ai/dsh-agent-loop and @deepseek-ai/dsh-compaction 0.2.2-rc.1",
+  "costs": "actual bills unknown; CLI reported_usd is an estimate",
+  "hashes": {
+    "experiments/harness-headless/evaluation/n10-suite.json": "a24ba9f54ca6db6b93c934a4e7c5b090d120abc8452563260cca364ac12f32c2",
+    "experiments/harness-headless/evaluation/n10-dependent-suite.json": "ee01f6100e2c0d16a5c1c8d137db20850c886261428f2cf5b33e47b22d9d901f",
+    "experiments/harness-headless/evaluation/n10-pairs.json": "266ebc14f6bd638af71e18301a2fb27082f9b921c2b2dae6add3566be49c4634",
+    "experiments/harness-headless/evaluation/n10_app.py": "e1cf0fee34c1d05e99a699f9ace848f6553e9bfdc5c8339cf69bc7b4eff63f07",
+    "experiments/harness-headless/evaluation/n10_native.py": "d09cd2cfd8845eb6f752e37e198a574e756d2102f9400ffe5222774f6104d01f",
+    "experiments/harness-headless/evaluation/regrade_n10.py": "ebfc9610b0e33959ecc39946faf37d2ca95bf7869dc514c34618e2cda683f320"
+  },
+  "evidence_hashes": {
+    "trials.jsonl": "c8dca131d3e54ffe3a038bd5831d58f84f5916b4b18fca68b562d6aabdee848c",
+    "factual-grades.jsonl": "895a96f70bc92aa936ec79bf659b78aaa5e899a5b337d2d437ddcb56fa463103",
+    "paired-summary.json": "a000efe21eea8241e2cff22ade866a46b134b740432171136b924677204a279a",
+    "recovery.json": "a26e00d020d69f34fde1522bee125a144972e431900e6832ecf0c572ffdeb063"
+  }
+}

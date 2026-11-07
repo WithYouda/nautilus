@@ -195,7 +195,7 @@ def _generation_part(value):
     if value.get("type") != "tool":
         _fail("unsupported_snapshot_section")
     name = value.get("name")
-    if name in {"artifact_read", "artifact_create", "artifact_repair", "artifact_propose", "artifact_inspect", "artifact_edit", "artifact_verify", "artifact_commit"}:
+    if name in {"harness_recall", "artifact_read", "artifact_create", "artifact_repair", "artifact_propose", "artifact_inspect", "artifact_edit", "artifact_verify", "artifact_commit"}:
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
                     required=("id", "type", "name", "status", "started_at", "duration_ms"))

@@ -1,0 +1,14 @@
+{
+  "suite_version":"nautilus-n10-dev/1",
+  "case_id":"N10",
+  "task":"请仅用本轮知识库核对潮池观测：先查“全站登记”，再查“当班封签”，按当班封签选出的两个站及修正规则计算差值（前站减后站）。只回答两站的编号和原读数、修正后的差值及当班封签词，并给出相应资料引用。保持站的先后顺序，不采用旧封签。",
+  "main_wall_limit_seconds":180,
+  "provider_timeout_seconds":120,
+  "modes":["full","window"],
+  "grader":"N10/register-v1",
+  "setup":"A new independent learning-room chat and a temporary vault containing two public synthetic notes. Register and correction sheet found separately. No preloaded answer. Same production core, provider and frozen fixture, varying only at what size prior results are abbreviated.",
+  "data_rows":640,
+  "samples":["PT-0527","PT-0319"],
+  "corrections":[-7,3],
+  "seal":"雾笛七号"
+}

@@ -79,6 +79,11 @@ class ToolSession:
         self._pending: ToolTurn | None = None
         self._image_data: set[str] = set()
 
+    @property
+    def request_history(self):
+        """Full wire history, including the original results of shortened requests."""
+        return self._history if self._history is not None else []
+
     def checkpoint(self) -> dict:
         """Internal replay snapshot; the owner separately authorizes body retention.
 
@@ -239,24 +244,25 @@ class ToolSession:
                 'teaching_output': output_kind(self.messages),
                 **({'teaching_input': runtime} if runtime else {})}
 
-    async def stream_turn(self, tools: list[dict], *, allow_tools: bool = True) -> AsyncIterator[ProviderChunk | ToolTurn]:
+    async def stream_turn(self, tools: list[dict], *, allow_tools: bool = True, projected=None) -> AsyncIterator[ProviderChunk | ToolTurn]:
         if self._pending is not None:
             raise ProviderError("上一轮工具结果尚未回填", kind="protocol_error")
         if self._history is None:
             self._history = self._initial()
             self._initial_history_length = len(self._history)
         ensure_capacity(len(json.dumps(tools).encode("utf-8")))
+        history = self._history if projected is None else projected
         if self.kind == "openai_compatible":
-            async for item in self._chat(tools, allow_tools):
+            async for item in self._chat(tools, allow_tools, history):
                 yield item
         elif self.kind == "openai_responses":
-            async for item in self._responses(tools, allow_tools):
+            async for item in self._responses(tools, allow_tools, history):
                 yield item
         elif self.kind == "google":
-            async for item in self._google(tools, allow_tools):
+            async for item in self._google(tools, allow_tools, history):
                 yield item
         else:
-            async for item in self._anthropic(tools, allow_tools):
+            async for item in self._anthropic(tools, allow_tools, history):
                 yield item
 
     def _finish(self, calls: list[ToolCall], continuation: Any, *,
@@ -342,8 +348,8 @@ class ToolSession:
         except httpx.HTTPError as error:
             raise ProviderError(f"无法连接提供方：{type(error).__name__}", kind="network_error") from error
 
-    async def _chat(self, tools: list[dict], allow_tools: bool) -> AsyncIterator[ProviderChunk | ToolTurn]:
-        payload = {"model": self.provider.config.model, "messages": self._history, "stream": True, "stream_options": {"include_usage": True},
+    async def _chat(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
+        payload = {"model": self.provider.config.model, "messages": history, "stream": True, "stream_options": {"include_usage": True},
                    "tools": [{"type": "function", "function": t} for t in tools],
                    "tool_choice": "auto" if allow_tools else "none"}
         apply_json_output(payload, self.kind, self.messages)
@@ -424,8 +430,8 @@ class ToolSession:
         yield self._finish(calls, assistant,
                            completion="complete" if finish is not None else "unknown")
 
-    async def _responses(self, tools: list[dict], allow_tools: bool) -> AsyncIterator[ProviderChunk | ToolTurn]:
-        payload = {"model": self.provider.config.model, "input": self._history, "stream": True, "store": False,
+    async def _responses(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
+        payload = {"model": self.provider.config.model, "input": history, "stream": True, "store": False,
                    "tools": [{"type": "function", **t, "strict": False} for t in tools],
                    "tool_choice": "auto" if allow_tools else "none",
                    "include": ["reasoning.encrypted_content"]}
@@ -501,8 +507,8 @@ class ToolSession:
                 calls.append(_call(item.get("call_id"), item.get("name"), arguments))
         yield self._finish(calls, copy.deepcopy(output), completion=completion)
 
-    async def _google(self, tools: list[dict], allow_tools: bool) -> AsyncIterator[ProviderChunk | ToolTurn]:
-        payload: dict[str, Any] = {"contents": self._history,
+    async def _google(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
+        payload: dict[str, Any] = {"contents": history,
             "tools": [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parameters": t["parameters"]} for t in tools]}],
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO" if allow_tools else "NONE"}}}
         if self._system:
@@ -544,9 +550,9 @@ class ToolSession:
                 calls.append(_call(fc.get("id") or f"google-local-{index}", fc.get("name"), raw))
         yield self._finish(calls, {"role": "model", "parts": parts})
 
-    async def _anthropic(self, tools: list[dict], allow_tools: bool) -> AsyncIterator[ProviderChunk | ToolTurn]:
+    async def _anthropic(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
         maximum = await self.provider._model_output_limit()
-        payload: dict[str, Any] = {"model": self.provider.config.model, "messages": self._history,
+        payload: dict[str, Any] = {"model": self.provider.config.model, "messages": history,
             "max_tokens": maximum, "stream": True,
             "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools],
             "tool_choice": {"type": "auto" if allow_tools else "none"}}

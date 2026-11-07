@@ -6,6 +6,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
 import LlmRuntime, { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm';
 import SessionStore from '@deepseek-ai/dsh-session';
+import {toolPairingBalancedAfter, toolPairingBalancedBefore} from '@deepseek-ai/dsh-compaction';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
@@ -72,7 +73,28 @@ async function* rpc(operation, params, signal) {
   }
 }
 
+// Python validates IDs, native model continuation and actual outcomes independently.
+function latestToolGroup(session) {
+  const nodes = session.surface.nodes;
+  const tail = nodes.at(-1);
+  if (tail === undefined || session.eventAt(tail).type !== 'tool/result' ||
+      !toolPairingBalancedAfter(session, tail)) return null;
+  const resultIds = [];
+  let i = nodes.length - 1;
+  while (i >= 0 && session.eventAt(nodes[i]).type === 'tool/result') {
+    resultIds.push(session.eventAt(nodes[i--]).data.message.toolCallId);
+  }
+  if (i < 0 || !toolPairingBalancedBefore(session, nodes[i])) return null;
+  const event = session.eventAt(nodes[i]);
+  if (event.type !== 'assistant/message') return null;
+  const message = event.data.message;
+  return {step:message.source?.replayState?.response?.step_ref,
+    calls:message.content.filter(block => block.type === 'tool-call').map(block => block.id),
+    results:resultIds.reverse()};
+}
+
 class HostModel extends LlmAdapter {
+  constructor(withWindow) { super(); this.withWindow = withWindow; }
   async *stream(request) {
     if (request.reasoningEffort !== undefined || request.maxTokens !== undefined) {
       throw new Error('Model controls belong to the frozen Python provider');
@@ -80,6 +102,7 @@ class HostModel extends LlmAdapter {
     yield* rpc('model', {
       provider: request.provider, model: request.model,
       messages: request.messages, tools: request.tools ?? [],
+      ...(this.withWindow ? { closed_group:latestToolGroup(handle.agent.session) } : {}),
     }, request.signal);
   }
 }
@@ -111,7 +134,7 @@ async function run(seed) {
       await ctx.plugin(CheckpointPolicy);
     }
     await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: seed.max_parallel_tools });
-    ctx.llm.registerAdapter(['nautilus'], new HostModel());
+    ctx.llm.registerAdapter(['nautilus'], new HostModel(seed.result_window));
     ctx.on('agent/error', ({ error }) => errors.push({ name: error.name, code: error.code }));
     // Presentation observes real lifecycle events. No arguments, tool bodies,
     // or provider-native history cross this optional activity channel.

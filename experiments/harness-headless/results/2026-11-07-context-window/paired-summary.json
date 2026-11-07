@@ -1,0 +1,137 @@
+{
+  "full": {
+    "trials": 3,
+    "strict_passes": 3,
+    "factual_passes": 3,
+    "model_requests": 9,
+    "measurements": {
+      "provider_input_tokens": {
+        "mean": 53477.333,
+        "median": 53470,
+        "observations": [
+          53453,
+          53509,
+          53470
+        ]
+      },
+      "provider_output_tokens": {
+        "mean": 533.333,
+        "median": 512,
+        "observations": [
+          491,
+          512,
+          597
+        ]
+      },
+      "provider_cached_tokens": {
+        "mean": 29184,
+        "median": 29184,
+        "observations": [
+          29184,
+          29184,
+          29184
+        ]
+      },
+      "request_bytes": {
+        "mean": 167229.333,
+        "median": 167197,
+        "observations": [
+          167142,
+          167349,
+          167197
+        ]
+      },
+      "wall_seconds": {
+        "mean": 6.036,
+        "median": 6.001,
+        "observations": [
+          6.001,
+          6.34,
+          5.766
+        ]
+      }
+    }
+  },
+  "window": {
+    "trials": 3,
+    "strict_passes": 2,
+    "factual_passes": 3,
+    "model_requests": 10,
+    "measurements": {
+      "provider_input_tokens": {
+        "mean": 39447.667,
+        "median": 30556,
+        "observations": [
+          30477,
+          30556,
+          57310
+        ]
+      },
+      "provider_output_tokens": {
+        "mean": 763,
+        "median": 904,
+        "observations": [
+          459,
+          926,
+          904
+        ]
+      },
+      "provider_cached_tokens": {
+        "mean": 6144,
+        "median": 5504,
+        "observations": [
+          5504,
+          5376,
+          7552
+        ]
+      },
+      "request_bytes": {
+        "mean": 126031.667,
+        "median": 98569,
+        "observations": [
+          98226,
+          98569,
+          181300
+        ]
+      },
+      "wall_seconds": {
+        "mean": 7.768,
+        "median": 8.594,
+        "observations": [
+          5.609,
+          8.594,
+          9.102
+        ]
+      }
+    }
+  },
+  "paired_difference": {
+    "provider_input_tokens": [
+      -22976,
+      -22953,
+      3840
+    ],
+    "provider_output_tokens": [
+      -32,
+      414,
+      307
+    ],
+    "provider_cached_tokens": [
+      -23680,
+      -23808,
+      -21632
+    ],
+    "request_bytes": [
+      -68916,
+      -68780,
+      14103
+    ],
+    "wall_seconds": [
+      -0.392,
+      2.254,
+      3.336
+    ]
+  },
+  "mean_input_change_percent": -26.23,
+  "scope": "One development task repeated three times. No across-task confidence interval; unknown actual charges."
+}
