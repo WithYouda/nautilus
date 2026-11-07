@@ -91,6 +91,7 @@ class AiRunManager:
         self._provider_slots = asyncio.Semaphore(MAX_CONCURRENT_PROVIDER_RUNS)
         self._title_tasks: set[asyncio.Task] = set()
         self.suggestions = None
+        self.harness = None
         self.outbound = getattr(conversations, "outbound", None) or OutboundApprovals()
 
     # ------------------------------------------------------------------
@@ -284,7 +285,18 @@ class AiRunManager:
                         check_request()
                         if verdict != 'public':
                             raise ProviderError(NATIVE_PRIVATE_MESSAGE, kind='native_private_search')
-                    if knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
+                    if self.harness is not None and not search_enabled:
+                        from .search_runtime import SearchToolset
+                        toolset = SearchToolset(self.conversations.search_service, search_run, messages,
+                            lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
+                            strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge)) if (
+                                knowledge or search_run is not None and search_run.selection['mode'] == 'external') else None
+                        with self.conversations.database.transaction() as connection:
+                            connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
+                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 2,
+                                                        'persistence': 'memory'}}), state.run_id))
+                        stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset)
+                    elif knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
                         stream = external_stream(self.conversations.search_service, search_run, messages, provider,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
                             strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge))

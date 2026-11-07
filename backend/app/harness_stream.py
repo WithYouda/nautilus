@@ -1,0 +1,194 @@
+"""Project the original loop into the application's existing ProviderChunk stream.
+
+The application continues to own run state, SSE subscribers, outbound approvals,
+and durable answer versions. This adapter supplies execution events, not a second
+conversation manager.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+import json
+from pathlib import Path
+
+from .function_tools import ToolCall
+from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
+from .harness_process import run_harness
+from .providers import ProviderChunk, ProviderError
+from .search_adapters import SearchError
+from .search_service import SearchService
+from .teaching_wire import uses_json
+
+
+@dataclass(frozen=True)
+class HarnessRuntime:
+    """Opt-in host wiring while the packaged Android runtime is being integrated."""
+    executable: Path
+    script: Path
+
+    def stream(self, provider, messages, *, check, toolset=None):
+        # Source-reference rehydration is not wired to production yet. Existing
+        # source-backed conversations keep their current retention policy;
+        # do not authorize an extra durable copy merely to enable the loop.
+        return harness_stream(provider, messages, executable=self.executable, script=self.script,
+                              check=check, max_model_steps=toolset.budget + 1 if toolset else 1,
+                              toolset=toolset)
+
+
+async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
+                         tools=(), toolset=None, journal=None, scope_kind=None, scope_id=None,
+                         sources=(), binding=None, continue_authorized=False):
+    if journal and toolset:
+        raise ValueError('Source-backed tool context and budgets require reference rehydration before durable execution')
+    queue = asyncio.Queue()
+    cancel = asyncio.Event()
+    published_starts, published_ends = set(), set()
+    pending_starts = {}
+    host_activity_names = {tool['name'] for tool in toolset.tools} if toolset else set()
+    structured = uses_json(messages)
+    any_content = False
+    step_content = False
+
+    def publish(chunk):
+        if chunk.kind in {'tool_start', 'tool_end'}:
+            info = json.loads(chunk.text)
+            (published_starts if chunk.kind == 'tool_start' else published_ends).add(info['call_id'])
+        queue.put_nowait(('chunk', chunk))
+
+    def activity(value):
+        if session.closed:
+            return
+        kind = value['kind']
+        if kind == 'model_start':
+            if structured:
+                publish(ProviderChunk(kind, ''))
+            return
+        call_id = value['call_id']
+        data = {key: item for key, item in value.items() if key != 'kind'}
+        if kind == 'tool_start':
+            pending_starts[call_id] = data
+            if toolset:
+                tool = session.tools.get(data['name'])
+                call = next((item for item in session.pending.calls if item.id == call_id), None) if session.pending else None
+                invalid = tool is None
+                if tool and data['name'] in host_activity_names and call:
+                    try:
+                        tool.validate(json.loads(call.arguments))
+                    except HarnessToolError:
+                        invalid = True
+                if invalid:
+                    # Upstream may reject a call before its Python body. It
+                    # still consumes the existing toolset's global attempt.
+                    toolset.attempts = min(toolset.budget, toolset.attempts + 1)
+            # Search/knowledge own their safe metadata and emit their existing
+            # activity. If schema validation prevents invocation, core's end
+            # event below still displays the actual rejected call once.
+            if data['name'] not in host_activity_names:
+                publish(ProviderChunk(kind, json.dumps(data, ensure_ascii=False)))
+        elif call_id not in published_ends:
+            if call_id not in published_starts:
+                start = pending_starts.get(call_id)
+                if start:
+                    publish(ProviderChunk('tool_start', json.dumps(start, ensure_ascii=False)))
+            publish(ProviderChunk(kind, json.dumps(data, ensure_ascii=False)))
+
+    def model_chunk(value):
+        nonlocal any_content, step_content
+        kind = value.get('type')
+        if kind == 'text-delta':
+            if any_content and not step_content:
+                publish(ProviderChunk('content', '\n\n'))
+            step_content = True
+            any_content = True
+            publish(ProviderChunk('content', value['text']))
+        elif kind == 'reasoning-delta':
+            publish(ProviderChunk('reasoning', value['text']))
+        elif kind == 'finish':
+            publish(ProviderChunk('turn_end', ''))
+            step_content = False
+
+    def scoped_check():
+        check()
+        if toolset:
+            toolset.check()
+
+    def adapt(schema):
+        def validate(args):
+            try:
+                SearchService._validate_parameters(schema['parameters'], args)
+                if any(key not in args for key in schema['parameters'].get('required', [])):
+                    raise SearchError('模型工具参数缺少必填字段', 'invalid_parameters')
+            except SearchError as error:
+                raise HarnessToolError(str(error)) from error
+
+        async def execute(args, call_id):
+            outcome = None
+            async for event in toolset.invoke(ToolCall(call_id, schema['name'], json.dumps(args, ensure_ascii=False))):
+                if isinstance(event, ProviderChunk):
+                    publish(event)
+                else:
+                    outcome = event
+            if outcome is None:
+                raise ProviderError('工具没有返回执行结果', kind='harness_protocol')
+            return outcome['content']
+
+        async def unscoped(args):
+            raise ProviderError('工具缺少本轮调用标识', kind='harness_protocol')
+
+        # Approval waits and knowledge registration retain their existing
+        # serial ownership. Only separately declared pure reads opt into overlap.
+        return HarnessTool(schema, validate, unscoped, execute_scoped=execute)
+
+    session = HarnessModelSession(provider, toolset.messages if toolset else messages,
+        [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
+        check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=binding,
+        available_tools=(lambda: [*(tool.schema for tool in tools),
+            *(toolset.available_tools() if toolset.attempts < toolset.budget else [])]) if toolset else None)
+    try:
+        if journal:
+            if continue_authorized:
+                session.resume_journal(continue_authorized=True)
+            else:
+                session.begin_journal(scope_kind=scope_kind, scope_id=scope_id, sources=sources)
+    except BaseException:
+        session.close()
+        raise
+
+    async def drive():
+        try:
+            result = await run_harness(session, executable=executable, script=script, cancel=cancel,
+                                       on_chunk=model_chunk, on_activity=activity)
+            queue.put_nowait(('done', result))
+        except BaseException as error:
+            queue.put_nowait(('error', error))
+
+    task = asyncio.create_task(drive())
+    try:
+        while True:
+            kind, value = await queue.get()
+            if kind == 'chunk':
+                yield value
+            elif kind == 'error':
+                raise value
+            else:
+                if value['status'] == 'canceled':
+                    raise asyncio.CancelledError()
+                if value['status'] != 'succeeded':
+                    errors = value.get('host_errors') or value.get('errors') or [{}]
+                    code = errors[-1].get('code') or 'harness_failed'
+                    message = ('本轮已达到工具或模型步骤预算。' if code == 'tool_limit' else
+                               '执行记录未能保存，已停止后续操作。' if code.startswith('journal_') else
+                               '模型执行未能完成，已收到的内容保留。')
+                    raise ProviderError(message, kind=code)
+                if session.resuming and not any_content:
+                    yield ProviderChunk('content', value.get('text', ''))
+                if toolset:
+                    toolset.finish()
+                if not toolset or not toolset.knowledge or not toolset.knowledge.used:
+                    yield ProviderChunk('model_turn', json.dumps(session.session.export_turn(), ensure_ascii=False))
+                yield ProviderChunk('completion', 'complete')
+                break
+    finally:
+        if not task.done():
+            cancel.set()
+        await task

@@ -1,6 +1,6 @@
 # DeepSeek headless core 可行性试验
 
-H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。正式聊天尚未启用。
+H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial已按下文设置启用，Android正式包尚未接入。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
@@ -30,7 +30,7 @@ APK路径从 `android/build/outputs/apk/debug/output-metadata.json` 的 `outputF
 
 ## Python 模型与工具桥
 
-`bridge.mjs` 仍使用原版循环；`backend/app/harness_model.py` 保留现有四种协议的ToolSession，不向Node传密钥或提供方原生不透明块。`harness_process.py` 使用专属父子管道，无监听端口。当前只有内部调用入口，未启用正式聊天；需要宿主提供实时权限检查、工具验证/执行函数和步骤预算。
+`bridge.mjs` 仍使用原版循环；`backend/app/harness_model.py` 保留现有四种协议的ToolSession，不向Node传密钥或提供方原生不透明块。`harness_process.py` 使用专属父子管道，无监听端口。通过`harness_stream.py`可接既有聊天入口，需要宿主提供实时权限检查、工具验证/执行函数和步骤预算。
 
 ```sh
 PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.py backend/tests/test_harness_usage.py
@@ -44,4 +44,12 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 
 `persistence.mjs`实现原版SessionPersistence的公开后端接口，复用上游检查点策略与恢复尾部修复。Python journal把事件、协议快照及本地写入回执放在学习库058内，沿用工作区锁；重开不执行模型/工具，`resume_journal(continue_authorized=True)`是明确继续入口，调用方必须重新核实实时scope及冻结binding。仅宿主批准的可持久正文可进入journal，当前图片输入拒绝持久复制。
 
-`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。工具调度目前仍串行，实际App入口、读取工具/SSE投影、手机恢复和作品闭环继续实施。
+`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。源资料型App入口仍使用内存执行，源引用重建/领域预算恢复完成前不能另存一份私有工具正文。手机持久恢复和作品闭环继续实施。
+
+## 电脑试用接线
+
+`NAUTILUS_HARNESS_NODE=/absolute/path/to/node`启动后，为普通聊天、外部搜索和知识库启用原版循环；未配置时保留旧入口，原生内置搜索仍走原协议专用路径。代码中脚本路径固定为本目录`bridge.mjs`，不从模型或请求选择可执行文件。已有trial launcher已设置Node24.21.0；省略设置的新进程不默认启用。
+
+`SearchToolset`同时供旧循环与新循环使用，保持既有搜索/知识库额度、去重、URL及外发批准。只有显式声明`concurrent_safe=True`的纯读取可加入原版并行池；其他工具形成原版独占屏障。`harness_stream`复用ProviderChunk/GenerationRecorder，SSE仍只是AiRunManager的订阅者；模型终止未确认时不会输出成功/协议归档。
+
+当前实际源资料任务没有开启journal，仍遵守原保存/清除规则。上轮持久恢复检查是独立可复用执行能力，不代表App已支持明确继续；后续需重建来源引用及领域预算。配置、通过范围和旧失败见[复用记录](REUSE.md)。

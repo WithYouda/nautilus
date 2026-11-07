@@ -1,0 +1,49 @@
+{
+  "format": "nautilus-harness-evidence/1",
+  "date": "2026-11-07",
+  "phase": "H2 scheduling and application wiring",
+  "status": "increment enabled in desktop trial; full H2 recovery integration incomplete",
+  "new_checks": {
+    "upstream_scheduling": 5,
+    "provider_chunk_projection": 4,
+    "application_route": 6,
+    "shared_search_toolset": 9
+  },
+  "reused_or_rerun_checks": {
+    "bridge_rerun": 16,
+    "real_process_kill_recovery_rerun": 9,
+    "legacy_selected_passed": 9,
+    "legacy_selected_failures_reproduced_on_HEAD": 7
+  },
+  "legacy_failure_classes": {
+    "missing_idle_timeout_seconds_in_test_config": 4,
+    "mock_depends_on_nonempty_exhausted_tools": 2,
+    "unknown_tool_status_expectation": 1
+  },
+  "trial": {
+    "learning_schema_before": 50,
+    "learning_schema_after": 58,
+    "legacy_tables_original_values_equal": 111,
+    "main_row_counts_preserved": true,
+    "pre_and_post_backup_integrity": "ok",
+    "foreign_key_violations": 0,
+    "harness_node": "24.21.0",
+    "harness_adapter_version": 2,
+    "api_health": "ok",
+    "web_http_status": 200,
+    "served_build_matches_existing_dist": true,
+    "bind": "0.0.0.0",
+    "observed_wsl_ip": "172.17.253.105",
+    "api_port": 8018,
+    "web_port": 5188
+  },
+  "boundaries": {
+    "source_backed_app_runs_durable": false,
+    "native_search_new_loop": false,
+    "android_switched": false,
+    "paid_model_calls_this_increment": 0,
+    "real_quality_proven": false,
+    "efficiency_improvement_proven": false
+  },
+  "next": "Source-reference reconstruction, durable domain budgets and explicit application continuation; then artifact feedback loop"
+}

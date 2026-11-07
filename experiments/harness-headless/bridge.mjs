@@ -110,11 +110,24 @@ async function run(seed) {
       await ctx.plugin(HostSessionPersistence, { request: storageRequest });
       await ctx.plugin(CheckpointPolicy);
     }
-    await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: 1 });
+    await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: seed.max_parallel_tools });
     ctx.llm.registerAdapter(['nautilus'], new HostModel());
     ctx.on('agent/error', ({ error }) => errors.push({ name: error.name, code: error.code }));
+    // Presentation observes real lifecycle events. No arguments, tool bodies,
+    // or provider-native history cross this optional activity channel.
+    ctx.on('session/event', (_, event) => {
+      let activity;
+      if (event.type === 'step/start') activity = { kind: 'model_start' };
+      if (event.type === 'tool/call') activity = {
+        kind: 'tool_start', call_id: event.data.callId, name: event.data.name };
+      if (event.type === 'tool/result') activity = {
+        kind: 'tool_end', call_id: event.data.message.toolCallId,
+        status: event.data.message.isError ? 'failed' : 'succeeded' };
+      if (activity) void send({ op: 'activity', activity });
+    });
     for (const tool of seed.tools) ctx.tools.register({
       ...tool,
+      isConcurrencySafe: () => seed.parallel_tools.includes(tool.name),
       output: { schema: { type: 'string' }, render: (_, value) => [{ type: 'text', text: value }] },
       async execute(args, exec) {
         let result;

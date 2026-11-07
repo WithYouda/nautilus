@@ -230,6 +230,11 @@ def create_app(
         if interrupted_title_runs:
             logger.warning("Recovered %s interrupted conversation title runs.", interrupted_title_runs)
         ai_run_manager = AiRunManager(conversation_service, transport=provider_transport)
+        if app_settings.harness_node:
+            from .config import PROJECT_ROOT
+            from .harness_stream import HarnessRuntime
+            ai_run_manager.harness = HarnessRuntime(app_settings.harness_node,
+                PROJECT_ROOT / 'experiments' / 'harness-headless' / 'bridge.mjs')
         from .next_suggestion import NextSuggestionService
         suggestions = NextSuggestionService(conversation_service, discussion_service, ai_run_manager)
         ai_run_manager.suggestions = suggestions

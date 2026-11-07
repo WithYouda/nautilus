@@ -1,11 +1,12 @@
-"""Private pipe transport for the H1 original-core experiment.
+"""Private pipe transport for the original core.
 
-This is not a public endpoint or a production launch policy. Its caller owns the
-fixed executable/script, total deadline and scope; no keys go into argv or IPC.
+The application owns the fixed executable/script, total deadline and scope;
+no provider keys go into argv or IPC.
 """
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 import json
 from pathlib import Path
 from typing import Callable
@@ -18,6 +19,7 @@ from .providers import ProviderError
 
 async def run_harness(session: HarnessModelSession, *, executable: Path, script: Path,
                       cancel: asyncio.Event | None = None, on_chunk: Callable[[dict], None] | None = None,
+                      on_activity: Callable[[dict], None] | None = None,
                       timeout: float | None = None) -> dict:
     """Run one original-core child; drain active provider/tools before returning."""
     process = await asyncio.create_subprocess_exec(
@@ -47,7 +49,8 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
         error = None
         key = frame["id"]
         try:
-            async with operation_lock:
+            tool = session.tools.get(frame['params'].get('name')) if frame['op'] == 'tool' else None
+            async with nullcontext() if tool and tool.concurrent_safe else operation_lock:
                 if frame['op'] == 'storage':
                     if session.journal is None:
                         raise ProviderError('当前运行没有持久存储', kind='harness_protocol')
@@ -66,6 +69,15 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                     await send({"id": key, "event": event})
         except asyncio.CancelledError:
             error = {"code": "canceled", "message": "本轮已取消"}
+            if not session.closed and not closing:
+                # A host authority/approval cancellation is a run cancellation,
+                # not a tool error the model may work around in another step.
+                session.closed = True
+                await send({'op': 'cancel'})
+                current = asyncio.current_task()
+                for other_key, task in list(requests.items()):
+                    if task is not current and request_operations.get(other_key) != 'storage' and not task.cancelling():
+                        task.cancel()
         except ProviderError as exc:
             error = {"code": exc.kind, "message": str(exc)}
         except HarnessJournalError as exc:
@@ -110,6 +122,13 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                     task = requests.get(frame.get("id"))
                     if task and request_operations.get(frame.get('id')) != 'storage' and not task.cancelling():
                         task.cancel()
+                elif frame.get('op') == 'activity':
+                    activity = frame.get('activity')
+                    if (not isinstance(activity, dict) or activity.get('kind') not in {'model_start', 'tool_start', 'tool_end'}
+                            or activity['kind'] != 'model_start' and not isinstance(activity.get('call_id'), str)):
+                        raise ValueError('Invalid child activity')
+                    if on_activity:
+                        on_activity(activity)
                 elif frame.get("op") == "finished":
                     if finished.done() or frame.get("status") not in {"succeeded", "failed", "canceled"}:
                         raise ValueError("Invalid child terminal state")

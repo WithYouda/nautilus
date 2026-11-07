@@ -27,6 +27,7 @@ class Settings:
     cookie_secure: bool
     cookie_name: str = "nautilus_session"
     learning_database_path: Path | None = None
+    harness_node: Path | None = None
 
     @property
     def credentials_dir(self) -> Path:
@@ -61,4 +62,6 @@ class Settings:
                 .expanduser()
                 .resolve()
             ),
+            harness_node=(Path(os.environ['NAUTILUS_HARNESS_NODE']).expanduser().resolve()
+                          if os.getenv('NAUTILUS_HARNESS_NODE') else None),
         )

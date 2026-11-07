@@ -1,0 +1,93 @@
+"""Original execution events feed the existing answer/process projection."""
+import asyncio
+import json
+
+import pytest
+
+from app.generation_trace import GenerationRecorder
+from app.harness_model import HarnessTool
+from app.harness_stream import harness_stream
+from app.providers import ProviderError
+from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, validate
+from test_harness_scheduling import provider
+from app.search_runtime import SearchToolset
+from test_knowledge_runtime import LocalKnowledge, PRIVATE, local_call
+from test_search_runtime import chat_stream
+import httpx
+
+
+@pytest.mark.asyncio
+async def test_tool_and_model_activity_project_once_in_original_order():
+    require_core()
+    requests, chunks, published = [], [], []
+    def handler(request):
+        requests.append(json.loads(request.content))
+        return response('openai_compatible', call=len(requests) == 1)
+    async def read(args):
+        return '7'
+    recorder = GenerationRecorder(published.append)
+    async for chunk in harness_stream(provider(handler), CONTEXT, executable=NODE, script=SCRIPT,
+            check=lambda: None, max_model_steps=3, tools=[HarnessTool(SCHEMA, validate, read)]):
+        chunks.append(chunk)
+        recorder.observe(chunk)
+    recorder.finish('succeeded')
+    assert [chunk.kind for chunk in chunks] == [
+        'reasoning', 'turn_end', 'tool_start', 'tool_end', 'content', 'turn_end', 'model_turn', 'completion']
+    parts = published[-1]['parts']
+    assert [part['type'] for part in parts] == ['reasoning', 'tool', 'text']
+    assert all(part['status'] == 'succeeded' for part in parts)
+    assert parts[1]['name'] == 'read_piece_count' and parts[1]['call_id'] == 'count-1'
+    assert json.loads(chunks[-2].text)['messages'][-1]['content'] == 'There are 7 pieces.'
+
+
+@pytest.mark.asyncio
+async def test_projection_consumer_cancellation_drains_the_host():
+    require_core()
+    started, drained = asyncio.Event(), asyncio.Event()
+    async def read(args):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            drained.set()
+    async def consume():
+        async for chunk in harness_stream(provider(lambda request: response('openai_compatible')), CONTEXT,
+                executable=NODE, script=SCRIPT, check=lambda: None, max_model_steps=3,
+                tools=[HarnessTool(SCHEMA, validate, read)]):
+            pass
+    task = asyncio.create_task(consume())
+    await asyncio.wait_for(started.wait(), 5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 5)
+    assert drained.is_set()
+
+
+@pytest.mark.asyncio
+async def test_projection_retains_partial_output_without_success_or_protocol_archive():
+    require_core()
+    chunks = []
+    with pytest.raises(ProviderError):
+        async for chunk in harness_stream(
+                provider(lambda request: response('openai_compatible', call=False, unknown=True)), CONTEXT,
+                executable=NODE, script=SCRIPT, check=lambda: None, max_model_steps=1):
+            chunks.append(chunk)
+    assert ''.join(chunk.text for chunk in chunks if chunk.kind == 'content') == 'There are 7 pieces.'
+    assert not any(chunk.kind in {'completion', 'model_turn'} for chunk in chunks)
+
+
+@pytest.mark.asyncio
+async def test_source_revocation_during_tool_does_not_publish_late_results():
+    require_core()
+    requests, chunks = [], []
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, text=chat_stream(local_call()))
+    toolset = SearchToolset(None, None, CONTEXT, lambda trace: None, knowledge=LocalKnowledge(revoke=True))
+    with pytest.raises(asyncio.CancelledError):
+        async for chunk in harness_stream(provider(handler), CONTEXT, executable=NODE, script=SCRIPT,
+                check=lambda: None, max_model_steps=5, toolset=toolset):
+            chunks.append(chunk)
+    assert len(requests) == 1
+    assert not any(chunk.kind in {'tool_end', 'model_turn', 'completion'} for chunk in chunks)
+    assert PRIVATE not in json.dumps([chunk.text for chunk in chunks])

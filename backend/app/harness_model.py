@@ -1,8 +1,8 @@
-"""H1 bridge: a frozen application context and one wire-faithful ToolSession.
+"""A frozen application context and one wire-faithful ToolSession.
 
-No route exposes this class. The caller supplies an owned provider, authorized
-tools, and a live scope check. The original loop can append this turn's results;
-context editing/compaction requires a later explicit reconstruction contract.
+The application supplies an owned provider, authorized tools, and a live scope
+check. The original loop appends actual results; explicit recovery uses host
+receipts, while general context editing/compaction requires reconstruction.
 """
 from __future__ import annotations
 
@@ -35,6 +35,8 @@ class HarnessTool:
     version: str = '1'
     operation_key: Callable[[dict[str, Any]], str] | None = None
     execute_transactional: Callable[[Any, dict[str, Any], str], str] | None = None
+    concurrent_safe: bool = False
+    execute_scoped: Callable[[dict[str, Any], str], Awaitable[str]] | None = None
 
 
 def _protocol(message: str) -> ProviderError:
@@ -76,9 +78,12 @@ class HarnessModelSession:
     """Python retains provider secrets, native history, authority and outcomes."""
 
     def __init__(self, provider, messages: list[dict], tools: list[HarnessTool], *,
-                 check: Callable[[], None], max_model_steps: int, journal=None, binding=None):
+                 check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
+                 max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
+        if type(max_parallel_tools) is not int or max_parallel_tools < 1:
+            raise ValueError('A positive host-owned tool concurrency budget is required')
         users = [message for message in messages if message.get("role") == "user"]
         if not users or not isinstance(users[-1].get("content"), str):
             raise ValueError("The frozen application context needs a current user input")
@@ -103,9 +108,15 @@ class HarnessModelSession:
                 raise ValueError('Effectful tools require a journal and a stable operation key')
             if tool.effect == 'transactional' and tool.execute_transactional is None:
                 raise ValueError('Transactional tools require a domain transaction callback')
+            if type(tool.concurrent_safe) is not bool or tool.concurrent_safe and tool.effect != 'read':
+                raise ValueError('Only explicitly safe read tools may overlap')
         self.schemas = copy.deepcopy([tool.schema for tool in tools])
+        self.available_tools = available_tools
         self.check_scope = check
         self.max_model_steps = max_model_steps
+        self.max_parallel_tools = max_parallel_tools
+        self.invalid_calls = {}
+        self.tools_exhausted = False
         self.steps = 0
         self.tool_executions = 0
         self.closed = False
@@ -132,22 +143,27 @@ class HarnessModelSession:
     def seed(self) -> dict:
         return {"model": self.provider.config.model, "input": self.input,
                 "tools": copy.deepcopy(self.schemas),
+                'parallel_tools': [name for name, tool in self.tools.items() if tool.concurrent_safe],
+                'max_parallel_tools': self.max_parallel_tools,
                 **({'persistent': True, 'session_id': self.journal.run_id,
                     'resume': self.resuming, 'recovered_complete': self.completed} if self.journal else {})}
 
     def configuration(self):
         config = self.provider.config
-        return {'version': 1, 'provider': {name: getattr(config, name, None) for name in (
+        return {'version': 2, 'provider': {name: getattr(config, name, None) for name in (
             'provider_kind', 'model', 'base_url', 'reasoning_parameters_json', 'max_output_tokens',
             'timeout_seconds', 'idle_timeout_seconds', 'web_search')},
-            'tools': [{'schema': tool.schema, 'effect': tool.effect, 'version': tool.version} for tool in self.tools.values()],
-            'max_model_steps': self.max_model_steps, 'binding': self.binding}
+            'tools': [{'schema': tool.schema, 'effect': tool.effect, 'version': tool.version,
+                       'concurrent_safe': tool.concurrent_safe} for tool in self.tools.values()],
+            'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
+            'binding': self.binding}
 
     def snapshot(self):
         state = {'version': 1, 'phase': self.phase, 'input': self.input, 'prefix': self.prefix,
                  'step_ref': self.step_ref, 'blocks': self.blocks, 'outcomes': self.outcomes,
                  'steps': self.steps, 'tool_executions': self.tool_executions, 'usage': self.usage,
                  'max_model_steps': self.max_model_steps, 'completed': self.completed,
+                 'invalid_calls': self.invalid_calls, 'tools_exhausted': self.tools_exhausted,
                  'binding': self.binding, 'wire': self.session.checkpoint()}
         encoded = canonical(state)
         if self.provider.config.api_key and self.provider.config.api_key in encoded:
@@ -178,7 +194,7 @@ class HarnessModelSession:
             raise HarnessJournalError('configuration_changed')
         self.session = ToolSession.from_checkpoint(self.provider, state['wire'])
         for name in ('phase', 'input', 'prefix', 'step_ref', 'blocks', 'outcomes',
-                     'steps', 'tool_executions', 'usage', 'completed'):
+                     'steps', 'tool_executions', 'usage', 'completed', 'invalid_calls', 'tools_exhausted'):
             setattr(self, name, copy.deepcopy(state[name]))
         self.pending = self.session.pending_turn
         if self.phase in {'model_pending', 'model_incomplete'}:
@@ -252,6 +268,8 @@ class HarnessModelSession:
 
     def _validate_request(self, request: dict):
         self.check()
+        if self.executing:
+            raise _protocol('工具执行尚未结束，不能派发下一模型步骤')
         if self.completed:
             raise _protocol("本轮模型已经结束，不能追加模型请求")
         if request.get("provider") != "nautilus" or request.get("model") != self.provider.config.model:
@@ -308,6 +326,10 @@ class HarnessModelSession:
                             rejected = True
                     if not rejected or message.get("isError") is not True:
                         raise _protocol("工具没有有效执行回执")
+                    fingerprint = digest([call.name, json.loads(call.arguments)])
+                    self.invalid_calls[fingerprint] = self.invalid_calls.get(fingerprint, 0) + 1
+                    if self.invalid_calls[fingerprint] >= 2:
+                        self.tools_exhausted = True
                 results.append({"call_id": call.id, "content": content[0]["text"]})
             self.check()
             self.session.append_results(self.pending, results)
@@ -324,7 +346,11 @@ class HarnessModelSession:
         self.blocks = []
         self.diagnostics.reset()
         self.save_checkpoint('model_pending', clear_partial=True)
-        stream = self.session.stream_turn(self.schemas, allow_tools=self.steps < self.max_model_steps)
+        available = self.available_tools() if self.available_tools else self.schemas
+        if any(schema not in self.schemas for schema in available):
+            raise _protocol('本轮工具策略不能扩大冻结的工具清单')
+        allow_tools = self.steps < self.max_model_steps and not self.tools_exhausted and bool(available)
+        stream = self.session.stream_turn(available, allow_tools=allow_tools)
         turn = None
         usage_recorded = False
         try:
@@ -354,7 +380,7 @@ class HarnessModelSession:
                 yield {"type": "block-end", "index": len(self.blocks) - 1, "block": copy.deepcopy(self.blocks[-1])}
             if turn is None or turn.completion != "complete":
                 raise ProviderError("提供方没有明确确认本轮响应结束", kind="invalid_response")
-            if turn.calls and self.steps >= self.max_model_steps:
+            if turn.calls and not allow_tools:
                 raise ProviderError("模型未遵守工具步骤预算", kind="tool_limit")
             self.check()
             self.pending = turn if turn.calls else None
@@ -393,6 +419,11 @@ class HarnessModelSession:
         tool = self.tools.get(call.name)
         if tool is None:
             raise _protocol("工具没有在当前宿主授权清单中")
+        if self.executing and (not tool.concurrent_safe or any(
+                not self.tools[item.name].concurrent_safe for item in self.pending.calls if item.id in self.executing)):
+            raise _protocol('存在冲突的工具执行，不能并行派发')
+        if len(self.executing) >= self.max_parallel_tools:
+            raise _protocol('工具并发超过宿主预算')
         self.executing.add(call_id)
         try:
             tool.validate(request["arguments"])
@@ -420,7 +451,8 @@ class HarnessModelSession:
                     self.tool_executions += 1
                     self.save_checkpoint('awaiting_tools')
                     try:
-                        outcome = self._tool_outcome(await tool.execute(args))
+                        outcome = self._tool_outcome(await (tool.execute_scoped(args, call_id)
+                            if tool.execute_scoped else tool.execute(args)))
                         self.journal.record_effect(key, outcome)
                     except BaseException:
                         self.journal.record_effect(key, None, unknown=True)
@@ -430,7 +462,8 @@ class HarnessModelSession:
             else:
                 self.tool_executions += 1
                 self.save_checkpoint('awaiting_tools')
-                outcome = self._tool_outcome(await tool.execute(args))
+                outcome = self._tool_outcome(await (tool.execute_scoped(args, call_id)
+                    if tool.execute_scoped else tool.execute(args)))
             self.check()
             self.outcomes[call_id] = outcome
             self.save_checkpoint('awaiting_tools')
