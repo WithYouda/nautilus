@@ -1,0 +1,342 @@
+{
+  "plan_sha256": "3c9cd675d0f51a891662afe6356042c6a0775fe2eba9d86372614b4109ad3a60",
+  "planned": 20,
+  "started": 20,
+  "completed": 20,
+  "interrupted_slots": [],
+  "unstarted_slots": [],
+  "cases": {
+    "H01": {
+      "claude-code-deepseek": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 109.478,
+        "sample_p50_seconds": 109.478,
+        "sample_p95_seconds": 109.478,
+        "seconds_per_accepted": 109.478,
+        "failures": {},
+        "observed_actions": {
+          "artifact_read": 1,
+          "artifact_verify": 4,
+          "artifact_select": 1
+        },
+        "failed_actions": {
+          "artifact_verify": 1
+        },
+        "native_browser_verdicts": {
+          "passed": 3
+        },
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": 3,
+        "billed_usd": null
+      },
+      "codex": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 94.763,
+        "sample_p50_seconds": 94.763,
+        "sample_p95_seconds": 94.763,
+        "seconds_per_accepted": 94.763,
+        "failures": {},
+        "observed_actions": {
+          "artifact_read": 1,
+          "artifact_verify": 3,
+          "artifact_select": 1
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": {
+          "passed": 3
+        },
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": 2,
+        "billed_usd": null
+      },
+      "deepseek-harness": {
+        "attempts": 1,
+        "passed": 0,
+        "pass_at_1": 0.0,
+        "mean_wait_seconds": 240.109,
+        "sample_p50_seconds": 240.109,
+        "sample_p95_seconds": 240.109,
+        "seconds_per_accepted": null,
+        "failures": {
+          "timeout": 1
+        },
+        "observed_actions": {
+          "artifact_read": 2,
+          "artifact_inspect": 3,
+          "artifact_verify": 3
+        },
+        "failed_actions": {
+          "artifact_verify": 3
+        },
+        "native_browser_verdicts": {
+          "passed": 1,
+          "failed": 2
+        },
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": 5,
+        "billed_usd": null
+      },
+      "nautilus-core": {
+        "attempts": 3,
+        "passed": 2,
+        "pass_at_1": 0.6666666666666666,
+        "mean_wait_seconds": 107.313,
+        "sample_p50_seconds": 98.137,
+        "sample_p95_seconds": 132.1759,
+        "seconds_per_accepted": 160.96949999999998,
+        "failures": {
+          "verification": 1
+        },
+        "observed_actions": {
+          "artifact_read": 5,
+          "artifact_create": 3,
+          "artifact_verify": 5,
+          "artifact_propose": 3,
+          "artifact_edit": 1,
+          "artifact_commit": 2,
+          "artifact_inspect": 1
+        },
+        "failed_actions": {
+          "artifact_create": 1,
+          "artifact_verify": 4,
+          "artifact_propose": 2,
+          "artifact_edit": 1,
+          "artifact_commit": 1,
+          "artifact_inspect": 1
+        },
+        "native_browser_verdicts": null,
+        "observed_model_requests": 23,
+        "extra_artifact_checks_after_first": 3,
+        "billed_usd": null
+      },
+      "nautilus-legacy": {
+        "attempts": 3,
+        "passed": 3,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 42.61066666666667,
+        "sample_p50_seconds": 43.489,
+        "sample_p95_seconds": 47.773,
+        "seconds_per_accepted": 42.61066666666667,
+        "failures": {},
+        "observed_actions": {},
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": 3,
+        "extra_artifact_checks_after_first": 0,
+        "billed_usd": null
+      },
+      "opencode-deepseek": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 110.423,
+        "sample_p50_seconds": 110.423,
+        "sample_p95_seconds": 110.423,
+        "seconds_per_accepted": 110.423,
+        "failures": {},
+        "observed_actions": {
+          "artifact_read": 1,
+          "artifact_verify": 4,
+          "artifact_select": 1
+        },
+        "failed_actions": {
+          "artifact_verify": 1
+        },
+        "native_browser_verdicts": {
+          "passed": 2,
+          "failed": 1
+        },
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": 3,
+        "billed_usd": null
+      }
+    },
+    "H02": {
+      "claude-code-deepseek": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 6.945,
+        "sample_p50_seconds": 6.945,
+        "sample_p95_seconds": 6.945,
+        "seconds_per_accepted": 6.945,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 1,
+          "read_knowledge_note": 1
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      },
+      "codex": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 27.88,
+        "sample_p50_seconds": 27.88,
+        "sample_p95_seconds": 27.88,
+        "seconds_per_accepted": 27.88,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 1,
+          "read_knowledge_note": 1
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      },
+      "deepseek-harness": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 7.62,
+        "sample_p50_seconds": 7.62,
+        "sample_p95_seconds": 7.62,
+        "seconds_per_accepted": 7.62,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 1,
+          "read_knowledge_note": 1
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      },
+      "nautilus-core": {
+        "attempts": 3,
+        "passed": 3,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 5.478,
+        "sample_p50_seconds": 5.345,
+        "sample_p95_seconds": 5.822,
+        "seconds_per_accepted": 5.478000000000001,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 3,
+          "read_knowledge_note": 3
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": 9,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      },
+      "nautilus-legacy": {
+        "attempts": 3,
+        "passed": 3,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 5.199333333333334,
+        "sample_p50_seconds": 5.015,
+        "sample_p95_seconds": 5.7962,
+        "seconds_per_accepted": 5.199333333333333,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 4,
+          "read_knowledge_note": 3
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": 9,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      },
+      "opencode-deepseek": {
+        "attempts": 1,
+        "passed": 1,
+        "pass_at_1": 1.0,
+        "mean_wait_seconds": 9.962,
+        "sample_p50_seconds": 9.962,
+        "sample_p95_seconds": 9.962,
+        "seconds_per_accepted": 9.962,
+        "failures": {},
+        "observed_actions": {
+          "search_knowledge_base": 1,
+          "read_knowledge_note": 1
+        },
+        "failed_actions": {},
+        "native_browser_verdicts": null,
+        "observed_model_requests": null,
+        "extra_artifact_checks_after_first": null,
+        "billed_usd": null
+      }
+    }
+  },
+  "complete_pairs": [
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "delta_reward": -1,
+      "delta_wait_seconds": 54.648
+    },
+    {
+      "case_id": "H01",
+      "replicate": 2,
+      "delta_reward": 0,
+      "delta_wait_seconds": 51.74999999999999
+    },
+    {
+      "case_id": "H01",
+      "replicate": 3,
+      "delta_reward": 0,
+      "delta_wait_seconds": 87.709
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "delta_reward": 0,
+      "delta_wait_seconds": -0.5380000000000003
+    },
+    {
+      "case_id": "H02",
+      "replicate": 2,
+      "delta_reward": 0,
+      "delta_wait_seconds": 0.5140000000000002
+    },
+    {
+      "case_id": "H02",
+      "replicate": 3,
+      "delta_reward": 0,
+      "delta_wait_seconds": 0.8600000000000003
+    }
+  ],
+  "task_cluster_intervals": {
+    "delta_reward": {
+      "mean_delta": -0.16666666666666666,
+      "task_resample_means": [
+        -0.3333333333333333,
+        -0.16666666666666666,
+        -0.16666666666666666,
+        0
+      ],
+      "percentile_95": [
+        -0.3333333333333333,
+        0
+      ]
+    },
+    "delta_wait_seconds": {
+      "mean_delta": 32.4905,
+      "task_resample_means": [
+        64.70233333333333,
+        32.4905,
+        32.4905,
+        0.2786666666666668
+      ],
+      "percentile_95": [
+        0.2786666666666668,
+        64.70233333333333
+      ]
+    }
+  },
+  "billed_usd": null
+}
