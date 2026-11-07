@@ -208,7 +208,14 @@ async def _serve(directory, web_root, state, configure):
     from app.search_wasm_executor import AndroidSearchExecutor
     python_executor = AndroidPyodideExecutor(directory / "pyodide-runtime")
     search_executor = AndroidSearchExecutor(directory / "search-runtime")
+    from app.harness_stream import HarnessRuntime
+    executable = jclass('com.nautilus.pythonprobe.LocalRuntimeService').harnessExecutable()
+    bridge = migrations.parent / 'harness-core/bridge.mjs'
+    if bool(executable) != bridge.is_file():
+        raise RuntimeError('本机对话运行组件不完整')
+    harness = HarnessRuntime(Path(str(executable)), bridge) if executable else None
     application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
+                             harness_runtime=harness,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.

@@ -123,6 +123,14 @@ public class LocalRuntimeService extends Service {
         String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
         Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
     }
+    public static String harnessExecutable() throws IOException {
+        File directory = new File(application.getApplicationInfo().nativeLibraryDir).getCanonicalFile();
+        File runner = new File(directory, "libharness_runner.so").getCanonicalFile();
+        if (!runner.exists()) return null; // Standalone Python probes omit the core.
+        if (!directory.equals(runner.getParentFile()) || directory.canWrite() || !runner.isFile()
+                || !runner.canExecute() || runner.canWrite()) throw new SecurityException("Invalid installed harness runner");
+        return runner.getAbsolutePath();
+    }
     public static PyodideExecutor pythonExecutor() {
         if (application == null) throw new IllegalStateException();
         return new PyodideExecutor(application);

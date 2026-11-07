@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-07",
+  "release": "2026.11.07.25",
+  "runtime": "Node Mobile v24.22.1-0 / DeepSeek original core / Chaquopy local app",
+  "device": "Nautilus_S5_Check emulator; native x86_64 runner",
+  "upgrade": {
+    "old_learning_tables_preserved": 113,
+    "learning_migration": [
+      "057_study_countdown",
+      "058_harness_execution"
+    ],
+    "automatic_pre_post_backups": true,
+    "integrity_and_foreign_keys": true,
+    "message_run_conversation_provider_tables_preserved": true,
+    "encrypted_provider_store_and_drafts_preserved": true,
+    "release_bytes": 179981460,
+    "abis": [
+      "x86_64",
+      "arm64-v8a"
+    ]
+  },
+  "recovery_in_isolated_app": {
+    "checkpoint_after_reopen": "interrupted|2|13|1",
+    "model_requests_on_reopen": 0,
+    "duplicate_same_run": true,
+    "restored": true,
+    "before_epoch": 2,
+    "after_epoch": 3,
+    "additional_model_requests": 1,
+    "repeated_tool_calls": 0,
+    "answer_saved_by_probe": false
+  },
+  "real_model_sample": {
+    "status": "succeeded",
+    "error": null,
+    "model": "gpt-6.1-sol",
+    "provider_kind": "openai_responses",
+    "executor": "deepseek_core",
+    "retry_credits": 0,
+    "steps": 2,
+    "tool_executions": 1,
+    "usage": [
+      {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 15,
+        "prompt_tokens": 8819,
+        "reasoning_tokens": 0,
+        "total_tokens": 8834,
+        "uncached_input_tokens": 8819
+      },
+      {
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "output_tokens": 48,
+        "prompt_tokens": 11780,
+        "reasoning_tokens": 33,
+        "total_tokens": 11828,
+        "uncached_input_tokens": 11780
+      }
+    ],
+    "row_and_column_answer_correct": true,
+    "fixture": "synthetic board in an independent branch",
+    "elapsed_ms": 26815,
+    "call_name": "artifact_read",
+    "reply": "棋盘有8行、8列。",
+    "input_tokens": 20599,
+    "output_tokens": 63,
+    "cost": null
+  },
+  "local_state": {
+    "compatible_move_observed": true,
+    "candidate_ignoring_state_rejected_for_local_inheritance": true,
+    "normal_composer_checks": [
+      "copy compatible logical fields on this device",
+      "preserve source and independent child draft",
+      "refresh persists both",
+      "second empty browser receives no pieces",
+      "provider receives no unsubmitted state"
+    ]
+  },
+  "boundaries": [
+    "Explicit recovery used a test-only instrumentation APK. It did not publish a new answer.",
+    "The Android release runs the original loop and artifact_read. The on-device artifact behavior checker is pending.",
+    "The real sample is a single read, not a controlled quality or efficiency comparison. No Xiaomi 13 result."
+  ]
+}

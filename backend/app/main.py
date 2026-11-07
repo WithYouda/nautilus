@@ -92,6 +92,7 @@ def create_app(
     credential_store_factory=CredentialStore,
     obsidian_service_factory=ObsidianService,
     python_executor=None,
+    harness_runtime=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -230,7 +231,9 @@ def create_app(
         if interrupted_title_runs:
             logger.warning("Recovered %s interrupted conversation title runs.", interrupted_title_runs)
         ai_run_manager = AiRunManager(conversation_service, transport=provider_transport)
-        if app_settings.harness_node:
+        if harness_runtime is not None:
+            ai_run_manager.harness = harness_runtime
+        elif app_settings.harness_node:
             from .config import PROJECT_ROOT
             from .artifact_checker import DesktopArtifactChecker
             from .harness_stream import HarnessRuntime
@@ -326,8 +329,8 @@ def create_app(
         try:
             workspace_gate.ready=True
             if ai_run_manager.harness is not None:
-                from .harness_conversation import retire_committed
-                retire_committed(conversation_service)
+                from .harness_conversation import recover_device_runs
+                recover_device_runs(conversation_service)
             if sync_transport_factory is not None:
                 if app.state.sync_capture is None:
                     from .sync_storage import SyncStorageError

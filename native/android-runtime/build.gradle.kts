@@ -15,9 +15,10 @@ android {
     defaultConfig {
         applicationId = "com.nautilus.homepreview"
         minSdk = 26
+        testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 24
-        versionName = "2026.11.07.24"
+        versionCode = 25
+        versionName = "2026.11.07.25"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -36,6 +37,8 @@ android {
         java.srcDir(layout.buildDirectory.dir("host-java").get().asFile)
         assets.srcDir(layout.buildDirectory.dir("shared-assets").get().asFile)
         jniLibs.srcDir(layout.buildDirectory.dir("sync-libs").get().asFile)
+        jniLibs.srcDir(layout.buildDirectory.dir("harness-libs").get().asFile)
+        assets.srcDir(layout.buildDirectory.dir("harness-license-assets").get().asFile)
     }
     packaging { jniLibs.useLegacyPackaging = true }
 }
@@ -57,7 +60,24 @@ val copyHost by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("host-java"))
 }
+val coreRoot = rootProject.file("../../experiments/harness-headless")
+val prepareHarness by tasks.registering(Exec::class) {
+    val abis = (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",")
+    inputs.property("abis", abis)
+    inputs.files(coreRoot.resolve("package.json"), coreRoot.resolve("package-lock.json"), coreRoot.resolve("bridge.mjs"), coreRoot.resolve("persistence.mjs"),
+        coreRoot.resolve("android/prepare.py"), coreRoot.resolve("android/src/main/cpp/runner.cpp"))
+    outputs.dirs(layout.buildDirectory.dir("harness-code"), layout.buildDirectory.dir("harness-notices"))
+    for (abi in abis) outputs.dir(layout.buildDirectory.dir("harness-libs/$abi"))
+    commandLine(listOf("python3", coreRoot.resolve("android/prepare.py").absolutePath, "--app") + abis.flatMap { listOf("--abi", it) })
+}
+val copyHarnessNotices by tasks.registering(Sync::class) {
+    dependsOn(prepareHarness)
+    from(layout.buildDirectory.dir("harness-notices"))
+    into(layout.buildDirectory.dir("harness-license-assets/licenses/harness"))
+}
 val copyBusiness by tasks.registering(Sync::class) {
+    dependsOn(prepareHarness)
+    from(layout.buildDirectory.dir("harness-code")) { into("app/harness-core") }
     from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js", "search_wasm_assets/*.html", "search_wasm_assets/*.js") }
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")
@@ -84,7 +104,7 @@ val copySearch by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("shared-assets/search-runtime"))
     doFirst { require(source.files.any { it.name == "quickjs.js" }) { "Build the pinned search runtime first." } }
 }
-tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide, copySearch) }
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide, copySearch, copyHarnessNotices) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
     if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)

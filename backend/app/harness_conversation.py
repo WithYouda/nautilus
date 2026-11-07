@@ -13,9 +13,17 @@ from .harness_references import HarnessReferences, PromptReference
 logger = logging.getLogger('nautilus.harness')
 
 
-def retire_committed(chats):
-    """Reconcile only already-saved answers after a crash in cleanup; never run AI."""
+def recover_device_runs(chats):
+    """Reconcile local ownership and committed answers; startup never dispatches AI."""
     materials = chats.materials
+    stale = materials.db.fetchall("""SELECT owner_id,id FROM learning_harness_run
+        WHERE writer_token IS NOT NULL AND state IN ('queued','running')""")
+    for run in stale:
+        # Construction uses the lifetime workspace lock to release a prior
+        # process's lease. It does not decode prompt bodies or claim a writer.
+        HarnessJournal(materials.db, materials.workspace_gate, owner=run['owner_id'], run_id=run['id'],
+                       check=lambda: None, bodies_authorized=True)
+
     for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE state='succeeded' AND header_json IS NOT NULL"):
         saved = chats.database.fetchone("SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=? AND identity_id=?",
                                          (row['id'], row['owner_id']))

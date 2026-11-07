@@ -1,12 +1,20 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v24已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v25已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 24（`2026.11.07.24`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 25（`2026.11.07.25`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v25 本机 harness
+
+普通聊天通过 Python 宿主和安装目录的只读 Node 子进程运行固定的 DeepSeek core，沿用原接口、四协议适配、工具权限与058本机执行日志。App凭据留在 Python 宿主。移动端本轮开放当前作品读取，可显示已发布的作品；手机独立作品检查桥尚待接入。电脑验证过的本机兼容结构可被同一个共享渲染器识别，未提交状态只读本设备的父版本草稿。
+
+Gradle 按 `runtimeAbi` 准备原包依赖和本地执行程序，沿用 Android SDK/NDK 27.3 及项目的 Python 构建环境。首次准备需 npm、固定依赖缓存或上游访问。Node Mobile 固定 [v24.22.1-0 预发布](https://github.com/fogtape/nodejs-mobile/releases/tag/v24.22.1-0) 和发布包 SHA-256 `d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250`；Node及配方许可/说明、NDK LLVM公告与各npm包许可随包附带。`bridge.mjs`、`persistence.mjs` 和锁文件中的包位于 Chaquopy 的 App 代码区。桌面 IPC、上游持久化和工具循环保持同一份源码。
+
+本轮发布包含 x86_64/ARM64，179981460 字节，验签、16KB ZIP 对齐、两种 Node 库及96项网页资产核对通过。原检查模拟器 057→058 的自动升级前后备份均通过完整性及外键检查，比较113张既有业务表，消息/对话/提供方与草稿摘要保全。真实 App 的 gpt-6.1-sol 读取一次棋盘后正确回答行列数。独立调试包完成实际 force-stop、重开和显式恢复，测试专用 instrumentation 不含在发布包。复现入口见[运行检查](../../experiments/harness-headless/README.md)，[实测数据](../../experiments/harness-headless/results/2026-11-07-android-app-runtime.json)。本轮未外发安装包。
 
 ## v24移除默认备注（2026-11-07）
 

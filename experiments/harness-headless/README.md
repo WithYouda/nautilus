@@ -38,13 +38,13 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 
 新环境运行前安装固定npm依赖，并用 `NAUTILUS_HARNESS_NODE` 指向可用Node；缺运行条件时集成检查会明确skip，不算通过。已执行的有效证据无需因交接重跑。
 
-安卓另打包只读 `libharness_runner.so`。以 `--ez subprocess true` 启动检查Activity时，Node在独立进程运行，结果中的Node PID须与Java宿主PID不同；默认JNI模式保留作原可行性证据。正式App仍未接入此进程或运行库。
+安卓另打包只读 `libharness_runner.so`。以 `--ez subprocess true` 启动检查Activity时，Node在独立进程运行，结果中的Node PID须与Java宿主PID不同；默认JNI模式保留作原可行性证据。正式App v25已沿用同一只读native runner；见下文实际App恢复检查。
 
 ## 持久化与恢复
 
 `persistence.mjs`实现原版SessionPersistence的公开后端接口，复用上游检查点策略与恢复尾部修复。Python journal把事件、协议快照及本地写入回执放在学习库058内，沿用工作区锁；重开不执行模型/工具，`resume_journal(continue_authorized=True)`是明确继续入口，调用方必须重新核实实时scope及冻结binding。仅宿主批准的可持久正文可进入journal，当前图片输入拒绝持久复制。
 
-`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。普通聊天已使用来源引用和领域预算检查点，初始消息/资料正文从既有权威记录重建；成功提交后清理临时恢复正文。手机持久恢复和作品闭环继续实施。
+`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。普通聊天已使用来源引用和领域预算检查点，初始消息/资料正文从既有权威记录重建；成功提交后清理临时恢复正文。手机持久恢复已有v25的独立设备检查；安卓作品检查桥继续实施。
 
 ## 电脑试用接线
 
@@ -65,3 +65,13 @@ PYTHONPATH=backend .venv/bin/python experiments/harness-headless/n06.py
 ```
 
 真实配置通过 `--live` 运行，使用 `N06_PROTOCOL`、`N06_BASE_URL`、`N06_MODEL`、`N06_API_KEY`。工具和评分器由宿主固定，每次最多9个模型步骤、3次浏览器检查、240秒。选定候选只产生评测输出；带有本地Chromium和前端依赖的电脑聊天已接通实际候选检查与回答发布，见REUSE中H3发布一节。N06独立评分器的格子、重开及旧版检查只适用于冻结的公开棋盘。
+
+## Android 实际 App 的进程恢复检查
+
+在项目根目录使用既有安卓构建环境和已验证的网页目录，为 `runtime` 指定 `-PruntimeAbi=x86_64 -PruntimeCheckSuffix=.harnesscheck` 后构建 `:runtime:assembleDebug :runtime:assembleDebugAndroidTest`。在测试模拟器 `install -r` 两个 APK。在 ADB 服务所在主机执行：
+
+```sh
+python experiments/harness-headless/android/check_app_recovery.py --serial emulator-5556
+```
+
+可用 `--adb` 指定平台工具。脚本只访问独立 `.harnesscheck` 包和临时合成模型。它打开空对话，等模型实际收到作品读取结果后结束应用进程，再打开同一回答并验证幂等。随后 instrumentation 根据同一日志主动续跑并返回合成结果；正式聊天的续跑呈现仍待作者选择。发布包不包含这个测试入口。
