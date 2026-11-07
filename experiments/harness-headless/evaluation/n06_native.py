@@ -47,7 +47,7 @@ async def trial(product, args):
 
 async def run_product(product, args, suite_name, suite, case, board):
     tools = {tool.schema['name']: tool for tool in board.tools()}
-    typed_plans = args.case == 'N07' and args.structured
+    typed_plans = (suite.get('typed_plans') or args.case == 'N07') and args.structured
     lock, calls, clients = asyncio.Lock(), [], set()
 
     async def handle(reader, writer):
@@ -90,7 +90,7 @@ async def run_product(product, args, suite_name, suite, case, board):
     stream = NativeEvents(product)
     start = time.monotonic()
     prompt = suite['instruction'] + '\n' + case['task']
-    row = {'product': product, 'track': {'N05':'native_creation','N06':'native_board','N07':'native_revision','N08':'native_repair'}[args.case], 'case_id': args.case, 'suite_version': suite['suite_version'],
+    row = {'product': product, 'track': suite.get('track') or {'N05':'native_creation','N06':'native_board','N07':'native_revision','N08':'native_repair'}[args.case], 'case_id': args.case, 'suite_version': suite['suite_version'],
            'suite_sha256': sha(HERE / suite_name), 'fixture_sha256': digest(board.parent),
            'task_sha256': digest(prompt), 'grader_contract': suite['grader'], 'requested': PRODUCTS[product],
            'started_at': datetime.now(timezone.utc).isoformat(), 'wall_limit_seconds': suite['main_wall_seconds']}

@@ -1,0 +1,138 @@
+{
+  "version": "holdout-1",
+  "product_commit": "a1585b98b3f8beb18a6b4f86e19b6228df98314c",
+  "app_model": "deepseek-flash",
+  "app_protocol": "openai_compatible",
+  "inclusion": "First two purpose-built tasks from distinct workflows. H01 revises a persistent flashcard interaction. H02 retrieves amended notes and produces an importable schedule. Neither task nor oracle was used for product development. Synthetic controls operate only on evaluation tooling.",
+  "scheduling": "Seed 20261108, shuffle task blocks and order within each App pair. Three repetitions per App per task, one per external product per task. Serial execution, independent fresh stores or work directories. No optional extra trials or tuning on these tasks.",
+  "stop": "20 started slots maximum. Stop before paid calls on manifest/dependency failure; stop after two consecutive infrastructure failures as defined by the frozen runner. Keep every started slot incl interruptions, report unstarted slots as missing; no retry or replacement.",
+  "outcomes": "First-attempt binary reward per slot using the task-specific hidden terminal grader, all gates required. Time is main task wall excluding seed setup and terminal grading, including failed slots. Report mean wait, total time per accepted result (undefined with zero successes), in-attempt failed tools and repeated checks separately; no user retry offered. Actual billing stays unknown.",
+  "inference": "Primary comparison is old versus current App on the same model and paired task/repetition. Compute case-average reward and wait deltas, exact equal-task empirical cluster bootstrap 95% intervals on the two task clusters (four ordered resamples). With only two purpose-built tasks intervals are descriptive, not population uncertainty. External clients are product-track first attempts on their registered model routes; no pooled ranking. Held-out prompts/evaluators and runtime remain frozen after first paid call; diagnostic replays, if needed, must be identified separately.",
+  "files": {
+    "holdout_study.py": "275a1e2e0801774b6b82c360051ac39eaaee6df900e805efccb07b1bc24c99a6",
+    "holdout-cards.json": "ce6e55cdc69ce828c18a61ade4894c105fb70a271e69cd5dbbf27f76aa8c7d8b",
+    "holdout-cards-parent.json": "8dd79e72cadfdd133305a0cbbc30e70700e8c272eff6b45406fd6cf217078c6e",
+    "holdout-cards-native.json": "0e2f13073b5103c7f6cd70d712bd73d8191420eb88202057492da14cb748f67a",
+    "holdout-sources.json": "e8aabb9e0d594bb55a8c1db8f382c618b42ca99ff2f968871dfff8535493fb47",
+    "holdout_cards.py": "275cdd53289fb865a02cf7bd2a647b076a9ebf99835a83d1589c0632bc5947ea",
+    "holdout_sources.py": "5067379de4d9f53be3f4ed9366da8a20dd7a39f754fc67cbc6b04a160e8ac583",
+    "grade_holdout_cards.mjs": "798dd213cbd949e289c7aed34101c4c7e489d9356835fa0dfe56b4cfeaabc657",
+    "holdout_card_controls.py": "a3844af37262ea837dee26da2c9ad283f1dccbfacdafe4cf06dba33b3098b72a",
+    "repair_trial.py": "8222852e0f3d2efa27503e6bacd8807a3b73b0a5b4c1a513b4cc72928e9c9716",
+    "n06_app.py": "e05744c496701b15b45d9f5fc8c34147522e7dd19c624115834090b0c304983c",
+    "n06_native.py": "987e13e18fededb11ad325acd823f678c80ba3dc9b71b1b431be882954a1a7e3",
+    "n10_app.py": "e1cf0fee34c1d05e99a699f9ace848f6553e9bfdc5c8339cf69bc7b4eff63f07",
+    "n10_native.py": "d09cd2cfd8845eb6f752e37e198a574e756d2102f9400ffe5222774f6104d01f",
+    "pilot.py": "6a9a68d781129e7eec3d19fef33cc202f76c09f7b4fcc4198ea18f414bf8ebc5",
+    "task_tools.py": "4ee8457d730a6441688b86a6b880bf68c095ddfbefcb9a163224f859d55beb2a",
+    "dsh_fixture.mjs": "ea92af00f13d566169cae76083e3f9e54de499cf067829838d578ba1ad3bc664",
+    "n01-suite.json": "503c9b1a0d7918a1467d0a09905106177efd8fcea30cb8ee3be8d23240534a3d",
+    "n01-extra-routes.json": "09d413e93f8ca6e1182425ef27c0905d9a5768bc4c6932e1090d02c953ccfd26",
+    "native_events.py": "2a92e29c9b10acaa1ed467b8a525ed83ce58ef967d6acfeea6abc84b26fb18bf",
+    "artifact_pairs.py": "4dc47d59f75891666d01c56b7f6e0b6b69e85905fd006e6cad39560b10eb475b",
+    "trial_provider.py": "aea87c76e2d9b52c6c438a94545aa6ea74599985bebab8fbcc62b4751a478a65",
+    "../n06.py": "279bfafdde5998b4ffbd44c05ba833ef4ee5438722e16c2b8fba3b52a7c497bc"
+  },
+  "schedule": [
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "opencode-deepseek"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "claude-code-deepseek"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "deepseek-harness"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "codex"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 3,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 3,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "opencode-deepseek"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 2,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 2,
+      "product": "nautilus-legacy"
+    },
+    {
+      "case_id": "H01",
+      "replicate": 1,
+      "product": "claude-code-deepseek"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "deepseek-harness"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 1,
+      "product": "codex"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 2,
+      "product": "nautilus-core"
+    },
+    {
+      "case_id": "H02",
+      "replicate": 2,
+      "product": "nautilus-legacy"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "initialHeight": 290,
+  "css": "body{font:16px system-ui;color:#17283e;background:white;margin:12px}main{max-width:36rem}h2{font-size:1.1rem}#face{font-size:2rem;min-height:1.3em;margin:.6em 0}.controls{display:flex;gap:.4rem;flex-wrap:wrap}button{font:inherit;padding:.4em .6em}#status{min-height:1.4em}",
+  "html": "<main><h2>植物词卡</h2><p id=\"face\" aria-live=\"polite\"></p><p id=\"status\"></p><div class=\"controls\"><button id=\"flip\">翻面</button><button id=\"mark\">标为待练</button><button id=\"next\">下一张</button></div></main>",
+  "jsFunctions": "function startCards() {\n  const cards = [['cedar','雪松'],['reed','芦苇'],['maple','枫树']];\n  const saved = window.nautilusState.read() || {};\n  let position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < cards.length ? saved.position : 0;\n  let flipped = saved.flipped === true;\n  let marked = Array.isArray(saved.marked) ? [...new Set(saved.marked)].filter(i => Number.isInteger(i) && i >= 0 && i < cards.length) : [];\n  const el = id => document.getElementById(id);\n  function save() { window.nautilusState.write({position,flipped,marked}); }\n  function draw() {\n    el('face').textContent = cards[position][flipped ? 1 : 0];\n    el('status').textContent = marked.includes(position) ? '已标为待练' : '';\n  }\n  el('flip').onclick = () => { flipped = !flipped; draw(); save(); };\n  el('mark').onclick = () => { if (!marked.includes(position)) marked.push(position); draw(); save(); };\n  el('next').onclick = () => { position = (position + 1) % cards.length; flipped = false; draw(); save(); };\n  draw();\n}",
+  "jsExpressions": [
+    "startCards()"
+  ]
+}

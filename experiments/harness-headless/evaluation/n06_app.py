@@ -117,7 +117,7 @@ class RepairEvidence:
 
 
 def run(args):
-    suite_path = HERE / SUITES[args.case]
+    suite_path = HERE / (getattr(args,'suite_file',None) or SUITES[args.case])
     suite = json.loads(suite_path.read_text())
     grader_contract = getattr(args, 'grader_contract', None) or suite['grader']
     config = default_provider(args.desktop_trial)
@@ -190,7 +190,7 @@ def run(args):
             result['candidate_sha256'] = sha(code.encode())
             args.artifacts.mkdir(parents=True, exist_ok=True)
             (args.artifacts / (result['candidate_sha256'] + '.json')).write_text(code)
-            checker = DesktopArtifactChecker.available(args.node, ROOT)
+            checker = getattr(args,'terminal_checker',None) or DesktopArtifactChecker.available(args.node, ROOT)
             if not checker:
                 raise RuntimeError('missing_browser')
             start = time.monotonic()

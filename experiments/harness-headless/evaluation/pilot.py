@@ -72,6 +72,9 @@ def command(product, config, args, root, prompt=PROMPT, board_socket=None, case=
             names = ['terminal']
         elif case == 'N10':
             names = ['search_knowledge_base','read_knowledge_note']
+        if schema_file is not None:
+            declarations = json.loads(schema_file.read_text())
+            names = [tool['name'] for tool in (declarations if isinstance(declarations,list) else [declarations])]
     if product.startswith('nautilus-'):
         if not args.desktop_trial:
             raise ValueError('missing_provider')

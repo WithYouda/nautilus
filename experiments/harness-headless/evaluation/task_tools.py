@@ -91,7 +91,7 @@ async def structured_server(board, file):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--board')
-    parser.add_argument('--case', choices=('N05','N06','N07','N08','N10','N11','P01'), default='N06')
+    parser.add_argument('--case', choices=('N05','N06','N07','N08','N10','N11','P01','H01','H02'), default='N06')
     parser.add_argument('--schema',type=Path)
     args = parser.parse_args()
     if args.schema:

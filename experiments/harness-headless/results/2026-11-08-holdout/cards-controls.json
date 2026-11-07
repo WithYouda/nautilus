@@ -1,0 +1,64 @@
+{
+  "positive": {
+    "contract": "H01/cards-v1",
+    "parent_digest": "34ac356a27f206e965ef97ccac15b861302057a62f18d7f86e7375e53c09ea66",
+    "candidate_digest": "6dbcbc7c842bbc1a81d57b579283f4fad3fe6c50737911cba6b9a463e4d1b910",
+    "steps": [
+      "empty_review",
+      "mark_in_reverse_order_and_restore_browse",
+      "review_order_and_flip",
+      "restore_review_and_cycle",
+      "master_and_return_to_original_card",
+      "finish_and_restore_empty_set"
+    ],
+    "passed": true
+  },
+  "unmodified_parent": {
+    "contract": "H01/cards-v1",
+    "parent_digest": "34ac356a27f206e965ef97ccac15b861302057a62f18d7f86e7375e53c09ea66",
+    "candidate_digest": "42190723ed9141169d3fac1434d55654ecacf2b4519665863d396e7aec512052",
+    "steps": [],
+    "passed": false,
+    "failed_step": "empty_review",
+    "detail": "locator.click: Timeout 1800ms exceeded.\nCall log:\n  - waiting for locator('#root iframe').contentFrame().getByRole('button', { name: /复习待练/ }).first()\n"
+  },
+  "marked_order": {
+    "contract": "H01/cards-v1",
+    "parent_digest": "34ac356a27f206e965ef97ccac15b861302057a62f18d7f86e7375e53c09ea66",
+    "candidate_digest": "22a9ba0d5caaa3af1a2adb3815028db986e132417946f0b12771b46d359a07f6",
+    "steps": [
+      "empty_review",
+      "mark_in_reverse_order_and_restore_browse"
+    ],
+    "passed": false,
+    "failed_step": "review_order_and_flip",
+    "detail": "可见卡面应为 cedar\n\n可见卡面应为 cedar\n\nexpect(received).toEqual(expected) // deep equality\n\n- Expected  - 1\n+ Received  + 1\n\n  Array [\n-   \"cedar\",\n+   \"maple\",\n  ]\n\nCall Log:\n- Timeout 1800ms exceeded while waiting on the predicate"
+  },
+  "lost_review_mode": {
+    "contract": "H01/cards-v1",
+    "parent_digest": "34ac356a27f206e965ef97ccac15b861302057a62f18d7f86e7375e53c09ea66",
+    "candidate_digest": "8989d3a7aed9caabde84f7d819fa14c5b1703397e9bafa792054415f3736daed",
+    "steps": [
+      "empty_review",
+      "mark_in_reverse_order_and_restore_browse",
+      "review_order_and_flip"
+    ],
+    "passed": false,
+    "failed_step": "restore_review_and_cycle",
+    "detail": "可见卡面应为 枫树\n\n可见卡面应为 枫树\n\nexpect(received).toEqual(expected) // deep equality\n\n- Expected  - 1\n+ Received  + 1\n\n  Array [\n-   \"枫树\",\n+   \"芦苇\",\n  ]\n\nCall Log:\n- Timeout 1800ms exceeded while waiting on the predicate"
+  },
+  "lost_return_position": {
+    "contract": "H01/cards-v1",
+    "parent_digest": "34ac356a27f206e965ef97ccac15b861302057a62f18d7f86e7375e53c09ea66",
+    "candidate_digest": "0ac8409c64bb3518b559fa6b7ade4430852174bf0ff4df9bafe4bdccb5b71853",
+    "steps": [
+      "empty_review",
+      "mark_in_reverse_order_and_restore_browse",
+      "review_order_and_flip",
+      "restore_review_and_cycle"
+    ],
+    "passed": false,
+    "failed_step": "master_and_return_to_original_card",
+    "detail": "可见卡面应为 reed\n\n可见卡面应为 reed\n\nexpect(received).toEqual(expected) // deep equality\n\n- Expected  - 1\n+ Received  + 1\n\n  Array [\n-   \"reed\",\n+   \"cedar\",\n  ]\n\nCall Log:\n- Timeout 1800ms exceeded while waiting on the predicate"
+  }
+}

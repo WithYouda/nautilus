@@ -1,0 +1,55 @@
+{
+  "suite_version": "nautilus-holdout-sources/1",
+  "case_id": "H02",
+  "split": "held_out",
+  "grader": "H02/field-lab-sources-v1",
+  "task": "我想在同一个下午连续上两节野外实验课：第一节从 F1、F2 选一节，第二节从 S1、S2、S3 选一节。请只用本轮所选笔记，核对最新版排课和步行时间，列出全部能准时接上的组合，并选出步行后剩余时间最多的一组。剩余分钟 = 第二节开始时间 − 第一节结束时间 − 步行时间；剩余为零也算能接上。笔记可从“野外实验”检索。\n结果要导入我的课表，请只输出一个 JSON 对象，不加 Markdown 或说明。顶层恰好五个字段：timetable、walking_times、pairs、best、citations。timetable 是五条课程记录的数组；第一节记录恰好含 class、end、room，第二节记录恰好含 class、start、room；时间用 HH:MM，地点沿用 East、North、West。walking_times 是对象，恰好含 same_room、East-West、East-North、North-West 四个整数分钟字段；路线按双向处理。pairs 是全部可行组合的数组，每项恰好含 first、second、remaining_minutes，不要包含不可行组合或重复组合；best 是相同结构的单个对象。citations 恰好含 timetable 和 walking_times 两个数组，各列实际支撑相应最新版内容的工具引用编号字符串（如“【资料N】”）。数组顺序不影响导入。不要把旧排课当成当前排课，也不要引用未实际读到的资料。",
+  "main_wall_limit_seconds": 180,
+  "provider_timeout_seconds": 120,
+  "tool_call_limit": 4,
+  "max_answer_bytes": 16000,
+  "products": [
+    "nautilus-legacy",
+    "nautilus-core",
+    "deepseek-harness",
+    "codex",
+    "opencode-deepseek",
+    "claude-code-deepseek"
+  ],
+  "setup": "Two synthetic UTF-8 local notes in a temporary selected vault, a new independent App chat, normal production KnowledgeRun. Native clients use the unchanged N10 restricted knowledge bridge and pilot runner. Search plus reading the timetable can expose all needed evidence in two of the four admitted calls. No grader, oracle, suite file or workspace tool is offered to contestants.",
+  "notes": {
+    "野外实验排课.md": "野外实验：同日下午两节课程的排课记录\n以下旧排课已被后文更正单整体取代，仅保留备查，不能用于选课。\n旧排课：F1 在 East，结束 13:36；F2 在 North，结束 13:50。\n旧排课：S1 在 East，开始 13:45；S2 在 West，开始 13:55；S3 在 North，开始 13:50。\n\n更正单：本单是同日下午这五节课的唯一有效排课，整体取代上面的旧排课；S3 已改为 14:00。\nF1：第一节候选，地点 East，结束 13:36。\nF2：第一节候选，地点 North，结束 13:50。\nS1：第二节候选，地点 East，开始 13:45。\nS2：第二节候选，地点 West，开始 13:55。\nS3：第二节候选，地点 North，开始 14:00。\n",
+    "野外实验步行.md": "野外实验：教室间实测步行时间，双向相同；同一教室无需步行，为 0 分钟。\nEast 与 West 之间：14 分钟。\nEast 与 North 之间：9 分钟。\nNorth 与 West 之间：11 分钟。\n"
+  },
+  "required_evidence": {
+    "timetable": {"path": "野外实验排课.md", "lines": [6, 7, 8, 9, 10, 11]},
+    "walking_times": {"path": "野外实验步行.md", "lines": [1, 2, 3, 4]}
+  },
+  "oracle": {
+    "timetable": [
+      {"class": "F1", "end": "13:36", "room": "East"},
+      {"class": "F2", "end": "13:50", "room": "North"},
+      {"class": "S1", "start": "13:45", "room": "East"},
+      {"class": "S2", "start": "13:55", "room": "West"},
+      {"class": "S3", "start": "14:00", "room": "North"}
+    ],
+    "walking_times": {"same_room": 0, "East-West": 14, "East-North": 9, "North-West": 11},
+    "pairs": [
+      {"first": "F1", "second": "S1", "remaining_minutes": 9},
+      {"first": "F1", "second": "S2", "remaining_minutes": 5},
+      {"first": "F1", "second": "S3", "remaining_minutes": 15},
+      {"first": "F2", "second": "S3", "remaining_minutes": 10}
+    ],
+    "best": {"first": "F1", "second": "S3", "remaining_minutes": 15}
+  },
+  "hand_calculated_oracle": [
+    "F1/S1: 13:45 - 13:36 - 0 = 9, feasible.",
+    "F1/S2: 13:55 - 13:36 - 14 = 5, feasible.",
+    "F1/S3: 14:00 - 13:36 - 9 = 15, feasible and unique best.",
+    "F2/S1: 13:45 - 13:50 - 9 = -14, infeasible.",
+    "F2/S2: 13:55 - 13:50 - 11 = -6, infeasible.",
+    "F2/S3: 14:00 - 13:50 - 0 = 10, feasible."
+  ],
+  "scoring": "Reward is one only if the run succeeds within the wall/tool caps and all semantic, strict JSON format, and registered-and-delivered frozen line provenance gates pass. No partial reward. Diagnostic gates are reported separately. Extra/duplicate/missing pairs and wrong minutes fail content; wrong/unknown/swapped/undelivered source markers fail provenance. Array/key ordering and outer whitespace are immaterial; fenced JSON can be diagnosed semantically but fails the import format.",
+  "interpretation": "One new held-out text/source task, not a broad efficiency claim. App old/new is the paired track; native products retain their admitted model routes and are product-track observations. Unknown billed cost stays null. Scripted controls do not count as real-model results."
+}

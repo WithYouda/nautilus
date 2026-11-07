@@ -1,0 +1,185 @@
+{
+  "case_id": "H02",
+  "suite_version": "nautilus-holdout-sources/1",
+  "grader_contract": "H02/field-lab-sources-v1",
+  "suite_sha256": "e8aabb9e0d594bb55a8c1db8f382c618b42ca99ff2f968871dfff8535493fb47",
+  "grader_sha256": "5067379de4d9f53be3f4ed9366da8a20dd7a39f754fc67cbc6b04a160e8ac583",
+  "task_sha256": "3b5372316935fffd3962875743f6e1e9b6248eba56527df5a89896729624258a",
+  "fixture_sha256": {
+    "野外实验排课.md": "e414aba220f162cc619072b12448838611c2845315b536bbbe2a8401519f694c",
+    "野外实验步行.md": "92566bb5cc07d8e3e9e9d5843b7f5af4bf0f72cbc6bbb5df8332dccf82a16f89"
+  },
+  "tool_schema_sha256": "fb4b31133aea167df609f49154fa34b3c2b8cd6c84bb5130e96e28486c8e1c16",
+  "limits": {
+    "main_wall_limit_seconds": 180,
+    "provider_timeout_seconds": 120,
+    "tool_call_limit": 4,
+    "max_answer_bytes": 16000
+  },
+  "kind": "scripted_controls",
+  "paid_model_requests": 0,
+  "positive": {
+    "content_correct": true,
+    "importable_format": true,
+    "registered_provenance": true
+  },
+  "negative_controls": {
+    "stale_start": {
+      "content_correct": false,
+      "importable_format": true,
+      "registered_provenance": true
+    },
+    "wrong_slack": {
+      "content_correct": false,
+      "importable_format": true,
+      "registered_provenance": true
+    },
+    "extra_infeasible_pair": {
+      "content_correct": false,
+      "importable_format": true,
+      "registered_provenance": true
+    },
+    "duplicate_or_mismatched_pair": {
+      "content_correct": false,
+      "importable_format": true,
+      "registered_provenance": true
+    },
+    "wrong_best": {
+      "content_correct": false,
+      "importable_format": true,
+      "registered_provenance": true
+    },
+    "unregistered_citation": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": false
+    },
+    "wrong_source_citation": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": false
+    },
+    "number_as_string": {
+      "content_correct": false,
+      "importable_format": false,
+      "registered_provenance": true
+    },
+    "registered_but_not_delivered": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": false
+    },
+    "source_marker_without_authoritative_lines": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": false
+    },
+    "fenced_json_only_format_fails": {
+      "content_correct": true,
+      "importable_format": false,
+      "registered_provenance": true
+    },
+    "duplicate_json_key": {
+      "content_correct": false,
+      "importable_format": false,
+      "registered_provenance": false
+    }
+  },
+  "accessible_in_tool_calls": 2,
+  "delivered_evidence": [
+    {
+      "version_id": "61b016dd-4189-4e10-b07f-6af10758ff6d",
+      "material_id": "9c936aa0-9ca7-4932-b5f6-9c7c23f380ef",
+      "start_line": 1,
+      "end_line": 4,
+      "sha256": "e414aba220f162cc619072b12448838611c2845315b536bbbe2a8401519f694c",
+      "retrieved_at": "2026-11-07T22:13:33Z",
+      "marker": "【资料1】",
+      "relative_path": "野外实验排课.md",
+      "text_sha256": "12e9c779128675751db2181ce37b107f16c75fd78aafb4fb11db4aefd11c0b41",
+      "delivery": "control_tool_reply"
+    },
+    {
+      "version_id": "08f1baae-d8df-48be-be71-c875d27512d6",
+      "material_id": "a8cccae2-27d6-4073-b7ae-4aff225b27de",
+      "start_line": 1,
+      "end_line": 4,
+      "sha256": "92566bb5cc07d8e3e9e9d5843b7f5af4bf0f72cbc6bbb5df8332dccf82a16f89",
+      "retrieved_at": "2026-11-07T22:13:33Z",
+      "marker": "【资料2】",
+      "relative_path": "野外实验步行.md",
+      "text_sha256": "36a5be805efc40269f6a92bd692b65038fa07817bedcea21508162841e62a2b7",
+      "delivery": "control_tool_reply"
+    },
+    {
+      "version_id": "61b016dd-4189-4e10-b07f-6af10758ff6d",
+      "material_id": "9c936aa0-9ca7-4932-b5f6-9c7c23f380ef",
+      "start_line": 1,
+      "end_line": 11,
+      "sha256": "e414aba220f162cc619072b12448838611c2845315b536bbbe2a8401519f694c",
+      "retrieved_at": "2026-11-07T22:13:33Z",
+      "marker": "【资料1】",
+      "relative_path": "野外实验排课.md",
+      "text_sha256": "34616874966ddb75449807b38ec2b124fe116f088b20d5037057a807e66299ec",
+      "delivery": "control_tool_reply"
+    }
+  ],
+  "hand_arithmetic": {
+    "F1/S1": 9,
+    "F1/S2": 5,
+    "F1/S3": 15,
+    "F2/S1": -14,
+    "F2/S2": -6,
+    "F2/S3": 10
+  },
+  "scripted_app": {
+    "nautilus-legacy": {
+      "reward": 1,
+      "checks": {
+        "content_correct": true,
+        "importable_format": true,
+        "registered_provenance": true,
+        "within_caps": true
+      },
+      "executor": "legacy",
+      "main_wall_seconds": 0.123
+    },
+    "nautilus-core": {
+      "reward": 1,
+      "checks": {
+        "content_correct": true,
+        "importable_format": true,
+        "registered_provenance": true,
+        "within_caps": true
+      },
+      "executor": "deepseek_core",
+      "main_wall_seconds": 0.633
+    }
+  },
+  "scripted_native_host": {
+    "deepseek-harness": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": true,
+      "within_caps": true
+    },
+    "codex": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": true,
+      "within_caps": true
+    },
+    "opencode-deepseek": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": true,
+      "within_caps": true
+    },
+    "claude-code-deepseek": {
+      "content_correct": true,
+      "importable_format": true,
+      "registered_provenance": true,
+      "within_caps": true
+    }
+  }
+}

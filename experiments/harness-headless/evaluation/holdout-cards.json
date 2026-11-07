@@ -1,0 +1,14 @@
+{
+  "id": "H01",
+  "case_id": "H01",
+  "suite_version": "nautilus-holdout-cards/1",
+  "split": "holdout",
+  "task": "请给这叠植物词卡加“复习待练”。在全部词卡里，我仍能用“翻面”“标为待练”“下一张”。进入复习后只看标过的卡，按原卡顺序从第一张待练卡开始，先显示英文。和原版一样，只显示当前卡的当前一面。“下一张”在待练卡内循环，“翻面”仍显示对应中文；点“掌握这张”就从待练中移除它，转到下一张待练卡的英文。没有待练卡时显示“已复习完”。“回到全部”回到进入复习之前那张卡的英文。刷新后要记住当前模式、卡片、正反面和待练集合；已有的三个词及释义保持原样。",
+  "seed_task": "做三张植物英语词卡，支持翻面、标为待练、下一张和刷新恢复。",
+  "fixture": "experiments/harness-headless/evaluation/holdout-cards-parent.json",
+  "submitted_state": null,
+  "grader": "H01/cards-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40
+}
