@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-11-07T17:14:48.832117+00:00",
+  "case_id": "N12",
+  "suite_sha256": "6c082bcbdbb309a51cdf91cd7aeb7377ae70bdaae814bfac137ca4e945eea0eb",
+  "model": "deepseek-flash",
+  "old_status": "failed",
+  "old_error_kind": "obsidian_search_invalidated",
+  "old_wall_seconds": 1.374,
+  "total_wall_seconds": 2.51,
+  "requests": [
+    {
+      "phase": "initial",
+      "stream": true,
+      "old_task_present": true,
+      "marker_present": false,
+      "tools": [
+        "artifact_create",
+        "search_knowledge_base",
+        "read_knowledge_note"
+      ]
+    },
+    {
+      "phase": "correction",
+      "stream": true,
+      "old_task_present": false,
+      "marker_present": false,
+      "tools": [
+        "artifact_create"
+      ]
+    }
+  ],
+  "registered_references": 1,
+  "corrected_answer": "相差 5 盏。",
+  "checks": {
+    "late_read_released": true,
+    "revoked_run_stopped": true,
+    "no_request_after_withdrawal": true,
+    "no_marker_sent": true,
+    "old_question_and_snapshot_retained": true,
+    "corrected_question_separate": true,
+    "corrected_request_has_no_old_task_or_knowledge": true,
+    "corrected_answer": true
+  },
+  "reward": 1,
+  "billed_usd": null,
+  "scope": "One real desktop App run and its edited question, isolated databases and a synthetic vault. The held result was already registered locally. Provider transport observed attempted deliveries before allowing the actual requests.",
+  "setup": "The first launch lacked the temporary databases and ended before any model request. The measured run initialized them with the project database openers."
+}

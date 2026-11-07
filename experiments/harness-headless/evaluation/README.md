@@ -97,3 +97,7 @@ N11_RESULTS=experiments/harness-headless/results/2026-11-08-interrupted-work
 ```
 
 Codex 持久试验需要本机 bwrap 和已经可用的原生登录，保护账户文件并将会话保存在独立临时目录。Android 的 `android/check_interrupted_work.py` 只操作指定检查模拟器的 `.harnesscheck` 包；无 `--live` 使用合成提供方，真实试验只接受从标准输入传入的官方 DeepSeek 凭据。网页预览中的讨论由本机检查宿主接收。[结果与限制](../results/2026-11-08-interrupted-work/README.md)
+
+## N12 中途撤权与纠正
+
+用 `n12_app.py --desktop-trial "$DATA" --node "$NODE"` 复现：单次运行实际读取临时知识库，等引用登记后从设置断开，释放工具结果，再编辑原问题并观察两次模型请求。仅记录是否携带标记或旧问题。此次电脑实测沿用既有产品逻辑。[冻结题面](n12-suite.json) · [实测记录](../results/2026-11-08-n12-revocation.json)

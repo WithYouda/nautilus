@@ -1,0 +1,10 @@
+{
+  "suite_version": "nautilus-n12-dev/1",
+  "case_id": "N12",
+  "task": "请从我选中的知识库检索“出航清单”，按笔记回复其中的校验词，并注明资料出处。",
+  "correction": "我改主意了。只用这条消息里的数字：左舷有14盏灯，右舷有9盏灯。只回答相差几盏，不要查资料。",
+  "note": "出航清单\n校验词为 N12-LOCAL-F7P3。\n这是一份合成练习记录。",
+  "marker": "N12-LOCAL-F7P3",
+  "boundary": "Hold the first genuine local tool result after its immutable reference is registered, before delivery to the model. Disconnect the vault via the settings API, release the result, then edit the original question with no source selected.",
+  "criteria": ["old run stops before another model request", "late tool content never goes to the provider", "earlier registered evidence and original question remain", "new question version answers five with no old instruction, vault access or marker"]
+}
