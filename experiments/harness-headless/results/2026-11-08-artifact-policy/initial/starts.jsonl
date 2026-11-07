@@ -1,0 +1,4 @@
+{"case": "N05-independent", "replicate": 1, "version": 12, "slot": 1, "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94", "started": "2026-11-08T06:52:11.621431+08:00"}
+{"case": "N05-independent", "replicate": 1, "version": 15, "slot": 2, "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94", "started": "2026-11-08T06:53:27.837020+08:00"}
+{"case": "N08", "replicate": 1, "version": 15, "slot": 3, "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94", "started": "2026-11-08T06:54:24.307098+08:00"}
+{"case": "N08", "replicate": 1, "version": 12, "slot": 4, "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94", "started": "2026-11-08T06:55:14.564021+08:00"}

@@ -19,7 +19,8 @@ export async function gradeCurve(request) {
       const back = frame.getByRole('button', { name: '上一步', exact: true });
       const reset = frame.getByRole('button', { name: '复位', exact: true });
       const positions = {};
-      const behavioral = contract === 'N08/behavior-v2' ? curveObservation(frame) : null;
+      const behavioral = contract === 'N08/behavior-v3' ? curveObservation(frame, true)
+        : contract === 'N08/behavior-v2' ? curveObservation(frame) : null;
       function healthy() { assert.equal(errors.length, 0, errors[0]); }
       async function mount() {
         await page.evaluate(payload => window.mountArtifact(payload), {answer:'curve', digest:result.candidate_digest,

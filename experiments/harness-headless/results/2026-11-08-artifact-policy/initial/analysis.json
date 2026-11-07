@@ -1,0 +1,88 @@
+{
+  "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94",
+  "planned": 12,
+  "started": 4,
+  "completed": 4,
+  "incomplete_slots": [],
+  "not_started": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "cases": {
+    "N05-independent": {
+      "12": {
+        "attempts": 1,
+        "passed": 1,
+        "mean_seconds": 73.114,
+        "seconds_per_accepted": 73.114,
+        "failed_actions": {
+          "artifact_create": 2,
+          "artifact_verify": 1,
+          "artifact_commit": 1
+        },
+        "model_requests": 7,
+        "billed_usd": null
+      },
+      "15": {
+        "attempts": 1,
+        "passed": 1,
+        "mean_seconds": 52.882,
+        "seconds_per_accepted": 52.882,
+        "failed_actions": {},
+        "model_requests": 2,
+        "billed_usd": null
+      }
+    },
+    "N08": {
+      "12": {
+        "attempts": 1,
+        "passed": 0,
+        "mean_seconds": 81.9,
+        "seconds_per_accepted": null,
+        "failed_actions": {
+          "artifact_verify": 2,
+          "artifact_commit": 1
+        },
+        "model_requests": 9,
+        "billed_usd": null
+      },
+      "15": {
+        "attempts": 1,
+        "passed": 0,
+        "mean_seconds": 43.539,
+        "seconds_per_accepted": null,
+        "failed_actions": {
+          "artifact_verify": 1,
+          "artifact_commit": 1
+        },
+        "model_requests": 8,
+        "billed_usd": null
+      }
+    }
+  },
+  "matched_pairs": [
+    {
+      "case": "N05-independent",
+      "replicate": 1,
+      "delta_reward": 0,
+      "delta_seconds": -20.232
+    },
+    {
+      "case": "N08",
+      "replicate": 1,
+      "delta_reward": 0,
+      "delta_seconds": -38.361
+    }
+  ],
+  "task_intervals": {
+    "delta_reward": null,
+    "delta_seconds": null
+  },
+  "meets_desktop_adoption_gate": false
+}

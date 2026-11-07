@@ -8,11 +8,15 @@ const near = (a, b, tolerance=.014) => a.style === b.style &&
 function parabola(start,end,i) {
   return {style:start.style,x:start.x+(end.x-start.x)*i/4,y:start.y+(end.y-start.y)*i*i/16};
 }
-export function curveObservation(frame) {
+export function squareLabel(x) {
+  return new RegExp(String.raw`\b(?<axis>[a-z])\s*=\s*${x}(?![.\d]).{0,30}?(?:y|平方(?:值)?|\k<axis>\s*(?:²|\^2|的平方|平方))\s*=\s*${x*x}(?![.\d])`, 'i');
+}
+
+export function curveObservation(frame, equivalentLabels = false) {
   const samples = [];
   let endpoints;
   return async x => {
-    const expr = new RegExp('x\\s*=\\s*'+x+'(?![.\\d]).{0,30}?(?:y|x\\s*(?:²|\\^2|的平方|平方))\\s*=\\s*'+x*x+'(?![.\\d])','i');
+    const expr = equivalentLabels ? squareLabel(x) : new RegExp('x\\s*=\\s*'+x+'(?![.\\d]).{0,30}?(?:y|x\\s*(?:²|\\^2|的平方|平方))\\s*=\\s*'+x*x+'(?![.\\d])','i');
     await expect.poll(async () => (await frame.locator('output,[role=status],[aria-live],p,span')
       .allInnerTexts()).some(text => text.length < 180 && expr.test(text))).toBeTruthy();
     const svg = frame.locator('svg').filter({has:frame.locator('path,polyline')}).first();

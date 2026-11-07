@@ -17,7 +17,7 @@ async def regrade(args):
     for path in args.candidate:
         code = path.read_text().strip()
         digest = sha(code.encode())
-        result = await checker.check({'contract':'N08/behavior-v2', 'parent':parent,'candidate':code,
+        result = await checker.check({'contract':args.contract, 'parent':parent,'candidate':code,
                                       'published_initial':None}, sha(parent.encode()), digest)
         print(json.dumps(result, ensure_ascii=False), flush=True)
 
@@ -25,5 +25,6 @@ async def regrade(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--node', type=Path, required=True)
+    parser.add_argument('--contract', choices=('N08/behavior-v2','N08/behavior-v3'), default='N08/behavior-v2')
     parser.add_argument('candidate', type=Path, nargs='+')
     asyncio.run(regrade(parser.parse_args()))

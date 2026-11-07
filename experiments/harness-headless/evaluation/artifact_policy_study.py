@@ -37,9 +37,9 @@ def offered_tools(url, requests):
 
 
 def main(args):
-    plan = json.loads(PLAN.read_text())
+    plan = json.loads(args.plan.read_text())
     provider = verify(plan, args.desktop_trial)
-    fingerprint = digest(PLAN.read_bytes())
+    fingerprint = digest(args.plan.read_bytes())
     args.output.mkdir(parents=True, exist_ok=False)
     quality_failure = False
     consecutive_infra = 0
@@ -80,13 +80,14 @@ def main(args):
             if consecutive_infra >= 2:
                 break
             quality_failure |= item['version'] == 15 and row['reward'] == 0
-            if quality_failure and slot >= 4 and slot % 2 == 0:
+            if quality_failure and slot >= plan.get('screening_slots', 4) and slot % 2 == 0:
                 print('Stopping at the registered pair boundary after an experimental failure.', flush=True)
                 break
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--plan', type=Path, default=PLAN)
     for arg in ('desktop-trial', 'node', 'output'):
         cli.add_argument('--' + arg, type=Path, required=True)
     main(cli.parse_args())
