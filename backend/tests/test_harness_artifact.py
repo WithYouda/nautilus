@@ -132,7 +132,7 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
             elif index == 5:
                 assert results[-1]['passed'] and results[-1]['steps'][-1] == 'reload_state'
                 verdicts.append(True)
-                name, args = 'artifact_commit', {k: results[-1][k] for k in ('candidate_digest', 'receipt')}
+                name, args = 'artifact_commit', {'choice': results[-1]['choice']}
             else:
                 name, args = None, {}
             if name:
@@ -232,7 +232,7 @@ def test_editor_refuses_mismatched_final_answer_or_late_parent_change(tmp_path, 
                                                           'checks': [{'op': 'visible', 'selector': '#board'}]}
             elif n in (3, 4):
                 # Deliberately replay a completed selection with a new call ID.
-                name, args = 'artifact_commit', {k: results[2][k] for k in ('candidate_digest', 'receipt')}
+                name, args = 'artifact_commit', {'choice': results[2]['choice']}
             else: name, args = None, None
             event = {'delta': {'tool_calls': [{'index': 0, 'id': f'c{n}', 'type': 'function',
                 'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}]}, 'finish_reason': 'tool_calls'} if name else answer_chunk(

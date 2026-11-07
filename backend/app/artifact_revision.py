@@ -169,11 +169,12 @@ def apply_edits(code, edits):
 
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False):
+    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
         self.allow_span = allow_span
+        self.numbered_checks = numbered_checks
 
     @property
     def parent(self):
@@ -321,8 +322,19 @@ class ArtifactRevision:
                        str(error) if isinstance(error, HarnessToolError) else '作品检查宿主不可用'}
         self.source.check()
         result = {**verdict, **info, 'receipt': key}
-        self.journal.apply_transactional(key, name, info, lambda *_: result)
-        return result
+
+        def save_check(connection, _args, _key):
+            if self.numbered_checks and not original and result['passed']:
+                # Assign within the receipt transaction. Earlier verdicts keep their
+                # number across retries, concurrent checks and process restarts.
+                completed = connection.execute(
+                    "SELECT count(*) FROM learning_harness_effect WHERE owner_id=? AND run_id=? "
+                    "AND tool_name='artifact_verdict' AND state='applied'",
+                    (self.journal.owner, self.journal.run_id)).fetchone()[0]
+                return {**result, 'choice': completed + 1}
+            return result
+
+        return self.journal.apply_transactional(key, name, info, save_check)
 
     def validate_verify(self, args):
         if not isinstance(args, dict) or set(args) != {'candidate_digest', 'checks'} or not isinstance(args['candidate_digest'], str):
@@ -340,8 +352,24 @@ class ArtifactRevision:
                 'candidate_digest': args['candidate_digest'], 'contract': CONTRACT, 'state_digest': receipt['state_digest'],
                 **({'local_state_shape': receipt['local_state_shape']} if receipt.get('local_state_shape') else {})}
 
+    def selection(self, args):
+        if not self.numbered_checks:
+            return args
+        if not isinstance(args, dict) or set(args) != {'choice'} or type(args['choice']) is not int:
+            raise HarnessToolError('请用检查通过时返回的整数 choice 选定作品')
+        choices = {}
+        for row in self.records('artifact_verdict'):
+            if row['state'] == 'applied':
+                verdict = json.loads(row['result_json'])
+                if verdict['passed']:
+                    choices[verdict['choice']] = {k: verdict[k] for k in ('candidate_digest', 'receipt')}
+        if args['choice'] not in choices:
+            available = '、'.join(str(n) for n in sorted(choices)) or '无'
+            raise HarnessToolError('请选择本轮已通过的检查编号，可选：' + available)
+        return choices[args['choice']]
+
     def validate_commit(self, args):
-        self.approved(args)
+        self.approved(self.selection(args))
         for row in self.records('artifact_commit'):
             if row['arguments_hash'] != digest(args):
                 raise HarnessToolError('本轮已选择另一个检查回执')
@@ -349,6 +377,11 @@ class ArtifactRevision:
     def tools(self):
         string = {'type': 'string'}
         step = check_schema(sorted(CHECK_OPS), self.allow_span)
+        commit_description = '选择通过检查的候选随本轮回答发布。提交后用简短文字回答，由宿主附上作品。'
+        commit_fields = {'candidate_digest': string, 'receipt': string}
+        if self.numbered_checks:
+            commit_description += '只传 artifact_verify 通过时返回的整数 choice。'
+            commit_fields = {'choice': {'type': 'integer'}}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
         tools = [
@@ -370,9 +403,8 @@ class ArtifactRevision:
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),
                 self.validate_verify, unavailable, execute_scoped=self.verify,
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=False),step_receipt=True),
-            HarnessTool(tool_schema('artifact_commit', '选择通过检查的候选随本轮回答发布。提交后用简短文字回答，由宿主附上作品。',
-                {'candidate_digest': string, 'receipt': string}), self.validate_commit, unavailable, effect='transactional',
-                operation_key=lambda _: 'answer', execute_transactional=lambda conn, args, key: canonical(args)),
+            HarnessTool(tool_schema('artifact_commit', commit_description, commit_fields), self.validate_commit, unavailable, effect='transactional',
+                operation_key=lambda _: 'answer', execute_transactional=lambda conn, args, key: canonical(self.selection(args))),
         ]
         if self.creator is not None:
             tools[0] = self.creator.tool()
@@ -398,11 +430,12 @@ class ArtifactRevision:
                 if value['passed']:
                     selection = {k:value[k] for k in ('candidate_digest','receipt')}
                     self.approved(selection)
-                    checks.append(selection)
+                    checks.append({**selection, 'choice':value['choice']} if self.numbered_checks else selection)
+        instruction = ('用符合要求的检查编号 choice 调用 artifact_commit。' if self.numbered_checks else
+                       '选用符合本次要求的已核验版本时，将其 candidate_digest 和 receipt 原样交给 artifact_commit。')
         return {'parent_digest':self.parent,
                 'candidates':[json.loads(row['result_json'])['candidate_digest'] for row in candidates if row['state']=='applied'],
-                'verified':checks,'remaining':'选用符合本次要求的已核验版本时，将其 candidate_digest 和 receipt 原样交给 artifact_commit。'
-                                             if checks else '候选仍需实际检查，再选择交付。'}
+                'verified':checks,'remaining':instruction if checks else '候选仍需实际检查，再选择交付。'}
 
     async def publication(self, text):
         if self.creator is not None and self.creator.started():

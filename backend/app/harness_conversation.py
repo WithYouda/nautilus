@@ -95,7 +95,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             # Previously started runs retain their original model tools and prompt.
             local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
             executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
-            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator, allow_span=allow_span)
+            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator,
+                                                       allow_span=allow_span, numbered_checks=previous.get('adapter_version', 2) >= 13)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):

@@ -171,3 +171,47 @@ def test_explicit_recovery_cannot_fall_through_to_a_new_unbound_run():
     runtime=HarnessRuntime(NODE,SCRIPT)
     with pytest.raises(HarnessJournalError,match='not_resumable'):
         runtime.stream(None,CONTEXT,check=lambda:None,continue_authorized=True)
+
+
+@pytest.mark.asyncio
+async def test_numbered_checks_select_only_their_saved_revision_and_survive_reopen(journal_world):
+    store = journal(journal_world)
+    start(store)
+    code, parent = candidate_code((EXAMPLES/'generated-input-check.json').read_text())
+    definition = {'spec': json.loads(code), 'code': code}
+    submitted = [None]
+    source = SimpleNamespace(reference={'digest':parent,'answer_id':'origin'}, check=lambda: None,
+        bound=lambda _: (definition, submitted[0]),
+        resolve=lambda _: canonical({'answer_id':'origin','submitted_state':submitted[0]}))
+    checker = Checker()
+    revision = ArtifactRevision(source, store, checker, numbered_checks=True)
+    checks = [{'op':'visible','selector':'#undo'}]
+    args = []
+    for suffix in ('first','second'):
+        digest = json.loads(revision.store_candidate(json.dumps({**definition['spec'], 'css': '/* '+suffix+' */'})))['candidate_digest']
+        args.append({'candidate_digest':digest,'checks':checks})
+
+    checker.passed = False
+    with pytest.raises(HarnessToolError):
+        await revision.verify(args[0], 'failed-check')
+    checker.passed = True
+    first = await revision.verify(args[0], 's3-c1')
+    second = await revision.verify(args[1], 's4-c1')
+    assert [json.loads(v)['choice'] for v in (first,second)] == [2,3]
+    reopened = ArtifactRevision(source, store, checker, numbered_checks=True)
+    assert reopened.recover_check(args[0], 's3-c1', original=False) == (first,False)
+    assert await reopened.verify(args[0], 's5-c1') == first
+    assert len(checker.calls) == 3
+    assert [check['choice'] for check in reopened.continuation_state()['verified']] == [2,3]
+    for value in (1, True, '2', 4):
+        with pytest.raises(HarnessToolError):
+            reopened.validate_commit({'choice':value})
+    select = {'choice':2}
+    reopened.validate_commit(select)
+    assert reopened.selection(select) == {'candidate_digest':args[0]['candidate_digest'],'receipt':'verify:s3-c1'}
+    submitted[0] = {'state':{'moves':[]}}
+    with pytest.raises(HarnessToolError, match='当前作品'):
+        reopened.validate_commit(select)
+    legacy = ArtifactRevision(source, store, checker)
+    assert legacy.tools()[-1].schema['parameters']['required'] == ['candidate_digest','receipt']
+    assert reopened.tools()[-1].schema['parameters']['required'] == ['choice']

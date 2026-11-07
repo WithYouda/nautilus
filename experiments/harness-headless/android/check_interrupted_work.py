@@ -77,7 +77,9 @@ class Relay(BaseHTTPRequestHandler):
                     'checks':[{'op':'click','selector':'#board button:nth-child(1)'},{'op':'text','selector':'#board button:nth-child(1)','value':'●'}]})
             elif 'commit' not in by_id:
                 verdict=json.loads(by_id['verify'])
-                delta=self.tool('commit','artifact_commit',{k:verdict[k] for k in ('candidate_digest','receipt')})
+                selection = {'choice':verdict['choice']} if 'choice' in verdict else {
+                    k:verdict[k] for k in ('candidate_digest','receipt')}
+                delta=self.tool('commit','artifact_commit',selection)
             else:delta={'content':'棋盘已改为一次退两手。'}
         event=json.dumps({'choices':[{'delta':delta,'finish_reason':'tool_calls' if 'tool_calls' in delta else 'stop'}]})
         self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()
