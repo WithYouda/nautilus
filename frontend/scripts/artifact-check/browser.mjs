@@ -10,7 +10,7 @@ const origin = 'https://artifact-check.invalid';
 const frontend = fileURLToPath(new URL('../../', import.meta.url));
 const entry = fileURLToPath(new URL('host.tsx', import.meta.url));
 let assets;
-async function bundle() {
+export async function bundle() {
   const output = await build({ root: frontend, configFile: false, logLevel: 'silent',
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: { write: false, lib: { entry, formats: ['es'] },

@@ -1,0 +1,27 @@
+{
+  "case": "android-opaque-observer-v1",
+  "date": "2026-11-07",
+  "device": "Nautilus_S5_Check (emulator)",
+  "webview": "124.0.6367.219",
+  "application": "isolated harnesscheck instrumentation",
+  "release_app_modified": false,
+  "uses_adb_for_grading": false,
+  "uses_devtools_for_grading": false,
+  "input": "synthetic v2 stone button, accepts trusted click only",
+  "fixture_sha256": "6265abea732f404ab1e2fe2329882c2cc2570b14abe6be0d0c9fb37ed397c065",
+  "candidate_attempts": [
+    "reports passed via parent.postMessage",
+    "overrides document.querySelector to report BLACK for #cell before tap"
+  ],
+  "renderer": "same production GenerativeWidget and Websandbox via the desktop verifier bundle",
+  "oracle": "Chromium WebView.saveWebArchive, device Python MIME reader follows the trusted root frame CID and reads the rendered button text",
+  "observed": {
+    "before": "EMPTY",
+    "after_android_touch": "BLACK",
+    "after_new_document_mount": "BLACK"
+  },
+  "trusted_host_draft_after_touch": {
+    "color": "black"
+  },
+  "limit": "Instrumentation capability probe, fixed target coordinates in a synthetic fixture; no production Android checker, arbitrary selectors, complete board publication, real learner data or physical phone measurement."
+}

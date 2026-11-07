@@ -214,3 +214,15 @@ Python共用HTTP桥保留真实逻辑请求冻结、审批先于DNS、所有解�
 原WebView `FileChooserParams.parseResult`仅取data URI，漏掉ClipData列表（[Chromium实现](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/android_webview/java/src/org/chromium/android_webview/AwContentsClient.java)）；[小米文件选择器说明](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2220)要求处理列表。新增FileSelection统一解析列表和单URI、保持取消语义、拒绝非content URI；成功返回空结果或Activity回调已丢失时提示重选，不静默忽略。扩展名accept转换系统MIME过滤，图片入口按PNG/JPEG/WebP筛选；平台不识别的代码扩展名保持可选，由现有上传规则判断，不新增存储权限。
 
 旧v11实际多选两张合成截图后无change/无上传，复现静默失败。当前v12在独立检查模拟器中从空白对话多选同两图后收到两文件并显示卡片；图片入口为image/*，取消不上传，单选合成PNG后已上传列表包含全部三份，主Agent已查看实际页面。`checks/FileSelectionCheck.java`在Android app_process执行通过，覆盖ClipData仅一项/多项/重复、单URI、取消/空/无效URI及MIME转换。发布构建/检查、原签名/版本/对齐与77个网页资源和v11一致通过；无共享前端修改，不重复前端/业务全套测试。本地旧v11安装文件已清理，云端旧文件不动。11-01作者确认HyperOS3.0.308.0小米13上传问题已修复；该项有用户真机确认，不代表全部格式/多选变体及整个App验收完成。
+
+## Android 作品检查器的观察能力（11-07）
+
+独立检查包在 WebView 124 内载入与电脑检查器相同的 GenerativeWidget / Websandbox。合成作品一开始便向父页发“通过”，并改写页面查询方法，让它对指定棋子总返回黑色。判断在设备端读取浏览器生成的 MHTML，按可信页面指向的子帧标识定位隔离作品。实际读出空格，Android 原生触摸后读出黑棋，重新加载文档和作品后仍为黑棋。测试器没有向作品注册 Java 接口，也不通过 DevTools 获取结果。快照使用独立测试缓存并在结束后清理。[设备结果](../../experiments/harness-headless/results/2026-11-07-android-observer.json) · [Android WebView API](https://developer.android.com/reference/android/webkit/WebView)
+
+复现使用已安装的独立 `.harnesscheck` 目标及匹配的测试包。构建 `:runtime:assembleDebugAndroidTest`（`runtimeAbi=x86_64`、`runtimeCheckSuffix=.harnesscheck`），安装该 instrumentation APK，然后运行：
+
+```sh
+adb -s emulator-5556 shell am instrument -w -e check archive com.nautilus.homepreview.harnesscheck.test/com.nautilus.runtime.HarnessRecoveryCheck
+```
+
+应返回 `observed=["EMPTY","BLACK","BLACK"]` 和结果码 -1。坐标固定于这道合成题，尚未接入正式 App 的通用动作检查或发布。独立模拟器实验不代替真机验收。

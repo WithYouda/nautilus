@@ -9,9 +9,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Explicit device recovery check. Included only in the instrumentation APK. */
+/** Explicit device recovery and artifact checks. Included only in the instrumentation APK. */
 public final class HarnessRecoveryCheck extends Instrumentation {
+    private boolean archiveProbe;
     @Override public void onCreate(Bundle args) {
+        archiveProbe = "archive".equals(args.getString("check"));
         super.onCreate(args);
         start();
     }
@@ -21,6 +23,11 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         try {
             String app = getTargetContext().getPackageName();
             if (!app.equals("com.nautilus.homepreview.harnesscheck")) throw new IllegalStateException("wrong target");
+            if (archiveProbe) {
+                BoardArchiveProbe.run(this, report);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             Intent launch = new Intent().setClassName(app, "com.nautilus.pythonprobe.LocalAppActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivitySync(launch);

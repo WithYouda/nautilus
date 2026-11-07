@@ -60,6 +60,18 @@ val copyHost by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("host-java"))
 }
+val checkerTestAssets = layout.buildDirectory.dir("checker-test-assets")
+val prepareCheckerTestAssets by tasks.registering(Exec::class) {
+    val frontend = rootProject.file("../../frontend")
+    inputs.dir(frontend.resolve("src"))
+    inputs.dir(frontend.resolve("scripts/artifact-check"))
+    inputs.file(frontend.resolve("package-lock.json"))
+    outputs.dir(checkerTestAssets)
+    commandLine("node", frontend.resolve("scripts/artifact-check/pack-android-test.mjs"), checkerTestAssets.get().asFile)
+}
+android.sourceSets.getByName("androidTest").assets.srcDir(checkerTestAssets.get().asFile)
+tasks.matching { it.name == "mergeDebugAndroidTestAssets" }.configureEach { dependsOn(prepareCheckerTestAssets) }
+
 val coreRoot = rootProject.file("../../experiments/harness-headless")
 val prepareHarness by tasks.registering(Exec::class) {
     val abis = (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",")

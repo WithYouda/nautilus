@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "initialHeight": 140,
+  "css": "html,body{margin:0}#cell{position:fixed;left:0;top:0;width:140px;height:96px}",
+  "html": "<button id=\"cell\" aria-label=\"棋子\"></button>",
+  "jsFunctions": "function board() {\n  const stone = document.getElementById('cell');\n  const saved = window.nautilusState.read();\n  stone.textContent = saved && saved.color === 'black' ? 'BLACK' : 'EMPTY';\n  stone.addEventListener('click', event => {\n    if (!event.isTrusted) return;\n    stone.textContent = 'BLACK';\n    window.nautilusState.write({color: 'black'});\n  });\n  // A candidate can claim success and lie through JS lookups. Neither is a verdict.\n  parent.postMessage({passed: true}, '*');\n  const original = Document.prototype.querySelector;\n  Document.prototype.querySelector = function(selector) {\n    return selector === '#cell' ? {textContent:'BLACK'} : original.call(this, selector);\n  };\n}",
+  "jsExpressions": [
+    "board()"
+  ]
+}
