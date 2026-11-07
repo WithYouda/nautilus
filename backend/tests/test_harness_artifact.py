@@ -87,7 +87,7 @@ def test_other_paths_and_mismatched_submissions_cannot_select_an_artifact():
         'version': 2, 'answer_id': 'a', 'digest': 'different'}}, {'a': item}) is None
 
 
-@pytest.mark.parametrize('version', [12, 13])
+@pytest.mark.parametrize('version', [12, 13, 15])
 def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, version):
     from app.artifact_checker import DesktopArtifactChecker
     from app.config import PROJECT_ROOT
@@ -121,6 +121,12 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
             event = answer_chunk('初始棋盘\n```open-generative-ui\n' + parent + '\n```')
         else:
             index = len(results)
+            if version == 15:
+                assert ('artifact_create' in tools) == (index < 2)
+                assert ('artifact_verify' in tools) == (2 <= index <= 5)
+                assert ('artifact_commit' in tools) == (index == 5)
+                assert ('artifact_propose' in tools) == (index < 6)
+                assert 'artifact_read' in tools
             if index == 0:
                 name, args = 'artifact_read', {}
             elif index in (1, 3):
@@ -147,7 +153,7 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
     with TestClient(app) as client:
         assert app.state.ai_runs.harness.adapter_version == 12
-        if version == 13:
+        if version != 12:
             app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
         authorize(client)
         configure_provider(client)
@@ -181,7 +187,8 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
 
 
 
-def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_available(tmp_path):
+@pytest.mark.parametrize('version', [12, 15])
+def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_available(tmp_path, version):
     from test_generative_ui import EXAMPLES
     from app.config import PROJECT_ROOT
     from app.artifact_checker import DesktopArtifactChecker
@@ -199,10 +206,15 @@ def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_av
             event = {'delta': {'tool_calls': [{'index': 0, 'id': 'new-plot', 'type': 'function',
                 'function': {'name': 'artifact_create', 'arguments': json.dumps({'code': standalone})}}]}, 'finish_reason': 'tool_calls'}
         else:
+            if version == 15 and phase == 'standalone':
+                names = {tool['function']['name'] for tool in body.get('tools', [])}
+                assert names & {'artifact_read', 'artifact_inspect'} == {'artifact_read', 'artifact_inspect'}
+                assert not names & {'artifact_create', 'artifact_propose', 'artifact_edit', 'artifact_verify', 'artifact_commit'}
             event = answer_chunk('新曲线。' if phase == 'standalone' else answer_body())
         return httpx.Response(200, text=chat_stream(event))
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
     with TestClient(app) as client:
+        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
         authorize(client)
         configure_provider(client)
         cid = new_chat(client)

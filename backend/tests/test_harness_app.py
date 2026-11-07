@@ -1,4 +1,5 @@
 """Opt-in application route keeps existing answer/SSE/source/idempotency contracts."""
+from contextlib import contextmanager
 from dataclasses import replace
 import json
 
@@ -83,8 +84,10 @@ def test_existing_outbound_contract_through_new_loop(tmp_path, monkeypatch, scen
         assert all(state.status == 'canceled' for state in applications[0].state.ai_runs._runs.values())
 
 
-def test_existing_knowledge_evidence_and_purge_contract_through_new_loop(tmp_path, monkeypatch):
+@pytest.mark.parametrize('version', [12, 15])
+def test_existing_knowledge_evidence_and_purge_contract_through_new_loop(tmp_path, monkeypatch, version):
     require_core()
+    @contextmanager
     def harness_client(path, handler):
         def transport(request):
             # The reused evidence assertions index answer requests. Background
@@ -94,7 +97,9 @@ def test_existing_knowledge_evidence_and_purge_contract_through_new_loop(tmp_pat
             return handler(request)
         app = create_app(replace(build_settings(path), harness_node=NODE),
                          provider_transport=httpx.MockTransport(transport))
-        return TestClient(app)
+        with TestClient(app) as client:
+            app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
+            yield client
     monkeypatch.setattr(knowledge_cases, 'make_client', harness_client)
     knowledge_cases.test_conversation_registers_immutable_evidence_before_provider_and_purge_scrubs_history(tmp_path)
 

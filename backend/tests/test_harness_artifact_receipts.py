@@ -215,3 +215,37 @@ async def test_numbered_checks_select_only_their_saved_revision_and_survive_reop
     legacy = ArtifactRevision(source, store, checker)
     assert legacy.tools()[-1].schema['parameters']['required'] == ['candidate_digest','receipt']
     assert reopened.tools()[-1].schema['parameters']['required'] == ['choice']
+
+@pytest.mark.asyncio
+async def test_offered_tools_follow_receipts_across_calls_and_reopen(journal_world):
+    from app.artifact_tool_policy import ArtifactToolPolicy
+
+    store = journal(journal_world)
+    start(store)
+    parent_code, parent = candidate_code((EXAMPLES / 'generated-input-check.json').read_text())
+    new_code = (EXAMPLES / 'generated-board.json').read_text().strip()
+    source = SimpleNamespace(reference={'digest': parent}, resolve=lambda _: None, check=lambda: None,
+                             bound=lambda _: ({'spec': json.loads(parent_code)}, None))
+    checker = Checker()
+    creator = ArtifactCreation(store, checker, lambda: None)
+    revision = ArtifactRevision(source, store, checker, creator=creator)
+    policy = ArtifactToolPolicy(store, revision.tools())
+    initial = {schema['name'] for schema in policy.available()}
+    assert 'artifact_create' in initial and 'artifact_verify' not in initial
+
+    # One call in the offered batch starts a revision. The same batch neither
+    # gains verify nor keeps the now-conflicting independent creation capability.
+    candidate = json.loads(await revision.propose({'parent_digest': parent, 'code': new_code}))
+    for name in ('artifact_create', 'artifact_verify'):
+        with pytest.raises(HarnessToolError, match='当前作品状态'):
+            policy.check_dispatch(name)
+    verified = {'candidate_digest': candidate['candidate_digest'], 'checks': [{'op': 'visible', 'selector': '#board'}]}
+    assert 'artifact_verify' in {schema['name'] for schema in policy.available()}
+    policy.check_dispatch('artifact_verify')
+    verdict = await revision.verify(verified, 'check-1')
+    reopened = ArtifactToolPolicy(store, revision.tools())
+    offered = {schema['name'] for schema in reopened.available()}
+    assert 'artifact_commit' in offered and 'artifact_create' not in offered
+    # Pending-call recovery consults the durable receipt even without a new tool dispatch.
+    assert revision.recover_check(verified, 'check-1', original=False) == (verdict, False)
+    assert len(checker.calls) == 1

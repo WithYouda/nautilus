@@ -100,8 +100,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
             executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
             state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator,
-                                                       allow_span=allow_span, numbered_checks=previous.get('adapter_version', 2) >= 13,
-                                                       locate_source=previous.get('adapter_version', 2) >= 14)
+                                                       allow_span=allow_span, numbered_checks=previous.get('adapter_version') in (13, 14),
+                                                       locate_source=previous.get('adapter_version') == 14)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
@@ -116,6 +116,10 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             repair = creator.tool(repair=True)
             tools.append(repair)
             available_work_tools = lambda: [create.schema, repair.schema] if creator.started() else [create.schema]
+    if creator and previous.get('adapter_version', 2) >= 15:
+        from .artifact_tool_policy import ArtifactToolPolicy
+        policy = ArtifactToolPolicy(journal, tools)
+        tools, available_work_tools = policy.tools, policy.available
     if creator and not previous.get('creation_contract'):
         initial = creation_prompt(initial, compact=compact)
     if toolset and state.artifact_revision:

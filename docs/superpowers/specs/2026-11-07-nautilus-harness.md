@@ -222,3 +222,9 @@ N05 已接 v4 独立新建。普通聊天可以直接提交结构化作品与 1 
 - Codex：[turn](https://github.com/openai/codex/blob/0768988e5563dd78a6802be5bdffc9cc3eceee09/codex-rs/core/src/session/turn.rs)、[retry](https://github.com/openai/codex/blob/0768988e5563dd78a6802be5bdffc9cc3eceee09/codex-rs/core/src/responses_retry.rs)、[recovery](https://github.com/openai/codex/blob/0768988e5563dd78a6802be5bdffc9cc3eceee09/codex-rs/core/src/session/daemon_recovery.rs)。
 - OpenCode：[loop](https://github.com/anomalyco/opencode/blob/33460499968933f01445c0754bbaa86b524da25e/packages/ai/src/loop.ts)、[tool runtime](https://github.com/anomalyco/opencode/blob/33460499968933f01445c0754bbaa86b524da25e/packages/ai/src/tool-runtime.ts)。
 - Anthropic：[long-running harnesses](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)、[agent evals](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)。这些是官方公开方法，不作为私有代码已复用的证据。
+
+### H5 按作品进度提供工具（实验合同 15，基于试用合同 12）
+
+每个模型步骤仍由原版 DeepSeek 循环驱动。Python 宿主沿用已有的逐步工具清单接口，先冻结本轮完整工具合同，再从当前设备日志读取作品状态。初始步骤可读取或检查原件、局部修改、整体提出候选或另建作品。修订候选落盘后可核验；出现通过的候选回执后可提交，并仍可改进候选。进入独立新建流程后保留其候选修复路径。作品选定后只保留仍有意义的原件读取、诊断以及本轮授权的其他资料操作。原件诊断仍受既有次数限制。具体参数、历史回执的幂等返回及发布前版本复核继续由各工具处理。
+
+模型请求与实际派发两处都使用这个合同。每次派发需在该模型步骤收到的工具清单内，并且仍满足此刻的作品状态；同一步内较早调用产生的新候选不能给同一步中原本未获提供的核验授权。显式恢复先按原调用核对已落盘结果；只有再次请求模型时，才从恢复后的状态计算新清单。合同 12 的摘要提交和原版诊断语义用于本次单因素比较，编号回执及定位实验 13、14 保留原合同。没有新增持久字段。采用标准是已冻结开发题交付质量保持、无效尝试减少且等待改善。[保留题依据](../../../experiments/harness-headless/results/2026-11-08-holdout/README.md)

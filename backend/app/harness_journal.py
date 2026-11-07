@@ -443,12 +443,13 @@ class HarnessJournal:
             if cursor.rowcount != 1:
                 raise HarnessJournalError("effect_state_conflict")
 
-    def effects(self):
+    def effects(self, *, results_for=None):
         with self.access():
             self._row()
-            results = [dict(row) for row in self.db.fetchall("""SELECT operation_key,tool_name,arguments_hash,state,result_json
+            results = [dict(row) for row in self.db.fetchall("""SELECT operation_key,tool_name,arguments_hash,state,
+                    CASE WHEN ? IS NULL OR tool_name=? THEN result_json END AS result_json
                 FROM learning_harness_effect WHERE owner_id=? AND run_id=? ORDER BY operation_key""",
-                                                         (self.owner, self.run_id))]
+                    (results_for, results_for, self.owner, self.run_id))]
             for row in results:
                 if row['result_json'] is not None:
                     row['result_json'] = canonical(self._decode(json.loads(row['result_json'])))

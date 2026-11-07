@@ -41,6 +41,7 @@ class HarnessTool:
     execute_scoped: Callable[[dict[str, Any], str], Awaitable[str]] | None = None
     recover_result: Callable[[dict[str, Any], str], tuple[str, bool] | None] | None = None
     step_receipt: bool = False
+    check_dispatch: Callable[[], None] | None = None
 
 
 def _protocol(message: str) -> ProviderError:
@@ -570,6 +571,8 @@ class HarnessModelSession:
             raise _protocol('工具并发超过宿主预算')
         self.executing.add(call_id)
         try:
+            if tool.check_dispatch is not None:
+                tool.check_dispatch()
             tool.validate(request["arguments"])
             self.check()
             args = copy.deepcopy(request['arguments'])
