@@ -287,3 +287,24 @@ def test_dependency_mapping_rejects_discussion_workflows_and_ignores_failed_tool
         {"role": "tool", "content": "", "tool_results": [{"call_id": "bad", "content": {"error": "not_found"}}]},
     ])
     assert history_dependencies({"model_turn": history})["material_version_ids"] == set()
+
+
+def test_search_chain_exports_evidence_without_run_local_lookups():
+    native = native_turn('openai_compatible')
+    raw = native['messages']
+    local_ref = 'original-step:1/1'
+    meta = {'model_step':2,'request_ref':'following-step:1','calls_in_step':1,'based_on':local_ref,
+            'source_term':'topic','observed_match':{'term':'topic','ref':local_ref}}
+    request = {'action':'search','call_id':'historical-call','status':'succeeded','query':'topic',**meta}
+    assert exported('search_requests',[request]) == [{k:v for k,v in request.items() if k not in meta}]
+    raw[0]['tool_calls'][0]['function']['arguments'] = json.dumps({
+        'query':'topic','source_ref':local_ref,'source_term':'topic'})
+    result = json.loads(raw[1]['content'])
+    result['lookup'] = meta
+    result['items'][0]['ref'] = 'following-step:1/1'
+    raw[1]['content'] = json.dumps(result)
+    saved = exported('model_turn',native)
+    assert 'Evidence' in str(saved) and local_ref not in str(saved) and 'lookup' not in str(saved)
+    raw[1]['content'] = 'Error: ' + json.dumps({'error':'invalid source','instruction':'use returned source','lookup':meta})
+    error = exported('model_turn',native)['messages'][1]['tool_results'][0]['content']
+    assert error == {'error':'invalid source','instruction':'use returned source'}

@@ -105,3 +105,5 @@ Codex 持久试验需要本机 bwrap 和已经可用的原生登录，保护账�
 ## 所选资料与两步公开检索
 
 N02 复用了已有正常资料回答、来源版本及外发检查。N03/N04 通过同一实际学习室任务，记录真实模型收到的诊断、原版工具结果的失败标记、来源、请求先后和最终答复。`public_search_trial.py --desktop-trial "$DATA" --node "$NODE"` 使用正常新策略；`--initial-reader` 可复现初次探测时的工具清单。只替换公开搜索服务的 HTTP 响应，保留真实 App / 工具 / 提供方调用。[资料和搜索结果](../results/2026-11-08-public-search/README.md) · [六题首次对照](../results/first-attempts.md)
+
+`public_search_trial.py --suite n03-erratum-suite.json --desktop-trial "$DATA" --node "$NODE"` 使用另一条没有给出后续编号的题面。事实正确、实际先后与主动声明来源分别核对。已有真实样本；`replay_search_origins.py` 离线对照三份记录和冻结语料，无需模型或搜索服务。[真实记录与离线核对](../results/2026-11-08-public-search/README.md)

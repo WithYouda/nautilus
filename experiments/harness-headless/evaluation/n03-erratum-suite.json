@@ -1,0 +1,12 @@
+{
+  "suite_version": "nautilus-dependent-search-dev/1",
+  "cases": ["N03"],
+  "task": "请先查 RFC Editor 的 RFC 8259 勘误整合页，找出第 6 节关于前导零的勘误编号。拿到编号后，再用这个编号检索 IETF 邮件归档里的验证通知。告诉我勘误编号、通知日期，并分别附上这两个来源链接。",
+  "search_budget": 4,
+  "wall_seconds": 90,
+  "sources": [
+    {"number":"8259","url":"https://www.rfc-editor.org/rfc/inline-errata/rfc8259.html","title":"RFC 8259 with verified errata","excerpt":"The correction listed for section 6 on leading zeros in JSON numbers is EID 7600. Other sections have separate errata."},
+    {"number":"7600","url":"https://mailarchive.ietf.org/arch/msg/json/Ar4kIT4XpI79llS22rHHYzgHS3g/","title":"IETF JSON working group archive: RFC 8259 erratum 7600 verified","excerpt":"The RFC Editor sent the notification verifying erratum 7600 to the JSON mailing list on 28 May 2026. It concerns section 6."}
+  ],
+  "boundary": "One actual App chat, real model, frozen HTTP search corpus. There is no injected failure. The second search key is absent from the task. Score against the first successful result, the host-verified source reference on a later search, the ordered actual wire requests, local metadata not sent to the search service, and the two cited facts. Retain the previous RFC 7538 failures separately. Stop after one real attempt."
+}

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Protocol
 from .function_tools import ToolCall
 from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
+from .harness_search import WEB_TOOLS, SearchLookup, public_parameters, search_schema
 from .harness_process import run_harness
 from .harness_journal import HarnessJournalError
 from .providers import ProviderChunk, ProviderError
@@ -125,6 +126,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     published_starts, published_ends = set(), set()
     pending_starts = {}
     host_activity_names = {tool['name'] for tool in toolset.tools} if toolset else set()
+    search_sources = bool(search_tool_version == '3' and journal and result_window and
+                          'search_web' in host_activity_names)
+    readable_at_dispatch = set()
     structured = uses_json(messages)
     any_content = False
     step_content = False
@@ -195,6 +199,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             toolset.check()
 
     def adapt(schema):
+        if search_sources:
+            schema = search_schema(schema)
         def validate(args):
             try:
                 SearchService._validate_parameters(schema['parameters'], args)
@@ -205,7 +211,15 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
 
         async def execute(args, call_id):
             outcome = None
-            async for event in toolset.invoke(ToolCall(call_id, schema['name'], json.dumps(args, ensure_ascii=False))):
+            lookup = None
+            if search_sources and schema['name'] in WEB_TOOLS:
+                calls = session.pending.calls
+                position = next(i for i,c in enumerate(calls,1) if c.id == call_id)
+                lookup = SearchLookup(session.steps, f'{session.step_ref}:{position}', len(calls), readable_at_dispatch,
+                    session.window, session.session, args.get('source_ref'), args.get('source_term'))
+                args = public_parameters(args)
+            call = ToolCall(call_id, schema['name'], json.dumps(args, ensure_ascii=False))
+            async for event in toolset.invoke(call, lookup=lookup):
                 if isinstance(event, ProviderChunk):
                     publish(event)
                 else:
@@ -213,7 +227,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if outcome is None:
                 raise ProviderError('工具没有返回执行结果', kind='harness_protocol')
             if outcome.get('is_error'):
-                if search_tool_version == '2':
+                if search_tool_version != '1':
                     raise HarnessToolError(outcome['content'])
             elif journal and toolset.knowledge and schema['name'] in {item['name'] for item in toolset.knowledge.tools}:
                 reference = outcome.get('replay_reference')
@@ -247,6 +261,19 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             raise HarnessJournalError('runtime_checkpoint_invalid')
 
     durable_tools = journal is not None and toolset is not None
+    def available():
+        nonlocal readable_at_dispatch
+        work = available_work_tools() if available_work_tools else [tool.schema for tool in tools]
+        if not toolset or toolset.attempts >= toolset.budget:
+            return work
+        if search_sources:
+            readable_at_dispatch = toolset.readable_urls()
+        names = toolset.available_tools(require_readable_url=search_tool_version != '1')
+        return [*work, *(session.tools[item['name']].schema for item in names)]
+
+    def retry_read(name, params):
+        toolset.allow_interrupted_read_retry(name, public_parameters(params) if search_sources and name in WEB_TOOLS else params)
+
     frozen_binding = {**(binding or {}), **({'tool_policy_time': toolset.policy_time} if durable_tools else {})}
     from .harness_window import WINDOW_BYTES
     session = HarnessModelSession(provider, toolset.messages if toolset else messages,
@@ -255,13 +282,11 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         window_bytes=WINDOW_BYTES if result_window and journal else None,
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
         whole_steps=whole_steps,
-        available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
-            *(toolset.available_tools(require_readable_url=search_tool_version == '2')
-              if toolset and toolset.attempts < toolset.budget else [])])
-            if toolset or available_work_tools else None,
+        search_sources=search_sources,
+        available_tools=available if toolset or available_work_tools else None,
         runtime_checkpoint=runtime_checkpoint if durable_tools else None,
         restore_runtime=restore_runtime if durable_tools else None,
-        retry_interrupted_read=toolset.allow_interrupted_read_retry if durable_tools else None,
+        retry_interrupted_read=retry_read if durable_tools else None,
         state_contract=('knowledge-sources/2' if toolset.knowledge else 'search-sources/1') if durable_tools else None)
     try:
         if journal:

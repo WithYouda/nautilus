@@ -85,7 +85,8 @@ class HarnessModelSession:
                  check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
                  runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
-                 pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False, whole_steps=False):
+                 pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False, whole_steps=False,
+                 search_sources=False):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -107,7 +108,8 @@ class HarnessModelSession:
         self.scoped_receipts = scoped_receipts
         self.session = ToolSession(provider, messages)
         self.window = (ResultWindow(window_bytes, journal.references if journal else None,
-                                    pressure_only=pressure_only, context_tokens=context_tokens, whole_steps=whole_steps)
+                                    pressure_only=pressure_only, context_tokens=context_tokens, whole_steps=whole_steps,
+                                    search_sources=search_sources)
                        if window_bytes is not None else None)
         if self.window:
             tools = [*tools,self.recall_tool()]
@@ -323,6 +325,8 @@ class HarnessModelSession:
                     'with an unknown outcome must be verified before retrying.')
                 results.append({'call_id': call.id, 'content': content})
             self.session.append_results(self.pending, results)
+            if self.window:
+                self.window.index_search_results(self.step_ref,self.pending,results,self.outcomes,len(self.session.request_history))
             self.pending = None
         self.outcomes.clear()
         self.resuming = True

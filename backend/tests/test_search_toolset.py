@@ -125,7 +125,7 @@ async def test_web_events_hooks_filters_and_exhausted_result_keep_original_order
     assert traces[-1]['requests'][0]['status'] == 'succeeded'
     assert toolset.attempts == toolset.budget == 1 and not toolset.available_tools()
     exhausted = await invoke(toolset, call(call_id='extra'))
-    assert exhausted == [{'call_id': 'extra', 'content': json.dumps({
+    assert exhausted == [{'call_id': 'extra', 'is_error': True, 'content': json.dumps({
         'error': 'Tool budget exhausted. Answer using available evidence.'})}]
     assert len(web.calls) == toolset.attempts == 1
 
@@ -190,3 +190,51 @@ async def test_revocation_after_local_read_blocks_result_and_tool_end():
             emitted.append(event)
     assert [event.kind for event in emitted] == ['tool_start']
     assert PRIVATE not in emitted[0].text and toolset.attempts == 1
+
+
+@pytest.mark.asyncio
+async def test_dependent_search_requires_a_preceding_verified_source_before_egress():
+    from types import SimpleNamespace
+    from app.function_tools import ToolTurn
+    from app.harness_search import SearchLookup
+    from app.harness_window import ResultWindow
+
+    web = WebService([])
+    toolset = SearchToolset(web, run(6), [], lambda _:None)
+    window = ResultWindow(2048, search_sources=True)
+    wire = SimpleNamespace(kind='openai_compatible', request_history=[], messages=[])
+    source_ref = 'first:1/1'
+
+    async def search(step, key, query, *, source=None, term=None):
+        event = None
+        lookup = SearchLookup(step,key,2 if step == 1 else 1,set(),
+            window,wire,source,term)
+        async for event in toolset.invoke(call(params={'query':query},call_id=key),lookup=lookup):
+            pass
+        return event
+
+    original = await search(1,'first:1','first query')
+    assert json.loads(original['content'])['items'][0]['ref'] == source_ref
+    premature = await search(1,'first:2','Public evidence next',source=source_ref,term='Public evidence')
+    assert premature['is_error'] and len(web.calls) == 1
+    ids = ['first:1','first:2']
+    wire.request_history = [{'role':'assistant'}, *[
+        {'role':'tool','tool_call_id':r['call_id'],'content':r['content']} for r in (original,premature)]]
+    turn = ToolTurn([call(call_id=i) for i in ids],{})
+    window.admit('first',{'step':'first','calls':ids,'results':ids},turn,[original,premature],
+        {r['call_id']:{'content':r['content'],'is_error':bool(r.get('is_error'))} for r in (original,premature)},3)
+    state = json.loads(json.dumps(window.snapshot()))
+    assert 'Public evidence' not in str(state) and set(state['search_slots']) == {'first:1'}
+    window = ResultWindow(2048, search_sources=True)
+    window.restore(state)
+    wrong = await search(2,'second:1','invented details',source=source_ref,term='invented')
+    assert wrong['is_error'] and len(web.calls) == 1
+    later = await search(3,'third:1','Public evidence next',source=source_ref,term='Public evidence')
+    declared = json.loads(later['content'])['lookup']
+    assert declared['based_on'] == source_ref and declared['source_term'] == 'Public evidence'
+    assert web.calls[-1] == ({'query':'Public evidence next'},False) and len(web.calls) == 2
+    observed = await search(4,'fourth:1','"Source" details')
+    receipt = json.loads(observed['content'])['lookup']
+    assert receipt['observed_match'] == {'term':'source','ref':source_ref} and 'based_on' not in receipt
+    leaked = await search(5,'fifth:1','look up 550e8400-e29b-41d4-a716-446655440000:1/2')
+    assert leaked['is_error'] and len(web.calls) == 3

@@ -12,6 +12,7 @@ import re
 
 from .harness_journal import digest, HarnessJournalError
 from .harness_steps import StepArchive
+from .harness_search import WEB_TOOLS
 
 
 WINDOW_BYTES = 32 * 1024
@@ -76,7 +77,8 @@ def shorten_result(content, entry, step, terms):
 
 
 class ResultWindow:
-    def __init__(self, threshold, references=None, *, pressure_only=False, context_tokens=None, whole_steps=False):
+    def __init__(self, threshold, references=None, *, pressure_only=False, context_tokens=None, whole_steps=False,
+                 search_sources=False):
         self.threshold = threshold
         self.references = references
         self.pressure_only = pressure_only
@@ -84,13 +86,15 @@ class ResultWindow:
         self.groups = []
         self.released = set()
         self.archive = StepArchive(references, MIN_RESULT_BYTES) if whole_steps else None
+        self.search_slots = {} if search_sources else None
         self.projected_requests = 0
         self.content_bytes_saved = 0
 
     def snapshot(self):
         return {'groups':self.groups, 'released':[list(pair) for pair in sorted(self.released)],
                 'projected_requests':self.projected_requests,'content_bytes_saved':self.content_bytes_saved,
-                **({'steps':self.archive.snapshot()} if self.archive else {})}
+                **({'steps':self.archive.snapshot()} if self.archive else {}),
+                **({'search_slots':self.search_slots} if self.search_slots is not None else {})}
 
     def restore(self, state):
         self.groups = state['groups']
@@ -99,6 +103,8 @@ class ResultWindow:
         self.content_bytes_saved = state['content_bytes_saved']
         if self.archive:
             self.archive.restore(state['steps'])
+        if self.search_slots is not None:
+            self.search_slots = state['search_slots']
 
     @property
     def has_recall(self):
@@ -113,6 +119,7 @@ class ResultWindow:
         if (proof.get('step') != step or proof.get('calls') != ids
                 or sorted(proof.get('results', [])) != sorted(ids)):
             raise HarnessJournalError('compaction_group_mismatch')
+        self.index_search_results(step,turn,results,outcomes,end)
         entries = []
         for index,(call,result) in enumerate(zip(turn.calls,results,strict=True)):
             content = result['content']
@@ -128,6 +135,17 @@ class ResultWindow:
         self.groups.append({'step':step,'end':end,'count':len(ids),'entries':entries,'evidence':evidence})
         if self.archive:
             self.archive.admit(session, step, start, turn)
+
+    def index_search_results(self, step, turn, results, outcomes, end):
+        if self.search_slots is not None:
+            # One failed sibling prevents compaction of the group, but does not
+            # invalidate another sibling's successful, individually verified result.
+            for index,(call,result) in enumerate(zip(turn.calls,results,strict=True)):
+                outcome = outcomes.get(call.id)
+                if (call.name in WEB_TOOLS and outcome and not outcome['is_error']
+                        and outcome['content'] == result['content'] and result['call_id'] == call.id):
+                    self.search_slots[f'{step}:{index+1}'] = {'id':call.id,'name':call.name,'index':index,
+                        'count':len(turn.calls),'end':end,'hash':digest(result['content'])}
 
     def project(self, session, usage=(), *, overflow=False, resume_state=None):
         if self.pressure_only and not overflow and not self.has_recall:
@@ -231,6 +249,20 @@ class ResultWindow:
         if self.references is not None:
             return self.references.decode(self.references.encode(value))
         return value
+
+    def _search_items(self, session, slot):
+        payload = json_object(self._content(session,slot,slot))
+        return payload.get('items',payload.get('pages',[]))
+
+    def search_items(self, session):
+        for slot in sorted(self.search_slots.values(),key=lambda s:(s['end'],s['index'])):
+            yield from self._search_items(session,slot)
+
+    def search_source(self, session, ref):
+        slot = self.search_slots.get(ref.rpartition('/')[0])
+        if slot:
+            return next((item for item in self._search_items(session,slot) if item.get('ref') == ref), None)
+        return None
 
     def recall(self, session, step, call_id, part='result'):
         if self.archive and step in self.archive.released:

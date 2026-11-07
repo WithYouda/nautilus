@@ -171,9 +171,14 @@ def _python_runs(value):
     return [run for run in _array(_python_run)(value) if run is not None]
 
 
+_LOOKUP_FIELDS = {'model_step':_positive, 'calls_in_step':_positive, 'request_ref':_s, 'based_on':_s, 'source_term':_s,
+                  'observed_match':_shape({'term':_s,'ref':_s}, required=('term','ref'))}
+
+
 def _search_requests(value):
     return _array(_shape({"action": _enum("search", "scrape"), "status": _enum("running", "succeeded", "failed"),
-        "call_id": _s, "query": _s, "url": URL, "retrieved_at": _s, "message": _s}, required=("action", "status", "call_id")))(value)
+        "call_id": _s, "query": _s, "url": URL, "retrieved_at": _s, "message": _s, **_LOOKUP_FIELDS},
+        required=("action", "status", "call_id"), omit=_LOOKUP_FIELDS))(value)
 
 
 def _search_trace(value):
@@ -226,7 +231,8 @@ def _arguments(name, value):
     if name == "search_web":
         return _obj(value, {"query": _s, "topic": _enum("general", "news", "finance"), "type": _enum("fast", "auto", "deep"),
             "startPublishedDate": _s, "endPublishedDate": _s, "includeDomains": _array(_domain), "excludeDomains": _array(_domain),
-            "maxAgeHours": _age, "sources": _array(_enum("web", "news")), "categories": _array(_enum("github", "research"))}, required=("query",))
+            "maxAgeHours": _age, "sources": _array(_enum("web", "news")), "categories": _array(_enum("github", "research")),
+            "source_ref":_s, "source_term":_s}, required=("query",), omit=("source_ref","source_term"))
     if name == "scrape_web":
         result = _obj(value, {"url": URL, "urls": _array(URL), "maxAgeHours": _age, "onlyMainContent": _b})
         if ("url" in result) == ("urls" in result):
@@ -254,14 +260,21 @@ def _json_object(value):
 
 
 def _tool_result(name, value):
+    if isinstance(value,str) and value.startswith('Error: '):
+        # The original loop adds this prefix to a typed domain failure.
+        value = _json_object(value.removeprefix('Error: '))
+        if 'error' not in value:
+            _fail()
     value = _json_object(value)
+    lookup = _shape(_LOOKUP_FIELDS, required=('model_step','calls_in_step','request_ref'))
     if "error" in value:
-        return _obj(value, {"error": _s, "instruction": _s}, required=("error",))
+        return _obj(value, {"error": _s, "instruction": _s, "lookup":lookup}, required=("error",), omit=("lookup",))
     if name in {"search_web", "scrape_web"}:
         field, text = ("items", "text") if name == "search_web" else ("pages", "content")
         return _obj(value, {"retrieved_at": _s, "untrusted_external_data": _b, "answer": _s,
-            field: _array(_shape({"url": URL, "title": _s, text: _s, "published_date": NS}, required=("url", "title", text))),
-            "images": _array(URL)}, required=("retrieved_at", "untrusted_external_data", field))
+            field: _array(_shape({"url": URL, "title": _s, text: _s, "published_date": NS, "ref":_s, "highlights":SS},
+                         required=("url", "title", text), omit=("ref","highlights"))),
+            "images": _array(URL),"lookup":lookup}, required=("retrieved_at", "untrusted_external_data", field), omit=("lookup",))
     fields = {**_KNOWLEDGE_FIELDS, "title": _s, "version": _positive, "relative_path": RELATIVE, "text": _s, "total_lines": _positive}
     item = _shape(fields, required=fields)
     if name == "search_knowledge_base":

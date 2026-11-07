@@ -1,0 +1,58 @@
+[
+  {
+    "trial": "initial.json",
+    "search_queries": [
+      {
+        "model_step": 1,
+        "query": "RFC 7538 HTTP Status Code 308 Permanent Redirect",
+        "observed_match": null
+      },
+      {
+        "model_step": 2,
+        "query": "rfc-editor.org RFC 7538 obsoletes 7238",
+        "observed_match": null
+      }
+    ]
+  },
+  {
+    "trial": "eligible.json",
+    "search_queries": [
+      {
+        "model_step": 1,
+        "query": "RFC 7538 rfc-editor.org",
+        "observed_match": null
+      },
+      {
+        "model_step": 1,
+        "query": "RFC 7238 \"Permanent Redirect\" rfc-editor",
+        "observed_match": null
+      },
+      {
+        "model_step": 2,
+        "query": "\"RFC 7538\" \"HTTP Status Code 308\" Permanent Redirect obsoletes",
+        "observed_match": {
+          "term": "http status code 308",
+          "ref": "HTTP-2/1"
+        }
+      }
+    ]
+  },
+  {
+    "trial": "erratum.json",
+    "search_queries": [
+      {
+        "model_step": 1,
+        "query": "RFC 8259 errata section 6 leading zeros",
+        "observed_match": null
+      },
+      {
+        "model_step": 4,
+        "query": "\"7600\" errata RFC 8259 mailarchive.ietf.org verified",
+        "observed_match": {
+          "term": "7600",
+          "ref": "HTTP-2/1"
+        }
+      }
+    ]
+  }
+]

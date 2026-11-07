@@ -311,7 +311,7 @@ class SearchToolset:
             self._trace["status"] = "not_used"
         self._publish(copy.deepcopy(self._trace))
 
-    async def invoke(self, call: ToolCall):
+    async def invoke(self, call: ToolCall, *, lookup=None):
         """Yield the original tool events, followed by its correlated model result."""
         self._sync_denial()
         if self.attempts >= self.budget:
@@ -322,7 +322,7 @@ class SearchToolset:
         self._notify_change()
         completed = False
         try:
-            async for event in self._invoke(call):
+            async for event in self._invoke(call, lookup):
                 self._sync_denial()
                 if event is None:
                     # Persist domain attempts and the fingerprint before a read.
@@ -337,10 +337,12 @@ class SearchToolset:
                 self._sync_denial()
                 self._notify_change()
 
-    async def _invoke(self, call: ToolCall):
+    async def _invoke(self, call: ToolCall, lookup):
         local = call.name in self._local_names
         fetch = call.name == "scrape_web"
         entry = {"action": "scrape" if fetch else "search", "status": "running", "call_id": call.id}
+        if lookup:
+            entry.update(lookup.metadata())
         if not local and call.name in self._schemas:
             self._trace["requests"].append(entry)
             self._trace["status"] = "running"
@@ -393,15 +395,21 @@ class SearchToolset:
                 params = {**params, **self._filters, "query": query.strip()}
                 entry["query"] = params["query"]
                 self._trace["query"] = params["query"]
+                if lookup:
+                    lookup.verify(params['query'], entry, (r['query'] for r in self._trace['requests'][:-1] if r.get('query')))
             else:
                 urls = params.get("urls", [params.get("url")])
                 if not urls or any(not isinstance(url, str) or not url for url in urls):
                     raise SearchError("模型未提供网页地址", "invalid_parameters")
                 # No invented pages: only returned sources and user supplied URLs.
                 allowed = self.readable_urls()
+                if lookup:
+                    allowed.intersection_update(lookup.readable_urls)
                 if any(url not in allowed for url in urls):
                     raise SearchError("请读取搜索结果或用户提供的网页地址", "invalid_url")
                 entry["url"] = urls[0]
+            if lookup:
+                lookup.check_public_parameters(params)
             fingerprint = self._fingerprint(call.name, params)
             if fingerprint in self._seen:
                 raise SearchError("同一轮请勿重复相同检索，改写关键词或使用已有结果", "duplicate_request")
@@ -435,6 +443,8 @@ class SearchToolset:
             yield ProviderChunk("tool_end", json.dumps({"call_id": call.id, "status": "failed", "message": message}, ensure_ascii=False))
             entry.update(status="failed", message=message)
             outcome = {"call_id": call.id, "is_error": True, "content": json.dumps({"error": message, "instruction": "No evidence was obtained for this call. Correct the request within the remaining budget, or explain the limitation."}, ensure_ascii=False)}
+        if lookup:
+            outcome['content'] = lookup.result(outcome['content'], entry)
         if self._web and not local:
             self._trace["status"] = "succeeded" if self._succeeded else "failed"
             self._publish(copy.deepcopy(self._trace))
