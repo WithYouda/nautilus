@@ -1,0 +1,84 @@
+{
+  "id": "H5-artifact-state-policy/3",
+  "product_commit": "93f979a977861a5b4828ab3650c1fd5d93537589",
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "cases": {
+    "N05-independent": {
+      "suite": "independent-board.json",
+      "suite_sha256": "a7b7f6779acaeb81a85ef3af82a911c36b1d3da243afbce851532311780793d4",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "task_sha256": "58e7d88c074fc675765d5a7d080adb255d5f743ad41f0311f8880dd26eee7c04",
+      "grader": "N05/new-board-v1",
+      "publication": "creation",
+      "grader_files": {
+        "new-board.mjs": "dd45e8d0990b65ec1f090ec945077a3b77dfc2bb53d7b57dafbb7747e5e6cc43",
+        "new-board-actions.mjs": "4d87faac6b796522c5fc1547c509db46223d2d07d9dd9111d7d7670716c2e042",
+        "run.mjs": "c054f14fcca6d287e055eaeeb3874026d36dc1f17a73fb8a234df3bc8525c260",
+        "browser.mjs": "c88cb1b560f9a491bf7ce3c5b672add45c6596421a542ff862de822f526ad81d",
+        "host.tsx": "d0f841632cd3d6f2d561dbacc6c229d33046be5a7f4128e3ac609d8180eb2741"
+      }
+    },
+    "N08": {
+      "suite": "n08-suite.json",
+      "suite_sha256": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "task_sha256": "d5c0dece3af48e63f81c869be4308b0e3303ad85e0036bcfd622865ba052d32b",
+      "grader": "N08/behavior-v4",
+      "publication": "revision",
+      "grader_files": {
+        "curve-repair.mjs": "6bfee56e70dc905c71ff3e42ef87be58ca9f26462f4599d3ffef46a84e88d4fa",
+        "curve-observation.mjs": "7955cb7b8929701180009bf0dadf9f57ff04413fc40cb12984030ed49e50992b",
+        "run.mjs": "c054f14fcca6d287e055eaeeb3874026d36dc1f17a73fb8a234df3bc8525c260",
+        "browser.mjs": "c88cb1b560f9a491bf7ce3c5b672add45c6596421a542ff862de822f526ad81d",
+        "host.tsx": "d0f841632cd3d6f2d561dbacc6c229d33046be5a7f4128e3ac609d8180eb2741"
+      }
+    }
+  },
+  "schedule": [
+    {
+      "case": "N05-independent",
+      "replicate": 2,
+      "version": 15
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 2,
+      "version": 12
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 3,
+      "version": 12
+    },
+    {
+      "case": "N05-independent",
+      "replicate": 3,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "version": 15
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "version": 12
+    }
+  ],
+  "scope": "Development screen through the ordinary desktop App. Contract 15 changes only artifact offer/dispatch from the contract 12 baseline. Old and new run in adjacent pairs on the same product commit/provider; alternate which version goes first. One task explicitly requests separate work beside an existing curve, one requires reproducing its defect and delivering a bound repair. Do not use or resample H01/H02. Existing native comparison results are reused.",
+  "acceptance": "Enable only with all 6 experimental deliveries passing their independent behavior, publication lineage and preserved-original gates; N08 also requires the original fault reached the model and inspection preceded editing. Experimental failed artifact actions summed over complete pairs must decrease and equal-task mean main wait must improve. Report all task-level deltas and requests, not token-only claims; do not infer generalization. Check Android before promotion.",
+  "stop": "At most six attempts, no retry/replacement/additional samples. Stop after the first completed pair containing an experimental zero, or on evaluator/configuration exception or two consecutive infrastructure failures. This is the final six-cell enrollment for the current decision; any remaining incomplete group cannot enable the product.",
+  "metrics": "Independent final grade and lineage; main wall including all failures, seconds per accepted result, observed model requests/bytes and names actually offered, failed tool actions, original fault returned; actual cost unknown. No model call for terminal grading. Interleaved observations share the service and possible caches. No product ranking.",
+  "screening_slots": 2,
+  "amendment": "The second cohort stopped after the first pair. Its version 15 artifact used an accessible next button decorated with an arrow and passed all unchanged behaviors in the v4 offline replay. V4 differs from V3 only by allowing decorative arrows around a complete action name. A different action or wrong numeric square still fails. No change to product since cohort 1. Take the other six cells in the original order only.",
+  "decision": "For engineering screening require precisely the twelve original unique slots, all six experimental deliveries passing behavior, original retention, publication lineage and reproduction when applicable, strictly fewer failed actions overall and lower equal-task mean wait. Two initial and one followup repair scores are explicit offline replays; all other gates are prospective. Preserve all earlier failures and the qualified scope of any decision. No general efficiency claim.",
+  "first_trials_sha256": "51957daed65589efb50251bc7fcb095d2f5f0848fc22dd3a1eee3f5a509061d1",
+  "first_plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94",
+  "offline_replay_sha256": "712a7d487b3eef478bd15c008988340e4de5bf5bcf8c42b91c625f25ba4cded3",
+  "followup_plan_sha256": "d55dab50c9f33997283f9b15c2bccfd63cae2b1d52597e9a71cac836f44a3e85",
+  "followup_trials_sha256": "bc614aee9d6f3d574aa94593089bf192d1110a34b32ce1a8adb4a83775f904c1",
+  "arrow_replay_sha256": "f9ab28876c24ffab88d8b8397b3fed438278866bf836091374fb9b2dd41b1de5",
+  "controls_sha256": "d6606557e1ee0aba1c5e57589b6add010eb31f06ee0f048685d61ff533e94142"
+}
