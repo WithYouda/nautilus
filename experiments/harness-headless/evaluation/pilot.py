@@ -55,13 +55,15 @@ def official_deepseek_key(directory):
     return provider.api_key
 
 
-def command(product, config, args, root, prompt=PROMPT, board_socket=None):
+def command(product, config, args, root, prompt=PROMPT, board_socket=None, case='N06'):
     env = os.environ.copy()
     mcp = [str(args.mcp_python), str(HERE / 'task_tools.py')]
     names = ['read_motion_fixture']
     if board_socket:
-        mcp.extend(['--board', str(board_socket)])
+        mcp.extend(['--board', str(board_socket), '--case', case])
         names = ['artifact_read', 'artifact_verify', 'artifact_select']
+        if case == 'N08':
+            names.append('artifact_inspect')
     if product.startswith('nautilus-'):
         if not args.desktop_trial:
             raise ValueError('missing_provider')
@@ -134,6 +136,7 @@ def command(product, config, args, root, prompt=PROMPT, board_socket=None):
             env['DEEPSEEK_API_KEY'] = official_deepseek_key(args.desktop_trial)
         if board_socket:
             env['NAUTILUS_EVAL_BOARD_SOCKET'] = str(board_socket)
+            env['NAUTILUS_EVAL_CASE'] = case
         shipped = subprocess.check_output([cli, 'headless', '--dump-default-config'], cwd=root, env=env, text=True, timeout=15)
         ids = re.findall(r'^- id: (tool-[\w-]+|skill-filesystem|session-title-llm)$', shipped, re.M)
         patch = [{'id': name, 'disabled': True} for name in ids]

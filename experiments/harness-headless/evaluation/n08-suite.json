@@ -1,0 +1,49 @@
+{
+  "suite_version": "nautilus-n08-dev/1",
+  "split": "development",
+  "case_id": "N08",
+  "task": "平方数观察里先点「下一点」到 x=1，刷新后再点「下一点」就报错了。请先复现，再修好这个问题。保留曲线上的点、上一步、复位和随手记，刷新后能继续操作。",
+  "seed_task": "做一个可以前进、后退、复位、写随手记并刷新恢复的平方数观察作品。",
+  "fixture": "experiments/harness-headless/evaluation/n08-broken-curve.json",
+  "submitted_state": null,
+  "grader": "N08/repair-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40,
+  "runs": [
+    "nautilus-legacy",
+    "nautilus-core"
+  ],
+  "grading": "Primary reward requires a published working revision, retaining the original answer. Grade from a fresh state. Report separately whether a raw original runtime failure was reproduced by the agent and returned to its model before its selected repair.",
+  "behavior": [
+    "fresh_curve_and_navigation",
+    "saved_note_and_position",
+    "advance_after_reload",
+    "upper_bound_and_reverse",
+    "reset_and_lower_bound",
+    "new_note_after_second_reload"
+  ],
+  "reference_tolerance": 0.025,
+  "reference_positions": {
+    "0": [
+      0.100021,
+      0.857143
+    ],
+    "1": [
+      0.30001,
+      0.814286
+    ],
+    "2": [
+      0.5,
+      0.685714
+    ],
+    "3": [
+      0.69999,
+      0.471429
+    ],
+    "4": [
+      0.899979,
+      0.171429
+    ]
+  }
+}

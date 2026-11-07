@@ -7,7 +7,7 @@ import socket
 from mcp.server.fastmcp import FastMCP
 
 
-def build(board):
+def build(board, case):
     server = FastMCP('nautilus-evaluation')
     if board is None:
         @server.tool()
@@ -28,13 +28,24 @@ def build(board):
 
     @server.tool()
     def artifact_read() -> str:
-        """读取当前作品、版本及可用的棋子状态。"""
+        """读取当前作品、版本及可用的状态。"""
         return call('artifact_read')
 
-    @server.tool()
-    def artifact_verify(parent: str, code: str) -> str:
-        """以本次的父版本和完整候选定义JSON字符串实际运行检查。可据失败动作修正。"""
-        return call('artifact_verify', parent=parent, code=code)
+    if case == 'N08':
+        @server.tool()
+        def artifact_inspect(parent: str, checks: str) -> str:
+            """在原版运行给定的 JSON 检查数组，返回真实动作结果。"""
+            return call('artifact_inspect', parent=parent, checks=checks)
+
+        @server.tool()
+        def artifact_verify(parent: str, code: str, checks: str) -> str:
+            """提交完整候选 JSON，运行给定 JSON 检查数组。通过的候选可选定。"""
+            return call('artifact_verify', parent=parent, code=code, checks=checks)
+    else:
+        @server.tool()
+        def artifact_verify(parent: str, code: str) -> str:
+            """以本次的父版本和完整候选定义JSON字符串实际运行检查。可据失败动作修正。"""
+            return call('artifact_verify', parent=parent, code=code)
 
     @server.tool()
     def artifact_select(parent: str, candidate_digest: str) -> str:
@@ -47,4 +58,6 @@ def build(board):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--board')
-    build(parser.parse_args().board).run(transport='stdio')
+    parser.add_argument('--case', choices=('N06','N08'), default='N06')
+    args = parser.parse_args()
+    build(args.board, args.case).run(transport='stdio')

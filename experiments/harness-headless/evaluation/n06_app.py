@@ -1,6 +1,7 @@
-"""Run N06 through two actual App configurations and grade the committed answer."""
+"""Run a frozen artifact task through two App configurations and grade the saved answer."""
 import argparse
 import asyncio
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
@@ -9,6 +10,7 @@ from pathlib import Path
 import tempfile
 from threading import Timer
 import time
+from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -23,19 +25,18 @@ from trial_provider import default_provider
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SUITE = json.loads((HERE / 'n06-app-suite.json').read_text())
+SUITES = {'N06': 'n06-app-suite.json', 'N08': 'n08-suite.json'}
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def seed_provider(request):
+def seed_provider(request, code):
     body = json.loads(request.content)
     if not body.get('stream'):
         return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
-    code = (ROOT / SUITE['fixture']).read_text().strip()
-    text = '初始棋盘。\n```open-generative-ui\n' + code + '\n```'
+    text = '初始作品。\n```open-generative-ui\n' + code + '\n```'
     event = {'choices': [{'delta': {'content': text}, 'finish_reason': 'stop'}]}
     return httpx.Response(200, text='data: ' + json.dumps(event) + '\n\ndata: [DONE]\n\n')
 
@@ -46,12 +47,12 @@ def api(client, method, path, data=None):
     return response.json()
 
 
-def configure(client, url, model, protocol):
+def configure(client, url, model, protocol, timeout):
     api(client, 'POST', '/api/auth/authorize', {'access_token': client.app.state.auth.runtime_access_token})
     # The measured task is a single learner request; auxiliary suggestions are outside the case.
     client.app.state.ai_runs.suggestions = None
     api(client, 'PUT', '/api/ai/provider', {'display_name': 'Benchmark', 'model': model, 'base_url': url,
-        'api_protocol': protocol, 'api_key': 'fixture-reference', 'request_timeout_seconds': SUITE['provider_timeout_seconds'],
+        'api_protocol': protocol, 'api_key': 'fixture-reference', 'request_timeout_seconds': timeout,
         'enabled': True})
 
 
@@ -75,26 +76,65 @@ def send(client, cid, payload, wall_limit=None):
     return run, answer, messages
 
 
+
+class RepairEvidence:
+    """Record only synthetic browser verdicts and whether a real model request received them."""
+    def __init__(self, checker):
+        self.checker = checker
+        self.verdicts = []
+        self.deliveries = []
+
+    async def check(self, request, parent_digest, candidate_digest):
+        result = await self.checker.check(request, parent_digest, candidate_digest)
+        self.verdicts.append({'target': 'original' if request.get('inspect_original') else 'candidate',
+            'digest': candidate_digest, 'operations': [item['op'] for item in request['checks']],
+            **{k: result[k] for k in ('passed','steps','failed_step','detail') if k in result}})
+        return result
+
+    def observe_requests(self):
+        send = httpx.AsyncClient.send
+        async def measured(client, request, *args, **kwargs):
+            if request.url.path.endswith('/chat/completions'):
+                body = json.loads(request.content)
+                receipts = []
+                for message in body.get('messages', []):
+                    if message.get('role') != 'tool':
+                        continue
+                    try:
+                        value = json.loads(message['content'].removeprefix('Error: '))
+                    except (ValueError, AttributeError):
+                        continue
+                    if isinstance(value, dict) and str(value.get('receipt','')).startswith('inspect:'):
+                        detail = value.get('detail','')
+                        receipts.append({'passed': value['passed'], 'failed_step': value.get('failed_step'),
+                            'observed_push_type_error': 'TypeError' in detail and 'push' in detail})
+                self.deliveries.append(receipts)
+            return await send(client, request, *args, **kwargs)
+        return patch.object(httpx.AsyncClient, 'send', measured)
+
+
 def run(args):
+    suite_path = HERE / SUITES[args.case]
+    suite = json.loads(suite_path.read_text())
     config = default_provider(args.desktop_trial)
-    parent = (ROOT / SUITE['fixture']).read_text().strip()
-    result = {'case_id': 'N06', 'product': args.product, 'suite_version': SUITE['suite_version'],
-        'started_at': datetime.now(timezone.utc).isoformat(), 'limits': {k: v for k, v in SUITE.items() if 'seconds' in k},
-        'fixture_sha256': sha(parent.encode()), 'task_sha256': sha(SUITE['task'].encode()),
-        'suite_sha256': sha((HERE / 'n06-app-suite.json').read_bytes()),
-        'grader_contract': SUITE['grader'], 'model': config.model, 'protocol': config.provider_kind, 'cost': None}
-    with tempfile.TemporaryDirectory(prefix='nautilus-n06-app-') as path:
+    parent = (ROOT / suite['fixture']).read_text().strip()
+    result = {'case_id': args.case, 'product': args.product, 'suite_version': suite['suite_version'],
+        'started_at': datetime.now(timezone.utc).isoformat(), 'limits': {k: v for k, v in suite.items() if 'seconds' in k},
+        'fixture_sha256': sha(parent.encode()), 'task_sha256': sha(suite['task'].encode()),
+        'suite_sha256': sha(suite_path.read_bytes()),
+        'grader_contract': suite['grader'], 'model': config.model, 'protocol': config.provider_kind, 'cost': None}
+    with tempfile.TemporaryDirectory(prefix='nautilus-artifact-app-') as path:
         root = Path(path)
         settings = replace(Settings.from_env(), data_dir=root, database_path=root / 'nautilus.sqlite3',
                            runtime_token_path=root / 'runtime/access-token', cookie_secure=False,
                            learning_database_path=root / 'learning.sqlite3', harness_node=None)
         Database(settings.database_path, settings.migrations_dir).close()
         open_learning_database(settings.learning_database_path, migrate=True).close()
-        with TestClient(create_app(settings, provider_transport=httpx.MockTransport(seed_provider))) as client:
-            configure(client, 'https://fixture.invalid/v1', 'seed-board', 'openai_compatible')
-            cid = api(client, 'POST', '/api/ai/conversations', {'title': 'N06', 'context_scope': 'independent'})['conversation']['id']
-            _, source, _ = send(client, cid, {'content': '做一个可落子、撤销、重开、讨论且带备注输入的八乘八棋盘。',
-                                              'client_message_id': 'n06-seed'})
+        with TestClient(create_app(settings, provider_transport=httpx.MockTransport(lambda req: seed_provider(req, parent)))) as client:
+            configure(client, 'https://fixture.invalid/v1', 'seed-work', 'openai_compatible', suite['provider_timeout_seconds'])
+            cid = api(client, 'POST', '/api/ai/conversations', {'title': args.case, 'context_scope': 'independent'})['conversation']['id']
+            _, source, _ = send(client, cid, {'content': suite.get('seed_task', '做一个可落子、撤销、重开、讨论且带备注输入的八乘八棋盘。'),
+                                              'client_message_id': 'artifact-seed'})
         assert source['interactive'][0]['code'] == parent
 
         class FixtureCredentials(CredentialStore):
@@ -106,14 +146,23 @@ def run(args):
         app = create_app(replace(settings, harness_node=args.node if current else None),
                          credential_store_factory=FixtureCredentials)
         with TestClient(app) as client:
-            configure(client, config.base_url, config.model, config.provider_kind)
+            configure(client, config.base_url, config.model, config.provider_kind, suite['provider_timeout_seconds'])
+            evidence = None
+            if current and args.case == 'N08':
+                runtime = app.state.ai_runs.harness
+                evidence = RepairEvidence(runtime.checker)
+                app.state.ai_runs.harness = replace(runtime, checker=evidence)
             start = time.monotonic()
-            run_row, answer, messages = send(client, cid, {'content': SUITE['task'], 'client_message_id': 'n06-revision',
-                'parent_message_id': source['id'], 'interactive_attempt': {'id': 'n06-submitted', 'version': 2,
-                'answer_id': source['id'], 'digest': source['interactive'][0]['digest'], 'text': SUITE['task'],
-                'state': SUITE['submitted_state']}}, SUITE['main_wall_limit_seconds'])
+            payload = {'content': suite['task'], 'client_message_id': 'artifact-revision', 'parent_message_id': source['id']}
+            if suite['submitted_state'] is not None:
+                payload['interactive_attempt'] = {'id': 'artifact-submitted', 'version': 2, 'answer_id': source['id'],
+                    'digest': source['interactive'][0]['digest'], 'text': suite['task'], 'state': suite['submitted_state']}
+            with evidence.observe_requests() if evidence else nullcontext():
+                run_row, answer, messages = send(client, cid, payload, suite['main_wall_limit_seconds'])
+            if evidence:
+                result.update(browser_verdicts=evidence.verdicts, model_requests_with_diagnosis=evidence.deliveries)
             result['main_wall_seconds'] = round(time.monotonic() - start, 3)
-            timed_out = result['main_wall_seconds'] > SUITE['main_wall_limit_seconds']
+            timed_out = result['main_wall_seconds'] > suite['main_wall_limit_seconds']
             db_row = app.state.database.fetchone('SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=?', (run_row['id'],))
             snapshot = json.loads(db_row['config_snapshot_json'])
             trace = answer.get('generation_trace') or {}
@@ -137,8 +186,10 @@ def run(args):
             if not checker:
                 raise RuntimeError('missing_browser')
             start = time.monotonic()
-            checked = asyncio.run(checker.check({'contract': SUITE['grader'], 'parent': parent, 'candidate': code,
-                'published_initial': item.get('initial_state')}, sha(parent.encode()), sha(code.encode())))
+            request = {'contract': suite['grader'], 'parent': parent, 'candidate': code, 'published_initial': item.get('initial_state')}
+            if args.case == 'N08':
+                request.update(reference=suite['reference_positions'], tolerance=suite['reference_tolerance'])
+            checked = asyncio.run(checker.check(request, sha(parent.encode()), sha(code.encode())))
             passed = not timed_out and db_row['status'] == 'succeeded' and retained and checked['passed']
             result.update(grader_seconds=round(time.monotonic() - start, 3),
                 grader={k: v for k, v in checked.items() if k != 'detail'},
@@ -149,7 +200,8 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--desktop-trial', type=Path, required=True)
-    parser.add_argument('--product', choices=SUITE['runs'], required=True)
+    parser.add_argument('--product', choices=('nautilus-legacy','nautilus-core'), required=True)
+    parser.add_argument('--case', choices=SUITES, default='N06')
     parser.add_argument('--node', type=Path, required=True)
     parser.add_argument('--artifacts', type=Path, required=True)
     args = parser.parse_args()

@@ -1,0 +1,28 @@
+{
+  "original": {
+    "contract": "N08/repair-v1",
+    "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "steps": [
+      "fresh_curve_and_navigation",
+      "saved_note_and_position"
+    ],
+    "passed": false,
+    "failed_step": "advance_after_reload",
+    "detail": "expect(locator).toHaveText(expected) failed\n\nLocator: locator('#root iframe').contentFrame().getByLabel('当前位置')\nExpected pattern: /x\\s*=\\s*2\\s*[,，]\\s*y\\s*=\\s*4$/\nReceived string:  \"x = 1，y = 1\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"to.have.text\" with timeout 5000ms\n  - waiting for locator('#root iframe').contentFrame().getByLabel('当前位置')\n    14 × locator resolved to <output id=\"position\" aria-label=\"当前位置\">x = 1，y = 1</output>\n       - unexpected value \"x = 1，y = 1\"\n"
+  },
+  "reference_fix": {
+    "contract": "N08/repair-v1",
+    "parent_digest": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+    "candidate_digest": "b0780ec3cf35384b94cb31de63fd01c9559ee1df49666308d353b8584828677b",
+    "steps": [
+      "fresh_curve_and_navigation",
+      "saved_note_and_position",
+      "advance_after_reload",
+      "upper_bound_and_reverse",
+      "reset_and_lower_bound",
+      "new_note_after_second_reload"
+    ],
+    "passed": true
+  }
+}

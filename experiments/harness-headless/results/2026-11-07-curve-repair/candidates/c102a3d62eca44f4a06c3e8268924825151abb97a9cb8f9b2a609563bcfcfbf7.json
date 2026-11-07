@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "initialHeight": 360,
+  "css": "body{margin:0;font:16px system-ui;color:#182838}main{max-width:390px;padding:14px}svg{display:block;width:100%;height:auto}output{display:block;margin:.5em 0}button{margin-right:.5em}textarea{display:block;width:95%}",
+  "html": "<main><h3>平方数观察</h3><svg aria-label=\"平方曲线\" viewBox=\"0 0 200 140\"><path d=\"M 20 120 Q 100 120 180 24\" fill=\"none\" stroke=\"currentColor\"/><circle id=\"mark\" r=\"4\" fill=\"red\"/></svg><output id=\"position\" aria-label=\"当前位置\"></output><div><button id=\"back\">上一步</button><button id=\"next\">下一点</button><button id=\"reset\">复位</button></div><label>随手记<textarea id=\"note\"></textarea></label></main>",
+  "jsFunctions": "function startCurve() {\n  const saved = window.nautilusState.read();\n  let x = Number.isInteger(saved?.x) ? saved.x : 0;\n  const visited = Array.isArray(saved?.visited) ? saved.visited.slice() : [];\n  const output = document.getElementById('position'), marker = document.getElementById('mark');\n  const note = document.getElementById('note');\n  note.value = typeof saved?.note === 'string' ? saved.note : '';\n  function save() {\n    window.nautilusState.write({x, visited, note: note.value});\n  }\n  function draw() {\n    output.textContent = 'x = ' + x + '，y = ' + x*x;\n    marker.setAttribute('cx', 20 + 40*x);\n    marker.setAttribute('cy', 120 - 6*x*x);\n  }\n  function move(to) {\n    x = Math.max(0, Math.min(4, to));\n    draw();\n    save();\n  }\n  document.getElementById('next').onclick = () => { visited.push(x); move(x+1); };\n  document.getElementById('back').onclick = () => move(x-1);\n  document.getElementById('reset').onclick = () => move(0);\n  note.addEventListener('input', save);\n  note.addEventListener('change', save);\n  draw();\n}",
+  "jsExpressions": [
+    "startCurve()"
+  ]
+}

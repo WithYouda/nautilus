@@ -32,9 +32,13 @@ export function apply(ctx) {
       async () => readFileSync(new URL('n01-data.json', import.meta.url), 'utf8').trim());
     return;
   }
-  for (const [name, description, fields] of [
-    ['artifact_read', '读取当前作品、版本及可用的棋子状态。', []],
-    ['artifact_verify', '以本次的父版本和完整候选定义JSON字符串实际运行检查。可据失败动作修正。', ['parent', 'code']],
+  const repair = process.env.NAUTILUS_EVAL_CASE === 'N08';
+  const tools = [
+    ['artifact_read', '读取当前作品、版本及可用的状态。', []],
+    repair ? ['artifact_verify', '提交完整候选 JSON，运行给定 JSON 检查数组。通过的候选可选定。', ['parent','code','checks']]
+      : ['artifact_verify', '以本次的父版本和完整候选定义JSON字符串实际运行检查。可据失败动作修正。', ['parent', 'code']],
     ['artifact_select', '选择已由检查器通过的候选作为本轮评测输出。', ['parent', 'candidate_digest']],
-  ]) register(name, description, fields, args => boardCall(socketPath, name, args));
+  ];
+  if (repair) tools.push(['artifact_inspect','在原版运行给定的 JSON 检查数组，返回真实动作结果。',['parent','checks']]);
+  for (const [name, description, fields] of tools) register(name, description, fields, args => boardCall(socketPath, name, args));
 }

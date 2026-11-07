@@ -1,0 +1,12 @@
+{
+  "app_baseline_commit": "fc49eca",
+  "first_trial_count": 6,
+  "split": "development",
+  "hashes": {
+    "experiments/harness-headless/evaluation/n08-broken-curve.json": "bec402f781e7f71ddfd9f7175d719de863ad445b8115625639a568989ec51d5b",
+    "experiments/harness-headless/evaluation/n08-suite.json": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+    "experiments/harness-headless/evaluation/n08-native-suite.json": "0e6fa18b88e63c5c448f5b177e0d3767e4bb85fa6cf000eeefdf82a1f16e3914",
+    "frontend/scripts/artifact-check/curve-repair.mjs": "d4d3a7de19592122f0dbf460c46749b0c86e54e52ed11e08a526603d03f9189c"
+  },
+  "first_trials_sha256": "58dbb82f3c376795bbea7492e503218509dab399315ad61cdbc03d938f187353"
+}

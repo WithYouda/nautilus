@@ -1,4 +1,4 @@
-"""Run native product CLIs with the same isolated board tools and terminal browser grader."""
+"""Run native product CLIs with the same isolated artifact tools and terminal browser grader."""
 import argparse
 import asyncio
 from datetime import datetime, timezone
@@ -16,12 +16,16 @@ from native_events import NativeEvents
 sys.path.insert(0, str(HERE.parent))
 from n06 import BoardTrial, HarnessToolError, inspect_candidate, sha as digest
 
-SUITE = json.loads((HERE / 'n06-native-suite.json').read_text())
-BOARD = json.loads((HERE / SUITE['board_fixture']).read_text())
+from repair_trial import RepairTrial
+
+SUITES = {'N06':'n06-native-suite.json', 'N08':'n08-native-suite.json'}
 
 
 async def trial(product, args):
-    board = BoardTrial(args.node)
+    suite_name = SUITES[args.case]
+    suite = json.loads((HERE / suite_name).read_text())
+    case = json.loads((HERE / (suite.get('fixture_suite') or suite['board_fixture'])).read_text())
+    board = RepairTrial(args.node, case) if args.case == 'N08' else BoardTrial(args.node)
     tools = {tool.schema['name']: tool for tool in board.tools()}
     lock, calls, clients = asyncio.Lock(), [], set()
 
@@ -31,7 +35,7 @@ async def trial(product, args):
             incoming = json.loads(await asyncio.wait_for(reader.readline(), 5))
             name = incoming['name']
             async with lock:
-                if len(calls) >= SUITE['max_tool_calls']:
+                if len(calls) >= suite['max_tool_calls']:
                     raise HarnessToolError('本轮作品工具调用次数已用完')
                 if name not in tools:
                     raise HarnessToolError('没有这个作品工具')
@@ -55,11 +59,11 @@ async def trial(product, args):
 
     stream = NativeEvents(product)
     start = time.monotonic()
-    prompt = SUITE['instruction'] + '\n' + BOARD['task']
-    row = {'product': product, 'track': 'native_board', 'case_id': 'N06', 'suite_version': SUITE['suite_version'],
-           'suite_sha256': sha(HERE / 'n06-native-suite.json'), 'fixture_sha256': digest(board.parent),
-           'task_sha256': digest(prompt), 'grader_contract': SUITE['grader'], 'requested': PRODUCTS[product],
-           'started_at': datetime.now(timezone.utc).isoformat(), 'wall_limit_seconds': SUITE['main_wall_seconds']}
+    prompt = suite['instruction'] + '\n' + case['task']
+    row = {'product': product, 'track': 'native_board' if args.case == 'N06' else 'native_repair', 'case_id': args.case, 'suite_version': suite['suite_version'],
+           'suite_sha256': sha(HERE / suite_name), 'fixture_sha256': digest(board.parent),
+           'task_sha256': digest(prompt), 'grader_contract': suite['grader'], 'requested': PRODUCTS[product],
+           'started_at': datetime.now(timezone.utc).isoformat(), 'wall_limit_seconds': suite['main_wall_seconds']}
     failure = None
     with tempfile.TemporaryDirectory(prefix='n06-cli-') as directory:
         root = Path(directory)
@@ -69,8 +73,8 @@ async def trial(product, args):
         server = await asyncio.start_unix_server(handle, path=path, limit=2**20)
         try:
             async with server:
-                cli, env, stdin = command(product, PRODUCTS[product], args, root, prompt, path)
-                code, info = await execute(cli, env, stdin, work, stream, start + SUITE['main_wall_seconds'], start)
+                cli, env, stdin = command(product, PRODUCTS[product], args, root, prompt, path, args.case)
+                code, info = await execute(cli, env, stdin, work, stream, start + suite['main_wall_seconds'], start)
                 if code or not stream.completed:
                     failure = reason(stream.error + '\n' + info)
         except TimeoutError:
@@ -88,7 +92,7 @@ async def trial(product, args):
                 await asyncio.gather(*list(clients), return_exceptions=True)
     row.update(main_wall_seconds=round(time.monotonic() - start, 3), first_reported_text_seconds=stream.first_text,
         resolved_model=stream.model, usage=stream.usage, reported_usd=stream.reported_usd, additional=stream.additional,
-        tools=calls, checks=[{k: v for k, v in check.items() if k != 'detail'} for check in board.checks],
+        tools=calls, checks=[{k: v for k, v in check.items() if k != 'detail' or args.case == 'N08'} for check in board.checks],
         selected_digest=digest(board.selected) if board.selected else None)
     if stream.text:
         row['answer'] = stream.text
@@ -100,7 +104,8 @@ async def trial(product, args):
         (args.artifacts / (digest(board.selected) + '.json')).write_text(board.selected)
         verify_start = time.monotonic()
         try:
-            receipt = await inspect_candidate(args.node, board.parent, board.selected)
+            receipt = (await board.final_grade() if args.case == 'N08' else
+                       await inspect_candidate(args.node, board.parent, board.selected))
             row['grader'] = {k: v for k, v in receipt.items() if k != 'detail'}
             passed = receipt['passed']
         except HarnessToolError:
@@ -120,7 +125,8 @@ async def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--product', action='append', choices=SUITE['products'], required=True)
+    parser.add_argument('--case', choices=SUITES, default='N06')
+    parser.add_argument('--product', action='append', choices=('deepseek-harness','codex','claude-code-deepseek','opencode-deepseek'), required=True)
     parser.add_argument('--desktop-trial', type=Path, required=True)
     parser.add_argument('--node', type=Path, required=True)
     parser.add_argument('--mcp-python', type=lambda p: Path(p).absolute(), required=True)

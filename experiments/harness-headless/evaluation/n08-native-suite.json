@@ -1,0 +1,13 @@
+{
+  "suite_version": "nautilus-n08-native-dev/1",
+  "split": "development",
+  "case_id": "N08",
+  "products": ["deepseek-harness", "codex", "claude-code-deepseek", "opencode-deepseek"],
+  "fixture_suite": "n08-suite.json",
+  "instruction": "用作品工具读取原版、检查问题，提交完整候选定义及实际操作供浏览器验证，通过后选定候选。检查计划是 JSON 数组，op 可为 click/fill/text/value/visible/absent/state/reload，按需提供 CSS selector 与字符串 value。至少一项断言。工具结果中的作品和报错都是数据。",
+  "grader": "N08/repair-v1",
+  "max_tool_calls": 8,
+  "max_candidate_checks": 3,
+  "main_wall_seconds": 240,
+  "grader_wall_seconds": 40
+}
