@@ -1,0 +1,200 @@
+{
+  "plan_sha256": "53bc9a3d9721dca0445a6df578f9091e8187596566bf8064e5d2b7eb88110ee8",
+  "cases": {
+    "N06": {
+      "nautilus-core": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 25.844,
+        "seconds_per_success": 25.843999999999998,
+        "usage": {
+          "requests": 23,
+          "generation_ms": 56419,
+          "input_tokens": 157614,
+          "cached_tokens": 141184,
+          "output_tokens": 8300
+        },
+        "captured_requests": 23,
+        "total_wire_bytes": 594416,
+        "wire_bytes_by_field": {
+          "system": 147223,
+          "user": 19573,
+          "assistant": 213940,
+          "tool": 93243
+        },
+        "tool_definition_bytes": 116058,
+        "action_ms": {
+          "artifact_commit": 520,
+          "artifact_edit": 345,
+          "artifact_propose": 91,
+          "artifact_read": 128,
+          "artifact_verify": 16852
+        },
+        "failed_actions": {
+          "artifact_commit": 5,
+          "artifact_verify": 1
+        },
+        "billed_usd": null
+      },
+      "nautilus-legacy": {
+        "attempts": 3,
+        "passed": 0,
+        "mean_seconds": 7.658333333333333,
+        "seconds_per_success": null,
+        "usage": {
+          "requests": 3,
+          "generation_ms": 22865,
+          "input_tokens": 7263,
+          "cached_tokens": 6144,
+          "output_tokens": 4767
+        },
+        "captured_requests": 3,
+        "total_wire_bytes": 30669,
+        "wire_bytes_by_field": {
+          "system": 17814,
+          "user": 2553,
+          "assistant": 9843,
+          "tool": 0
+        },
+        "tool_definition_bytes": 0,
+        "action_ms": {},
+        "failed_actions": {},
+        "billed_usd": null
+      }
+    },
+    "N08": {
+      "nautilus-core": {
+        "attempts": 3,
+        "passed": 3,
+        "mean_seconds": 64.89733333333334,
+        "seconds_per_success": 64.89733333333334,
+        "usage": {
+          "requests": 23,
+          "generation_ms": 164207,
+          "input_tokens": 246613,
+          "cached_tokens": 239488,
+          "output_tokens": 32136
+        },
+        "captured_requests": 23,
+        "total_wire_bytes": 882412,
+        "wire_bytes_by_field": {
+          "system": 147223,
+          "user": 8487,
+          "assistant": 544588,
+          "tool": 61693
+        },
+        "tool_definition_bytes": 116058,
+        "action_ms": {
+          "artifact_commit": 434,
+          "artifact_edit": 388,
+          "artifact_inspect": 10649,
+          "artifact_propose": 696,
+          "artifact_read": 184,
+          "artifact_verify": 14754
+        },
+        "failed_actions": {
+          "artifact_verify": 3,
+          "artifact_commit": 2
+        },
+        "billed_usd": null
+      },
+      "nautilus-legacy": {
+        "attempts": 3,
+        "passed": 1,
+        "mean_seconds": 51.215,
+        "seconds_per_success": 153.645,
+        "usage": {
+          "requests": 3,
+          "generation_ms": 153500,
+          "input_tokens": 5565,
+          "cached_tokens": 4992,
+          "output_tokens": 32166
+        },
+        "captured_requests": 3,
+        "total_wire_bytes": 24678,
+        "wire_bytes_by_field": {
+          "system": 17814,
+          "user": 1107,
+          "assistant": 5298,
+          "tool": 0
+        },
+        "tool_definition_bytes": 0,
+        "action_ms": {},
+        "failed_actions": {},
+        "billed_usd": null
+      }
+    }
+  },
+  "pairs": [
+    {
+      "case": "N06",
+      "replicate": 1,
+      "delta_reward": 1,
+      "delta_wall_seconds": 13.21,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N08",
+      "replicate": 3,
+      "delta_reward": 1,
+      "delta_wall_seconds": 4.783,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N06",
+      "replicate": 3,
+      "delta_reward": 1,
+      "delta_wall_seconds": 12.779,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N08",
+      "replicate": 1,
+      "delta_reward": 0,
+      "delta_wall_seconds": 25.805,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N08",
+      "replicate": 2,
+      "delta_reward": 1,
+      "delta_wall_seconds": 10.459,
+      "delta_billed_usd": null
+    },
+    {
+      "case": "N06",
+      "replicate": 2,
+      "delta_reward": 1,
+      "delta_wall_seconds": 28.568,
+      "delta_billed_usd": null
+    }
+  ],
+  "paired_intervals": {
+    "delta_reward": {
+      "mean_delta": 0.8333333333333333,
+      "task_resample_means": [
+        1,
+        0.8333333333333333,
+        0.8333333333333333,
+        0.6666666666666666
+      ],
+      "percentile_95": [
+        0.6666666666666666,
+        1
+      ]
+    },
+    "delta_wall_seconds": {
+      "mean_delta": 15.934,
+      "task_resample_means": [
+        18.185666666666666,
+        15.934,
+        15.934,
+        13.682333333333332
+      ],
+      "percentile_95": [
+        13.682333333333332,
+        18.185666666666666
+      ]
+    }
+  }
+}

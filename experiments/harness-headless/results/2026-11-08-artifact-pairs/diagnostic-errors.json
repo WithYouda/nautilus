@@ -1,0 +1,41 @@
+{
+  "scope": "Post-hoc read-only observation of tool errors from the two remaining core runs after slot 8; not a census of errors in slots 1-8.",
+  "observed": [
+    {
+      "slot": 10,
+      "event_seq": 25,
+      "name": "artifact_verify",
+      "message": "Error: 请提供1至16个实际操作或断言"
+    },
+    {
+      "slot": 10,
+      "event_seq": 35,
+      "name": "artifact_commit",
+      "message": "Error: 这个候选或检查回执不属于本次修改"
+    },
+    {
+      "slot": 12,
+      "event_seq": 25,
+      "name": "artifact_commit",
+      "message": "Error: 这个候选或检查回执不属于本次修改"
+    },
+    {
+      "slot": 12,
+      "event_seq": 30,
+      "name": "artifact_commit",
+      "message": "Error: 这个候选或检查回执不属于本次修改"
+    },
+    {
+      "slot": 12,
+      "event_seq": 40,
+      "name": "artifact_verify",
+      "message": "Error: 请提供1至16个实际操作或断言"
+    },
+    {
+      "slot": 12,
+      "event_seq": 50,
+      "name": "artifact_commit",
+      "message": "Error: 这个候选或检查回执不属于本次修改"
+    }
+  ]
+}

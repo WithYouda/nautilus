@@ -97,6 +97,8 @@ N10 有六次探索、三组配对、四个 App 路由及四个外部客户端�
 
 P01 已真正运行 Harbor 0.25.0、冻结的公共日志任务和官方 verifier。Oracle 达到 1 分。共享终端工具下，Nautilus、OpenCode、Claude Code 首轮通过，DeepSeek Harness 和 Codex 首轮未产出所需文件。DeepSeek 原生工具另经无付费模型的已知响应验证。共五个产品样本，不作为正式跨题效率结论。[P01 成绩与限制](../../../experiments/harness-headless/results/2026-11-08-public-terminal/README.md)
 
+H5 已完成首次预登记的旧／新作品修改配对。两题各三组，棋盘旧 0/3、新 3/3，曲线旧 1/3、新 3/3；平均多等 15.934 秒。先保留作品与状态检查，再单独解决已有合格回执仍反复提交的耗时；保留集与实际金额仍缺。[六组配对与分析](../../../experiments/harness-headless/results/2026-11-08-artifact-pairs/README.md)
+
 ## H6：启用、回退与目标验收
 
 完成迁移保全、运行版本路由、既有 trial 的相关流程；以必要的实际 App/真机验证覆盖新宿主和生命周期变化。发布包仅按现行交付规则提供，不反复发送研究 APK。

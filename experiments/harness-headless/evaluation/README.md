@@ -133,3 +133,11 @@ python3 experiments/harness-headless/evaluation/public_terminal_results.py "$JOB
 ```
 
 首次 5 个产品和一次 Oracle 均已有结果，普通阅读和复核无需重新调用模型。[成绩及范围](../results/2026-11-08-public-terminal/README.md)
+
+### H5 学习室修改旧作品的配对
+
+预登记在 `artifact-pairs.json`，题目、顺序、评分及停止条件固定在本地提交 `5c7b8f4`。查看结果无需付费调用。用以下命令可从保留的十二行原始记录重新计算配对差和按题重采样的区间。[结果及适用范围](../results/2026-11-08-artifact-pairs/README.md)
+
+```bash
+python3 experiments/harness-headless/evaluation/analyze_artifact_pairs.py experiments/harness-headless/results/2026-11-08-artifact-pairs/trials.jsonl
+```
