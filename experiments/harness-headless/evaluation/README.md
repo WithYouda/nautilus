@@ -43,3 +43,20 @@ node experiments/harness-headless/android/check_local_board.cjs "$APP_CDP" "$SYN
 ```sh
 PYTHONPATH=backend .venv/bin/python experiments/harness-headless/evaluation/regrade_n08.py --node "$NODE" experiments/harness-headless/results/2026-11-07-curve-repair/candidates/*.json
 ```
+
+## N05 从空白对话新建
+
+先按本页顶部设置环境。下列入口在新建的临时数据库使用真实模型。四个外部客户端使用自己的原生循环和工具传输；每次输出应选择全新的文件。两个早期诊断配置保留了题面，当时的运行结果应从冻结记录读取；当前源码重新运行只测当前工具实现。
+
+```sh
+.venv/bin/python "$EVAL/n05_app.py" --product nautilus-core --desktop-trial "$DATA" --node "$NODE" --artifacts "$OUT/candidates"
+.venv/bin/python "$EVAL/n06_native.py" --case N05 --plan-retry --product deepseek-harness --product codex --product opencode-deepseek --product claude-code-deepseek --desktop-trial "$DATA" --node "$NODE" --mcp-python "$MCP_PY" --opencode "$OPENCODE" --artifacts "$OUT/candidates" --out "$OUT/native-n05.jsonl"
+```
+
+同一份候选可离线重放，无需调用模型。取 [N05 存档](../results/2026-11-07-new-board/README.md) 中任一候选，设置 `CANDIDATE` 为其 JSON 文件路径。
+
+```sh
+python3 -c 'import json,sys; from pathlib import Path; print(json.dumps(dict(contract="N05/new-board-v1",parent_digest=None,candidate=Path(sys.argv[1]).read_text())))' "$CANDIDATE" | "$NODE" frontend/scripts/artifact-check/run.mjs
+```
+
+Android 的 `android/check_new_board.cjs` 使用同一套操作，参数为测试设备本地 WebView 的调试连接、已生成的合成对话 ID、发布摘要。它从空棋盘开始，使用实际学习室并在结束时清空棋盘。

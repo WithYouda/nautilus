@@ -35,8 +35,7 @@ def test_scoped_work_is_read_through_the_app_loop(tmp_path):
             assert 'artifact_answer' in checkpoint and 'function initBoard()' not in checkpoint
             results.append(json.loads(result['content']))
             event = answer_chunk('已读取本轮作品。')
-        elif tools:
-            assert 'artifact_read' in [item['function']['name'] for item in tools]
+        elif 'artifact_read' in [item['function']['name'] for item in tools]:
             event = {'delta': {'tool_calls': [{'index': 0, 'id': str(uuid4()), 'type': 'function',
                 'function': {'name': 'artifact_read', 'arguments': '{}'}}]}, 'finish_reason': 'tool_calls'}
         else:
@@ -117,7 +116,7 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path):
             return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
         results = [json.loads(m['content'].removeprefix('Error: ')) for m in body['messages'] if m.get('role') == 'tool']
         tools = {t['function']['name'] for t in body.get('tools', [])}
-        if not results and not tools:
+        if not results and 'artifact_read' not in tools:
             event = answer_chunk('初始棋盘\n```open-generative-ui\n' + parent + '\n```')
         else:
             index = len(results)
@@ -223,7 +222,7 @@ def test_editor_refuses_mismatched_final_answer_or_late_parent_change(tmp_path, 
         if not body.get('stream'):
             return httpx.Response(200, json={'choices': [{'message': {'content': 'Board'}}]})
         results = [json.loads(m['content']) for m in body['messages'] if m.get('role') == 'tool']
-        if not body.get('tools') and not results:
+        if not results and 'artifact_read' not in [t['function']['name'] for t in body.get('tools',[])]:
             event = answer_chunk('原作品\n```open-generative-ui\n' + changed + '\n```')
         else:
             n = len(results)

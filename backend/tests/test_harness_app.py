@@ -28,7 +28,7 @@ def test_app_route_uses_original_loop_and_existing_search_trace_and_duplicate_su
         if body.get('stream'):
             has_result = any(message.get('role') == 'tool' for message in body['messages'])
             return httpx.Response(200, text=chat_stream(
-                search_call('focused') if body.get('tools') and not has_result else answer_chunk()))
+                search_call('focused') if any(t['function']['name'] == 'search_web' for t in body.get('tools',[])) and not has_result else answer_chunk()))
         return httpx.Response(200, json={'choices': [{'message': {'content': 'Title'}}]})
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE),
                      provider_transport=httpx.MockTransport(handler))

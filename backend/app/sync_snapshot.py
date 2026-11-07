@@ -318,14 +318,23 @@ def _artifact_revision(value):
     return dict(value)
 
 
+def _artifact_creation(value):
+    if (type(value) is not dict or set(value) != {'contract','candidate_digest','verification'}
+            or value.get('contract') != 'interaction/1' or value.get('verification') not in ('actions','render_reload')
+            or not re.fullmatch(r'[0-9a-f]{64}', S(value['candidate_digest']))):
+        _invalid()
+    return dict(value)
+
+
 _RUN_SNAPSHOT = _object({
     "schema_version": I,
     "presentation": _object({"mode": S, "revision": I,
         "decision": _object({"renderer": S, "visualization": S, "confidence": _number, "source": S})}),
     "interactive_attempt": _interactive_attempt,
     "artifact_revision": _artifact_revision,
+    "artifact_creation": _artifact_creation,
     "executor": _object({"kind": S, "adapter_version": I, "persistence": S, "prompt_schema_version": I,
-        "policy_time": NS, "policy_query": NS, "artifact_contract": S,
+        "policy_time": NS, "policy_query": NS, "artifact_contract": S, "creation_contract": S,
         "artifact_source": _object({"kind": S, "answer_id": S, "digest": S})}),
     "prompt_schema_version": I, "prompt_history_message_ids": SS, "prompt_replay_tools": B,
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),

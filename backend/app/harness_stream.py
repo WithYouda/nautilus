@@ -33,27 +33,34 @@ class HarnessRuntime:
     script: Path
     checker: ArtifactChecker | None = None
 
-    def stream(self, provider, messages, *, check, toolset=None, conversation=None):
+    def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False):
         durable = {}
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
             durable = prepare(chats, state, provider, messages, toolset, check, self.checker)
         messages = durable.pop('messages', messages)
-        from .artifact_revision import MAX_CANDIDATES, MAX_CHECKS, MAX_INSPECTIONS
-        work_tools = durable.get('tools', [])
-        revision = any(tool.schema['name'] == 'artifact_commit' for tool in work_tools)
-        work_steps = 2 + MAX_CANDIDATES + MAX_CHECKS if revision else len(work_tools)
-        if revision and any(tool.schema['name'] == 'artifact_inspect' for tool in work_tools):
-            work_steps += MAX_INSPECTIONS
-        steps = 1 + (toolset.budget if toolset else 0) + work_steps
+        steps = self.step_budget(durable.get('tools', []), toolset)
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
-                              toolset=toolset, **durable)
+                              toolset=toolset, continue_authorized=continue_authorized, **durable)
+
+    @staticmethod
+    def step_budget(tools, toolset):
+        from .artifact_revision import MAX_CANDIDATES, MAX_CHECKS, MAX_INSPECTIONS
+        names = {tool.schema['name'] for tool in tools}
+        if 'artifact_commit' in names:
+            work_steps = 2 + MAX_CANDIDATES + MAX_CHECKS + (MAX_INSPECTIONS if 'artifact_inspect' in names else 0)
+        elif 'artifact_create' in names:
+            # Two incorrect plan/argument attempts need not consume a browser check.
+            work_steps = MAX_CHECKS + 2 + int('artifact_repair' in names)
+        else:
+            work_steps = len(tools)
+        return 1 + work_steps + (toolset.budget if toolset else 0)
 
 
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
-                         tools=(), toolset=None, journal=None, scope_kind=None, scope_id=None,
+                         tools=(), available_work_tools=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
@@ -193,8 +200,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     session = HarnessModelSession(provider, toolset.messages if toolset else messages,
         [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
-        available_tools=(lambda: [*(tool.schema for tool in tools),
-            *(toolset.available_tools() if toolset.attempts < toolset.budget else [])]) if toolset else None,
+        available_tools=(lambda: [*(available_work_tools() if available_work_tools else [tool.schema for tool in tools]),
+            *(toolset.available_tools() if toolset and toolset.attempts < toolset.budget else [])])
+            if toolset or available_work_tools else None,
         runtime_checkpoint=runtime_checkpoint if durable_tools else None,
         restore_runtime=restore_runtime if durable_tools else None,
         retry_interrupted_read=toolset.allow_interrupted_read_retry if durable_tools else None,

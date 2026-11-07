@@ -5,10 +5,7 @@ import time
 
 import local_runtime
 from app.conversation_prompt import reload as reload_prompt
-from app.harness_artifact import ArtifactRead
-from app.harness_journal import HarnessJournal
-from app.harness_references import HarnessReferences, PromptReference
-from app.harness_stream import harness_stream
+from types import SimpleNamespace
 from app.providers import build_provider
 
 
@@ -22,7 +19,7 @@ async def recover(application):
     restored = reload_prompt(chats, owner, run_id)
     snapshot = restored['snapshot']
     source = snapshot['executor']['artifact_source']
-    assert source == restored['artifact'] and 'artifact_contract' not in snapshot['executor']
+    assert source == restored['artifact']
     _, config, _ = chats.runtime_for_conversation(owner, run['conversation_id'], snapshot.get('model_override'))
     assert config.base_url.rstrip('/') == 'http://127.0.0.1:18425/v1' and config.model == 'mobile-fixture'
     provider = build_provider(config)
@@ -33,23 +30,20 @@ async def recover(application):
         assert current['status'] == 'failed' and current['error_kind'] == 'interrupted'
 
     initial = restored['messages']
-    prompt = PromptReference(run_id, provider, lambda: initial, check=check, sources=restored['sources'])
-    artifact = ArtifactRead(chats, owner, run_id, source, check)
-    refs = HarnessReferences({'run_prompt': prompt.resolve, 'artifact_answer': artifact.resolve}, check=check)
-    journal = HarnessJournal(materials.db, materials.workspace_gate, owner=owner, run_id=run_id,
-                             check=check, bodies_authorized=True, references=refs)
-    saved = journal.inspect()
-    assert saved['state'] == 'interrupted' and saved['host_state']['tool_executions'] == 1
+    saved = materials.db.fetchone('SELECT state,epoch,host_state_json FROM learning_harness_run WHERE owner_id=? AND id=?',
+                                  (owner,run_id))
+    assert saved['state'] == 'interrupted'
+    before = json.loads(saved['host_state_json'])['summary']
+    assert before['tool_executions'] == 1
     runtime = application.state.ai_runs.harness
-    chunks = [chunk async for chunk in harness_stream(provider, initial, executable=runtime.executable,
-        script=runtime.script, check=check, max_model_steps=2, tools=[artifact.tool(refs, restored['sources'])],
-        journal=journal, prompt_reference=prompt, continue_authorized=True,
-        binding={'application_run_id': run_id, 'provider': snapshot['provider'],
-                 'credential': snapshot['credential'], 'artifact_source': source})]
+    state = SimpleNamespace(identity_id=owner,conversation_id=run['conversation_id'],run_id=run_id,artifact_revision=None)
+    chunks = [chunk async for chunk in runtime.stream(provider, initial, check=check,
+        conversation=(chats,state), continue_authorized=True)]
+    journal = state.harness_journal
     assert ''.join(chunk.text for chunk in chunks if chunk.kind == 'content') == 'Read the current board on Android.'
     final = journal.inspect()
     assert final['state'] == 'succeeded' and final['host_state']['tool_executions'] == 1
-    assert final['host_state']['steps'] == saved['host_state']['steps'] + 1
+    assert final['host_state']['steps'] == before['steps'] + 1
     return {'restored': True, 'before_epoch': saved['epoch'], 'after_epoch': final['epoch'],
             'additional_model_requests': 1, 'repeated_tool_calls': 0, 'answer_saved_by_probe': False}
 

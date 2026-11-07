@@ -2217,6 +2217,7 @@ class ConversationService:
         teaching_reply_start: int = 0,
         coach_proposal: dict | None = None,
         artifact_revision: dict | None = None,
+        artifact_creation: dict | None = None,
     ) -> str | None:
         """收敛运行记录与助手消息。已经是终态的运行不会被再次改写。"""
         if status not in {"succeeded", "failed", "canceled"}:
@@ -2237,6 +2238,11 @@ class ConversationService:
                 from .artifact_revision import validate_publication
                 validate_publication(self.database, row['conversation_id'], snapshot, content, artifact_revision)
                 snapshot['artifact_revision'] = artifact_revision
+            if artifact_creation and status == 'succeeded':
+                from .artifact_creation import validate_creation
+                validate_creation(snapshot, content, artifact_creation)
+                snapshot['artifact_creation'] = artifact_creation
+            if status == 'succeeded' and (artifact_revision or artifact_creation):
                 connection.execute('UPDATE ai_run SET config_snapshot_json=? WHERE id=?',
                                    (json.dumps(snapshot, ensure_ascii=False), run_id))
             if snapshot.get('coach') and self.coach_conversations:

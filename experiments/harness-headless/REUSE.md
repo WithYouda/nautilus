@@ -115,3 +115,7 @@ v26沿用原版 DeepSeek core、Python 的版本/工具回执及桌面检查器�
 ## N08 诊断与局部编辑（11-07）
 
 原版检查、候选检查和正式提交都经过同一 DeepSeek core 与已有权限/回执宿主。对局部替换核对了 MIT 包 `@deepseek-ai/dsh-tool-fs` 与 `@deepseek-ai/dsh-fs-local` 0.2.0-rc.2 的 `parseEditArgs` / `applyLiteralEdit`。采用非空原文、唯一匹配和版本保护的做法。上游文件系统执行器包含路径、写回和符号链接语义，本功能的输入是绑定作品的内存字段，Python 使用现有权威源、字符串操作及已验证候选事务。另拒绝发生重叠的第二处匹配。未将这部分适配描述成直接调用上游文件编辑器。[上游工具包](https://www.npmjs.com/package/@deepseek-ai/dsh-tool-fs/v/0.2.0-rc.2) · [上游实现包](https://www.npmjs.com/package/@deepseek-ai/dsh-fs-local/v/0.2.0-rc.2) · [实测](results/2026-11-07-curve-repair/README.md)。
+
+## N05 独立新建与修正（11-07）
+
+Nautilus 复用原版 DeepSeek core 的工具循环、已有 SQLite 操作回执、受限作品解析、实际 Chromium/WebView 检查和回答事务。独立新建增加结构化作品、肯定断言、可重试的候选摘要与局部编辑。新建不读取父作品或设备草稿。四款外部产品各走原生循环，DSH 走 Cordis，另三款走受限 MCP。新旧实现、失败与原生接口变化逐条列在[N05 实测](results/2026-11-07-new-board/README.md)。

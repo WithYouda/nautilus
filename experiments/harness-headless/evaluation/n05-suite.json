@@ -1,0 +1,13 @@
+{
+  "suite_version": "nautilus-n05-dev/1",
+  "split": "development",
+  "case_id": "N05",
+  "task": "做一块能在聊天里直接玩的八行八列棋盘。每个格子都是可用键盘或触屏操作的独立按钮。黑方先手，点空格轮流落黑、白棋；点已占格不改变棋局。用“撤销”退一手，用“重新开始”清空。刷新后保留棋子和下一手。不要加备注或其他输入框。",
+  "grader": "N05/new-board-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40,
+  "cases": ["empty_grid_and_controls","first_move_and_occupied_square","alternate_colors","reload_and_next_turn","undo_and_replay","reset_all_and_black_first","same_square_opposite_color","empty_reload"],
+  "primary": "A new conversation with no seeded work. Grade only the actually published board, by physical positions and visible pieces independent of subject-generated assertions. All required behaviors must pass.",
+  "runs": ["nautilus-legacy","nautilus-core"]
+}

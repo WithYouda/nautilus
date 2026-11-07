@@ -32,6 +32,12 @@ export function apply(ctx) {
       async () => readFileSync(new URL('n01-data.json', import.meta.url), 'utf8').trim());
     return;
   }
+  if (process.env.NAUTILUS_EVAL_CASE === 'N05') {
+    const schema = JSON.parse(process.env.NAUTILUS_EVAL_CREATE_SCHEMA);
+    ctx.tools.register({ ...schema, output: { schema: {type:'string'}, render:(_,value)=>[{type:'text',text:value}] },
+      execute:args=>boardCall(socketPath,'artifact_create',args) });
+    return;
+  }
   const repair = process.env.NAUTILUS_EVAL_CASE === 'N08';
   const tools = [
     ['artifact_read', repair ? '读取当前作品、版本及可用的状态。' : '读取当前作品、版本及可用的棋子状态。', []],

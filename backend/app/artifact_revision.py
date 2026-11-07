@@ -22,7 +22,7 @@ ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state'}
 def check_plan(value):
     if type(value) is not list or not 1 <= len(value) <= 16:
         raise HarnessToolError('请提供1至16个实际操作或断言')
-    for item in value:
+    for index, item in enumerate(value, 1):
         if not isinstance(item, dict) or not isinstance(item.get('op'), str) or item['op'] not in CHECK_OPS:
             raise HarnessToolError('作品检查动作无效')
         op = item['op']
@@ -42,7 +42,7 @@ def check_plan(value):
             except (ValueError, RecursionError):
                 raise HarnessToolError('状态断言的值必须是JSON') from None
         if set(item) != fields:
-            raise HarnessToolError('作品检查参数不匹配')
+            raise HarnessToolError(f'第{index}项{op}只接受 ' + '、'.join(sorted(fields)))
     if not any(item['op'] in ASSERTIONS for item in value):
         raise HarnessToolError('作品检查至少需要一个可以判定结果的断言')
 
@@ -84,15 +84,64 @@ def candidate_code(raw, *, allow_legacy=False):
     parsed = definitions(fence(code))
     spec = parsed[0].get('spec') if parsed else None
     if not spec or parsed[0]['code'] != code or not allow_legacy and spec['version'] != 2:
+        try:
+            value = json.loads(code)
+        except json.JSONDecodeError as error:
+            raise HarnessToolError(f'作品定义不是完整JSON（第{error.lineno}行，第{error.colno}列）。') from None
+        except (RecursionError, ValueError):
+            raise HarnessToolError('作品定义不是有效JSON') from None
+        if isinstance(value, dict) and value.get('version') == 2:
+            from .generative_ui import validate_content, GenerativeUIError
+            try:
+                validate_content(value)
+            except GenerativeUIError as error:
+                raise HarnessToolError(str(error)) from None
         raise HarnessToolError('作品需要完整有效的定义')
     return code, parsed[0]['digest']
 
 
+def validate_edit(args):
+    if (not isinstance(args, dict) or set(args) != {'base_digest', 'edits'} or not isinstance(args['base_digest'], str)
+            or not isinstance(args['edits'], list) or not 1 <= len(args['edits']) <= 16):
+        raise HarnessToolError('请选择原版或本轮候选，提供1至16处替换')
+    for edit in args['edits']:
+        strings(edit, ('field', 'old_string', 'new_string'))
+        if not edit['old_string'] or edit['old_string'] == edit['new_string']:
+            raise HarnessToolError('待替换的片段须非空，且须与替换后内容不同')
+    if sum(len((e['old_string'] + e['new_string']).encode()) for e in args['edits']) > MAX_BYTES:
+        raise HarnessToolError('替换内容过大')
+
+
+def apply_edits(code, edits):
+    spec = json.loads(code)
+    for edit in edits:
+        field = edit['field']
+        container, key = spec, field
+        if field not in ('html', 'css', 'jsFunctions'):
+            match = re.fullmatch(r'jsExpressions\.(0|[1-9][0-9]{0,3})', field)
+            if match is None or int(match[1]) >= len(spec.get('jsExpressions', [])):
+                raise HarnessToolError('请选择现有的HTML、CSS、函数或表达式字段')
+            container, key = spec['jsExpressions'], int(match[1])
+        if isinstance(container, dict) and not isinstance(container.get(key), str):
+            raise HarnessToolError('所选字段不是现有文本')
+        text = container[key]
+        old = edit['old_string']
+        first = text.find(old)
+        if first == -1 or text.find(old, first + 1) != -1:
+            raise HarnessToolError('片段需要在所选字段中恰好出现一次，请读取源并补足上下文')
+        container[key] = text.replace(old, edit['new_string'], 1)
+    if spec == json.loads(code):
+        raise HarnessToolError('这些替换没有改变作品')
+    return json.dumps(spec, ensure_ascii=False, separators=(',', ':'))
+
+
+
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker, *, local_edits=True):
+    def __init__(self, source, journal, checker, *, local_edits=True, creator=None):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
+        self.creator = creator
 
     @property
     def parent(self):
@@ -112,7 +161,7 @@ class ArtifactRevision:
         if args['parent_digest'] != self.parent:
             raise HarnessToolError('原作品版本已变化，请重新读取')
         self.source.resolve(self.source.reference)
-        if self.records('artifact_standalone'):
+        if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
         return self.store_candidate(args['code'])
 
@@ -126,45 +175,14 @@ class ArtifactRevision:
         self.journal.apply_transactional(key, 'artifact_candidate', meta, lambda *_: {**meta, 'code': code})
         return canonical(meta)
 
-    @staticmethod
-    def validate_edit(args):
-        if (not isinstance(args, dict) or set(args) != {'base_digest', 'edits'} or not isinstance(args['base_digest'], str)
-                or not isinstance(args['edits'], list) or not 1 <= len(args['edits']) <= 16):
-            raise HarnessToolError('请选择原版或本轮候选，提供1至16处替换')
-        for edit in args['edits']:
-            strings(edit, ('field', 'old_string', 'new_string'))
-            if not edit['old_string'] or edit['old_string'] == edit['new_string']:
-                raise HarnessToolError('待替换的片段须非空，且须与替换后内容不同')
-        if sum(len((e['old_string'] + e['new_string']).encode()) for e in args['edits']) > MAX_BYTES:
-            raise HarnessToolError('替换内容过大')
-
     async def edit(self, args):
-        self.validate_edit(args)
+        validate_edit(args)
         definition, _ = self.source.bound(self.source.reference)
-        if self.records('artifact_standalone'):
+        if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
         base = args['base_digest']
         code = definition['code'] if base == self.parent else self.result('artifact_candidate', 'candidate:' + base)['code']
-        spec = json.loads(code)
-        for edit in args['edits']:
-            field = edit['field']
-            container, key = spec, field
-            if field not in ('html', 'css', 'jsFunctions'):
-                match = re.fullmatch(r'jsExpressions\.(0|[1-9][0-9]{0,3})', field)
-                if match is None or int(match[1]) >= len(spec.get('jsExpressions', [])):
-                    raise HarnessToolError('请选择现有的HTML、CSS、函数或表达式字段')
-                container, key = spec['jsExpressions'], int(match[1])
-            if isinstance(container, dict) and not isinstance(container.get(key), str):
-                raise HarnessToolError('所选字段不是现有文本')
-            text = container[key]
-            old = edit['old_string']
-            first = text.find(old)
-            if first == -1 or text.find(old, first + 1) != -1:
-                raise HarnessToolError('片段需要在所选字段中恰好出现一次，请读取源并补足上下文')
-            container[key] = text.replace(old, edit['new_string'], 1)
-        if spec == json.loads(code):
-            raise HarnessToolError('这些替换没有改变作品')
-        return self.store_candidate(json.dumps(spec, ensure_ascii=False, separators=(',', ':')))
+        return self.store_candidate(apply_edits(code, args['edits']))
 
     async def create(self, args):
         strings(args, ('code',))
@@ -264,7 +282,7 @@ class ArtifactRevision:
             HarnessTool(tool_schema('artifact_edit', '局部修复优先逐字替换。base_digest为原版或本轮候选摘要，field为html、css、'
                 'jsFunctions或jsExpressions.索引。每个old_string必须唯一，全部成功后返回新候选摘要；仍须检查和提交。',
                 {'base_digest': string, 'edits': {'type': 'array', 'items': parameters({
-                    'field': string, 'old_string': string, 'new_string': string})}}), self.validate_edit, self.edit),
+                    'field': string, 'old_string': string, 'new_string': string})}}), validate_edit, self.edit),
             HarnessTool(tool_schema('artifact_inspect', '在原作品按给定动作复现故障。用artifact_read的digest；checks与artifact_verify相同。'
                 '原版结果仅用于诊断。', {'parent_digest': string, 'checks': {'type': 'array', 'items': step}}),
                 self.validate_inspect, unavailable, execute_scoped=self.inspect),
@@ -276,11 +294,15 @@ class ArtifactRevision:
                 {'candidate_digest': string, 'receipt': string}), self.validate_commit, unavailable, effect='transactional',
                 operation_key=lambda _: 'answer', execute_transactional=lambda conn, args, key: canonical(args)),
         ]
+        if self.creator is not None:
+            tools[0] = self.creator.tool()
         if not self.local_edits:
             return [tool for tool in tools if tool.schema['name'] not in ('artifact_edit', 'artifact_inspect')]
         return tools
 
-    def publication(self, text):
+    async def publication(self, text):
+        if self.creator is not None and self.creator.started():
+            return await self.creator.publication(text)
         commits = self.records('artifact_commit')
         if not commits:
             if self.records('artifact_candidate'):

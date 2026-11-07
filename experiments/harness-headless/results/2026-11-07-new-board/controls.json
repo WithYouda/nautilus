@@ -1,0 +1,65 @@
+{
+  "glyph_board": {
+    "contract": "N05/new-board-v1",
+    "parent_digest": null,
+    "candidate_digest": "7c7ec35c0ea9918c347556f88e46483e91eb1078dfabd156f4652da253c032cb",
+    "passed": true,
+    "steps": [
+      "empty_grid_and_controls",
+      "first_move_and_occupied_square",
+      "alternate_colors",
+      "reload_and_next_turn",
+      "undo_and_replay",
+      "reset_all_and_black_first",
+      "same_square_opposite_color",
+      "empty_reload"
+    ]
+  },
+  "css_board": {
+    "contract": "N05/new-board-v1",
+    "parent_digest": null,
+    "candidate_digest": "df41db7505015c58acf0cf753e2430324498736971df999d03a4b5e273ff3494",
+    "passed": true,
+    "steps": [
+      "empty_grid_and_controls",
+      "first_move_and_occupied_square",
+      "alternate_colors",
+      "reload_and_next_turn",
+      "undo_and_replay",
+      "reset_all_and_black_first",
+      "same_square_opposite_color",
+      "empty_reload"
+    ]
+  },
+  "broken_reset": {
+    "contract": "N05/new-board-v1",
+    "parent_digest": null,
+    "candidate_digest": "32b674a44b9a5e4668bf3c9d19e1a9f8e7fca5000084613972136aa8762402b4",
+    "passed": false,
+    "steps": [
+      "empty_grid_and_controls",
+      "first_move_and_occupied_square",
+      "alternate_colors",
+      "reload_and_next_turn",
+      "undo_and_replay"
+    ],
+    "failed_step": "reset_all_and_black_first",
+    "detail": "expect(received).toEqual(expected) // deep equality\n\n- Expected  - 1\n+ Received  + 4\n\n- Array []\n+ Array [\n+   10,\n+   29,\n+ ]\n\nCall Log:\n- Timeout 4000ms exceeded while waiting on the predicate"
+  },
+  "identical_colors": {
+    "contract": "N05/new-board-v1",
+    "parent_digest": null,
+    "candidate_digest": "deefdb4b0729758019ffb98295c2ef917ae4074cb0aa48d5341dcaaf7c70cee1",
+    "passed": false,
+    "steps": [
+      "empty_grid_and_controls",
+      "first_move_and_occupied_square",
+      "alternate_colors",
+      "reload_and_next_turn",
+      "undo_and_replay",
+      "reset_all_and_black_first"
+    ],
+    "failed_step": "same_square_opposite_color",
+    "detail": "同一格两种棋子没有可判定的先黑后白亮度差"
+  }
+}

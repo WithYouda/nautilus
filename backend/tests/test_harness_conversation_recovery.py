@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import signal
 import sys
 import threading
@@ -14,8 +15,6 @@ from fastapi.testclient import TestClient
 
 from app.conversation_prompt import reload as reload_prompt
 from app.harness_journal import HarnessJournal
-from app.harness_references import HarnessReferences, PromptReference
-from app.harness_stream import harness_stream
 from app.knowledge import KnowledgeRun
 from app.main import create_app
 from app.providers import build_provider
@@ -105,21 +104,10 @@ async def test_actual_app_checkpoint_reopens_sources_and_spent_budget_after_sigk
             active=lambda: True, register=lambda version, ref: chats.register_knowledge_reference(run['id'], version, ref))
         toolset = SearchToolset(None, None, restored['messages'], lambda trace: None, knowledge=knowledge,
                                strict_only=True, policy_time=snapshot['executor']['policy_time'])
-        initial = toolset.messages
-        prompt = PromptReference(run['id'], provider, lambda: initial, check=check, sources=restored['sources'])
-        references = HarnessReferences({'run_prompt': prompt.resolve,
-            'knowledge_result': knowledge.resolve_result_reference}, check=check)
-        journal = HarnessJournal(materials.db, materials.workspace_gate, owner=owner, run_id=run['id'],
-                                 check=check, bodies_authorized=True, references=references)
-        serialized = '\n'.join(row[0] for row in materials.db.fetchall('SELECT payload_json FROM learning_harness_event'))
-        serialized += materials.db.fetchone('SELECT host_state_json FROM learning_harness_run WHERE id=?', (run['id'],))[0]
-        assert PRIVATE not in serialized and 'Explain matrix' not in serialized
-        assert journal.inspect()['state'] == 'interrupted' and requests == []
-        trace = {**snapshot['search_trace'], 'requests': snapshot['search_trace'].get('requests', [])}
-        chunks = [chunk async for chunk in harness_stream(provider, restored['messages'], executable=NODE, script=SCRIPT,
-            check=check, max_model_steps=toolset.budget + 1, toolset=toolset, journal=journal,
-            prompt_reference=prompt, restore_trace=lambda: trace, continue_authorized=True,
-            binding={'application_run_id': run['id'], 'provider': snapshot['provider'], 'credential': snapshot['credential']})]
+        state = SimpleNamespace(identity_id=owner,conversation_id=conversation,run_id=run['id'],artifact_revision=None)
+        chunks = [chunk async for chunk in app.state.ai_runs.harness.stream(provider, toolset.messages,
+            check=check, toolset=toolset, conversation=(chats,state), continue_authorized=True)]
+        journal = state.harness_journal
         attempts = 1 if window == 'model_pending' else 2
         assert len(requests) == attempts
         assert ''.join(chunk.text for chunk in chunks if chunk.kind == 'content') == 'Recovered from the same evidence'

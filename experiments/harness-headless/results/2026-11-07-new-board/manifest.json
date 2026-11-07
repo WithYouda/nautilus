@@ -1,0 +1,38 @@
+{
+  "release": "2026-11-07 N05 development cases",
+  "application_baseline": "81f92660995449032cd1ad935e26c27b1eb1cccd",
+  "environment": {
+    "python": "3.12.3",
+    "node_harness": "24.21.0",
+    "chromium": "Chrome for Testing 148.0.7778.96",
+    "playwright": "1.62.1",
+    "mcp_python": "1.30.0",
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "claude-code": "2.1.291",
+    "opencode": "1.19.5"
+  },
+  "only_synthetic_inputs": true,
+  "n05_trials": 18,
+  "first_cohort_trials": 6,
+  "plain_probes": 3,
+  "selected_candidates": 12,
+  "task_and_grader_hashes": {
+    "experiments/harness-headless/evaluation/n05-suite.json": "f4caae4fa33fdbc003dbfc4af9db277b6c7def3b36cfe43f9e300b3c65c09789",
+    "experiments/harness-headless/evaluation/n05-native-plan-retry-suite.json": "b14a4dad9675dc73c296411fa73b250a470e0d9081d0d362ad7dd229e5ad4f4c",
+    "experiments/harness-headless/evaluation/n05-native-structured-suite.json": "1b6c07229d4b56a205028f70e4065d0a6958ce40012cd8023fa92a864c819044",
+    "experiments/harness-headless/evaluation/n05-native-suite.json": "61bae0ed97c0eda31c92384bd9ccef36c5ae68ed65c09a14d0b2b544c94bfaf7",
+    "frontend/scripts/artifact-check/new-board.mjs": "dd45e8d0990b65ec1f090ec945077a3b77dfc2bb53d7b57dafbb7747e5e6cc43",
+    "frontend/scripts/artifact-check/new-board-actions.mjs": "4d87faac6b796522c5fc1547c509db46223d2d07d9dd9111d7d7670716c2e042",
+    "frontend/scripts/artifact-check/browser.mjs": "7fae18340e7a030485a0f31db3045a704738a01fbdaa641536bc55546e084de3",
+    "frontend/scripts/artifact-check/host.tsx": "a568230190284213c31ba02cc0c590fee95e3005377856e3df4a079d60e4398d",
+    "experiments/harness-headless/android/check_new_board.cjs": "0c51061d78103adfc6779460d8e26d2d9d7e140f40991c300155582f5e29b57e"
+  },
+  "evidence_hashes": {
+    "trials.jsonl": "5661aea7f7c2933608339dbfb40e3ed10f8c5573f2a06ce823481dff5932d4b2",
+    "plain-probes.jsonl": "d3f54a2dbaf4305fd3368c06bd64e051e7cef59babed197f42dacb2b00243075",
+    "android.json": "34807848337202807cc1ba7b3834a860fcc90f410d9c4a9a313ef64a2a981ca6",
+    "controls.json": "3de8f76e0d8c6465b5ab714977b8730a9cf561b0d3900c613f17c5129935c589"
+  },
+  "billing": "Actual invoiced cost unknown. Any reported_usd is the native client estimate."
+}

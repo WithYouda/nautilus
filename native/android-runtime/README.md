@@ -3,7 +3,7 @@
 此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v25已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，最新版本号 25（`2026.11.07.25`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 28（`2026.11.07.28`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
@@ -236,3 +236,7 @@ adb -s emulator-5556 shell am instrument -w -e check network com.nautilus.homepr
 Android 作品专用进程从可信启动时建立的私有通道取得原版运行错误及实际点击回执。单击重放会等待渲染提交，连续点击同一位置按两个独立用户操作投递。原作品的诊断回执不能发布。局部替换、候选验证和发布继续由共享 Python / 原版 core 执行。独立模拟器的真实 DeepSeek 平方曲线修复通过正式界面的六组操作；正式 v27 已保留数据安装于原模拟器。[N08 设备结果](../../experiments/harness-headless/results/2026-11-07-curve-repair/android.json)。
 
 定向设备用例使用与 v26 相同的测试包目标，执行 `am instrument -w -e check repair com.nautilus.homepreview.harnesscheck.test/com.nautilus.runtime.HarnessRecoveryCheck`。它在原作品上复现刷新后前进的实际 TypeError，要求参考修复通过同一动作。结果码为 -1。
+
+## v28 空白对话新建作品
+
+手机独立运行的原版循环现在能直接生成作品，设备私有 WebView 验证操作，失败可针对同一候选修正。隔离 App 使用真实 DeepSeek 生成可交替落子的棋盘，两次模型请求，实际学习室八组操作通过。恢复测试杀进程重开没有新请求，显式继续只补一次请求，工具没有重读。正式 v28 覆盖原检查模拟器，包内两种 ABI、90 个网页文件和 4 个检查资源已核对，058 无迁移。小米13尚未验收。见[设备结果与摘要](../../experiments/harness-headless/results/2026-11-07-new-board/android.json)。

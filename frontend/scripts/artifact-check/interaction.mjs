@@ -25,7 +25,7 @@ export async function verifyInteraction(request) {
         await expect(page.locator('[data-check-answer="' + answer + '"] iframe[data-executed=true]')).toHaveCount(1, { timeout: 3500 });
         await healthy();
       }
-      if (checks.every(check => !['text', 'value', 'visible', 'state'].includes(check.op))) {
+      if (checks.length && checks.every(check => !['text', 'value', 'visible', 'state'].includes(check.op))) {
         stage = 'parent_removal_target';
         await mount('parent', request.parent_spec, request.parent_digest);
         const targets = checks.filter(check => check.op === 'absent');
@@ -38,9 +38,9 @@ export async function verifyInteraction(request) {
       stage = 'render';
       await mount();
       const visibleContent = await frame.locator('body').evaluate(body =>
-        body.getBoundingClientRect().height > 0 && (body.innerText.trim().length > 0 ||
+        (body.getBoundingClientRect().height > 0 && body.innerText.trim().length > 0) ||
           Array.from(body.querySelectorAll('button,input,textarea,select,canvas,svg,img'))
-            .some(node => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0)));
+            .some(node => node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0));
       assert.ok(visibleContent, '候选没有可见内容或控件');
       if (initial) assert.deepEqual(await readState(), initial.state, '初次载入未恢复已提交的作品状态');
       result.steps.push('render');

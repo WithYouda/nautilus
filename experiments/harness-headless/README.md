@@ -1,6 +1,6 @@
 # DeepSeek headless core 可行性试验
 
-H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v27均已接原版循环、原作品诊断、局部编辑和受检发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
+H1/H2 的隔离试验，直接运行固定的官方 npm core 包。`smoke.mjs`使用脚本模型和内存Session；Python桥检查使用隔离学习库，循环、工具校验/执行、Session和检查点策略来自原包。电脑trial与Android v28均已接原版循环、原作品诊断、局部编辑、独立新建和受检发布。真实模型配对和四产品运行见[首轮评测](results/2026-11-07-product-pilot/README.md)。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
@@ -75,3 +75,7 @@ python experiments/harness-headless/android/check_app_recovery.py --serial emula
 ```
 
 可用 `--adb` 指定平台工具。脚本只访问独立 `.harnesscheck` 包和临时合成模型。它打开空对话，等模型实际收到作品读取结果后结束应用进程，再打开同一回答并验证幂等。随后 instrumentation 根据同一日志主动续跑并返回合成结果；正式聊天的续跑呈现仍待作者选择。发布包不包含这个测试入口。
+
+## 从空白对话新建棋盘
+
+N05 使用正式聊天、原生外部客户端、实际 Chromium/WebView 和独立八组操作。逐次结果、成本观察和运行限制见[N05 实测](results/2026-11-07-new-board/README.md)，运行方式见[评测入口](evaluation/README.md)。

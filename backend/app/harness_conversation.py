@@ -74,23 +74,42 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
                 'policy_time': toolset.policy_time if toolset else None,
                 'policy_query': toolset.policy_query if toolset else None}
     tools = []
+    from .generative_ui import generation_allowed
+    from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
+    from .artifact_creation import ArtifactCreation, creation_prompt
+    previous = snapshot.get('executor') or {}
+    checked_work = checker is not None and generation_allowed(snapshot)
+    creator = None
+    compact = False
+    available_work_tools = None
+    if checked_work and previous.get('adapter_version', 2) >= 4:
+        creator = ArtifactCreation(journal, checker, check)
+        executor.update(adapter_version=previous['adapter_version'], creation_contract=CONTRACT)
     if artifact:
-        from .generative_ui import generation_allowed
-        from .artifact_revision import ArtifactRevision, CONTRACT, revision_prompt
         tools.append(artifact.tool(references, restored['sources']))
-        if checker is not None and generation_allowed(snapshot):
-            previous = snapshot.get('executor') or {}
-            # Preserve the exact prompt, tool configuration and budget of v2 journals.
+        if checked_work:
+            # Previously started runs retain their original model tools and prompt.
             local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
-            if local_edits:
-                executor['adapter_version'] = 3
-            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits)
+            executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
+            state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
-            initial = revision_prompt(initial, local_edits=local_edits)
-            if toolset:
-                toolset.messages = initial
+            if not previous.get('artifact_contract'):
+                initial = revision_prompt(initial, local_edits=local_edits)
         executor['artifact_source'] = artifact.reference
+    elif creator:
+        state.artifact_revision = creator
+        compact = (snapshot.get('presentation') or {}).get('mode', 'model') == 'model'
+        create = creator.tool(compact=compact)
+        tools.append(create)
+        if compact:
+            repair = creator.tool(repair=True)
+            tools.append(repair)
+            available_work_tools = lambda: [create.schema, repair.schema] if creator.started() else [create.schema]
+    if creator and not previous.get('creation_contract'):
+        initial = creation_prompt(initial, compact=compact)
+    if toolset and state.artifact_revision:
+        toolset.messages = initial
     with chats.database.transaction() as connection:
         connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND identity_id=? AND status='running'",
                            (json.dumps({'executor': executor}), state.run_id, state.identity_id))
@@ -102,7 +121,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
         value = current.get('search_trace') or {'mode': 'off', 'status': 'off', 'items': []}
         return {**value, 'requests': value.get('requests', [])}
 
-    return {'messages': initial, 'tools': tools,
+    return {'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,
             'binding': {'application_run_id': state.run_id,

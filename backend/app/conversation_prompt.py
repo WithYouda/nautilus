@@ -97,8 +97,13 @@ def reload(chats, owner, run_id):
     for scope in [source, *(by_id[identifier].get('source_scope') for identifier in history_ids)]:
         sources.update(('material', identifier) for identifier in (scope or {}).get('material_ids', []))
     from .artifact_revision import CONTRACT, revision_prompt
-    if snapshot.get('executor', {}).get('artifact_contract') == CONTRACT:
-        messages = revision_prompt(messages)
+    executor = snapshot.get('executor') or {}
+    if executor.get('artifact_contract') == CONTRACT:
+        messages = revision_prompt(messages, local_edits=executor.get('adapter_version', 2) >= 3)
+    if executor.get('creation_contract') == CONTRACT:
+        from .artifact_creation import creation_prompt
+        compact = not executor.get('artifact_contract') and (snapshot.get('presentation') or {}).get('mode','model') == 'model'
+        messages = creation_prompt(messages, compact=compact)
     from .harness_artifact import select_artifact
     return {'messages': messages, 'frozen_scope': frozen, 'artifact': select_artifact(snapshot, by_id), 'snapshot': snapshot, 'run': run,
             'sources': [{'kind': kind, 'id': identifier} for kind, identifier in sorted(sources)]}

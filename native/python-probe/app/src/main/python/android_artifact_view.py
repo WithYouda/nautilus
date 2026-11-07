@@ -198,7 +198,7 @@ class Interaction:
 
     def compatibility(self):
         parent = self.request['parent_spec']
-        if self.request['initial'] is not None or not all('nautilusState' in (spec.get('jsFunctions','') + ''.join(spec.get('jsExpressions',[]))) for spec in (parent, self.spec)):
+        if parent is None or self.request['initial'] is not None or not all('nautilusState' in (spec.get('jsFunctions','') + ''.join(spec.get('jsExpressions',[]))) for spec in (parent, self.spec)):
             return None
         selectors = list(dict.fromkeys([c['selector'] for c in self.request['checks'] if c['op'] == 'click']
                                        + ['[role=gridcell]', '[aria-pressed]']))[:5]
@@ -248,7 +248,7 @@ def check(view, raw):
         require(request['contract'] == 'interaction/1', '检查合同无效')
         run = Interaction(view, request, digest)
         checks = request['checks']
-        if not any(c['op'] in ('text','value','visible','state') for c in checks):
+        if checks and not any(c['op'] in ('text','value','visible','state') for c in checks):
             stage = 'parent_removal_target'
             run.mount('parent', request['parent_spec'], request['parent_digest'], None)
             require(any(run.observe(c['selector'])['count'] for c in checks if c['op'] == 'absent'),

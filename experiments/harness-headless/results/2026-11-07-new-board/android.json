@@ -1,0 +1,72 @@
+{
+  "execution": "isolated Android App; real model, native on-device harness and checker",
+  "trial": {
+    "steps": [
+      "empty_grid_and_controls",
+      "first_move_and_occupied_square",
+      "alternate_colors",
+      "reload_and_next_turn",
+      "undo_and_replay",
+      "reset_all_and_black_first",
+      "same_square_opposite_color",
+      "empty_reload"
+    ],
+    "wall_seconds": 70.792,
+    "model": "deepseek-flash",
+    "status": "complete",
+    "user_messages": 1,
+    "actions": [
+      [
+        "artifact_create",
+        "succeeded",
+        6454
+      ]
+    ],
+    "usage": {
+      "input_tokens": 15492,
+      "output_tokens": 13274,
+      "cached_tokens": 1920,
+      "generation_ms": 60030,
+      "requests": 2
+    },
+    "candidate_digest": "6e0782c370c89c7385d76a9937ccee9829f5b1946bee57f9e954008595ff5aa3",
+    "passed": true
+  },
+  "relay": {
+    "actual_requests": 2,
+    "provider_failures": 0,
+    "requests_with_checked_work": 1,
+    "requests_with_checks_feedback": 0
+  },
+  "setup_before_submission": {
+    "composer_initially_lost_focus": true,
+    "model_requests": 0
+  },
+  "recovery": {
+    "checkpoint_after_reopen": "interrupted|2|13|1",
+    "model_requests_on_reopen": 0,
+    "duplicate_same_run": true,
+    "restored": true,
+    "before_epoch": 2,
+    "after_epoch": 3,
+    "additional_model_requests": 1,
+    "repeated_tool_calls": 0,
+    "answer_saved_by_probe": false
+  },
+  "release": {
+    "version_code": 28,
+    "sha256": "4ef7c14c915ad0056f75840d87f4fdd8af4c1f27a67480b98b4c2566e275b113",
+    "device": "Nautilus_S5_Check",
+    "in_place_update_from": 27,
+    "prior_conversation_message_enabled_provider_counts_preserved": true,
+    "learning_schema": "058_harness_execution",
+    "web_assets_compared": 90,
+    "checker_assets_compared": 4,
+    "harness_abis": [
+      "x86_64",
+      "arm64-v8a"
+    ],
+    "test_only_sources_excluded": true,
+    "includes_revision_persistence_fix": true
+  }
+}

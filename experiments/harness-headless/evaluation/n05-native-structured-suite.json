@@ -1,0 +1,18 @@
+{
+  "suite_version": "nautilus-n05-native-dev/2",
+  "split": "development",
+  "case_id": "N05",
+  "products": [
+    "deepseek-harness",
+    "codex",
+    "opencode-deepseek",
+    "claude-code-deepseek"
+  ],
+  "fixture_suite": "n05-suite.json",
+  "instruction": "用 artifact_create 生成并检查独立作品。直接提交 spec 对象，包含 version:2、initialHeight、css、html、jsFunctions、jsExpressions。html、css、jsFunctions 是字符串，jsExpressions 是字符串数组。用 window.nautilusState.read()/write(value) 恢复和保存状态。checks 是 JSON 数组，click/visible/absent 只传 op、CSS selector；text/value/fill 另传字符串 value；state 只传 op、JSON 字符串 value；reload 只传 op。失败后按具体原因修复，成功后结束。",
+  "grader": "N05/new-board-v1",
+  "max_tool_calls": 8,
+  "max_candidate_checks": 3,
+  "main_wall_seconds": 240,
+  "grader_wall_seconds": 40
+}

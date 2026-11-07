@@ -284,7 +284,7 @@ class AiRunManager:
                                 knowledge or search_run is not None and search_run.selection['mode'] == 'external') else None
                         with self.conversations.database.transaction() as connection:
                             connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
-                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 2,
+                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 4 if self.harness.checker is not None else 2,
                                                         'persistence': 'memory'}}), state.run_id))
                         stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
                                                      conversation=(self.conversations, state))
@@ -329,7 +329,7 @@ class AiRunManager:
                                 ),
                             )
             if state.artifact_revision and not state.cancel_requested:
-                publication = state.artifact_revision.publication(state.text)
+                publication = await state.artifact_revision.publication(state.text)
                 if publication:
                     state.artifact_publication, suffix = publication
                     if suffix:
@@ -552,7 +552,10 @@ class AiRunManager:
                 reasoning_content=state.reasoning_text,
                 error_kind=kind,
                 error_message=message,
-                artifact_revision=state.artifact_publication if status == 'succeeded' else None,
+                artifact_revision=state.artifact_publication if status == 'succeeded' and state.artifact_publication
+                    and 'parent_answer_id' in state.artifact_publication else None,
+                **({'artifact_creation':state.artifact_publication} if status == 'succeeded' and state.artifact_publication
+                    and 'parent_answer_id' not in state.artifact_publication else {}),
                 **({'coach_proposal':state.coach_stream.proposal()} if state.coach_stream and status=='succeeded' else {}),
                 **(state.teaching_stream.outcome()
                    if state.teaching_stream and status == 'succeeded' else {}),

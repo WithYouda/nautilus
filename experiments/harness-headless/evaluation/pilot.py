@@ -55,15 +55,19 @@ def official_deepseek_key(directory):
     return provider.api_key
 
 
-def command(product, config, args, root, prompt=PROMPT, board_socket=None, case='N06'):
+def command(product, config, args, root, prompt=PROMPT, board_socket=None, case='N06', schema_file=None):
     env = os.environ.copy()
     mcp = [str(args.mcp_python), str(HERE / 'task_tools.py')]
     names = ['read_motion_fixture']
     if board_socket:
         mcp.extend(['--board', str(board_socket), '--case', case])
+        if schema_file is not None:
+            mcp.extend(['--schema', str(schema_file)])
         names = ['artifact_read', 'artifact_verify', 'artifact_select']
         if case == 'N08':
             names.append('artifact_inspect')
+        elif case == 'N05':
+            names = ['artifact_create']
     if product.startswith('nautilus-'):
         if not args.desktop_trial:
             raise ValueError('missing_provider')
