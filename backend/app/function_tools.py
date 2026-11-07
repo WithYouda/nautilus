@@ -99,6 +99,17 @@ class ToolSession:
         ensure_capacity(len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')))
         return value
 
+    def replay_basis(self) -> dict:
+        """Pure initial wire projection for host-owned prompt references.
+
+        It uses the same encoder as the first model request; no model request,
+        tool execution or generated history is created here.
+        """
+        self.checkpoint()  # The transient-image persistence boundary also applies.
+        history = self._initial()
+        return {'messages': copy.deepcopy(self.messages), 'history': history, 'system': self._system,
+                'input': next(message['content'] for message in reversed(self.messages) if message.get('role') == 'user')}
+
     @property
     def pending_turn(self) -> ToolTurn | None:
         return self._pending

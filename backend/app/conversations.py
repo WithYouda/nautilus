@@ -1983,9 +1983,12 @@ class ConversationService:
                         raise ConversationError(str(error)) from error
                 history_items = [item for item in teaching_path
                                  if item['status'] == 'complete' and item['content']]
-                history = [self._history_message(connection, item, bool(search_run and search_run.selection['mode'] == 'external'
-                           and not (frozen and frozen['mode'] == 'only' and frozen.get('knowledge_base'))))
+                replay_tools = bool(search_run and search_run.selection['mode'] == 'external'
+                                    and not (frozen and frozen['mode'] == 'only' and frozen.get('knowledge_base')))
+                history = [self._history_message(connection, item, replay_tools)
                            for item in history_items]
+                config_snapshot.update(prompt_schema_version=1,
+                    prompt_history_message_ids=[item['id'] for item in history_items], prompt_replay_tools=replay_tools)
                 if search_run and search_run.selection['mode'] == 'native':
                     from .outbound import native_input_candidate, NATIVE_PRIVATE_MESSAGE
                     if (context or material_bound or not native_input_candidate(

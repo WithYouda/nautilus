@@ -6,6 +6,7 @@ its live answer before it can reach the provider; file access reuses Vault guard
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import json
 
@@ -17,6 +18,17 @@ from .obsidian import _decode, display_title, MAX_QUERY_LENGTH, _relative_parts
 
 PAGE_SIZE = 5
 READ_LINES = 80
+
+
+def _source_item(version, reference, marker):
+    lines = version['content'].splitlines()
+    provenance = json.loads(version['provenance_json'])
+    # Preserve the exact JSON field order used by the live tool response.
+    base = {key: reference[key] for key in (
+        'version_id', 'material_id', 'start_line', 'end_line', 'sha256', 'retrieved_at')}
+    return {**base, 'title': version['title'], 'version': version['version'],
+            'relative_path': provenance['relative_path'], 'marker': marker,
+            'text': '\n'.join(lines[reference['start_line'] - 1:reference['end_line']]), 'total_lines': len(lines)}
 
 
 class KnowledgeRun:
@@ -66,7 +78,103 @@ class KnowledgeRun:
         self._canceled = False
         self._versions = {}
         self._cursors = {}
+        self._cursor_versions = {}
+        self._references = copy.deepcopy(frozen.get('knowledge_references', []))
         self.check()
+
+    def checkpoint(self):
+        """Retain grants by immutable version, never note bodies, paths or queries."""
+        self.check()
+        return {'version': 1, 'used': self.used, 'version_ids': sorted(self._versions),
+                'cursors': [{'version_id': self._cursor_versions[path], 'query_sha256': fingerprint}
+                            for path, fingerprint in sorted(self._cursors.items())]}
+
+    def _restore_version(self, version_id):
+        self.check()
+        if version_id not in {ref['version_id'] for ref in self._references}:
+            raise DomainError('knowledge_reference_unavailable', 409)
+        # Reuse ordinary scope, link and inherited-version admission. Reopening
+        # a journal does not grant arbitrary access to the vault or another chat.
+        self.materials.freeze(self.identity, self.kind, self.scope_id,
+                              {'mode': 'reference', 'version_ids': [version_id], 'conflict_policy': 'ask'}, _read_only=True)
+        row = self.materials.db.fetchone('''SELECT * FROM learning_task_material
+            WHERE owner_id=? AND id=? AND purged_at IS NULL''', (self.owner, version_id))
+        original = self.materials.db.fetchone('''SELECT content,sha256 FROM learning_material_original
+            WHERE version_id=? AND purged_at IS NULL''', (version_id,))
+        if row is None or original is None or original['content'] is None:
+            raise DomainError('knowledge_reference_unavailable', 409)
+        version = dict(row)
+        provenance = json.loads(version['provenance_json'])
+        if (provenance.get('kind') != 'obsidian_local' or provenance.get('connection_id') != self.selection['connection_id']
+                or hashlib.sha256(original['content']).hexdigest() != original['sha256']
+                or provenance.get('sha256') != original['sha256'] or _decode(original['content']) != version['content']):
+            raise DomainError('knowledge_reference_changed', 409)
+        return version
+
+    def restore_checkpoint(self, value):
+        self.check()
+        if (not isinstance(value, dict) or set(value) != {'version', 'used', 'version_ids', 'cursors'}
+                or type(value['version']) is not int or value['version'] != 1 or type(value['used']) is not bool
+                or not isinstance(value['version_ids'], list)
+                or any(not isinstance(item, str) for item in value['version_ids'])
+                or len(set(value['version_ids'])) != len(value['version_ids'])
+                or not isinstance(value['cursors'], list)
+                or bool(value['version_ids']) != value['used']):
+            raise DomainError('knowledge_checkpoint_invalid', 409)
+        versions = {identifier: self._restore_version(identifier) for identifier in value['version_ids']}
+        cursors, cursor_versions = {}, {}
+        for cursor in value['cursors']:
+            if (not isinstance(cursor, dict) or set(cursor) != {'version_id', 'query_sha256'}
+                    or cursor['version_id'] not in versions or not isinstance(cursor['query_sha256'], str)
+                    or len(cursor['query_sha256']) != 64
+                    or any(char not in '0123456789abcdef' for char in cursor['query_sha256'])):
+                raise DomainError('knowledge_checkpoint_invalid', 409)
+            path = json.loads(versions[cursor['version_id']]['provenance_json'])['relative_path']
+            if path in cursors:
+                raise DomainError('knowledge_checkpoint_invalid', 409)
+            cursors[path] = cursor['query_sha256']
+            cursor_versions[path] = cursor['version_id']
+        self.check()
+        self._versions, self._cursors, self._cursor_versions = versions, cursors, cursor_versions
+        self.used = value['used']
+
+    def resolve_result_reference(self, reference):
+        """Rebuild an already-returned result from owned immutable evidence only."""
+        self.check()
+        if not isinstance(reference, dict) or reference.get('kind') != 'knowledge_result':
+            raise DomainError('knowledge_reference_invalid', 409)
+        operation = reference.get('operation')
+        expected = {'kind', 'operation', 'references'} | ({'has_more', 'complete', 'unreadable_count'} if operation == 'search' else set())
+        if (operation not in {'search', 'read'} or set(reference) != expected
+                or not isinstance(reference['references'], list)
+                or operation == 'read' and len(reference['references']) != 1):
+            raise DomainError('knowledge_reference_invalid', 409)
+        items = []
+        for ref in reference['references']:
+            if ref not in self._references:
+                raise DomainError('knowledge_reference_unavailable', 409)
+            version = self._restore_version(ref['version_id'])
+            provenance = json.loads(version['provenance_json'])
+            lines = version['content'].splitlines()
+            if (ref['material_id'] != version['material_id'] or ref['sha256'] != provenance['sha256']
+                    or not 1 <= ref['start_line'] <= ref['end_line'] <= len(lines)):
+                raise DomainError('knowledge_reference_changed', 409)
+            items.append(_source_item(version, ref, ref['marker']))
+        if operation == 'search':
+            if (type(reference['has_more']) is not bool or type(reference['complete']) is not bool
+                    or type(reference['unreadable_count']) is not int or reference['unreadable_count'] < 0
+                    or reference['complete'] != (reference['unreadable_count'] == 0)
+                    or reference['has_more'] and not items):
+                raise DomainError('knowledge_reference_invalid', 409)
+            value = {'items': items, 'has_more': reference['has_more'],
+                     'next_after': items[-1]['relative_path'] if reference['has_more'] else None,
+                     'complete': reference['complete'], 'unreadable_count': reference['unreadable_count']}
+        else:
+            value = items[0]
+            value.update(has_more=value['end_line'] < value['total_lines'],
+                         next_start_line=value['end_line'] + 1 if value['end_line'] < value['total_lines'] else None)
+        self.check()
+        return json.dumps(value, ensure_ascii=False)
 
     def check(self):
         with self.materials.lock:
@@ -119,10 +227,12 @@ class KnowledgeRun:
         marker = f'【资料{index}】'
         self._versions[version['id']] = version
         self.used = True
-        item = {**reference, 'title': version['title'], 'version': version['version'],
-                'relative_path': provenance['relative_path'], 'marker': marker,
-                'text': '\n'.join(lines[start - 1:end]), 'total_lines': len(lines)}
-        return item, {**reference, 'marker': marker}
+        saved_reference = {**reference, 'marker': marker}
+        self._references = copy.deepcopy(scope.get('knowledge_references', []))
+        if saved_reference not in self._references:
+            self._references.append(saved_reference)
+        item = _source_item(version, reference, marker)
+        return item, saved_reference
 
     def _search(self, params):
         query, after = params.get('query'), params.get('after')
@@ -131,7 +241,7 @@ class KnowledgeRun:
             raise DomainError('obsidian_query_invalid', 422)
         if after is not None:
             _relative_parts(after)
-            if self._cursors.get(after) != query:
+            if self._cursors.get(after) != hashlib.sha256(query.encode('utf-8')).hexdigest():
                 raise DomainError('obsidian_query_invalid', 422)
         failures, items, references = [], [], []
         has_more = False
@@ -173,12 +283,16 @@ class KnowledgeRun:
         self.check()
         next_after = items[-1]['relative_path'] if has_more else None
         if next_after:
-            self._cursors[next_after] = query
+            self._cursors[next_after] = hashlib.sha256(query.encode('utf-8')).hexdigest()
+            self._cursor_versions[next_after] = items[-1]['version_id']
         page = {'items': items, 'has_more': has_more, 'next_after': next_after,
                 'complete': not failures, 'unreadable_count': len(failures)}
         return {'content': json.dumps(page, ensure_ascii=False),
                 'result': {'references': references, 'count': len(items), 'has_more': has_more,
-                           'complete': not failures, 'unreadable_count': len(failures)}}
+                           'complete': not failures, 'unreadable_count': len(failures)},
+                'replay_reference': {'kind': 'knowledge_result', 'operation': 'search',
+                                     'references': references, 'has_more': has_more,
+                                     'complete': not failures, 'unreadable_count': len(failures)}}
 
     def _read(self, params):
         if set(params) != {'version_id', 'start_line', 'end_line'}:
@@ -197,4 +311,5 @@ class KnowledgeRun:
             item, ref = self._evidence(version, start, min(end, count))
             item.update(has_more=end < count, next_start_line=end + 1 if end < count else None)
             return {'content': json.dumps(item, ensure_ascii=False),
-                    'result': {'references': [ref], 'count': 1, 'has_more': end < count}}
+                    'result': {'references': [ref], 'count': 1, 'has_more': end < count},
+                    'replay_reference': {'kind': 'knowledge_result', 'operation': 'read', 'references': [ref]}}

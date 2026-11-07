@@ -1,0 +1,55 @@
+{
+  "format": "nautilus-harness-evidence/1",
+  "date": "2026-11-07",
+  "phase": "H2 source-reference checkpoints and domain budgets",
+  "new_cases": {
+    "toolset_checkpoint_and_policy": 19,
+    "reference_and_revocation": 4,
+    "immutable_knowledge_and_cursor": 1,
+    "actual_app_journal_SIGKILL": 2,
+    "postcommit_cleanup_restart": 1,
+    "host_launch_failure": 1,
+    "explicit_plain_attempt_replacement": 1
+  },
+  "new_cases_passed": 29,
+  "related_existing_evidence": {
+    "application_route": 6,
+    "toolset": 9,
+    "transaction_commit_window_rechecked": 1
+  },
+  "crash_windows": [
+    "read_completed_result_not_returned",
+    "next_model_request_checkpoint"
+  ],
+  "contracts": {
+    "original_core_reused": true,
+    "initial_prompt_rebuilt_from_existing_records": true,
+    "private_note_body_in_journal": false,
+    "spent_tool_quota_retained": true,
+    "past_outbound_approvals_recreated": false,
+    "rereading_same_unchanged_note_creates_new_version": false,
+    "reselecting_revoked_scope_revives_run": false,
+    "resume_requires_explicit_action": true,
+    "failed_model_attempt_usage_preserved": true,
+    "committed_answer_survives_replay_cleanup_failure": true
+  },
+  "trial": {
+    "learning_schema": 58,
+    "source_persistence": "references",
+    "web_port": 5188,
+    "api_port": 8018,
+    "bind": "0.0.0.0",
+    "mobile_apk_unchanged": "v24",
+    "new_paid_requests": 0,
+    "new_migration": false
+  },
+  "not_complete": [
+    "user-facing continuation endpoint and UI",
+    "owner choice of new answer version versus append",
+    "image/coach/native-search continuation paths",
+    "Android persistent recovery",
+    "artifact feedback loop",
+    "full capability integration",
+    "real comparative performance evaluation"
+  ]
+}

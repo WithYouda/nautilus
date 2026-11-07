@@ -323,6 +323,9 @@ def create_app(
         logger.info("API access: http://%s:%s", wsl_ip(), app_settings.port)
         try:
             workspace_gate.ready=True
+            if ai_run_manager.harness is not None:
+                from .harness_conversation import retire_committed
+                retire_committed(conversation_service)
             if sync_transport_factory is not None:
                 if app.state.sync_capture is None:
                     from .sync_storage import SyncStorageError

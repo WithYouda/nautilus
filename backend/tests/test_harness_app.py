@@ -13,6 +13,7 @@ from test_harness_bridge import NODE, require_core
 from test_search_runtime import SEARCH_URL, answer_chunk, chat_stream, save_tavily, search_call, send
 import test_outbound_runtime as outbound_cases
 import test_knowledge_runtime as knowledge_cases
+from app.harness_journal import HarnessJournal
 
 
 def test_app_route_uses_original_loop_and_existing_search_trace_and_duplicate_submission(tmp_path):
@@ -96,3 +97,43 @@ def test_existing_knowledge_evidence_and_purge_contract_through_new_loop(tmp_pat
         return TestClient(app)
     monkeypatch.setattr(knowledge_cases, 'make_client', harness_client)
     knowledge_cases.test_conversation_registers_immutable_evidence_before_provider_and_purge_scrubs_history(tmp_path)
+
+
+def test_saved_answer_survives_cleanup_failure_and_restart_only_retires_temporary_replay(tmp_path, monkeypatch):
+    require_core()
+    requests = []
+    def handler(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        if body.get('stream'):
+            return httpx.Response(200, text=chat_stream(answer_chunk('Preserved answer')))
+        return httpx.Response(200, json={'choices': [{'message': {'content': 'Title'}}]})
+    settings = replace(build_settings(tmp_path), harness_node=NODE)
+    app = create_app(settings, provider_transport=httpx.MockTransport(handler))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        conversation = start_conversation(client, create_task(client))
+        with monkeypatch.context() as fail:
+            def unavailable(self):
+                raise OSError('Injected cleanup failure')
+            fail.setattr(HarnessJournal, 'retire_content', unavailable)
+            response = send(client, conversation, 'cleanup-window')
+            run_id = response.json()['run']['id']
+            assert read_sse(client, run_id)[-1][1]['status'] == 'succeeded'
+        row = app.state.learning.database.fetchone('SELECT state,header_json,host_state_json FROM learning_harness_run WHERE id=?', (run_id,))
+        assert row['state'] == 'succeeded' and row['header_json'] is not None
+        assert 'nautilus-harness-references/1' in row['host_state_json']
+        assert 'Question' not in row['host_state_json']
+        assert client.get(f'/api/ai/conversations/{conversation}').json()['messages'][-1]['content'] == 'Preserved answer'
+    before = len(requests)
+    reopened = create_app(settings, provider_transport=httpx.MockTransport(handler))
+    with TestClient(reopened):
+        row = reopened.state.learning.database.fetchone('SELECT state,header_json,host_state_json FROM learning_harness_run WHERE id=?', (run_id,))
+        assert row['state'] == 'succeeded' and row['header_json'] is None
+        assert json.loads(row['host_state_json'])['retired'] is True
+        assert json.loads(row['host_state_json'])['summary']['steps'] == 1
+        assert reopened.state.learning.database.fetchone('SELECT count(*) FROM learning_harness_event WHERE run_id=?', (run_id,))[0] == 0
+        assert reopened.state.database.fetchone('SELECT content FROM message WHERE id=(SELECT response_message_id FROM ai_run WHERE id=?)',
+                                               (run_id,))[0] == 'Preserved answer'
+        assert len(requests) == before, 'Cleanup recovery must not launch a model or tool'

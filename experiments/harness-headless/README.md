@@ -44,7 +44,7 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 
 `persistence.mjs`实现原版SessionPersistence的公开后端接口，复用上游检查点策略与恢复尾部修复。Python journal把事件、协议快照及本地写入回执放在学习库058内，沿用工作区锁；重开不执行模型/工具，`resume_journal(continue_authorized=True)`是明确继续入口，调用方必须重新核实实时scope及冻结binding。仅宿主批准的可持久正文可进入journal，当前图片输入拒绝持久复制。
 
-`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。源资料型App入口仍使用内存执行，源引用重建/领域预算恢复完成前不能另存一份私有工具正文。手机持久恢复和作品闭环继续实施。
+`backend/tests/test_harness_recovery.py`启动真实Python+Node进程组并SIGKILL，随后从同一隔离库重新打开。其他合同检查位于`test_harness_journal.py`、`test_harness_purge.py`、`test_harness_import.py`。首次跨端快照排除journal；本机保全备份保留它，但参与已授权内容清除。普通聊天已使用来源引用和领域预算检查点，初始消息/资料正文从既有权威记录重建；成功提交后清理临时恢复正文。手机持久恢复和作品闭环继续实施。
 
 ## 电脑试用接线
 
@@ -52,4 +52,6 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/tests/test_harness_bridge.
 
 `SearchToolset`同时供旧循环与新循环使用，保持既有搜索/知识库额度、去重、URL及外发批准。只有显式声明`concurrent_safe=True`的纯读取可加入原版并行池；其他工具形成原版独占屏障。`harness_stream`复用ProviderChunk/GenerationRecorder，SSE仍只是AiRunManager的订阅者；模型终止未确认时不会输出成功/协议归档。
 
-当前实际源资料任务没有开启journal，仍遵守原保存/清除规则。上轮持久恢复检查是独立可复用执行能力，不代表App已支持明确继续；后续需重建来源引用及领域预算。配置、通过范围和旧失败见[复用记录](REUSE.md)。
+当前普通聊天已开启引用journal，并用实际App记录验证了重新打开与明确继续；用户端保存/呈现语义尚待选择，续跑端点和入口仍未交付。图片、老师对话与原生搜索专用路径仍分开接入。配置、通过范围和旧失败见[复用记录](REUSE.md)。
+
+`conversation_prompt.py`共用实时与恢复的prompt组装；`harness_conversation.py`将执行绑定到现有owner/run；`harness_references.py`只解析宿主登记的精确引用。知识库恢复核对连接/当前选择及原始字节摘要，游标仅存版本ID和查询摘要。`knowledge-sources/2`要求可持久撤权fence，不把缺少该合同的早期实验记录当作等价权限。明确继续保留已消耗工具额度和模型尝试；未完成模型步骤可补一次，完整违规步骤不能借此越过预算。

@@ -14,6 +14,7 @@ from pathlib import Path
 from .function_tools import ToolCall
 from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
 from .harness_process import run_harness
+from .harness_journal import HarnessJournalError
 from .providers import ProviderChunk, ProviderError
 from .search_adapters import SearchError
 from .search_service import SearchService
@@ -26,20 +27,23 @@ class HarnessRuntime:
     executable: Path
     script: Path
 
-    def stream(self, provider, messages, *, check, toolset=None):
-        # Source-reference rehydration is not wired to production yet. Existing
-        # source-backed conversations keep their current retention policy;
-        # do not authorize an extra durable copy merely to enable the loop.
+    def stream(self, provider, messages, *, check, toolset=None, conversation=None):
+        durable = {}
+        if conversation is not None:
+            from .harness_conversation import prepare
+            chats, state = conversation
+            durable = prepare(chats, state, provider, messages, toolset, check)
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=toolset.budget + 1 if toolset else 1,
-                              toolset=toolset)
+                              toolset=toolset, **durable)
 
 
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
                          tools=(), toolset=None, journal=None, scope_kind=None, scope_id=None,
-                         sources=(), binding=None, continue_authorized=False):
-    if journal and toolset:
-        raise ValueError('Source-backed tool context and budgets require reference rehydration before durable execution')
+                         sources=(), binding=None, continue_authorized=False,
+                         prompt_reference=None, restore_trace=None):
+    if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
+        raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = asyncio.Queue()
     cancel = asyncio.Event()
     published_starts, published_ends = set(), set()
@@ -80,6 +84,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     # Upstream may reject a call before its Python body. It
                     # still consumes the existing toolset's global attempt.
                     toolset.attempts = min(toolset.budget, toolset.attempts + 1)
+                    if toolset.on_change:
+                        toolset.on_change()
             # Search/knowledge own their safe metadata and emit their existing
             # activity. If schema validation prevents invocation, core's end
             # event below still displays the actual rejected call once.
@@ -130,6 +136,21 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     outcome = event
             if outcome is None:
                 raise ProviderError('工具没有返回执行结果', kind='harness_protocol')
+            if journal and toolset.knowledge and schema['name'] in {item['name'] for item in toolset.knowledge.tools}:
+                reference = outcome.get('replay_reference')
+                if reference is None:
+                    # Failed calls carry only their bounded diagnostic, not a
+                    # private note body. Successful reads must have a source.
+                    try:
+                        failed = isinstance(json.loads(outcome['content']).get('error'), str)
+                    except (ValueError, AttributeError):
+                        failed = False
+                    if not failed:
+                        raise HarnessJournalError('source_reference_required')
+                else:
+                    journal.references.admit(outcome['content'], reference, sources=[
+                        {'kind': toolset.knowledge.kind, 'id': toolset.knowledge.scope_id},
+                        *({'kind': 'material', 'id': ref['material_id']} for ref in reference['references'])])
             return outcome['content']
 
         async def unscoped(args):
@@ -139,13 +160,35 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         # serial ownership. Only separately declared pure reads opt into overlap.
         return HarnessTool(schema, validate, unscoped, execute_scoped=execute)
 
+    def runtime_checkpoint():
+        return {'version': 1, 'toolset': toolset.checkpoint(),
+                'knowledge': toolset.knowledge.checkpoint() if toolset.knowledge else None}
+
+    def restore_runtime(value):
+        if (not isinstance(value, dict) or set(value) != {'version', 'toolset', 'knowledge'}
+                or type(value['version']) is not int or value['version'] != 1):
+            raise HarnessJournalError('runtime_checkpoint_invalid')
+        toolset.restore_checkpoint(value['toolset'], trace=restore_trace())
+        if toolset.knowledge:
+            toolset.knowledge.restore_checkpoint(value['knowledge'])
+        elif value['knowledge'] is not None:
+            raise HarnessJournalError('runtime_checkpoint_invalid')
+
+    durable_tools = journal is not None and toolset is not None
+    frozen_binding = {**(binding or {}), **({'tool_policy_time': toolset.policy_time} if durable_tools else {})}
     session = HarnessModelSession(provider, toolset.messages if toolset else messages,
         [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
-        check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=binding,
+        check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
         available_tools=(lambda: [*(tool.schema for tool in tools),
-            *(toolset.available_tools() if toolset.attempts < toolset.budget else [])]) if toolset else None)
+            *(toolset.available_tools() if toolset.attempts < toolset.budget else [])]) if toolset else None,
+        runtime_checkpoint=runtime_checkpoint if durable_tools else None,
+        restore_runtime=restore_runtime if durable_tools else None,
+        retry_interrupted_read=toolset.allow_interrupted_read_retry if durable_tools else None,
+        state_contract=('knowledge-sources/2' if toolset.knowledge else 'search-sources/1') if durable_tools else None)
     try:
         if journal:
+            if prompt_reference:
+                prompt_reference.admit(journal.references)
             if continue_authorized:
                 session.resume_journal(continue_authorized=True)
             else:
@@ -153,6 +196,17 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     except BaseException:
         session.close()
         raise
+
+    previous_change = toolset.on_change if durable_tools else None
+    if durable_tools:
+        def persist_runtime():
+            if previous_change:
+                previous_change()
+            # Resume-time restoration owns no writer yet and cannot dispatch.
+            # The first original-core request checkpoints it after ownership.
+            if journal.epoch is not None:
+                session.save_checkpoint(session.phase)
+        toolset.on_change = persist_runtime
 
     async def drive():
         try:
@@ -191,4 +245,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     finally:
         if not task.done():
             cancel.set()
-        await task
+        try:
+            await task
+        finally:
+            if durable_tools:
+                toolset.on_change = previous_change

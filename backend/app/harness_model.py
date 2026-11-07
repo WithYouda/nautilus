@@ -79,7 +79,8 @@ class HarnessModelSession:
 
     def __init__(self, provider, messages: list[dict], tools: list[HarnessTool], *,
                  check: Callable[[], None], max_model_steps: int, journal=None, binding=None,
-                 max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None):
+                 max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
+                 runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -112,12 +113,17 @@ class HarnessModelSession:
                 raise ValueError('Only explicitly safe read tools may overlap')
         self.schemas = copy.deepcopy([tool.schema for tool in tools])
         self.available_tools = available_tools
+        self.runtime_checkpoint, self.restore_runtime, self.state_contract = runtime_checkpoint, restore_runtime, state_contract
+        self.retry_interrupted_read = retry_interrupted_read
+        if bool(runtime_checkpoint) != bool(restore_runtime) or bool(runtime_checkpoint) != bool(state_contract):
+            raise ValueError('Runtime checkpoints require a matching restore contract')
         self.check_scope = check
         self.max_model_steps = max_model_steps
         self.max_parallel_tools = max_parallel_tools
         self.invalid_calls = {}
         self.tools_exhausted = False
         self.steps = 0
+        self.retry_credits = 0
         self.tool_executions = 0
         self.closed = False
         self.completed = False
@@ -156,15 +162,18 @@ class HarnessModelSession:
             'tools': [{'schema': tool.schema, 'effect': tool.effect, 'version': tool.version,
                        'concurrent_safe': tool.concurrent_safe} for tool in self.tools.values()],
             'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
-            'binding': self.binding}
+            'binding': self.binding, **({'state_contract': self.state_contract} if self.state_contract else {})}
 
     def snapshot(self):
         state = {'version': 1, 'phase': self.phase, 'input': self.input, 'prefix': self.prefix,
                  'step_ref': self.step_ref, 'blocks': self.blocks, 'outcomes': self.outcomes,
                  'steps': self.steps, 'tool_executions': self.tool_executions, 'usage': self.usage,
+                 'retry_credits': self.retry_credits,
                  'max_model_steps': self.max_model_steps, 'completed': self.completed,
                  'invalid_calls': self.invalid_calls, 'tools_exhausted': self.tools_exhausted,
                  'binding': self.binding, 'wire': self.session.checkpoint()}
+        if self.runtime_checkpoint:
+            state['runtime'] = self.runtime_checkpoint()
         encoded = canonical(state)
         if self.provider.config.api_key and self.provider.config.api_key in encoded:
             raise _protocol('执行日志不能包含提供方密钥')
@@ -192,18 +201,26 @@ class HarnessModelSession:
         state = saved['host_state']
         if state.get('version') != 1 or state.get('binding') != self.binding:
             raise HarnessJournalError('configuration_changed')
+        if self.restore_runtime:
+            self.restore_runtime(state.get('runtime'))
         self.session = ToolSession.from_checkpoint(self.provider, state['wire'])
         for name in ('phase', 'input', 'prefix', 'step_ref', 'blocks', 'outcomes',
                      'steps', 'tool_executions', 'usage', 'completed', 'invalid_calls', 'tools_exhausted'):
             setattr(self, name, copy.deepcopy(state[name]))
+        self.retry_credits = state.get('retry_credits', 0)
         self.pending = self.session.pending_turn
-        if self.phase in {'model_pending', 'model_incomplete'}:
+        if self.phase in {'model_pending', 'model_incomplete', 'model_failed'}:
             # Only a complete admitted response can authorize tools. A killed
             # request consumes its step budget even when its usage is unknown.
             self.session.discard_unaccepted_turn()
             self.pending = None
             while len(self.usage) < self.steps:
                 self.usage.append(None)
+            if self.phase != 'model_failed':
+                # One explicit continuation may replace its unfinished model
+                # attempt. Keep every attempt/usage entry; do not reset tool
+                # quotas or add automatic retries to a completed failed step.
+                self.retry_credits += 1
         elif self.pending:
             receipts = {row['operation_key']: row for row in self.journal.effects()}
             results = []
@@ -217,6 +234,14 @@ class HarnessModelSession:
                         raise HarnessJournalError('effect_conflict')
                     if receipt and receipt['state'] == 'applied':
                         outcome = json.loads(receipt['result_json'])
+                if outcome is None and tool and tool.effect == 'read' and self.retry_interrupted_read:
+                    args = json.loads(call.arguments)
+                    try:
+                        tool.validate(args)
+                    except HarnessToolError:
+                        pass
+                    else:
+                        self.retry_interrupted_read(call.name, args)
                 content = outcome['content'] if outcome else (
                     'Error: Execution interrupted; no confirmed result. Read-only or '
                     'transactional operations may be requested again. External writes '
@@ -339,7 +364,7 @@ class HarnessModelSession:
 
     async def model_events(self, request: dict) -> AsyncIterator[dict]:
         self._validate_request(request)
-        if self.steps >= self.max_model_steps:
+        if self.steps - self.retry_credits >= self.max_model_steps:
             raise ProviderError("本轮已达到模型步骤预算", kind="tool_limit")
         self.steps += 1
         self.step_ref = str(uuid4())
@@ -349,7 +374,7 @@ class HarnessModelSession:
         available = self.available_tools() if self.available_tools else self.schemas
         if any(schema not in self.schemas for schema in available):
             raise _protocol('本轮工具策略不能扩大冻结的工具清单')
-        allow_tools = self.steps < self.max_model_steps and not self.tools_exhausted and bool(available)
+        allow_tools = self.steps - self.retry_credits < self.max_model_steps and not self.tools_exhausted and bool(available)
         stream = self.session.stream_turn(available, allow_tools=allow_tools)
         turn = None
         usage_recorded = False
@@ -406,7 +431,7 @@ class HarnessModelSession:
             if not usage_recorded:
                 self.usage.append(self._usage_snapshot())
                 self.flush_partial(force=True)
-                self.save_checkpoint('model_incomplete')
+                self.save_checkpoint('model_incomplete' if turn is None or turn.completion != 'complete' else 'model_failed')
 
     async def execute_tool(self, request: dict) -> dict:
         self.check()

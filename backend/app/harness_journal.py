@@ -37,6 +37,17 @@ def digest(value):
     return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
 
 
+def _summary(state):
+    from .harness_usage import FIELDS
+    result = {key: state[key] for key in ('steps', 'tool_executions', 'retry_credits')
+              if type(state.get(key)) is int and state[key] >= 0}
+    if isinstance(state.get('usage'), list):
+        result['usage'] = [None if item is None else {
+            key: value for key, value in item.items() if key in FIELDS and type(value) is int and value >= 0}
+            for item in state['usage'] if item is None or isinstance(item, dict)]
+    return result
+
+
 def discard_imported_execution(connection):
     """First-import copies carry learning facts, never another device's executor."""
     if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_harness_run'").fetchone():
@@ -44,14 +55,16 @@ def discard_imported_execution(connection):
             connection.execute(f'DELETE FROM {table}')
 
 
-def erase_sources(connection, owner, sources):
+def erase_sources(connection, owner, sources, *, replay_only=False):
     """Called inside the existing authorized erasure transaction, including backups."""
     if not connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_harness_run'").fetchone():
         return []
     targets = {(kind, identifier) for kind, identifier in sources}
     erased = []
     for row in connection.execute(
-            "SELECT id,scope_kind,scope_id,source_refs_json FROM learning_harness_run WHERE owner_id=? AND state<>'purged'", (owner,)):
+            "SELECT id,scope_kind,scope_id,source_refs_json,state FROM learning_harness_run WHERE owner_id=? AND state<>'purged'", (owner,)):
+        if replay_only and row[4] in {'succeeded', 'canceled'}:
+            continue
         refs = {(item["kind"], item["id"]) for item in json.loads(row[3])}
         refs.add((row[1], row[2]))
         if refs.isdisjoint(targets):
@@ -69,13 +82,14 @@ def erase_sources(connection, owner, sources):
 
 class HarnessJournal:
     def __init__(self, database, gate, *, owner: str, run_id: str,
-                 check: Callable[[], None], bodies_authorized: bool):
+                 check: Callable[[], None], bodies_authorized: bool, references=None):
         if bodies_authorized is not True:
             raise HarnessJournalError("body_persistence_not_authorized")
         if not owner or not run_id:
             raise HarnessJournalError("invalid_identity")
         self.db, self.gate, self.owner, self.run_id = database, gate, owner, run_id
         self.check_scope = check
+        self.references = references
         self.handles = {}
         self.epoch = None
         self.created = False
@@ -128,11 +142,33 @@ class HarnessJournal:
             raise HarnessJournalError("content_purged")
         return row
 
+    def _encode(self, value):
+        return self.references.encode(value) if self.references is not None else value
+
+    def _decode(self, value):
+        if self.references is not None:
+            return self.references.decode(value)
+        if isinstance(value, dict) and value.get('format') == 'nautilus-harness-references/1':
+            raise HarnessJournalError('reference_resolver_required')
+        return value
+
+    def _include_references(self, connection):
+        if self.references is None:
+            return
+        row = self._row(connection)
+        existing = {(item['kind'], item['id']) for item in json.loads(row['source_refs_json'])}
+        combined = existing | {(item['kind'], item['id']) for item in self.references.sources}
+        if combined != existing:
+            connection.execute('UPDATE learning_harness_run SET source_refs_json=? WHERE owner_id=? AND id=?',
+                (canonical([{'kind': kind, 'id': identifier} for kind, identifier in sorted(combined)]), self.owner, self.run_id))
+
     def begin(self, *, scope_kind, scope_id, configuration, sources, host_state):
-        refs = [{"kind": scope_kind, "id": scope_id}, *sources]
+        refs = [{"kind": scope_kind, "id": scope_id}, *sources,
+                *(self.references.sources if self.references else [])]
         if any(set(ref) != {"kind", "id"} or not all(isinstance(ref[k], str) and ref[k] for k in ref) for ref in refs):
             raise HarnessJournalError("invalid_source_references")
-        encoded = canonical({"version": 1, "state": host_state, "sha256": digest(host_state)})
+        stored = self._encode(host_state)
+        encoded = canonical({"version": 1, "state": stored, "sha256": digest(stored), 'summary': _summary(host_state)})
         with self.access(), self.transaction() as connection:
             if connection.execute("SELECT 1 FROM learning_harness_run WHERE owner_id=? AND id=?", (self.owner, self.run_id)).fetchone():
                 raise HarnessJournalError("already_exists")
@@ -152,7 +188,8 @@ class HarnessJournal:
             if checkpoint.get("version") != 1 or checkpoint.get("sha256") != digest(checkpoint.get("state")):
                 raise HarnessJournalError("host_checkpoint_corrupted")
             return {"state": row["state"], "epoch": row["epoch"],
-                    "host_state": checkpoint["state"],
+                    "host_state": ({'version': 1, 'retired': True, 'summary': checkpoint.get('summary', {})}
+                                   if checkpoint.get('retired') else self._decode(checkpoint["state"])),
                     "core_event_count": row["core_event_count"],
                     "model_event_count": row["model_event_count"]}
 
@@ -259,16 +296,17 @@ class HarnessJournal:
             for seq, payload, expected in records:
                 if hashlib.sha256(payload.encode()).hexdigest() != expected:
                     raise HarnessJournalError("history_corrupted")
-                event = json.loads(payload)
+                event = self._decode(json.loads(payload))
                 if event.get("seq") != seq:
                     raise HarnessJournalError("history_corrupted")
                 events.append(event)
             return events
 
     def append(self, token, events):
-        encoded = [(event, canonical(event)) for event in events]
+        encoded = [(event, canonical(self._encode(event))) for event in events]
         with self.access(), self.transaction() as connection:
             row = self._handle(token, write=True, connection=connection)
+            self._include_references(connection)
             start = row["core_event_count"]
             for index, (event, payload) in enumerate(encoded):
                 if type(event.get("seq")) is not int or event["seq"] != start + index:
@@ -307,9 +345,11 @@ class HarnessJournal:
                     "revision": str(row["core_event_count"])}
 
     def checkpoint(self, state, *, clear_partial=False):
-        payload = canonical({"version": 1, "state": state, "sha256": digest(state)})
+        stored = self._encode(state)
+        payload = canonical({"version": 1, "state": stored, "sha256": digest(stored), 'summary': _summary(state)})
         with self.access(), self.transaction() as connection:
             self._writer(connection)
+            self._include_references(connection)
             connection.execute("UPDATE learning_harness_run SET host_state_json=?,updated_at=? WHERE owner_id=? AND id=?",
                                (payload, utc_timestamp(), self.owner, self.run_id))
             if clear_partial:
@@ -321,9 +361,10 @@ class HarnessJournal:
     def append_partial(self, chunks):
         with self.access(), self.transaction() as connection:
             row = self._writer(connection)
+            self._include_references(connection)
             start = row["model_event_count"]
             for index, chunk in enumerate(chunks):
-                payload = canonical(chunk)
+                payload = canonical(self._encode(chunk))
                 connection.execute("INSERT INTO learning_harness_event VALUES (?,?,?,?,?,?)",
                                    (self.owner, self.run_id, "model", start + index, payload,
                                     hashlib.sha256(payload.encode()).hexdigest()))
@@ -339,7 +380,7 @@ class HarnessJournal:
             if old:
                 if old[0] != name or old[1] != fingerprint:
                     raise HarnessJournalError("effect_conflict")
-                return {"state": old[2], "result": json.loads(old[3]) if old[3] is not None else None}
+                return {"state": old[2], "result": self._decode(json.loads(old[3])) if old[3] is not None else None}
             now = utc_timestamp()
             connection.execute("INSERT INTO learning_harness_effect VALUES (?,?,?,?,?,'started',NULL,?,?)",
                                (self.owner, self.run_id, key, name, fingerprint, now, now))
@@ -357,9 +398,10 @@ class HarnessJournal:
             current = connection.execute("""SELECT state,result_json FROM learning_harness_effect
                 WHERE owner_id=? AND run_id=? AND operation_key=?""", (self.owner, self.run_id, key)).fetchone()
             if current["state"] == "applied":
-                return json.loads(current["result_json"])
+                return self._decode(json.loads(current["result_json"]))
             result = apply(connection, args, key)
-            encoded = canonical(result)
+            encoded = canonical(self._encode(result))
+            self._include_references(connection)
             connection.execute("""UPDATE learning_harness_effect SET state='applied',result_json=?,updated_at=?
                 WHERE owner_id=? AND run_id=? AND operation_key=?""",
                                (encoded, utc_timestamp(), self.owner, self.run_id, key))
@@ -368,9 +410,10 @@ class HarnessJournal:
     def record_effect(self, key, result, *, unknown=False):
         with self.access(), self.transaction() as connection:
             self._writer(connection)
+            self._include_references(connection)
             cursor = connection.execute("""UPDATE learning_harness_effect SET state=?,result_json=?,updated_at=?
                 WHERE owner_id=? AND run_id=? AND operation_key=? AND state<>'applied'""",
-                                        ("unknown" if unknown else "applied", None if unknown else canonical(result),
+                                        ("unknown" if unknown else "applied", None if unknown else canonical(self._encode(result)),
                                          utc_timestamp(), self.owner, self.run_id, key))
             if cursor.rowcount != 1:
                 raise HarnessJournalError("effect_state_conflict")
@@ -378,9 +421,13 @@ class HarnessJournal:
     def effects(self):
         with self.access():
             self._row()
-            return [dict(row) for row in self.db.fetchall("""SELECT operation_key,tool_name,arguments_hash,state,result_json
+            results = [dict(row) for row in self.db.fetchall("""SELECT operation_key,tool_name,arguments_hash,state,result_json
                 FROM learning_harness_effect WHERE owner_id=? AND run_id=? ORDER BY operation_key""",
                                                          (self.owner, self.run_id))]
+            for row in results:
+                if row['result_json'] is not None:
+                    row['result_json'] = canonical(self._decode(json.loads(row['result_json'])))
+            return results
 
     def mark_result(self, state):
         if state not in {"succeeded", "failed", "canceled", "interrupted"}:
@@ -394,6 +441,32 @@ class HarnessJournal:
             connection.execute("""UPDATE learning_harness_run SET state=?,updated_at=?
                 WHERE owner_id=? AND id=? AND epoch=? AND state='running'""",
                                (state, utc_timestamp(), self.owner, self.run_id, self.epoch))
+
+    def retire_content(self):
+        """After the application commits its answer, keep only execution metadata.
+
+        The caller must first prove the authoritative answer was saved. This
+        operation never executes a tool or removes a domain fact/answer version.
+        """
+        with self.gate.access(), self.transaction() as connection:
+            row = self._row(connection)
+            if row['state'] != 'succeeded' or row['writer_token'] is not None:
+                return False
+            if connection.execute("SELECT 1 FROM learning_harness_effect WHERE owner_id=? AND run_id=? AND state<>'applied'",
+                                  (self.owner, self.run_id)).fetchone():
+                return False
+            checkpoint = json.loads(row['host_state_json'])
+            if checkpoint.get('retired'):
+                return True
+            metadata = canonical({'version': 1, 'retired': True, 'state': None,
+                                  'sha256': digest(None), 'summary': checkpoint.get('summary', {})})
+            connection.execute('DELETE FROM learning_harness_event WHERE owner_id=? AND run_id=?', (self.owner, self.run_id))
+            connection.execute('UPDATE learning_harness_effect SET result_json=NULL WHERE owner_id=? AND run_id=?',
+                               (self.owner, self.run_id))
+            connection.execute('''UPDATE learning_harness_run SET header_json=NULL,host_state_json=?,
+                core_event_count=0,model_event_count=0,updated_at=? WHERE owner_id=? AND id=?''',
+                               (metadata, utc_timestamp(), self.owner, self.run_id))
+            return True
 
     def rpc(self, operation, params):
         if operation == "create":

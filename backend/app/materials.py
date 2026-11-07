@@ -283,9 +283,10 @@ class MaterialService:
                         (result['id'], filename, media_type, raw, hashlib.sha256(raw).hexdigest()))
             return self.with_original(result)
 
-    def freeze(self, identity, kind, scope_id, selection=None):
+    def freeze(self, identity, kind, scope_id, selection=None, *, _read_only=False):
         with self.lock:
-            owner = self.owned_scope(identity, kind, scope_id)
+            owner = (self._owned_scope(identity['id'], kind, scope_id) if _read_only
+                     else self.owned_scope(identity, kind, scope_id))
             selection = selection or {'mode':'unspecified','version_ids':[]}
             if not isinstance(selection, dict) or selection.get('mode') not in ('unspecified','reference','only'):
                 raise DomainError('invalid_material_selection', 422)

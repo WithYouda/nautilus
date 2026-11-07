@@ -251,3 +251,43 @@ async def test_cancel_drains_late_tool_without_reopening_terminal_state(journal_
     assert storage.inspect()['state'] == 'canceled'
     with pytest.raises(HarnessJournalError, match='not_resumable'):
         model.resume_journal(continue_authorized=True)
+
+
+@pytest.mark.asyncio
+async def test_host_launch_failure_seals_queued_journal_without_requesting_model(journal_world, tmp_path):
+    storage = journal(journal_world)
+    provider = build_provider(ProviderConfig('https://fixture.example/v1', 'fixture-model', 'fixture-key'),
+        transport=httpx.MockTransport(lambda request: pytest.fail('No model request before host launch')))
+    original_diagnostics = getattr(provider, 'diagnostics', None)
+    model = HarnessModelSession(provider, CONTEXT, [], check=lambda: None, max_model_steps=1, journal=storage)
+    model.begin_journal(scope_kind='conversation', scope_id='scope-1')
+    with pytest.raises(FileNotFoundError):
+        await run_harness(model, executable=tmp_path / 'missing-node', script=SCRIPT)
+    assert storage.inspect()['state'] == 'failed'
+    assert provider.diagnostics is original_diagnostics and model.closed
+    assert not storage.handles
+
+
+@pytest.mark.asyncio
+async def test_explicit_continue_replaces_unfinished_plain_attempt_without_erasing_usage(journal_world):
+    require_core()
+    requests = []
+    def provider(complete):
+        def handler(request):
+            requests.append(request)
+            return response('openai_compatible', call=False, unknown=not complete)
+        return build_provider(ProviderConfig('https://fixture.example/v1', 'fixture-model', 'fixture-key'),
+                              transport=httpx.MockTransport(handler))
+    first = HarnessModelSession(provider(False), CONTEXT, [], check=lambda: None, max_model_steps=1,
+                                journal=journal(journal_world))
+    first.begin_journal(scope_kind='conversation', scope_id='scope-1')
+    failed = await run_harness(first, executable=NODE, script=SCRIPT, timeout=10)
+    assert failed['status'] == 'failed' and len(requests) == 1
+    resumed = HarnessModelSession(provider(True), CONTEXT, [], check=lambda: None, max_model_steps=1,
+                                  journal=journal(journal_world))
+    resumed.resume_journal(continue_authorized=True)
+    assert len(requests) == 1, 'Opening the state itself must not retry'
+    result = await run_harness(resumed, executable=NODE, script=SCRIPT, timeout=10)
+    assert result['status'] == 'succeeded' and len(requests) == result['model_steps'] == 2
+    assert len(result['usage']) == 2 and result['tool_executions'] == 0
+    assert resumed.journal.inspect()['host_state']['retry_credits'] == 1

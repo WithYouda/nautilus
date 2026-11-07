@@ -14,6 +14,7 @@ from typing import Callable
 from .content_resources import ensure_capacity
 from .harness_model import HarnessModelSession
 from .harness_journal import HarnessJournalError
+from .learning_domain import DomainError
 from .providers import ProviderError
 
 
@@ -22,9 +23,16 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                       on_activity: Callable[[dict], None] | None = None,
                       timeout: float | None = None) -> dict:
     """Run one original-core child; drain active provider/tools before returning."""
-    process = await asyncio.create_subprocess_exec(
-        str(executable), str(script), stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        process = await asyncio.create_subprocess_exec(
+            str(executable), str(script), stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    except BaseException as error:
+        session.close()
+        if session.journal:
+            session.journal.mark_result('canceled' if isinstance(error, asyncio.CancelledError) else 'failed')
+            session.journal.close()
+        raise
     lock = asyncio.Lock()
     operation_lock = asyncio.Lock()
     requests: dict[str, asyncio.Task] = {}
@@ -80,6 +88,8 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                         task.cancel()
         except ProviderError as exc:
             error = {"code": exc.kind, "message": str(exc)}
+        except DomainError as exc:
+            error = {'code': exc.code, 'message': '本轮资料或任务范围已不可用：' + exc.code}
         except HarnessJournalError as exc:
             error = {'code': 'journal_' + exc.code, 'message': '执行日志未能完成本步骤：' + exc.code}
         except Exception:

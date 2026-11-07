@@ -20,6 +20,7 @@ from .content_resources import ensure_capacity
 from .outbound import OutboundApprovals, RunOutbound, ProviderLease
 from .provider_network import ProviderDiagnostics
 from .material_images import attach_material_images, check_image_sources
+from .harness_journal import HarnessJournalError
 
 logger = logging.getLogger("nautilus.ai")
 
@@ -59,6 +60,7 @@ class RunState:
     recorder: GenerationRecorder | None = None
     teaching_stream: Any = None
     coach_stream: Any = None
+    harness_journal: Any = None
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
@@ -153,29 +155,16 @@ class AiRunManager:
         self._runs[state.run_id] = state
         self._evict()
         try:
-            messages = self.conversations.build_prompt(
-                prepared["history"], prepared["context"],
-                search_enabled=bool(prepared.get("search_run") and prepared["search_run"].selection["mode"] != "off"),
-            )
+            from .conversation_prompt import assemble
+            messages = assemble(self.conversations, identity_id, prepared)
             coach = json.loads(run.get('config_snapshot_json') or '{}').get('coach')
             if coach:
-                from .coach_conversation import coach_prompt, CoachStream
-                messages = coach_prompt(prepared['history'],prepared['context'],coach)
+                from .coach_conversation import CoachStream
                 state.coach_stream = CoachStream(coach)
-            if prepared.get("material_prompt"):
-                messages[0]["content"] += "\n" + prepared["material_prompt"]
-            from .help_records import HELP_PROMPTS
-            help_kind = json.loads(run.get("config_snapshot_json") or "{}").get("help_request", {}).get("kind")
-            if help_kind in HELP_PROMPTS:
-                messages[0] = {**messages[0], "content": messages[0]["content"] + "\n" + HELP_PROMPTS[help_kind]}
             teaching = json.loads(run.get('config_snapshot_json') or '{}').get('teaching')
             if teaching:
-                from .teaching_runtime import add_prompt, TeachingStream
-                messages = add_prompt(messages, teaching, prepared.get('teaching_attempt_texts'), prepared.get('teaching_answer_texts'))
+                from .teaching_runtime import TeachingStream
                 state.teaching_stream = TeachingStream(teaching)
-            if self.conversations.personas:
-                reference = json.loads(run.get("config_snapshot_json") or "{}").get("persona")
-                messages = self.conversations.personas.add_prompt(identity_id, messages, reference)
             state.task = asyncio.create_task(
                 self._execute(state, messages, prepared["provider_config"], prepared.get("search_run"), public_search_query,
                               prepared.get('frozen_scope'))
@@ -295,7 +284,8 @@ class AiRunManager:
                             connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
                                 (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': 2,
                                                         'persistence': 'memory'}}), state.run_id))
-                        stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset)
+                        stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
+                                                     conversation=(self.conversations, state))
                     elif knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
                         stream = external_stream(self.conversations.search_service, search_run, messages, provider,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
@@ -353,6 +343,10 @@ class AiRunManager:
         except ProviderError as error:
             failure = error
             self._finish(state, "failed", kind=error.kind, message=str(error))
+        except HarnessJournalError as error:
+            failure = error
+            self._finish(state, 'failed', kind='journal_' + error.code,
+                         message='本轮执行记录或上下文无法保存，已停止后续操作。')
         except DomainError as error:
             failure = error
             self._finish(state, 'failed', kind=error.code,
@@ -569,6 +563,11 @@ class AiRunManager:
                 logger.exception("无法记录 AI 持久化失败：%s", state.run_id)
                 persisted_status = status
         state.status = persisted_status or status
+        if state.status == 'succeeded' and state.harness_journal is not None:
+            try:
+                state.harness_journal.retire_content()
+            except Exception:
+                logger.warning('Harness replay cleanup deferred for run %s', state.run_id)
         if state.status == "failed":
             state.error_kind = kind
             state.error_message = message

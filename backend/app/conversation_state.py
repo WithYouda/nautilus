@@ -165,6 +165,9 @@ class CurrentConversationState:
                     (owner, kind, scope_id, revision, editable['leaf_id'], json.dumps(editable['paths']),
                      json.dumps(editable['source_scope']), json.dumps(editable['search_override']) if editable['search_override'] is not None else None,
                      utc_timestamp()))
+                if previous['source_scope'].get('knowledge_base') != editable['source_scope'].get('knowledge_base'):
+                    from .harness_journal import erase_sources
+                    erase_sources(connection, owner, [('knowledge_scope', kind + ':' + scope_id)], replay_only=True)
             if previous['source_scope'].get('knowledge_base') != editable['source_scope'].get('knowledge_base'):
                 self.materials.revoke_knowledge(owner, kind, scope_id)
             return self.get(identity, kind, scope_id)
