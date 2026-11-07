@@ -1,0 +1,56 @@
+{
+  "id": "H5-original-source-location/1",
+  "product_commit": "14b312b7e10c6ecf756dc08d36d7a50a80346d2c",
+  "adapter_version": 14,
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "cases": {
+    "N08": {
+      "suite": "n08-suite.json",
+      "suite_sha256": "e247a2c7e76573a0e0302083be0a331cf5ea0734ca32eee1c0bbad2936581cfb",
+      "task_sha256": "d5c0dece3af48e63f81c869be4308b0e3303ad85e0036bcfd622865ba052d32b",
+      "fixture_sha256": "4d6adf527f86fe387f5aab199fd9c66cad51650728cf5fe1361c80bb744079a3",
+      "grader": "N08/behavior-v2",
+      "grader_files": {
+        "curve-repair.mjs": "3084dff11ee90af20277ab4ea92030db443954d746de6ed1682debf0dde0afa5",
+        "curve-observation.mjs": "87b08401e34933f46c87ffee98a4be5e1bb37aacddcc320991b2419340b1033f"
+      },
+      "time_limit_s": 240
+    }
+  },
+  "baselines": [
+    {
+      "adapter_version": 12,
+      "path": "experiments/harness-headless/results/2026-11-08-artifact-pairs/trials.jsonl",
+      "sha256": "64e4a60609afc5dd5712abf9ee4c93214936943b65f63328fbe90f67314d2132"
+    },
+    {
+      "adapter_version": 13,
+      "path": "experiments/harness-headless/results/2026-11-08-receipt-choice/trials.jsonl",
+      "sha256": "53a6a1b8ef4a0765584b91458d8913be94668428470a7b5884ebb09d05ef0647"
+    }
+  ],
+  "schedule": [
+    {
+      "case": "N08",
+      "pair": 3,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 1,
+      "product": "nautilus-core"
+    },
+    {
+      "case": "N08",
+      "pair": 2,
+      "product": "nautilus-core"
+    }
+  ],
+  "question": "When the original raises an exception, does showing the matching field and line help preserve notes while fixing the fault through scoped edits?",
+  "design": "Three fresh N08 attempts, same order of replicate labels, original fixture, actual DeepSeek Flash, occupied normal App route, calibrated grader and limits as the two immediately preceding sets. Version 13 is the direct control, version 12 the trial reference. Sequential recorded controls, no reruns or new external-client sample. A single development case has no cross-task interval.",
+  "intervention": "Version 13 plus checker-issued original script labels, bounded line excerpt on matched native runtime error, and guidance in the inspect tool explaining how to use it. No grader or accepted-operation change.",
+  "measures": "Independent reward, old answer retained, qualified field and coordinates on actual subsequent model request, successful edit or whole proposal, actual published changed fields, error submissions, main request-to-answer wall time, requests/input/cache/output, time per usable delivery including failures; actual billed cost unknown.",
+  "decision": "Advance this diagnosis beyond the isolated comparison only if all three published outputs pass the frozen behavior grader and retain the original, the model actually receives the matched location, and at least two successful fixes use local edits without full proposals. Compare waiting and broad-rewrite costs with both recorded sets. If the criteria fail keep the released contract and diagnose the gap.",
+  "stop": "The three listed first attempts only. Preserve failures. Stop on contract/hash drift or two consecutive infrastructure failures. No repeats to improve scores."
+}
