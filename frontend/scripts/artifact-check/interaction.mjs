@@ -10,6 +10,7 @@ export async function verifyInteraction(request) {
   const { candidate, initial, checks } = request;
   const result = { contract: 'interaction/1', parent_digest: request.parent_digest,
     candidate_digest: digest(candidate), steps: [] };
+  const locate = request.inspect_original === true && request.locate_source === true;
   let stage = 'browser';
   try {
     const spec = JSON.parse(candidate);
@@ -17,12 +18,18 @@ export async function verifyInteraction(request) {
       const frame = page.frameLocator('iframe');
       const readState = () => frame.locator('body').evaluate(() => window.nautilusState.read());
       async function healthy() {
+        if (locate && errors.length) {
+          // The browser error and the frame's native ErrorEvent travel independently.
+          await page.waitForFunction(() => window.checkerRuntimeError?.(), null, {timeout: 350}).catch(() => {});
+          const location = await page.evaluate(message => window.checkerRuntimeLocation?.(message), errors[0]);
+          if (location) result.source_location = location;
+        }
         assert.equal(errors.length, 0, errors[0]);
         await expect(page.locator('.generative-widget [role=alert]')).toHaveCount(0, { timeout: 1200 });
       }
       async function mount(answer = 'candidate', content = spec, version = result.candidate_digest, seed = initial) {
         await page.evaluate(payload => window.mountArtifact(payload), {
-          answer, spec: content, digest: version, initial: seed });
+          answer, spec: content, digest: version, initial: seed, locateSource: locate && answer === 'candidate' });
         await expect(page.locator('[data-check-answer="' + answer + '"] iframe[data-executed=true]')).toHaveCount(1, { timeout: 3500 });
         await healthy();
       }
@@ -90,7 +97,7 @@ export async function verifyInteraction(request) {
       result.steps.push(stage);
       const shape = request.inspect_original ? null : await probeCompatibility({ page, frame, parent: request.parent_spec, candidate: spec, checks, mount, initial });
       return { ...result, passed: true, ...(shape ? { local_state_shape: shape } : {}) };
-    });
+    }, locate);
   } catch (error) {
     return { ...result, passed: false, failed_step: stage,
       detail: stage === 'browser' ? '桌面作品检查器无法启动' : String(error.message).replace(/\u001b\[[\d;]*m/g, '').slice(0, 800) };

@@ -96,12 +96,14 @@ async def repair():
               {'op':'reload'}, {'op':'click','selector':'#next'}, {'op':'text','selector':'#position','value':'x = 2，y = 4'}]
     async def verify(code, original):
         return await host.check(dict(contract='interaction/1', candidate=code, checks=checks,
-            parent_spec=json.loads(source), parent_digest=parent, initial=None, inspect_original=original),
+            parent_spec=json.loads(source), parent_digest=parent, initial=None, inspect_original=original, locate_source=original),
             parent, hashlib.sha256(code.encode()).hexdigest())
     broken = await verify(source, True)
     fixed = await verify(source.replace('saved ? saved.visited : []', 'saved?.visited ?? []'), False)
     reproduced = broken.get('failed_step') in ('4.click','5.text') and all(w in broken.get('detail','') for w in ('TypeError','push'))
-    return {'passed':not broken['passed'] and reproduced and fixed['passed'],'original':broken,'reference_fix':fixed}
+    location = broken.get('source_location') or {}
+    located = (location.get('field'), location.get('line'), location.get('column')) == ('jsFunctions',16,61)
+    return {'passed':not broken['passed'] and reproduced and located and fixed['passed'],'original':broken,'reference_fix':fixed}
 
 async def ranges():
     host = AndroidArtifactChecker(context)

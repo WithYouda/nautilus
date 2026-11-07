@@ -89,7 +89,7 @@ class RepairEvidence:
         result = await self.checker.check(request, parent_digest, candidate_digest)
         self.verdicts.append({'target': 'original' if request.get('inspect_original') else 'candidate',
             'digest': candidate_digest, 'operations': [item['op'] for item in request['checks']],
-            **{k: result[k] for k in ('passed','steps','failed_step','detail') if k in result}})
+            **{k: result[k] for k in ('passed','steps','failed_step','detail','source_location') if k in result}})
         return result
 
     def observe_requests(self):
@@ -109,7 +109,8 @@ class RepairEvidence:
                         detail = value.get('detail','')
                         receipts.append({'passed': value['passed'], 'failed_step': value.get('failed_step'),
                             'observed_push_type_error': 'TypeError' in detail and 'push' in detail,
-                            'observed_span_mismatch':'横向起止比例' in detail})
+                            'observed_span_mismatch':'横向起止比例' in detail,
+                            **({'source_location':value['source_location']} if 'source_location' in value else {})})
                 self.deliveries.append(receipts)
             return await send(client, request, *args, **kwargs)
         return patch.object(httpx.AsyncClient, 'send', measured)

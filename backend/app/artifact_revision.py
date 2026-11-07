@@ -169,12 +169,13 @@ def apply_edits(code, edits):
 
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False):
+    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
         self.allow_span = allow_span
         self.numbered_checks = numbered_checks
+        self.locate_source = locate_source
 
     @property
     def parent(self):
@@ -315,6 +316,8 @@ class ArtifactRevision:
                    'checks': checks, 'initial': initial, 'parent_spec': definition['spec']}
         if original:
             request['inspect_original'] = True
+            if self.locate_source:
+                request['locate_source'] = True
         try:
             verdict = await self.checker.check(request, self.parent, candidate['candidate_digest'])
         except (OSError, HarnessToolError) as error:
@@ -394,7 +397,9 @@ class ArtifactRevision:
                 {'base_digest': string, 'edits': {'type': 'array', 'items': parameters({
                     'field': string, 'old_string': string, 'new_string': string})}}), validate_edit, self.edit, recover_result=self.recover_edit),
             HarnessTool(tool_schema('artifact_inspect', '在原作品按给定动作复现故障。用artifact_read的digest；checks与artifact_verify相同。'
-                '原版结果仅用于诊断。', {'parent_digest': string, 'checks': {'type': 'array', 'items': step}}),
+                '原版结果仅用于诊断。' + ('浏览器能定位时，source_location 给出原字段、行列和片段。'
+                '结合原代码定位原因，局部故障用 artifact_edit 修必要处。' if self.locate_source else ''),
+                {'parent_digest': string, 'checks': {'type': 'array', 'items': step}}),
                 self.validate_inspect, unavailable, execute_scoped=self.inspect,
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=True),step_receipt=True),
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'

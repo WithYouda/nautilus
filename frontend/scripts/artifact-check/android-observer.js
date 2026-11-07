@@ -44,8 +44,14 @@
         (intendedTarget === el || contains(intendedTarget, el))}});
     }, true);
     const errorMessage = get(ErrorEvent.prototype, 'message');
+    const filename = get(ErrorEvent.prototype, 'filename'), lineno = get(ErrorEvent.prototype, 'lineno');
+    const colno = get(ErrorEvent.prototype, 'colno');
     window.addEventListener('error', event => {
-      if (event.isTrusted && event instanceof ErrorEvent) send({runtimeError: errorMessage(event).slice(0, 400)});
+      if (!event.isTrusted || !(event instanceof ErrorEvent)) return;
+      const url = filename(event);
+      const point = url.length < 128 && url.startsWith('nautilus-check://original/')
+        ? {filename: url, line: lineno(event), column: colno(event)} : {};
+      send({runtimeError: errorMessage(event).slice(0, 400), ...point});
     }, true);
     window.addEventListener('unhandledrejection', event => {
       if (event.isTrusted) send({runtimeError: '作品的异步操作失败'});
@@ -108,7 +114,11 @@
   window.checkerHead = '<script>(' + connectObserver.toString() + ')()</script>';
   const ports = new WeakMap(), errors = new WeakMap(), touches = new WeakMap();
   window.checkerTouchReceipt = () => touches.get(live()?.contentWindow) ?? null;
-  window.checkerRuntimeError = () => errors.get(live()?.contentWindow) ?? null;
+  window.checkerRuntimeError = () => errors.get(live()?.contentWindow)?.message ?? null;
+  window.checkerRuntimeLocation = message => {
+    const error = errors.get(live()?.contentWindow);
+    return error && error.message.includes(message) ? error.location : null;
+  };
   window.addEventListener('message', event => {
     const source = event.source;
     if (!source || ![...document.querySelectorAll('#root iframe')].some(f => f.contentWindow === source) ||
@@ -118,7 +128,10 @@
     ports.set(source, port);
     port.onmessage = reply => {
       if (live()?.contentWindow !== source) return;
-      if (typeof reply.data?.runtimeError === 'string') errors.set(source, reply.data.runtimeError);
+      if (typeof reply.data?.runtimeError === 'string') {
+        const {runtimeError, filename, line, column} = reply.data;
+        errors.set(source, {message:runtimeError, location:window.sourceLocation?.(filename, line, column) ?? null});
+      }
       else if (reply.data?.touch) touches.set(source, reply.data.touch);
       else window.measuredState = reply.data;
     };

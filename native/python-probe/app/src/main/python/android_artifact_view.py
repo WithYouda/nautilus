@@ -68,6 +68,7 @@ class Interaction:
     def __init__(self, view, request, digest):
         self.view, self.request, self.digest = view, request, digest
         self.spec = json.loads(request['candidate'])
+        self.source_location = None
 
     def eval(self, code):
         result = self.view.evaluate(code)
@@ -84,7 +85,9 @@ class Interaction:
 
     def mount(self, answer, spec, digest, initial):
         self.until(lambda: self.eval("typeof window.mountArtifact==='function'"), '作品检查器加载失败', 6)
-        data = {'answer': answer, 'spec': spec, 'digest': digest, 'initial': initial}
+        data = {'answer': answer, 'spec': spec, 'digest': digest, 'initial': initial,
+                'locateSource': answer == 'candidate' and self.request.get('inspect_original') is True
+                               and self.request.get('locate_source') is True}
         self.eval('window.mountArtifact(' + js(data) + ')')
         selector = f'[data-check-answer="{answer}"] iframe[data-executed=true]'
         self.until(lambda: self.eval('!!document.querySelector(' + js(selector) + ')'), '作品未完成载入', 4)
@@ -92,6 +95,8 @@ class Interaction:
 
     def healthy(self):
         issue = self.eval("window.checkerRuntimeError() || (document.querySelector('#root [role=alert]') ? '作品报告了运行错误' : null)")
+        if issue and self.request.get('locate_source') and self.request.get('inspect_original'):
+            self.source_location = self.eval('window.checkerRuntimeLocation?.(' + js(issue) + ')')
         require(not issue, issue or '作品报告了运行错误')
 
     def snapshot(self):
@@ -267,6 +272,7 @@ def check(view, raw):
     result = {'contract': request['contract'], 'parent_digest': request['parent_digest'],
               'candidate_digest': digest, 'passed': False, 'steps': []}
     stage = 'browser'
+    run = None
     try:
         require(request['contract'] == 'interaction/1', '检查合同无效')
         run = Interaction(view, request, digest)
@@ -298,5 +304,7 @@ def check(view, raw):
             result['local_state_shape'] = shape
         result['passed'] = True
     except Exception as error:
+        if run is not None and run.source_location:
+            result['source_location'] = run.source_location
         result.update(failed_step=stage, detail=str(error)[:320] if isinstance(error, ValueError) else '本机作品检查器不可用')
     return json.dumps(result, ensure_ascii=False)

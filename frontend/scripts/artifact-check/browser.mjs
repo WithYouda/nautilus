@@ -25,7 +25,7 @@ export async function bundle() {
 
 export const digest = code => createHash('sha256').update(code).digest('hex');
 
-export async function withBrowser(check) {
+export async function withBrowser(check, reportLocation = false) {
   assets ??= bundle();
   const files = await assets;
   const browser = await chromium.launch({ chromiumSandbox: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
@@ -50,6 +50,7 @@ export async function withBrowser(check) {
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.name + ': ' + error.message.slice(0, 240)));
+    if (reportLocation) await page.addInitScript({path: fileURLToPath(new URL('android-observer.js', import.meta.url))});
     await page.goto(origin);
     return await check(page, errors);
   } finally {
