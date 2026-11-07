@@ -68,6 +68,8 @@ def command(product, config, args, root, prompt=PROMPT, board_socket=None, case=
             names.append('artifact_inspect')
         elif case == 'N05':
             names = ['artifact_create']
+        elif case == 'P01':
+            names = ['terminal']
         elif case == 'N10':
             names = ['search_knowledge_base','read_knowledge_note']
     if product.startswith('nautilus-'):

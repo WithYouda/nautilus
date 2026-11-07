@@ -7,7 +7,7 @@ export const inject = ['tools'];
 async function boardCall(socketPath, name, args) {
   const socket = createConnection(socketPath);
   try {
-    socket.setTimeout(50000, () => socket.destroy(new Error('Board host timeout')));
+    socket.setTimeout(name === 'terminal' ? 70000 : 50000, () => socket.destroy(new Error('Board host timeout')));
     socket.write(JSON.stringify({ name, args }) + '\n');
     const chunks = [];
     for await (const chunk of socket) chunks.push(chunk);

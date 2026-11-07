@@ -10,7 +10,7 @@ from mcp.server.fastmcp import FastMCP
 
 def call(board, name, **arguments):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(50)
+        connection.settimeout(70 if name == 'terminal' else 50)
         connection.connect(board)
         connection.sendall(json.dumps({'name': name, 'args': arguments}).encode() + b'\n')
         receipt = json.loads(connection.makefile('rb').readline())
@@ -91,7 +91,7 @@ async def structured_server(board, file):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--board')
-    parser.add_argument('--case', choices=('N05','N06','N07','N08','N10','N11'), default='N06')
+    parser.add_argument('--case', choices=('N05','N06','N07','N08','N10','N11','P01'), default='N06')
     parser.add_argument('--schema',type=Path)
     args = parser.parse_args()
     if args.schema:

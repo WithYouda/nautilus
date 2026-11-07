@@ -1,0 +1,323 @@
+[
+  {
+    "entry": "oracle",
+    "kind": "environment_qualification",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "requested_model": null,
+    "reported_model": null,
+    "started_at": "2026-11-07T19:12:30.632542Z",
+    "agent_seconds": 17.514,
+    "wall_seconds": 52.098,
+    "model_steps": null,
+    "terminal_calls": null,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_tool_calls": null,
+    "native_usage_events": null,
+    "client_reported_usd": null,
+    "billed_usd": null
+  },
+  {
+    "entry": "nautilus",
+    "kind": "product",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "requested_model": "deepseek-flash",
+    "reported_model": null,
+    "started_at": "2026-11-07T19:15:24.714600Z",
+    "agent_seconds": 10.7,
+    "wall_seconds": 51.152,
+    "model_steps": 5,
+    "terminal_calls": 4,
+    "usage": {
+      "n_input_tokens": 35840,
+      "n_output_tokens": 1393,
+      "n_cache_tokens": 27392
+    },
+    "native_tool_calls": null,
+    "native_usage_events": null,
+    "client_reported_usd": null,
+    "billed_usd": null
+  },
+  {
+    "entry": "deepseek-harness",
+    "kind": "product",
+    "status": "graded",
+    "error_type": null,
+    "reward": 0.0,
+    "official_tests": 2,
+    "official_tests_passed": 0,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "failed",
+      "test_summary_structure_and_counts": "failed"
+    },
+    "requested_model": "deepseek-flash",
+    "reported_model": null,
+    "started_at": "2026-11-07T19:19:40.845878Z",
+    "agent_seconds": 56.278,
+    "wall_seconds": 97.299,
+    "model_steps": null,
+    "terminal_calls": 0,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_tool_calls": null,
+    "native_usage_events": [
+      {
+        "inputTokens": 883,
+        "outputTokens": 87,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalTokens": 970
+      },
+      {
+        "inputTokens": 226,
+        "outputTokens": 642,
+        "cacheReadTokens": 768,
+        "cacheWriteTokens": 0,
+        "totalTokens": 1636
+      },
+      {
+        "inputTokens": 252,
+        "outputTokens": 165,
+        "cacheReadTokens": 1408,
+        "cacheWriteTokens": 0,
+        "totalTokens": 1825
+      },
+      {
+        "inputTokens": 185,
+        "outputTokens": 122,
+        "cacheReadTokens": 1664,
+        "cacheWriteTokens": 0,
+        "totalTokens": 1971
+      },
+      {
+        "inputTokens": 203,
+        "outputTokens": 164,
+        "cacheReadTokens": 1792,
+        "cacheWriteTokens": 0,
+        "totalTokens": 2159
+      },
+      {
+        "inputTokens": 135,
+        "outputTokens": 85,
+        "cacheReadTokens": 2048,
+        "cacheWriteTokens": 0,
+        "totalTokens": 2268
+      },
+      {
+        "inputTokens": 244,
+        "outputTokens": 80,
+        "cacheReadTokens": 2048,
+        "cacheWriteTokens": 0,
+        "totalTokens": 2372
+      },
+      {
+        "inputTokens": 220,
+        "outputTokens": 658,
+        "cacheReadTokens": 2176,
+        "cacheWriteTokens": 0,
+        "totalTokens": 3054
+      },
+      {
+        "inputTokens": 134,
+        "outputTokens": 770,
+        "cacheReadTokens": 2944,
+        "cacheWriteTokens": 0,
+        "totalTokens": 3848
+      },
+      {
+        "inputTokens": 160,
+        "outputTokens": 411,
+        "cacheReadTokens": 3712,
+        "cacheWriteTokens": 0,
+        "totalTokens": 4283
+      },
+      {
+        "inputTokens": 211,
+        "outputTokens": 3013,
+        "cacheReadTokens": 4096,
+        "cacheWriteTokens": 0,
+        "totalTokens": 7320
+      },
+      {
+        "inputTokens": 176,
+        "outputTokens": 1436,
+        "cacheReadTokens": 7168,
+        "cacheWriteTokens": 0,
+        "totalTokens": 8780
+      }
+    ],
+    "client_reported_usd": null,
+    "billed_usd": null
+  },
+  {
+    "entry": "codex",
+    "kind": "product",
+    "status": "graded",
+    "error_type": null,
+    "reward": 0.0,
+    "official_tests": 2,
+    "official_tests_passed": 0,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "failed",
+      "test_summary_structure_and_counts": "failed"
+    },
+    "requested_model": "gpt-6.1-sol",
+    "reported_model": null,
+    "started_at": "2026-11-07T19:22:45.031337Z",
+    "agent_seconds": 35.318,
+    "wall_seconds": 71.376,
+    "model_steps": null,
+    "terminal_calls": 2,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_tool_calls": 2,
+    "native_usage_events": [
+      {
+        "input_tokens": 64615,
+        "cached_input_tokens": 52352,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 751,
+        "reasoning_output_tokens": 67
+      }
+    ],
+    "client_reported_usd": null,
+    "billed_usd": null
+  },
+  {
+    "entry": "opencode-deepseek",
+    "kind": "product",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "requested_model": "deepseek/deepseek-flash",
+    "reported_model": null,
+    "started_at": "2026-11-07T19:24:02.803730Z",
+    "agent_seconds": 11.971,
+    "wall_seconds": 47.617,
+    "model_steps": null,
+    "terminal_calls": 3,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_tool_calls": 3,
+    "native_usage_events": [
+      {
+        "total": 6424,
+        "input": 604,
+        "output": 60,
+        "reasoning": 0,
+        "cache": {
+          "write": 0,
+          "read": 5760
+        }
+      },
+      {
+        "total": 13983,
+        "input": 7022,
+        "output": 429,
+        "reasoning": 132,
+        "cache": {
+          "write": 0,
+          "read": 6400
+        }
+      },
+      {
+        "total": 14274,
+        "input": 214,
+        "output": 74,
+        "reasoning": 34,
+        "cache": {
+          "write": 0,
+          "read": 13952
+        }
+      },
+      {
+        "total": 14388,
+        "input": 259,
+        "output": 49,
+        "reasoning": 0,
+        "cache": {
+          "write": 0,
+          "read": 14080
+        }
+      }
+    ],
+    "client_reported_usd": null,
+    "billed_usd": null
+  },
+  {
+    "entry": "claude-code-deepseek",
+    "kind": "product",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "requested_model": "deepseek-flash",
+    "reported_model": "deepseek-flash",
+    "started_at": "2026-11-07T19:24:56.669628Z",
+    "agent_seconds": 18.415,
+    "wall_seconds": 56.531,
+    "model_steps": null,
+    "terminal_calls": 5,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_tool_calls": 5,
+    "native_usage_events": [
+      {
+        "input_tokens": 8836,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 38144,
+        "output_tokens": 1620
+      }
+    ],
+    "client_reported_usd": 0.103752,
+    "billed_usd": null
+  }
+]

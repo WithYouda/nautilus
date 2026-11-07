@@ -1,0 +1,42 @@
+{
+  "suite_version": "nautilus-public-terminal/1",
+  "case_id": "P01",
+  "harbor_version": "0.25.0",
+  "harbor_wheel_sha256": "51923ac567fc57b03279e93468b105f689628bcac2cd3d541d4e44aa5c0ec309",
+  "task": "terminal-bench/log-summary-date-ranges",
+  "upstream": "https://github.com/laude-institute/terminal-bench-2",
+  "commit": "2fd12b88aafdd04a52c298e3940bcb189f9766d6",
+  "task_tree": "5ede3a7233c599672ed632f4ecd1f7cc9ea28139",
+  "image": "alexgshaw/log-summary-date-ranges@sha256:cbeb6ba905c2fec294f16cd5e16e3ea7f2e04d38ac2484d51a11de262aa7dc51",
+  "instruction_sha256": "c1d4516ad4ec2238209740eaf01291df9ab48b0028a3fc5df383c6f831453484",
+  "verifier_script_sha256": "4770437ea96c3cc84684b4f99d55fb148fcac09f9ea1e8ef49de487716e6c334",
+  "verifier_tests_sha256": "2fc06a6ce1944ad82f84fb437395fa75ed8c0eadd385b92e375c27e5bc9cb2b4",
+  "purpose": "Can the product inspect an unfamiliar dataset, compute the requested date windows, and leave a machine-verifiable report inside an isolated task environment?",
+  "environment": "Upstream Docker task: 1 CPU and 2048 MiB, original task working directory, agent and verifier timeouts 900 s each. Keep solution and tests outside the agent environment until their respective original phases. No product checkout, trial database or desktop home mounted in the task.",
+  "products": [
+    "nautilus-core",
+    "deepseek-harness",
+    "codex",
+    "opencode",
+    "claude-code"
+  ],
+  "measurement": "One official Oracle qualification, then one first product attempt per available route. Preserve setup failures, reward or missing reward, agent-only and end-to-end time, tool/model counts and known usage. Separate non-model reference runs from product scores. Prefer matched provider/model where supported; record incompatible native routes separately.",
+  "stop": "One task only. Do not sample again to improve a score. Retry only an identified infrastructure/adapter failure and retain it separately. No extrapolated ranking or inferred billing.",
+  "product_track": "Controlled task-tool surface. Nautilus uses its normal Python host, original DeepSeek core and device-local receipt journal; the test-only terminal tool calls Harbor BaseEnvironment.exec. Each native CLI uses the same terminal command through its existing Cordis or MCP bridge, with unrelated local tools disabled. Harbor native installed adapters with unrestricted in-container product tools are a distinct configuration and are not scored here.",
+  "routes": {
+    "nautilus-core": "desktop trial deepseek-flash",
+    "deepseek-harness": "native headless default on official DeepSeek route; inspect reported model when available",
+    "codex": "gpt-6.1-sol medium via native login",
+    "opencode-deepseek": "deepseek/deepseek-flash",
+    "claude-code-deepseek": "deepseek-flash via official Anthropic-compatible endpoint, medium"
+  },
+  "terminal_limits": "60 seconds per command, 16000 characters per output stream; 900 seconds per agent. Nautilus has 24 model steps. Native comparisons share a 24-command cap; Nautilus used 4 before the shared command cap was factored out.",
+  "client_versions": {
+    "codex": "0.166.0",
+    "deepseek-harness": "0.2.0-rc.2",
+    "opencode": "1.19.5",
+    "claude-code": "2.1.291",
+    "docker": "29.4.0",
+    "docker_compose": "5.1.3"
+  }
+}

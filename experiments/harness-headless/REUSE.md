@@ -140,3 +140,7 @@ R12 首次直接加载 npm 发布的 `@deepseek-ai/dsh-compaction@0.2.2-rc.1` �
 ## H4 · 可调参数作品
 
 桌面沿用项目锁定的 Playwright 1.62.1，按真实控件和 Chromium 渲染框核验。Android 私有观察器适配其 range fill 的设置、浏览器规范值回读、input/change 分派语义，并在候选运行前保存 DOM 原始方法，校验本次命中的实际目标。打包时从同一依赖复制 LICENSE、NOTICE。作品模型与检查器共用已有 DeepSeek 循环和回执，学习室没有新增任意脚本工具。[Playwright 来源](https://github.com/microsoft/playwright/blob/v1.62.1/packages/injected/src/injectedScript.ts) · [N09 结果](results/2026-11-08-speed-distance/README.md)
+
+## H5 · Harbor 公共任务
+
+P01 直接加载发布的 Harbor 0.25.0，使用 BaseAgent、Docker 环境、原任务、Oracle、verifier 和其结果格式。Nautilus 仍由正式的 DeepSeek 核心/Python 宿主执行；仅评测适配器能调用 Harbor 的任务终端。四个原生 CLI 使用已有 Cordis/MCP 接入同一受限工具。Harbor 的安装型 Codex、OpenCode、Claude Code adapter 未用于这个共享工具组，不把该结果称为各产品全工具默认表现。[冻结清单](evaluation/p01-suite.json) · [实际结果和接入范围](results/2026-11-08-public-terminal/README.md)。

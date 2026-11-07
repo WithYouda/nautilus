@@ -111,3 +111,25 @@ N02 复用了已有正常资料回答、来源版本及外发检查。N03/N04 �
 ## N09 可调参数
 
 空白学习室的 `n05_app.py --suite n09-suite.json` 和原件修正的 `n06_app.py --case N09-repair` 均使用已记录的正常 App 参数。两份发布作品可直接用 `N09/speed-distance-v3` 和现有桌面浏览器离线复评；原始评分、来源、预览及首轮失败均保留。[速度与路程](../results/2026-11-08-speed-distance/README.md)
+
+## P01 公开任务
+
+冻结的 Terminal-Bench 任务、文件校验值、镜像摘要和路由见 [p01-suite.json](p01-suite.json)。安装 Harbor 0.25.0 到单独的 Python 3.12 环境，校验发行 wheel；将已有项目 venv 的 site-packages 通过该隔离环境的 .pth 加在末尾以加载 Nautilus 依赖，不变更正式 App 依赖。在上游仓库检出冻结提交的任务目录并拉取对应镜像。Docker 和 Compose 负责独立任务环境，原版评分脚本还需要联网取得其声明的依赖。
+
+以仓库根为工作目录。下列参数使用本机的实际路径。作业目录只放公开任务的临时记录；每个新测量使用独立作业名，保留首次失败。脚本会核对发行版本、任务树及镜像摘要。
+
+```sh
+export NAUTILUS_BENCH_TRIAL="$PWD/tmp/nautilus-trial-20260919"
+export NAUTILUS_BENCH_NODE="/home/kingdom/.nvm/versions/node/v24.21.0/bin/node"
+export NAUTILUS_BENCH_MCP_PYTHON="$PWD/tmp/harness-product-pilot/pyenv/bin/python"
+export NAUTILUS_BENCH_OPENCODE="$PWD/tmp/harness-product-pilot/tooling/node_modules/.bin/opencode"
+HARBOR_PY="$PWD/tmp/harness-harbor/venv/bin/python"
+P01="$PWD/tmp/harness-harbor/terminal-bench/log-summary-date-ranges"
+JOBS="$(mktemp -d)"
+"$HARBOR_PY" experiments/harness-headless/evaluation/public_terminal_job.py oracle --task "$P01" --jobs "$JOBS"
+# 产品名可选 nautilus、deepseek-harness、codex、opencode-deepseek、claude-code-deepseek。
+"$HARBOR_PY" experiments/harness-headless/evaluation/public_terminal_job.py nautilus --task "$P01" --jobs "$JOBS"
+python3 experiments/harness-headless/evaluation/public_terminal_results.py "$JOBS"
+```
+
+首次 5 个产品和一次 Oracle 均已有结果，普通阅读和复核无需重新调用模型。[成绩及范围](../results/2026-11-08-public-terminal/README.md)
