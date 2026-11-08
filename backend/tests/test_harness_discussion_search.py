@@ -261,7 +261,7 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
         original = tuple(turn)
         service = client.app.state.discussions
         with pytest.raises(HarnessJournalError, match='explicit_continue_required'):
-            await service.checked_continuation(IDENTITY, did, tid)
+            client.portal.call(lambda: service.checked_continuation(IDENTITY, did, tid))
         async def continue_authorized():
             return await service.checked_continuation(IDENTITY, did, tid, continue_authorized=True)
         continuation = client.portal.start_task_soon(continue_authorized)
@@ -272,7 +272,9 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
         assert len(provider.steps) == len(provider.reviews) == 1 and not provider.searches
         assert decide(client, old_consent, 'approve').status_code == 409
         assert decide(client, item, 'approve').status_code == 200
-        assert continuation.result(timeout=10)[0] == REPLY
+        result = continuation.result(timeout=10)
+        new_turn = next(item for item in result['turns'] if item.get('retry_of') == tid)
+        assert new_turn['assistant_content'] == REPLY and new_turn['status'] == 'succeeded'
         assert len(provider.steps) == 2 and len(provider.searches) == 1
         assert provider.searches[0]['query'] == CONTINUED_QUERY
         assert tuple(db.fetchone('SELECT * FROM learning_discussion_turn WHERE id=?', (tid,))) == original

@@ -1,7 +1,9 @@
 """Bind a discussion attempt to its own frozen prompt, evidence and core session."""
 import asyncio
+from copy import deepcopy
 import json
 import logging
+from uuid import uuid4
 
 from .discussion_prompt import build_messages, history_rows
 from .generative_ui import add_prompt as generative_prompt
@@ -10,10 +12,11 @@ from .outbound import RunOutbound
 from .outbound_review import OutboundReview
 from .providers import build_provider, ProviderError
 from .search_runtime import SearchToolset, merge_knowledge_reference
-from .teaching_runtime import TeachingStream, adopt, public as teaching_public
+from .teaching_runtime import TeachingStream, adopt, remap as remap_teaching
 from .harness_journal import HarnessJournal, HarnessJournalError, digest
 from .harness_references import HarnessReferences, PromptReference
 from .harness_stream import harness_stream
+from .core.learning import utc_timestamp
 
 
 class DiscussionExecution:
@@ -260,7 +263,8 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
             outbound=outbound, knowledge=knowledge, strict_only=bool(frozen and frozen['mode'] == 'only' and knowledge),
             policy_time=executor.get('policy_time'), policy_public_query=executor.get('policy_query'))
 
-    parts = []
+    parts, reasoning = [], []
+    model_turn = None
     record = snapshot.get('teaching')
     decoder = TeachingStream(record) if record else None
     async with asyncio.timeout(config.timeout_seconds) as deadline:
@@ -272,18 +276,24 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
         async for chunk in chunks:
             if chunk.kind == 'content':
                 parts.append(chunk.text)
+            elif chunk.kind == 'reasoning':
+                reasoning.append(chunk.text)
+            elif chunk.kind == 'model_turn':
+                model_turn = json.loads(chunk.text)
     check()
     reply = ''.join(parts)
     if not reply.strip():
         raise ProviderError('未取得完整的讨论回答。', 'empty_response')
-    if decoder:
-        completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
-            (owner, attempt))
-        if completed is None:
-            raise HarnessJournalError('not_resumable')
-        adopt(record, decoder.proposal(), body=reply, user_text=turn['user_content'], at=completed[0],
-            not_applied_reason=decoder.not_applied_reason, reply_start=decoder.reply_start)
-    return reply, teaching_public(snapshot, 'succeeded')
+    completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
+        (owner, attempt))
+    if completed is None:
+        raise HarnessJournalError('not_resumable')
+    return {'reply': reply, 'reasoning': ''.join(reasoning), 'model_turn': model_turn,
+        'proposal': decoder.proposal() if decoder else None,
+        'reply_start': decoder.reply_start if decoder else 0,
+        'not_applied_reason': decoder.not_applied_reason if decoder else None,
+        'finished_at': completed['updated_at'], 'snapshot': snapshot,
+        'source_scope': execution.scope, 'search_trace': execution.trace}
 
 
 def reconcile_discussion_outputs(service):
@@ -302,14 +312,94 @@ def reconcile_discussion_outputs(service):
         finish_journal(journal,row['status'],row['reason'])
 
 
+def continuation_request_key(turn_id):
+    return f'continue:{turn_id}'
+
+
+def _publish_continued_version(service, identity, discussion, turn, continuation):
+    """Publish a completed continuation as a sibling answer version, preserving the interrupted turn."""
+    owner, discussion_id, source_turn_id = discussion['owner_id'], discussion['id'], turn['id']
+    request_key = continuation_request_key(source_turn_id)
+    existing = service.db.fetchone('SELECT id FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
+        (discussion_id, request_key))
+    if existing:
+        return service.get(identity, discussion_id)
+
+    new_id = str(uuid4())
+    snapshot = deepcopy(continuation['snapshot'])
+    reply = snapshot.get('reply') or {}
+    reply['retry_of'] = source_turn_id
+    reply['requested_parent'] = reply.get('parent_turn_id')
+    reply['edit_of'] = None
+    snapshot['reply'] = reply
+    snapshot['source_scope'] = continuation['source_scope']
+    snapshot['search_trace'] = continuation['search_trace']
+    if continuation['model_turn'] is not None:
+        snapshot['model_turn'] = continuation['model_turn']
+    snapshot.pop('generation_trace', None)
+
+    history_ids = reply.get('history_turn_ids', [])
+    remap_ids = {identifier: identifier for identifier in history_ids}
+    if reply.get('parent_turn_id'):
+        remap_ids[reply['parent_turn_id']] = reply['parent_turn_id']
+    remap_ids[source_turn_id] = new_id
+    remap_teaching(snapshot, remap_ids)
+    if snapshot.get('teaching') is not None:
+        adopt(snapshot['teaching'], continuation['proposal'], body=continuation['reply'],
+            user_text=turn['user_content'], at=continuation['finished_at'],
+            not_applied_reason=continuation['not_applied_reason'], reply_start=continuation['reply_start'])
+
+    created_at = utc_timestamp()
+    published = False
+    with service.db.transaction(immediate=True) as c:
+        current = c.execute('''SELECT t.status,t.reason,t.provider_snapshot_json,d.purged_at,v.purged_at AS verification_purged,
+                s.purged_at AS submission_purged
+            FROM learning_discussion_turn t JOIN learning_question_discussion d ON d.id=t.discussion_id
+            JOIN learning_verification v ON v.owner_id=d.owner_id AND v.id=d.verification_id
+            LEFT JOIN learning_verification_submission s ON s.owner_id=d.owner_id AND s.id=d.submission_id
+            WHERE t.id=? AND d.id=? AND d.owner_id=?''', (source_turn_id, discussion_id, owner)).fetchone()
+        if (current is None or current['status'] != 'failed' or current['reason'] != 'interrupted'
+                or current['purged_at'] is not None or current['verification_purged'] is not None
+                or current['submission_purged'] is not None):
+            raise HarnessJournalError('not_resumable')
+        existing = c.execute('SELECT id FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
+            (discussion_id, request_key)).fetchone()
+        if not existing:
+            c.execute('''INSERT INTO learning_discussion_turn
+                (id,discussion_id,request_key,user_content,assistant_content,reasoning_content,status,reason,
+                 sources_json,provider_snapshot_json,created_at,finished_at)
+                VALUES (?,?,?,?,?,?,'succeeded',NULL,?,?,?,?)''',
+                (new_id, discussion_id, request_key, turn['user_content'], continuation['reply'],
+                 continuation['reasoning'] or None, turn['sources_json'], json.dumps(snapshot, ensure_ascii=False),
+                 created_at, continuation['finished_at']))
+            if service.current_state is not None:
+                service.current_state.advance(owner, 'discussion', discussion_id, new_id, c)
+            published = True
+
+    if not published:
+        return service.get(identity, discussion_id)
+
+    journal = HarnessJournal(service.db, service.chats.materials.workspace_gate, owner=owner,
+        run_id=snapshot['attempt_id'], check=lambda: None, bodies_authorized=True)
+    finish_journal(journal, 'succeeded', None)
+    if service.suggestions:
+        service.suggestions.schedule(owner, 'discussion', discussion_id, new_id)
+    return service.get(identity, discussion_id)
+
+
 async def continue_discussion(service, identity, discussion_id, turn_id, *, authorized=False):
-    """Return the recovered text and teaching outcome without publishing an answer version."""
+    """Resume an explicit interrupted run and publish its result as a new answer version."""
     if authorized is not True:
         raise HarnessJournalError('explicit_continue_required')
     if service.harness is None:
         raise HarnessJournalError('not_resumable')
     owner = service.learning.principal(identity).owner_id
     discussion = service._owned(owner, discussion_id)
+    request_key = continuation_request_key(turn_id)
+    existing = service.db.fetchone('SELECT id FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
+        (discussion_id, request_key))
+    if existing:
+        return service.get(identity, discussion_id)
     def owned_turn():
         row = service.db.fetchone("""SELECT t.* FROM learning_discussion_turn t
             JOIN learning_question_discussion d ON d.id=t.discussion_id
@@ -323,11 +413,16 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
     preparation = snapshot.get('preparation') or {}
     existing_run = service.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?', (owner, attempt)) if attempt else None
     if preparation.get('response_ready') and existing_run is None:
-        return await _continue_prepared_discussion(service, identity, discussion, turn, snapshot)
+        continuation = await _continue_prepared_discussion(service, identity, discussion, turn, snapshot)
+        return _publish_continued_version(service, identity, discussion, turn, continuation)
     executor = snapshot.get('executor') or {}
     if executor.get('kind') != 'deepseek_core' or executor.get('version') != 1:
         raise HarnessJournalError('not_resumable')
+    from .learning_domain import DomainError
+    from .source_runtime import public_scope
     attempt = snapshot['attempt_id']
+    if not snapshot.get('source_digest'):
+        raise HarnessJournalError('not_resumable')
     refs = json.loads(turn['sources_json'] or '[]')
     def active():
         current = service.db.fetchone("""SELECT 1 FROM learning_discussion_turn t
@@ -337,11 +432,24 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
             (turn_id,discussion_id,owner,attempt))
         if current is None:
             raise HarnessJournalError('not_resumable')
+        state_revision = snapshot.get('current_state_revision')
+        if state_revision is not None:
+            state = service.db.fetchone('''SELECT revision,source_scope_json FROM learning_conversation_current_state
+                WHERE owner_id=? AND kind='discussion' AND scope_id=?''', (owner, discussion_id))
+            if (state is None or state['revision'] != state_revision
+                    or json.loads(state['source_scope_json']) != snapshot.get('source_request', {'mode':'unspecified','version_ids':[]})):
+                raise HarnessJournalError('source_scope_changed')
         if any(service._resolve(owner,discussion['delegation_id'],ref) is None for ref in refs):
             raise HarnessJournalError('source_unavailable')
         return True
 
     active()
+    try:
+        source = service._source(identity, discussion)
+    except DomainError as error:
+        raise HarnessJournalError('source_unavailable') from error
+    if digest(source) != snapshot['source_digest']:
+        raise HarnessJournalError('source_unavailable')
     if service.model_control is None:
         profile, config = service.verification._runtime(owner,discussion['session_id'])
     else:
@@ -355,16 +463,32 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         raise HarnessJournalError('configuration_changed')
     provider = build_provider(config,transport=service.verification.transport)
     materials = service.chats.materials
-    source = service._source(identity,discussion)
     selection = dict(snapshot.get('source_request') or {'mode':'unspecified','version_ids':[]})
     scope = snapshot.get('source_scope') or {}
     if scope.get('purged'):
         raise HarnessJournalError('source_unavailable')
     if scope.get('conflict_policy'):
         selection['conflict_policy'] = scope['conflict_policy']
-    frozen = materials.freeze(identity,'discussion',discussion_id,selection,_read_only=True)
+    try:
+        frozen = materials.freeze(identity,'discussion',discussion_id,selection,_read_only=True)
+    except DomainError as error:
+        raise HarnessJournalError('source_unavailable') from error
     if frozen is not None:
-        frozen['knowledge_references'] = scope.get('knowledge_references',[])
+        if 'knowledge_references' in scope:
+            frozen['knowledge_references'] = scope['knowledge_references']
+        current_scope = public_scope(frozen)
+        expected_scope = deepcopy(scope)
+        selected_ids = expected_scope.get('selection_version_ids', expected_scope.get('version_ids', []))
+        if expected_scope.get('knowledge_references'):
+            expected_scope['version_ids'] = list(selected_ids)
+            expected_scope['materials'] = [item for item in expected_scope.get('materials', [])
+                                           if item.get('id') in selected_ids]
+            expected_scope['material_ids'] = list(dict.fromkeys(
+                item['material_id'] for item in expected_scope['materials']))
+            expected_scope.pop('knowledge_references', None)
+            current_scope.pop('knowledge_references', None)
+        if current_scope != expected_scope:
+            raise HarnessJournalError('source_unavailable')
     search_service = getattr(service.chats,'search_service',None)
     search_run = search_service.prepare(owner,snapshot.get('search_request'),config.provider_kind) if search_service else None
     hits = []
@@ -403,20 +527,28 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         stream = execution.stream(provider,messages,source_refs(discussion,snapshot,history,refs),toolset,search_run,continuing=True)
         record = snapshot.get('teaching')
         decoder = TeachingStream(record) if record else None
-        parts = []
+        parts, reasoning = [], []
+        model_turn = None
         chunks = decoder.filter(stream) if decoder else stream
         async for chunk in chunks:
             if chunk.kind=='content':
                 parts.append(chunk.text)
+            elif chunk.kind=='reasoning':
+                reasoning.append(chunk.text)
+            elif chunk.kind=='model_turn':
+                model_turn = json.loads(chunk.text)
     check()
     reply = ''.join(parts)
     if not reply.strip():
         raise ProviderError('未取得完整的讨论回答。','empty_response')
-    if decoder:
-        completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
-                                        (owner,attempt))
-        if completed is None:
-            raise HarnessJournalError('not_resumable')
-        adopt(record,decoder.proposal(),body=reply,user_text=turn['user_content'],at=completed[0],
-              not_applied_reason=decoder.not_applied_reason,reply_start=decoder.reply_start)
-    return reply, teaching_public(snapshot,'succeeded')
+    completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
+                                    (owner,attempt))
+    if completed is None:
+        raise HarnessJournalError('not_resumable')
+    continuation = {'reply':reply,'reasoning':''.join(reasoning),'model_turn':model_turn,
+        'proposal':decoder.proposal() if decoder else None,
+        'reply_start':decoder.reply_start if decoder else 0,
+        'not_applied_reason':decoder.not_applied_reason if decoder else None,
+        'finished_at':completed['updated_at'],'snapshot':snapshot,
+        'source_scope':execution.scope,'search_trace':execution.trace}
+    return _publish_continued_version(service, identity, discussion, turn, continuation)

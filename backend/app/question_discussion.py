@@ -35,6 +35,8 @@ class QuestionDiscussionService:
         self.records = LearningRecords(verification)
         self.tasks = {}
         self.recorders = {}
+        self.continuation_locks = {}
+        self.continuation_busy = set()
         self.current_state = None
         self.suggestions = None
         self.model_control = getattr(self.chats, 'model_control', None)
@@ -174,7 +176,7 @@ class QuestionDiscussionService:
             reply = json.loads(turn['provider_snapshot_json']).get('reply', {})
             turn['parent_turn_id'] = reply.get('parent_turn_id') if reply else previous
             previous = turn['id']
-        turns = [self._public_turn(owner, discussion['delegation_id'], turn) for turn in turns]
+        turns = [self._public_turn(owner, discussion['delegation_id'], turn, discussion_id) for turn in turns]
         try:
             if self.model_control is not None:
                 effective = self.model_control.get(owner, 'discussion', discussion_id)['effective']
@@ -201,7 +203,7 @@ class QuestionDiscussionService:
                     evaluation_id=discussion['evaluation_id'], help_displays={} if discussion['purged_at'] else evaluation_snapshot.get('help_displays') or {},
                     question_id=discussion['question_id'], purged=bool(discussion['purged_at']), source=source, turns=turns, provider_protocol=protocol)
 
-    def _public_turn(self, owner, delegation_id, turn):
+    def _public_turn(self, owner, delegation_id, turn, discussion_id):
         turn = dict(turn)
         snapshot = json.loads(turn.pop('provider_snapshot_json'))
         from .model_control import public_snapshot
@@ -224,6 +226,20 @@ class QuestionDiscussionService:
         turn['question_id'] = reply.get('question_id', turn['id'])
         turn['question_version_id'] = reply.get('question_version_id', turn['question_id'])
         turn['parent_turn_id'] = reply.get('parent_turn_id', turn.get('parent_turn_id'))
+        turn['retry_of'] = reply.get('retry_of')
+        turn['can_continue'] = False
+        executor = snapshot.get('executor') or {}
+        if (self.harness is not None and turn['status'] == 'failed' and turn.get('reason') == 'interrupted'
+                and snapshot.get('attempt_id') and executor.get('kind') == 'deepseek_core' and executor.get('version') == 1):
+            from .harness_discussion import continuation_request_key
+            run = self.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
+                (owner, snapshot['attempt_id']))
+            prepared_without_run = bool((snapshot.get('preparation') or {}).get('response_ready')) and run is None
+            resumable_run = run is not None and run['state'] in {'interrupted', 'succeeded'}
+            already_published = self.db.fetchone('SELECT 1 FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
+                (discussion_id, continuation_request_key(turn['id'])))
+            if not already_published and (prepared_without_run or resumable_run):
+                turn['can_continue'] = True
         turn['help_record'] = public_help(snapshot, turn.get('assistant_content'), turn['status'], turn.get('finished_at'))
         turn['teaching'] = teaching.public(snapshot, turn['status'])
         from .interactive_learning import definitions
@@ -300,6 +316,8 @@ class QuestionDiscussionService:
             raise DomainError('verification_response_required', 422)
         owner = self.learning.principal(identity).owner_id
         discussion = self._owned(owner, discussion_id)
+        if discussion_id in self.continuation_busy:
+            raise DomainError('discussion_busy', 409)
         existing_turn = self.db.fetchone('SELECT id FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
                                          (discussion_id, request_key))
         if not existing_turn and (search or {}).get('mode') == 'native':
@@ -511,7 +529,13 @@ class QuestionDiscussionService:
 
     async def checked_continuation(self, identity, discussion_id, turn_id, *, continue_authorized=False):
         from .harness_discussion import continue_discussion
-        return await continue_discussion(self,identity,discussion_id,turn_id,authorized=continue_authorized)
+        lock = self.continuation_locks.setdefault(discussion_id, asyncio.Lock())
+        async with lock:
+            self.continuation_busy.add(discussion_id)
+            try:
+                return await continue_discussion(self,identity,discussion_id,turn_id,authorized=continue_authorized)
+            finally:
+                self.continuation_busy.discard(discussion_id)
 
     def forget_purged_turns(self):
         for turn_id, task in list(self.tasks.items()):
@@ -567,7 +591,7 @@ class QuestionDiscussionService:
                 WHERE discussion_id=? AND id=?""", (discussion_id, turn_id))
             if turn is None:
                 raise DomainError('not_found', 404)
-            return {'turn': self._public_turn(owner, discussion['delegation_id'], turn), 'purged': bool(discussion['purged_at'])}
+            return {'turn': self._public_turn(owner, discussion['delegation_id'], turn, discussion_id), 'purged': bool(discussion['purged_at'])}
 
     async def stream(self, identity, discussion_id, turn_id):
         # Read persisted snapshots rather than replaying private text from an event cache.

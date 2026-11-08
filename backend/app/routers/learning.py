@@ -546,6 +546,27 @@ async def send_discussion_message(discussion_id: str, payload: QuestionDiscussio
         raise HTTPException(status_code=409 if isinstance(error, ConversationConflict) else 400, detail=str(error)) from error
 
 
+@router.post("/discussions/{discussion_id}/turns/{turn_id}/continue")
+async def continue_discussion_turn(discussion_id: str, turn_id: str, request: Request,
+                                   identity: dict[str, Any] = Depends(current_identity)):
+    from ..harness_journal import HarnessJournalError
+    from ..providers import ProviderError
+    try:
+        return await request.app.state.discussions.checked_continuation(
+            identity, discussion_id, turn_id, continue_authorized=True)
+    except HarnessJournalError as error:
+        messages = {
+            'source_unavailable': '题目或引用的历史来源已变化，无法继续这次回复。',
+            'source_scope_changed': '当前资料范围已变化，无法继续这次回复。请核对资料后重新提问。',
+            'configuration_changed': '提供方配置已变化，无法继续原请求。请核对配置后重新提问。',
+            'content_purged': '这次执行内容已清除，无法续接。',
+            'not_resumable': '这次回复目前无法续接，请重新提问。',
+        }
+        raise HTTPException(status_code=409, detail=messages.get(str(error), '这次回复无法继续，请重新提问。')) from error
+    except ProviderError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
 @router.post('/discussions/{discussion_id}/turns/{turn_id}/help-display')
 def record_discussion_display(discussion_id: str, turn_id: str, payload: HelpDisplayRequest,
                               request: Request, identity: dict[str, Any] = Depends(current_identity)):

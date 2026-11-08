@@ -147,8 +147,9 @@ def worker(root,window):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('window',['pending','completed','knowledge'])
-async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,window):
+@pytest.mark.parametrize(('window','change'),[
+    ('pending',None),('completed',None),('knowledge',None),('pending','question'),('knowledge','scope')])
+async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,window,change):
     require_core()
     proc = await asyncio.create_subprocess_exec(sys.executable,str(Path(__file__).resolve()),str(tmp_path),window,
         stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,start_new_session=True)
@@ -160,16 +161,17 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
         if proc.returncode is None: os.killpg(proc.pid,signal.SIGKILL)
         await proc.wait()
     assert proc.returncode == -signal.SIGKILL
-    if window=='knowledge':
+    if window=='knowledge' and change != 'scope':
         (tmp_path/'vault/note.md').write_text('matrix\nDIFFERENT-VAULT-CONTENT')
     sent=[]
     def model(request):
         body=json.loads(request.content);sent.append(body)
-        assert body['stream'] and not any('history_query' in m.get('content','') for m in body['messages'] if isinstance(m.get('content'),str))
+        if body.get('stream'):
+            assert not any('history_query' in m.get('content','') for m in body['messages'] if isinstance(m.get('content'),str))
         wire=json.dumps(body,ensure_ascii=False)
         if window=='knowledge':
             assert NOTE in wire and 'DIFFERENT-VAULT-CONTENT' not in wire and SUBMITTED not in wire
-            if len(sent)==1:
+            if sum(item.get('stream',False) for item in sent)==1:
                 return httpx.Response(200,text=chat_stream(local_call(params={'query':'comet'},call_id='continued-kb')))
             assert 'CONTINUED-NOTE-CONTENT' in wire
         else:assert SUBMITTED in wire
@@ -188,21 +190,50 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
         def before():
             return tuple(db.fetchone('SELECT * FROM learning_discussion_turn WHERE id=?',(tid,)))
         old=before()
+        service = app.state.discussions
+        if change == 'question':
+            verification_id=service._owned(IDENTITY['id'],did)['verification_id']
+            question_set=json.loads(db.fetchone('SELECT challenge_json FROM learning_verification WHERE id=?',(verification_id,))[0])
+            question_set['questions'][0]['prompt'] += '（题目已更新）'
+            with db.transaction(immediate=True) as c:
+                c.execute('UPDATE learning_verification SET challenge_json=? WHERE id=?',
+                    (json.dumps(question_set,ensure_ascii=False),verification_id))
+        elif change == 'scope':
+            choose_scope(client,did,{'mode':'unspecified','version_ids':[]})
+            choose_scope(client,did,snapshot['source_request'])
+        if change:
+            response=client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+            assert response.status_code == 409
+            assert not sent and before()==old
+            return
         for fragment in [SUBMITTED,NOTE]:
             assert all(fragment not in r[0] for r in db.fetchall('SELECT payload_json FROM learning_harness_event WHERE run_id=?',(rid,)))
             assert fragment not in db.fetchone('SELECT host_state_json FROM learning_harness_run WHERE id=?',(rid,))[0]
-        service = app.state.discussions
-        async def recover(ok=True):
-            return await service.checked_continuation(IDENTITY,did,tid,continue_authorized=ok)
         with pytest.raises(HarnessJournalError,match='explicit_continue_required'):
-            await recover(False)
-        text, teaching = await recover()
+            client.portal.call(lambda: service.checked_continuation(IDENTITY,did,tid,continue_authorized=False))
         expected = {'completed':0,'pending':1,'knowledge':2}[window]
-        assert text==REPLY and len(sent)==expected
+        if window == 'pending':
+            async def continue_once():
+                return await service.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            first = client.portal.start_task_soon(continue_once)
+            second = client.portal.start_task_soon(continue_once)
+            result = first.result(timeout=20)
+            repeated = second.result(timeout=20)
+            assert len(repeated['turns']) == len(result['turns'])
+        else:
+            response = client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+            assert response.status_code == 200, response.text
+            result = response.json()
+        assert sum(item.get('stream',False) for item in sent)==expected
+        new_turn = next(item for item in result['turns'] if item.get('retry_of') == tid)
+        assert new_turn['id'] != tid and new_turn['status'] == 'succeeded' and new_turn['assistant_content'] == REPLY
+        assert new_turn['question_id'] == next(item for item in result['turns'] if item['id'] == tid)['question_id']
         if window=='completed':
-            assert teaching['status']=='applied' and teaching['after']['step']['source_answer_id']==tid
+            assert new_turn['teaching']['status']=='applied' and new_turn['teaching']['after']['step']['source_answer_id']==new_turn['id']
         assert before()==old
-        assert await recover() == (text,teaching) and len(sent)==expected
+        repeat = client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+        assert repeat.status_code == 200 and sum(item.get('stream',False) for item in sent)==expected
+        assert len(repeat.json()['turns']) == len(result['turns'])
         assert before()==old
         if window=='completed':
             vid=service._owned(IDENTITY['id'],did)['verification_id']
@@ -210,14 +241,14 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
             assert db.fetchone('SELECT state FROM learning_harness_run WHERE id=?',(rid,))[0]=='purged'
         if window=='knowledge':
             evidence = db.fetchall("SELECT result_json FROM learning_harness_effect WHERE run_id=? AND tool_name='discussion_knowledge'",(rid,))
-            assert evidence and all('CONTINUED-NOTE-CONTENT' not in row[0] for row in evidence)
+            assert evidence and all(not row[0] or 'CONTINUED-NOTE-CONTENT' not in row[0] for row in evidence)
             saved_backup=backup(db,tmp_path/'discussion-backup.sqlite3')
             register_backup(db.database_path,saved_backup)
             choose_scope(client,did,{'mode':'unspecified','version_ids':[]})
             choose_scope(client,did,snapshot['source_request'])
-            with pytest.raises(HarnessJournalError,match='content_purged'):
-                await recover()
-            assert len(sent)==expected
+            repeat = client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+            assert repeat.status_code == 200 and len(repeat.json()['turns']) == len(result['turns'])
+            assert sum(item.get('stream',False) for item in sent)==expected
             vid=service._owned(IDENTITY['id'],did)['verification_id']
             result=post(client,BASE+'/verifications/'+vid+'/purge',{'confirmation':'PURGE'})
             assert result['purge']['status']=='complete'
@@ -225,9 +256,10 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
             with closing(sqlite3.connect(saved_backup)) as c:
                 assert c.execute('SELECT state FROM learning_harness_run WHERE id=?',(rid,)).fetchone()[0]=='purged'
                 assert c.execute('SELECT count(*) FROM learning_harness_event WHERE run_id=?',(rid,)).fetchone()[0]==0
-            with pytest.raises(HarnessJournalError,match='not_resumable'):
-                await recover()
-            assert len(sent)==expected
+            purged_repeat = client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+            assert purged_repeat.status_code == 200 and purged_repeat.json()['purged']
+            assert all(item['assistant_content'] is None for item in purged_repeat.json()['turns'])
+            assert sum(item.get('stream',False) for item in sent)==expected
 
 
 @pytest.mark.asyncio
@@ -251,7 +283,7 @@ async def test_process_cut_before_first_answer_reuses_preparation_and_rechecks_s
     sent=[]
     def model(request):
         body=json.loads(request.content);sent.append(body)
-        assert body['stream'], 'Recovery must not repeat a completed helper request'
+        assert body.get('stream'), 'Recovery must not repeat a completed helper request'
         if window == 'prepared_history':
             wire=json.dumps(body,ensure_ascii=False)
             assert 'registered phrase' in wire and '这是 registered phrase 的历史记录。' in wire
@@ -280,27 +312,27 @@ async def test_process_cut_before_first_answer_reuses_preparation_and_rechecks_s
                 return {'renderer':'text','visualization':'text','confidence':0.9,'source':'jev'}
             ui.decide=should_not_decide
             before=tuple(turn)
-            result=await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
-            assert result[0]==REPLY and len(sent)==1 and not decision_calls
+            response=client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue')
+            assert response.status_code == 200 and sum(item.get('stream',False) for item in sent)==1 and not decision_calls
+            result=response.json()
+            new_turn=next(item for item in result['turns'] if item.get('retry_of')==tid)
+            assert new_turn['assistant_content']==REPLY and new_turn['status']=='succeeded'
             assert tuple(db.fetchone('SELECT * FROM learning_discussion_turn WHERE id=?',(tid,)))==before
             assert db.fetchone('SELECT state FROM learning_harness_run WHERE id=?',(snapshot['attempt_id'],))[0]=='succeeded'
         elif window == 'prepared_history_purged':
             ref=json.loads(turn['sources_json'])[0]
             with db.transaction(immediate=True) as c:
                 c.execute("UPDATE learning_discussion_turn SET status='purged',assistant_content=NULL WHERE id=?",(ref['turn_id'],))
-            with pytest.raises(HarnessJournalError,match='source_unavailable'):
-                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue').status_code == 409
             assert not sent
         elif window == 'prepared_config':
             with app.state.database.transaction(immediate=True) as c:
                 c.execute('UPDATE provider_profile SET config_version=config_version+1 WHERE identity_id=? AND is_default=1 AND deleted_at IS NULL',(IDENTITY['id'],))
-            with pytest.raises(HarnessJournalError,match='configuration_changed'):
-                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue').status_code == 409
             assert not sent
         else:
             choose_scope(client,did,{'mode':'unspecified','version_ids':[]})
-            with pytest.raises(HarnessJournalError,match='source_scope_changed'):
-                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert client.post(f'{BASE}/discussions/{did}/turns/{tid}/continue').status_code == 409
             assert not sent
 
 
