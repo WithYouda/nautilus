@@ -10,6 +10,7 @@ from ..ai_runtime import AiRunManager
 from ..conversations import ConversationConflict, ConversationError
 from ..dependencies import ai_run_manager, conversation_service, current_identity
 from ..providers import ProviderError, ProviderConfig, build_provider, normalize_base_url
+from ..harness_journal import HarnessJournalError
 from ..schemas import (
     ConversationConfigRequest,
     ConversationCreateRequest,
@@ -684,6 +685,28 @@ async def send_message(
         "created": started["created"],
         "messages": service.list_messages(identity["id"], conversation_id),
     }
+
+
+@router.post("/conversations/{conversation_id}/messages/{message_id}/continue", status_code=status.HTTP_202_ACCEPTED)
+async def continue_message(conversation_id: str, message_id: str, request: Request,
+                          identity: dict[str, Any] = Depends(current_identity)) -> dict[str, Any]:
+    manager: AiRunManager = ai_run_manager(request)
+    try:
+        started = await manager.continue_interrupted(identity['id'], conversation_id, message_id)
+    except ConversationError as error:
+        _raise(error)
+    except HarnessJournalError as error:
+        messages = {
+            'source_unavailable': '本轮引用的内容已变化或不可用，无法继续。请重新确认资料后提问。',
+            'source_scope_changed': '当前资料范围已变化，无法继续原请求。请核对资料后重新提问。',
+            'configuration_changed': '提供方或搜索配置已变化，无法继续原请求。请核对设置后重新提问。',
+            'content_purged': '这次执行内容已清除，无法续接。',
+            'not_resumable': '这次回复目前无法续接，请重新提问。',
+        }
+        raise HTTPException(status_code=409, detail=messages.get(str(error), '这次回复无法继续，请重新提问。')) from error
+    service = conversation_service(request)
+    return {'run': _public_run(started['run']), 'created': started['created'],
+            'messages': service.list_messages(identity['id'], conversation_id)}
 
 
 @router.post("/conversations/{conversation_id}/messages/{message_id}/help-display")

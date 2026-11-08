@@ -605,6 +605,7 @@ export type AiMessage = {
   teaching?: TeachingRecord | null;
   source_scope?: AppliedSourceScope | null;
   attachment_version_ids?: string[];
+  can_continue?: boolean;
   branch_conclusion?: boolean;
   merge_sources?: MergeSource[];
   inherited_from?: { conversation_id: string; message_id: string } | null;
@@ -1263,6 +1264,12 @@ export function sendAiMessage(
   return request<AiSendResult>(`/api/ai/conversations/${conversationId}/messages`, {
     method: "POST",
     body: JSON.stringify({ content, client_message_id: clientMessageId, ...versions }),
+  });
+}
+
+export function continueAiMessage(conversationId: string, messageId: string): Promise<AiSendResult> {
+  return request<AiSendResult>(`/api/ai/conversations/${conversationId}/messages/${messageId}/continue`, {
+    method: 'POST',
   });
 }
 

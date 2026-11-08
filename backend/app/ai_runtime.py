@@ -11,7 +11,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 
-from .conversations import ConversationError, ConversationService
+from .conversations import ConversationConflict, ConversationError, ConversationService
 from .providers import ProviderChunk, ProviderConfig, ProviderError, build_provider
 from .learning_domain import DomainError
 from .search_runtime import external_stream, apply_native_event
@@ -63,6 +63,7 @@ class RunState:
     harness_journal: Any = None
     artifact_revision: Any = None
     artifact_publication: dict | None = None
+    continuation_source_run_id: str | None = None
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
@@ -186,6 +187,63 @@ class AiRunManager:
             raise ConversationError("无法启动 AI 运行") from error
         return {"run": run, "created": True}
 
+    async def continue_interrupted(self, identity_id, conversation_id, message_id):
+        if self.harness is None:
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+
+        def validate_source(source_run, snapshot):
+            executor = snapshot.get('executor') or {}
+            if executor.get('persistence') != 'references' or snapshot.get('coach'):
+                raise HarnessJournalError('not_resumable')
+            _profile, config, _model = self.conversations.runtime_for_conversation(
+                identity_id, conversation_id, snapshot.get('model_override'))
+            provider = build_provider(config, transport=self.transport)
+            source_state = RunState(run_id=source_run['id'], conversation_id=conversation_id,
+                identity_id=identity_id, response_message_id=source_run['response_message_id'])
+            self.harness._continuation_guard(provider, (self.conversations, source_state),
+                                             lambda: None, ('persistence',))
+            from .conversation_prompt import reload as reload_prompt
+            restored = reload_prompt(self.conversations, identity_id, source_run['id'])
+            from .source_runtime import scope_key
+            if scope_key(restored.get('frozen_scope')) != scope_key(snapshot.get('source_scope')):
+                raise HarnessJournalError('source_scope_changed')
+            search_request = snapshot.get('search_request') or {'mode': 'off'}
+            search_run = None
+            if self.conversations.search_service is not None:
+                try:
+                    search_run = self.conversations.search_service.prepare(identity_id, search_request, config.provider_kind)
+                except Exception as error:
+                    from .search_adapters import SearchError
+                    if isinstance(error, SearchError):
+                        raise HarnessJournalError('configuration_changed') from error
+                    raise
+            elif search_request.get('mode') != 'off':
+                raise HarnessJournalError('configuration_changed')
+            return {'messages': restored['messages'], 'provider_config': config,
+                    'search_run': search_run, 'frozen_scope': restored.get('frozen_scope')}
+
+        prepared = self.conversations.prepare_continuation(identity_id, conversation_id, message_id,
+            validate_source=validate_source)
+        run = prepared['run']
+        if not prepared['created']:
+            return {'run': run, 'created': False}
+        state = RunState(
+            started_at=time.monotonic(), run_id=run['id'], conversation_id=conversation_id,
+            identity_id=identity_id, response_message_id=run['response_message_id'],
+            search_trace=json.loads(run.get('config_snapshot_json') or '{}').get('search_trace',
+                {'mode': 'off', 'status': 'off', 'items': []}),
+            continuation_source_run_id=prepared['source_run_id'])
+        self._runs[state.run_id] = state
+        self._evict()
+        try:
+            state.task = asyncio.create_task(self._execute(state, prepared['messages'], prepared['provider_config'],
+                prepared.get('search_run'), None, prepared.get('frozen_scope'),
+                continuation_source_run_id=prepared['source_run_id']))
+        except Exception as error:
+            self._finish(state, 'failed', kind='startup_error', message='无法启动 AI 运行')
+            raise ConversationError('无法启动 AI 运行') from error
+        return {'run': run, 'created': True}
+
     def _evict(self) -> None:
         if len(self._runs) <= MAX_RETAINED_RUNS:
             return
@@ -203,6 +261,7 @@ class AiRunManager:
         search_run=None,
         public_search_query=None,
         frozen_scope=None,
+        continuation_source_run_id=None,
     ) -> None:
         stream: AsyncIterator[ProviderChunk] | None = None
         diagnostic = ProviderDiagnostics(getattr(self.conversations, 'diagnostics', None),
@@ -226,7 +285,7 @@ class AiRunManager:
                 diagnostic.on_generation = state.recorder.record_usage
                 async with asyncio.timeout(float(config.timeout_seconds)) as deadline:
                     snapshot = json.loads(self.conversations.owned_run(state.identity_id, state.run_id)['config_snapshot_json'])
-                    if not snapshot.get('coach'):
+                    if not snapshot.get('coach') and continuation_source_run_id is None:
                         from .generative_ui import add_prompt as add_generative_prompt
                         presentation = snapshot.get('presentation') or {'mode': 'model', 'revision': 0}
                         service = getattr(self.conversations, 'generative_ui', None)
@@ -289,13 +348,27 @@ class AiRunManager:
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
                             strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge)) if (
                                 knowledge or search_run is not None and search_run.selection['mode'] == 'external') else None
-                        with self.conversations.database.transaction() as connection:
-                            connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
-                                (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': self.harness.adapter_version,
-                                                        'persistence': 'memory',
-                                                        **({'coach_contract': 1} if snapshot.get('coach') else {})}}), state.run_id))
-                        stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
-                                                     conversation=(self.conversations, state))
+                        if continuation_source_run_id:
+                            source_run = self.conversations.owned_run(state.identity_id, continuation_source_run_id)
+                            source_state = RunState(run_id=continuation_source_run_id,
+                                conversation_id=state.conversation_id, identity_id=state.identity_id,
+                                response_message_id=source_run['response_message_id'])
+                            continuation_check, _ = self.harness._continuation_guard(provider,
+                                (self.conversations, source_state), check_request, ('persistence',))
+                            continuation_check()
+                            stream = self.harness.stream(provider, messages, check=continuation_check,
+                                toolset=toolset, conversation=(self.conversations, source_state),
+                                continue_authorized=True, read_completed=True)
+                            state.harness_journal = source_state.harness_journal
+                            state.artifact_revision = source_state.artifact_revision
+                        else:
+                            with self.conversations.database.transaction() as connection:
+                                connection.execute("UPDATE ai_run SET config_snapshot_json=json_patch(config_snapshot_json,?) WHERE id=? AND status='running'",
+                                    (json.dumps({'executor': {'kind': 'deepseek_core', 'adapter_version': self.harness.adapter_version,
+                                                            'persistence': 'memory',
+                                                            **({'coach_contract': 1} if snapshot.get('coach') else {})}}), state.run_id))
+                            stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
+                                                         conversation=(self.conversations, state))
                     elif knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
                         stream = external_stream(self.conversations.search_service, search_run, messages, provider,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
@@ -409,6 +482,8 @@ class AiRunManager:
         state.search_trace = trace
         if not self.conversations.save_search_trace(state.run_id, trace):
             raise asyncio.CancelledError()
+        if state.continuation_source_run_id:
+            self.conversations.save_continuation_search_trace(state.continuation_source_run_id, trace)
         self._broadcast(state, sse_event("search", {"run_id": state.run_id, "message_id": state.response_message_id, "trace": trace}))
 
     def _track_title_task(self, task: asyncio.Task) -> None:

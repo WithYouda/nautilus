@@ -20,7 +20,7 @@ from app.main import create_app
 from app.providers import build_provider
 from app.search_runtime import SearchToolset
 from conftest import build_settings
-from test_ai_conversations import authorize, configure_provider
+from test_ai_conversations import authorize, configure_provider, read_sse
 from test_conversation_branches import new_chat
 from test_harness_bridge import NODE, SCRIPT, require_core
 from test_knowledge_runtime import knowledge_selection, local_call
@@ -58,6 +58,33 @@ def crash_worker(root, window):
         response = client.post(f'/api/ai/conversations/{conversation}/messages', json={
             'content': 'Explain matrix', 'client_message_id': 'crash',
             'source_scope': knowledge_selection(connection), 'search': {'mode': 'off'}})
+        assert response.status_code == 202, response.text
+        threading.Event().wait()
+
+
+def continuation_crash_worker(root):
+    def handler(request):
+        body = json.loads(request.content)
+        if body.get('stream'):
+            return httpx.Response(200, text=chat_stream(answer_chunk('PARTIAL-ANSWER-TO-PRESERVE')))
+        return httpx.Response(200, json={'choices': [{'message': {'content': 'Title'}}]})
+
+    original = HarnessJournal.checkpoint
+    def stop_after_complete_checkpoint(self, state, **kwargs):
+        original(self, state, **kwargs)
+        if state.get('phase') == 'complete' and state.get('steps') == 1:
+            print('CONTINUATION_BOUNDARY', flush=True)
+            threading.Event().wait()
+
+    HarnessJournal.checkpoint = stop_after_complete_checkpoint
+    app = create_app(replace(build_settings(root), harness_node=NODE), provider_transport=httpx.MockTransport(handler))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        conversation = new_chat(client)
+        response = client.post(f'/api/ai/conversations/{conversation}/messages', json={
+            'content': 'Explain a matrix', 'client_message_id': 'continuation-crash',
+            'search': {'mode': 'off'}})
         assert response.status_code == 202, response.text
         threading.Event().wait()
 
@@ -122,5 +149,72 @@ async def test_actual_app_checkpoint_reopens_sources_and_spent_budget_after_sigk
         assert PRIVATE not in materials.db.fetchone('SELECT host_state_json FROM learning_harness_run WHERE id=?', (run['id'],))[0]
 
 
+@pytest.mark.asyncio
+async def test_interrupted_chat_continuation_publishes_new_answer_and_preserves_old_version(tmp_path):
+    require_core()
+    process = await asyncio.create_subprocess_exec(sys.executable, str(Path(__file__).resolve()), str(tmp_path),
+        'answer_continuation', stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, start_new_session=True)
+    try:
+        marker = await asyncio.wait_for(process.stdout.readline(), 15)
+        if marker != b'CONTINUATION_BOUNDARY\n':
+            raise AssertionError((marker, (await process.stderr.read()).decode()))
+    finally:
+        if process.returncode is None:
+            os.killpg(process.pid, signal.SIGKILL)
+        await process.wait()
+    assert process.returncode == -signal.SIGKILL
+
+    resumed_requests = []
+    def handler(request):
+        body = json.loads(request.content)
+        if body.get('stream'):
+            resumed_requests.append(body)
+            return httpx.Response(200, text=chat_stream(answer_chunk('UNEXPECTED-REGENERATION')))
+        return httpx.Response(200, json={'choices': [{'message': {'content': 'Title'}}]})
+
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(handler))
+    with TestClient(app) as client:
+        authorize(client)
+        run = dict(app.state.database.fetchone("SELECT * FROM ai_run WHERE workflow='tutor_chat'"))
+        conversation_id = run['conversation_id']
+        original_id = run['response_message_id']
+        events = read_sse(client, run['id'])
+        assert events[-1][0] == 'error' and events[-1][1]['kind'] == 'interrupted'
+        before = app.state.database.fetchone('SELECT content,status,updated_at FROM message WHERE id=?', (original_id,))
+        assert before['status'] == 'failed'
+        detail = client.get(f'/api/ai/conversations/{conversation_id}').json()
+        original = next(message for message in detail['messages'] if message['id'] == original_id)
+        assert original['can_continue'] is True
+
+        continued = client.post(f'/api/ai/conversations/{conversation_id}/messages/{original_id}/continue')
+        assert continued.status_code == 202, continued.text
+        new_run = continued.json()['run']
+        assert new_run['id'] != run['id'] and new_run['response_message_id'] != original_id
+        result_events = read_sse(client, new_run['id'])
+        assert result_events[-1][0] == 'done', result_events[-1]
+        detail = client.get(f'/api/ai/conversations/{conversation_id}').json()
+        answers = [message for message in detail['messages'] if message['role'] == 'assistant']
+        assert len(answers) == 2
+        original_after = next(message for message in answers if message['id'] == original_id)
+        new_answer = next(message for message in answers if message['id'] == new_run['response_message_id'])
+        assert (original_after['content'], original_after['status'], original_after['updated_at']) == tuple(before)
+        assert original_after['can_continue'] is False
+        assert new_answer['content'] == 'PARTIAL-ANSWER-TO-PRESERVE' and new_answer['status'] == 'complete'
+        assert new_answer['parent_message_id'] == original['parent_message_id']
+        assert new_answer['client_message_id'] == 'continue:' + original_id
+        snapshot = json.loads(app.state.database.fetchone('SELECT config_snapshot_json FROM ai_run WHERE id=?',
+                                                            (new_run['id'],))[0])
+        assert snapshot['reply']['retry_of'] == original_id
+
+        repeated = client.post(f'/api/ai/conversations/{conversation_id}/messages/{original_id}/continue')
+        assert repeated.status_code == 202 and repeated.json()['created'] is False
+        assert repeated.json()['run']['id'] == new_run['id']
+        assert len(client.get(f'/api/ai/conversations/{conversation_id}').json()['messages']) == len(detail['messages'])
+        assert resumed_requests == []
+
+
 if __name__ == '__main__':
-    crash_worker(Path(sys.argv[1]), sys.argv[2])
+    if sys.argv[2] == 'answer_continuation':
+        continuation_crash_worker(Path(sys.argv[1]))
+    else:
+        crash_worker(Path(sys.argv[1]), sys.argv[2])

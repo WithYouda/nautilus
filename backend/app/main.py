@@ -240,6 +240,7 @@ def create_app(
             ai_run_manager.harness = HarnessRuntime(app_settings.harness_node,
                 PROJECT_ROOT / 'experiments' / 'harness-headless' / 'bridge.mjs',
                 DesktopArtifactChecker.available(app_settings.harness_node, PROJECT_ROOT))
+        conversation_service.harness_runtime = ai_run_manager.harness
         discussion_service.harness = ai_run_manager.harness
         from .next_suggestion import NextSuggestionService
         suggestions = NextSuggestionService(conversation_service, discussion_service, ai_run_manager)

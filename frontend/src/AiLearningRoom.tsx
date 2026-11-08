@@ -41,6 +41,7 @@ import {
   recordLearningRoomEntry,
   recordAiHelpDisplay,
   cancelAiRun,
+  continueAiMessage,
   branchAiConversation,
   createAiConversation,
   deleteAiConversation,
@@ -448,6 +449,7 @@ export default function AiLearningRoom({
   const branchKeysRef = useRef<Record<string, string>>({});
   const branchBusyRef = useRef(false);
   const [branchBusy, setBranchBusy] = useState(false);
+  const [continuingMessageId, setContinuingMessageId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [materialVersions, setMaterialVersions] = useState<MaterialVersion[]>([]);
   const [attachmentDraftIds, setAttachmentDraftIds] = useState<string[]>([]);
@@ -1164,6 +1166,39 @@ export default function AiLearningRoom({
     if (answer && question) await submitMessage(question.content, true, answer.id);
   }
 
+  async function handleContinue(message: AiMessage) {
+    if (coachMode || !message.can_continue || sendingRef.current || branchBusy || currentRun || editingMessageId) return;
+    const conversationId = message.conversation_id;
+    const epoch = creationEpoch.current;
+    sendingRef.current = true;
+    setContinuingMessageId(message.id);
+    setStatus('submitting');
+    setError('');
+    sendMetrics.current = { started: performance.now(), runId: null, accepted: 0, subscribed: 0, visible: new Map(), reported: new Set() };
+    try {
+      const result = await continueAiMessage(conversationId, message.id);
+      if (!mountedRef.current || creationEpoch.current !== epoch || conversationIdRef.current !== conversationId) return;
+      if (sendMetrics.current) { sendMetrics.current.runId = result.run.id; sendMetrics.current.accepted = performance.now() - sendMetrics.current.started; }
+      setRunProgress({ id: result.run.id, progress: { phase: 'queued', timings: {} } });
+      setDetail(previous => previous?.conversation.id === conversationId
+        ? { ...previous, messages: result.messages, active_run: result.run }
+        : previous);
+      runIdRef.current = result.run.id;
+      persistSession({ conversationId, runId: result.run.id });
+      void subscribeRef.current(result.run);
+      void sharedState.reload(false, conversationId, { refreshContent: false });
+    } catch (reason) {
+      if (!mountedRef.current || creationEpoch.current !== epoch) return;
+      setStatus('idle');
+      setError(reason instanceof Error ? reason.message : '无法继续这次回答，请重新加载后重试。');
+    } finally {
+      if (creationEpoch.current === epoch) {
+        sendingRef.current = false;
+        setContinuingMessageId(null);
+      }
+    }
+  }
+
   function handleNewConversation() {
     if (!entryReady || branchBusyRef.current) return;
     coachCreationKey.current = null;
@@ -1578,6 +1613,9 @@ export default function AiLearningRoom({
                   const question = detail!.messages.find(item => item.id === message.parent_message_id);
                   if (question) void submitMessage(question.content, true, message.id);
                 } : undefined}
+                onContinue={message.can_continue ? () => void handleContinue(message) : undefined}
+                continueDisabled={!entryReady || branchBusy || Boolean(currentRun) || sendingRef.current || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)}
+                continuing={continuingMessageId === message.id}
                 automatic={message.role === "user" && (Boolean(message.client_message_id?.startsWith(LEARNING_PROMPT_ID_PREFIX))
                   || Boolean(learningBrief && index === 0 && message.content.startsWith("我正在执行下面这次学习安排。当前阶段只做资料整理、教学和答疑，不进入验证。")
                     && ["学习目标：", "本次任务：", "希望形成的能力：", "学习边界：", "停止条件："].every(label => message.content.includes(label))))} /></InteractiveContext.Provider>{coachMode && conversationId && message.role === "assistant" && message.status === "complete" && message.coach?.content_available && <CoachActions conversationId={conversationId} actions={message.coach.actions} canNavigate={() => mountedRef.current && conversationIdRef.current === conversationId && creationEpoch.current === coachActionEpoch} />}</div>;
@@ -1768,8 +1806,8 @@ function ConversationDeleteDialog({
   );
 }
 
-function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
-  editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
+function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onContinue, continueDisabled, continuing = false, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions }: {
+  editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onContinue?: () => void; continueDisabled?: boolean; continuing?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
   onHelpDisplay: (characters: number) => Promise<NonNullable<AiMessage['help_record']>>;
   version?: { disabled?: boolean; index: number; count: number; onPrevious: () => void; onNext: () => void };
   editing: boolean; editDisabled: boolean; sendDisabled: boolean; onStartEdit: () => void; onCancelEdit: () => void; onSendEdit: (text: string) => Promise<boolean>;
@@ -1784,6 +1822,12 @@ function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeCont
     <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
       {message.inherited_from && <small className="ai-inherited-answer">继承的历史回答</small>}
       <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
+      {message.can_continue && !coachMode && onContinue && <div className="ai-continuation-actions" role="group" aria-label="继续这次回答">
+        <p>原回答会保留，续跑结果将作为新的回答版本。</p>
+        <button className="button button--quiet ai-retry-button" type="button" disabled={continueDisabled || continuing} onClick={onContinue}>
+          {continuing ? '正在生成新回答版本…' : '继续并生成新回答版本'}
+        </button>
+      </div>}
       {!coachMode && !message.inherited_from && <HelpRecord key={`help:${message.id}`} record={message.help_record} body={message.content} terminal={message.status !== 'streaming'} showDetails={false} onDisplay={onHelpDisplay} />}
       <AnswerMetrics trace={message.generation_trace} />
       <LearningReplyActions info={<AnswerInfo config={message.model_config} trace={message.generation_trace}/>} hideBranch={coachMode} version={version} content={message.content} onRetry={onRetry} retryDisabled={retryDisabled || Boolean(message.branch_conclusion) || message.status === 'streaming'} onBranch={onBranch} branchDisabled={branchDisabled} more={!coachMode && <MaterialUse scope={message.source_scope} versions={materialVersions} kind="conversation" scopeId={message.conversation_id} />} />

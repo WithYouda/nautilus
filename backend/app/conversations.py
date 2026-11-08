@@ -102,6 +102,7 @@ class ConversationService:
         self.personas = None
         self.model_control = None
         self.coach_conversations = None
+        self.harness_runtime = None
         self._teaching_checks = set()
 
     def teaching_output(self, owner, profile, config, *, search=None, scope=None):
@@ -1556,7 +1557,8 @@ class ConversationService:
     def list_messages(self, identity_id: str, conversation_id: str) -> list[dict[str, Any]]:
         self.owned_conversation(identity_id, conversation_id)
         rows = self.database.fetchall(
-            """SELECT m.*, r.config_snapshot_json, r.request_message_id
+            """SELECT m.*, r.config_snapshot_json, r.request_message_id,
+                      r.status AS ai_run_status, r.error_kind AS ai_run_error_kind
                FROM message m LEFT JOIN ai_run r
                ON r.response_message_id=m.id OR r.request_message_id=m.id
                WHERE m.conversation_id=? ORDER BY m.sequence""", (conversation_id,),
@@ -1566,6 +1568,8 @@ class ConversationService:
         for row in rows:
             item = dict(row)
             snapshot = json.loads(item.pop("config_snapshot_json") or "{}")
+            run_status = item.pop('ai_run_status', None)
+            run_error = item.pop('ai_run_error_kind', None)
             reply = snapshot.get("reply", {})
             item["source_scope"] = public_scope(snapshot.get("source_scope"), item["content"])
             item["attachment_version_ids"] = snapshot.get("attachment_version_ids", [])
@@ -1573,6 +1577,8 @@ class ConversationService:
             if item['role'] == 'user' and not (item['source_scope'] or {}).get('purged'):
                 item['interactive_attempt'] = snapshot.get('interactive_attempt')
             if item["role"] == "assistant":
+                item['can_continue'] = self._can_continue_message(
+                    identity_id, conversation_id, item, snapshot, run_status, run_error)
                 from .interactive_learning import answer_definitions
                 item['interactive'] = answer_definitions(item, snapshot)
                 if snapshot.get('branch_merge'):
@@ -1606,6 +1612,191 @@ class ConversationService:
             messages.append(item)
             previous = item["id"]
         return messages
+
+    def _can_continue_message(self, identity_id, conversation_id, message, snapshot, run_status, run_error):
+        if (self.harness_runtime is None or message.get('status') != 'failed' or run_status != 'failed'
+                or run_error != 'interrupted' or snapshot.get('coach')
+                or (snapshot.get('source_scope') or {}).get('purged')):
+            return False
+        source_run_id = self._continuation_source_run_id(identity_id, conversation_id, message)
+        if not source_run_id:
+            return False
+        source = self.database.fetchone('''SELECT status,error_kind,config_snapshot_json FROM ai_run
+            WHERE id=? AND identity_id=? AND conversation_id=?''',
+            (source_run_id, identity_id, conversation_id))
+        if source is None or source['status'] != 'failed' or source['error_kind'] != 'interrupted':
+            return False
+        source_snapshot = json.loads(source['config_snapshot_json'] or '{}')
+        executor = source_snapshot.get('executor') or {}
+        if (executor.get('persistence') != 'references' or source_snapshot.get('coach')
+                or (source_snapshot.get('source_scope') or {}).get('purged')
+                or (source_snapshot.get('source_scope') or {}).get('image_version_ids')):
+            return False
+        journal = self.materials.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
+                                             (identity_id, source_run_id)) if self.materials else None
+        if journal is None or journal['state'] not in {'interrupted', 'succeeded'}:
+            return False
+        child = self.database.fetchone('SELECT 1 FROM message WHERE conversation_id=? AND client_message_id=? LIMIT 1',
+                                       (conversation_id, 'continue:' + message['id']))
+        return child is None
+
+    def _continuation_source_run_id(self, identity_id, conversation_id, message):
+        current = message
+        seen = set()
+        while current is not None:
+            key = current.get('client_message_id')
+            if not isinstance(key, str) or not key.startswith('continue:'):
+                return current.get('ai_run_id')
+            ancestor = key.removeprefix('continue:')
+            if ancestor in seen:
+                return None
+            seen.add(ancestor)
+            current = self.database.fetchone('''SELECT id,client_message_id,ai_run_id FROM message
+                WHERE id=? AND conversation_id=?''', (ancestor, conversation_id))
+            current = dict(current) if current is not None else None
+        return None
+
+    @material_guard
+    def prepare_continuation(self, identity_id, conversation_id, message_id, *, validate_source):
+        """Create a new answer version bound to an interrupted durable run."""
+        self.owned_conversation(identity_id, conversation_id)
+        client_message_id = 'continue:' + message_id
+        existing = self.database.fetchone('''SELECT r.* FROM message m JOIN ai_run r ON r.response_message_id=m.id
+            WHERE m.conversation_id=? AND m.client_message_id=?''', (conversation_id, client_message_id))
+        if existing:
+            saved = json.loads(existing['config_snapshot_json'] or '{}')
+            if (saved.get('reply') or {}).get('retry_of') != message_id:
+                raise ConversationConflict('同一请求编号已用于其他回答，请刷新后重试。')
+            return {'created': False, 'run': dict(existing)}
+
+        target = self.database.fetchone('''SELECT m.id,m.role,m.status AS message_status,m.sequence,m.content,
+                m.client_message_id,m.ai_run_id,
+                r.id AS run_id,r.status AS run_status,r.error_kind,r.config_snapshot_json
+            FROM message m JOIN ai_run r ON r.response_message_id=m.id
+            WHERE m.id=? AND m.conversation_id=? AND r.identity_id=?''',
+            (message_id, conversation_id, identity_id))
+        if (target is None or target['role'] != 'assistant' or target['message_status'] != 'failed'
+                or target['run_status'] != 'failed' or target['error_kind'] != 'interrupted'):
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+        target_snapshot = json.loads(target['config_snapshot_json'] or '{}')
+        target_reply = target_snapshot.get('reply') or {}
+        source_run_id = self._continuation_source_run_id(identity_id, conversation_id, dict(target))
+        if not source_run_id:
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+        source_run = self.database.fetchone('SELECT * FROM ai_run WHERE id=? AND identity_id=? AND conversation_id=?',
+                                            (source_run_id, identity_id, conversation_id))
+        if source_run is None or source_run['status'] != 'failed' or source_run['error_kind'] != 'interrupted':
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+        source_snapshot = json.loads(source_run['config_snapshot_json'] or '{}')
+        executor = source_snapshot.get('executor') or {}
+        if (executor.get('persistence') != 'references' or source_snapshot.get('coach')
+                or (source_snapshot.get('source_scope') or {}).get('purged')
+                or (source_snapshot.get('source_scope') or {}).get('image_version_ids')):
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+        journal = self.materials.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
+                                             (identity_id, source_run_id)) if self.materials else None
+        if journal is None or journal['state'] not in {'interrupted', 'succeeded'}:
+            raise ConversationConflict('这次回复目前无法续接，请重新提问。')
+
+        question_id = target_reply.get('question_id') or source_run['request_message_id']
+        question = self.database.fetchone('SELECT role,content FROM message WHERE id=? AND conversation_id=?',
+                                          (question_id, conversation_id))
+        if question is None or question['role'] != 'user':
+            raise ConversationConflict('原问题已不可用，无法继续这次回复。')
+        state = None
+        if self.current_state is not None:
+            state = self.current_state.get({'id': identity_id}, 'conversation', conversation_id)
+            if state['issues']:
+                raise ConversationConflict('当前资料或搜索选择已失效，请刷新并重新选择后再试。')
+            saved_scope = source_snapshot.get('source_request', {'mode': 'unspecified', 'version_ids': []})
+            if state['initialized'] and state['source_scope'] != saved_scope:
+                raise ConversationConflict('当前资料范围已变化，无法继续原请求。请核对资料后重新提问。')
+            saved_search = source_snapshot.get('search_request', {'mode': 'off'})
+            if state['search_override'] is not None and state['search_override'] != saved_search:
+                raise ConversationConflict('当前搜索选择已变化，无法继续原请求。请核对设置后重新提问。')
+            self.current_state.check_send(identity_id, 'conversation', conversation_id, state['revision'],
+                saved_scope, saved_search, target_reply.get('parent_answer_id'), branch_operation=True)
+
+        validated = validate_source(dict(source_run), source_snapshot)
+        if not isinstance(validated, dict) or 'messages' not in validated or 'provider_config' not in validated:
+            raise ConversationError('无法准备续接运行')
+
+        new_message_id = _id()
+        new_run_id = _id()
+        now = _now()
+        new_snapshot = copy.deepcopy(source_snapshot)
+        reply = copy.deepcopy(target_reply)
+        reply.update(retry_of=message_id, edit_of=None)
+        new_snapshot['reply'] = reply
+        new_snapshot.pop('generation_trace', None)
+        new_snapshot.pop('model_turn', None)
+        new_snapshot.pop('artifact_revision', None)
+        new_snapshot.pop('artifact_creation', None)
+        if new_snapshot.get('teaching'):
+            from .teaching_runtime import remap
+            remap(new_snapshot['teaching'], {source_run['response_message_id']: new_message_id})
+
+        with self.database.transaction(immediate=True) as connection:
+            existing = connection.execute('''SELECT r.* FROM message m JOIN ai_run r ON r.response_message_id=m.id
+                WHERE m.conversation_id=? AND m.client_message_id=?''',
+                (conversation_id, client_message_id)).fetchone()
+            if existing:
+                saved = json.loads(existing['config_snapshot_json'] or '{}')
+                if (saved.get('reply') or {}).get('retry_of') != message_id:
+                    raise ConversationConflict('同一请求编号已用于其他回答，请刷新后重试。')
+                return {'created': False, 'run': dict(existing)}
+            source = connection.execute('SELECT status,error_kind FROM ai_run WHERE id=? AND identity_id=?',
+                                        (source_run_id, identity_id)).fetchone()
+            current_target = connection.execute('''SELECT m.status AS message_status,r.status,r.error_kind
+                FROM message m JOIN ai_run r ON r.response_message_id=m.id
+                WHERE m.id=? AND m.conversation_id=? AND r.identity_id=?''',
+                (message_id, conversation_id, identity_id)).fetchone()
+            child = connection.execute('SELECT 1 FROM message WHERE conversation_id=? AND client_message_id=? LIMIT 1',
+                                       (conversation_id, client_message_id)).fetchone()
+            active = connection.execute("SELECT 1 FROM ai_run WHERE conversation_id=? AND status IN ('queued','running') LIMIT 1",
+                                        (conversation_id,)).fetchone()
+            if (source is None or source['status'] != 'failed' or source['error_kind'] != 'interrupted'
+                    or current_target is None or current_target['message_status'] != 'failed'
+                    or current_target['status'] != 'failed' or current_target['error_kind'] != 'interrupted'
+                    or child or active):
+                raise ConversationConflict('这次回复或对话状态已变化，请刷新后再试。')
+            sequence = connection.execute('SELECT COALESCE(MAX(sequence),-1)+1 FROM message WHERE conversation_id=?',
+                                          (conversation_id,)).fetchone()[0]
+            connection.execute('''INSERT INTO message
+                (id,conversation_id,role,content,sequence,status,client_message_id,created_at,updated_at)
+                VALUES (?,?,'assistant','',?,'streaming',?,?,?)''',
+                (new_message_id, conversation_id, sequence, client_message_id, now, now))
+            connection.execute('''INSERT INTO ai_run
+                (id,identity_id,conversation_id,workflow,status,provider_profile_id,provider_kind,model,config_version,
+                 context_snapshot_id,request_message_id,response_message_id,provider_model_id,snapshot_schema_version,
+                 config_snapshot_json,credential_version,created_at,updated_at)
+                VALUES (?,?,?,'tutor_chat','queued',?,?,?,?,?,NULL,?,?,1,?,?,?,?)''',
+                (new_run_id, identity_id, conversation_id, source_run['provider_profile_id'], source_run['provider_kind'],
+                 source_run['model'], source_run['config_version'], source_run['context_snapshot_id'], new_message_id,
+                 source_run['provider_model_id'], json.dumps(new_snapshot, ensure_ascii=False),
+                 source_run['credential_version'], now, now))
+            connection.execute('UPDATE message SET ai_run_id=? WHERE id=?', (new_run_id, new_message_id))
+            connection.execute('UPDATE conversation SET last_message_at=?,updated_at=? WHERE id=?',
+                               (now, now, conversation_id))
+        if self.current_state is not None:
+            self.current_state.advance(identity_id, 'conversation', conversation_id, new_message_id)
+        return {'created': True, 'run': self.owned_run(identity_id, new_run_id), **validated,
+                'source_run_id': source_run_id, 'source_response_message_id': source_run['response_message_id']}
+
+    @material_guard
+    def save_continuation_search_trace(self, run_id, trace):
+        with self.database.transaction() as connection:
+            row = connection.execute('SELECT config_snapshot_json FROM ai_run WHERE id=? AND status=\'failed\' AND error_kind=\'interrupted\'',
+                                     (run_id,)).fetchone()
+            if row is None:
+                return False
+            snapshot = json.loads(row['config_snapshot_json'] or '{}')
+            if (snapshot.get('executor') or {}).get('persistence') != 'references':
+                return False
+            snapshot['search_trace'] = trace
+            connection.execute('UPDATE ai_run SET config_snapshot_json=? WHERE id=?',
+                               (json.dumps(snapshot, ensure_ascii=False), run_id))
+            return True
 
     def record_help_display(self, identity_id: str, conversation_id: str, message_id: str, characters: int) -> dict[str, Any]:
         self.owned_conversation(identity_id, conversation_id)
