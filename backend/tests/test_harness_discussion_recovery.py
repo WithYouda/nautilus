@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.harness_journal import HarnessJournal, HarnessJournalError
+from app import harness_discussion
 from app.main import create_app
 from app.purge_storage import register_backup
 from conftest import build_settings
@@ -58,6 +59,11 @@ def choose_scope(client, did, scope):
 
 def worker(root,window):
     fixture = [CHALLENGE,PASS]
+    call_file = root/'preparation-calls.json'
+    def record_call(name):
+        current = json.loads(call_file.read_text()) if call_file.exists() else {}
+        current[name] = current.get(name, 0) + 1
+        call_file.write_text(json.dumps(current))
     def stop():
         print('DISCUSSION_BOUNDARY',flush=True)
         threading.Event().wait()
@@ -69,6 +75,11 @@ def worker(root,window):
     def model(request):
         body = json.loads(request.content)
         if not body.get('stream'):
+            if any('为题目讨论决定是否查阅当前委托的历史。' in m.get('content','') for m in body['messages']):
+                record_call('history_selection')
+                if window.startswith('prepared_history'):
+                    raw = '{"history_query":"registered phrase"}'
+                    return httpx.Response(200,json={'choices':[{'message':{'content':raw},'finish_reason':'stop'}]})
             raw = fixture.pop(0) if fixture else '{"history_query":null}'
             return httpx.Response(200,json={'choices':[{'message':{'content':raw},'finish_reason':'stop'}]})
         if window == 'pending': stop()
@@ -77,6 +88,13 @@ def worker(root,window):
             return httpx.Response(200,text=chat_stream(local_call()))
         return answer(body)
     app = create_app(replace(build_settings(root),harness_node=NODE),provider_transport=httpx.MockTransport(model))
+    if window.startswith('prepared_'):
+        original_init = harness_discussion.DiscussionExecution.__init__
+        def stop_before_execution(self,*args,**kwargs):
+            print('DISCUSSION_PREPARED',flush=True)
+            threading.Event().wait()
+            return original_init(self,*args,**kwargs)
+        harness_discussion.DiscussionExecution.__init__ = stop_before_execution
     with TestClient(app) as client:
         from app.dependencies import current_identity
         for database in (app.state.database, app.state.learning.database):
@@ -88,6 +106,13 @@ def worker(root,window):
         app.dependency_overrides[current_identity] = lambda: IDENTITY
         authorize(client);configure_provider(client)
         app.state.discussions.suggestions = None
+        if window.startswith('prepared_'):
+            ui = app.state.conversations.generative_ui
+            ui.freeze = lambda _owner: {'mode':'jev','revision':7}
+            async def decide(_owner,_frozen,_messages):
+                record_call('presentation_decision')
+                return {'renderer':'text','visualization':'text','confidence':0.9,'source':'jev'}
+            ui.decide = decide
         context = create_context(app.state.learning.database,key='discussion-recovery')
         verified = post(client,BASE+'/verifications',dict(**context,mode='ai_challenge',request_key='start'))
         base = BASE+'/verifications/'+verified['id']
@@ -96,7 +121,18 @@ def worker(root,window):
         post(client,base+'/evaluate',{'submission_id':sid,'request_key':'evaluate'})
         room = post(client,base+'/discussions',{'submission_id':sid,'question_id':'q1','request_key':'open'})
         extra = {}
-        if window=='knowledge':
+        if window.startswith('prepared_history'):
+            prior = post(client,base+'/discussions',{'submission_id':sid,'question_id':'q1','request_key':'open-prior'})
+            from uuid import uuid4
+            with app.state.learning.database.transaction() as c:
+                c.execute('''INSERT INTO learning_discussion_turn
+                    (id,discussion_id,request_key,user_content,assistant_content,status,provider_snapshot_json,created_at)
+                    VALUES (?,?,?,'旧问题','这是 registered phrase 的历史记录。','succeeded',?,?)''',
+                    (str(uuid4()),prior['id'],'prior-turn',json.dumps({'source_scope':{'mode':'unspecified','version_ids':[]}}),
+                     '2026-01-01T00:00:00Z'))
+            state = choose_scope(client,room['id'],{'mode':'unspecified','version_ids':[]})
+            extra.update(source_scope={'mode':'unspecified','version_ids':[]},current_state_revision=state['revision'])
+        if window in {'knowledge','prepared_knowledge'}:
             vault = root/'vault';vault.mkdir();(vault/'note.md').write_text('matrix\n'+NOTE)
             (vault/'new.md').write_text('comet\nCONTINUED-NOTE-CONTENT')
             connection = client.put('/api/obsidian/connection',json={'root_path':str(vault),'expected_revision':None}).json()['connection']
@@ -192,6 +228,80 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
             with pytest.raises(HarnessJournalError,match='not_resumable'):
                 await recover()
             assert len(sent)==expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('window',['prepared_history','prepared_history_purged','prepared_knowledge','prepared_config'])
+async def test_process_cut_before_first_answer_reuses_preparation_and_rechecks_scope(tmp_path,window):
+    require_core()
+    proc = await asyncio.create_subprocess_exec(sys.executable,str(Path(__file__).resolve()),str(tmp_path),window,
+        stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,start_new_session=True)
+    try:
+        marker = await asyncio.wait_for(proc.stdout.readline(),20)
+        if marker != b'DISCUSSION_PREPARED\n':
+            raise AssertionError((marker,(await proc.stderr.read()).decode()))
+    finally:
+        if proc.returncode is None: os.killpg(proc.pid,signal.SIGKILL)
+        await proc.wait()
+    assert proc.returncode == -signal.SIGKILL
+    calls = json.loads((tmp_path/'preparation-calls.json').read_text())
+    assert calls['presentation_decision'] == 1
+    assert calls.get('history_selection',0) == (0 if window == 'prepared_knowledge' else 1)
+
+    sent=[]
+    def model(request):
+        body=json.loads(request.content);sent.append(body)
+        assert body['stream'], 'Recovery must not repeat a completed helper request'
+        if window == 'prepared_history':
+            wire=json.dumps(body,ensure_ascii=False)
+            assert 'registered phrase' in wire and '这是 registered phrase 的历史记录。' in wire
+        return answer(body)
+    app = create_app(replace(build_settings(tmp_path),harness_node=NODE),provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        from app.dependencies import current_identity
+        app.dependency_overrides[current_identity] = lambda: IDENTITY
+        authorize(client)
+        db=app.state.learning.database
+        turn=db.fetchone("SELECT * FROM learning_discussion_turn WHERE request_key='discuss'")
+        did,tid=turn['discussion_id'],turn['id']
+        snapshot=json.loads(turn['provider_snapshot_json'])
+        assert turn['status']=='failed' and turn['reason']=='interrupted'
+        assert snapshot['preparation'] == {'version':1,'history_selection_completed':True,
+            'sources_registered':True,'presentation_decision_completed':True,'response_ready':True}
+        assert snapshot['presentation']['decision']['visualization']=='text'
+        assert db.fetchone('SELECT 1 FROM learning_harness_run WHERE id=?',(snapshot['attempt_id'],)) is None
+        if window == 'prepared_history':
+            refs=json.loads(turn['sources_json'])
+            assert len(refs)==1 and refs[0]['kind']=='discussion'
+            ui=app.state.conversations.generative_ui
+            decision_calls=[]
+            async def should_not_decide(*_args):
+                decision_calls.append(True)
+                return {'renderer':'text','visualization':'text','confidence':0.9,'source':'jev'}
+            ui.decide=should_not_decide
+            before=tuple(turn)
+            result=await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert result[0]==REPLY and len(sent)==1 and not decision_calls
+            assert tuple(db.fetchone('SELECT * FROM learning_discussion_turn WHERE id=?',(tid,)))==before
+            assert db.fetchone('SELECT state FROM learning_harness_run WHERE id=?',(snapshot['attempt_id'],))[0]=='succeeded'
+        elif window == 'prepared_history_purged':
+            ref=json.loads(turn['sources_json'])[0]
+            with db.transaction(immediate=True) as c:
+                c.execute("UPDATE learning_discussion_turn SET status='purged',assistant_content=NULL WHERE id=?",(ref['turn_id'],))
+            with pytest.raises(HarnessJournalError,match='source_unavailable'):
+                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert not sent
+        elif window == 'prepared_config':
+            with app.state.database.transaction(immediate=True) as c:
+                c.execute('UPDATE provider_profile SET config_version=config_version+1 WHERE identity_id=? AND is_default=1 AND deleted_at IS NULL',(IDENTITY['id'],))
+            with pytest.raises(HarnessJournalError,match='configuration_changed'):
+                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert not sent
+        else:
+            choose_scope(client,did,{'mode':'unspecified','version_ids':[]})
+            with pytest.raises(HarnessJournalError,match='source_scope_changed'):
+                await app.state.discussions.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
+            assert not sent
 
 
 if __name__=='__main__':

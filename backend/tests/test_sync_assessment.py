@@ -12,7 +12,7 @@ from app.learning_storage import open_learning_database
 from app.practice import PracticeAnswer, PracticeCreate, PracticeRun, PracticeService
 from app.question_discussion import QuestionDiscussionService
 from app.sync_assessment import (dependencies, project, represented_objects, required_blobs,
-                                  snapshot, validate_payload)
+                                  snapshot, validate_payload, _provider_snapshot)
 from app.sync_canonical import encode
 from app.sync_storage import SyncStorageError, install_sync_schema
 from app.verification_help import record_solution_display
@@ -24,6 +24,16 @@ from test_practice import proposal
 PORTABLE = "portable-owner"
 TARGET = "receiver-owner"
 NOW = "2026-10-25T09:00:00Z"
+
+
+def test_discussion_preparation_checkpoint_is_device_local():
+    exported = _provider_snapshot({
+        'source_digest': 'a' * 64,
+        'current_state_revision': 4,
+        'preparation': {'version': 1, 'history_selection_completed': True,
+            'sources_registered': True, 'presentation_decision_completed': True, 'response_ready': True},
+    })
+    assert exported == {}
 
 
 @pytest.fixture

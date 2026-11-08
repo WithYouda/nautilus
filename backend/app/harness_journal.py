@@ -59,9 +59,13 @@ def discard_imported_execution(connection):
             connection.execute(f'DELETE FROM {table}')
     if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_discussion_turn'").fetchone():
         connection.execute("""UPDATE learning_discussion_turn
-            SET provider_snapshot_json=json_remove(provider_snapshot_json,'$.executor','$.attempt_id')
+            SET provider_snapshot_json=json_remove(provider_snapshot_json,'$.executor','$.attempt_id',
+                '$.preparation','$.source_digest','$.current_state_revision')
             WHERE json_type(provider_snapshot_json,'$.executor') IS NOT NULL
-               OR json_type(provider_snapshot_json,'$.attempt_id') IS NOT NULL""")
+               OR json_type(provider_snapshot_json,'$.attempt_id') IS NOT NULL
+               OR json_type(provider_snapshot_json,'$.preparation') IS NOT NULL
+               OR json_type(provider_snapshot_json,'$.source_digest') IS NOT NULL
+               OR json_type(provider_snapshot_json,'$.current_state_revision') IS NOT NULL""")
 
 
 def rejected_output(error_kind, *, coach):

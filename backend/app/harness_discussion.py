@@ -117,6 +117,175 @@ def finish_journal(journal, status, reason):
         logging.getLogger('nautilus.harness').warning('Discussion journal cleanup deferred for attempt %s', journal.run_id)
 
 
+async def _continue_prepared_discussion(service, identity, discussion, turn, snapshot):
+    """Start the first durable answer only after revalidating a saved preparation."""
+    from .learning_domain import DomainError
+    from .source_runtime import public_scope
+
+    owner, discussion_id, turn_id = discussion['owner_id'], discussion['id'], turn['id']
+    attempt = snapshot.get('attempt_id')
+    prep = snapshot.get('preparation') or {}
+    if (not attempt or prep.get('version') != 1 or not prep.get('response_ready')
+            or not snapshot.get('source_digest') or service.harness is None):
+        raise HarnessJournalError('not_resumable')
+    executor = snapshot.get('executor') or {}
+    if executor.get('kind') != 'deepseek_core' or executor.get('version') != 1:
+        raise HarnessJournalError('not_resumable')
+
+    from .harness_journal import digest
+
+    def active():
+        current = service.db.fetchone("""SELECT t.provider_snapshot_json,t.status,t.reason,d.purged_at,
+                v.purged_at AS verification_purged,s.purged_at AS submission_purged
+            FROM learning_discussion_turn t JOIN learning_question_discussion d ON d.id=t.discussion_id
+            JOIN learning_verification v ON v.owner_id=d.owner_id AND v.id=d.verification_id
+            LEFT JOIN learning_verification_submission s ON s.owner_id=d.owner_id AND s.id=d.submission_id
+            WHERE t.id=? AND d.id=? AND d.owner_id=?""", (turn_id, discussion_id, owner))
+        if (current is None or current['status'] != 'failed' or current['reason'] != 'interrupted'
+                or current['purged_at'] is not None or current['verification_purged'] is not None
+                or current['submission_purged'] is not None):
+            raise HarnessJournalError('not_resumable')
+        current_snapshot = json.loads(current['provider_snapshot_json'] or '{}')
+        if current_snapshot.get('attempt_id') != attempt or not (current_snapshot.get('preparation') or {}).get('response_ready'):
+            raise HarnessJournalError('not_resumable')
+        state_revision = snapshot.get('current_state_revision')
+        if state_revision is not None:
+            state = service.db.fetchone('''SELECT revision,source_scope_json FROM learning_conversation_current_state
+                WHERE owner_id=? AND kind='discussion' AND scope_id=?''', (owner, discussion_id))
+            if (state is None or state['revision'] != state_revision
+                    or json.loads(state['source_scope_json']) != snapshot.get('source_request', {'mode':'unspecified','version_ids':[]})):
+                raise HarnessJournalError('source_scope_changed')
+        refs = json.loads(turn['sources_json'] or '[]')
+        if any(service._resolve(owner, discussion['delegation_id'], ref) is None for ref in refs):
+            raise HarnessJournalError('source_unavailable')
+        materials = service.chats.materials
+        selection = dict(snapshot.get('source_request') or {'mode':'unspecified','version_ids':[]})
+        saved_scope = snapshot.get('source_scope') or {}
+        if saved_scope.get('conflict_policy'):
+            selection['conflict_policy'] = saved_scope['conflict_policy']
+        try:
+            current_scope = materials.freeze(identity, 'discussion', discussion_id, selection, _read_only=True) if materials else None
+        except DomainError as error:
+            raise HarnessJournalError('source_unavailable') from error
+        if current_scope is not None and public_scope(current_scope) != saved_scope:
+            raise HarnessJournalError('source_unavailable')
+        return True
+
+    active()
+    try:
+        source = service._source(identity, discussion)
+    except DomainError as error:
+        raise HarnessJournalError('source_unavailable') from error
+    if digest(source) != snapshot['source_digest']:
+        raise HarnessJournalError('source_unavailable')
+    if service.model_control is None:
+        profile, config = service.verification._runtime(owner, discussion['session_id'])
+    else:
+        profile, config, model = service.model_control.runtime(owner, 'discussion', discussion_id,
+            snapshot.get('model_override'), None)
+        if snapshot.get('provider_model_id') != model['model']['id']:
+            raise HarnessJournalError('configuration_changed')
+    expected = {'model':config.model, 'provider_kind':config.provider_kind, 'base_url':config.base_url,
+                'timeout_seconds':config.timeout_seconds, 'provider_profile_id':profile.get('id'),
+                'provider_config_version':profile.get('config_version')}
+    if any(snapshot.get(key) != value for key, value in expected.items()):
+        raise HarnessJournalError('configuration_changed')
+
+    provider = build_provider(config, transport=service.verification.transport)
+    materials = service.chats.materials
+    selection = dict(snapshot.get('source_request') or {'mode':'unspecified','version_ids':[]})
+    scope = snapshot.get('source_scope') or {}
+    if scope.get('purged'):
+        raise HarnessJournalError('source_unavailable')
+    if scope.get('conflict_policy'):
+        selection['conflict_policy'] = scope['conflict_policy']
+    try:
+        frozen = materials.freeze(identity, 'discussion', discussion_id, selection, _read_only=True) if materials else None
+    except DomainError as error:
+        raise HarnessJournalError('source_unavailable') from error
+    if frozen and any(item.get('input_mode') == 'image' for item in frozen.get('materials', [])):
+        raise HarnessJournalError('not_resumable')
+    if frozen and public_scope(frozen) != scope:
+        raise HarnessJournalError('source_unavailable')
+    if frozen is not None:
+        frozen['knowledge_references'] = scope.get('knowledge_references', [])
+
+    search_service = getattr(service.chats, 'search_service', None)
+    try:
+        search_run = search_service.prepare(owner, snapshot.get('search_request'), config.provider_kind) if search_service else None
+    except (DomainError, ProviderError) as error:
+        raise HarnessJournalError('configuration_changed') from error
+    refs = json.loads(turn['sources_json'] or '[]')
+    hits = []
+    for ref in refs:
+        resolved = service._resolve(owner, discussion['delegation_id'], ref)
+        if resolved is None:
+            raise HarnessJournalError('source_unavailable')
+        hits.append({**ref, **resolved})
+    history = history_rows(service, discussion_id, snapshot)
+    history_ids = snapshot.get('reply', {}).get('history_turn_ids', [])
+    if len(history) != len(history_ids) or any(row is None for row in history):
+        raise HarnessJournalError('source_unavailable')
+    messages = await build_messages(service, identity, discussion_id, snapshot, source, hits, history,
+        turn['user_content'], frozen, search_run, active)
+    if any(message.get('_images') for message in messages):
+        raise HarnessJournalError('not_resumable')
+    presentation = snapshot.get('presentation') or {'mode':'model','revision':0}
+    if not (prep.get('presentation_decision_completed') and prep.get('history_selection_completed')
+            and prep.get('sources_registered')):
+        raise HarnessJournalError('not_resumable')
+    messages = generative_prompt(messages, presentation, presentation.get('decision'), snapshot.get('interactive_attempt'))
+
+    knowledge = None
+    execution = None
+    def check():
+        active()
+        if knowledge:
+            knowledge.check()
+    execution = DiscussionExecution(service, discussion, turn_id, snapshot, check)
+    if frozen and frozen.get('knowledge_base'):
+        knowledge = KnowledgeRun(materials, identity, 'discussion', discussion_id, frozen,
+            active=active, register=execution.continued_knowledge)
+    external = knowledge or (search_run is not None and search_run.selection['mode'] == 'external')
+    outbound = None
+    if external:
+        outbound = RunOutbound(service.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
+            run_id=attempt, active=active, public_query=None, timeout=None, messages=messages)
+        outbound.reviewer = OutboundReview(config, transport=service.verification.transport,
+            diagnostics=getattr(service.chats, 'diagnostics', None), owner=owner, kind='discussion', check=check)
+    toolset = None
+    if external:
+        executor = snapshot.get('executor') or {}
+        toolset = SearchToolset(search_service, search_run, messages, execution.continued_trace,
+            outbound=outbound, knowledge=knowledge, strict_only=bool(frozen and frozen['mode'] == 'only' and knowledge),
+            policy_time=executor.get('policy_time'), policy_public_query=executor.get('policy_query'))
+
+    parts = []
+    record = snapshot.get('teaching')
+    decoder = TeachingStream(record) if record else None
+    async with asyncio.timeout(config.timeout_seconds) as deadline:
+        if outbound:
+            outbound.timeout = deadline
+        stream = execution.stream(provider, messages, source_refs(discussion, snapshot, history, refs),
+            toolset, search_run, continuing=False)
+        chunks = decoder.filter(stream) if decoder else stream
+        async for chunk in chunks:
+            if chunk.kind == 'content':
+                parts.append(chunk.text)
+    check()
+    reply = ''.join(parts)
+    if not reply.strip():
+        raise ProviderError('未取得完整的讨论回答。', 'empty_response')
+    if decoder:
+        completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
+            (owner, attempt))
+        if completed is None:
+            raise HarnessJournalError('not_resumable')
+        adopt(record, decoder.proposal(), body=reply, user_text=turn['user_content'], at=completed[0],
+            not_applied_reason=decoder.not_applied_reason, reply_start=decoder.reply_start)
+    return reply, teaching_public(snapshot, 'succeeded')
+
+
 def reconcile_discussion_outputs(service):
     """The turn owns publication. Reopening can complete cleanup but never dispatch a model."""
     rows = service.db.fetchall("""SELECT h.owner_id,h.id,t.status,t.reason FROM learning_harness_run h
@@ -150,6 +319,11 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         return row
     turn = owned_turn()
     snapshot = json.loads(turn['provider_snapshot_json'])
+    attempt = snapshot.get('attempt_id')
+    preparation = snapshot.get('preparation') or {}
+    existing_run = service.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?', (owner, attempt)) if attempt else None
+    if preparation.get('response_ready') and existing_run is None:
+        return await _continue_prepared_discussion(service, identity, discussion, turn, snapshot)
     executor = snapshot.get('executor') or {}
     if executor.get('kind') != 'deepseek_core' or executor.get('version') != 1:
         raise HarnessJournalError('not_resumable')

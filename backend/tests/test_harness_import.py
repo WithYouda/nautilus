@@ -40,6 +40,10 @@ def discussion_history(connection, policy_marker, attempt_marker):
                                    parent_turn_id=None if identifier == 'legacy' else 'legacy', history_turn_ids=[]))
         if identifier != 'legacy':
             snapshot['executor'] = dict(kind='deepseek_core', version=1, policy_time=policy_marker, policy_query=policy_marker)
+        if identifier == 'interrupted':
+            snapshot.update(source_digest='a' * 64, current_state_revision=8,
+                preparation={'version':1,'history_selection_completed':True,'sources_registered':True,
+                             'presentation_decision_completed':True,'response_ready':True})
         connection.execute("""INSERT INTO learning_discussion_turn
             (id,discussion_id,request_key,user_content,assistant_content,reasoning_content,status,reason,
              provider_snapshot_json,created_at,finished_at)
@@ -75,7 +79,8 @@ def test_executor_is_removed_from_transfer_and_stage_before_upgrade_backups(tmp_
         for row in original_turns:
             snapshot = json.loads(row['provider_snapshot_json'])
             portable_turns.append(row | {'provider_snapshot_json': {key: value for key, value in snapshot.items()
-                                                                   if key not in ('executor', 'attempt_id')}})
+                                                                   if key not in ('executor', 'attempt_id', 'source_digest',
+                                                                       'current_state_revision', 'preparation')}})
         with monkeypatch.context() as old:
             if older_sender:
                 old.setattr(harness_journal, 'discard_imported_execution', lambda connection: None)

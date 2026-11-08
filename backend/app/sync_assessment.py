@@ -48,6 +48,13 @@ def _b(value):
     return value
 
 
+def _digest(value):
+    if (type(value) is not str or len(value) != 64
+            or any(character not in '0123456789abcdef' for character in value)):
+        _fail()
+    return value
+
+
 def _enum(*values):
     def check(value):
         if _s(value) not in values:
@@ -152,10 +159,22 @@ def _discussion_executor(value):
     return result
 
 
+def _discussion_preparation(value):
+    fields = {"version": _i, "history_selection_completed": _b,
+              "sources_registered": _b, "presentation_decision_completed": _b,
+              "response_ready": _b}
+    result = _shape(fields, optional=set(fields) - {"version"})(value)
+    if result["version"] != 1:
+        _fail("snapshot")
+    return result
+
+
 _LOCAL_SNAPSHOT = {
     "runtime_snapshot_schema_version": _i, "provider_profile_id": NS,
     "provider_model_id": NS, "provider_config_version": NI, "base_url": _s,
     "timeout_seconds": _i, "attempt_id": _s, "executor": _discussion_executor,
+    "source_digest": _digest, "current_state_revision": NI,
+    "preparation": _discussion_preparation,
 }
 _EXTRA_SNAPSHOT = {
     "model": _s, "provider_kind": _s, "verification_prompt_schema_version": _i,

@@ -310,6 +310,8 @@ class QuestionDiscussionService:
                                           source_scope, search, parent_turn_id,
                                           bool(regenerate_turn_id or edit_turn_id))
         source = self._source(identity, discussion)
+        from .harness_journal import digest
+        source_digest = digest(source)
         materials = getattr(self.chats, 'materials', None)
         frozen = materials.freeze(identity, 'discussion', discussion_id, source_scope) if materials else None
         if attachment_version_ids and materials is None:
@@ -463,10 +465,10 @@ class QuestionDiscussionService:
                     raise DomainError('discussion_busy', 409)
                 c.execute("""INSERT INTO learning_discussion_turn (id,discussion_id,request_key,user_content,status,created_at)
                     VALUES (?,?,?,?,'running',?)""", (turn_id, discussion_id, request_key, content, utc_timestamp()))
-                c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?',
-                          (json.dumps({**runtime_snapshot,
+                saved_snapshot = {**runtime_snapshot,
                                        'attempt_id': attempt_id, 'reply': reply, 'persona': persona, 'search_request': search or {'mode': 'off'},
                                        'source_request': source_scope or {'mode': 'unspecified', 'version_ids': []},
+                                       'source_digest': source_digest,
                                        'source_scope': public_scope(frozen),
                                        'teaching_mode': teaching_mode, 'teaching_action': teaching_action,
                                        'teaching': teaching.freeze([by_id[item] for item in history_path],
@@ -475,9 +477,17 @@ class QuestionDiscussionService:
                                            coach_context=coach_context(c,owner,'discussion',discussion_id)),
                                        'attachment_version_ids': attached,
                                        **({'interactive_attempt': interactive_attempt} if interactive_attempt is not None else {}),
-                                       **({'help_request': {'kind': help_request, 'at': utc_timestamp()}} if help_request else {})}), turn_id))
+                                       **({'help_request': {'kind': help_request, 'at': utc_timestamp()}} if help_request else {})}
+                c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?',
+                          (json.dumps(saved_snapshot), turn_id))
                 if self.current_state is not None:
                     self.current_state.advance(owner, 'discussion', discussion_id, turn_id, c)
+                    current = c.execute('SELECT revision FROM learning_conversation_current_state WHERE owner_id=? AND kind=? AND scope_id=?',
+                                        (owner, 'discussion', discussion_id)).fetchone()
+                    if current is not None:
+                        saved_snapshot['current_state_revision'] = current['revision']
+                        c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?',
+                                  (json.dumps(saved_snapshot), turn_id))
         if turn_id:
             task = asyncio.create_task(self._generate(identity, discussion, source, content, turn_id, attempt_id,
                                                       search_run, prepared_runtime, preparation_error, frozen, public_search_query))
@@ -656,9 +666,16 @@ class QuestionDiscussionService:
                     for ref in refs:
                         if ref['kind'] == 'discussion':
                             c.execute('INSERT OR IGNORE INTO learning_discussion_dependency VALUES (?,?)', (discussion_id, ref['discussion_id']))
-                    c.execute('UPDATE learning_discussion_turn SET sources_json=?, provider_snapshot_json=json_patch(provider_snapshot_json, ?) WHERE id=?',
-                              (json.dumps(refs), json.dumps({'history_searched': bool(selection['history_query'])}), turn_id))
+                    row = c.execute('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn_id,)).fetchone()
+                    current = json.loads(row['provider_snapshot_json'] or '{}')
+                    preparation = current.get('preparation') or {'version': 1}
+                    preparation.update(history_selection_completed=True, sources_registered=True)
+                    current['preparation'] = preparation
+                    current['history_searched'] = bool(selection['history_query'])
+                    c.execute('UPDATE learning_discussion_turn SET sources_json=?,provider_snapshot_json=? WHERE id=?',
+                              (json.dumps(refs), json.dumps(current, ensure_ascii=False), turn_id))
                 snapshot['history_searched'] = bool(selection['history_query'])
+                snapshot['preparation'] = preparation
                 history = history_rows(self, discussion_id, snapshot)
                 messages = await build_messages(self, identity, discussion_id, snapshot, source, hits, history,
                                                 content, frozen, search_run, check_running)
@@ -676,11 +693,19 @@ class QuestionDiscussionService:
                 check_running()
                 if decision is not None:
                     presentation = {**presentation, 'decision': decision}
-                    with self.db.transaction() as c:
-                        if not self._active(c, discussion_id, turn_id, attempt_id):
-                            raise asyncio.CancelledError()
-                        c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=json_patch(provider_snapshot_json,?) WHERE id=?',
-                                  (json.dumps({'presentation': presentation}), turn_id))
+                with self.db.transaction(immediate=True) as c:
+                    if not self._active(c, discussion_id, turn_id, attempt_id):
+                        raise asyncio.CancelledError()
+                    row = c.execute('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn_id,)).fetchone()
+                    current = json.loads(row['provider_snapshot_json'] or '{}')
+                    preparation = current.get('preparation') or {'version': 1}
+                    preparation['presentation_decision_completed'] = True
+                    current['presentation'] = presentation
+                    current['preparation'] = preparation
+                    c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?',
+                              (json.dumps(current, ensure_ascii=False), turn_id))
+                snapshot['presentation'] = presentation
+                snapshot['preparation'] = preparation
                 messages = add_generative_prompt(messages, presentation, decision, snapshot.get('interactive_attempt'))
                 def active():
                     # Also used inside KnowledgeRun's learning DB transaction:
@@ -731,7 +756,22 @@ class QuestionDiscussionService:
                         if external else None)
                     host = {'kind':'deepseek_core','version':1,'policy_time':toolset.policy_time if toolset else None,
                             'policy_query':toolset.policy_query if toolset else None}
-                    publish_value('executor',host)
+                    with self.db.transaction(immediate=True) as c:
+                        if not self._active(c, discussion_id, turn_id, attempt_id):
+                            raise asyncio.CancelledError()
+                        row = c.execute('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE id=?', (turn_id,)).fetchone()
+                        current = json.loads(row['provider_snapshot_json'] or '{}')
+                        preparation = current.get('preparation') or {'version': 1}
+                        if not (preparation.get('history_selection_completed')
+                                and preparation.get('sources_registered')
+                                and preparation.get('presentation_decision_completed')):
+                            raise DomainError('discussion_preparation_incomplete', 409)
+                        preparation['response_ready'] = True
+                        current['preparation'] = preparation
+                        current['executor'] = host
+                        c.execute('UPDATE learning_discussion_turn SET provider_snapshot_json=? WHERE id=?',
+                                  (json.dumps(current, ensure_ascii=False), turn_id))
+                    snapshot.update(current)
                     execution = DiscussionExecution(self,discussion,turn_id,snapshot,check_request)
                     stream = execution.stream(provider,messages,source_refs(discussion,snapshot,history,refs),
                         toolset,search_run,trace_reader=lambda:trace)
