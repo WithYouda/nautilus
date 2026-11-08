@@ -1,0 +1,389 @@
+{
+  "cohorts_as_registered": {
+    "initial": {
+      "plan_sha256": "bc87a4a0122bbc4a78f893f62d1a7f68dc2e1f9ef3fa1a7b90982a031851ed94",
+      "planned": 12,
+      "started": 4,
+      "completed": 4,
+      "incomplete_slots": [],
+      "not_started": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "cases": {
+        "N05-independent": {
+          "12": {
+            "attempts": 1,
+            "passed": 1,
+            "mean_seconds": 73.114,
+            "seconds_per_accepted": 73.114,
+            "failed_actions": {
+              "artifact_create": 2,
+              "artifact_verify": 1,
+              "artifact_commit": 1
+            },
+            "model_requests": 7,
+            "billed_usd": null
+          },
+          "15": {
+            "attempts": 1,
+            "passed": 1,
+            "mean_seconds": 52.882,
+            "seconds_per_accepted": 52.882,
+            "failed_actions": {},
+            "model_requests": 2,
+            "billed_usd": null
+          }
+        },
+        "N08": {
+          "12": {
+            "attempts": 1,
+            "passed": 0,
+            "mean_seconds": 81.9,
+            "seconds_per_accepted": null,
+            "failed_actions": {
+              "artifact_verify": 2,
+              "artifact_commit": 1
+            },
+            "model_requests": 9,
+            "billed_usd": null
+          },
+          "15": {
+            "attempts": 1,
+            "passed": 0,
+            "mean_seconds": 43.539,
+            "seconds_per_accepted": null,
+            "failed_actions": {
+              "artifact_verify": 1,
+              "artifact_commit": 1
+            },
+            "model_requests": 8,
+            "billed_usd": null
+          }
+        }
+      },
+      "matched_pairs": [
+        {
+          "case": "N05-independent",
+          "replicate": 1,
+          "delta_reward": 0,
+          "delta_seconds": -20.232
+        },
+        {
+          "case": "N08",
+          "replicate": 1,
+          "delta_reward": 0,
+          "delta_seconds": -38.361
+        }
+      ],
+      "task_intervals": {
+        "delta_reward": null,
+        "delta_seconds": null
+      },
+      "meets_desktop_adoption_gate": false
+    },
+    "followup": {
+      "plan_sha256": "d55dab50c9f33997283f9b15c2bccfd63cae2b1d52597e9a71cac836f44a3e85",
+      "planned": 8,
+      "started": 2,
+      "completed": 2,
+      "incomplete_slots": [],
+      "not_started": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "cases": {
+        "N05-independent": {
+          "12": {
+            "attempts": 0
+          },
+          "15": {
+            "attempts": 0
+          }
+        },
+        "N08": {
+          "12": {
+            "attempts": 1,
+            "passed": 1,
+            "mean_seconds": 55.226,
+            "seconds_per_accepted": 55.226,
+            "failed_actions": {
+              "artifact_verify": 2,
+              "artifact_commit": 1
+            },
+            "model_requests": 9,
+            "billed_usd": null
+          },
+          "15": {
+            "attempts": 1,
+            "passed": 0,
+            "mean_seconds": 67.784,
+            "seconds_per_accepted": null,
+            "failed_actions": {
+              "artifact_inspect": 1,
+              "artifact_verify": 2,
+              "artifact_commit": 1
+            },
+            "model_requests": 11,
+            "billed_usd": null
+          }
+        }
+      },
+      "matched_pairs": [
+        {
+          "case": "N08",
+          "replicate": 2,
+          "delta_reward": -1,
+          "delta_seconds": 12.558
+        }
+      ],
+      "task_intervals": {
+        "delta_reward": null,
+        "delta_seconds": null
+      },
+      "meets_desktop_adoption_gate": false
+    },
+    "final": {
+      "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a",
+      "planned": 6,
+      "started": 6,
+      "completed": 6,
+      "incomplete_slots": [],
+      "not_started": [],
+      "cases": {
+        "N05-independent": {
+          "12": {
+            "attempts": 2,
+            "passed": 2,
+            "mean_seconds": 44.549499999999995,
+            "seconds_per_accepted": 44.549499999999995,
+            "failed_actions": {
+              "artifact_commit": 1
+            },
+            "model_requests": 5,
+            "billed_usd": null
+          },
+          "15": {
+            "attempts": 2,
+            "passed": 2,
+            "mean_seconds": 51.561,
+            "seconds_per_accepted": 51.561,
+            "failed_actions": {},
+            "model_requests": 4,
+            "billed_usd": null
+          }
+        },
+        "N08": {
+          "12": {
+            "attempts": 1,
+            "passed": 1,
+            "mean_seconds": 38.801,
+            "seconds_per_accepted": 38.801,
+            "failed_actions": {
+              "artifact_verify": 1,
+              "artifact_commit": 1
+            },
+            "model_requests": 9,
+            "billed_usd": null
+          },
+          "15": {
+            "attempts": 1,
+            "passed": 1,
+            "mean_seconds": 43.296,
+            "seconds_per_accepted": 43.296,
+            "failed_actions": {
+              "artifact_verify": 1
+            },
+            "model_requests": 7,
+            "billed_usd": null
+          }
+        }
+      },
+      "matched_pairs": [
+        {
+          "case": "N05-independent",
+          "replicate": 2,
+          "delta_reward": 0,
+          "delta_seconds": 4.467
+        },
+        {
+          "case": "N05-independent",
+          "replicate": 3,
+          "delta_reward": 0,
+          "delta_seconds": 9.556
+        },
+        {
+          "case": "N08",
+          "replicate": 3,
+          "delta_reward": 0,
+          "delta_seconds": 4.495
+        }
+      ],
+      "task_intervals": {
+        "delta_reward": null,
+        "delta_seconds": null
+      },
+      "meets_desktop_adoption_gate": false
+    }
+  },
+  "post_hoc_scores": [
+    {
+      "source": "initial",
+      "slot": 3,
+      "original_grade": 0,
+      "offline_grade": 1,
+      "contract": "N08/behavior-v3",
+      "candidate_sha256": "5edf194508bfa4dca78da463e72da9ea6d77adbe963eb81bb17db2f553671567"
+    },
+    {
+      "source": "initial",
+      "slot": 4,
+      "original_grade": 0,
+      "offline_grade": 1,
+      "contract": "N08/behavior-v3",
+      "candidate_sha256": "bbe818140e06be78009c0dcd82caa88d9785ec9c566de83a3e1e2ff997e7da1b"
+    },
+    {
+      "source": "followup",
+      "slot": 2,
+      "original_grade": 0,
+      "offline_grade": 1,
+      "contract": "N08/behavior-v4",
+      "candidate_sha256": "74ccc10cc6dac7a417b99364974dc0244cce117049973277a8510a917098338f"
+    }
+  ],
+  "combined_with_disclosed_curve_replays": {
+    "planned_unique_slots": 12,
+    "completed": 12,
+    "cases": {
+      "N05-independent": {
+        "12": {
+          "attempts": 3,
+          "passed": 3,
+          "mean_seconds": 54.071,
+          "seconds_per_accepted": 54.071,
+          "failed_actions": {
+            "artifact_create": 2,
+            "artifact_verify": 1,
+            "artifact_commit": 2
+          },
+          "model_requests": 12,
+          "billed_usd": null
+        },
+        "15": {
+          "attempts": 3,
+          "passed": 3,
+          "mean_seconds": 52.001333333333335,
+          "seconds_per_accepted": 52.00133333333333,
+          "failed_actions": {},
+          "model_requests": 6,
+          "billed_usd": null
+        }
+      },
+      "N08": {
+        "12": {
+          "attempts": 3,
+          "passed": 3,
+          "mean_seconds": 58.64233333333333,
+          "seconds_per_accepted": 58.64233333333334,
+          "failed_actions": {
+            "artifact_verify": 5,
+            "artifact_commit": 3
+          },
+          "model_requests": 27,
+          "billed_usd": null
+        },
+        "15": {
+          "attempts": 3,
+          "passed": 3,
+          "mean_seconds": 51.53966666666667,
+          "seconds_per_accepted": 51.53966666666667,
+          "failed_actions": {
+            "artifact_verify": 4,
+            "artifact_commit": 2,
+            "artifact_inspect": 1
+          },
+          "model_requests": 26,
+          "billed_usd": null
+        }
+      }
+    },
+    "matched_pairs": [
+      {
+        "case": "N05-independent",
+        "replicate": 1,
+        "delta_reward": 0,
+        "delta_seconds": -20.232
+      },
+      {
+        "case": "N05-independent",
+        "replicate": 2,
+        "delta_reward": 0,
+        "delta_seconds": 4.467
+      },
+      {
+        "case": "N05-independent",
+        "replicate": 3,
+        "delta_reward": 0,
+        "delta_seconds": 9.556
+      },
+      {
+        "case": "N08",
+        "replicate": 1,
+        "delta_reward": 0,
+        "delta_seconds": -38.361
+      },
+      {
+        "case": "N08",
+        "replicate": 2,
+        "delta_reward": 0,
+        "delta_seconds": 12.558
+      },
+      {
+        "case": "N08",
+        "replicate": 3,
+        "delta_reward": 0,
+        "delta_seconds": 4.495
+      }
+    ],
+    "task_intervals": {
+      "delta_reward": {
+        "mean_delta": 0,
+        "task_resample_means": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "percentile_95": [
+          0,
+          0
+        ]
+      },
+      "delta_seconds": {
+        "mean_delta": -4.586166666666666,
+        "task_resample_means": [
+          -2.069666666666667,
+          -4.586166666666666,
+          -4.586166666666666,
+          -7.102666666666666
+        ],
+        "percentile_95": [
+          -7.102666666666666,
+          -2.069666666666667
+        ]
+      }
+    },
+    "meets_desktop_adoption_gate": true
+  }
+}

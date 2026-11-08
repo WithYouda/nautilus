@@ -1,0 +1,27 @@
+{
+  "desktop": {
+    "fresh_run_adapter_version": 15,
+    "api_port": 8018,
+    "web_port": 5188,
+    "api_and_web_http_status": 200,
+    "message_conversation_enabled_provider_counts_preserved": true
+  },
+  "android": {
+    "target": "Nautilus_S5_Check",
+    "version_before": 35,
+    "version_after": 36,
+    "release_installed": true,
+    "release_launched": true,
+    "abi": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "apk_bytes": 178845913,
+    "apk_sha256": "341542b506a7293b6d489dd20c2b8bea6d02571a3ee29ec4aebc94a195013feb",
+    "installed_v35_web_assets_preserved": 90,
+    "learning_schema": "058_harness_execution",
+    "message_conversation_enabled_provider_counts_preserved": true
+  },
+  "migrations": [],
+  "real_phone_tested": false
+}

@@ -1,0 +1,6 @@
+{"case": "N05-independent", "replicate": 2, "version": 15, "slot": 1, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:04:56.381250+08:00"}
+{"case": "N05-independent", "replicate": 2, "version": 12, "slot": 2, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:05:52.265307+08:00"}
+{"case": "N05-independent", "replicate": 3, "version": 12, "slot": 3, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:06:43.738741+08:00"}
+{"case": "N05-independent", "replicate": 3, "version": 15, "slot": 4, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:07:28.883171+08:00"}
+{"case": "N08", "replicate": 3, "version": 15, "slot": 5, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:08:21.231519+08:00"}
+{"case": "N08", "replicate": 3, "version": 12, "slot": 6, "plan_sha256": "b2c3f845004da150decf0c62d0f53b3f518fd51dba19c5a9e415e483e549681a", "started": "2026-11-08T07:09:08.449289+08:00"}

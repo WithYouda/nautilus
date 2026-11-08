@@ -1,0 +1,111 @@
+{
+  "case_id": "N11",
+  "device": "Nautilus_S5_Check",
+  "live": false,
+  "passed": true,
+  "model": "mobile-fixture",
+  "provider_requests": [
+    {
+      "phase": "before",
+      "matched_receipt": false,
+      "offered": [
+        "artifact_read",
+        "artifact_create",
+        "artifact_propose",
+        "artifact_edit",
+        "artifact_inspect"
+      ],
+      "checkpoint_visible": false
+    },
+    {
+      "phase": "before",
+      "matched_receipt": false,
+      "offered": [
+        "artifact_read",
+        "artifact_create",
+        "artifact_propose",
+        "artifact_edit",
+        "artifact_inspect"
+      ],
+      "checkpoint_visible": false
+    },
+    {
+      "phase": "before",
+      "matched_receipt": false,
+      "offered": [
+        "artifact_read",
+        "artifact_propose",
+        "artifact_edit",
+        "artifact_inspect",
+        "artifact_verify"
+      ],
+      "checkpoint_visible": false
+    },
+    {
+      "phase": "continued",
+      "matched_receipt": true,
+      "offered": [
+        "artifact_read",
+        "artifact_propose",
+        "artifact_edit",
+        "artifact_inspect",
+        "artifact_verify",
+        "artifact_commit"
+      ],
+      "checkpoint_visible": true
+    },
+    {
+      "phase": "continued",
+      "matched_receipt": true,
+      "offered": [
+        "artifact_read",
+        "artifact_inspect"
+      ],
+      "checkpoint_visible": true
+    }
+  ],
+  "before_wall_seconds": 12.875,
+  "reopen_requests": 0,
+  "duplicate_same_run": true,
+  "candidate_digest": "978242bfb9669ba3ba33f6db63698b8888fcbb15ee5398c844a6fa446014308c",
+  "browser_passed": true,
+  "browser_steps": [
+    "render",
+    "1.click",
+    "2.click",
+    "3.click",
+    "4.click",
+    "5.fill",
+    "6.click",
+    "7.text",
+    "8.text",
+    "9.text",
+    "10.text",
+    "11.reload",
+    "12.value",
+    "13.click",
+    "14.text",
+    "15.click",
+    "16.text",
+    "reload_state"
+  ],
+  "browser_failed_step": null,
+  "model_steps": 5,
+  "tool_executions": 4,
+  "usage": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "verified_at_cut": "978242bfb9669ba3ba33f6db63698b8888fcbb15ee5398c844a6fa446014308c",
+  "additional_browser_checks": 0,
+  "identical_browser_checks_repeated": 0,
+  "selection_writes": 1,
+  "candidate_checks": 1,
+  "read_again_executed": false,
+  "resume_and_mobile_grade_seconds": 36.266,
+  "original_messages_preserved": true,
+  "work_saved": true
+}

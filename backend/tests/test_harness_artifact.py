@@ -152,8 +152,8 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
         return httpx.Response(200, text=chat_stream(event))
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
     with TestClient(app) as client:
-        assert app.state.ai_runs.harness.adapter_version == 12
-        if version != 12:
+        assert app.state.ai_runs.harness.adapter_version == 15
+        if version != 15:
             app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
         authorize(client)
         configure_provider(client)

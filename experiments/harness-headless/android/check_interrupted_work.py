@@ -54,6 +54,7 @@ class Relay(BaseHTTPRequestHandler):
             ref=self.server.receipt
             recovered=any(ref and ('"receipt":"'+ref+'"') in str(m['content']) and '"passed":true' in str(m['content']) for m in outputs)
             self.server.trace.append({'phase':self.server.phase,'matched_receipt':recovered,
+                'offered':[item['function']['name'] for item in body.get('tools',[])],
                 'checkpoint_visible':'本轮已持久化并通过当前权限核对的作品进度' in str(last)})
             if self.server.key:
                 req=urllib.request.Request('https://api.deepseek.com/v1/chat/completions',data=raw,

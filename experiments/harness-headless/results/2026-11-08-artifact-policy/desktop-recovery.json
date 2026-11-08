@@ -1,0 +1,19 @@
+{
+  "contract": 15,
+  "kill_signal": "SIGKILL",
+  "boundary": "independent_selection_before_tool_return",
+  "reopen_model_requests": 0,
+  "continuation_model_requests": 1,
+  "reread_model_requests": 0,
+  "offered_on_continuation": [
+    "artifact_read",
+    "artifact_inspect"
+  ],
+  "durable_effect_counts": {
+    "artifact_new_candidate": 1,
+    "artifact_new_verdict": 1,
+    "artifact_standalone": 1
+  },
+  "selected_digest": "9278313eda9d2bf26d1ca4eda0d84d5ac83dfacf6bbe8225a38c92c9ef48da53",
+  "paid_model_requests": 0
+}

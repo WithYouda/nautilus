@@ -161,3 +161,5 @@ python3 experiments/harness-headless/evaluation/analyze_source_location.py exper
 [单题讨论结果](../results/2026-11-08-discussion-recovery/README.md)包含脚本与真实提供方的旧／新样本，以及恢复、清除、同步和模拟器检查。夹具 `discussion_runtime.py` 从正常验证、提交、评分和讨论入口运行；加 `--structured --node <Node路径>` 运行结构化对照。真实调用另需 `--live --desktop-trial <试用目录>`，阅读已有成绩不需要模型请求。
 
 [首批独立保留题](../results/2026-11-08-holdout/README.md)已完成 20 次正式运行。H01 使用正常学习室或四个原生 CLI 提交词卡作品，由独立浏览器评分；H02 使用本轮真正送达的资料行段核对可导入的排课答案。查看配对差、等待、失败和工具次数可运行 `python3 "$EVAL/analyze_holdout.py" experiments/harness-headless/results/2026-11-08-holdout`。运行入口 `holdout_study.py` 使用登记清单，只向新的结果目录写入；已有首次样本不需要重测。
+
+[作品状态与工具范围实验](../results/2026-11-08-artifact-policy/README.md)使用开发题和真实 App 两种合同。每个任务、重复编号、版本的组合只运行一次。配对统计和事后复评分开记录；运行 `python3 "$EVAL/analyze_artifact_policy.py" --combined experiments/harness-headless/results/2026-11-08-artifact-policy` 可以直接查看全部观察，无需调用模型。重现单个研究批次应检出该批登记时的版本。电脑强制终止夹具 `artifact_policy_recovery.py --node <Node路径>` 使用脚本提供方。
