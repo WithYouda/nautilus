@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-11",
+  "stage": "H4 engineering close",
+  "release_version": 37,
+  "device": "Nautilus_S5_Check",
+  "serial": "emulator-5720",
+  "environment": {
+    "cause": "Windows TCP excluded port ranges 5505-5704 rejected emulator console/ADB bindings",
+    "resolution": "Use console 5720 and ADB 5721; no system network settings or AVD configuration changed",
+    "earlier_dns_and_graphics_attempts": "Did not resolve port binding; not accepted as root cause"
+  },
+  "enablement": {
+    "observed_previous_version": 23,
+    "previous_documented_version": 36,
+    "discrepancy": "This boot exposed v23/schema057 on disk; prior v36 state was not established or restored",
+    "native_upgrade": "057_study_countdown -> 058_harness_execution",
+    "pre_and_post_upgrade_backups": true,
+    "message_content_hash_preserved": true,
+    "plan_content_hash_preserved": true,
+    "message_count": 28,
+    "conversation_count": 8,
+    "enabled_provider_count": 3,
+    "both_database_integrity": "ok",
+    "release_and_debug_build": "passed",
+    "packaged_web_files_match": 90,
+    "user_apk_delivery": false
+  },
+  "continuation": {
+    "passed": true,
+    "version": 37,
+    "new_answer_version": true,
+    "old_answer_preserved": true,
+    "reopen_requests": 0,
+    "continuation_requests": 1,
+    "idempotent": true,
+    "second_restart_retains_versions": true,
+    "trial_kind": "synthetic isolated Android package",
+    "resumed_same_fixture": true
+  },
+  "fixture_correction": "The first immediate am start raced force-stop task teardown and returned to a dead activity. Use am start -S -W and explicit test notification permission; continued the same interrupted run instead of repeating model work.",
+  "scope": "Synthetic Android API/lifecycle check and emulator enablement; desktop browser evidence reused. This is not Xiaomi13 acceptance or an efficiency comparison."
+}

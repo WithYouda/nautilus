@@ -1,12 +1,24 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host；不是另一套业务实现。当前处于 S5 验收阶段，v25已保留数据更新`emulator-5556`；本轮不外发安装包，下载目录及[Google Drive](https://drive.google.com/file/d/1Vnm4sKUYFzycF3nL-OK8zx44JzpkGjKV/view?usp=drivesdk)仍为此前作者索取的v22。真实数据迁移与完整小米13验收未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11的v37已安装到`Nautilus_S5_Check`，当前连接为`emulator-5720`：Windows保留了旧5556/5557所在端口段，改用控制端口5720与ADB5721，无系统网络/AVD配置变更。现场v23/057经原生前后备份升级至v37/058，消息/计划内容与计数保持；这与此前记录的v36有差异，未恢复或推断旧运行状态。本轮不对外交付APK，完整小米13验收仍未完成。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 30（`2026.11.08.30`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 37（`2026.11.10.37`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v37 H4恢复收口
+
+普通聊天、教学和教练显式续接生成新的回答版本并保留中断版；单题讨论已有相同入口。图片使用原件引用恢复，连续中断继承新资料引用，新检索采用说明v4。正式包与独立检查包双ABI构建通过，release中的90份共享网页与当前构建一致。
+
+只在独立`.harnesscheck`包执行[公开续接检查脚本](../../experiments/harness-headless/android/check_continuation.py)，运行脚本的电脑须与ADB服务同机：
+
+```sh
+python check_continuation.py --adb /path/to/adb --serial emulator-5720
+```
+
+实际进程终止后重开0次模型请求，明确继续1次，新旧版保留，重复请求幂等，再次重开保留两版。[结果与限制](../../experiments/harness-headless/results/2026-11-11-h4-close.json)。这关闭H4工程门，不是H5效率结论或H6真机验收。
 
 ## v25 本机 harness
 
