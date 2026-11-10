@@ -134,6 +134,19 @@ python3 experiments/harness-headless/evaluation/public_terminal_results.py "$JOB
 
 首次 5 个产品和一次 Oracle 均已有结果，普通阅读和复核无需重新调用模型。[成绩及范围](../results/2026-11-08-public-terminal/README.md)
 
+原生工具组单独登记在 [p01-native-suite.json](p01-native-suite.json)，保留同一任务、镜像和官方评分，采用产品自己的容器内文件与终端工具。Codex、OpenCode、Claude Code 复用 Harbor 安装适配器；DeepSeek Harness 仅补原生 headless 启动适配。版本、模型、顺序、一次尝试和停止条件在首次调用前由 `9e49ff3` 冻结。原 Oracle 与 Nautilus 结果复用，不把新配置作为旧成绩的重试。
+
+```sh
+PYTHONPATH=backend:experiments/harness-headless/evaluation "$HARBOR_PY" \
+  experiments/harness-headless/evaluation/public_terminal_native_job.py codex \
+  --task "$P01" --jobs "$JOBS" --desktop-trial "$NAUTILUS_BENCH_TRIAL"
+python3 experiments/harness-headless/evaluation/public_terminal_native_results.py "$JOBS"
+```
+
+其他入口为 `opencode-deepseek`、`claude-code-deepseek`、`deepseek-harness`，每个入口拒绝覆盖同名作业。`--prepare-only` 仅验证冻结任务／镜像与配置。原始作业留在本机 `tmp`，包含客户端会话，不直接提交；导出器只保留评分、计数、时间和用量，真实账单未知。首次结果用于记录可用性，不做单题排名；已有成绩不需重跑。[H5 汇总](../results/h5-comparison.md)
+
+安装环境有问题时可显式加 `--local-assets <目录>`：目录内的 `manifest.json` 按文件名列出 `sha256` 和 `bytes`，对应 `codex`／`codex-code-mode-host`／`rg`、`opencode`、`claude` 或 `node`／`dsh.tar.gz`。只上传发行程序，检查摘要和实际 `--version` 后才运行模型；Codex 还检查执行宿主启动。该方式不导入桌面目录或个人配置。Codex 仅携带本机所选 Responses 服务地址与对应凭据，不带入 hooks／rules；非官方地址的后端模型快照仍未知。安装变化、拒绝的版本和适配错误须保留为独立记录，不能覆盖失败成绩。[本次原生工具记录](../results/2026-11-11-native-terminal/README.md)
+
 ### H5 学习室修改旧作品的配对
 
 预登记在 `artifact-pairs.json`，题目、顺序、评分及停止条件固定在本地提交 `5c7b8f4`。查看结果无需付费调用。用以下命令可从保留的十二行原始记录重新计算配对差和按题重采样的区间。[结果及适用范围](../results/2026-11-08-artifact-pairs/README.md)

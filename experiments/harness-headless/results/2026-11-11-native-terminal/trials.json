@@ -1,0 +1,354 @@
+[
+  {
+    "entry": "codex",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "error",
+    "error_type": "AgentAuthenticationError",
+    "reward": 0.0,
+    "official_tests": null,
+    "official_tests_passed": null,
+    "test_status": {},
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "0.166.0",
+    "requested_model": "openai/gpt-6.1-sol",
+    "trajectory_models": [],
+    "started_at": "2026-11-10T16:25:52.092320Z",
+    "environment_setup_seconds": 2.615,
+    "agent_setup_seconds": 574.234,
+    "agent_execution_seconds": 54.35,
+    "verifier_seconds": 12.183,
+    "wall_seconds": 658.588,
+    "native_tool_calls": 0,
+    "native_tools": {},
+    "atif_agent_steps": 0,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_usage_events": null,
+    "client_reported_usd": null,
+    "billed_usd": null,
+    "installation": "initial_installer",
+    "failure_cause": "adapter_credential_endpoint_mismatch",
+    "attempt_kind": "planned_first",
+    "route": "official endpoint incorrectly selected",
+    "failure_class": "environment"
+  },
+  {
+    "entry": "opencode-deepseek",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "1.19.5",
+    "requested_model": "deepseek/deepseek-flash",
+    "trajectory_models": [
+      "deepseek/deepseek-flash"
+    ],
+    "started_at": "2026-11-10T16:38:03.869787Z",
+    "environment_setup_seconds": 2.12,
+    "agent_setup_seconds": 2.607,
+    "agent_execution_seconds": 20.233,
+    "verifier_seconds": 47.095,
+    "wall_seconds": 84.388,
+    "native_tool_calls": 5,
+    "native_tools": {
+      "bash": 5
+    },
+    "atif_agent_steps": 6,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": 138843,
+      "n_output_tokens": 824,
+      "n_cache_tokens": 114048
+    },
+    "native_usage_events": null,
+    "client_reported_usd": 0.004979394,
+    "billed_usd": null,
+    "installation": "pinned_local_assets",
+    "failure_cause": null,
+    "attempt_kind": "planned_first",
+    "failure_class": null
+  },
+  {
+    "entry": "claude-code-deepseek",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "2.1.291",
+    "requested_model": "deepseek/deepseek-flash",
+    "trajectory_models": [
+      "deepseek-flash"
+    ],
+    "started_at": "2026-11-10T16:39:54.451882Z",
+    "environment_setup_seconds": 2.105,
+    "agent_setup_seconds": 2.067,
+    "agent_execution_seconds": 17.179,
+    "verifier_seconds": 29.022,
+    "wall_seconds": 62.752,
+    "native_tool_calls": 8,
+    "native_tools": {
+      "Bash": 8
+    },
+    "atif_agent_steps": 7,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": 129039,
+      "n_output_tokens": 2183,
+      "n_cache_tokens": 109568
+    },
+    "native_usage_events": null,
+    "client_reported_usd": 0.206714,
+    "billed_usd": null,
+    "installation": "pinned_local_assets",
+    "failure_cause": null,
+    "attempt_kind": "planned_first",
+    "failure_class": null
+  },
+  {
+    "entry": "deepseek-harness",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "0.2.0-rc.2",
+    "requested_model": "deepseek-flash",
+    "trajectory_models": [],
+    "started_at": "2026-11-10T16:41:47.241644Z",
+    "environment_setup_seconds": 2.147,
+    "agent_setup_seconds": 10.797,
+    "agent_execution_seconds": 23.054,
+    "verifier_seconds": 23.563,
+    "wall_seconds": 73.289,
+    "native_tool_calls": 8,
+    "native_tools": null,
+    "atif_agent_steps": null,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_usage_events": [
+      {
+        "inputTokens": 4934,
+        "outputTokens": 76,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "totalTokens": 5010
+      },
+      {
+        "inputTokens": 4874,
+        "outputTokens": 150,
+        "cacheReadTokens": 4992,
+        "cacheWriteTokens": 0,
+        "totalTokens": 10016
+      },
+      {
+        "inputTokens": 266,
+        "outputTokens": 649,
+        "cacheReadTokens": 9984,
+        "cacheWriteTokens": 0,
+        "totalTokens": 10899
+      },
+      {
+        "inputTokens": 969,
+        "outputTokens": 354,
+        "cacheReadTokens": 10880,
+        "cacheWriteTokens": 0,
+        "totalTokens": 12203
+      },
+      {
+        "inputTokens": 193,
+        "outputTokens": 541,
+        "cacheReadTokens": 12032,
+        "cacheWriteTokens": 0,
+        "totalTokens": 12766
+      },
+      {
+        "inputTokens": 489,
+        "outputTokens": 568,
+        "cacheReadTokens": 12672,
+        "cacheWriteTokens": 0,
+        "totalTokens": 13729
+      },
+      {
+        "inputTokens": 195,
+        "outputTokens": 446,
+        "cacheReadTokens": 13568,
+        "cacheWriteTokens": 0,
+        "totalTokens": 14209
+      },
+      {
+        "inputTokens": 146,
+        "outputTokens": 74,
+        "cacheReadTokens": 14208,
+        "cacheWriteTokens": 0,
+        "totalTokens": 14428
+      },
+      {
+        "inputTokens": 308,
+        "outputTokens": 161,
+        "cacheReadTokens": 14336,
+        "cacheWriteTokens": 0,
+        "totalTokens": 14805
+      }
+    ],
+    "client_reported_usd": null,
+    "billed_usd": null,
+    "installation": "pinned_local_assets",
+    "failure_cause": null,
+    "attempt_kind": "planned_first",
+    "failure_class": null
+  },
+  {
+    "entry": "codex",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "error",
+    "error_type": "RuntimeError",
+    "reward": null,
+    "official_tests": null,
+    "official_tests_passed": null,
+    "test_status": {},
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "0.166.0",
+    "requested_model": "openai/gpt-6.1-sol",
+    "trajectory_models": [],
+    "started_at": "2026-11-10T16:43:24.875406Z",
+    "environment_setup_seconds": 2.165,
+    "agent_setup_seconds": 3.001,
+    "agent_execution_seconds": null,
+    "verifier_seconds": null,
+    "wall_seconds": 17.122,
+    "native_tool_calls": null,
+    "native_tools": null,
+    "atif_agent_steps": null,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": null,
+      "n_output_tokens": null,
+      "n_cache_tokens": null
+    },
+    "native_usage_events": null,
+    "client_reported_usd": null,
+    "billed_usd": null,
+    "installation": "pinned_local_assets",
+    "failure_cause": "local_version_rejected_before_model",
+    "attempt_kind": "infrastructure_correction",
+    "route": "selected custom Responses endpoint; actual model backend snapshot unknown",
+    "observed_client_version": "0.167.0",
+    "failure_class": "environment"
+  },
+  {
+    "entry": "codex",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "graded",
+    "error_type": null,
+    "reward": 0.0,
+    "official_tests": 2,
+    "official_tests_passed": 0,
+    "test_status": {
+      "test_summary_file_exists": "failed",
+      "test_summary_structure_and_counts": "failed"
+    },
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "0.166.0",
+    "requested_model": "openai/gpt-6.1-sol",
+    "trajectory_models": [
+      "openai/gpt-6.1-sol"
+    ],
+    "started_at": "2026-11-10T16:47:24.649815Z",
+    "environment_setup_seconds": 2.309,
+    "agent_setup_seconds": 2.316,
+    "agent_execution_seconds": 63.254,
+    "verifier_seconds": 32.646,
+    "wall_seconds": 112.871,
+    "native_tool_calls": 2,
+    "native_tools": {
+      "exec": 2
+    },
+    "atif_agent_steps": 3,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": 46298,
+      "n_output_tokens": 337,
+      "n_cache_tokens": 43904
+    },
+    "native_usage_events": null,
+    "client_reported_usd": 0.012548400000000001,
+    "billed_usd": null,
+    "installation": "pinned_local_assets",
+    "failure_cause": "adapter_missing_execution_host",
+    "attempt_kind": "infrastructure_correction",
+    "route": "selected custom Responses endpoint; actual model backend snapshot unknown",
+    "failure_class": "environment"
+  },
+  {
+    "entry": "codex",
+    "suite_version": "nautilus-public-terminal-native/1",
+    "status": "graded",
+    "error_type": null,
+    "reward": 1.0,
+    "official_tests": 2,
+    "official_tests_passed": 2,
+    "test_status": {
+      "test_summary_file_exists": "passed",
+      "test_summary_structure_and_counts": "passed"
+    },
+    "task_checksum": "f661ef345f023ef5a2dcdd056c353a1a2bbce29a70b04765c615c25e91b6b662",
+    "recorded_client_version": "0.166.0",
+    "requested_model": "openai/gpt-6.1-sol",
+    "trajectory_models": [
+      "openai/gpt-6.1-sol"
+    ],
+    "started_at": "2026-11-10T16:51:31.177668Z",
+    "environment_setup_seconds": 2.164,
+    "agent_setup_seconds": 4.194,
+    "agent_execution_seconds": 74.98,
+    "verifier_seconds": 37.609,
+    "wall_seconds": 131.35,
+    "native_tool_calls": 4,
+    "native_tools": {
+      "exec": 4
+    },
+    "atif_agent_steps": 5,
+    "model_requests": null,
+    "usage": {
+      "n_input_tokens": 82062,
+      "n_output_tokens": 1197,
+      "n_cache_tokens": 74240
+    },
+    "native_usage_events": null,
+    "client_reported_usd": 0.035038,
+    "billed_usd": null,
+    "installation": "complete_pinned_local_assets",
+    "failure_cause": null,
+    "attempt_kind": "infrastructure_correction",
+    "route": "selected custom Responses endpoint; actual model backend snapshot unknown",
+    "failure_class": null
+  }
+]
