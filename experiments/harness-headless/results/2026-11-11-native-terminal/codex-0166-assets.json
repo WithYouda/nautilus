@@ -1,0 +1,17 @@
+{
+  "package": "@openai/codex@0.166.0-linux-x64",
+  "registry_integrity": "sha512-CxDm3+D1cpbGJeHrdzINoG+3wn9BVncP4qpZaaNYkxe8iPtRJOYyCJnnPoVjWRIBvI9vPKbRoifsMSA5xDaUpw==",
+  "actual_version": "codex-cli 0.166.0",
+  "assets": {
+    "codex": {
+      "sha256": "b8a11fedf24b2dfb59a70c9e52b030f9a508dcd49cd2dd0d41956f4c785156b8",
+      "bytes": 319346888
+    },
+    "rg": {
+      "sha256": "e62198eb19b136b88c330af83647b5a962cb99b6b1f066758568f12de1974849",
+      "bytes": 5408904
+    }
+  },
+  "reason": "Reject the pre-existing 0.167.0 executable before model execution, then verify exactly the originally frozen 0.166.0 distribution. The rejected setup remains a separate recorded attempt.",
+  "retrieval": "Registry metadata was obtained after a TLS EOF; the archive download also failed TLS. The existing npm cache contained the exact SHA512-addressed archive, which passed registry integrity verification. No further download or model retry was used for admission."
+}

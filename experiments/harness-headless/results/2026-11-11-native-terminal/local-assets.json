@@ -28,5 +28,12 @@
       "bytes": 142264850
     }
   },
-  "codex_route_correction": "First native attempt completed install, then failed authentication: the adapter copied the configured API credential but omitted its selected custom Responses endpoint. Preserve that zero-reward attempt. A single infrastructure correction carries only the selected native endpoint with the same credential; no user hooks/rules or task instructions are imported. Requested gpt-6.1-sol does not establish the custom backend model snapshot."
+  "codex_route_correction": "First native attempt completed install, then failed authentication: the adapter copied the configured API credential but omitted its selected custom Responses endpoint. Preserve that zero-reward attempt. A single infrastructure correction carries only the selected native endpoint with the same credential; no user hooks/rules or task instructions are imported. Requested gpt-6.1-sol does not establish the custom backend model snapshot.",
+  "local_codex_admission": {
+    "detected_version": "0.167.0",
+    "required_version": "0.166.0",
+    "accepted": false,
+    "model_execution_started": false,
+    "replacement_record": "codex-0166-assets.json"
+  }
 }
