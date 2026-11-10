@@ -27,5 +27,6 @@
       "sha256": "c09c8d976d8a76ea19ae9750d7c390f240d167861a30904ba7f16db39469934b",
       "bytes": 142264850
     }
-  }
+  },
+  "codex_route_correction": "First native attempt completed install, then failed authentication: the adapter copied the configured API credential but omitted its selected custom Responses endpoint. Preserve that zero-reward attempt. A single infrastructure correction carries only the selected native endpoint with the same credential; no user hooks/rules or task instructions are imported. Requested gpt-6.1-sol does not establish the custom backend model snapshot."
 }

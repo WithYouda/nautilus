@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
+from urllib.parse import urlparse
 
 from public_terminal_job import HERE, ROOT, validate
 from pilot import official_deepseek_key
@@ -12,7 +14,23 @@ from pilot import official_deepseek_key
 SUITE = json.loads((HERE / 'p01-native-suite.json').read_text())
 
 
-def configuration(entry, task, jobs, local_assets=None):
+def codex_endpoint():
+    """Keep the selected credential and its native endpoint together, without hooks/rules."""
+    path = Path.home() / '.codex/config.toml'
+    config = tomllib.loads(path.read_text()) if path.exists() else {}
+    name = config.get('model_provider', 'openai')
+    if name == 'openai':
+        return config.get('openai_base_url')
+    provider = config.get('model_providers', {}).get(name, {})
+    endpoint = provider.get('base_url', '')
+    parsed = urlparse(endpoint)
+    if (provider.get('wire_api') != 'responses' or not provider.get('requires_openai_auth')
+            or parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.query):
+        raise ValueError('Native Codex endpoint requires a separately supported credential configuration')
+    return endpoint
+
+
+def configuration(entry, task, jobs, local_assets=None, codex_base_url=None):
     product = SUITE['products'][entry]
     agent = {'model_name': product['model'],
              'kwargs': {'version': product['version'], **product['kwargs']},
@@ -27,6 +45,8 @@ def configuration(entry, task, jobs, local_assets=None):
         agent['env'] = {'NAUTILUS_P01_NATIVE_ASSETS': str(local_assets)}
     if entry == 'deepseek-harness':
         agent['skip_model_parsing'] = True
+    elif entry == 'codex' and codex_base_url:
+        agent['base_url'] = codex_base_url
     elif entry == 'opencode-deepseek':
         agent.update(base_url='https://api.deepseek.com/v1', model_api_key_name='DEEPSEEK_API_KEY')
     elif entry == 'claude-code-deepseek':
@@ -47,7 +67,8 @@ def main():
     args = parser.parse_args()
     task, jobs = args.task.resolve(), args.jobs.resolve()
     validate(task)
-    config = configuration(args.entry, task, jobs, args.local_assets.resolve() if args.local_assets else None)
+    config = configuration(args.entry, task, jobs, args.local_assets.resolve() if args.local_assets else None,
+                           codex_endpoint() if args.entry == 'codex' else None)
     if (jobs / config['job_name']).exists():
         raise ValueError('This attempt exists; preserve it and use an explicitly recorded new job directory')
     from harbor.models.job.config import JobConfig
