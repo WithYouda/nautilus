@@ -1,12 +1,18 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11的v37已安装到`Nautilus_S5_Check`，当前连接为`emulator-5720`：Windows保留了旧5556/5557所在端口段，改用控制端口5720与ADB5721，无系统网络/AVD配置变更。现场v23/057经原生前后备份升级至v37/058，消息/计划内容与计数保持；这与此前记录的v36有差异，未恢复或推断旧运行状态。本轮不对外交付APK，完整小米13验收仍未完成。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11按作者要求交付当前 ARM64 v38（`2026.11.11.38`），位置为 `C:\Users\kingdom\Downloads\Nautilus\学海无涯-20261111-v38-独立运行.apk`，由作者自行上传手机试用。新包包含H4显式续接／图片恢复及当前合同17作品工具指导；既有`Nautilus_S5_Check / emulator-5720`仍为v37，本轮未安装模拟器。小米13实际体验待作者反馈，不以构建检查代替真机验收。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 37（`2026.11.10.37`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 38（`2026.11.11.38`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v38 当前版APK交付（2026-11-11）
+
+文件为 `Downloads/Nautilus/学海无涯-20261111-v38-独立运行.apk`，111430026字节（约111 MB），SHA-256 `eb2447d97e71f121bebc3eb69951e4c0dbaeb9eed55a646de7a1b5524387a3b2`。包名仍为`com.nautilus.homepreview`，沿用旧v22签名，可覆盖安装；新包复制后摘要一致，下载目录旧v22 APK已删除，无锁定残留，Windows EXE、应用数据与备份未动。未上传云盘或安装到作者手机。
+
+ARM64 release构建含`lintVitalRelease`通过（1分21秒），APK验签／16KB ZIP对齐、版本38／非debug标记、90项网页、4个改动Python模块和3个原生运行文件与当前构建源匹配。前端／Rust源码未变，复用v37已有产物及验证，没有重复前端构建、业务测试或模型评测。数据库仍为058，本次只递增包版本；H5 G01提前结束问题未在打包中修改，手机生成与生命周期结果由本次真实试用反馈。
 
 ## v37 H4恢复收口
 
