@@ -1,0 +1,79 @@
+{
+  "registration_commit": "d595a59",
+  "product_commit": "3444bb18ec1bb0364502d013398a6a7fecac6e90",
+  "plan_sha256": "a6fa33ba1b07eaccfa0ec10062fa3644ebca4040f0e76319b263720b8e3f7056",
+  "planned_slots": 4,
+  "started_slots": 2,
+  "completed_slots": 2,
+  "incomplete_slots": [],
+  "not_started_slots": [
+    3,
+    4
+  ],
+  "status": "stopped_after_first_pair",
+  "stop_reason": "version_17_zero_at_registered_pair_boundary",
+  "versions": {
+    "16": {
+      "attempts": 1,
+      "passed": 0,
+      "mean_seconds": 52.162,
+      "seconds_per_accepted": null,
+      "failed_actions": {},
+      "model_requests": 3,
+      "billed_usd": null
+    },
+    "17": {
+      "attempts": 1,
+      "passed": 0,
+      "mean_seconds": 29.386,
+      "seconds_per_accepted": null,
+      "failed_actions": {},
+      "model_requests": 3,
+      "billed_usd": null
+    }
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "old_slot": 1,
+      "new_slot": 2,
+      "delta_reward": 0,
+      "delta_main_seconds": -22.776,
+      "delta_failed_artifact_actions": 0,
+      "delta_model_requests": 0
+    }
+  ],
+  "main_seconds_total": 81.548,
+  "billed_usd": null,
+  "confidence_interval": null,
+  "meets_registered_local_positive_signal": false,
+  "scope": "One completed pair on one targeted task; both deliveries scored zero. Missing second pair is unstarted, not zero-scored. Faster failure is not improved delivery efficiency; seconds per accepted result is undefined for both versions.",
+  "diagnosis": {
+    "slot_1": {
+      "publication": "creation_instead_of_required_revision",
+      "original_retained": true,
+      "frozen_behavior_grade": false,
+      "frozen_failed_step": "original_and_empty_trash",
+      "runtime_empty_trash_check": "passed_in_saved_browser_verdict",
+      "grader_limitation": "Saved HTML uses role=tab for navigation and count text in its accessible name; frozen terminal grader searches role=button with an exact action name. Item action aria-labels also include the title. Static inspection only; no replay or score replacement. Behavioral failure cannot establish an empty-state defect; revision-lineage failure independently holds."
+    },
+    "slot_2": {
+      "actions": [
+        "artifact_read",
+        "artifact_propose"
+      ],
+      "artifact_verify_offered_on_last_request": true,
+      "browser_checks": 0,
+      "artifact_commit_calls": 0,
+      "publication_error": "artifact_unverified",
+      "unverified_candidate_exported": false,
+      "limitation": "No browser-checked or published artifact exists for this slot. The proposed code and final model text were not exported by the frozen runner, so artifact behavior and the reason for early termination remain unknown."
+    }
+  },
+  "validation": "Reused prior evaluator and engineering controls. Checked enrollment/order/config/task/candidate fingerprints and requests against usage; hand-checked the single pair time difference. No new browser replay, product tests, model retries or grader changes.",
+  "inputs": {
+    "starts.jsonl": "fbd0b028beca9c489306bbaa507954cf8e6becedb1cecda0e5493e4b481d96fc",
+    "trials.jsonl": "dd2dc2ba9b877a6ce0cee4b272c74fb61b0700463a896298ae40edbc4b9e7a38"
+  },
+  "live_main_model_requests": 6
+}

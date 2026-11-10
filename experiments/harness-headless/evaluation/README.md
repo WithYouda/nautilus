@@ -190,4 +190,4 @@ PYTHONPATH=backend:experiments/harness-headless/evaluation .venv/bin/python \
   --node /home/kingdom/.nvm/versions/node/v24.21.0/bin/node --preflight
 ```
 
-实际执行时将`--preflight`替换为`--output tmp/harness-guidance-study`，该操作会请求真实模型。结果目录必须尚不存在，`starts.jsonl`先登记名额，`trials.jsonl`保存完成结果；中断后的已启动名额不得重新抽样。按登记报告每次结果、每组差值、每版平均等待／失败调用和每份合格产物耗时；不为两组单任务编造总体区间或价格。尚无G01真实试验成绩，本次不修改App或发布Android包。
+实际执行时将`--preflight`替换为`--output tmp/harness-guidance-study`，该操作会请求真实模型。结果目录必须尚不存在，`starts.jsonl`先登记名额，`trials.jsonl`保存完成结果；中断后的已启动名额不得重新抽样。按登记报告每次结果、每组差值、每版平均等待／失败调用和每份合格产物耗时；不为两组单任务编造总体区间或价格。[G01真实首组](../results/2026-11-11-guidance-study/README.md)现已完成：两版交付各0/1，实验版未检查／提交，已按规则停止，第二组不得继续启动。16的标签页入口还揭示评分器role／名称限制，原分保留，后续使用前须修正；不要把行为评分失败误写为空页缺陷。本次不修改App或发布Android包。
