@@ -18,6 +18,7 @@ MAX_INSPECTIONS = 2
 CHECK_OPS = {'click', 'fill', 'visible', 'absent', 'text', 'value', 'state', 'reload'}
 ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state', 'horizontal_span'}
 SPAN_GUIDE = ' 对标尺、横条等需要实际对齐的图形，用horizontal_span断言：selector的左右端应位于relative_to元素宽度的start、end比例处（0至1）。'
+CHECK_COVERAGE_GUIDE = ' 按用户要求选择必要的操作和结果断言；涉及空内容、清空或恢复时，从相应状态实际操作并断言。'
 
 
 def previous_pass(attempts, key, info):
@@ -169,13 +170,15 @@ def apply_edits(code, edits):
 
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
-    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False):
+    def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
+                 task_guidance=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
         self.allow_span = allow_span
         self.numbered_checks = numbered_checks
         self.locate_source = locate_source
+        self.task_guidance = task_guidance
 
     @property
     def parent(self):
@@ -404,6 +407,7 @@ class ArtifactRevision:
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=True),step_receipt=True),
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'
                 'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。' +
+                (CHECK_COVERAGE_GUIDE if self.task_guidance else '') +
                 (SPAN_GUIDE if self.allow_span else ''),
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),
                 self.validate_verify, unavailable, execute_scoped=self.verify,
@@ -412,7 +416,7 @@ class ArtifactRevision:
                 operation_key=lambda _: 'answer', execute_transactional=lambda conn, args, key: canonical(self.selection(args))),
         ]
         if self.creator is not None:
-            tools[0] = self.creator.tool()
+            tools[0] = self.creator.tool(existing_work=True)
         if not self.local_edits:
             return [tool for tool in tools if tool.schema['name'] not in ('artifact_edit', 'artifact_inspect')]
         return tools

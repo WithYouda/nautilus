@@ -1,0 +1,69 @@
+{
+  "baseline_commit": "ffb9568",
+  "adapter_version": 17,
+  "change": "Artifact task and check coverage guidance only; frozen contracts retained.",
+  "schema_compatibility": {
+    "legacy_schema_digest_before": "ee0acf6d0961609eec141cf52fdede0655ec2d9ee56045a0b7c276a9b695078a",
+    "legacy_schema_digest_after": "ee0acf6d0961609eec141cf52fdede0655ec2d9ee56045a0b7c276a9b695078a",
+    "legacy_schemas_unchanged": true
+  },
+  "focused_app_checks": {
+    "provider": "scripted",
+    "renderer": "desktop Chromium",
+    "command": "PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests/test_harness_creation.py::test_new_work_repairs_a_failed_candidate_without_a_second_user_message 'backend/tests/test_harness_artifact.py::test_chat_verifies_corrects_and_publishes_only_the_selected_work[17]'",
+    "passed": 2,
+    "failed": 0,
+    "duration_seconds": 24.72,
+    "warning": "Existing Starlette TestClient httpx deprecation"
+  },
+  "upgrade_recovery": {
+    "contract": 16,
+    "resume_host_contract": 17,
+    "kill_signal": "SIGKILL",
+    "boundary": "independent_selection_before_tool_return",
+    "reopen_model_requests": 0,
+    "continuation_model_requests": 1,
+    "reread_model_requests": 0,
+    "offered_on_continuation": [
+      "artifact_read",
+      "artifact_inspect"
+    ],
+    "durable_effect_counts": {
+      "artifact_new_candidate": 1,
+      "artifact_new_verdict": 1,
+      "artifact_standalone": 1
+    },
+    "selected_digest": "9278313eda9d2bf26d1ca4eda0d84d5ac83dfacf6bbe8225a38c92c9ef48da53",
+    "paid_model_requests": 0
+  },
+  "upgrade_recovery_command": "PYTHONPATH=backend:experiments/harness-headless/evaluation .venv/bin/python experiments/harness-headless/evaluation/artifact_policy_recovery.py --node /home/kingdom/.nvm/versions/node/v24.21.0/bin/node --start-version 16 --resume-version 17",
+  "trial": {
+    "active_runs_before_restart": 0,
+    "schema_migration": false,
+    "health": [
+      {
+        "url": "http://127.0.0.1:8018/api/health",
+        "status": 200
+      },
+      {
+        "url": "http://127.0.0.1:5188",
+        "status": 200
+      },
+      {
+        "url": "http://172.17.253.105:8018/api/health",
+        "status": 200
+      },
+      {
+        "url": "http://172.17.253.105:5188",
+        "status": 200
+      }
+    ]
+  },
+  "android": "v37 retained; guidance 17 not built or installed",
+  "new_paid_model_requests": 0,
+  "limits": [
+    "Engineering validation only; no model quality or speed conclusion.",
+    "H01/H02 and P01 were not rerun.",
+    "No Xiaomi 13 acceptance."
+  ]
+}

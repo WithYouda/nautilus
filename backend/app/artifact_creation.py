@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from .artifact_revision import (
-    CONTRACT, MAX_CANDIDATES, MAX_CHECKS, SPAN_GUIDE, apply_edits, candidate_code, check_plan, check_schema,
+    CHECK_COVERAGE_GUIDE, CONTRACT, MAX_CANDIDATES, MAX_CHECKS, SPAN_GUIDE, apply_edits, candidate_code, check_plan, check_schema,
     fence, parameters, previous_pass, strings, validate_edit, verify_answer,
 )
 from .generative_ui import ARTIFACT_EXECUTION_GUIDE, CONTENT_FIELDS, DIRECT_ARTIFACT_DELIVERY, generation_allowed
@@ -33,9 +33,10 @@ def creation_prompt(messages, *, compact=False):
 
 
 class ArtifactCreation:
-    def __init__(self, journal, checker, check, *, allow_span=False):
+    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False):
         self.journal, self.checker, self.check = journal, checker, check
         self.allow_span = allow_span
+        self.task_guidance = task_guidance
 
     def records(self, name):
         return [r for r in self.journal.effects() if r['tool_name'] == name]
@@ -53,7 +54,7 @@ class ArtifactCreation:
         rows = self.records('artifact_standalone')
         return next((json.loads(row['result_json']) for row in rows if row['state']=='applied'),None)
 
-    def tool(self, *, compact=False, repair=False):
+    def tool(self, *, compact=False, repair=False, existing_work=False):
         string = {'type': 'string'}
         step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span)
         spec = parameters({'version':{'type':'integer','enum':[2]},'initialHeight':{'type':'integer'},'css':string,
@@ -66,6 +67,11 @@ class ArtifactCreation:
                 'field':string,'old_string':string,'new_string':string})})
         description = ('修正本轮新作品，只需base_digest和新checks，修改内容时用edits做唯一匹配。' if repair else
             '创建并检查独立作品。优先直接提交spec对象与1至16项checks，包含肯定断言。空参数读取运行说明。')
+        if self.task_guidance:
+            if existing_work and not repair:
+                description = ('仅当用户要求另建独立作品时使用，不继承原作品状态。'
+                               '修改当前作品用artifact_edit或artifact_propose。' + description)
+            description += CHECK_COVERAGE_GUIDE
         schema = {'name':'artifact_repair' if repair else 'artifact_create','description':description + (SPAN_GUIDE if self.allow_span else ''),
                   'parameters':{'type':'object','properties':properties,'additionalProperties':False}}
         async def unavailable(args):
