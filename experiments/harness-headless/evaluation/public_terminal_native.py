@@ -91,8 +91,12 @@ class LocalInstall:
 
 
 class LocalCodex(LocalInstall, Codex):
-    asset_names = ('codex', 'rg')
+    asset_names = ('codex', 'codex-code-mode-host', 'rg')
     client_command = 'codex'
+
+    async def install(self, environment):
+        await super().install(environment)
+        await self.exec_as_agent(environment, command='codex-code-mode-host --help')
 
 
 class LocalOpenCode(LocalInstall, OpenCode):

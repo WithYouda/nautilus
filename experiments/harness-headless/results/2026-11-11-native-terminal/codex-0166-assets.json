@@ -10,8 +10,13 @@
     "rg": {
       "sha256": "e62198eb19b136b88c330af83647b5a962cb99b6b1f066758568f12de1974849",
       "bytes": 5408904
+    },
+    "codex-code-mode-host": {
+      "sha256": "657f4e902726e05867c937b583049d5997e057f8cd0ab40450633c9c9ef8d630",
+      "bytes": 77997328
     }
   },
   "reason": "Reject the pre-existing 0.167.0 executable before model execution, then verify exactly the originally frozen 0.166.0 distribution. The rejected setup remains a separate recorded attempt.",
-  "retrieval": "Registry metadata was obtained after a TLS EOF; the archive download also failed TLS. The existing npm cache contained the exact SHA512-addressed archive, which passed registry integrity verification. No further download or model retry was used for admission."
+  "retrieval": "Registry metadata was obtained after a TLS EOF; the archive download also failed TLS. The existing npm cache contained the exact SHA512-addressed archive, which passed registry integrity verification. No further download or model retry was used for admission.",
+  "runtime_correction": "The first admitted 0.166.0 copy omitted the sibling codex-code-mode-host executable. Both native exec calls failed to spawn it; retain that zero score as an adapter/environment failure. Copy the same verified archive helper before the focused corrected attempt."
 }
