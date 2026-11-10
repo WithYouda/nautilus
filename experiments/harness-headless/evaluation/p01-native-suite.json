@@ -1,0 +1,89 @@
+{
+  "suite_version": "nautilus-public-terminal-native/1",
+  "case_id": "P01",
+  "task_contract": "p01-suite.json",
+  "purpose": "Observe the same frozen public task with each product's native in-container file and shell tools, separate from the earlier shared-tool bridge.",
+  "track": "product + model + native tools + settings; not a controlled harness comparison",
+  "order": [
+    "codex",
+    "opencode-deepseek",
+    "claude-code-deepseek",
+    "deepseek-harness"
+  ],
+  "attempts_per_product": 1,
+  "agent_timeout_seconds": 900,
+  "setup_timeout_seconds": 600,
+  "automatic_retries": 0,
+  "environment": "Reuse the pinned P01 task tree, image, 1 CPU/2048 MiB and official verifier. Install clients only inside disposable task containers. No host workspace or Docker socket mount; only the selected provider credentials enter each client environment. Raw Harbor logs remain private in tmp.",
+  "qualification": "Reuse the original Oracle result because task files, image and grader are unchanged. Validate their hashes before every new job; do not rerun Oracle to repeat evidence.",
+  "stop": "One new native-tool attempt per available product. Retain setup/auth/network failures. Correct only a demonstrated adapter/infrastructure defect, record it separately, and never retry a model failure to improve the score. Do not rerun Nautilus, whose P01 tool surface is unchanged.",
+  "products": {
+    "codex": {
+      "agent": "codex",
+      "model": "openai/gpt-6.1-sol",
+      "version": "0.166.0",
+      "kwargs": {
+        "reasoning_effort": "medium",
+        "web_search": "disabled",
+        "config": {
+          "features": {
+            "multi_agent": false
+          }
+        }
+      },
+      "route": "Existing native login; Harbor installed adapter; native shell/file tools inside the task container"
+    },
+    "opencode-deepseek": {
+      "agent": "opencode",
+      "model": "deepseek/deepseek-flash",
+      "version": "1.19.5",
+      "kwargs": {
+        "opencode_config": {
+          "enabled_providers": [
+            "deepseek"
+          ],
+          "share": "disabled",
+          "autoupdate": false,
+          "permission": {
+            "*": "allow",
+            "task": "deny"
+          },
+          "provider": {
+            "deepseek": {
+              "options": {
+                "baseURL": "https://api.deepseek.com/v1",
+                "apiKey": "{env:DEEPSEEK_API_KEY}"
+              },
+              "models": {
+                "deepseek-flash": {
+                  "name": "DeepSeek Flash"
+                }
+              }
+            }
+          }
+        }
+      },
+      "route": "Official DeepSeek OpenAI-compatible endpoint; Harbor installed adapter"
+    },
+    "claude-code-deepseek": {
+      "agent": "claude-code",
+      "model": "deepseek/deepseek-flash",
+      "version": "2.1.291",
+      "kwargs": {
+        "reasoning_effort": "medium",
+        "max_turns": 24,
+        "disallowed_tools": "Agent,Task"
+      },
+      "route": "Official DeepSeek Anthropic-compatible endpoint; Harbor installed adapter"
+    },
+    "deepseek-harness": {
+      "agent": "public_terminal_native:DeepSeekInstalledAgent",
+      "model": "deepseek-flash",
+      "version": "0.2.0-rc.2",
+      "kwargs": {},
+      "route": "Official DeepSeek default model; original dsh headless profile, native shell/files/search; disable title-model and subagent launch tools only"
+    }
+  },
+  "report": "Official reward and test counts, setup/agent/end-to-end time, native tool and model-step counts when observable, original usage units, reported cost separately from unknown billing, explicit failure/missing status. No cross-product token ranking or confidence interval from one attempt.",
+  "codex_reference": "https://developers.openai.com/codex/noninteractive/"
+}
