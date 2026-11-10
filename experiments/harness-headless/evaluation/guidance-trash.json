@@ -1,0 +1,14 @@
+{
+  "id": "G01",
+  "case_id": "G01",
+  "suite_version": "nautilus-guidance-trash/1",
+  "split": "prospective-targeted-screen",
+  "task": "请将这份学习清单的“删除”按钮行为改为移入回收站，按钮名称保持不变。保留原列表结构、三个事项名称及顺序，以及清单里的勾选完成操作。增加“清单”和“回收站”两个入口，每次只显示当前页的事项。回收站也按原清单顺序排列，每项可点“恢复”放回原位置，完成标记保持删除前的状态；恢复后仍留在回收站页。提供“清空回收站”，只永久移除回收站中的事项，不影响清单里的事项。即使回收站为空也能打开并显示“回收站为空”；清单没有事项时显示“清单为空”。刷新后记住所在页面、两边的事项、完成标记及已经永久移除的事项。",
+  "seed_task": "做一份学习清单，包含阅读第2章、复习分数、整理笔记；复习分数已完成。支持勾选、删除和刷新保存。",
+  "fixture": "experiments/harness-headless/evaluation/guidance-trash-parent.json",
+  "submitted_state": null,
+  "grader": "G01/trash-v1",
+  "provider_timeout_seconds": 180,
+  "main_wall_limit_seconds": 240,
+  "final_grader_timeout_seconds": 40
+}

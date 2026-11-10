@@ -1,0 +1,66 @@
+{
+  "terminal_grader_controls": {
+    "positive": {
+      "contract": "G01/trash-v1",
+      "parent_digest": "cf97795d4a3f069727a933f7766e54b43d61d29e783f65b0cc8f20cfc57fcd52",
+      "candidate_digest": "3986dfe98f66c80e9dac54277d7b2438ada72e4d166ebbc8106430870db52609",
+      "steps": [
+        "original_and_empty_trash",
+        "remove_and_preserve_list",
+        "trash_order_and_reload",
+        "restore_position_and_completion",
+        "clear_only_trash",
+        "empty_list_and_restore_in_original_order"
+      ],
+      "passed": true
+    },
+    "disabled_empty_entry": {
+      "contract": "G01/trash-v1",
+      "parent_digest": "cf97795d4a3f069727a933f7766e54b43d61d29e783f65b0cc8f20cfc57fcd52",
+      "candidate_digest": "ab9e264b0527e1c3ed8d851c0e65adf38855ea6b397192f82d4fcfa28e8ed44e",
+      "steps": [],
+      "passed": false,
+      "failed_step": "original_and_empty_trash",
+      "detail": "locator.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator('#root iframe').contentFrame().getByRole('button', { name: /^[\\s←→↩↪]*回收站[\\s←→↩↪]*$/ })\n    - locator resolved to <button disabled id=\"trash\">回收站</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    5 × waiting for element to be visible, enabled and stabl"
+    },
+    "lost_completion_on_restore": {
+      "contract": "G01/trash-v1",
+      "parent_digest": "cf97795d4a3f069727a933f7766e54b43d61d29e783f65b0cc8f20cfc57fcd52",
+      "candidate_digest": "e657854fa852d430a82c8b946fac5af6f489c2169f2f1411ce51d88644d4457d",
+      "steps": [
+        "original_and_empty_trash",
+        "remove_and_preserve_list",
+        "trash_order_and_reload"
+      ],
+      "passed": false,
+      "failed_step": "restore_position_and_completion",
+      "detail": "expect(received).toEqual(expected) // deep equality\n\n- Expected  - 0\n+ Received  + 1\n\n  Array [\n+   \"阅读第2章\",\n    \"整理笔记\",\n  ]\n\nCall Log:\n- Timeout 5000ms exceeded while waiting on the predicate"
+    },
+    "lost_populated_trash_view": {
+      "contract": "G01/trash-v1",
+      "parent_digest": "cf97795d4a3f069727a933f7766e54b43d61d29e783f65b0cc8f20cfc57fcd52",
+      "candidate_digest": "773bec01478312397a3f6e5b2ca19c15cdc51ad77ae0503336894e61d7080985",
+      "steps": [
+        "original_and_empty_trash",
+        "remove_and_preserve_list"
+      ],
+      "passed": false,
+      "failed_step": "trash_order_and_reload",
+      "detail": "expect(received).toEqual(expected) // deep equality\n\n- Expected  - 2\n+ Received  + 1\n\n  Array [\n-   \"阅读第2章\",\n-   \"整理笔记\",\n+   \"复习分数\",\n  ]\n\nCall Log:\n- Timeout 5000ms exceeded while waiting on the predicate"
+    }
+  },
+  "runner_control": {
+    "scripted_slots_started": 2,
+    "experimental_failure_preserved": true,
+    "stopped_at_pair_boundary": true,
+    "next_pair_not_started": true,
+    "check_arguments_and_error_preserved": true
+  },
+  "paid_model_requests": 0,
+  "frozen_config_control": {
+    "provider_object_frozen_across_app_entry": true,
+    "configuration_exception_stops_immediately": true,
+    "existing_candidate_and_timing_preserved": true,
+    "scripted_slots_started": 1
+  }
+}

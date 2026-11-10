@@ -1,0 +1,70 @@
+{
+  "id": "H5-artifact-guidance/1",
+  "status": "preregistered_no_model_trials",
+  "product_commit": "3444bb18ec1bb0364502d013398a6a7fecac6e90",
+  "model": "deepseek-flash",
+  "protocol": "openai_compatible",
+  "endpoint_sha256": "12b8deaccc34b32757dbb1497e029da0c2e7b26ffa86b9c926c08cb4692f4508",
+  "cases": {
+    "G01": {
+      "suite": "guidance-trash.json",
+      "suite_sha256": "8aa4a098f29c5314873a62ff3768f79a4680846624101edd1a48b691de3df267",
+      "fixture_sha256": "cf97795d4a3f069727a933f7766e54b43d61d29e783f65b0cc8f20cfc57fcd52",
+      "task_sha256": "58ca399cc74ef5b082f7b013b6c791d31457ecc1e16777f08662966ac1da5146",
+      "grader": "G01/trash-v1",
+      "grader_files": {},
+      "publication": "revision"
+    }
+  },
+  "schedule": [
+    {
+      "case": "G01",
+      "pair": 1,
+      "version": 16
+    },
+    {
+      "case": "G01",
+      "pair": 1,
+      "version": 17
+    },
+    {
+      "case": "G01",
+      "pair": 2,
+      "version": 17
+    },
+    {
+      "case": "G01",
+      "pair": 2,
+      "version": 16
+    }
+  ],
+  "scope": "Prospective targeted screen, not a generalization benchmark or a blind cross-product comparison. G01 was created after product commit 3444bb1; neither it nor its oracle has been used to change product code or guidance. One new list/trash workflow, two adjacent counterbalanced pairs through the ordinary desktop App on the same product commit and endpoint. Separate temporary stores; no user trial messages or data writes. Seed answers use a scripted provider. No H01/H02/P01 or native client reruns.",
+  "contrast": "Only the frozen adapter version differs: 16 has prior artifact descriptions; 17 adds task and required-state guidance. State policy, tool budgets, renderer, publication gates and search descriptions are shared. This tests the combined guidance correction; it cannot separate the two sentences or establish a causal mechanism.",
+  "settings": "The existing n06_app runner configures the same model/protocol/endpoint and 180-second provider timeout for both versions, with ordinary App default reasoning/output settings and no search. Auxiliary suggestions are disabled; the preset conversation title avoids title generation. Shared provider caches and service load remain uncontrolled. Exact upstream model snapshot and actual billing are unknown. The runner freezes the resolved provider object for all slots, so later trial configuration changes do not switch routes during this cohort.",
+  "grader_gates": [
+    "Original names/order and completion controls; empty trash entry and reload.",
+    "Removal leaves the other list item and its completion state intact across reload.",
+    "Trash retains original item order, contents and current page across reload.",
+    "Restore stays in trash, returns item to original list position and retains completion across reload.",
+    "Clearing trash removes only trash contents permanently; list remains intact after reload.",
+    "An empty list reloads empty; restoring items in reverse order returns original order and completion."
+  ],
+  "scoring": "Binary reward requires all terminal behavior gates, a successful run within 240 seconds, unchanged original answer and revision lineage bound to the original digest. The independent grader is not sent to the model and makes no model requests. Grader uses the explicitly retained semantic list items, accessible checkboxes and requested action names; whitespace and decorative arrows around button names are allowed. A first failure stops the journey; unvisited gates remain unmeasured, not individually disproven. Model-chosen check plans are preserved separately and do not substitute for the hidden final grade.",
+  "stop": "At most four started slots, serial execution, no replacements or retries. If version 17 scores zero, finish that adjacent pair and stop before another pair. Stop immediately on evaluator/configuration exception or after two consecutive infrastructure failures (timeout, network_error, provider_network, provider_quota). Preflight file/config/browser mismatch stops before any paid call. Every started slot is retained, including interrupted slots with no result; do not restart the cohort under another output directory.",
+  "metrics": "Report each slot and both pair deltas (17 minus 16): reward, failed artifact actions, main wall including in-attempt failures, model requests and complete observed browser plans/verdicts. Keep attempted dispatched-tool arguments/errors separate from checks actually run. Retain every browser-checked candidate. Report per-version total main seconds / accepted results; zero accepted or missing main time is undefined. Report exact billing as null. No token-based price or cross-product rank.",
+  "interpretation": "A local positive signal requires both complete pairs, both version-17 deliveries passing, no lower success count, fewer summed failed artifact actions and lower mean main wait. Both per-pair wait deltas must also be shown; mixed signs are explicitly unstable. Any other result is mixed, no observed gain, or incomplete, not evidence of equivalence. Two pairs on one targeted task cannot establish stable speed, quality or population effects, so no confidence interval or general superiority claim. No automatic product change, further enrollment or Android release follows this screen.",
+  "files": {
+    "experiments/harness-headless/evaluation/artifact_guidance_study.py": "e95b78790e52605df8a483b7206fb4265823132adec995f80812377f049e7d03",
+    "experiments/harness-headless/evaluation/guidance_controls.py": "0a69220d902624a41d99aa88557f6f9c37c9efbf5bf68b82cae71b52dbbbbb81",
+    "experiments/harness-headless/evaluation/grade_guidance_trash.mjs": "99d13fb1c98dc63e3b3cad1d720e7faf3c674b14c11978a41de041483780b5ac",
+    "experiments/harness-headless/evaluation/guidance-trash.json": "8aa4a098f29c5314873a62ff3768f79a4680846624101edd1a48b691de3df267",
+    "experiments/harness-headless/evaluation/guidance-trash-parent.json": "792e09e6b2e4deb868e3003198149300e9eec0552be09de23b8f3b985a7a2148",
+    "experiments/harness-headless/evaluation/n06_app.py": "74ac2bf51690b1c992e25552de83093d656ff84e7077115e5612a9f8dc5d8e88",
+    "experiments/harness-headless/evaluation/artifact_pairs.py": "4dc47d59f75891666d01c56b7f6e0b6b69e85905fd006e6cad39560b10eb475b",
+    "experiments/harness-headless/evaluation/artifact_policy_study.py": "3126723d2aba7a604a92f53130dca00760c38c2feb18e9dfe9d969d70c427719",
+    "experiments/harness-headless/evaluation/trial_provider.py": "aea87c76e2d9b52c6c438a94545aa6ea74599985bebab8fbcc62b4751a478a65",
+    "frontend/scripts/artifact-check/browser.mjs": "c88cb1b560f9a491bf7ce3c5b672add45c6596421a542ff862de822f526ad81d",
+    "frontend/scripts/artifact-check/host.tsx": "d0f841632cd3d6f2d561dbacc6c229d33046be5a7f4128e3ac609d8180eb2741",
+    "experiments/harness-headless/results/2026-11-11-guidance-registration.json": "153a9c6f6b9b2469c241efcabbe5f959233db40afb0c8ebb961c36196416544b"
+  }
+}

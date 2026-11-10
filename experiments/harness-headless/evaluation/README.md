@@ -176,3 +176,18 @@ python3 experiments/harness-headless/evaluation/analyze_source_location.py exper
 [首批独立保留题](../results/2026-11-08-holdout/README.md)已完成 20 次正式运行。H01 使用正常学习室或四个原生 CLI 提交词卡作品，由独立浏览器评分；H02 使用本轮真正送达的资料行段核对可导入的排课答案。查看配对差、等待、失败和工具次数可运行 `python3 "$EVAL/analyze_holdout.py" experiments/harness-headless/results/2026-11-08-holdout`。运行入口 `holdout_study.py` 使用登记清单，只向新的结果目录写入；已有首次样本不需要重测。
 
 [作品状态与工具范围实验](../results/2026-11-08-artifact-policy/README.md)使用开发题和真实 App 两种合同。每个任务、重复编号、版本的组合只运行一次。配对统计和事后复评分开记录；运行 `python3 "$EVAL/analyze_artifact_policy.py" --combined experiments/harness-headless/results/2026-11-08-artifact-policy` 可以直接查看全部观察，无需调用模型。重现单个研究批次应检出该批登记时的版本。电脑强制终止夹具 `artifact_policy_recovery.py --node <Node路径>` 使用脚本提供方。
+
+### 合同16／17指导修正的新任务登记
+
+[G01登记](artifact-guidance-study.json)固定学习清单回收站题面、原件、独立评分、执行依赖及最多四个名额，顺序为16→17、17→16。实验版零分在当前组末停，评测异常立即停，连续两次基础设施失败停；每个已启动名额保留，不重试或换目录补跑。模型只获得原作品、用户题面和正常工具，独立评分与控制实现不会送入模型。除最终产物，还保存已派发的检查参数／错误、实际浏览器检查计划／回执及受检候选；实际费用未知。
+
+11-11已完成一正三反评分校准、脚本停测／轨迹保存／配置冻结和无模型准入，[现有证据](../results/2026-11-11-guidance-registration.json)可复用。以下命令仅检查文件、产品、提供方和浏览器可用性，不请求模型：
+
+```bash
+PYTHONPATH=backend:experiments/harness-headless/evaluation .venv/bin/python \
+  experiments/harness-headless/evaluation/artifact_guidance_study.py \
+  --desktop-trial tmp/nautilus-trial-20260919 \
+  --node /home/kingdom/.nvm/versions/node/v24.21.0/bin/node --preflight
+```
+
+实际执行时将`--preflight`替换为`--output tmp/harness-guidance-study`，该操作会请求真实模型。结果目录必须尚不存在，`starts.jsonl`先登记名额，`trials.jsonl`保存完成结果；中断后的已启动名额不得重新抽样。按登记报告每次结果、每组差值、每版平均等待／失败调用和每份合格产物耗时；不为两组单任务编造总体区间或价格。尚无G01真实试验成绩，本次不修改App或发布Android包。
