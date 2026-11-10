@@ -174,6 +174,46 @@ def test_plan_erasure_source_follows_only_contributing_owned_coach_answers():
         assert {i for kind,i in sources if kind=='coach_conversation'}=={'conversation-first','conversation-second','conversation-current'}
 
 
+@pytest.mark.asyncio
+async def test_public_coach_continue_keeps_old_version_and_decodes_navigation(tmp_path):
+    require_core()
+    proc = await asyncio.create_subprocess_exec(sys.executable,str(Path(__file__).resolve()),str(tmp_path),'completed',
+        stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,start_new_session=True)
+    try:
+        marker = await asyncio.wait_for(proc.stdout.readline(),20)
+        if marker != b'COACH_BOUNDARY\n':
+            raise AssertionError((marker,(await proc.stderr.read()).decode()))
+    finally:
+        if proc.returncode is None: os.killpg(proc.pid,signal.SIGKILL)
+        await proc.wait()
+    calls = []
+    def model(request):
+        if json.loads(request.content).get('stream'): calls.append(request.url.path)
+        return coach_response(request)
+    app = create_app(replace(build_settings(tmp_path),harness_node=NODE),provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        from test_ai_conversations import read_sse
+        authorize(client)
+        db = app.state.database
+        run = dict(db.fetchone("SELECT * FROM ai_run WHERE workflow='tutor_chat'"))
+        cid, old_id = run['conversation_id'], run['response_message_id']
+        read_sse(client,run['id'])
+        old = tuple(db.fetchone('SELECT * FROM message WHERE id=?',(old_id,)))
+        detail = client.get('/api/ai/conversations/'+cid).json()
+        assert next(m for m in detail['messages'] if m['id']==old_id)['can_continue']
+        response = client.post(f'/api/ai/conversations/{cid}/messages/{old_id}/continue')
+        assert response.status_code == 202, response.text
+        new = response.json()['run']
+        events = read_sse(client,new['id'])
+        assert events[-1][0]=='done', events[-1]
+        detail = client.get('/api/ai/conversations/'+cid).json()
+        answer = next(m for m in detail['messages'] if m['id']==new['response_message_id'])
+        assert answer['content']==REPLY
+        assert answer['coach']['actions'] and all(a['available'] for a in answer['coach']['actions'])
+        assert tuple(db.fetchone('SELECT * FROM message WHERE id=?',(old_id,))) == old
+        assert calls == []
+
+
 def test_unusable_coach_envelope_keeps_failure_and_releases_live_prompt(tmp_path):
     from app.harness_conversation import recover_device_runs
     require_core()

@@ -18,13 +18,28 @@ QUERY_TERMS = re.compile(r'"([^"]+)"|“([^”]+)”|([\w]+(?:[./-][\w]+)*)')
 REQUEST_REF = re.compile(r'(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9]\d*', re.I)
 
 
-def search_schema(schema):
+def search_schema(schema, *, version='3'):
     if schema['name'] != 'search_web':
         return schema
     params = schema['parameters']
     properties = {**params['properties'],
         'source_ref':{'type':'string','description':'The exact ref from a prior result used to derive this query.'},
         'source_term':{'type':'string','description':'The literal term from that source used in the new query.'}}
+    if version == '4':
+        properties.update({
+            'source_ref':{'type':'string','description':
+                '依赖先前工具结果形成查询时必填：复制实际结果条目的 ref（包括 /条目序号），不能用 lookup.request_ref。独立查询省略。'},
+            'source_term':{'type':'string','description':
+                '与 source_ref 同时填写：从该条目的 title/text/content/highlights 复制用于本次 query 的原词，query 中也须包含它。独立查询省略。'}})
+        return {**schema, 'parameters':{**params,'properties':properties},
+                'description':schema['description'] +
+                ' 若查询依赖先前搜索或网页读取中才得知的编号、名称或词组，必须先单独完成前置查询、读到结果，'
+                '再在后续步骤调用 search_web，并同时填写 source_ref 和 source_term；不能只把新词写进 query。'
+                ' 例如，先前结果条目为 {"ref":"R:1/1","text":"The identifier is K-42."} 时，'
+                '后续参数为 {"query":"K-42 official notice","source_ref":"R:1/1","source_term":"K-42"}。'
+                ' 示例编号不能直接使用，须复制实际结果中的 ref 和原词。'
+                ' 不依赖先前结果的查询省略这两个字段，可以并行调用；同一步调用不能互相作为依据。'
+                ' ref 仅放在 source_ref，不得放进 query 或其他外发参数；只描述实际完成的查证顺序。'}
     return {**schema, 'parameters':{**params,'properties':properties},
             'description':schema['description'] + ' For dependent research, dispatch the prerequisite lookup alone. '
             'Wait for its result, then send the new query with source_ref and source_term. '

@@ -25,8 +25,15 @@ def recover_device_runs(chats):
                        check=lambda: None, bodies_authorized=True)
 
     for row in materials.db.fetchall("SELECT owner_id,id FROM learning_harness_run WHERE scope_kind='conversation' AND state='succeeded' AND header_json IS NOT NULL"):
-        saved = chats.database.fetchone("SELECT status,error_kind,config_snapshot_json FROM ai_run WHERE id=? AND identity_id=?",
-                                         (row['id'], row['owner_id']))
+        saved = chats.database.fetchone("""WITH RECURSIVE versions AS (
+            SELECT id,response_message_id,conversation_id,status,error_kind,config_snapshot_json,0 AS depth
+            FROM ai_run WHERE id=? AND identity_id=?
+            UNION ALL
+            SELECT r.id,r.response_message_id,r.conversation_id,r.status,r.error_kind,r.config_snapshot_json,v.depth+1
+            FROM versions v JOIN message m ON m.conversation_id=v.conversation_id
+                AND m.client_message_id='continue:' || v.response_message_id
+            JOIN ai_run r ON r.response_message_id=m.id AND r.identity_id=?
+        ) SELECT * FROM versions ORDER BY depth DESC LIMIT 1""", (row['id'], row['owner_id'], row['owner_id']))
         executor = json.loads(saved['config_snapshot_json']).get('executor', {}) if saved else {}
         if executor.get('persistence') != 'references':
             continue
@@ -49,7 +56,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     snapshot = json.loads(run['config_snapshot_json'])
     previous = snapshot.get('executor') or {}
     coach = bool(snapshot.get('coach'))
-    if (coach and previous.get('coach_contract') != 1) or any(message.get('_images') for message in messages):
+    if coach and previous.get('coach_contract') != 1:
         return {}
     if coach and toolset is not None:
         raise HarnessJournalError('coach_tools_unavailable')
@@ -131,7 +138,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
 
     def trace():
         check()
-        current = json.loads(chats.owned_run(state.identity_id, state.run_id)['config_snapshot_json'])
+        output_run = getattr(state, 'continuation_output_run_id', None) or state.run_id
+        current = json.loads(chats.owned_run(state.identity_id, output_run)['config_snapshot_json'])
         value = current.get('search_trace') or {'mode': 'off', 'status': 'off', 'items': []}
         return {**value, 'requests': value.get('requests', [])}
 
@@ -139,7 +147,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
             'scoped_receipts':previous.get('adapter_version',2)>=8,
             'whole_steps':not coach and previous.get('adapter_version',2)>=9,
-            'search_tool_version':('3' if previous.get('adapter_version',2)>=11 else
+            'search_tool_version':('4' if previous.get('adapter_version',2)>=16 else
+                                   '3' if previous.get('adapter_version',2)>=11 else
                                    '2' if previous.get('adapter_version',2)>=10 else '1'),
             'resume_state':state.artifact_revision.continuation_state if state.artifact_revision and previous.get('adapter_version',2)>=7 else None,
             'context_tokens':((snapshot.get('model') or {}).get('capabilities') or {}).get('max_context_tokens'),

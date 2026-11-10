@@ -8,6 +8,7 @@ from uuid import uuid4
 from .discussion_prompt import build_messages, history_rows
 from .generative_ui import add_prompt as generative_prompt
 from .knowledge import KnowledgeRun
+from .material_images import check_image_sources
 from .outbound import RunOutbound
 from .outbound_review import OutboundReview
 from .providers import build_provider, ProviderError
@@ -206,8 +207,6 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
         frozen = materials.freeze(identity, 'discussion', discussion_id, selection, _read_only=True) if materials else None
     except DomainError as error:
         raise HarnessJournalError('source_unavailable') from error
-    if frozen and any(item.get('input_mode') == 'image' for item in frozen.get('materials', [])):
-        raise HarnessJournalError('not_resumable')
     if frozen and public_scope(frozen) != scope:
         raise HarnessJournalError('source_unavailable')
     if frozen is not None:
@@ -231,8 +230,6 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
         raise HarnessJournalError('source_unavailable')
     messages = await build_messages(service, identity, discussion_id, snapshot, source, hits, history,
         turn['user_content'], frozen, search_run, active)
-    if any(message.get('_images') for message in messages):
-        raise HarnessJournalError('not_resumable')
     presentation = snapshot.get('presentation') or {'mode':'model','revision':0}
     if not (prep.get('presentation_decision_completed') and prep.get('history_selection_completed')
             and prep.get('sources_registered')):
@@ -243,6 +240,7 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
     execution = None
     def check():
         active()
+        check_image_sources(materials, identity, 'discussion', discussion_id, frozen)
         if knowledge:
             knowledge.check()
     execution = DiscussionExecution(service, discussion, turn_id, snapshot, check)
@@ -502,11 +500,10 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
                                     frozen,search_run,active)
     presentation = snapshot.get('presentation') or {'mode':'model','revision':0}
     messages = generative_prompt(messages,presentation,presentation.get('decision'),snapshot.get('interactive_attempt'))
-    if any(m.get('_images') for m in messages):
-        raise HarnessJournalError('not_resumable')
     knowledge = None
     def check():
         active()
+        check_image_sources(materials, identity, 'discussion', discussion_id, frozen)
         if knowledge:
             knowledge.check()
     execution = DiscussionExecution(service,discussion,turn_id,snapshot,check)

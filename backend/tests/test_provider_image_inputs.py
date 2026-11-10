@@ -289,3 +289,29 @@ async def test_input_base64_echo_is_refused_at_tool_snapshot_boundary(kind, imag
         session.export_turn()
     assert raised.value.kind == "protocol_error"
     assert images[0]["data"] not in str(raised.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind', KINDS)
+async def test_owned_image_references_recover_wire_and_keep_export_redaction(kind, images):
+    from app.harness_references import HarnessReferences, PromptReference
+    adapter = provider(kind, lambda _: stream_reply(kind, images[0]['data']))
+    adapter.model_output_limit = 1024
+    messages = [{'role':'system','content':'Frozen instruction'},
+                {'role':'user','content':'Question','_images':images}]
+    prompt = PromptReference('run', adapter, lambda: messages, check=lambda:None,
+                             sources=[{'kind':'material','id':'owned-original'}])
+    refs = HarnessReferences({'run_prompt':prompt.resolve}, check=lambda:None)
+    prompt.admit(refs)
+    session = ToolSession(adapter,messages)
+    session.prior_assistant_positions()
+    with pytest.raises(ProviderError,match='图片输入'):
+        session.checkpoint()
+    encoded = refs.encode(session.checkpoint(referenced_images=True))
+    assert all(image['data'] not in json.dumps(encoded) for image in images)
+    restored = ToolSession.from_checkpoint(adapter,refs.decode(encoded),referenced_images=True)
+    assert restored.request_history == session.request_history
+    await drain(restored)
+    with pytest.raises(ProviderError) as error:
+        restored.export_turn()
+    assert error.value.kind == 'protocol_error'

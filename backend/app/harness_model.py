@@ -238,11 +238,17 @@ class HarnessModelSession:
                  'retry_credits': self.retry_credits,
                  'max_model_steps': self.max_model_steps, 'completed': self.completed,
                  'invalid_calls': self.invalid_calls, 'tools_exhausted': self.tools_exhausted,
-                 'binding': self.binding, 'wire': self.session.checkpoint()}
+                 'binding': self.binding, 'wire': self.session.checkpoint(
+                     referenced_images=bool(self.journal and self.journal.references))}
         if self.window:
             state['result_window'] = self.window.snapshot()
         if self.runtime_checkpoint:
             state['runtime'] = self.runtime_checkpoint()
+        images = [image['data'] for message in self.session.messages for image in message.get('_images', [])]
+        if images:
+            stored = canonical(self.journal.references.encode(state))
+            if any(data in stored for data in images):
+                raise _protocol('图片输入缺少可恢复的原件引用')
         encoded = canonical(state)
         if self.provider.config.api_key and self.provider.config.api_key in encoded:
             raise _protocol('执行日志不能包含提供方密钥')
@@ -274,7 +280,8 @@ class HarnessModelSession:
             raise HarnessJournalError('configuration_changed')
         if self.restore_runtime:
             self.restore_runtime(state.get('runtime'))
-        self.session = ToolSession.from_checkpoint(self.provider, state['wire'])
+        self.session = ToolSession.from_checkpoint(self.provider, state['wire'],
+            referenced_images=bool(self.journal and self.journal.references))
         for name in ('phase', 'input', 'prefix', 'step_ref', 'blocks', 'outcomes',
                      'steps', 'tool_executions', 'usage', 'completed', 'invalid_calls', 'tools_exhausted'):
             setattr(self, name, copy.deepcopy(state[name]))

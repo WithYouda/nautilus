@@ -85,9 +85,7 @@ def reload(chats, owner, run_id):
         from .generative_ui import add_prompt
         presentation = snapshot.get('presentation') or {'mode': 'model', 'revision': 0}
         messages = add_prompt(messages, presentation, presentation.get('decision'), snapshot.get('interactive_attempt'))
-    from .material_images import attach_material_images, image_materials
-    if image_materials(frozen):
-        raise ConversationConflict('本轮图片输入暂不能从执行记录恢复')
+    from .material_images import attach_material_images
     # Use the live path's removal of attachment-placement metadata as well.
     messages = attach_material_images(chats.materials, {'id': owner}, 'conversation', run['conversation_id'],
                                       frozen, messages)

@@ -64,6 +64,7 @@ class RunState:
     artifact_revision: Any = None
     artifact_publication: dict | None = None
     continuation_source_run_id: str | None = None
+    continuation_output_run_id: str | None = None
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
@@ -191,10 +192,13 @@ class AiRunManager:
         if self.harness is None:
             raise ConversationConflict('这次回复目前无法续接，请重新提问。')
 
-        def validate_source(source_run, snapshot):
+        def validate_source(source_run, snapshot, target_snapshot):
             executor = snapshot.get('executor') or {}
-            if executor.get('persistence') != 'references' or snapshot.get('coach'):
+            if executor.get('persistence') != 'references':
                 raise HarnessJournalError('not_resumable')
+            if snapshot.get('coach'):
+                self.conversations.coach_conversations.send_guard(
+                    identity_id, conversation_id, snapshot['coach']['source_revision'])()
             _profile, config, _model = self.conversations.runtime_for_conversation(
                 identity_id, conversation_id, snapshot.get('model_override'))
             provider = build_provider(config, transport=self.transport)
@@ -205,8 +209,12 @@ class AiRunManager:
             from .conversation_prompt import reload as reload_prompt
             restored = reload_prompt(self.conversations, identity_id, source_run['id'])
             from .source_runtime import scope_key
-            if scope_key(restored.get('frozen_scope')) != scope_key(snapshot.get('source_scope')):
+            if (scope_key(restored.get('frozen_scope')) != scope_key(snapshot.get('source_scope'))
+                    or scope_key(target_snapshot.get('source_scope')) != scope_key(snapshot.get('source_scope'))):
                 raise HarnessJournalError('source_scope_changed')
+            if restored.get('frozen_scope') is not None:
+                restored['frozen_scope']['knowledge_references'] = (
+                    target_snapshot.get('source_scope') or {}).get('knowledge_references', [])
             search_request = snapshot.get('search_request') or {'mode': 'off'}
             search_run = None
             if self.conversations.search_service is not None:
@@ -236,6 +244,13 @@ class AiRunManager:
         self._runs[state.run_id] = state
         self._evict()
         try:
+            snapshot = json.loads(run['config_snapshot_json'])
+            if snapshot.get('coach'):
+                from .coach_conversation import CoachStream
+                state.coach_stream = CoachStream(snapshot['coach'])
+            if snapshot.get('teaching'):
+                from .teaching_runtime import TeachingStream
+                state.teaching_stream = TeachingStream(snapshot['teaching'])
             state.task = asyncio.create_task(self._execute(state, prepared['messages'], prepared['provider_config'],
                 prepared.get('search_run'), None, prepared.get('frozen_scope'),
                 continuation_source_run_id=prepared['source_run_id']))
@@ -328,8 +343,9 @@ class AiRunManager:
                         if knowledge:
                             knowledge.check()
                     diagnostic.check = check_request
-                    messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
-                        {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request)
+                    if continuation_source_run_id is None:
+                        messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
+                            {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request)
                     check_request()
                     from .outbound_review import OutboundReview, text_context, sensitive_reason
                     outbound.reviewer = OutboundReview(config, transport=self.transport,
@@ -346,13 +362,16 @@ class AiRunManager:
                         from .search_runtime import SearchToolset
                         toolset = SearchToolset(self.conversations.search_service, search_run, messages,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
+                            policy_time=(snapshot.get('executor') or {}).get('policy_time') if continuation_source_run_id else None,
+                            policy_public_query=(snapshot.get('executor') or {}).get('policy_query') if continuation_source_run_id else None,
                             strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge)) if (
                                 knowledge or search_run is not None and search_run.selection['mode'] == 'external') else None
                         if continuation_source_run_id:
                             source_run = self.conversations.owned_run(state.identity_id, continuation_source_run_id)
                             source_state = RunState(run_id=continuation_source_run_id,
                                 conversation_id=state.conversation_id, identity_id=state.identity_id,
-                                response_message_id=source_run['response_message_id'])
+                                response_message_id=source_run['response_message_id'],
+                                continuation_output_run_id=state.run_id)
                             continuation_check, _ = self.harness._continuation_guard(provider,
                                 (self.conversations, source_state), check_request, ('persistence',))
                             continuation_check()
@@ -482,8 +501,6 @@ class AiRunManager:
         state.search_trace = trace
         if not self.conversations.save_search_trace(state.run_id, trace):
             raise asyncio.CancelledError()
-        if state.continuation_source_run_id:
-            self.conversations.save_continuation_search_trace(state.continuation_source_run_id, trace)
         self._broadcast(state, sse_event("search", {"run_id": state.run_id, "message_id": state.response_message_id, "trace": trace}))
 
     def _track_title_task(self, task: asyncio.Task) -> None:

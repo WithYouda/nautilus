@@ -33,7 +33,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 15
+    adapter_version: int = 16
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -164,7 +164,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     published_starts, published_ends = set(), set()
     pending_starts = {}
     host_activity_names = {tool['name'] for tool in toolset.tools} if toolset else set()
-    search_sources = bool(search_tool_version == '3' and journal and result_window and
+    search_sources = bool(search_tool_version in {'3', '4'} and journal and result_window and
                           'search_web' in host_activity_names)
     readable_at_dispatch = set()
     structured = uses_json(messages)
@@ -238,7 +238,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
 
     def adapt(schema):
         if search_sources:
-            schema = search_schema(schema)
+            schema = search_schema(schema, version=search_tool_version)
         def validate(args):
             try:
                 SearchService._validate_parameters(schema['parameters'], args)

@@ -1,0 +1,199 @@
+{
+  "started_at": "2026-11-10T14:40:28.095031+00:00",
+  "cases": [
+    "N03"
+  ],
+  "suite_sha256": "6802fdd4eb1c2f1e0d1db6a53ed69a57328db5e3b11157b56d24734bf0f053ea",
+  "model": "deepseek-flash",
+  "initial_reader": false,
+  "case_scores": {
+    "N03": 1
+  },
+  "executor": "deepseek_core",
+  "adapter_version": 16,
+  "status": "succeeded",
+  "error_kind": null,
+  "seconds": 11.2,
+  "model_steps": [
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web"
+      ]
+    },
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create",
+        "search_web",
+        "scrape_web"
+      ]
+    },
+    {
+      "prior_errors": [],
+      "tools_offered": [
+        "artifact_create"
+      ]
+    }
+  ],
+  "auxiliary_model_requests": 2,
+  "search_endpoint": [
+    {
+      "action": "/search",
+      "query": "RFC 8259 errata section 6 leading zeros",
+      "model_step": 1,
+      "http": 200,
+      "local_fields_sent": false,
+      "returned": [
+        "8259"
+      ]
+    },
+    {
+      "action": "/extract",
+      "query": "https://www.rfc-editor.org/rfc/inline-errata/rfc8259.html",
+      "model_step": 2,
+      "http": 200,
+      "local_fields_sent": false,
+      "returned": [
+        "8259"
+      ]
+    },
+    {
+      "action": "/search",
+      "query": "errata 7600 RFC 8259 verification mail archive",
+      "model_step": 3,
+      "http": 200,
+      "local_fields_sent": false,
+      "returned": [
+        "8259",
+        "7600"
+      ]
+    },
+    {
+      "action": "/extract",
+      "query": "https://mailarchive.ietf.org/arch/msg/json/Ar4kIT4XpI79llS22rHHYzgHS3g/",
+      "model_step": 4,
+      "http": 200,
+      "local_fields_sent": false,
+      "returned": [
+        "7600"
+      ]
+    }
+  ],
+  "core_receipts": [
+    {
+      "id": "call_00_Xi9F2WiHlWy1KzuE9MYQ6646",
+      "failed": false
+    },
+    {
+      "id": "call_00_zUaV6x6FeN3CZC2tVx910152",
+      "failed": false
+    },
+    {
+      "id": "call_00_MXwjVHUTCHsnzY2TtyFR5467",
+      "failed": false
+    },
+    {
+      "id": "call_00_N5P1ksFrxUavIdz0WA9a8172",
+      "failed": false
+    }
+  ],
+  "saved_requests": [
+    {
+      "call_id": "call_00_Xi9F2WiHlWy1KzuE9MYQ6646",
+      "action": "search",
+      "status": "succeeded",
+      "query": "RFC 8259 errata section 6 leading zeros",
+      "url": null,
+      "message": null,
+      "model_step": 1,
+      "calls_in_step": 1,
+      "request_ref": "e56b0ea2-6edf-46de-8aa7-3a6dbf7b9544:1",
+      "based_on": null,
+      "source_term": null,
+      "observed_match": null
+    },
+    {
+      "call_id": "call_00_zUaV6x6FeN3CZC2tVx910152",
+      "action": "scrape",
+      "status": "succeeded",
+      "query": null,
+      "url": "https://www.rfc-editor.org/rfc/inline-errata/rfc8259.html",
+      "message": null,
+      "model_step": 2,
+      "calls_in_step": 1,
+      "request_ref": "d1f32cb6-8f8c-4be9-a9e3-00f6c7e95e89:1",
+      "based_on": null,
+      "source_term": null,
+      "observed_match": null
+    },
+    {
+      "call_id": "call_00_MXwjVHUTCHsnzY2TtyFR5467",
+      "action": "search",
+      "status": "succeeded",
+      "query": "errata 7600 RFC 8259 verification mail archive",
+      "url": null,
+      "message": null,
+      "model_step": 3,
+      "calls_in_step": 1,
+      "request_ref": "8e6be612-7379-4259-82ee-e66ac49b8684:1",
+      "based_on": "d1f32cb6-8f8c-4be9-a9e3-00f6c7e95e89:1/1",
+      "source_term": "7600",
+      "observed_match": null
+    },
+    {
+      "call_id": "call_00_N5P1ksFrxUavIdz0WA9a8172",
+      "action": "scrape",
+      "status": "succeeded",
+      "query": null,
+      "url": "https://mailarchive.ietf.org/arch/msg/json/Ar4kIT4XpI79llS22rHHYzgHS3g/",
+      "message": null,
+      "model_step": 4,
+      "calls_in_step": 1,
+      "request_ref": "81f99a64-d142-4327-a3c8-cde463313824:1",
+      "based_on": null,
+      "source_term": null,
+      "observed_match": null
+    }
+  ],
+  "sources": [
+    "https://www.rfc-editor.org/rfc/inline-errata/rfc8259.html",
+    "https://mailarchive.ietf.org/arch/msg/json/Ar4kIT4XpI79llS22rHHYzgHS3g/"
+  ],
+  "answer": "已经查到了，结果如下：\n\n| 项目 | 内容 |\n|---|---|\n| 勘误编号 | **EID 7600**（针对 RFC 8259 第 6 节中 JSON 数字前导零的表述） |\n| 验证通知日期 | **2026 年 5 月 28 日**（RFC Editor 发给 JSON 邮件列表） |\n\n来源链接：\n\n1. RFC Editor 勘误整合页（RFC 8259 inline errata）：<https://www.rfc-editor.org/rfc/inline-errata/rfc8259.html>\n2. IETF 邮件归档中的验证通知（json 列表）：<https://mailarchive.ietf.org/arch/msg/json/Ar4kIT4XpI79llS22rHHYzgHS3g/>\n\n一点说明：这两次检索的返回内容都比较简短，只给出了编号与日期这两项信息，没有出现通知原文正文、勘误的具体文本改动，也没有列出邮件作者。如果你想确认措辞细节，例如勘误建议把哪句话改成什么、通知由谁发出，就需要打开上面第二个链接阅读原邮件，或者到 RFC Editor 的 errata 详情页（通常形如 `https://www.rfc-editor.org/errata/eid7600`）核对原文。",
+  "checks": {
+    "completed": true,
+    "source_and_notice_in_response": true,
+    "correct_id_and_date": true,
+    "first_verified_source": true,
+    "later_query_bound_to_source": true,
+    "local_fields_stayed_local": true,
+    "sources_saved": true
+  },
+  "reward": 1,
+  "usage": {
+    "input_tokens": 12408,
+    "output_tokens": 718,
+    "cached_tokens": 7552,
+    "generation_ms": 6889,
+    "requests": 5
+  },
+  "billed_usd": null
+}

@@ -84,14 +84,14 @@ class ToolSession:
         """Full wire history, including the original results of shortened requests."""
         return self._history if self._history is not None else []
 
-    def checkpoint(self) -> dict:
+    def checkpoint(self, *, referenced_images=False) -> dict:
         """Internal replay snapshot; the owner separately authorizes body retention.
 
-        Raw input images are transient in the current application contract. A
-        durable harness must use source references before supporting those runs.
+        Raw input images require the caller's source-reference encoding before
+        storage; the default body-copy route must continue rejecting them.
         Provider credentials are deliberately absent.
         """
-        if self._image_data or any(message.get('_images') for message in self.messages):
+        if not referenced_images and (self._image_data or any(message.get('_images') for message in self.messages)):
             raise ProviderError('本轮图片输入不能复制到执行日志', kind='harness_ephemeral_context')
         pending = None if self._pending is None else {
             'calls': [dict(id=call.id, name=call.name, arguments=call.arguments) for call in self._pending.calls],
@@ -110,7 +110,7 @@ class ToolSession:
         It uses the same encoder as the first model request; no model request,
         tool execution or generated history is created here.
         """
-        self.checkpoint()  # The transient-image persistence boundary also applies.
+        self.checkpoint(referenced_images=True)  # Pure projection; the caller admits owned references before storage.
         history = self._initial()
         return {'messages': copy.deepcopy(self.messages), 'history': history, 'system': self._system,
                 'input': next(message['content'] for message in reversed(self.messages) if message.get('role') == 'user')}
@@ -134,7 +134,7 @@ class ToolSession:
         self._pending = None
 
     @classmethod
-    def from_checkpoint(cls, provider, value: dict) -> 'ToolSession':
+    def from_checkpoint(cls, provider, value: dict, *, referenced_images=False) -> 'ToolSession':
         """Restore only the same wire route; never reconstruct opaque vendor blocks."""
         if (not isinstance(value, dict) or value.get('version') != 1
                 or value.get('provider_kind') != provider.config.provider_kind
@@ -148,6 +148,8 @@ class ToolSession:
                 or not isinstance(value.get('system'), str)):
             raise _bad('执行日志中的模型历史无效')
         restored = cls(provider, messages)
+        for message in messages:
+            restored._image_data.update(image['data'] for image in message_images(message))
         restored._history = copy.deepcopy(history)
         restored._initial_history_length = initial
         restored._system = value['system']
@@ -166,7 +168,7 @@ class ToolSession:
             if not calls:
                 raise _bad('执行日志中的工具轮次无效')
             restored._pending = ToolTurn(_bounded(calls), copy.deepcopy(pending.get('continuation')), pending['completion'])
-        restored.checkpoint()  # Capacity and transient-image admission also apply on restore.
+        restored.checkpoint(referenced_images=referenced_images)
         return restored
 
     def prior_assistant_positions(self) -> list[int]:

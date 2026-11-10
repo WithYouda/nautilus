@@ -761,6 +761,7 @@ class QuestionDiscussionService:
                 def check_request():
                     if not active():
                         raise asyncio.CancelledError()
+                    check_image_sources(self.chats.materials, identity, 'discussion', discussion_id, frozen)
                     if knowledge:
                         knowledge.check()
                 diagnostic.check = check_request
@@ -772,7 +773,7 @@ class QuestionDiscussionService:
                     outbound.reviewer = OutboundReview(config, transport=self.verification.transport,
                         diagnostics=getattr(self.chats, 'diagnostics', None),
                         owner=owner, kind='discussion', check=check_request)
-                durable = self.harness is not None and not native and not any(m.get('_images') for m in messages)
+                durable = self.harness is not None and not native
                 if durable:
                     from .harness_discussion import DiscussionExecution, source_refs
                     toolset = (SearchToolset(getattr(self.chats, 'search_service', None),search_run,messages,publish_search,

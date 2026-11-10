@@ -192,6 +192,33 @@ async def test_revocation_after_local_read_blocks_result_and_tool_end():
     assert PRIVATE not in emitted[0].text and toolset.attempts == 1
 
 
+def test_dependency_guidance_preserves_frozen_schema_and_independent_queries():
+    from app.harness_search import public_parameters, search_schema
+
+    tools = SearchToolset(WebService([]), run(), [], lambda _:None).tools
+    schema, reader = tools
+    original = copy.deepcopy(tools)
+    frozen = search_schema(schema)
+    assert frozen == search_schema(schema, version='3')
+    assert frozen['description'] == schema['description'] + (
+        ' For dependent research, dispatch the prerequisite lookup alone. '
+        'Wait for its result, then send the new query with source_ref and source_term. '
+        'Calls in the same model step are independent. Describe only the sequence actually verified.')
+    assert frozen['parameters'] == {**schema['parameters'], 'properties':{
+        **schema['parameters']['properties'],
+        'source_ref':{'type':'string','description':'The exact ref from a prior result used to derive this query.'},
+        'source_term':{'type':'string','description':'The literal term from that source used in the new query.'}}}
+
+    current = search_schema(schema, version='4')
+    assert current['parameters']['required'] == schema['parameters']['required']
+    for args in ({'query':'independent public query'},
+                 {'query':'K-42 official notice','source_ref':'R:1/1','source_term':'K-42'}):
+        SearchService._validate_parameters(current['parameters'], args)
+        assert public_parameters(args) == {'query':args['query']}
+    assert search_schema(reader, version='4') is reader
+    assert tools == original
+
+
 @pytest.mark.asyncio
 async def test_dependent_search_requires_a_preceding_verified_source_before_egress():
     from types import SimpleNamespace

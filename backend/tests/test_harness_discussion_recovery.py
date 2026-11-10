@@ -41,7 +41,8 @@ def post(client,url,payload):
 def answer(body):
     text = REPLY
     if body.get('response_format') == {'type':'json_object'}:
-        msg = next(m['content'] for m in body['messages'] if m['content'].startswith('Nautilus 本轮执行上下文'))
+        msg = next(m['content'] for m in body['messages'] if isinstance(m.get('content'), str)
+                   and m['content'].startswith('Nautilus 本轮执行上下文'))
         token = json.loads(msg.split('\n',1)[1])['token']
         result = dict(step=REPLY,attempt=None,mode=None,help=None,practice=None,project=None,adaptation=None,learning=None)
         text = json.dumps({'reply':REPLY,'teaching':result,'token':token},ensure_ascii=False)
@@ -82,7 +83,10 @@ def worker(root,window):
                     return httpx.Response(200,json={'choices':[{'message':{'content':raw},'finish_reason':'stop'}]})
             raw = fixture.pop(0) if fixture else '{"history_query":null}'
             return httpx.Response(200,json={'choices':[{'message':{'content':raw},'finish_reason':'stop'}]})
-        if window == 'pending': stop()
+        if window in {'pending', 'image'}:
+            if window == 'image':
+                (root/'image-input.json').write_text(json.dumps(body['messages']))
+            stop()
         if window == 'knowledge':
             if any(m.get('role')=='tool' for m in body['messages']): stop()
             return httpx.Response(200,text=chat_stream(local_call()))
@@ -104,7 +108,8 @@ def worker(root,window):
                     (IDENTITY['id'], IDENTITY['device_id'], IDENTITY['display_name'],
                      IDENTITY['timezone'], IDENTITY['created_at'], IDENTITY['created_at']))
         app.dependency_overrides[current_identity] = lambda: IDENTITY
-        authorize(client);configure_provider(client)
+        authorize(client)
+        provider = configure_provider(client)
         app.state.discussions.suggestions = None
         if window.startswith('prepared_'):
             ui = app.state.conversations.generative_ui
@@ -141,6 +146,13 @@ def worker(root,window):
             extra['current_state_revision'] = state['revision']
         if window=='completed':
             app.state.conversations.teaching_output = lambda *a,**k:{'format':'json','version':1}
+        if window == 'image':
+            from test_material_image_runtime import capability, upload
+            capability(client, provider)
+            material = upload(client, '/api/materials/discussion/' + room['id'])
+            extra['source_scope'] = {'mode':'reference','version_ids':[material['id']]}
+            state = choose_scope(client, room['id'], extra['source_scope'])
+            extra['current_state_revision'] = state['revision']
         post(client,BASE+'/discussions/'+room['id']+'/messages',
              {'content':'解释第一步','request_key':'discuss','search':{'mode':'off'},**extra})
         threading.Event().wait()
@@ -148,7 +160,7 @@ def worker(root,window):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(('window','change'),[
-    ('pending',None),('completed',None),('knowledge',None),('pending','question'),('knowledge','scope')])
+    ('pending',None),('completed',None),('knowledge',None),('pending','question'),('knowledge','scope'),('image',None)])
 async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,window,change):
     require_core()
     proc = await asyncio.create_subprocess_exec(sys.executable,str(Path(__file__).resolve()),str(tmp_path),window,
@@ -169,6 +181,10 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
         if body.get('stream'):
             assert not any('history_query' in m.get('content','') for m in body['messages'] if isinstance(m.get('content'),str))
         wire=json.dumps(body,ensure_ascii=False)
+        if window == 'image' and body.get('stream'):
+            original = json.loads((tmp_path/'image-input.json').read_text())
+            assert body['messages'][:len(original)] == original
+            assert sum(isinstance(m.get('content'), list) for m in body['messages']) == 1
         if window=='knowledge':
             assert NOTE in wire and 'DIFFERENT-VAULT-CONTENT' not in wire and SUBMITTED not in wire
             if sum(item.get('stream',False) for item in sent)==1:
@@ -206,12 +222,17 @@ async def test_process_cut_recovers_owned_turn_without_new_version(tmp_path,wind
             assert response.status_code == 409
             assert not sent and before()==old
             return
-        for fragment in [SUBMITTED,NOTE]:
+        fragments = [SUBMITTED, NOTE]
+        if window == 'image':
+            original_messages = json.loads((tmp_path/'image-input.json').read_text())
+            fragments += [part['image_url']['url'].split(',')[1] for message in original_messages
+                          if isinstance(message['content'], list) for part in message['content'] if part['type']=='image_url']
+        for fragment in fragments:
             assert all(fragment not in r[0] for r in db.fetchall('SELECT payload_json FROM learning_harness_event WHERE run_id=?',(rid,)))
             assert fragment not in db.fetchone('SELECT host_state_json FROM learning_harness_run WHERE id=?',(rid,))[0]
         with pytest.raises(HarnessJournalError,match='explicit_continue_required'):
             client.portal.call(lambda: service.checked_continuation(IDENTITY,did,tid,continue_authorized=False))
-        expected = {'completed':0,'pending':1,'knowledge':2}[window]
+        expected = {'completed':0,'pending':1,'knowledge':2,'image':1}[window]
         if window == 'pending':
             async def continue_once():
                 return await service.checked_continuation(IDENTITY,did,tid,continue_authorized=True)
