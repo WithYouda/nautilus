@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-11",
+  "scope": "installation-only addendum to p01-native-suite/1; unchanged client versions, native execution and task/verifier",
+  "reason": "The first Harbor installer spent more than eight minutes fetching/installing Debian Node/npm dependencies before model execution. Reuse existing same-version distributions in subsequent setup; preserve that first attempt regardless of outcome.",
+  "assets": {
+    "codex": {
+      "sha256": "cdcb45aaa01d0f14e298985e09465aebccd47f64ecd298aea44814af7b62bbda",
+      "bytes": 320575976
+    },
+    "rg": {
+      "sha256": "e62198eb19b136b88c330af83647b5a962cb99b6b1f066758568f12de1974849",
+      "bytes": 5408904
+    },
+    "claude": {
+      "sha256": "078fad28d0297c9a25d306b635b2d8816c6839347520f29eb54ffea5d56142fb",
+      "bytes": 249642168
+    },
+    "opencode": {
+      "sha256": "7df4e4136301f16589b0f30bf91a61380fca5f8ef22dd36570f5ebe1d4ec802c",
+      "bytes": 214386864
+    },
+    "node": {
+      "sha256": "7fde7b8afa198da66257f42ee2001d874c7355631e6d1579a5fb5ef1f246df4c",
+      "bytes": 126595440
+    },
+    "dsh.tar.gz": {
+      "sha256": "c09c8d976d8a76ea19ae9750d7c390f240d167861a30904ba7f16db39469934b",
+      "bytes": 142264850
+    }
+  }
+}

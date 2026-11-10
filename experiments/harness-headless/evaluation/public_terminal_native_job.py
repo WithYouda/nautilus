@@ -12,13 +12,19 @@ from pilot import official_deepseek_key
 SUITE = json.loads((HERE / 'p01-native-suite.json').read_text())
 
 
-def configuration(entry, task, jobs):
+def configuration(entry, task, jobs, local_assets=None):
     product = SUITE['products'][entry]
     agent = {'model_name': product['model'],
              'kwargs': {'version': product['version'], **product['kwargs']},
              'override_timeout_sec': SUITE['agent_timeout_seconds'],
              'override_setup_timeout_sec': SUITE['setup_timeout_seconds']}
     agent['import_path' if ':' in product['agent'] else 'name'] = product['agent']
+    if local_assets:
+        classes = {'codex': 'LocalCodex', 'opencode-deepseek': 'LocalOpenCode',
+                   'claude-code-deepseek': 'LocalClaudeCode', 'deepseek-harness': 'LocalDeepSeek'}
+        agent.pop('name', None)
+        agent['import_path'] = 'public_terminal_native:' + classes[entry]
+        agent['env'] = {'NAUTILUS_P01_NATIVE_ASSETS': str(local_assets)}
     if entry == 'deepseek-harness':
         agent['skip_model_parsing'] = True
     elif entry == 'opencode-deepseek':
@@ -36,11 +42,12 @@ def main():
     parser.add_argument('--task', required=True, type=Path)
     parser.add_argument('--jobs', required=True, type=Path)
     parser.add_argument('--desktop-trial', required=True, type=Path)
+    parser.add_argument('--local-assets', type=Path, help='Pinned local distributions; installation-only fallback, recorded separately')
     parser.add_argument('--prepare-only', action='store_true', help='Validate and save configuration without starting any client')
     args = parser.parse_args()
     task, jobs = args.task.resolve(), args.jobs.resolve()
     validate(task)
-    config = configuration(args.entry, task, jobs)
+    config = configuration(args.entry, task, jobs, args.local_assets.resolve() if args.local_assets else None)
     if (jobs / config['job_name']).exists():
         raise ValueError('This attempt exists; preserve it and use an explicitly recorded new job directory')
     from harbor.models.job.config import JobConfig
