@@ -81,6 +81,7 @@ def test_real_prepare_finalize_material_answer_and_later_snapshot_update(tmp_pat
 def test_history_and_usage_survive_without_local_configuration_or_shared_mutability():
     original = synthetic_snapshot()
     recorder = GenerationRecorder(lambda _trace: None)
+    recorder.observe(ProviderChunk("model_start", ""))
     recorder.observe(ProviderChunk("reasoning", "合成思考"))
     recorder.observe(ProviderChunk("content", "合成回答"))
     recorder.record_usage(1, {"input_tokens": 12, "output_tokens": 5, "cached_tokens": 2}, 14)

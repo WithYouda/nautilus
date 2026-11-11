@@ -73,7 +73,11 @@ class GenerationRecorder:
         self.flush(force=True)
 
     def observe(self, chunk):
-        if chunk.kind in {'content', 'reasoning'}:
+        if chunk.kind == 'model_start':
+            self._close(self.active)
+            self.active = self._new('activity', label='模型调用')
+            self.flush(force=True)
+        elif chunk.kind in {'content', 'reasoning'}:
             if not chunk.text:
                 return
             kind = 'text' if chunk.kind == 'content' else 'reasoning'

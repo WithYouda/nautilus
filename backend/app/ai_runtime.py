@@ -393,7 +393,11 @@ class AiRunManager:
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
                             strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge))
                     else:
-                        stream = provider.stream_chat(messages)
+                        async def direct_stream():
+                            yield ProviderChunk('model_start', '')
+                            async for chunk in provider.stream_chat(messages):
+                                yield chunk
+                        stream = direct_stream()
                     chunks = state.coach_stream.filter(stream) if state.coach_stream else state.teaching_stream.filter(stream) if state.teaching_stream else stream
                     async for chunk in chunks:
                         if state.cancel_requested:
@@ -408,7 +412,7 @@ class AiRunManager:
                         if chunk.kind == "model_turn":
                             self.conversations.save_model_turn(state.run_id, json.loads(chunk.text))
                             continue
-                        if chunk.kind in {"tool_start", "tool_end", "turn_end"}:
+                        if chunk.kind in {"model_start", "tool_start", "tool_end", "turn_end"}:
                             state.recorder.observe(chunk)
                             continue
                         ensure_capacity((state.response_chars + len(chunk.text)) * 4)

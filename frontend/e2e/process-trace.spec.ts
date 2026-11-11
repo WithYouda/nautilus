@@ -36,7 +36,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
       part('r1', 'reasoning', { text: '先辨认问题' }),
       part('t1', 'tool', { name: 'search_web', query: 'synthetic evidence', service_name: 'Synthetic JS', result: { mode: 'external', status: 'succeeded', service_name: 'Synthetic JS', query: 'synthetic evidence', items: [{ title: 'Synthetic source', url: 'https://example.com/process-proof', text: 'Evidence' }] } }),
       part('r2', 'reasoning', { text: '对比来源' }),
-      part('t2', 'tool', { name: 'scrape_web', url: 'https://example.com/process-proof', result: { mode: 'external', status: 'succeeded', content: 'Source content', url: 'https://example.com/process-proof', items: [] } }),
+      part('t2', 'tool', { name: 'read_piece_count' }),
       part('mid', 'text', { text: '中途说明。' }),
       part('r3', 'reasoning', { text: '完成核对' }),
       part('answer', 'text', { text: '最终回答。' }),
@@ -50,6 +50,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByRole('button', { name: /展开较早的 2 个步骤/ })).toBeVisible();
   await expect(responseView.getByText('中途说明。')).toBeVisible();
   await expect(responseView.getByText('最终回答。')).toBeVisible();
+  await expect(responseView.getByText('执行工具：read_piece_count')).toBeVisible();
   await expect(responseView.getByText('先辨认问题')).toHaveCount(0);
   await responseView.getByRole('button', { name: /展开较早的 2 个步骤/ }).click();
   await responseView.getByRole('button', { name: /已思考.*1.3 秒/ }).first().click();
@@ -80,27 +81,34 @@ test('live tool run preserves process and sources after reload', async ({ page }
   } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.locator('.ai-composer').getByRole('button', { name: /联网搜索：/ }).click();
+  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '更多输入功能', exact: true }).click();
+  await page.getByRole('dialog', { name: '更多输入功能' }).getByRole('button', { name: /联网搜索：/ }).click();
   await page.getByRole('dialog', { name: '联网搜索选择' }).getByRole('button', { name: /外部服务/ }).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   const input = page.getByLabel('输入学习问题');
+  await expect(input).toBeEnabled();
   await input.fill('Synthetic live process question');
   const sent = page.waitForRequest(request => request.url().endsWith('/messages') && request.method() === 'POST');
   await input.press('Enter');
   const answer = page.locator('.ai-message--assistant').last();
-  await expect(answer.getByRole('button', { name: /思考中/ })).toBeVisible();
+  await expect(answer.locator('.ai-process-activity')).toBeVisible();
   const response = await (await sent).response();
   const { run } = await response!.json();
   await expect(answer).toContainText('思考与工具步骤已按发生顺序保留。', { timeout: 30000 });
   const saved = await (await page.request.get(`/api/ai/conversations/${run.conversation_id}`)).json();
   const assistant = saved.messages.find((message: { id: string }) => message.id === run.response_message_id);
-  expect(assistant.generation_trace?.parts.map((part: {type:string}) => part.type)).toEqual(['reasoning', 'text', 'tool', 'reasoning', 'tool', 'reasoning', 'text']);
-  await answer.getByRole('button', { name: /展开较早的 2 个步骤/ }).click();
+  expect(assistant.generation_trace?.parts.map((part: {type:string}) => part.type)).toEqual(['activity', 'reasoning', 'text', 'tool', 'activity', 'reasoning', 'tool', 'activity', 'reasoning', 'text']);
+  await answer.getByRole('button', { name: /展开较早的/ }).click();
+  await expect(answer.locator('.ai-process-activity')).toHaveCount(3);
   await expect(answer.locator('.ai-process-tool')).toHaveCount(2);
   await expect(answer.locator('.ai-process-reasoning')).toHaveCount(3);
   await expect(answer.getByText('已思考', { exact: false }).first()).toBeVisible();
   await page.reload();
   const restored = page.locator('.ai-message--assistant').first();
-  await restored.getByRole('button', { name: '查看来源与检索过程' }).click();
+  await restored.getByRole('button', { name: /展开较早的/ }).click();
+  await restored.getByRole('button', { name: '查看来源与检索过程' }).first().click();
   await expect(page.getByRole('dialog', { name: '联网搜索详情' })).toBeVisible();
   await expect(restored.locator('.ai-process-tool')).toHaveCount(2); // Opening detail keeps its step mounted as the group expands.
   await page.getByRole('dialog', { name: '联网搜索详情' }).getByRole('button', { name: '关闭搜索详情' }).click();

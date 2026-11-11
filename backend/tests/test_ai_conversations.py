@@ -1104,6 +1104,7 @@ def test_streaming_completes_and_appends_the_assistant_message(tmp_path):
         # start 帧直接带全文，没有 delta。两条路径的最终文本必须一致。
         assert events[-1][1]["content"] == "矩阵乘法的核心是行列对应相乘再求和。"
         assert events[-1][1]["status"] == "succeeded"
+        assert events[-1][1]["generation_trace"]["parts"][0]["type"] == "activity"
 
         messages = client.get(f"/api/ai/conversations/{conversation_id}").json()["messages"]
         assert [item["role"] for item in messages] == ["user", "assistant"]

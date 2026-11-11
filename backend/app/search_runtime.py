@@ -458,13 +458,9 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
                            knowledge=knowledge, strict_only=strict_only)
     session = ToolSession(provider, toolset.messages)
     content_emitted = False
-    from .teaching_wire import uses_json
-    structured_teaching = uses_json(messages)
     # Invalid/repeated requests consume the same bounded attempt budget. One final
     # tool-disabled turn always lets the model explain the available evidence.
     for _ in range(toolset.budget + 1):
-        if structured_teaching:
-            yield ProviderChunk('model_start', '')
         diagnostic = getattr(provider, 'diagnostics', None)
         if diagnostic:
             diagnostic.phase = 'tool_continuation' if toolset.attempts else 'initial_response'
@@ -473,6 +469,7 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
         turn = None
         round_content = False
         available = toolset.available_tools()
+        yield ProviderChunk('model_start', '')
         async for event in session.stream_turn(available, allow_tools=allow_tools and bool(available)):
             toolset.check()
             if isinstance(event, ToolTurn):

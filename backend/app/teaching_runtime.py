@@ -433,6 +433,7 @@ class TeachingStream:
                     self._separator = self.body_size > 0
                     self._reply_started = False
                     self.completed = False
+                yield chunk
                 continue
             if chunk.kind == 'completion':
                 self.completed = chunk.text == 'complete'

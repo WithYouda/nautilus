@@ -65,6 +65,25 @@ def test_tool_only_response_never_invents_thinking():
     assert recorder.trace["parts"][0]["status"] == "failed"
 
 
+def test_model_call_start_is_published_as_activity_without_fabricated_reasoning():
+    clock = Clock()
+    published = []
+    recorder = GenerationRecorder(published.append, clock=clock)
+    recorder.observe(chunk("model_start", ""))
+
+    assert len(published) == 1
+    assert published[-1]["parts"] == [recorder.trace["parts"][0]]
+    assert recorder.trace["parts"][0]["type"] == "activity"
+    assert recorder.trace["parts"][0]["label"] == "模型调用"
+    assert not any(part["type"] == "reasoning" for part in recorder.trace["parts"])
+
+    clock.advance(.45)
+    recorder.observe(chunk("tool_start", json.dumps({"call_id": "call-1", "name": "read_piece_count"})))
+    assert recorder.trace["parts"][0]["duration_ms"] == 450
+    assert recorder.trace["parts"][0]["status"] == "succeeded"
+    assert recorder.trace["parts"][1]["type"] == "tool"
+
+
 def test_interruption_seals_last_observed_duration_without_server_downtime():
     clock = Clock()
     recorder = GenerationRecorder(lambda _: None, clock=clock)

@@ -89,6 +89,9 @@ def test_off_external_sources_replay_versions_and_conflict(tmp_path):
         first_id = first.json()["run"]["id"]
         events = read_sse(client, first_id)
         assert events[-1][0] == "done"
+        trace = events[-1][1]["generation_trace"]
+        assert [part["type"] for part in trace["parts"]].count("activity") == 2
+        assert trace["parts"][0]["type"] == "activity"
         # A completed run replays its final trace in start/done; live subscribers
         # receive separate search events while the provider is still running.
         assert events[0][1]["search_trace"]["items"][0]["url"] == SEARCH_URL

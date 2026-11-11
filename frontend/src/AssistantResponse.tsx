@@ -7,9 +7,9 @@ import type { KnowledgeReference } from './api';
 
 type ProcessStatus = 'running' | 'succeeded' | 'failed' | 'canceled' | 'interrupted';
 export type ProcessPart = {
-  id: string; type: 'reasoning' | 'text' | 'tool'; status: ProcessStatus;
+  id: string; type: 'activity' | 'reasoning' | 'text' | 'tool'; status: ProcessStatus;
   started_at: string; finished_at?: string; duration_ms: number;
-  text?: string; call_id?: string; name?: string; query?: string; url?: string;
+  text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
@@ -50,12 +50,27 @@ function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: bool
   </div>;
 }
 
+function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
+  const active = part.status === 'running' && streaming;
+  const elapsed = useElapsed(part, active);
+  const status = active ? '进行中' : actionStatus[part.status];
+  return <div className="ai-process-step ai-process-activity">
+    <div className="ai-process-step-head"><Clock3 size={15} aria-hidden="true" /><span>{part.label || '模型调用'}</span><small>{status} · {formatDuration(elapsed)}</small></div>
+  </div>;
+}
+
 const artifactActions: Record<string, string> = {
   harness_recall: '取回先前的结果', artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '局部修改作品',
   artifact_read: '读取原作品', artifact_create: '创作新作品', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
 };
 const actionStatus: Record<ProcessStatus, string> = {
   running: '进行中', succeeded: '已完成', failed: '失败', canceled: '已取消', interrupted: '已中断',
+};
+
+const toolLabels: Record<string, string> = {
+  search_web: '联网搜索', scrape_web: '读取网页', native_search: '模型内置搜索',
+  search_knowledge_base: '检索本地知识库', read_knowledge_note: '读取知识库笔记',
+  harness_recall: '取回先前结果', artifact_diagnosis: '检查原作品', artifact_verdict: '核对作品修改',
 };
 
 function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: () => void }) {
@@ -68,7 +83,8 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
   const result = localKnowledge ? undefined : part.result as SearchTrace | undefined;
   const count = knowledgeResult?.count ?? knowledgeResult?.references?.length ?? result?.items?.length ?? 0;
   const domains = [...new Set((result?.items ?? []).flatMap(item => { try { const url = new URL(item.url); return ['http:', 'https:'].includes(url.protocol) ? [url.hostname.replace(/^www\./, '')] : []; } catch { return []; } }))].slice(0, 3);
-  const title = part.name === 'search_knowledge_base' ? '检索本地知识库' : part.name === 'read_knowledge_note' ? '读取知识库笔记' : part.name === 'scrape_web' ? '读取网页' : part.name === 'native_search' ? '模型内置搜索' : '联网搜索';
+  const title = toolLabels[part.name ?? ''] ?? `执行工具：${part.name || '未知工具'}`;
+  const searchTool = ['search_web', 'scrape_web', 'native_search'].includes(part.name ?? '');
   useEffect(() => {
     if (!showDetail) return;
     dialogRef.current?.focus();
@@ -90,7 +106,7 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
   </div></div>;
   return <div className="ai-process-step ai-process-tool">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{part.status === 'running' ? '进行中' : part.status === 'failed' ? '失败' : part.status === 'canceled' ? '已取消' : part.status === 'interrupted' ? '已中断' : `${count} 条来源`}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : searchTool ? <Search size={15} aria-hidden="true" /> : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{part.status === 'running' ? '进行中' : part.status === 'failed' ? '失败' : part.status === 'canceled' ? '已取消' : part.status === 'interrupted' ? '已中断' : searchTool ? `${count} 条来源` : actionStatus[part.status]}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </button>
     {open && <div className="ai-process-tool-summary">
       {part.service_name && <span>{part.service_name}</span>}
@@ -112,11 +128,11 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
 
 function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const collapsible = parts.length > 2;
+  const collapsible = parts.length > 2 && !streaming;
   const visible = collapsible && !expanded ? parts.slice(-2) : parts;
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
     {collapsible && <button className="ai-process-more" type="button" onClick={() => setExpanded(value => !value)}>{expanded ? '收起较早步骤' : `展开较早的 ${parts.length - 2} 个步骤`}{expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>}
-    <div className="ai-process-timeline">{visible.map(part => part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} onExpandGroup={() => setExpanded(true)} />)}</div>
+    <div className="ai-process-timeline">{visible.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} onExpandGroup={() => setExpanded(true)} />)}</div>
   </div>;
 }
 

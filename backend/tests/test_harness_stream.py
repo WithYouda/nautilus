@@ -32,11 +32,12 @@ async def test_tool_and_model_activity_project_once_in_original_order():
         recorder.observe(chunk)
     recorder.finish('succeeded')
     assert [chunk.kind for chunk in chunks] == [
-        'reasoning', 'turn_end', 'tool_start', 'tool_end', 'content', 'turn_end', 'model_turn', 'completion']
+        'model_start', 'reasoning', 'turn_end', 'tool_start', 'tool_end', 'model_start',
+        'content', 'turn_end', 'model_turn', 'completion']
     parts = published[-1]['parts']
-    assert [part['type'] for part in parts] == ['reasoning', 'tool', 'text']
+    assert [part['type'] for part in parts] == ['activity', 'reasoning', 'tool', 'activity', 'text']
     assert all(part['status'] == 'succeeded' for part in parts)
-    assert parts[1]['name'] == 'read_piece_count' and parts[1]['call_id'] == 'count-1'
+    assert parts[2]['name'] == 'read_piece_count' and parts[2]['call_id'] == 'count-1'
     assert json.loads(chunks[-2].text)['messages'][-1]['content'] == 'There are 7 pieces.'
 
 

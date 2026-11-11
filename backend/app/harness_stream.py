@@ -20,7 +20,6 @@ from .harness_journal import HarnessJournalError
 from .providers import ProviderChunk, ProviderError
 from .search_adapters import SearchError
 from .search_service import SearchService
-from .teaching_wire import uses_json
 
 
 class ArtifactChecker(Protocol):
@@ -167,7 +166,6 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     search_sources = bool(search_tool_version in {'3', '4'} and journal and result_window and
                           'search_web' in host_activity_names)
     readable_at_dispatch = set()
-    structured = uses_json(messages)
     any_content = False
     step_content = False
 
@@ -182,8 +180,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             return
         kind = value['kind']
         if kind == 'model_start':
-            if structured:
-                publish(ProviderChunk(kind, ''))
+            publish(ProviderChunk(kind, ''))
             return
         call_id = value['call_id']
         data = {key: item for key, item in value.items() if key != 'kind'}

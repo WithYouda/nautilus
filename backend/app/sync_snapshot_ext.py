@@ -197,6 +197,11 @@ def _generation_part(value):
         _fail()
     if value.get("type") in {"text", "reasoning"}:
         return _base("_generation_part", value)
+    if value.get("type") == "activity":
+        return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用"),
+                            "status": _s, "started_at": _s, "finished_at": _s,
+                            "duration_ms": _nonnegative},
+                    required=("id", "type", "label", "status", "started_at", "duration_ms"))
     if value.get("type") != "tool":
         _fail("unsupported_snapshot_section")
     name = value.get("name")

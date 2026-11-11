@@ -1,14 +1,20 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11按作者要求交付当前 ARM64 v38（`2026.11.11.38`），位置为 `C:\Users\kingdom\Downloads\Nautilus\学海无涯-20261111-v38-独立运行.apk`，由作者自行上传手机试用。新包包含H4显式续接／图片恢复及当前合同17作品工具指导；既有`Nautilus_S5_Check / emulator-5720`仍为v37，本轮未安装模拟器。小米13实际体验待作者反馈，不以构建检查代替真机验收。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11按作者要求交付当前 ARM64 v39（`2026.11.11.39`），位置为 `C:\Users\kingdom\Downloads\Nautilus\学海无涯-20261111-v39-独立运行.apk`，由作者自行上传手机试用。新包实时呈现模型调用、提供方返回的推理片段及实际工具步骤；既有`Nautilus_S5_Check / emulator-5720`仍为v37，本轮未安装模拟器。小米13实际体验待作者反馈，不以构建检查代替真机验收。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 38（`2026.11.11.38`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 39（`2026.11.11.39`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
 
-## v38 当前版APK交付（2026-11-11）
+## v39 当前版APK交付（2026-11-11）
+
+文件为 `Downloads/Nautilus/学海无涯-20261111-v39-独立运行.apk`，111430546字节，SHA-256 `72b2facbae618eae35b7fa2b8f64ff8eb010e5c96ce373355ac580b46eed8118`。包名仍为`com.nautilus.homepreview`，证书 SHA-256 `c3f9b4afc758a8be26a7a011015cb25f48f3a9355889e26114434e390460ba93`与此前版本一致，可覆盖安装。下载副本摘要一致，已清理被替代的v38 APK；其他下载、Windows程序、应用数据与备份未动，也未上传云盘或安装到作者手机。
+
+ARM64 release构建与`lintVitalRelease`通过；验签、16KB ZIP对齐、versionCode 39、versionName `2026.11.11.39`、ARM64/非debug发布标记通过。包内90项共享网页与当前`frontend/dist`逐项一致，`ai_runtime.py`及`search_runtime.py`与构建源相同；保留其他依赖和Rust产物的既有有效构建结果。浏览器实时过程流程、直连/外部工具两项后端定向检查通过。数据库仍为058，无迁移；电脑试用与小米13验收待作者反馈，不把构建和浏览器工程检查当作真机验收。
+
+## v38 APK交付（已被v39替代）
 
 文件为 `Downloads/Nautilus/学海无涯-20261111-v38-独立运行.apk`，111430026字节（约111 MB），SHA-256 `eb2447d97e71f121bebc3eb69951e4c0dbaeb9eed55a646de7a1b5524387a3b2`。包名仍为`com.nautilus.homepreview`，沿用旧v22签名，可覆盖安装；新包复制后摘要一致，下载目录旧v22 APK已删除，无锁定残留，Windows EXE、应用数据与备份未动。未上传云盘或安装到作者手机。
 
