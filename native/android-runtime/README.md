@@ -1,6 +1,6 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11按作者要求交付当前 ARM64 v39（`2026.11.11.39`），位置为 `C:\Users\kingdom\Downloads\Nautilus\学海无涯-20261111-v39-独立运行.apk`，由作者自行上传手机试用。新包实时呈现模型调用、提供方返回的推理片段及实际工具步骤；既有`Nautilus_S5_Check / emulator-5720`仍为v37，本轮未安装模拟器。小米13实际体验待作者反馈，不以构建检查代替真机验收。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。2026-11-11按作者要求交付当前 ARM64 v39（`2026.11.11.39`），位置为 `C:\Users\kingdom\Downloads\Nautilus\学海无涯-20261111-v39-独立运行.apk`，由作者自行上传手机试用。新包实时呈现模型调用、提供方返回的推理片段及实际工具步骤；2026-11-12按作者要求在原`Nautilus_S5_Check / emulator-5720`由v37保留数据覆盖到v39并打开应用供查看。小米13实际体验待作者反馈，不以模拟器验收代替真机验收。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
 - `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 39（`2026.11.11.39`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
