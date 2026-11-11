@@ -10,6 +10,7 @@ import asyncio
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 
 from typing import Protocol
 from .function_tools import ToolCall
@@ -20,6 +21,129 @@ from .harness_journal import HarnessJournalError
 from .providers import ProviderChunk, ProviderError
 from .search_adapters import SearchError
 from .search_service import SearchService
+
+
+_ARTIFACT_TOOLS = frozenset({"artifact_create", "artifact_repair", "artifact_verify", "artifact_inspect"})
+_CHECK_LABELS = {
+    "visible": "可见性", "text": "文字", "click": "点击", "fill": "输入",
+    "absent": "元素不存在", "value": "输入值", "state": "界面状态", "reload": "刷新",
+    "horizontal_span": "横向布局",
+}
+
+
+def _artifact_call_summary(name, args):
+    """Describe the requested operation without copying generated source/code."""
+    actions = {
+        "artifact_create": "创作新作品",
+        "artifact_repair": "修正作品候选",
+        "artifact_verify": "检查作品候选",
+        "artifact_inspect": "复现原作品问题",
+        "artifact_propose": "提交修改候选",
+        "artifact_edit": "局部修改作品",
+        "artifact_commit": "选定作品版本",
+        "artifact_read": "读取原作品",
+    }
+    if name not in actions:
+        return None
+    if not args:
+        return "读取作品操作说明；没有提交候选。"
+    if name == "artifact_create":
+        subject = "提交完整作品定义" if "spec" in args else "提交作品代码"
+    elif name == "artifact_repair":
+        edits = args.get("edits")
+        subject = "修正本轮候选" + (f"；局部替换 {len(edits)} 处" if isinstance(edits, list) else "")
+    elif name == "artifact_edit":
+        edits = args.get("edits")
+        subject = actions[name] + (f"；局部替换 {len(edits)} 处" if isinstance(edits, list) else "")
+    else:
+        subject = actions[name]
+    checks = args.get("checks")
+    if not isinstance(checks, list):
+        suffix = "；执行页面打开和刷新检查。" if name in {"artifact_create", "artifact_repair"} else "；未提交检查动作。"
+        return subject + suffix
+    operations = []
+    for index, check in enumerate(checks, 1):
+        if not isinstance(check, dict):
+            operations.append(f"{index}. 其他操作")
+            continue
+        operation = check.get("op")
+        detail = _CHECK_LABELS.get(operation, "其他操作")
+        selector = check.get("selector")
+        if isinstance(selector, str) and selector:
+            detail += f" {selector}"
+        if operation == "horizontal_span":
+            reference = check.get("relative_to")
+            if isinstance(reference, str):
+                detail += f" 相对 {reference}"
+            if isinstance(check.get("start"), (int, float)) and isinstance(check.get("end"), (int, float)):
+                detail += f" {check['start']:.2f}–{check['end']:.2f}"
+        elif isinstance(check.get("value"), str):
+            value_label = "输入" if operation == "fill" else "预期"
+            detail += f"，{value_label}：{_trim_activity_text(check['value'], 100)}"
+        operations.append(f"{index}. {detail}")
+    checks_text = f"{len(checks)} 项" + (f"：{'；'.join(operations)}" if operations else "")
+    return f"{subject}；检查步骤（{checks_text}）。"
+
+
+def _artifact_result_summary(name, args, outcome):
+    """Keep real artifact-check outcomes while excluding candidate source bodies."""
+    if name not in _ARTIFACT_TOOLS or not isinstance(outcome, dict):
+        return None
+    if name == "artifact_create" and not args:
+        return "已返回操作说明；本次没有创建作品候选。"
+    content = outcome.get("content")
+    if not isinstance(content, str):
+        return None
+    if outcome.get("is_error"):
+        detail = content.removeprefix("Error: ").strip()
+        if name == "artifact_inspect":
+            return "原作品诊断未完成。原因：" + _trim_activity_text(detail, 220)
+        try:
+            report = json.loads(detail)
+        except (ValueError, TypeError):
+            return _trim_activity_text(detail)
+        if not isinstance(report, dict):
+            return _trim_activity_text(detail)
+        failed_step = report.get("failed_step")
+        passed = report.get("steps")
+        reason = report.get("detail")
+        passed_count = len(passed) if isinstance(passed, list) else 0
+        if isinstance(failed_step, str):
+            match = re.fullmatch(r"(\d+)\.([a-z_]+)", failed_step)
+            if match:
+                position, operation = int(match.group(1)), match.group(2)
+                label = _CHECK_LABELS.get(operation, "操作")
+                summary = f"前 {passed_count} 项通过；第 {position} 项{label}检查未通过。"
+            else:
+                label = {"render": "页面渲染", "browser": "浏览器运行"}.get(failed_step, "作品检查")
+                summary = f"作品检查在{label}阶段失败。"
+        elif isinstance(reason, str) and "检查次数已用完" in reason:
+            summary = "本轮检查次数已用完；这次修正没有运行检查。"
+        elif isinstance(reason, str):
+            summary = "检查计划未能执行。"
+        else:
+            summary = "作品检查未通过。"
+        if isinstance(reason, str) and reason:
+            summary += "原因：" + _trim_activity_text(reason, 220)
+        return _trim_activity_text(summary)
+    if name == "artifact_inspect":
+        return "原作品诊断已完成；结果用于定位问题，不代表候选作品通过检查。"
+    try:
+        receipt = json.loads(content)
+    except (ValueError, TypeError):
+        receipt = None
+    if name in {"artifact_create", "artifact_repair"}:
+        if isinstance(receipt, dict) and receipt.get("contract") == "interaction/1":
+            return "新作品通过检查并已登记；回答完成后随本轮发布。"
+        return "本轮新作品已登记；本次未执行交互检查。"
+    if isinstance(receipt, dict) and receipt.get("passed") is True:
+        return "修改候选通过检查；仍需提交后才会发布。"
+    return "作品检查已返回结果。"
+
+
+def _trim_activity_text(value, limit=360):
+    value = " ".join(value.split())
+    return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
 class ArtifactChecker(Protocol):
@@ -184,11 +308,20 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             return
         call_id = value['call_id']
         data = {key: item for key, item in value.items() if key != 'kind'}
+        call = next((item for item in session.pending.calls if item.id == call_id), None) if session.pending else None
+        name = data.get('name') or pending_starts.get(call_id, {}).get('name')
+        try:
+            args = json.loads(call.arguments) if call is not None else None
+        except (TypeError, ValueError):
+            args = None
         if kind == 'tool_start':
             pending_starts[call_id] = data
+            summary = _artifact_call_summary(name, args)
+            if summary:
+                data['summary'] = summary
+                pending_starts[call_id] = data
             if toolset:
                 tool = session.tools.get(data['name'])
-                call = next((item for item in session.pending.calls if item.id == call_id), None) if session.pending else None
                 invalid = tool is None
                 if tool and data['name'] in host_activity_names and call:
                     try:
@@ -211,6 +344,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 start = pending_starts.get(call_id)
                 if start:
                     publish(ProviderChunk('tool_start', json.dumps(start, ensure_ascii=False)))
+            outcome = session.outcomes.get(call_id)
+            summary = _artifact_result_summary(name, args, outcome)
+            if summary:
+                data['message'] = summary
             publish(ProviderChunk(kind, json.dumps(data, ensure_ascii=False)))
 
     def model_chunk(value):

@@ -6,7 +6,7 @@ import pytest
 
 from app.generation_trace import GenerationRecorder
 from app.harness_model import HarnessTool
-from app.harness_stream import harness_stream
+from app.harness_stream import _artifact_call_summary, _artifact_result_summary, harness_stream
 from app.providers import ProviderError
 from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, validate
 from test_harness_scheduling import provider
@@ -14,6 +14,35 @@ from app.search_runtime import SearchToolset
 from test_knowledge_runtime import LocalKnowledge, PRIVATE, local_call
 from test_search_runtime import chat_stream
 import httpx
+
+
+def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
+    source = "<script>private generated source</script>"
+    call = _artifact_call_summary("artifact_create", {
+        "spec": {"html": source},
+        "checks": [
+            {"op": "visible", "selector": "#board"},
+            {"op": "text", "selector": ".turn", "value": "黑方先行"},
+            {"op": "reload"},
+        ],
+    })
+    assert call == "提交完整作品定义；检查步骤（3 项：1. 可见性 #board；2. 文字 .turn，预期：黑方先行；3. 刷新）。"
+    assert source not in call
+
+    failure = _artifact_result_summary("artifact_create", {"code": "candidate"}, {
+        "is_error": True,
+        "content": "Error: " + json.dumps({
+            "failed_step": "6.text", "steps": ["1.visible", "2.text", "3.visible", "4.click", "5.text"],
+            "detail": "预期显示黑方先行，实际显示白方先行。",
+        }, ensure_ascii=False),
+    })
+    assert failure == "前 5 项通过；第 6 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。"
+    assert _artifact_result_summary("artifact_create", {"code": "candidate"}, {
+        "is_error": False, "content": json.dumps({"contract": "interaction/1", "verification": "actions"}),
+    }) == "新作品通过检查并已登记；回答完成后随本轮发布。"
+    assert _artifact_result_summary("artifact_verify", {"candidate_digest": "digest"}, {
+        "is_error": False, "content": json.dumps({"passed": True, "contract": "interaction/1"}),
+    }) == "修改候选通过检查；仍需提交后才会发布。"
 
 
 @pytest.mark.asyncio

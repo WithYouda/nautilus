@@ -9,7 +9,7 @@ type ProcessStatus = 'running' | 'succeeded' | 'failed' | 'canceled' | 'interrup
 export type ProcessPart = {
   id: string; type: 'activity' | 'reasoning' | 'text' | 'tool'; status: ProcessStatus;
   started_at: string; finished_at?: string; duration_ms: number;
-  text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string;
+  text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
@@ -36,12 +36,13 @@ function useElapsed(part: ProcessPart, active: boolean) {
   return active ? part.duration_ms + Math.max(0, now - receivedAt) : part.duration_ms;
 }
 
-function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
+function ReasoningStep({ part, streaming, traceStatus }: { part: ProcessPart; streaming: boolean; traceStatus: ProcessStatus }) {
   const active = part.status === 'running' && streaming;
-  const [open, setOpen] = useState(active);
+  const shouldOpen = active || traceStatus !== 'succeeded';
+  const [open, setOpen] = useState(shouldOpen);
   const elapsed = useElapsed(part, active);
   const label = active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
-  useEffect(() => { setOpen(active); }, [active, part.id]);
+  useEffect(() => { setOpen(shouldOpen); }, [shouldOpen, part.id]);
   return <div className="ai-process-step ai-process-reasoning">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <Clock3 size={15} aria-hidden="true" /><span>{label}</span><small>{formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -73,7 +74,7 @@ const toolLabels: Record<string, string> = {
   harness_recall: '取回先前结果', artifact_diagnosis: '检查原作品', artifact_verdict: '核对作品修改',
 };
 
-function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: () => void }) {
+function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; streaming: boolean; onExpandGroup: () => void }) {
   const [open, setOpen] = useState(true);
   const [showDetail, setShowDetail] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +86,9 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
   const domains = [...new Set((result?.items ?? []).flatMap(item => { try { const url = new URL(item.url); return ['http:', 'https:'].includes(url.protocol) ? [url.hostname.replace(/^www\./, '')] : []; } catch { return []; } }))].slice(0, 3);
   const title = toolLabels[part.name ?? ''] ?? `执行工具：${part.name || '未知工具'}`;
   const searchTool = ['search_web', 'scrape_web', 'native_search'].includes(part.name ?? '');
+  const active = part.status === 'running' && streaming;
+  const elapsed = useElapsed(part, active);
+  const status = active ? '进行中' : actionStatus[part.status];
   useEffect(() => {
     if (!showDetail) return;
     dialogRef.current?.focus();
@@ -101,12 +105,23 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
     return () => { document.removeEventListener('keydown', handleKey); triggerRef.current?.focus(); };
   }, [showDetail]);
   const action = part.name && artifactActions[part.name];
-  if (action) return <div className="ai-process-step ai-process-tool"><div className="ai-process-step-head">
-    <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{actionStatus[part.status]}</small>
-  </div></div>;
+  if (action) {
+    const expandable = Boolean(part.summary || part.message);
+    return <div className="ai-process-step ai-process-tool">
+      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => { onExpandGroup(); setOpen(value => !value); }}>
+        <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button> : <div className="ai-process-step-head">
+        <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
+      </div>}
+      {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
+        {part.summary && <p>{part.summary}</p>}
+        {part.message && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
+      </div>}
+    </div>;
+  }
   return <div className="ai-process-step ai-process-tool">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : searchTool ? <Search size={15} aria-hidden="true" /> : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{part.status === 'running' ? '进行中' : part.status === 'failed' ? '失败' : part.status === 'canceled' ? '已取消' : part.status === 'interrupted' ? '已中断' : searchTool ? `${count} 条来源` : actionStatus[part.status]}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : searchTool ? <Search size={15} aria-hidden="true" /> : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{searchTool && part.status === 'succeeded' ? `${count} 条来源 · ${formatDuration(elapsed)}` : `${status} · ${formatDuration(elapsed)}`}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </button>
     {open && <div className="ai-process-tool-summary">
       {part.service_name && <span>{part.service_name}</span>}
@@ -126,13 +141,13 @@ function ToolStep({ part, onExpandGroup }: { part: ProcessPart; onExpandGroup: (
   </div>;
 }
 
-function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
+function ThinkingGroup({ parts, streaming, traceStatus }: { parts: ProcessPart[]; streaming: boolean; traceStatus: ProcessStatus }) {
   const [expanded, setExpanded] = useState(false);
-  const collapsible = parts.length > 2 && !streaming;
+  const collapsible = parts.length > 2 && !streaming && traceStatus === 'succeeded';
   const visible = collapsible && !expanded ? parts.slice(-2) : parts;
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
     {collapsible && <button className="ai-process-more" type="button" onClick={() => setExpanded(value => !value)}>{expanded ? '收起较早步骤' : `展开较早的 ${parts.length - 2} 个步骤`}{expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>}
-    <div className="ai-process-timeline">{visible.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} onExpandGroup={() => setExpanded(true)} />)}</div>
+    <div className="ai-process-timeline">{visible.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} traceStatus={traceStatus} /> : <ToolStep key={part.id} part={part} streaming={streaming} onExpandGroup={() => setExpanded(true)} />)}</div>
   </div>;
 }
 
@@ -156,7 +171,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   if (trace?.version === 1 && trace.parts.length) {
     const hasText = trace.parts.some(part => part.type === 'text');
     return <div className="ai-assistant-response">{processBlocks(trace.parts).map(block => block.type === 'thinking'
-      ? <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} />
+      ? <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} traceStatus={trace.status} />
       : block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
       {!hasText && !content && streaming && <p className="ai-message-content" role="status">…</p>}

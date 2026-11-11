@@ -17,6 +17,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   expect(provider.ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
+  await page.getByRole('button', { name: '新的学习', exact: false }).click();
   const input = page.getByLabel('输入学习问题');
   await input.fill('Synthetic process question');
   const sent = page.waitForRequest(request => request.url().endsWith('/messages') && request.method() === 'POST');
@@ -32,11 +33,11 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
     const original = await route.fetch();
     const data = await original.json();
     const assistant = data.messages.find((message: { id: string }) => message.id === run.response_message_id);
-    assistant.generation_trace = { version: 1, status: 'succeeded', started_at: now, finished_at: now, elapsed_ms: 6000, parts: [
+    assistant.generation_trace = { version: 1, status: 'failed', started_at: now, finished_at: now, elapsed_ms: 6000, parts: [
       part('r1', 'reasoning', { text: '先辨认问题' }),
       part('t1', 'tool', { name: 'search_web', query: 'synthetic evidence', service_name: 'Synthetic JS', result: { mode: 'external', status: 'succeeded', service_name: 'Synthetic JS', query: 'synthetic evidence', items: [{ title: 'Synthetic source', url: 'https://example.com/process-proof', text: 'Evidence' }] } }),
       part('r2', 'reasoning', { text: '对比来源' }),
-      part('t2', 'tool', { name: 'read_piece_count' }),
+      part('t2', 'tool', { name: 'artifact_create', status: 'failed', summary: '提交完整作品定义；检查步骤（6 项检查：可见性 → 文字 → 点击 → 点击 → 刷新 → 文字）。', message: '前 5 项通过；第 6 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。' }),
       part('mid', 'text', { text: '中途说明。' }),
       part('r3', 'reasoning', { text: '完成核对' }),
       part('answer', 'text', { text: '最终回答。' }),
@@ -47,19 +48,24 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect.poll(() => routeHits).toBeGreaterThan(0);
   const answer = page.locator('.ai-message--assistant').first();
   const responseView = answer.locator('.ai-assistant-response');
-  await expect(responseView.getByRole('button', { name: /展开较早的 2 个步骤/ })).toBeVisible();
+  await expect(responseView.getByRole('button', { name: /展开较早的/ })).toHaveCount(0);
   await expect(responseView.getByText('中途说明。')).toBeVisible();
   await expect(responseView.getByText('最终回答。')).toBeVisible();
-  await expect(responseView.getByText('执行工具：read_piece_count')).toBeVisible();
-  await expect(responseView.getByText('先辨认问题')).toHaveCount(0);
-  await responseView.getByRole('button', { name: /展开较早的 2 个步骤/ }).click();
-  await responseView.getByRole('button', { name: /已思考.*1.3 秒/ }).first().click();
+  await expect(responseView.getByRole('button', { name: /创作新作品.*失败.*1.3 秒/ })).toBeVisible();
+  await expect(responseView.getByText('提交完整作品定义；检查步骤（6 项检查：可见性 → 文字 → 点击 → 点击 → 刷新 → 文字）。')).toBeVisible();
+  await expect(responseView.getByRole('alert')).toContainText('第 6 项文字检查未通过');
   await expect(responseView.getByText('先辨认问题')).toBeVisible();
+  await expect(responseView.getByText('对比来源')).toBeVisible();
   await responseView.getByRole('button', { name: '查看来源与检索过程' }).first().click();
   const detail = page.getByRole('dialog', { name: '联网搜索详情' });
   await expect(detail.getByRole('link', { name: 'Synthetic source' })).toHaveAttribute('href', 'https://example.com/process-proof');
   await detail.getByRole('button', { name: '关闭搜索详情' }).click();
+  await page.screenshot({ path: '/tmp/nautilus-process-trace-failed.png', fullPage: true });
   await expect(answer.locator(':scope > .search-result-block')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(responseView.getByRole('alert')).toContainText('第 6 项文字检查未通过');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: '/tmp/nautilus-process-trace-failed-mobile.png', fullPage: true });
 });
 
 test('live tool run preserves process and sources after reload', async ({ page }) => {
