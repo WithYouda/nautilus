@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>思考过程 · 滚动与收起预览</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <main class="review">
+    <header class="review-header">
+      <div><p class="eyebrow">学海无涯 / 交互审阅</p><h1>思考跟随，完成收起。</h1></div>
+      <div class="view-switch" role="group" aria-label="预览宽度">
+        <button type="button" data-width="phone" aria-pressed="true">手机</button>
+        <button type="button" data-width="desktop" aria-pressed="false">桌面</button>
+      </div>
+    </header>
+    <div class="workspace">
+      <section class="stage" aria-label="聊天效果预览">
+        <div class="demo-controls">
+          <div class="state-switch" role="group" aria-label="查看生成状态">
+            <button id="play" type="button" aria-pressed="true"><span data-icon="play"></span>生成中</button>
+            <button id="finish" type="button" aria-pressed="false">已完成</button>
+          </div>
+          <button id="replay" type="button" class="replay"><span data-icon="replay"></span>重新播放</button>
+        </div>
+        <div class="app-frame" data-width="phone">
+          <header class="room-header">
+            <span class="header-icon" data-icon="back" aria-hidden="true"></span>
+            <h2 class="room-title"><svg viewBox="0 0 236 60" preserveAspectRatio="none" aria-hidden="true"><g transform="scale(1 .82)"><path fill="#d73520" d="M0 51 L17 8 L236 0 L220 59 L216 50 L229 8 L20 17Z"/><path fill="#161b1f" d="M0 60 L11 55 L10 63 L216 50 L229 25 L220 59 L8 72 L9 63 L0 64Z"/></g></svg><span>中国象棋对弈</span></h2>
+            <span class="header-icon more" aria-hidden="true">···</span>
+          </header>
+          <div class="conversation" id="conversation" tabindex="0" aria-label="对话内容">
+            <div class="user-message">我们来下象棋吧。</div>
+            <article class="assistant-message">
+              <div class="assistant-meta"><img src="assets/deepseek-color.svg" alt=""><span>DeepSeek</span></div>
+              <details id="process" class="process" open>
+                <summary id="process-head"><span class="process-mark" id="process-mark" data-icon="spark"></span><span id="process-label">正在思考</span><span id="process-meta" class="subtle">0 秒</span><span class="chevron" data-icon="down"></span></summary>
+                <div class="timeline" id="timeline">
+                  <details class="step reasoning-step" id="thinking-step" open>
+                    <summary><span class="step-dot"></span><span id="thinking-label">思考中</span><span class="step-time" id="thinking-time">0 秒</span><span class="chevron" data-icon="down"></span></summary>
+                    <div class="reasoning-wrap">
+                      <div id="reasoning-scroll" class="reasoning-scroll" tabindex="0" aria-label="模型返回的思考内容"><div id="reasoning-text"></div><span id="stream-caret" class="stream-caret" aria-hidden="true"></span></div>
+                      <button type="button" id="latest" class="latest" hidden><span data-icon="down"></span>回到最新</button>
+                    </div>
+                  </details>
+                  <details class="step tool-step" id="tool-step" hidden>
+                    <summary><span class="step-dot tool-dot"></span><span id="tool-label">制作象棋棋盘</span><span id="tool-state" class="step-time">进行中</span><span class="chevron" data-icon="down"></span></summary>
+                    <div class="tool-body">
+                      <div class="tool-name"><span>工具</span><code>artifact_create</code></div>
+                      <p>接收棋盘内容，在隔离页面检查运行效果，并附到本条回答。</p>
+                      <div class="checks" aria-label="运行检查">
+                        <div data-check="0"><span data-icon="clock"></span><span>棋盘能正常打开</span><small>等待</small></div>
+                        <div data-check="1"><span data-icon="clock"></span><span>棋子可以选择与移动</span><small>等待</small></div>
+                        <div data-check="2"><span data-icon="clock"></span><span>刷新后保留棋局</span><small>等待</small></div>
+                      </div>
+                    </div>
+                  </details>
+                  <details class="step" id="closing-step" hidden>
+                    <summary><span class="step-dot"></span><span>整理回复</span><span class="step-time">2 秒</span><span class="chevron" data-icon="down"></span></summary>
+                    <p class="step-copy">棋盘已返回。本轮直接附上它，说明执棋方与开始方式。</p>
+                  </details>
+                </div>
+              </details>
+              <div class="thinking-indicator" id="indicator" role="status" aria-label="正在生成"><span></span><span></span><span></span></div>
+              <div id="answer" class="answer" hidden>
+                <p>棋盘准备好了。你执红先行，我们开始吧。</p>
+                <div class="artifact-card">
+                  <div class="artifact-heading"><span class="chess-seal" aria-hidden="true">帥</span><div><strong>中国象棋</strong><small>红方先行</small></div><button id="board-toggle" type="button" aria-expanded="false" aria-controls="board">查看棋盘<span data-icon="out"></span></button></div>
+                  <div id="board" class="board" hidden aria-label="象棋棋盘布局预览"><svg id="board-svg" viewBox="0 0 360 406" role="img" aria-label="初始象棋棋局"></svg></div>
+                </div>
+                <div class="answer-actions"><button type="button" id="copy-answer" aria-label="复制回答"><span data-icon="copy"></span></button><button type="button" id="show-process" aria-label="查看过程"><span data-icon="info"></span></button><span id="copy-feedback" role="status"></span></div>
+              </div>
+            </article>
+          </div>
+          <footer class="composer-area">
+            <div class="composer"><div class="draft">说说你的想法…</div><div class="composer-tools"><img src="assets/deepseek-color.svg" alt="DeepSeek"><span data-icon="dial" aria-hidden="true"></span><span data-icon="clock" aria-hidden="true"></span><span class="tool-plus" aria-hidden="true">＋</span><button type="button" id="stop" class="send-button" aria-label="结束生成演示"><span data-icon="stop"></span></button></div></div>
+          </footer>
+        </div>
+      </section>
+      <aside class="review-notes">
+        <div class="note-heading"><span class="status-dot"></span><span id="review-state">正在演示生成</span></div>
+        <h2>最新内容，始终看得见。</h2>
+        <p>新思考在框内持续向上滚动，最新一行保持可见，不再需要手动拖到底。</p>
+        <div class="note-divider"></div>
+        <h3>想回看时，让位置停住</h3>
+        <p>向上滚动，暂停自动跟随。点击“回到最新”恢复。你可以在左侧直接试。</p>
+        <h3>回答完成，过程全部收起</h3>
+        <p>只留下“思考与工具”一行。点开后再选择某一步；思考原文、工具名和检查回执都还在。</p>
+        <h3>工具名称说清用途</h3>
+        <p>本稿把“创作新作品”显示为“制作象棋棋盘”。展开后保留真实名称 <code>artifact_create</code>，检查不占据最终答案。</p>
+        <details class="reference"><summary>参考与本稿边界<span data-icon="down"></span></summary><p>参考 RikkaHub 的思考预览自动滚动、结束后折叠。手动回看暂停跟随，以及完成后整组收起，是本稿的调整。</p><p>预设内容仅演示交互；棋盘展示布局，不执行对弈规则。正式 App 未改。</p><a href="https://github.com/rikkahub/rikkahub/blob/b10c168577482abed696669a58c0eb59f1eed270/app/src/main/java/me/rerere/rikkahub/ui/components/message/ChatMessageReasoning.kt#L102" target="_blank" rel="noreferrer">查看参考源码 ↗</a></details>
+      </aside>
+    </div>
+  </main>
+  <script src="preview.js"></script>
+</body>
+</html>
