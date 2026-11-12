@@ -112,8 +112,10 @@ test('saved answers → per-question discussion with local sources → completed
   await expect(discussion.getByRole('button', { name: '取消生成' })).toBeHidden();
   const savedDiscussionId = beforeDiscussion.discussions[0]?.id ?? (await (await page.request.get(`/api/learning/verifications/${verificationId}`)).json()).discussions[0].id;
   await expect.poll(async () => (await (await page.request.get(`/api/learning/discussions/${savedDiscussionId}`)).json()).turns[0].help_record).toMatchObject({ request: { kind: 'example' }, provided: { partial: false }, display: { basis: 'client_report' } });
-  await expect(thinking.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false');
-  await thinking.getByRole('button', { name: /已思考/ }).click();
+  const processOverview = discussion.locator('.ai-message--assistant').last().getByRole('button', { name: /思考与工具/ });
+  await expect(processOverview).toHaveAttribute('aria-expanded', 'false');
+  await processOverview.click();
+  await expect(thinking.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(thinking.locator('.ai-process-reasoning-text')).toHaveText('先识别题目条件。再核对推导路径。');
   await thinking.getByRole('button', { name: /已思考/ }).click();
   await discussion.getByText(/实际查阅的 \d+ 段记录/).click();
@@ -193,9 +195,13 @@ test('saved answers → per-question discussion with local sources → completed
   await expect(answer.last()).toHaveText('合成续学讲解：可以继续分析不同输入；此前的记录见[记录1]。');
   await page.reload();
   await expect(discussion.locator('.ai-message--user').first()).toBeVisible();
+  const answers = discussion.locator('.ai-message--assistant');
+  for (let index = 0; index < await answers.count(); index += 1) {
+    const overview = answers.nth(index).getByRole('button', { name: /思考与工具/ });
+    if (await overview.count()) await overview.click();
+  }
   await expect(thinking).toHaveCount(2);
-  await expect(thinking.first().getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false');
-  await thinking.first().getByRole('button', { name: /已思考/ }).click();
+  await expect(thinking.first().getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(thinking.first().locator('.ai-process-reasoning-text')).toHaveText('先识别题目条件。再核对推导路径。');
   await discussion.getByRole('button', { name: '返回验证记录' }).click();
   await page.getByRole('checkbox', { name: /我已核对结果/ }).check();

@@ -243,7 +243,7 @@ def test_generation_trace_sync_keeps_safe_model_error_and_ordered_artifact_recei
     activity = {"id": "part-1", "type": "activity", "label": "本轮未完成", "status": "failed",
                 "started_at": "then", "finished_at": "now", "duration_ms": 112000,
                 "message": "无法连接提供方：RemoteProtocolError"}
-    tool = {"id": "part-2", "type": "tool", "name": "artifact_create", "call_id": "call-1",
+    tool = {"id": "part-2", "type": "tool", "name": "artifact_create", "label": "制作中国象棋", "call_id": "call-1",
             "status": "failed", "started_at": "then", "finished_at": "now", "duration_ms": 2500,
             "summary": "提交作品；检查步骤（2项）。", "message": "检查未通过。", "check_steps": [
                 {"op": "visible", "selector": "#board", "status": "succeeded"},
@@ -253,6 +253,7 @@ def test_generation_trace_sync_keeps_safe_model_error_and_ordered_artifact_recei
             ]}
     assert exported("generation_part", activity) == activity
     assert exported("generation_part", tool) == tool
+    assert exported("generation_part", {**tool, "label": "x" * 801})["label"] == "x" * 801
     with pytest.raises(SyncSnapshotError):
         export_extension("generation_part", {**tool, "check_steps": [{**tool["check_steps"][0], "candidate_source": SECRET}]})
 

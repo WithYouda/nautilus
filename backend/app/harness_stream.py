@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -30,6 +31,56 @@ _CHECK_LABELS = {
     "horizontal_span": "横向布局",
 }
 _ARTIFACT_CHECK_TOOLS = frozenset({"artifact_create", "artifact_repair", "artifact_inspect", "artifact_verify"})
+
+
+class _ArtifactHeading(HTMLParser):
+    """Read a display heading only; source code never becomes a process label."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.heading = None
+        self.skipped = []
+        self.text = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {'script', 'style', 'template'}:
+            self.skipped.append(tag)
+        elif not self.skipped and self.heading is None and not self.text and tag in {'h1', 'h2', 'title'}:
+            self.heading = tag
+
+    def handle_endtag(self, tag):
+        if self.skipped and self.skipped[-1] == tag:
+            self.skipped.pop()
+        elif not self.skipped and tag == self.heading:
+            self.heading = None
+
+    def handle_data(self, data):
+        if self.heading and not self.skipped:
+            self.text.append(data)
+
+
+def _artifact_call_label(name, args):
+    if name not in {'artifact_create', 'artifact_repair'}:
+        return None
+    if args == {}:
+        return '读取交互内容运行说明'
+    if name != 'artifact_create':
+        return None
+    spec = args.get('spec') if isinstance(args, dict) else None
+    if spec is None and isinstance(args, dict) and isinstance(args.get('code'), str):
+        try:
+            spec = json.loads(args['code'])
+        except ValueError:
+            pass
+    title = ''
+    if isinstance(spec, dict):
+        if isinstance(spec.get('title'), str):
+            title = spec['title']
+        elif isinstance(spec.get('html'), str):
+            parser = _ArtifactHeading()
+            parser.feed(spec['html'])
+            title = ''.join(parser.text)
+    title = ' '.join(title.split())
+    return f'制作{title}' if title and len(title) <= 40 else '制作交互内容'
 
 
 def _artifact_call_summary(name, args):
@@ -368,6 +419,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             args = None
         if kind == 'tool_start':
             pending_starts[call_id] = data
+            label = _artifact_call_label(name, args)
+            if label:
+                data['label'] = label
             summary = _artifact_call_summary(name, args)
             if summary:
                 data['summary'] = summary
@@ -401,6 +455,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 if start:
                     publish(ProviderChunk('tool_start', json.dumps(start, ensure_ascii=False)))
             outcome = session.outcomes.get(call_id)
+            label = pending_starts.get(call_id, {}).get('label')
+            if label:
+                data['label'] = label
             summary = _artifact_result_summary(name, args, outcome)
             if summary:
                 data['message'] = summary

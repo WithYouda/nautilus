@@ -181,7 +181,11 @@ test('custom JS source stays with its answer version across reload; off sends no
   const { run } = await response!.json();
   const answer = page.locator('.ai-message--assistant').first();
   await expect(answer).toContainText('完成');
+  const processOverview = answer.getByRole('button', { name: /思考与工具/ });
+  await expect(processOverview).toHaveAttribute('aria-expanded', 'false');
+  await processOverview.click();
   const process = answer.locator('.ai-process-group');
+  await process.getByRole('button', { name: /联网搜索/ }).click();
   await expect(process).toContainText('1 条来源');
   await process.getByRole('button', { name: '查看来源与检索过程' }).click();
   const source = page.getByRole('dialog', { name: '联网搜索详情' });
@@ -200,8 +204,11 @@ test('custom JS source stays with its answer version across reload; off sends no
   await expect(answer.getByLabel('回答 2/2')).toBeVisible();
   await expect(page.locator('.ai-message--assistant .ai-process-tool')).toHaveCount(0);
   await answer.getByRole('button', { name: '上一个回答' }).click();
+  await page.locator('.ai-message--assistant').getByRole('button', { name: /思考与工具/ }).click();
   await expect(page.locator('.ai-message--assistant .ai-process-tool')).toHaveCount(1);
   await page.reload();
+  await page.locator('.ai-message--assistant').getByRole('button', { name: /思考与工具/ }).click();
+  await page.locator('.ai-message--assistant').locator('.ai-process-tool').getByRole('button', { name: /联网搜索/ }).click();
   await expect(page.locator('.ai-message--assistant .ai-process-tool')).toHaveCount(1);
   await expect(page.locator('.ai-message--assistant .ai-process-tool')).toContainText('1 条来源');
   await page.screenshot({ path: '/tmp/nautilus-search-compact-composer-e2e.png' });

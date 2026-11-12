@@ -633,10 +633,18 @@ test("reasoning returned by provider is visible while streaming and folded after
   const reasoning = page.locator(".ai-process-reasoning");
   await expect(reasoning.getByRole('button', { name: /思考中/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(reasoning).toContainText("先识别题目条件");
-  await expect(reasoning.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false', { timeout: 10_000 });
+  const overview = page.locator('.ai-message--assistant').getByRole('button', { name: /思考与工具/ });
+  await expect(overview).toHaveAttribute('aria-expanded', 'false', { timeout: 10_000 });
+  await expect(reasoning).toHaveCount(0);
+  await overview.click();
+  await expect(reasoning.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(reasoning).toContainText("先识别题目条件");
 
   await page.reload();
-  await expect(reasoning.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false');
+  const restoredOverview = page.locator('.ai-message--assistant').getByRole('button', { name: /思考与工具/ });
+  await expect(restoredOverview).toHaveAttribute('aria-expanded', 'false');
+  await restoredOverview.click();
+  await expect(reasoning.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'true');
   await reasoning.getByRole('button', { name: /已思考/ }).click();
   await expect(reasoning).toContainText("先识别题目条件");
   const detail = await getConversation(page.context().request, conversationId);

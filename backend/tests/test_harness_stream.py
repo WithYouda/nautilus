@@ -6,7 +6,7 @@ import pytest
 
 from app.generation_trace import GenerationRecorder
 from app.harness_model import HarnessTool
-from app.harness_stream import _artifact_call_summary, _artifact_check_steps, _artifact_result_summary, harness_stream
+from app.harness_stream import _artifact_call_label, _artifact_call_summary, _artifact_check_steps, _artifact_result_summary, harness_stream
 from app.providers import ProviderError
 from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, sse, validate
 from test_harness_scheduling import provider
@@ -60,6 +60,10 @@ def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
     assert _artifact_result_summary("artifact_verify", {"candidate_digest": "digest"}, {
         "is_error": False, "content": json.dumps({"passed": True, "contract": "interaction/1"}),
     }) == "修改候选通过检查；仍需提交后才会发布。"
+    assert _artifact_call_label('artifact_create', {}) == '读取交互内容运行说明'
+    assert _artifact_call_label('artifact_create', {'spec': {'title': '中国象棋', 'html': '<h1>忽略标题</h1>'}}) == '制作中国象棋'
+    assert _artifact_call_label('artifact_create', {'spec': {'html': '<h1>互动图表</h1><script><h1>私有源码</h1></script>'}}) == '制作互动图表'
+    assert _artifact_call_label('artifact_create', {'spec': {'html': '<script>const title="unsafe"</script>'}}) == '制作交互内容'
     checks = [{"op": "click", "selector": "#move"}, {"op": "text", "selector": ".turn", "value": "黑方先行"}, {"op": "reload"}]
     details = _artifact_check_steps("artifact_create", {"checks": checks}, {
         "is_error": True, "content": "Error: " + json.dumps({"passed": False, "steps": ["render", "1.click"],

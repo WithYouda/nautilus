@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, Search, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, BookOpen, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, Search, Sparkles, X } from 'lucide-react';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
 import DialogPortal from './DialogPortal';
@@ -37,9 +37,49 @@ function useElapsed(part: ProcessPart, active: boolean) {
   return active ? part.duration_ms + Math.max(0, now - receivedAt) : part.duration_ms;
 }
 
+function ReasoningContent({ text, active }: { text: string; active: boolean }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const lastTop = useRef(0);
+  const touchY = useRef<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  function pause() {
+    const node = scrollRef.current;
+    if (!active || !node || node.scrollHeight <= node.clientHeight) return;
+    following.current = false;
+    setPaused(true);
+  }
+  function follow() {
+    following.current = true;
+    setPaused(false);
+    const node = scrollRef.current;
+    if (node) { node.scrollTop = node.scrollHeight; lastTop.current = node.scrollTop; }
+  }
+  useLayoutEffect(() => {
+    if (active && following.current) {
+      const node = scrollRef.current;
+      if (node) { node.scrollTop = node.scrollHeight; lastTop.current = node.scrollTop; }
+    }
+  }, [text, active]);
+  return <div className="ai-process-reasoning-wrap">
+    <div ref={scrollRef} tabIndex={active ? 0 : undefined} aria-label="思考内容" className={`ai-process-reasoning-text${active ? ' is-preview' : ''}`}
+      onWheel={event => { if (event.deltaY < 0) pause(); }}
+      onTouchStart={event => { touchY.current = event.touches[0]?.clientY ?? null; }}
+      onTouchMove={event => { const y = event.touches[0]?.clientY; if (y !== undefined && touchY.current !== null && y > touchY.current + 2) pause(); touchY.current = y ?? null; }}
+      onKeyDown={event => { if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) pause(); }}
+      onScroll={event => {
+        const node = event.currentTarget;
+        if (active && node.scrollTop < lastTop.current - 1) pause();
+        else if (active && node.scrollHeight - node.clientHeight - node.scrollTop < 16) { following.current = true; setPaused(false); }
+        lastTop.current = node.scrollTop;
+      }}>{text}</div>
+    {active && paused && <button className="ai-process-follow" type="button" onClick={follow}><ArrowDown size={13} />回到最新</button>}
+  </div>;
+}
+
 function ReasoningStep({ part, streaming, traceStatus }: { part: ProcessPart; streaming: boolean; traceStatus: ProcessStatus }) {
   const active = part.status === 'running' && streaming;
-  const shouldOpen = active || traceStatus !== 'succeeded';
+  const shouldOpen = streaming || traceStatus !== 'succeeded';
   const [open, setOpen] = useState(shouldOpen);
   const elapsed = useElapsed(part, active);
   const label = active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
@@ -48,7 +88,7 @@ function ReasoningStep({ part, streaming, traceStatus }: { part: ProcessPart; st
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <Clock3 size={15} aria-hidden="true" /><span>{label}</span><small>{formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </button>
-    {open && part.text && <div className={`ai-process-reasoning-text${active ? ' is-preview' : ''}`}>{part.text}</div>}
+    {open && part.text && <ReasoningContent text={part.text} active={active} />}
   </div>;
 }
 
@@ -65,8 +105,17 @@ function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: 
 
 const artifactActions: Record<string, string> = {
   harness_recall: '取回先前的结果', artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '局部修改作品',
-  artifact_read: '读取原作品', artifact_create: '创作新作品', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
+  artifact_read: '读取原作品', artifact_create: '制作交互内容', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
 };
+
+function artifactAction(part: ProcessPart) {
+  const action = part.name && artifactActions[part.name];
+  if (!action) return undefined;
+  if (part.label) return part.label;
+  // Older saved traces already distinguish the empty-argument instructions call.
+  if (part.summary?.startsWith('读取作品操作说明') || part.message?.startsWith('已返回操作说明')) return '读取交互内容运行说明';
+  return action;
+}
 const actionStatus: Record<ProcessStatus, string> = {
   running: '进行中', succeeded: '已完成', failed: '失败', canceled: '已取消', interrupted: '已中断',
 };
@@ -77,8 +126,9 @@ const toolLabels: Record<string, string> = {
   harness_recall: '取回先前结果', artifact_diagnosis: '检查原作品', artifact_verdict: '核对作品修改',
 };
 
-function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; streaming: boolean; onExpandGroup: () => void }) {
-  const [open, setOpen] = useState(true);
+function ToolStep({ part, streaming, traceStatus }: { part: ProcessPart; streaming: boolean; traceStatus: ProcessStatus }) {
+  const shouldOpen = streaming || traceStatus !== 'succeeded';
+  const [open, setOpen] = useState(shouldOpen);
   const [showDetail, setShowDetail] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
@@ -92,9 +142,7 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
   const active = part.status === 'running' && streaming;
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
-  useEffect(() => {
-    if (part.status === 'failed' || part.status === 'canceled' || part.status === 'interrupted') setOpen(true);
-  }, [part.id, part.status]);
+  useEffect(() => { setOpen(shouldOpen); }, [part.id, shouldOpen]);
   useEffect(() => {
     if (!showDetail) return;
     dialogRef.current?.focus();
@@ -110,11 +158,11 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
     document.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('keydown', handleKey); triggerRef.current?.focus(); };
   }, [showDetail]);
-  const action = part.name && artifactActions[part.name];
+  const action = artifactAction(part);
   if (action) {
-    const expandable = Boolean(part.summary || part.message);
+    const expandable = Boolean(part.summary || part.message || part.check_steps?.length);
     return <div className="ai-process-step ai-process-tool">
-      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => { onExpandGroup(); setOpen(value => !value); }}>
+      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button> : <div className="ai-process-step-head">
         <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
@@ -150,7 +198,7 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
         {(knowledgeResult.complete === false || Boolean(knowledgeResult.unreadable_count)) && <p role="status">部分文件或目录未能读取，本次结果可能不完整。</p>}
       </>}
       {!!domains.length && <div className="ai-process-domains">{domains.map(domain => <span key={domain}><Globe2 size={12} />{domain}</span>)}{count > domains.length && <span>+{count - domains.length}</span>}</div>}
-      {result && result.status === 'succeeded' && <button ref={triggerRef} type="button" className="ai-process-detail-trigger" onClick={() => { onExpandGroup(); setShowDetail(true); }}>查看来源与检索过程 <ExternalLink size={13} /></button>}
+      {result && result.status === 'succeeded' && <button ref={triggerRef} type="button" className="ai-process-detail-trigger" onClick={() => setShowDetail(true)}>查看来源与检索过程 <ExternalLink size={13} /></button>}
     </div>}
     {showDetail && result && <DialogPortal><div className="ai-process-detail-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDetail(false); }}><section ref={dialogRef} tabIndex={-1} className="ai-process-detail" role="dialog" aria-modal="true" aria-label="联网搜索详情"><header><h2>{title}详情</h2><button type="button" className="icon-button" aria-label="关闭搜索详情" onClick={() => setShowDetail(false)}><X size={18} /></button></header><SearchResults trace={result} expanded showSuggestions={false} /></section></div></DialogPortal>}
   </div>;
@@ -160,12 +208,8 @@ const checkLabels: Record<string, string> = { visible: '可见性', text: '文�
 const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { running: '进行中', succeeded: '已通过', failed: '失败', not_run: '未执行' };
 
 function ThinkingGroup({ parts, streaming, traceStatus }: { parts: ProcessPart[]; streaming: boolean; traceStatus: ProcessStatus }) {
-  const [expanded, setExpanded] = useState(false);
-  const collapsible = parts.length > 2 && !streaming && traceStatus === 'succeeded';
-  const visible = collapsible && !expanded ? parts.slice(-2) : parts;
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
-    {collapsible && <button className="ai-process-more" type="button" onClick={() => setExpanded(value => !value)}>{expanded ? '收起较早步骤' : `展开较早的 ${parts.length - 2} 个步骤`}{expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>}
-    <div className="ai-process-timeline">{visible.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} traceStatus={traceStatus} /> : <ToolStep key={part.id} part={part} streaming={streaming} onExpandGroup={() => setExpanded(true)} />)}</div>
+    <div className="ai-process-timeline">{parts.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} traceStatus={traceStatus} /> : <ToolStep key={part.id} part={part} streaming={streaming} traceStatus={traceStatus} />)}</div>
   </div>;
 }
 
@@ -186,20 +230,38 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   trace?: GenerationTrace | null; content: string; reasoningContent?: string | null;
   searchTrace?: SearchTrace | null; streaming: boolean;
 }) {
+  const completed = !streaming && (trace ? trace.status === 'succeeded' : searchTrace?.status !== 'failed');
+  const [expanded, setExpanded] = useState(!completed);
+  useEffect(() => { setExpanded(!completed); }, [completed, trace?.started_at]);
+  // Waiting belongs in the live overview; keep explicit errors in the ordered steps.
+  const parts = trace?.parts.filter(part => part.type !== 'activity' || part.message || part.label !== '模型调用') ?? [];
+  const steps = parts.filter(part => part.type !== 'text');
+  const actualSearch = searchTrace && searchTrace.mode !== 'off' && !['off', 'not_used', 'queued'].includes(searchTrace.status);
+  const hasTrace = trace?.version === 1 && trace.parts.length;
+  const stepCount = hasTrace ? steps.length : Number(Boolean(reasoningContent)) + Number(Boolean(actualSearch));
+  const last = trace?.parts.at(-1);
+  const liveLabel = last?.type === 'tool' ? (artifactAction(last) || toolLabels[last.name ?? ''] || '正在执行工具')
+    : last?.type === 'reasoning' || (!hasTrace && reasoningContent) ? '正在思考'
+    : last?.type === 'text' ? '正在回复' : '等待回复';
+  const overview = (stepCount > 0 || streaming) && <button className={`ai-process-overview${streaming ? ' is-running' : ''}`} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+    <Sparkles size={16} aria-hidden="true" /><span>{streaming ? liveLabel : '思考与工具'}</span>
+    <small>{!streaming && `${stepCount} 个步骤`}{trace && `${!streaming ? ' · ' : ''}${formatDuration(trace.elapsed_ms)}`}</small>
+    {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+  </button>;
   if (trace?.version === 1 && trace.parts.length) {
     const hasText = trace.parts.some(part => part.type === 'text');
-    return <div className="ai-assistant-response">{processBlocks(trace.parts).map(block => block.type === 'thinking'
-      ? <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} traceStatus={trace.status} />
+    return <div className="ai-assistant-response">{overview}{processBlocks(parts).map(block => block.type === 'thinking'
+      ? expanded && <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} traceStatus={trace.status} />
       : block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
       {!hasText && !content && streaming && <ThinkingIndicator />}
       {trace.parts.filter(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html).map(part => <SearchSuggestions key={`suggestions-${part.id}`} html={(part.result as SearchTrace).search_suggestions_html} />)}
     </div>;
   }
-  const actualSearch = searchTrace && searchTrace.mode !== 'off' && !['off', 'not_used', 'queued'].includes(searchTrace.status);
   return <div className="ai-assistant-response">
-    {(reasoningContent || actualSearch) && <div className="ai-process-group" aria-label="思考与工具调用过程">
-      {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming}><summary>{streaming ? '思考中' : '已思考'}</summary><pre>{reasoningContent}</pre></details>}
+    {overview}
+    {expanded && (reasoningContent || actualSearch) && <div className="ai-process-group" aria-label="思考与工具调用过程">
+      {reasoningContent && <details className="ai-process-legacy-reasoning" open><summary>{streaming ? '思考中' : '已思考'}</summary><ReasoningContent text={reasoningContent} active={streaming} /></details>}
       {actualSearch && <details className="ai-process-legacy-search"><summary>{searchTrace.status === 'running' ? '正在搜索' : searchTrace.status === 'failed' ? '搜索失败' : '已搜索'}{searchTrace.query ? `：${searchTrace.query}` : ''}</summary><SearchResults trace={searchTrace} expanded showSuggestions={false} /></details>}
     </div>}
     {content ? <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div> : streaming && <ThinkingIndicator />}

@@ -208,7 +208,7 @@ def _generation_part(value):
     if name in {"harness_recall", "artifact_read", "artifact_create", "artifact_repair", "artifact_propose", "artifact_inspect", "artifact_edit", "artifact_verify", "artifact_commit"}:
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
-                            "summary": _s, "message": _s,
+                            "summary": _s, "message": _s, "label": _s,
                             "check_steps": _array(_shape({
                                 "op": _s, "status": _enum("running", "succeeded", "failed", "not_run"),
                                 "selector": _s, "relative_to": _s, "value": _s, "start": lambda item: item if type(item) in (int, float) else _fail(),

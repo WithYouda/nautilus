@@ -37,7 +37,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
       part('r1', 'reasoning', { text: '先辨认问题' }),
       part('t1', 'tool', { name: 'search_web', query: 'synthetic evidence', service_name: 'Synthetic JS', result: { mode: 'external', status: 'succeeded', service_name: 'Synthetic JS', query: 'synthetic evidence', items: [{ title: 'Synthetic source', url: 'https://example.com/process-proof', text: 'Evidence' }] } }),
       part('r2', 'reasoning', { text: '对比来源' }),
-      part('t2', 'tool', { name: 'artifact_create', status: 'failed', summary: '提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。', message: '前 1 项通过；第 2 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。', check_steps: [
+      part('t2', 'tool', { name: 'artifact_create', label: '制作象棋棋盘', status: 'failed', summary: '提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。', message: '前 1 项通过；第 2 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。', check_steps: [
         { op: 'visible', status: 'succeeded', selector: '#board' },
         { op: 'text', status: 'failed', selector: '.turn', value: '黑方先行', feedback: '预期显示黑方先行，实际显示白方先行。' },
         { op: 'reload', status: 'not_run' },
@@ -53,11 +53,12 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect.poll(() => routeHits).toBeGreaterThan(0);
   const answer = page.locator('.ai-message--assistant').first();
   const responseView = answer.locator('.ai-assistant-response');
-  await expect(responseView.getByRole('button', { name: /展开较早的/ })).toHaveCount(0);
+  await expect(responseView.getByRole('button', { name: /思考与工具/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(responseView.getByText('中途说明。')).toBeVisible();
   await expect(responseView.getByText('最终回答。')).toBeVisible();
-  await expect(responseView.getByRole('button', { name: /创作新作品.*失败.*1.3 秒/ })).toBeVisible();
+  await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败.*1.3 秒/ })).toBeVisible();
   await expect(responseView.getByText('工具：search_web')).toBeVisible();
+  await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(responseView.getByText('提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。')).toBeVisible();
   await expect(responseView.getByText('工具：artifact_create')).toBeVisible();
   await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
@@ -75,6 +76,49 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '/tmp/nautilus-process-trace-failed-mobile.png', fullPage: true });
+});
+
+test('long live reasoning follows new text, pauses for reading, and collapses when complete', async ({ page }) => {
+  const mockBase = process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL ?? 'http://127.0.0.1:8013/v1';
+  const provider = await page.request.put('/api/ai/provider', { data: {
+    display_name: 'Long reasoning preview provider', base_url: mockBase, model: 'mock-long-reasoning',
+    api_key: 'synthetic-process-test-key', enabled: true, request_timeout_seconds: 15,
+    api_protocol: 'openai_compatible',
+  } });
+  expect(provider.ok()).toBeTruthy();
+  await page.reload();
+  await page.getByRole('button', { name: '学习室', exact: true }).click();
+  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  const input = page.getByLabel('输入学习问题');
+  await input.fill('检查长思考的自动滚动。');
+  const sent = page.waitForResponse(response => response.url().endsWith('/messages') && response.request().method() === 'POST');
+  await input.press('Enter');
+  const { run } = await (await sent).json();
+  const answer = page.locator('.ai-message--assistant').last();
+  const scroll = answer.getByLabel('思考内容');
+  await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
+  await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(5);
+  await scroll.hover();
+  await page.mouse.wheel(0, -140);
+  await expect(answer.getByRole('button', { name: '回到最新' })).toBeVisible();
+  const heldTop = await scroll.evaluate(node => node.scrollTop);
+  const heldLength = (await scroll.textContent() ?? '').length;
+  await expect.poll(async () => (await scroll.textContent() ?? '').length).toBeGreaterThan(heldLength + 12);
+  expect(Math.abs(await scroll.evaluate(node => node.scrollTop) - heldTop)).toBeLessThan(5);
+  await answer.getByRole('button', { name: '回到最新' }).click();
+  await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(5);
+  await expect(answer.locator('.ai-message-content')).toContainText('思考完成', { timeout: 15000 });
+  const overview = answer.getByRole('button', { name: /思考与工具/ });
+  await expect(overview).toHaveAttribute('aria-expanded', 'false');
+  await expect(answer.locator('.ai-process-reasoning')).toHaveCount(0);
+  await overview.click();
+  await answer.getByRole('button', { name: /已思考/ }).click();
+  await expect(answer.getByLabel('思考内容')).toContainText('用户上翻回看时先停在原处');
+  const saved = await (await page.request.get(`/api/ai/conversations/${run.conversation_id}`)).json();
+  const assistant = saved.messages.find((message: { id: string }) => message.id === run.response_message_id);
+  expect(assistant.generation_trace?.status).toBe('succeeded');
+  expect(assistant.generation_trace?.parts.find((part: { type: string; text?: string }) => part.type === 'reasoning')?.text.length).toBeGreaterThan(500);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
 test('live tool run preserves process and sources after reload', async ({ page }) => {
@@ -108,21 +152,28 @@ test('live tool run preserves process and sources after reload', async ({ page }
   const sent = page.waitForRequest(request => request.url().endsWith('/messages') && request.method() === 'POST');
   await input.press('Enter');
   const answer = page.locator('.ai-message--assistant').last();
-  await expect(answer.locator('.ai-process-activity')).toBeVisible();
+  await expect(answer.getByRole('button', { name: /正在思考|等待模型回复|思考与工具/ })).toBeVisible();
   const response = await (await sent).response();
   const { run } = await response!.json();
   await expect(answer).toContainText('思考与工具步骤已按发生顺序保留。', { timeout: 30000 });
   const saved = await (await page.request.get(`/api/ai/conversations/${run.conversation_id}`)).json();
   const assistant = saved.messages.find((message: { id: string }) => message.id === run.response_message_id);
   expect(assistant.generation_trace?.parts.map((part: {type:string}) => part.type)).toEqual(['activity', 'reasoning', 'text', 'tool', 'activity', 'reasoning', 'tool', 'activity', 'reasoning', 'text']);
-  await answer.getByRole('button', { name: /展开较早的/ }).click();
-  await expect(answer.locator('.ai-process-activity')).toHaveCount(3);
+  const processOverview = answer.getByRole('button', { name: /思考与工具/ });
+  await expect(processOverview).toHaveAttribute('aria-expanded', 'false');
+  await processOverview.click();
+  await expect(processOverview).toHaveAttribute('aria-expanded', 'true');
+  await expect(answer.locator('.ai-process-activity')).toHaveCount(0);
   await expect(answer.locator('.ai-process-tool')).toHaveCount(2);
   await expect(answer.locator('.ai-process-reasoning')).toHaveCount(3);
-  await expect(answer.getByText('已思考', { exact: false }).first()).toBeVisible();
+  await answer.getByRole('button', { name: /已思考/ }).first().click();
+  await expect(answer.getByText('先核对这个问题需要哪些外部依据。')).toBeVisible();
   await page.reload();
   const restored = page.locator('.ai-message--assistant').first();
-  await restored.getByRole('button', { name: /展开较早的/ }).click();
+  await expect(restored.getByRole('button', { name: /思考与工具/ })).toHaveAttribute('aria-expanded', 'false');
+  await restored.getByRole('button', { name: /思考与工具/ }).click();
+  await restored.getByRole('button', { name: /已思考/ }).first().click();
+  await restored.locator('.ai-process-tool').filter({ hasText: '联网搜索' }).first().getByRole('button', { name: /联网搜索/ }).click();
   await restored.getByRole('button', { name: '查看来源与检索过程' }).first().click();
   await expect(page.getByRole('dialog', { name: '联网搜索详情' })).toBeVisible();
   await expect(restored.locator('.ai-process-tool')).toHaveCount(2); // Opening detail keeps its step mounted as the group expands.
