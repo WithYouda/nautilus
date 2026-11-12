@@ -11,6 +11,7 @@ export type ProcessPart = {
   started_at: string; finished_at?: string; duration_ms: number;
   text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
+  check_steps?: Array<{ op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
 export type GenerationTrace = {
@@ -57,6 +58,7 @@ function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: 
   const status = active ? '进行中' : actionStatus[part.status];
   return <div className="ai-process-step ai-process-activity">
     <div className="ai-process-step-head"><Clock3 size={15} aria-hidden="true" /><span>{part.label || '模型调用'}</span><small>{status} · {formatDuration(elapsed)}</small></div>
+    {part.message && <p className="ai-process-error" role="alert">{part.message}</p>}
   </div>;
 }
 
@@ -90,6 +92,9 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
   useEffect(() => {
+    if (part.status === 'failed' || part.status === 'canceled' || part.status === 'interrupted') setOpen(true);
+  }, [part.id, part.status]);
+  useEffect(() => {
     if (!showDetail) return;
     dialogRef.current?.focus();
     const handleKey = (event: KeyboardEvent) => {
@@ -114,8 +119,16 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
         <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
+        <p>工具：{part.name}</p>
         {part.summary && <p>{part.summary}</p>}
         {part.message && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
+        {!!part.check_steps?.length && <ol className="ai-process-check-steps">{part.check_steps.map((step, index) => <li key={`${step.op}-${index}`} data-status={step.status}>
+          <strong>{index + 1}. {checkLabels[step.op] || step.op}</strong><span>{checkStatuses[step.status]}</span>
+          {step.selector && <code>{step.selector}</code>}{step.relative_to && <code>相对 {step.relative_to}</code>}
+          {step.value !== undefined && <span>预期/输入：{step.value}</span>}
+          {step.start !== undefined && step.end !== undefined && <span>范围：{step.start}–{step.end}</span>}
+          {step.feedback && <p role="alert">{step.feedback}</p>}
+        </li>)}</ol>}
       </div>}
     </div>;
   }
@@ -124,6 +137,7 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
       {localKnowledge ? <BookOpen size={15} aria-hidden="true" /> : searchTool ? <Search size={15} aria-hidden="true" /> : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{title}{part.query ? `：${part.query}` : ''}</span><small>{searchTool && part.status === 'succeeded' ? `${count} 条来源 · ${formatDuration(elapsed)}` : `${status} · ${formatDuration(elapsed)}`}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </button>
     {open && <div className="ai-process-tool-summary">
+      <span>工具：{part.name}</span>
       {part.service_name && <span>{part.service_name}</span>}
       {part.url && <span className="ai-process-tool-url">{part.url}</span>}
       {result?.answer && <p>{result.answer}</p>}
@@ -140,6 +154,9 @@ function ToolStep({ part, streaming, onExpandGroup }: { part: ProcessPart; strea
     {showDetail && result && <DialogPortal><div className="ai-process-detail-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowDetail(false); }}><section ref={dialogRef} tabIndex={-1} className="ai-process-detail" role="dialog" aria-modal="true" aria-label="联网搜索详情"><header><h2>{title}详情</h2><button type="button" className="icon-button" aria-label="关闭搜索详情" onClick={() => setShowDetail(false)}><X size={18} /></button></header><SearchResults trace={result} expanded showSuggestions={false} /></section></div></DialogPortal>}
   </div>;
 }
+
+const checkLabels: Record<string, string> = { visible: '可见性', text: '文字', click: '点击', fill: '输入', absent: '元素不存在', value: '输入值', state: '界面状态', reload: '刷新', horizontal_span: '横向布局' };
+const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { running: '进行中', succeeded: '已通过', failed: '失败', not_run: '未执行' };
 
 function ThinkingGroup({ parts, streaming, traceStatus }: { parts: ProcessPart[]; streaming: boolean; traceStatus: ProcessStatus }) {
   const [expanded, setExpanded] = useState(false);

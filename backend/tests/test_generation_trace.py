@@ -147,9 +147,10 @@ def test_app_process_replays_and_next_external_turn_retains_tool_history(tmp_pat
         first_events = read_sse(client, first.json()["run"]["id"])
         assert first_events[-1][0] == "done", first_events
         first_trace = first_events[-1][1]["generation_trace"]
-        assert [part["type"] for part in first_trace["parts"]] == ["reasoning", "tool", "reasoning", "text"]
-        assert first_trace["parts"][1]["call_id"] == "source-1"
-        assert first_trace["parts"][1]["result"]["items"][0]["url"] == SEARCH_URL
+        assert [part["type"] for part in first_trace["parts"]] == ["activity", "reasoning", "tool", "activity", "reasoning", "text"]
+        search_part = next(part for part in first_trace["parts"] if part["type"] == "tool")
+        assert search_part["call_id"] == "source-1"
+        assert search_part["result"]["items"][0]["url"] == SEARCH_URL
         detail = client.get(f"/api/ai/conversations/{conversation}").json()
         assert detail["messages"][-1]["generation_trace"] == first_trace
         assert "_model_turn" not in json.dumps(detail)
@@ -209,3 +210,15 @@ def test_orphaned_process_stops_timer_and_keeps_partial_text(tmp_path, cancel):
         assert trace["status"] == ("canceled" if cancel else "interrupted")
         assert trace["parts"][-1]["duration_ms"] == 300
         assert trace["parts"][-1]["status"] == trace["status"]
+
+
+def test_failed_model_request_is_attached_to_the_live_model_activity():
+    from app.providers import ProviderChunk
+    published = []
+    recorder = GenerationRecorder(published.append)
+    recorder.observe(ProviderChunk("model_start", ""))
+    recorder.finish("failed", "无法连接提供方：RemoteProtocolError")
+    activity, = recorder.trace["parts"]
+    assert activity["type"] == "activity" and activity["status"] == "failed"
+    assert activity["message"] == "无法连接提供方：RemoteProtocolError"
+    assert published[-1]["status"] == "failed"

@@ -26,7 +26,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   const { run } = await response!.json();
   await expect(page.locator('.ai-message--assistant').first()).toContainText('完成');
   const now = '2026-09-26T12:00:00Z';
-  const part = (id: string, type: 'reasoning' | 'text' | 'tool', extra: Record<string, unknown> = {}) => ({ id, type, status: 'succeeded', started_at: now, finished_at: now, duration_ms: 1250, ...extra });
+  const part = (id: string, type: 'activity' | 'reasoning' | 'text' | 'tool', extra: Record<string, unknown> = {}) => ({ id, type, status: 'succeeded', started_at: now, finished_at: now, duration_ms: 1250, ...extra });
   let routeHits = 0;
   await page.route(`**/api/ai/conversations/${run.conversation_id}`, async route => {
     routeHits += 1;
@@ -37,7 +37,12 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
       part('r1', 'reasoning', { text: '先辨认问题' }),
       part('t1', 'tool', { name: 'search_web', query: 'synthetic evidence', service_name: 'Synthetic JS', result: { mode: 'external', status: 'succeeded', service_name: 'Synthetic JS', query: 'synthetic evidence', items: [{ title: 'Synthetic source', url: 'https://example.com/process-proof', text: 'Evidence' }] } }),
       part('r2', 'reasoning', { text: '对比来源' }),
-      part('t2', 'tool', { name: 'artifact_create', status: 'failed', summary: '提交完整作品定义；检查步骤（6 项检查：可见性 → 文字 → 点击 → 点击 → 刷新 → 文字）。', message: '前 5 项通过；第 6 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。' }),
+      part('t2', 'tool', { name: 'artifact_create', status: 'failed', summary: '提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。', message: '前 1 项通过；第 2 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。', check_steps: [
+        { op: 'visible', status: 'succeeded', selector: '#board' },
+        { op: 'text', status: 'failed', selector: '.turn', value: '黑方先行', feedback: '预期显示黑方先行，实际显示白方先行。' },
+        { op: 'reload', status: 'not_run' },
+      ] }),
+      part('net', 'activity', { label: '模型调用', status: 'failed', message: '无法连接提供方：RemoteProtocolError' }),
       part('mid', 'text', { text: '中途说明。' }),
       part('r3', 'reasoning', { text: '完成核对' }),
       part('answer', 'text', { text: '最终回答。' }),
@@ -52,8 +57,12 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByText('中途说明。')).toBeVisible();
   await expect(responseView.getByText('最终回答。')).toBeVisible();
   await expect(responseView.getByRole('button', { name: /创作新作品.*失败.*1.3 秒/ })).toBeVisible();
-  await expect(responseView.getByText('提交完整作品定义；检查步骤（6 项检查：可见性 → 文字 → 点击 → 点击 → 刷新 → 文字）。')).toBeVisible();
-  await expect(responseView.getByRole('alert')).toContainText('第 6 项文字检查未通过');
+  await expect(responseView.getByText('工具：search_web')).toBeVisible();
+  await expect(responseView.getByText('提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。')).toBeVisible();
+  await expect(responseView.getByText('工具：artifact_create')).toBeVisible();
+  await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
+  await expect(responseView.getByText('预期显示黑方先行，实际显示白方先行。').first()).toBeVisible();
+  await expect(responseView.getByText('无法连接提供方：RemoteProtocolError')).toBeVisible();
   await expect(responseView.getByText('先辨认问题')).toBeVisible();
   await expect(responseView.getByText('对比来源')).toBeVisible();
   await responseView.getByRole('button', { name: '查看来源与检索过程' }).first().click();
@@ -63,7 +72,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await page.screenshot({ path: '/tmp/nautilus-process-trace-failed.png', fullPage: true });
   await expect(answer.locator(':scope > .search-result-block')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(responseView.getByRole('alert')).toContainText('第 6 项文字检查未通过');
+  await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '/tmp/nautilus-process-trace-failed-mobile.png', fullPage: true });
 });

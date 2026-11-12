@@ -645,7 +645,7 @@ class AiRunManager:
             return
         try:
             if state.recorder:
-                state.recorder.finish(status)
+                state.recorder.finish(status, message if status == 'failed' else None)
             if state.search_trace.get("status") in {"queued", "running"} and status in {"failed", "canceled"}:
                 state.search_trace.update(status="failed", message="搜索已取消" if status == "canceled" else (message or "本轮搜索未完成"))
                 self.conversations.save_search_trace(state.run_id, state.search_trace)

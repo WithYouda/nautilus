@@ -57,7 +57,11 @@ def complete_response(kind, text):
 def assert_controls(kind, body, parameters):
     expected = parameters or {}
     for root in ("reasoning_effort", "thinking", "enable_thinking", "thinking_budget", "reasoning"):
-        assert body.get(root) == expected.get(root)
+        actual = body.get(root)
+        target = expected.get(root)
+        if kind == "openai_responses" and root == "reasoning" and target:
+            target = {"summary": "auto", **target}
+        assert actual == target
     assert body.get("output_config", {}).get("effort") == expected.get("output_config", {}).get("effort")
     assert body.get("generationConfig", {}).get("thinkingConfig") == expected.get("generationConfig", {}).get("thinkingConfig")
 
@@ -116,6 +120,10 @@ async def test_controls_reach_complete_stream_and_every_tool_round(kind, paramet
     assert messages == original_messages and turn.continuation == continuation
     continued = wire_history(kind, requests[-1])
     if kind == "openai_responses":
+        if expected and expected.get("reasoning"):
+            assert all(request["reasoning"]["summary"] == "auto" for request in requests)
+        else:
+            assert all("reasoning" not in request for request in requests)
         assert continued[-len(continuation)-1:-1] == continuation
         assert requests[-1]["include"] == ["reasoning.encrypted_content"]
     elif kind == "anthropic":

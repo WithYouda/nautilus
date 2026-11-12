@@ -85,9 +85,11 @@ def apply_reasoning_parameters(payload: dict[str, Any], config: ProviderConfig) 
         payload.update(fields)
     elif kind == "openai_responses":
         _object(fields, {"reasoning"})
-        reasoning = _object(fields["reasoning"], {"effort"})
+        reasoning = _object(fields["reasoning"], {"effort", "summary"})
         _string(reasoning.get("effort"))
-        payload.setdefault("reasoning", {}).update(reasoning)
+        if "summary" in reasoning and reasoning["summary"] not in {"auto", "concise", "detailed"}:
+            raise _invalid()
+        payload.setdefault("reasoning", {}).update({"summary": "auto", **reasoning})
     elif kind == "anthropic":
         _object(fields, {"thinking", "output_config"})
         thinking = _thinking(fields["thinking"], anthropic=True) if "thinking" in fields else None

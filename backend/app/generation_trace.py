@@ -127,9 +127,16 @@ class GenerationRecorder:
             self.last_publish = tick
             self.publish(copy.deepcopy(self.trace))
 
-    def finish(self, status):
+    def finish(self, status, message=None):
         if self.trace['status'] != 'running':
             return
+        if status == 'failed' and isinstance(message, str) and message.strip():
+            activity = next((part for part in reversed(self.trace['parts'])
+                             if part.get('type') == 'activity' and part.get('label') == '模型调用'
+                             and part.get('status') == 'running'), None)
+            if activity is None:
+                activity = self._new('activity', label='本轮未完成')
+            activity['message'] = message.strip()[:800]
         for part in self.trace['parts']:
             self._close(part, status)
         self.trace.update(status=status, finished_at=stamp())

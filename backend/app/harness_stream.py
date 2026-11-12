@@ -29,6 +29,7 @@ _CHECK_LABELS = {
     "absent": "元素不存在", "value": "输入值", "state": "界面状态", "reload": "刷新",
     "horizontal_span": "横向布局",
 }
+_ARTIFACT_CHECK_TOOLS = frozenset({"artifact_create", "artifact_repair", "artifact_inspect", "artifact_verify"})
 
 
 def _artifact_call_summary(name, args):
@@ -139,6 +140,57 @@ def _artifact_result_summary(name, args, outcome):
     if isinstance(receipt, dict) and receipt.get("passed") is True:
         return "修改候选通过检查；仍需提交后才会发布。"
     return "作品检查已返回结果。"
+
+
+def _artifact_check_steps(name, args, outcome=None):
+    """Project the submitted plan and host receipt without retaining candidate source."""
+    if name not in _ARTIFACT_CHECK_TOOLS or not isinstance(args, dict) or not isinstance(args.get("checks"), list):
+        return None
+    report = None
+    if isinstance(outcome, dict) and isinstance(outcome.get("content"), str):
+        content = outcome["content"].removeprefix("Error: ").strip()
+        try:
+            candidate = json.loads(content)
+        except (ValueError, TypeError):
+            candidate = None
+        if isinstance(candidate, dict):
+            report = candidate
+    completed = report.get("steps", []) if report else []
+    completed = set(completed) if isinstance(completed, list) and all(isinstance(item, str) for item in completed) else set()
+    failed = report.get("failed_step") if report else None
+    passed = bool(report and report.get("passed") is True)
+    if (not passed and name in {"artifact_create", "artifact_repair"} and isinstance(report, dict)
+            and report.get("contract") == "interaction/1" and not outcome.get("is_error")):
+        passed = True
+    result = []
+    for index, check in enumerate(args["checks"], 1):
+        if not isinstance(check, dict) or not isinstance(check.get("op"), str):
+            continue
+        step_id = f"{index}.{check['op']}"
+        if outcome is None:
+            status = "running"
+        elif step_id in completed or passed:
+            status = "succeeded"
+        elif step_id == failed:
+            status = "failed"
+        else:
+            status = "not_run"
+        item = {"op": check["op"], "status": status}
+        for key in ("selector", "relative_to"):
+            value = check.get(key)
+            if isinstance(value, str) and value:
+                item[key] = _trim_activity_text(value, 160)
+        value = check.get("value")
+        if isinstance(value, str):
+            item["value"] = _trim_activity_text(value, 180)
+        for key in ("start", "end"):
+            value = check.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                item[key] = value
+        if status == "failed" and report and isinstance(report.get("detail"), str):
+            item["feedback"] = _trim_activity_text(report["detail"], 600)
+        result.append(item)
+    return result
 
 
 def _trim_activity_text(value, limit=360):
@@ -320,6 +372,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if summary:
                 data['summary'] = summary
                 pending_starts[call_id] = data
+            check_steps = _artifact_check_steps(name, args)
+            if check_steps is not None:
+                data['check_steps'] = check_steps
+                pending_starts[call_id] = data
             if toolset:
                 tool = session.tools.get(data['name'])
                 invalid = tool is None
@@ -348,6 +404,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             summary = _artifact_result_summary(name, args, outcome)
             if summary:
                 data['message'] = summary
+            check_steps = _artifact_check_steps(name, args, outcome)
+            if check_steps is not None:
+                data['check_steps'] = check_steps
             publish(ProviderChunk(kind, json.dumps(data, ensure_ascii=False)))
 
     def model_chunk(value):

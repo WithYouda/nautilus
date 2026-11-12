@@ -198,8 +198,8 @@ def _generation_part(value):
     if value.get("type") in {"text", "reasoning"}:
         return _base("_generation_part", value)
     if value.get("type") == "activity":
-        return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用"),
-                            "status": _s, "started_at": _s, "finished_at": _s,
+        return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用", "本轮未完成"),
+                            "status": _s, "started_at": _s, "finished_at": _s, "message": _s,
                             "duration_ms": _nonnegative},
                     required=("id", "type", "label", "status", "started_at", "duration_ms"))
     if value.get("type") != "tool":
@@ -207,7 +207,13 @@ def _generation_part(value):
     name = value.get("name")
     if name in {"harness_recall", "artifact_read", "artifact_create", "artifact_repair", "artifact_propose", "artifact_inspect", "artifact_edit", "artifact_verify", "artifact_commit"}:
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
-                            "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
+                            "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
+                            "summary": _s, "message": _s,
+                            "check_steps": _array(_shape({
+                                "op": _s, "status": _enum("running", "succeeded", "failed", "not_run"),
+                                "selector": _s, "relative_to": _s, "value": _s, "start": lambda item: item if type(item) in (int, float) else _fail(),
+                                "end": lambda item: item if type(item) in (int, float) else _fail(), "feedback": _s,
+                            }, required=("op", "status")))},
                     required=("id", "type", "name", "status", "started_at", "duration_ms"))
     if name not in {"search_web", "scrape_web", "native_search", "search_knowledge_base", "read_knowledge_note"}:
         _fail("unsupported_snapshot_section")

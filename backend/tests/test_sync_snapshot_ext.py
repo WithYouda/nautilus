@@ -239,6 +239,24 @@ def test_actual_generation_recorder_search_and_knowledge_tool_summaries():
         export_extension("search_requests", [{**request, "url": "https://user:secret@example.test"}])
 
 
+def test_generation_trace_sync_keeps_safe_model_error_and_ordered_artifact_receipt():
+    activity = {"id": "part-1", "type": "activity", "label": "本轮未完成", "status": "failed",
+                "started_at": "then", "finished_at": "now", "duration_ms": 112000,
+                "message": "无法连接提供方：RemoteProtocolError"}
+    tool = {"id": "part-2", "type": "tool", "name": "artifact_create", "call_id": "call-1",
+            "status": "failed", "started_at": "then", "finished_at": "now", "duration_ms": 2500,
+            "summary": "提交作品；检查步骤（2项）。", "message": "检查未通过。", "check_steps": [
+                {"op": "visible", "selector": "#board", "status": "succeeded"},
+                {"op": "text", "selector": ".turn", "value": "黑方先行", "status": "failed",
+                 "feedback": "实际显示白方先行。"},
+                {"op": "reload", "status": "not_run"},
+            ]}
+    assert exported("generation_part", activity) == activity
+    assert exported("generation_part", tool) == tool
+    with pytest.raises(SyncSnapshotError):
+        export_extension("generation_part", {**tool, "check_steps": [{**tool["check_steps"][0], "candidate_source": SECRET}]})
+
+
 def test_unsupported_sections_remain_explicit_and_known_names_are_finite():
     assert {"python_runs", "model_turn", "knowledge_references"} <= SUPPORTED_FIELDS
     for name in ("coach", "reasoning_discovery", "search_request.parameters", "headers"):
