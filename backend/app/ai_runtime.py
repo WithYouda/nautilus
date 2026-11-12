@@ -65,6 +65,8 @@ class RunState:
     artifact_publication: dict | None = None
     continuation_source_run_id: str | None = None
     continuation_output_run_id: str | None = None
+    model_attempt_content_start: int = 0
+    model_attempt_reasoning_start: int = 0
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
@@ -412,7 +414,18 @@ class AiRunManager:
                         if chunk.kind == "model_turn":
                             self.conversations.save_model_turn(state.run_id, json.loads(chunk.text))
                             continue
-                        if chunk.kind in {"model_start", "tool_start", "tool_end", "turn_end"}:
+                        if chunk.kind == "model_reset":
+                            del state.chunks[state.model_attempt_content_start:]
+                            del state.reasoning_chunks[state.model_attempt_reasoning_start:]
+                            state.response_chars = len(''.join(state.chunks)) + len(''.join(state.reasoning_chunks))
+                            state.recorder.reset_model()
+                            continue
+                        if chunk.kind == "model_start":
+                            state.model_attempt_content_start = len(state.chunks)
+                            state.model_attempt_reasoning_start = len(state.reasoning_chunks)
+                            state.recorder.observe(chunk)
+                            continue
+                        if chunk.kind in {"tool_start", "tool_end", "turn_end"}:
                             state.recorder.observe(chunk)
                             continue
                         ensure_capacity((state.response_chars + len(chunk.text)) * 4)

@@ -39,6 +39,7 @@ class GenerationRecorder:
         self.beginnings = {}
         self.native = None
         self.usage_requests = {}
+        self.next_part_id = 0
 
     def record_usage(self, sequence, fields, elapsed_ms):
         if self.trace['status'] != 'running':
@@ -57,7 +58,8 @@ class GenerationRecorder:
 
     def _new(self, kind, **fields):
         ensure_capacity((len(self.trace['parts']) + 1) * 1024)
-        part = {'id': f"part-{len(self.trace['parts']) + 1}", 'type': kind, 'status': 'running',
+        self.next_part_id += 1
+        part = {'id': f"part-{self.next_part_id}", 'type': kind, 'status': 'running',
                 'started_at': stamp(), 'duration_ms': 0, **fields}
         self.beginnings[part['id']] = self.clock()
         self.trace['parts'].append(part)
@@ -102,6 +104,20 @@ class GenerationRecorder:
                 self._close(part, info.get('status', 'succeeded'))
                 part.update({key: value for key, value in info.items() if key not in {'status', 'duration_ms'}})
                 self.flush(force=True)
+
+    def reset_model(self):
+        """Drop the currently running model attempt after a safe replay."""
+        cut = len(self.trace['parts'])
+        for index in range(len(self.trace['parts']) - 1, -1, -1):
+            if self.trace['parts'][index].get('type') == 'tool':
+                cut = index + 1
+                break
+        removed = self.trace['parts'][cut:]
+        self.trace['parts'] = self.trace['parts'][:cut]
+        for part in removed:
+            self.beginnings.pop(part.get('id'), None)
+        self.active = None
+        self.flush(force=True)
 
     def native_event(self, trace, kind):
         status = trace.get('status')

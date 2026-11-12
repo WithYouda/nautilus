@@ -3,7 +3,8 @@ import { readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { EmbeddedInputContext, isTextInput } from './embedded-input';
 import './styles/generative-ui.css';
-import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Square, UserRound } from 'lucide-react';
+import DialogPortal from './DialogPortal';
+import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, scrollHeader, scrollKey }: {
@@ -139,10 +140,50 @@ export function LearningReplyActions({ content, onRetry, retryDisabled, onBranch
   </div>;
 }
 
-export function LearningUserMessage({ draftKey, content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength }: {
+export type ShareMessage = { id: string; role: 'user' | 'assistant'; content: string; created_at?: string };
+
+function messageTime(value?: string) {
+  if (!value) return '发送时间未知';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '发送时间未知' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+async function copyText(value: string) {
+  if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(value); return; }
+  const input = document.createElement('textarea'); input.value = value; input.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(input);
+  try { input.select(); if (!document.execCommand('copy')) throw new Error('copy failed'); } finally { input.remove(); }
+}
+
+function ShareDialog({ items, onClose }: { items: ShareMessage[]; onClose: () => void }) {
+  const [selected, setSelected] = useState(() => new Set(items.map(item => item.id)));
+  const chosen = items.filter(item => selected.has(item.id));
+  const text = chosen.map(item => `${item.role === 'user' ? '我' : 'AI 学习伙伴'}：\n${item.content}`).join('\n\n');
+  function toggle(id: string) { setSelected(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; }); }
+  function selectAll() { setSelected(previous => previous.size === items.length ? new Set() : new Set(items.map(item => item.id))); }
+  async function shareText() {
+    try { if (navigator.share) await navigator.share({ text }); else await copyText(text); } catch { /* 用户取消分享 */ }
+  }
+  async function shareImage() {
+    const lines = text.split('\n'); const width = 900; const lineHeight = 30; const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = Math.max(180, 70 + lines.length * lineHeight); const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#f7fafc'; ctx.fillRect(0, 0, width, canvas.height); ctx.fillStyle = '#253843'; ctx.font = '20px system-ui, sans-serif'; lines.forEach((line, index) => ctx.fillText(line.slice(0, 70), 36, 48 + index * lineHeight));
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return;
+    try { const file = new File([blob], '学海无涯对话.png', { type: 'image/png' }); if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) await navigator.share({ files: [file], title: '学海无涯对话' }); else { const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = file.name; link.click(); URL.revokeObjectURL(link.href); } } catch { /* 用户取消分享 */ }
+  }
+  return <DialogPortal><div className="message-share-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="message-share-dialog" role="dialog" aria-modal="true" aria-label="分享提示">
+    <header><h2>分享提示</h2><button className="icon-button" type="button" aria-label="关闭分享提示" onClick={onClose}>×</button></header>
+    <p className="message-share-time">选择要分享的对话内容</p>
+    <button className="message-share-select-all" type="button" onClick={selectAll}>{selected.size === items.length ? '取消全选' : '全选'}</button>
+    <div className="message-share-list">{items.map(item => <label key={item.id}><input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} /><span>{item.role === 'user' ? '我' : 'AI'}：{item.content.slice(0, 90)}</span></label>)}</div>
+    <div className="message-share-actions"><button className="button button--quiet" type="button" disabled={!chosen.length} onClick={() => void shareText()}>以文本分享</button><button className="button button--accent" type="button" disabled={!chosen.length} onClick={() => void shareImage()}><Share2 size={15} />以截图图片分享</button></div>
+  </section></div></DialogPortal>;
+}
+
+export function LearningUserMessage({ draftKey, content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength, createdAt, shareItems }: {
   draftKey?: string | null; content: string; automatic?: boolean; editing: boolean; onStartEdit: () => void; onCancelEdit: () => void;
   onSendEdit: (content: string) => Promise<boolean>; editDisabled?: boolean; sendDisabled?: boolean;
-  version?: MessageVersion; attachments?: ReactNode; maxLength?: number;
+  version?: MessageVersion; attachments?: ReactNode; maxLength?: number; createdAt?: string; shareItems?: ShareMessage[];
 }) {
   const [draft, setDraft] = useState(content);
   const [draftError, setDraftError] = useState(false);
@@ -150,6 +191,10 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
   const sending = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const pressTimer = useRef<number | null>(null);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   useLayoutEffect(() => {
     if (editing) { const saved = readLocalDraft<{ text: string }>(draftKey ?? null); setDraft(typeof saved?.text === 'string' ? saved.text : content); input.current?.focus({ preventScroll: true }); }
   }, [editing, content, draftKey]);
@@ -184,15 +229,23 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
       <button className="button button--accent" type="submit" disabled={submitting || sendDisabled || !draft.trim()}>{submitting ? '发送中…' : '发送'}</button>
     </div>
   </form></div> : <>
-    <div className="ai-user-bubble">{attachments}<div className="ai-message-content">{content}</div></div>
+    <div ref={bubble} className="ai-user-bubble" onPointerDown={event => { if (event.pointerType === 'touch' || event.pointerType === 'pen') pressTimer.current = window.setTimeout(() => { setMobileMenu(true); navigator.vibrate?.(8); }, 520); }} onPointerUp={() => { if (pressTimer.current !== null) window.clearTimeout(pressTimer.current); pressTimer.current = null; }} onPointerCancel={() => { if (pressTimer.current !== null) window.clearTimeout(pressTimer.current); pressTimer.current = null; }} onContextMenu={event => { if (window.matchMedia('(pointer: coarse)').matches) { event.preventDefault(); setMobileMenu(true); } }}>{attachments}<div className="ai-message-content">{content}</div></div>
     <div className="ai-reply-actions ai-user-actions" role="group" aria-label="消息操作">
       <MessageVersions version={version} label="消息" />
       <CopyMessageButton content={content} />
       <button ref={editButton} className="icon-button" type="button" aria-label="修改" title="修改" disabled={editDisabled} onClick={onStartEdit}><Pencil size={15} /></button>
     </div>
   </>;
-  if (automatic && !editing) return <details className="ai-learning-prompt"><summary>自动发送的学习提示</summary>{body}</details>;
-  return <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
+  const items = shareItems?.length ? shareItems : [{ id: 'current', role: 'user' as const, content, created_at: createdAt }];
+  const mobileLayer = mobileMenu && !editing && <DialogPortal><div className="message-menu-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenu(false); }}><section className="message-action-sheet" role="dialog" aria-modal="true" aria-label="消息操作">
+    <time>{messageTime(createdAt)}</time>
+    <button type="button" onClick={() => { void copyText(content); setMobileMenu(false); }}>复制</button>
+    <button type="button" onClick={() => { const range = document.createRange(); if (bubble.current) { range.selectNodeContents(bubble.current); const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); } setMobileMenu(false); }}>选择文本</button>
+    <button type="button" disabled={editDisabled} onClick={() => { setMobileMenu(false); onStartEdit(); }}>编辑消息</button>
+    <button type="button" onClick={() => { setMobileMenu(false); setShareOpen(true); }}><Share2 size={16} />分享提示</button>
+  </section></div></DialogPortal>;
+  const rendered = automatic && !editing ? <details className="ai-learning-prompt"><summary>自动发送的学习提示</summary>{body}</details> : <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
+  return <>{rendered}{mobileLayer}{shareOpen && <ShareDialog items={items} onClose={() => setShareOpen(false)} />}</>;
 }
 
 export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '' }: {

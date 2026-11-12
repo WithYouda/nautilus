@@ -74,7 +74,11 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
                     async for event in session.model_events(frame["params"]):
                         if on_chunk:
                             on_chunk(event)
-                        await send({"id": key, "event": event})
+                        # A model-attempt reset is host presentation state.  The
+                        # child is still waiting for the same model response and
+                        # must only receive actual model events.
+                        if event.get('type') != 'model-reset':
+                            await send({"id": key, "event": event})
                 else:
                     session.check()
                     event = await session.execute_tool(frame["params"])

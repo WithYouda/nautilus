@@ -56,8 +56,9 @@ function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: 
   const active = part.status === 'running' && streaming;
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
+  const label = part.label === '模型调用' ? '等待模型回复' : (part.label || '等待模型回复');
   return <div className="ai-process-step ai-process-activity">
-    <div className="ai-process-step-head"><Clock3 size={15} aria-hidden="true" /><span>{part.label || '模型调用'}</span><small>{status} · {formatDuration(elapsed)}</small></div>
+    <div className="ai-process-step-head"><Clock3 size={15} aria-hidden="true" /><span>{label}</span><small>{status} · {formatDuration(elapsed)}</small></div>
     {part.message && <p className="ai-process-error" role="alert">{part.message}</p>}
   </div>;
 }
@@ -191,7 +192,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
       ? <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} traceStatus={trace.status} />
       : block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
-      {!hasText && !content && streaming && <p className="ai-message-content" role="status">…</p>}
+      {!hasText && !content && streaming && <ThinkingIndicator />}
       {trace.parts.filter(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html).map(part => <SearchSuggestions key={`suggestions-${part.id}`} html={(part.result as SearchTrace).search_suggestions_html} />)}
     </div>;
   }
@@ -201,7 +202,11 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
       {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming}><summary>{streaming ? '思考中' : '已思考'}</summary><pre>{reasoningContent}</pre></details>}
       {actualSearch && <details className="ai-process-legacy-search"><summary>{searchTrace.status === 'running' ? '正在搜索' : searchTrace.status === 'failed' ? '搜索失败' : '已搜索'}{searchTrace.query ? `：${searchTrace.query}` : ''}</summary><SearchResults trace={searchTrace} expanded showSuggestions={false} /></details>}
     </div>}
-    {content ? <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div> : streaming && <p className="ai-message-content" role="status">…</p>}
+    {content ? <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div> : streaming && <ThinkingIndicator />}
     {actualSearch && <SearchSuggestions html={searchTrace.search_suggestions_html} />}
   </div>;
+}
+
+function ThinkingIndicator() {
+  return <div className="ai-thinking-indicator" role="status" aria-label="正在思考"><i /><i /><i /></div>;
 }

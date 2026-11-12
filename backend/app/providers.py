@@ -69,7 +69,7 @@ class ProviderConfig:
 
 @dataclass(frozen=True)
 class ProviderChunk:
-    kind: Literal["content", "reasoning", "search_status", "search_sources", "turn_end", "tool_start", "tool_end", "model_start", "model_turn", "completion"]
+    kind: Literal["content", "reasoning", "search_status", "search_sources", "turn_end", "tool_start", "tool_end", "model_start", "model_reset", "model_turn", "completion"]
     text: str
 
 

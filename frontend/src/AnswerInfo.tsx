@@ -51,11 +51,10 @@ export default function AnswerInfo({ config, trace }: { config?: ModelRunConfig 
     {open && <DialogPortal><section ref={panel} tabIndex={-1} className="answer-info-popover chat-light-panel" role="dialog" aria-label="模型配置信息" style={position}>
       <div className="answer-config-rows">
         <div><span>{[config?.provider_display_name, config?.model_display_name ?? config?.model_id].filter(Boolean).join(' · ') || '未记录模型'}</span><small>{source(config?.sources?.model)}</small></div>
-        {config?.reasoning && <div><span>思考 {reasoningLabel(config.reasoning)}</span><small>{source(config.sources?.reasoning)}</small></div>}
+        {config?.reasoning && <div><span>思考强度：{reasoningLabel(config.reasoning)}</span><small>{source(config.sources?.reasoning)}</small></div>}
         {config?.persona && <div><span>人格：{config.persona.name} · 第{config.persona.version}版</span></div>}
       </div>
       <dl className="answer-generation-metrics">{metrics(trace).map(([label, value, extra]) => <div key={label}><dt>{label}</dt><dd>{value}{extra && <small>{extra}</small>}</dd></div>)}</dl>
-      {config?.reasoning_parameters && Object.keys(config.reasoning_parameters).length > 0 && <details className="answer-parameters"><summary>思考请求参数</summary><pre>{JSON.stringify(config.reasoning_parameters, null, 2)}</pre></details>}
     </section></DialogPortal>}
   </>;
 }

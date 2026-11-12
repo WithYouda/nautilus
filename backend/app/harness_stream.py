@@ -412,7 +412,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     def model_chunk(value):
         nonlocal any_content, step_content
         kind = value.get('type')
-        if kind == 'text-delta':
+        if kind == 'model-reset':
+            step_content = False
+            publish(ProviderChunk('model_reset', ''))
+        elif kind == 'text-delta':
             if any_content and not step_content:
                 publish(ProviderChunk('content', '\n\n'))
             step_content = True

@@ -139,6 +139,7 @@ class HarnessModelSession:
         self.tools_exhausted = False
         self.steps = 0
         self.retry_credits = 0
+        self.provider_retries = 0
         self.tool_executions = 0
         self.closed = False
         self.completed = False
@@ -475,6 +476,24 @@ class HarnessModelSession:
                 async for event in attempt:
                     yield event
         except ProviderError as error:
+            # A stream can disappear after the provider has sent reasoning but
+            # before the model turn is admitted.  No tool call has been
+            # accepted at this point, so replaying this exact turn is safe.
+            # The host tells the UI to discard only the current model attempt;
+            # earlier completed model/tool steps remain intact.
+            if (error.kind == 'network_error' and self.provider_retries < 2
+                    and self.pending is None and not self.closed):
+                self.provider_retries += 1
+                self.retry_credits += 1
+                self.partial.clear()
+                self.partial_bytes = 0
+                self.blocks = []
+                self.check()
+                yield {'type': 'model-reset', 'reason': 'provider_disconnect', 'attempt': self.provider_retries + 1}
+                async with aclosing(self._model_attempt(projected)) as attempt:
+                    async for event in attempt:
+                        yield event
+                return
             # Retry only an explicit capacity rejection, before any output, if
             # a smaller request exists and fits the original attempt budget.
             if (error.kind != 'context_limit' or self.blocks or projected is not None or not self.window
