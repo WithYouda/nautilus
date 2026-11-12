@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>交互作品检查 · 可视化伴随预览</title>
+<style>
+:root{
+  --ink:#1c2931;--muted:#758892;--soft:#f4f7f8;--line:#dce6ea;
+  --red:#d73520;--blue:#397cb7;--green:#2f9d76;--green-soft:#eaf7f1;
+  --amber:#c4863f;--shadow:0 24px 70px rgba(36,64,79,.12);
+  --ease:cubic-bezier(.2,.8,.2,1)
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#edf2f4;color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.page{max-width:1240px;margin:auto;padding:34px 28px 52px}
+.eyebrow{margin:0 0 9px;color:var(--blue);font-size:11px;letter-spacing:2.4px}
+h1{margin:0;font-size:clamp(25px,3vw,38px);font-weight:620;letter-spacing:-1px;line-height:1.25}
+.intro{max-width:720px;margin:11px 0 0;color:var(--muted);font-size:13px;line-height:1.85}
+.review-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:23px}
+.view-switch{display:flex;gap:3px;padding:4px;background:#e4ecef;border-radius:11px}
+.view-switch button{padding:7px 13px;border-radius:8px;color:#6d8089;font-size:12px}
+.view-switch button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(39,65,78,.08)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:24px;align-items:start}
+.stage{min-width:0;padding:14px;border:1px solid #dfe8eb;border-radius:25px;background:#f8fafb;box-shadow:var(--shadow)}
+.stage-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:2px 3px 13px}
+.state-switch{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.state-switch button{padding:7px 11px;border-radius:7px;color:#80929a;font-size:11px}
+.state-switch button[aria-pressed=true]{background:#eff5f7;color:#315f7c;font-weight:650}
+.replay{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;color:#637983;font-size:11px}
+.replay:hover{color:var(--blue)}
+.app-shell{width:100%;min-height:720px;overflow:hidden;border:1px solid #d9e4e8;border-radius:19px;background:#fff;box-shadow:0 12px 35px rgba(30,61,77,.08)}
+.app-shell[data-width=phone]{max-width:430px;margin:0 auto}
+.app-shell[data-width=desktop]{max-width:none}
+.app-top{height:58px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #edf1f3}
+.back{color:#73909c;font-size:20px;line-height:1}
+.room-title{display:flex;align-items:center;gap:9px;min-width:0;font-size:15px;font-weight:650}
+.room-title-mark{position:relative;width:24px;height:24px;overflow:hidden;flex:none}
+.room-title-mark:before,.room-title-mark:after{content:"";position:absolute;left:1px;right:1px;height:7px;transform:skew(-17deg)}
+.room-title-mark:before{top:3px;background:var(--red)}
+.room-title-mark:after{bottom:3px;background:#20272a}
+.more{margin-left:auto;color:#78909a;letter-spacing:2px}
+.thread{height:661px;overflow:auto;padding:23px 20px 31px;scrollbar-width:thin;scrollbar-color:#c8d6dc transparent}
+.user-bubble{width:max-content;max-width:72%;margin:0 0 20px auto;padding:10px 14px;border-radius:14px 14px 3px 14px;background:#edf4f7;color:#335b70;font-size:13px}
+.assistant-meta{display:flex;align-items:center;gap:8px;margin:0 0 11px;color:#587481;font-size:11px}
+.deepseek-mark{display:grid;place-items:center;width:24px;height:24px;border:1px solid #c9dce8;border-radius:8px;background:#eef7fb;color:#397cb7;font-weight:750;font-size:11px}
+.assistant-bubble{max-width:830px;padding:0 0 14px}
+.process{border:1px solid var(--line);border-radius:14px;background:#f8fafb;overflow:hidden;transition:border-color 220ms,box-shadow 220ms}
+.process[open]{box-shadow:0 8px 22px rgba(44,77,93,.06)}
+.process>summary{display:flex;align-items:center;gap:8px;min-height:49px;padding:11px 13px;list-style:none;cursor:pointer}
+.process>summary::-webkit-details-marker{display:none}
+.process>summary:hover{background:#f3f7f8}
+.process-icon{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#e9f2f6;color:var(--blue);font-size:13px}
+.process-icon.running{animation:breathe 1.7s ease-in-out infinite}
+.process-title{font-weight:650;font-size:12px}
+.process-meta{margin-left:auto;color:var(--muted);font-size:11px;white-space:nowrap}
+.chevron{width:7px;height:7px;border-right:1.5px solid #71858e;border-bottom:1.5px solid #71858e;transform:rotate(45deg);transition:transform 180ms}
+.process[open]>summary .chevron{transform:rotate(225deg);margin-top:4px}
+.timeline{padding:0 13px 12px 17px}
+.trace-step{position:relative;padding:9px 0 10px 22px;border-left:1px solid #d7e2e6}
+.trace-step:before{content:"";position:absolute;left:-5px;top:18px;width:9px;height:9px;border:1px solid #c8d7dd;border-radius:50%;background:#fff}
+.trace-head{display:flex;align-items:center;gap:7px;min-height:26px}
+.trace-head .trace-name{font-size:12px;font-weight:650}
+.trace-head .trace-time{margin-left:auto;color:var(--muted);font-size:10px;white-space:nowrap}
+.trace-copy{margin:3px 0 0;color:var(--muted);font-size:11px}
+.reasoning-preview{max-height:86px;overflow:hidden;margin-top:5px;padding:7px 9px;border-radius:8px;background:#edf3f5;color:#73868f;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;mask-image:linear-gradient(to bottom,#000 65%,transparent)}
+.trace-step.reasoning:before{background:#e8f1f4}
+.trace-step.tool:before{background:#edf4f7}
+.verification-step{padding-bottom:5px}
+.verification-step:before{background:#edf4f7}
+.verification-head{display:flex;align-items:center;gap:7px;width:100%;padding:0;text-align:left}
+.verification-head .trace-name{flex:0 1 auto}
+.status-label{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:#7f929a;font-size:10px}
+.status-label.done{color:var(--green)}
+.status-label.running{color:var(--amber)}
+.verification-head .chevron{margin-left:3px}
+.verification-body{margin:7px 0 0;padding:9px 10px;border:1px solid #e1eaed;border-radius:10px;background:#fff}
+.result-empty{padding:8px 2px;color:#8799a1;font-size:11px}
+.result-list{max-height:194px;overflow:auto;padding-right:3px;scrollbar-width:thin;scrollbar-color:#ccd9de transparent}
+.result-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:start;gap:7px;padding:8px 0;border-top:1px solid #eef2f3;animation:rise 260ms var(--ease) both}
+.result-row:first-child{border-top:0}
+.result-row .result-title{font-size:11px;line-height:1.4}
+.result-row .result-detail{display:block;margin-top:2px;color:#91a0a6;font:10px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.result-row .result-state{font-size:10px;color:#91a0a6;white-space:nowrap}
+.result-row[data-state=running] .result-state{color:var(--amber)}
+.result-row[data-state=passed] .result-state{color:var(--green)}
+.result-row[data-state=passed] .result-title{color:#2b6250}
+.check-mark{position:relative;display:grid;place-items:center;width:16px;height:16px;border:1.5px solid #c8d7dc;border-radius:50%;color:transparent}
+.result-row[data-state=running] .check-mark{border-color:var(--amber);border-top-color:transparent;animation:spin .75s linear infinite}
+.result-row[data-state=passed] .check-mark{border-color:var(--green);background:var(--green);color:#fff;animation:pop 280ms var(--ease) both}
+.check-mark:after{content:"✓";font-size:10px;line-height:1}
+.tool-detail{display:grid;gap:5px;margin:0 0 10px;padding:9px 10px;border:1px solid #e7eef0;border-radius:8px;background:#f8fafb;color:#74868e;font-size:10px}
+.tool-detail[hidden]{display:none}
+.tool-detail div{display:flex;gap:8px;align-items:baseline}
+.tool-detail b{min-width:58px;color:#4a6673;font-weight:650}
+.tool-detail code{color:#356d8b;font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.answer{margin:14px 2px 0;color:#2a3e48;font-size:13px;line-height:1.8}
+.answer p{margin:0 0 11px}
+.artifact-card{overflow:hidden;border:1px solid #dbe6ea;border-radius:15px;background:#fbfcfc}
+.artifact-top{display:flex;align-items:center;gap:10px;padding:12px 13px;border-bottom:1px solid #edf2f3}
+.artifact-badge{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#fff0ed;color:var(--red);font-size:13px;font-weight:800}
+.artifact-name{min-width:0}
+.artifact-name strong{display:block;font-size:12px}
+.artifact-name small{display:block;color:#82949b;font-size:10px}
+.artifact-tabs{display:flex;gap:3px;margin-left:auto;padding:3px;border:1px solid #e0e9ec;border-radius:8px;background:#f4f7f8}
+.artifact-tabs button{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:6px;color:#82949b;font-size:10px}
+.artifact-tabs button[aria-pressed=true]{background:#fff;color:#315f7c;box-shadow:0 2px 7px rgba(43,71,86,.08);font-weight:650}
+.artifact-view{min-height:287px}
+.render-view{padding:13px 16px 16px}
+.board-card{overflow:hidden;border:1px solid #ded3c8;border-radius:12px;background:#f3e9d9}
+.board-caption{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fffaf3;color:#6f5c4b;font-size:10px}
+.turn{font-weight:650;color:#3f6f87}
+.board{display:grid;grid-template-columns:repeat(8,1fr);max-width:365px;margin:10px auto 14px;border:4px solid #9f6e43;background:#d89a58;box-shadow:0 4px 0 #6f4a30}
+.square{position:relative;aspect-ratio:1;border:1px solid rgba(111,74,48,.36);background:#f0c484}
+.square{padding:0;width:100%;font:inherit;color:inherit}
+.square:nth-child(16n+1),.square:nth-child(16n+2),.square:nth-child(16n+3),.square:nth-child(16n+4),.square:nth-child(16n+5),.square:nth-child(16n+6),.square:nth-child(16n+7),.square:nth-child(16n+8){background:#dfa866}
+.square .piece{position:absolute;inset:11%;display:grid;place-items:center;border:2px solid #84532e;border-radius:50%;background:#fae0a9;color:#9c3723;font:650 clamp(13px,2vw,20px)/1 Georgia,serif;box-shadow:0 2px 2px rgba(75,43,20,.16)}
+.square.black .piece{background:#f6d69a;color:#2f4f62;border-color:#416878}
+.square.sel{box-shadow:inset 0 0 0 3px #397cb7}
+.square.dot:after{content:"";position:absolute;left:42%;top:42%;width:16%;height:16%;border-radius:50%;background:#397cb7;box-shadow:0 0 0 3px rgba(57,124,183,.18)}
+.board-foot{padding:0 12px 12px;color:#8d7d6d;font-size:10px;text-align:center}
+.code-view{display:none;height:287px;overflow:auto;padding:14px;background:#17242b;color:#d9e9ef}
+.artifact-card[data-view=code] .render-view{display:none}
+.artifact-card[data-view=code] .code-view{display:block}
+.code-view pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+.code-key{color:#9bc7e1}.code-string{color:#d9bc8d}.code-comment{color:#7e9b8c}
+.process-note{margin-top:9px;color:#85969e;font-size:10px}
+.composer{display:flex;align-items:center;gap:10px;margin:18px 2px 0;padding:10px 12px;border:1px solid #dfe8eb;border-radius:12px;color:#a0afb5;font-size:12px}
+.composer button{margin-left:auto;width:27px;height:27px;border-radius:8px;background:#e8f0f3;color:#5f8291}
+.notes{padding:8px 2px}
+.note-kicker{display:flex;align-items:center;gap:7px;color:#397cb7;font-size:11px;letter-spacing:1.5px}
+.note-kicker i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+.notes h2{margin:17px 0 9px;font-size:21px;line-height:1.45;letter-spacing:-.5px}
+.notes>p{margin:0;color:var(--muted);font-size:12px;line-height:1.8}
+.note-list{display:grid;gap:13px;margin:25px 0 0;padding:19px 0 0;border-top:1px solid #d8e2e6}
+.note-item{display:grid;grid-template-columns:25px 1fr;gap:9px}
+.note-number{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#e8f1f5;color:#397cb7;font-size:10px;font-weight:700}
+.note-item strong{display:block;margin-bottom:2px;font-size:12px}
+.note-item span{display:block;color:var(--muted);font-size:11px;line-height:1.65}
+.note-boundary{margin-top:22px;padding:12px 13px;border:1px solid #dbe5e9;border-radius:12px;background:#f8fafb;color:#71858e;font-size:11px;line-height:1.7}
+.note-boundary strong{color:#3f6171}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{0%{transform:scale(.55);opacity:.3}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes breathe{50%{opacity:.45;transform:scale(.92)}}
+@media(max-width:940px){
+  .workspace{grid-template-columns:1fr}
+  .notes{padding:3px 8px 0}
+  .note-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .note-boundary{max-width:700px}
+}
+@media(max-width:640px){
+  .page{padding:22px 12px 34px}
+  .review-head{align-items:flex-start;flex-direction:column;gap:14px}
+  .workspace{gap:16px}
+  .stage{padding:8px;border-radius:18px}
+  .app-shell{min-height:660px;border-radius:14px}
+  .thread{height:601px;padding:19px 13px 24px}
+  .app-top{height:51px;padding:0 14px}
+  .user-bubble{max-width:86%}
+  .note-list{grid-template-columns:1fr}
+  .artifact-tabs button{padding-inline:6px}
+  .render-view{padding-inline:9px}
+  .board{max-width:310px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="review-head">
+    <div>
+      <p class="eyebrow">学海无涯 / 交互作品检查预览</p>
+      <h1>先看结果，再按需展开。</h1>
+      <p class="intro">检查器不预先铺开一长串计划。每个实际返回的结果按顺序出现；点击“检查交互作品”才查看调用工具和回执。作品默认渲染，右上角可切换源码。</p>
+    </div>
+    <div class="view-switch" role="group" aria-label="预览宽度">
+      <button type="button" data-width="phone" aria-pressed="false">手机</button>
+      <button type="button" data-width="desktop" aria-pressed="true">桌面</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <section class="stage" aria-label="交互作品检查效果预览">
+      <div class="stage-tools">
+        <div class="state-switch" role="group" aria-label="查看生成状态">
+          <button id="runningState" type="button" aria-pressed="true">生成中</button>
+          <button id="doneState" type="button" aria-pressed="false">已完成</button>
+        </div>
+        <button id="replay" type="button" class="replay"><span aria-hidden="true">↻</span>重新播放</button>
+      </div>
+
+      <div class="app-shell" id="appShell" data-width="desktop">
+        <header class="app-top">
+          <button class="back" type="button" aria-label="返回">‹</button>
+          <h2 class="room-title"><span class="room-title-mark" aria-hidden="true"></span><span>中国象棋对弈</span></h2>
+          <span class="more" aria-hidden="true">···</span>
+        </header>
+
+        <div class="thread" id="thread">
+          <div class="user-bubble">我们来下象棋吧。</div>
+          <article class="assistant-bubble">
+            <div class="assistant-meta"><span class="deepseek-mark" aria-hidden="true">DS</span><span>DeepSeek</span></div>
+
+            <details class="process" id="process" open>
+              <summary>
+                <span class="process-icon running" id="processIcon">✦</span>
+                <span class="process-title" id="processTitle">正在检查交互作品</span>
+                <span class="process-meta" id="processMeta">准备中</span>
+                <span class="chevron" aria-hidden="true"></span>
+              </summary>
+
+              <div class="timeline">
+                <section class="trace-step reasoning">
+                  <div class="trace-head"><span class="trace-name">已完成思考</span><span class="trace-time">2.8 秒</span></div>
+                  <p class="trace-copy">确定棋盘结构、落子规则和刷新后的状态保存方式。</p>
+                  <div class="reasoning-preview">先建立棋盘和轮次状态，再验证一次完整落子路径；检查项按实际交互需要决定。</div>
+                </section>
+
+                <section class="trace-step verification-step" id="verificationStep">
+                  <button class="verification-head" id="verificationToggle" type="button" aria-expanded="true">
+                    <span class="trace-name">检查交互作品</span>
+                    <span class="status-label running" id="verificationStatus"><span class="mini-spinner"></span><span>进行中</span></span>
+                    <span class="chevron" aria-hidden="true"></span>
+                  </button>
+                  <div class="verification-body">
+                    <div class="tool-detail" id="toolDetail">
+                      <div><b>实际工具</b><code>artifact_create</code></div>
+                      <div><b>执行位置</b><span>隔离 Chromium 页面</span></div>
+                      <div><b>本次调用</b><span>作品定义与检查动作由同一次工具调用提交</span></div>
+                    </div>
+                    <div class="result-empty" id="resultEmpty">等待检查器返回第一条结果…</div>
+                    <div class="result-list" id="resultList" hidden></div>
+                  </div>
+                </section>
+
+                <section class="trace-step" id="closingStep" hidden>
+                  <div class="trace-head"><span class="trace-name">整理回复</span><span class="trace-time">0.4 秒</span></div>
+                  <p class="trace-copy">棋盘已通过实际操作检查，随本条回答发布。</p>
+                </section>
+              </div>
+            </details>
+
+            <div class="answer" id="answer" hidden>
+              <p>棋盘准备好了。你执红先行，可以直接点击棋子开始。</p>
+              <section class="artifact-card" id="artifactCard" data-view="render" aria-label="中国象棋交互作品">
+                <header class="artifact-top">
+                  <span class="artifact-badge" aria-hidden="true">帅</span>
+                  <div class="artifact-name"><strong>中国象棋</strong><small>默认展示运行效果</small></div>
+                  <div class="artifact-tabs" role="group" aria-label="作品视图">
+                    <button type="button" data-view="render" aria-pressed="true"><span aria-hidden="true">▦</span>渲染</button>
+                    <button type="button" data-view="code" aria-pressed="false"><span aria-hidden="true">&lt;&gt;</span>代码</button>
+                  </div>
+                </header>
+                <div class="artifact-view render-view">
+                  <div class="board-card">
+                    <div class="board-caption"><span>红方先行</span><span class="turn">轮到白方</span></div>
+                    <div class="board" id="board" aria-label="象棋棋盘"></div>
+                    <div class="board-foot">点击棋子查看可走位置 · 状态可在刷新后恢复</div>
+                  </div>
+                </div>
+                <div class="artifact-view code-view">
+                  <pre id="codeText"></pre>
+                </div>
+              </section>
+            </div>
+            <div class="process-note" id="processNote">生成过程中，过程保持展开；完成后会自动收起，点击顶部“思考与工具”即可回看。</div>
+          </article>
+          <div class="composer"><span>说说你的想法…</span><button type="button" aria-label="发送">↑</button></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="notes">
+      <div class="note-kicker"><i></i><span>本稿观察重点</span></div>
+      <h2>检查过程变成可读的结果流。</h2>
+      <p>不先把模型计划完整铺出来，用户只看到检查器已经实际返回的结果；需要核对工具时，再展开详情。</p>
+      <div class="note-list">
+        <div class="note-item"><span class="note-number">01</span><div><strong>逐条出现</strong><span>左侧先显示转圈，收到通过回执后变成绿色勾；条数跟随本轮实际回执，不预设 16 项。</span></div></div>
+        <div class="note-item"><span class="note-number">02</span><div><strong>工具随检查展开</strong><span>点击“检查交互作品”，工具名、隔离执行位置和结果一起出现；不必再找第二个入口。</span></div></div>
+        <div class="note-item"><span class="note-number">03</span><div><strong>渲染优先</strong><span>交互作品默认显示运行效果，右上角的“<> 代码”进入源码，“渲染”返回作品。</span></div></div>
+      </div>
+      <div class="note-boundary"><strong>当前真实调用边界</strong><br>模型调用 <code>artifact_create</code>，提交作品定义和检查动作；宿主在隔离 Chromium 中执行这些动作。当前后端在整次工具调用结束后返回检查回执，还没有逐条实时进度事件。本稿逐条动效是目标交互示意，正式界面应只展示真实收到的回执，不提前伪造通过状态。</div>
+    </aside>
+  </div>
+</main>
+
+<script>
+'use strict';
+const checks = [
+  {title:'棋盘可以打开', detail:'#board · 可见性'},
+  {title:'轮次文字正确', detail:'#turn · 预期：白方走棋'},
+  {title:'选择红方棋子', detail:'[data-r="6"][data-c="4"] · 点击'},
+  {title:'显示可走位置', detail:'[data-r="4"][data-c="4"] .dot · 可见性'},
+  {title:'移动后轮次切换', detail:'#turn · 预期：黑方走棋'},
+  {title:'刷新后棋局可恢复', detail:'window.nautilusState · 状态读取'},
+  {title:'棋盘保持在容器内', detail:'#board · 布局检查'}
+];
+const $ = id => document.getElementById(id);
+const process = $('process'), processIcon = $('processIcon'), processTitle = $('processTitle'), processMeta = $('processMeta');
+const resultEmpty = $('resultEmpty'), resultList = $('resultList'), verificationStatus = $('verificationStatus');
+const closingStep = $('closingStep'), answer = $('answer'), processNote = $('processNote');
+const verificationToggle = $('verificationToggle');
+const timers = [];
+let running = true, activeIndex = -1;
+
+function clearTimers(){ while(timers.length) clearTimeout(timers.pop()); }
+function makeRow(item, index){
+  const row = document.createElement('div');
+  row.className = 'result-row';
+  row.dataset.state = 'running';
+  row.innerHTML = '<span class="check-mark" aria-hidden="true"></span><div><span class="result-title"></span><span class="result-detail"></span></div><span class="result-state">检查中</span>';
+  row.querySelector('.result-title').textContent = (index + 1) + '. ' + item.title;
+  row.querySelector('.result-detail').textContent = item.detail;
+  return row;
+}
+function markPassed(row){
+  row.dataset.state = 'passed';
+  row.querySelector('.result-state').textContent = '已通过';
+}
+function showDone(){
+  running = false;
+  activeIndex = checks.length;
+  verificationStatus.className = 'status-label done';
+  verificationStatus.innerHTML = '<span class="check-mark" aria-hidden="true"></span><span>已通过</span>';
+  processIcon.classList.remove('running');
+  processIcon.textContent = '✓';
+  processIcon.style.background = 'var(--green-soft)';
+  processIcon.style.color = 'var(--green)';
+  processTitle.textContent = '检查交互作品';
+  processMeta.textContent = checks.length + ' 项通过';
+  closingStep.hidden = false;
+  answer.hidden = false;
+  processNote.textContent = '回答已完成，过程默认收起；点击顶部过程条即可回看。';
+  process.open = false;
+  $('runningState').setAttribute('aria-pressed','false');
+  $('doneState').setAttribute('aria-pressed','true');
+}
+function runChecks(){
+  clearTimers();
+  running = true;
+  activeIndex = -1;
+  process.open = true;
+  verificationToggle.setAttribute('aria-expanded','true');
+  verificationToggle.closest('.verification-step').querySelector('.verification-body').hidden = false;
+  processIcon.classList.add('running');
+  processIcon.textContent = '✦';
+  processIcon.style.background = '';
+  processIcon.style.color = '';
+  processTitle.textContent = '正在检查交互作品';
+  processMeta.textContent = '准备中';
+  verificationStatus.className = 'status-label running';
+  verificationStatus.innerHTML = '<span class="mini-spinner"></span><span>进行中</span>';
+  closingStep.hidden = true;
+  answer.hidden = true;
+  resultEmpty.hidden = false;
+  resultList.hidden = true;
+  resultList.innerHTML = '';
+  processNote.textContent = '生成过程中，结果会在检查器返回后逐条出现。';
+  checks.forEach((item,index) => {
+    const startAt = 450 + index * 560;
+    timers.push(setTimeout(() => {
+      activeIndex = index;
+      if (index === 0) { resultEmpty.hidden = true; resultList.hidden = false; }
+      const row = makeRow(item,index);
+      resultList.append(row);
+      resultList.scrollTop = resultList.scrollHeight;
+      processMeta.textContent = '已返回 ' + (index + 1) + ' 项';
+      timers.push(setTimeout(() => {
+        markPassed(row);
+        if (index === checks.length - 1) timers.push(setTimeout(showDone, 360));
+      }, 330));
+    }, startAt));
+  });
+}
+function setDone(){
+  clearTimers();
+  resultEmpty.hidden = true;
+  resultList.hidden = false;
+  resultList.innerHTML = '';
+  checks.forEach((item,index) => { const row = makeRow(item,index); markPassed(row); resultList.append(row); });
+  showDone();
+}
+verificationToggle.addEventListener('click', () => {
+  const open = verificationToggle.getAttribute('aria-expanded') === 'true';
+  verificationToggle.setAttribute('aria-expanded', String(!open));
+  $('verificationStep').classList.toggle('is-closed', open);
+  const body = verificationToggle.closest('.verification-step').querySelector('.verification-body');
+  body.hidden = open;
+});
+document.querySelectorAll('.artifact-tabs button').forEach(button => {
+  button.addEventListener('click', () => {
+    const view = button.dataset.view;
+    $('artifactCard').dataset.view = view;
+    document.querySelectorAll('.artifact-tabs button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  });
+});
+document.querySelectorAll('.view-switch button').forEach(button => {
+  button.addEventListener('click', () => {
+    const width = button.dataset.width;
+    $('appShell').dataset.width = width;
+    document.querySelectorAll('.view-switch button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  });
+});
+$('runningState').addEventListener('click', runChecks);
+$('doneState').addEventListener('click', setDone);
+$('replay').addEventListener('click', runChecks);
+
+const board = $('board');
+const pieces = [
+  ['车',0,0],['马',1,0],['象',2,0],['士',3,0],['将',4,0],['士',5,0],['象',6,0],['马',7,0],
+  ['车',0,7],['马',1,7],['相',2,7],['仕',3,7],['帅',4,7],['仕',5,7],['相',6,7],['马',7,7]
+];
+for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+  const square = document.createElement('div');
+  square.className = 'square' + (r === 7 && c === 4 ? ' sel' : '') + (r === 4 && c === 4 ? ' dot' : '');
+  const piece = pieces.find(value => value[1] === c && value[2] === r);
+  if(piece){
+    const span = document.createElement('span');
+    span.className = 'piece' + (r < 2 ? ' black' : '');
+    span.textContent = piece[0];
+    square.append(span);
+  }
+  board.append(square);
+}
+$('codeText').textContent = [
+  'HTML',
+  '<div class="board-card">',
+  '  <div class="board-caption">',
+  '    <span>红方先行</span><span id="turn">轮到白方</span>',
+  '  </div>',
+  '  <div class="board" id="board"></div>',
+  '</div>',
+  '',
+  'CSS',
+  '.board { display:grid; grid-template-columns:repeat(8,1fr); }',
+  '.square { position:relative; aspect-ratio:1; background:#dfa866; }',
+  '.piece { position:absolute; inset:11%; display:grid; place-items:center;',
+  '  border:2px solid #84532e; border-radius:50%; background:#fae0a9; }',
+  '.square.sel { box-shadow:inset 0 0 0 3px #397cb7; }',
+  '',
+  'JavaScript',
+  'function buildBoard() {',
+  '  const board = document.querySelector("#board");',
+  '  const pieces = ["车", "马", "象", "士", "将", "士", "象", "马"];',
+  '  for (let row = 0; row < 8; row++) {',
+  '    for (let col = 0; col < 8; col++) {',
+  '      const cell = document.createElement("button");',
+  '      cell.className = "square";',
+  '      cell.dataset.r = row; cell.dataset.c = col;',
+  '      const name = row === 0 || row === 7 ? pieces[col] : "";',
+  '      if (name) {',
+  '        const piece = document.createElement("span");',
+  '        piece.className = "piece"; piece.textContent = name;',
+  '        cell.append(piece);',
+  '      }',
+  '      board.append(cell);',
+  '    }',
+  '  }',
+  '}',
+  'buildBoard();'
+].join('\n');
+const style = document.createElement('style');
+style.textContent = '.mini-spinner{display:inline-block;width:11px;height:11px;border:1.5px solid #d5b98e;border-top-color:transparent;border-radius:50%;animation:spin .75s linear infinite}.status-label.done .check-mark{width:13px;height:13px;border-color:var(--green);background:var(--green);color:#fff}.status-label.done .check-mark:after{font-size:8px}';
+document.head.append(style);
+runChecks();
+</script>
+</body>
+</html>
+
