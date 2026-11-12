@@ -340,7 +340,6 @@ class ToolSession:
                     if not response.is_success:
                         raise provider._http_error(response.status_code, await provider._read_limited(response),
                                                    include_detail=not self._image_data)
-                    count = 0
                     async for line in response.aiter_lines():
                         if not line.startswith("data:"):
                             continue
@@ -356,9 +355,9 @@ class ToolSession:
                             raise _bad("提供方流式事件无法解析") from error
                         if not isinstance(event, dict):
                             raise _bad()
-                        count += 1
-                        if count > 20_000:
-                            raise _bad("提供方流式事件过多")
+                        # Providers choose their own delta granularity. A long
+                        # valid answer must not fail because it uses more events;
+                        # byte-capacity and request deadlines remain enforced.
                         diagnostic = getattr(provider, 'diagnostics', None)
                         if diagnostic:
                             diagnostic.capture_usage(event)

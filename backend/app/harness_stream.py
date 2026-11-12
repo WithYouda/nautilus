@@ -576,6 +576,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     errors = value.get('host_errors') or value.get('errors') or [{}]
                     code = errors[-1].get('code') or 'harness_failed'
                     message = ('本轮已达到工具或模型步骤预算。' if code == 'tool_limit' else
+                               '提供方输出达到长度上限，已收到的内容保留。' if code == 'output_truncated' else
                                '执行记录未能保存，已停止后续操作。' if code.startswith('journal_') else
                                '模型执行未能完成，已收到的内容保留。')
                     raise ProviderError(message, kind=code)

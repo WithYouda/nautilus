@@ -6,7 +6,7 @@ import pytest
 
 from app.function_tools import ToolSession, ToolTurn
 from app.native_providers import AnthropicProvider, GoogleProvider, OpenAIResponsesProvider
-from app.providers import OpenAICompatibleProvider, ProviderError
+from app.providers import OpenAICompatibleProvider, ProviderConfig, ProviderError
 
 
 def cfg(kind):
@@ -30,6 +30,38 @@ TOOL = {"name": "search", "description": "Search", "parameters": {"type": "objec
 
 async def collect(session, *, allow=True):
     return [item async for item in session.stream_turn([TOOL], allow_tools=allow)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('finish', ['stop', 'length'])
+async def test_long_chat_stream_preserves_reasoning_and_provider_finish_reason(finish):
+    # Reproduce the former event-count cutoff without calling a real model.
+    count = 20_005
+    delta = 'data: ' + json.dumps({'choices': [{'delta': {'reasoning_content': 'x'}}]}) + '\n\n'
+    terminal = 'data: ' + json.dumps({'choices': [{'delta': {'content': 'answer'}, 'finish_reason': finish}]}) + '\n\n'
+    requests = []
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, text=delta * count + terminal + 'data: [DONE]\n\n')
+    provider = OpenAICompatibleProvider(ProviderConfig('https://provider.example.test/v1', 'test', 'test-key'),
+                                        httpx.MockTransport(handler))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'test'}])
+    emitted = []
+    async def consume():
+        async for item in session.stream_turn([TOOL]):
+            emitted.append(item)
+    if finish == 'length':
+        with pytest.raises(ProviderError) as error:
+            await consume()
+        assert error.value.kind == 'output_truncated'
+        assert not any(isinstance(item, ToolTurn) for item in emitted)
+    else:
+        await consume()
+        assert isinstance(emitted[-1], ToolTurn)
+        assert emitted[-1].completion == 'complete'
+    assert ''.join(item.text for item in emitted if getattr(item, 'kind', None) == 'reasoning') == 'x' * count
+    assert ''.join(item.text for item in emitted if getattr(item, 'kind', None) == 'content') == 'answer'
+    assert len(requests) == 1
 
 
 @pytest.mark.asyncio

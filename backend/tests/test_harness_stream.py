@@ -8,12 +8,29 @@ from app.generation_trace import GenerationRecorder
 from app.harness_model import HarnessTool
 from app.harness_stream import _artifact_call_summary, _artifact_check_steps, _artifact_result_summary, harness_stream
 from app.providers import ProviderError
-from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, validate
+from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, sse, validate
 from test_harness_scheduling import provider
 from app.search_runtime import SearchToolset
 from test_knowledge_runtime import LocalKnowledge, PRIVATE, local_call
 from test_search_runtime import chat_stream
 import httpx
+
+
+@pytest.mark.asyncio
+async def test_provider_length_error_remains_specific_in_answer_feedback():
+    require_core()
+    requests, chunks = [], []
+    def handler(request):
+        requests.append(request)
+        return sse([('', {'choices': [{'delta': {'content': 'partial'}, 'finish_reason': 'length'}]})], done=True)
+    with pytest.raises(ProviderError) as error:
+        async for chunk in harness_stream(provider(handler), CONTEXT, executable=NODE, script=SCRIPT,
+                check=lambda: None, max_model_steps=3):
+            chunks.append(chunk)
+    assert error.value.kind == 'output_truncated'
+    assert '长度上限' in str(error.value)
+    assert ''.join(chunk.text for chunk in chunks if chunk.kind == 'content') == 'partial'
+    assert len(requests) == 1
 
 
 def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
