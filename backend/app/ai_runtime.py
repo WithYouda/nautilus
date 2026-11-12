@@ -425,7 +425,7 @@ class AiRunManager:
                             state.model_attempt_reasoning_start = len(state.reasoning_chunks)
                             state.recorder.observe(chunk)
                             continue
-                        if chunk.kind in {"tool_start", "tool_end", "turn_end"}:
+                        if chunk.kind in {"tool_start", "tool_progress", "tool_end", "turn_end"}:
                             state.recorder.observe(chunk)
                             continue
                         ensure_capacity((state.response_chars + len(chunk.text)) * 4)

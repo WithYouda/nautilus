@@ -50,6 +50,7 @@ public final class ArtifactCheckService extends Service {
             }
             if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
             try (ArtifactView view = new ArtifactView(this)) {
+                view.setProgressReceiver(receiver);
                 result = Python.getInstance().getModule("android_artifact_view").callAttr("check",
                     view, data.toString(StandardCharsets.UTF_8.name())).toString();
             }

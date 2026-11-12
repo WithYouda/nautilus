@@ -65,6 +65,28 @@ def test_tool_only_response_never_invents_thinking():
     assert recorder.trace["parts"][0]["status"] == "failed"
 
 
+def test_artifact_check_progress_updates_only_observed_rows_and_seals_interruption():
+    published = []
+    recorder = GenerationRecorder(published.append)
+    recorder.observe(chunk("tool_start", json.dumps({"call_id": "artifact-1", "name": "artifact_create"})))
+    recorder.observe(chunk("tool_progress", json.dumps({"call_id": "artifact-1", "check_step": {
+        "index": 1, "op": "visible", "selector": "#board", "status": "running"}})))
+    assert recorder.trace["parts"][0]["check_steps"] == [{
+        "index": 1, "op": "visible", "selector": "#board", "status": "running"}]
+    recorder.observe(chunk("tool_progress", json.dumps({"call_id": "artifact-1", "check_step": {
+        "index": 1, "op": "visible", "selector": "#board", "status": "succeeded"}})))
+    recorder.observe(chunk("tool_progress", json.dumps({"call_id": "artifact-1", "check_step": {
+        "index": 2, "op": "click", "selector": "#move", "status": "running"}})))
+    assert [step["status"] for step in recorder.trace["parts"][0]["check_steps"]] == ["succeeded", "running"]
+    restored = interrupt_trace(json.loads(json.dumps(recorder.trace)))
+    assert [step["status"] for step in restored["parts"][0]["check_steps"]] == ["succeeded", "interrupted"]
+    recorder.observe(chunk("tool_end", json.dumps({"call_id": "artifact-1", "status": "failed", "check_steps": [
+        {"index": 1, "op": "visible", "selector": "#board", "status": "not_run"},
+        {"index": 2, "op": "click", "selector": "#move", "status": "not_run"},
+    ]})))
+    assert [step["status"] for step in recorder.trace["parts"][0]["check_steps"]] == ["succeeded", "interrupted"]
+
+
 def test_model_call_start_is_published_as_activity_without_fabricated_reasoning():
     clock = Clock()
     published = []

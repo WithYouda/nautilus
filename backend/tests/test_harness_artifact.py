@@ -255,7 +255,7 @@ def test_editor_refuses_mismatched_final_answer_or_late_parent_change(tmp_path, 
                     '改好了。' + ('\n```open-generative-ui\n' + changed + '\n```' if fault == 'different_final_code' else ''))
         return httpx.Response(200, text=chat_stream(event))
     class Check:
-        async def check(self, request, parent, candidate):
+        async def check(self, request, parent, candidate, *, progress=None):
             return {'contract': 'interaction/1', 'parent_digest': parent, 'candidate_digest': candidate,
                     'passed': True, 'steps': ['render', '1.visible', 'reload_state']}
     app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
@@ -321,10 +321,12 @@ async def test_local_inheritance_requires_the_candidate_to_restore_an_observable
         candidate = candidate.replace('const restored=window.nautilusState.read();', 'const restored=null;')
     old = hashlib.sha256(parent.encode()).hexdigest()
     new = hashlib.sha256(candidate.encode()).hexdigest()
+    progress = []
     verdict = await checker.check({'contract': 'interaction/1', 'parent_digest': old, 'parent_spec': json.loads(parent),
                                    'candidate': candidate, 'checks': [{'op': 'absent', 'selector': '#board-note'}],
-                                   'initial': None}, old, new)
+                                   'initial': None}, old, new, progress=progress.append)
     assert verdict['passed'], verdict
+    assert [(step['index'], step['status']) for step in progress] == [(1, 'running'), (1, 'succeeded')]
     assert bool(verdict.get('local_state_shape')) == restore_moves
 
 
@@ -345,7 +347,7 @@ def test_scoped_edits_and_original_diagnoses_use_distinct_receipts(journal_world
     source = SimpleNamespace(reference={'digest':parent}, bound=lambda ref:(definition,None), check=lambda:None)
     calls = []
     class Checker:
-        async def check(self, request, parent_digest, candidate_digest):
+        async def check(self, request, parent_digest, candidate_digest, *, progress=None):
             calls.append(request)
             return {'contract':request['contract'],'parent_digest':parent_digest,
                     'candidate_digest':candidate_digest,'passed':True,'steps':['render']}

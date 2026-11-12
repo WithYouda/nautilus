@@ -6,7 +6,7 @@ import { probeCompatibility } from './compatibility.mjs';
 import { horizontalSpan } from './horizontal-span.mjs';
 import { digest, withBrowser } from './browser.mjs';
 
-export async function verifyInteraction(request) {
+export async function verifyInteraction(request, onProgress = () => {}) {
   const { candidate, initial, checks } = request;
   const result = { contract: 'interaction/1', parent_digest: request.parent_digest,
     candidate_digest: digest(candidate), steps: [] };
@@ -64,33 +64,40 @@ export async function verifyInteraction(request) {
       }
       for (const [i, check] of checks.entries()) {
         stage = String(i + 1) + '.' + check.op;
-        if (check.op === 'reload') await reload();
-        else if (check.op === 'state') {
-          await expect.poll(readState, { timeout: 1800 }).toEqual(JSON.parse(check.value));
-        } else {
-          const node = frame.locator('css=' + check.selector);
-          const options = { timeout: 1800 };
-          if (check.op === 'click') await node.click(options);
-          else if (check.op === 'fill') await node.fill(check.value, options);
-          else if (check.op === 'horizontal_span') {
-            const reference = frame.locator('css=' + check.relative_to);
-            let actual;
-            try {
-              await expect.poll(async () => {
-                const [a,b] = await Promise.all([node.boundingBox(options),reference.boundingBox(options)]);
-                actual = horizontalSpan(a,b,check.start,check.end);
-                return actual.passed;
-              },options).toBe(true);
-            } catch(error) { throw Error(actual?.detail ?? error.message); }
+        onProgress({ index: i + 1, status: 'running' });
+        try {
+          if (check.op === 'reload') await reload();
+          else if (check.op === 'state') {
+            await expect.poll(readState, { timeout: 1800 }).toEqual(JSON.parse(check.value));
+          } else {
+            const node = frame.locator('css=' + check.selector);
+            const options = { timeout: 1800 };
+            if (check.op === 'click') await node.click(options);
+            else if (check.op === 'fill') await node.fill(check.value, options);
+            else if (check.op === 'horizontal_span') {
+              const reference = frame.locator('css=' + check.relative_to);
+              let actual;
+              try {
+                await expect.poll(async () => {
+                  const [a,b] = await Promise.all([node.boundingBox(options),reference.boundingBox(options)]);
+                  actual = horizontalSpan(a,b,check.start,check.end);
+                  return actual.passed;
+                },options).toBe(true);
+              } catch(error) { throw Error(actual?.detail ?? error.message); }
+            }
+            else if (check.op === 'visible') await expect(node).toBeVisible(options);
+            else if (check.op === 'absent') await expect(node).toHaveCount(0, options);
+            else if (check.op === 'text') await expect(node).toHaveText(check.value, options);
+            else if (check.op === 'value') await expect(node).toHaveValue(check.value, options);
+            else throw Error('不支持的作品检查动作');
           }
-          else if (check.op === 'visible') await expect(node).toBeVisible(options);
-          else if (check.op === 'absent') await expect(node).toHaveCount(0, options);
-          else if (check.op === 'text') await expect(node).toHaveText(check.value, options);
-          else if (check.op === 'value') await expect(node).toHaveValue(check.value, options);
-          else throw Error('不支持的作品检查动作');
+          await healthy();
+          result.steps.push(stage);
+          onProgress({ index: i + 1, status: 'succeeded' });
+        } catch (error) {
+          onProgress({ index: i + 1, status: 'failed', feedback: String(error.message).replace(/\u001b\[[\d;]*m/g, '').slice(0, 600) });
+          throw error;
         }
-        await healthy();
-        result.steps.push(stage);
       }
       stage = 'reload_state';
       await reload();

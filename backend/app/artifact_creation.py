@@ -25,7 +25,7 @@ def creation_prompt(messages, *, compact=False):
     instructions = DIRECT_ARTIFACT_DELIVERY
     if compact:
         instructions = ARTIFACT_EXECUTION_GUIDE
-        delivery = ('新建交互作品直接用artifact_create提交spec和1至16项实际检查。用window.nautilusState.read()/write(value)'
+        delivery = ('新建交互作品直接用artifact_create提交spec和完成用户要求所需的检查。用window.nautilusState.read()/write(value)'
                     '保存和恢复作品状态。需要运行说明可用空参数调用；失败按候选摘要修正。普通文字直接回答。')
     messages[0]['content'] = (original.replace(instructions, delivery, 1)
                               if instructions in original else original + '\n' + delivery)
@@ -33,10 +33,11 @@ def creation_prompt(messages, *, compact=False):
 
 
 class ArtifactCreation:
-    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False):
+    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False, progress=None):
         self.journal, self.checker, self.check = journal, checker, check
         self.allow_span = allow_span
         self.task_guidance = task_guidance
+        self.progress = progress
 
     def records(self, name):
         return [r for r in self.journal.effects() if r['tool_name'] == name]
@@ -65,8 +66,8 @@ class ArtifactCreation:
         if not compact or repair:
             properties.update(base_digest=string, edits={'type':'array','items':parameters({
                 'field':string,'old_string':string,'new_string':string})})
-        description = ('修正本轮新作品，只需base_digest和新checks，修改内容时用edits做唯一匹配。' if repair else
-            '创建并检查独立作品。优先直接提交spec对象与1至16项checks，包含肯定断言。空参数读取运行说明。')
+        description = ('修正本轮新作品，只需base_digest和必要的检查动作；修改内容时用edits做唯一匹配。' if repair else
+            '创建并检查独立作品。直接提交spec对象和完成用户要求所需的检查动作与结果断言，不必凑检查数量。空参数读取运行说明。')
         if self.task_guidance:
             if existing_work and not repair:
                 description = ('仅当用户要求另建独立作品时使用，不继承原作品状态。'
@@ -97,11 +98,13 @@ class ArtifactCreation:
         else:
             validate_edit(content)
 
-    async def verify(self, code, version, checks):
+    async def verify(self, code, version, checks, call_id=None):
         self.check()
         try:
-            receipt = await self.checker.check({'contract':CONTRACT, 'parent_digest':None, 'parent_spec':None,
-                'candidate':code, 'checks':checks, 'initial':None}, None, version)
+            request = {'contract':CONTRACT, 'parent_digest':None, 'parent_spec':None,
+                'candidate':code, 'checks':checks, 'initial':None}
+            options = {'progress':lambda step:self.progress(call_id, step)} if self.progress and call_id else {}
+            receipt = await self.checker.check(request, None, version, **options)
         except (OSError, HarnessToolError) as error:
             receipt = {'passed':False,'failed_step':'browser','detail':str(error) if isinstance(error,HarnessToolError) else '作品检查宿主不可用'}
         self.check()
@@ -147,7 +150,7 @@ class ArtifactCreation:
         self.check()
         if not args:
             return ARTIFACT_EXECUTION_GUIDE.replace(DIRECT_ARTIFACT_DELIVERY,
-                '用artifact_create提交spec和1至16项checks，通过后简短回答。')
+                '用artifact_create提交spec和完成用户要求所需的检查，通过后简短回答。')
         if self.records('artifact_candidate') or self.records('artifact_commit'):
             raise HarnessToolError('本轮已开始修改原作品')
         code, version = self.candidate(args)
@@ -186,7 +189,7 @@ class ArtifactCreation:
                     raise HarnessToolError('本轮新作品检查次数已用完')
                 pending = self.journal.prepare_effect(verdict_key,'artifact_new_verdict',info)
                 if pending['state'] == 'new':
-                    verdict = await self.verify(code,version,checks)
+                    verdict = await self.verify(code,version,checks,call_id)
                     self.journal.apply_transactional(verdict_key,'artifact_new_verdict',info,lambda *_:verdict)
                 elif pending['state'] == 'applied':
                     verdict = pending['result']

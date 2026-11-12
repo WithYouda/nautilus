@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CodeXml, PanelsTopLeft } from 'lucide-react';
 import type { InteractiveHost } from './InteractiveLearning';
 import type { GenerativeAttempt, GenerativeSpec, InteractiveDefinition } from './interactive-learning';
 import { readLocalDraft } from './device-drafts';
@@ -33,6 +34,7 @@ export default function GenerativeWidget({ host, definition, spec, observationHe
   const stateValid = useRef(true);
   const [head, setHead] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [showCode, setShowCode] = useState(false);
   const live = useRef(true), sending = useRef(false);
   const pending = useRef<GenerativeAttempt | null>(null);
   const [seed] = useState<{ value: WidgetState; inherited?: boolean }>(() => {
@@ -143,10 +145,18 @@ export default function GenerativeWidget({ host, definition, spec, observationHe
   const content = useMemo(() => OpenGenUIContentSchema.parse({ initialHeight: stableSpec.initialHeight, css: stableSpec.css, html: [stableSpec.html], jsFunctions: stableSpec.jsFunctions,
     jsExpressions: stableSpec.jsExpressions, generating: false, cssComplete: true, htmlComplete: true, jsFunctionsComplete: true, jsExpressionsComplete: true }), [stableSpec]);
   return <section className="generative-widget" aria-label="交互演示" data-interactive-digest={definition.digest}>
-    {!nativeSupported ? <p role="alert">请更新应用和 Android 系统 WebView 后打开这份交互。</p>
-      : head ? <SandboxHostContext.Provider value={adapter}><OpenGenUIActivityRenderer key={reload} activityType="open-generative-ui" content={content} message={null} agent={null} /></SandboxHostContext.Provider>
-        : !error && <p className="generative-loading" role="status">正在准备交互…</p>}
-    {error && <div className="generative-error" role="alert"><p>{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>重新载入</button></div>}
-    {storageError && <p className="generative-error" role="alert">{storageError}</p>}
+    <div className="generative-widget__toolbar">
+      <button type="button" className="interactive-artifact-view-button" title={showCode ? '渲染作品' : '查看代码'} aria-label={showCode ? '渲染作品' : '查看代码'} onClick={() => setShowCode(value => !value)}>
+        {showCode ? <PanelsTopLeft size={16} /> : <CodeXml size={16} />}
+      </button>
+    </div>
+    {showCode && <pre className="interactive-artifact-source" aria-label="作品代码">{JSON.stringify(stableSpec, null, 2)}</pre>}
+    <div className="generative-widget__render" hidden={showCode}>
+      {!nativeSupported ? <p role="alert">请更新应用和 Android 系统 WebView 后打开这份交互。</p>
+        : head ? <SandboxHostContext.Provider value={adapter}><OpenGenUIActivityRenderer key={reload} activityType="open-generative-ui" content={content} message={null} agent={null} /></SandboxHostContext.Provider>
+          : !error && <p className="generative-loading" role="status">正在准备交互…</p>}
+      {error && <div className="generative-error" role="alert"><p>{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>重新载入</button></div>}
+      {storageError && <p className="generative-error" role="alert">{storageError}</p>}
+    </div>
   </section>;
 }

@@ -113,28 +113,7 @@ def _artifact_call_summary(name, args):
     if not isinstance(checks, list):
         suffix = "；执行页面打开和刷新检查。" if name in {"artifact_create", "artifact_repair"} else "；未提交检查动作。"
         return subject + suffix
-    operations = []
-    for index, check in enumerate(checks, 1):
-        if not isinstance(check, dict):
-            operations.append(f"{index}. 其他操作")
-            continue
-        operation = check.get("op")
-        detail = _CHECK_LABELS.get(operation, "其他操作")
-        selector = check.get("selector")
-        if isinstance(selector, str) and selector:
-            detail += f" {selector}"
-        if operation == "horizontal_span":
-            reference = check.get("relative_to")
-            if isinstance(reference, str):
-                detail += f" 相对 {reference}"
-            if isinstance(check.get("start"), (int, float)) and isinstance(check.get("end"), (int, float)):
-                detail += f" {check['start']:.2f}–{check['end']:.2f}"
-        elif isinstance(check.get("value"), str):
-            value_label = "输入" if operation == "fill" else "预期"
-            detail += f"，{value_label}：{_trim_activity_text(check['value'], 100)}"
-        operations.append(f"{index}. {detail}")
-    checks_text = f"{len(checks)} 项" + (f"：{'；'.join(operations)}" if operations else "")
-    return f"{subject}；检查步骤（{checks_text}）。"
+    return subject + "；开始执行作品检查。"
 
 
 def _artifact_result_summary(name, args, outcome):
@@ -226,7 +205,7 @@ def _artifact_check_steps(name, args, outcome=None):
             status = "failed"
         else:
             status = "not_run"
-        item = {"op": check["op"], "status": status}
+        item = {"index": index, "op": check["op"], "status": status}
         for key in ("selector", "relative_to"):
             value = check.get(key)
             if isinstance(value, str) and value:
@@ -250,7 +229,7 @@ def _trim_activity_text(value, limit=360):
 
 
 class ArtifactChecker(Protocol):
-    async def check(self, request, parent_digest, candidate_digest): ...
+    async def check(self, request, parent_digest, candidate_digest, *, progress=None): ...
 
 
 @dataclass(frozen=True)
@@ -263,10 +242,14 @@ class HarnessRuntime:
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
+        event_queue = asyncio.Queue()
+        def artifact_progress(call_id, step):
+            event_queue.put_nowait(('chunk', ProviderChunk('tool_progress', json.dumps(
+                {'call_id': call_id, 'check_step': step}, ensure_ascii=False))))
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
-            durable = prepare(chats, state, provider, messages, toolset, check, self.checker)
+            durable = prepare(chats, state, provider, messages, toolset, check, self.checker, progress=artifact_progress)
         if continue_authorized and not durable.get('journal'):
             raise HarnessJournalError('not_resumable')
         messages = durable.pop('messages', messages)
@@ -276,7 +259,8 @@ class HarnessRuntime:
             steps = 3
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
-                              toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed, **durable)
+                              toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed,
+                              event_queue=event_queue, **durable)
 
     @staticmethod
     def _continuation_guard(provider, conversation, check, contracts):
@@ -382,10 +366,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
-                         whole_steps=False, search_tool_version='2'):
+                         whole_steps=False, search_tool_version='2', event_queue=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
-    queue = asyncio.Queue()
+    queue = event_queue if event_queue is not None else asyncio.Queue()
     cancel = asyncio.Event()
     published_starts, published_ends = set(), set()
     pending_starts = {}
@@ -425,10 +409,6 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             summary = _artifact_call_summary(name, args)
             if summary:
                 data['summary'] = summary
-                pending_starts[call_id] = data
-            check_steps = _artifact_check_steps(name, args)
-            if check_steps is not None:
-                data['check_steps'] = check_steps
                 pending_starts[call_id] = data
             if toolset:
                 tool = session.tools.get(data['name'])

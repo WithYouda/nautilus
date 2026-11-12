@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, BookOpen, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, Search, Sparkles, X } from 'lucide-react';
+import { ArrowDown, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
 import DialogPortal from './DialogPortal';
@@ -11,7 +11,7 @@ export type ProcessPart = {
   started_at: string; finished_at?: string; duration_ms: number;
   text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
-  check_steps?: Array<{ op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
+  check_steps?: Array<{ index?: number; op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
 export type GenerationTrace = {
@@ -132,6 +132,8 @@ function ToolStep({ part, streaming, traceStatus }: { part: ProcessPart; streami
   const [showDetail, setShowDetail] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const checkListRef = useRef<HTMLOListElement>(null);
+  const followChecks = useRef(true);
   const localKnowledge = part.name === 'search_knowledge_base' || part.name === 'read_knowledge_note';
   const knowledgeResult = localKnowledge ? part.result as KnowledgeToolResult | undefined : undefined;
   const result = localKnowledge ? undefined : part.result as SearchTrace | undefined;
@@ -142,6 +144,7 @@ function ToolStep({ part, streaming, traceStatus }: { part: ProcessPart; streami
   const active = part.status === 'running' && streaming;
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
+  const checkingArtifact = Boolean(part.check_steps?.length || part.summary?.includes('开始执行作品检查'));
   useEffect(() => { setOpen(shouldOpen); }, [part.id, shouldOpen]);
   useEffect(() => {
     if (!showDetail) return;
@@ -159,25 +162,45 @@ function ToolStep({ part, streaming, traceStatus }: { part: ProcessPart; streami
     return () => { document.removeEventListener('keydown', handleKey); triggerRef.current?.focus(); };
   }, [showDetail]);
   const action = artifactAction(part);
+  useLayoutEffect(() => {
+    const list = checkListRef.current;
+    if (list && open && active && followChecks.current) list.scrollTop = list.scrollHeight;
+  }, [part.check_steps, open, active]);
   if (action) {
     const expandable = Boolean(part.summary || part.message || part.check_steps?.length);
     return <div className="ai-process-step ai-process-tool">
       {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        {active ? <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />
+          : part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
+            : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
+              : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button> : <div className="ai-process-step-head">
-        <PanelsTopLeft size={15} aria-hidden="true" /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
+        {part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
+          : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
+            : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        <p>工具：{part.name}</p>
+        <p>实际工具：{part.name}</p>
+        {checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
         {part.summary && <p>{part.summary}</p>}
         {part.message && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
-        {!!part.check_steps?.length && <ol className="ai-process-check-steps">{part.check_steps.map((step, index) => <li key={`${step.op}-${index}`} data-status={step.status}>
-          <strong>{index + 1}. {checkLabels[step.op] || step.op}</strong><span>{checkStatuses[step.status]}</span>
-          {step.selector && <code>{step.selector}</code>}{step.relative_to && <code>相对 {step.relative_to}</code>}
-          {step.value !== undefined && <span>预期/输入：{step.value}</span>}
-          {step.start !== undefined && step.end !== undefined && <span>范围：{step.start}–{step.end}</span>}
-          {step.feedback && <p role="alert">{step.feedback}</p>}
-        </li>)}</ol>}
+        {!!part.check_steps?.length && <ol ref={checkListRef} className="ai-process-check-steps" onScroll={event => {
+          const list = event.currentTarget;
+          followChecks.current = list.scrollHeight - list.clientHeight - list.scrollTop < 16;
+        }}>{part.check_steps.map((step, index) => {
+          const rowNumber = step.index ?? index + 1;
+          return <li key={`${rowNumber}-${step.op}`} data-status={step.status}>
+            <span className="ai-process-check-mark" aria-hidden="true">{step.status === 'running' ? <LoaderCircle className="ai-process-check-spinner" size={16} />
+              : step.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} />
+                : step.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} /> : <Circle size={16} />}</span>
+            <div className="ai-process-check-copy"><div className="ai-process-check-heading"><strong>{rowNumber}. {checkLabels[step.op] || step.op}</strong><span>{checkStatuses[step.status]}</span></div>
+              {step.selector && <code>{step.selector}</code>}{step.relative_to && <code>相对 {step.relative_to}</code>}
+              {step.value !== undefined && <span>预期/输入：{step.value}</span>}
+              {step.start !== undefined && step.end !== undefined && <span>范围：{step.start}–{step.end}</span>}
+              {step.feedback && <p role="alert">{step.feedback}</p>}
+            </div>
+          </li>;
+        })}</ol>}
       </div>}
     </div>;
   }
@@ -205,7 +228,7 @@ function ToolStep({ part, streaming, traceStatus }: { part: ProcessPart; streami
 }
 
 const checkLabels: Record<string, string> = { visible: '可见性', text: '文字', click: '点击', fill: '输入', absent: '元素不存在', value: '输入值', state: '界面状态', reload: '刷新', horizontal_span: '横向布局' };
-const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { running: '进行中', succeeded: '已通过', failed: '失败', not_run: '未执行' };
+const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { running: '进行中', succeeded: '已通过', failed: '未通过', not_run: '未执行', interrupted: '未完成' };
 
 function ThinkingGroup({ parts, streaming, traceStatus }: { parts: ProcessPart[]; streaming: boolean; traceStatus: ProcessStatus }) {
   return <div className="ai-process-group" aria-label="思考与工具调用过程">

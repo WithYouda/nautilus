@@ -820,7 +820,7 @@ class QuestionDiscussionService:
                     elif chunk.kind == 'model_turn':
                         publish_value('model_turn', json.loads(chunk.text))
                         continue
-                    elif chunk.kind in {'tool_start', 'tool_end', 'turn_end'}:
+                    elif chunk.kind in {'tool_start', 'tool_progress', 'tool_end', 'turn_end'}:
                         recorder.observe(chunk)
                         continue
                     elif chunk.kind == 'reasoning':

@@ -17,7 +17,7 @@ class Checker:
         self.calls=[]
         self.passed=True
 
-    async def check(self, request, parent, candidate):
+    async def check(self, request, parent, candidate, *, progress=None):
         self.calls.append(request['checks'])
         return {'contract':request['contract'],'parent_digest':parent,'candidate_digest':candidate,
                 'passed':self.passed,'steps':['render','reload_state'] if self.passed else ['render']}

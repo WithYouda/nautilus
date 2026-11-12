@@ -253,6 +253,8 @@ def test_generation_trace_sync_keeps_safe_model_error_and_ordered_artifact_recei
             ]}
     assert exported("generation_part", activity) == activity
     assert exported("generation_part", tool) == tool
+    interrupted = {**tool, "check_steps": [{"index": 1, "op": "visible", "selector": "#board", "status": "interrupted"}]}
+    assert exported("generation_part", interrupted) == interrupted
     assert exported("generation_part", {**tool, "label": "x" * 801})["label"] == "x" * 801
     with pytest.raises(SyncSnapshotError):
         export_extension("generation_part", {**tool, "check_steps": [{**tool["check_steps"][0], "candidate_source": SECRET}]})

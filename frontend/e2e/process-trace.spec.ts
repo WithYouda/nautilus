@@ -37,10 +37,10 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
       part('r1', 'reasoning', { text: '先辨认问题' }),
       part('t1', 'tool', { name: 'search_web', query: 'synthetic evidence', service_name: 'Synthetic JS', result: { mode: 'external', status: 'succeeded', service_name: 'Synthetic JS', query: 'synthetic evidence', items: [{ title: 'Synthetic source', url: 'https://example.com/process-proof', text: 'Evidence' }] } }),
       part('r2', 'reasoning', { text: '对比来源' }),
-      part('t2', 'tool', { name: 'artifact_create', label: '制作象棋棋盘', status: 'failed', summary: '提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。', message: '前 1 项通过；第 2 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。', check_steps: [
-        { op: 'visible', status: 'succeeded', selector: '#board' },
-        { op: 'text', status: 'failed', selector: '.turn', value: '黑方先行', feedback: '预期显示黑方先行，实际显示白方先行。' },
-        { op: 'reload', status: 'not_run' },
+      part('t2', 'tool', { name: 'artifact_create', label: '制作象棋棋盘', status: 'failed', summary: '提交完整作品定义；开始执行作品检查。', message: '前 1 项通过；第 2 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。', check_steps: [
+        { index: 1, op: 'visible', status: 'succeeded', selector: '#board' },
+        { index: 2, op: 'text', status: 'failed', selector: '.turn', value: '黑方先行', feedback: '预期显示黑方先行，实际显示白方先行。' },
+        { index: 3, op: 'reload', status: 'not_run' },
       ] }),
       part('net', 'activity', { label: '模型调用', status: 'failed', message: '无法连接提供方：RemoteProtocolError' }),
       part('mid', 'text', { text: '中途说明。' }),
@@ -59,8 +59,12 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败.*1.3 秒/ })).toBeVisible();
   await expect(responseView.getByText('工具：search_web')).toBeVisible();
   await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败/ })).toHaveAttribute('aria-expanded', 'true');
-  await expect(responseView.getByText('提交完整作品定义；检查步骤（3 项：可见性 → 文字 → 刷新）。')).toBeVisible();
-  await expect(responseView.getByText('工具：artifact_create')).toBeVisible();
+  await expect(responseView.getByText('提交完整作品定义；开始执行作品检查。')).toBeVisible();
+  await expect(responseView.getByText('实际工具：artifact_create')).toBeVisible();
+  await expect(responseView.getByText('检查执行：本机隔离浏览器')).toBeVisible();
+  await expect(responseView.locator('.ai-process-check-steps li')).toHaveCount(3);
+  await expect(responseView.locator('.ai-process-check-steps li').nth(0)).toHaveAttribute('data-status', 'succeeded');
+  await expect(responseView.locator('.ai-process-check-steps li').nth(1)).toHaveAttribute('data-status', 'failed');
   await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
   await expect(responseView.getByText('预期显示黑方先行，实际显示白方先行。').first()).toBeVisible();
   await expect(responseView.getByText('无法连接提供方：RemoteProtocolError')).toBeVisible();

@@ -19,6 +19,7 @@ public final class ArtifactView implements AutoCloseable {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ParcelFileDescriptor archive;
     private final String archivePath;
+    private volatile Messenger progressReceiver;
     private WebView view;
     private volatile boolean gone;
     private final int width, height;
@@ -92,6 +93,14 @@ public final class ArtifactView implements AutoCloseable {
     public String evaluate(String script) throws Exception {
         if (gone) throw new IOException("Renderer stopped");
         return onUI(done -> view.evaluateJavascript(script, done::accept));
+    }
+    public void setProgressReceiver(Messenger receiver) { progressReceiver = receiver; }
+    public void reportProgress(String event) {
+        Messenger receiver = progressReceiver;
+        if (receiver == null) return;
+        Message message = Message.obtain(null, 2);
+        message.getData().putString("progress", event);
+        try { receiver.send(message); } catch (RemoteException ignored) { }
     }
     public String snapshot() throws Exception {
         if (gone) throw new IOException("Renderer stopped");

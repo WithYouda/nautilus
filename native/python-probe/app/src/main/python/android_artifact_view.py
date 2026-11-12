@@ -291,8 +291,15 @@ def check(view, raw):
         result['steps'].append(stage)
         for i, item in enumerate(checks, 1):
             stage = f"{i}.{item['op']}"
-            run.action(item)
+            view.reportProgress(json.dumps({'index': i, 'status': 'running'}, ensure_ascii=False))
+            try:
+                run.action(item)
+            except Exception as error:
+                view.reportProgress(json.dumps({'index': i, 'status': 'failed',
+                                                'feedback': str(error)[:600]}, ensure_ascii=False))
+                raise
             result['steps'].append(stage)
+            view.reportProgress(json.dumps({'index': i, 'status': 'succeeded'}, ensure_ascii=False))
         stage = 'reload_state'
         run.reload()
         result['steps'].append(stage)

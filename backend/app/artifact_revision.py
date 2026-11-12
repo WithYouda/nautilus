@@ -15,6 +15,7 @@ CONTRACT = 'interaction/1'
 MAX_CANDIDATES = 3
 MAX_CHECKS = 3
 MAX_INSPECTIONS = 2
+MAX_CHECK_STEPS = 64
 CHECK_OPS = {'click', 'fill', 'visible', 'absent', 'text', 'value', 'state', 'reload'}
 ASSERTIONS = {'visible', 'absent', 'text', 'value', 'state', 'horizontal_span'}
 SPAN_GUIDE = ' 对标尺、横条等需要实际对齐的图形，用horizontal_span断言：selector的左右端应位于relative_to元素宽度的start、end比例处（0至1）。'
@@ -44,8 +45,8 @@ def check_schema(operations, allow_span):
 
 
 def check_plan(value, *, allow_span=False):
-    if type(value) is not list or not 1 <= len(value) <= 16:
-        raise HarnessToolError('请提供1至16个实际操作或断言')
+    if type(value) is not list or not 1 <= len(value) <= MAX_CHECK_STEPS:
+        raise HarnessToolError('请提供必要的实际操作和结果断言')
     for index, item in enumerate(value, 1):
         if not isinstance(item, dict) or not isinstance(item.get('op'), str) or (
                 item['op'] not in CHECK_OPS and not (allow_span and item['op'] == 'horizontal_span')):
@@ -171,7 +172,7 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False):
+                 task_guidance=False, progress=None):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -179,6 +180,7 @@ class ArtifactRevision:
         self.numbered_checks = numbered_checks
         self.locate_source = locate_source
         self.task_guidance = task_guidance
+        self.progress = progress
 
     @property
     def parent(self):
@@ -322,7 +324,8 @@ class ArtifactRevision:
             if self.locate_source:
                 request['locate_source'] = True
         try:
-            verdict = await self.checker.check(request, self.parent, candidate['candidate_digest'])
+            options = {'progress':lambda step:self.progress(call_id, step)} if self.progress else {}
+            verdict = await self.checker.check(request, self.parent, candidate['candidate_digest'], **options)
         except (OSError, HarnessToolError) as error:
             verdict = {'passed': False, 'failed_step': 'browser', 'detail':
                        str(error) if isinstance(error, HarnessToolError) else '作品检查宿主不可用'}

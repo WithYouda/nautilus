@@ -210,7 +210,7 @@ def _generation_part(value):
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
                             "check_steps": _array(_shape({
-                                "op": _s, "status": _enum("running", "succeeded", "failed", "not_run"),
+                                "index": _positive, "op": _s, "status": _enum("running", "succeeded", "failed", "not_run", "interrupted"),
                                 "selector": _s, "relative_to": _s, "value": _s, "start": lambda item: item if type(item) in (int, float) else _fail(),
                                 "end": lambda item: item if type(item) in (int, float) else _fail(), "feedback": _s,
                             }, required=("op", "status")))},

@@ -7,13 +7,20 @@ import android.content.ServiceConnection;
 import android.os.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /** One private binding for one check. Payloads can exceed Binder's transaction limit. */
 public final class ArtifactCheckClient implements ServiceConnection {
     private final Context context;
     private byte[] input;
     private ParcelFileDescriptor sink;
+    private final ConcurrentLinkedQueue<String> progress = new ConcurrentLinkedQueue<>();
     private final Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        if (message.what == 2) {
+            String event = message.getData().getString("progress");
+            if (event != null) progress.offer(event);
+            return true;
+        }
         result = message.getData().getString("result", ""); return true;
     }));
     private volatile String result;
@@ -53,6 +60,15 @@ public final class ArtifactCheckClient implements ServiceConnection {
     @Override public void onBindingDied(ComponentName name) { onServiceDisconnected(name); }
     @Override public void onNullBinding(ComponentName name) { onServiceDisconnected(name); }
     public String result() { return result; }
+    public String drainProgress() {
+        StringBuilder events = new StringBuilder();
+        String event;
+        while ((event = progress.poll()) != null) {
+            if (events.length() > 0) events.append('\n');
+            events.append(event);
+        }
+        return events.toString();
+    }
     public synchronized void close() {
         closed = true;
         if (bound) { context.unbindService(this); bound = false; }

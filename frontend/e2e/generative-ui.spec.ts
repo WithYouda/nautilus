@@ -40,6 +40,10 @@ test('generated board operates immediately, preserves drafts, coordinates input 
   await expect(page.getByRole('textbox', { name: '我的预测' })).toHaveCount(0);
   await widget.getByRole('gridcell', { name: '第 1 行，第 1 列', exact: true }).click();
   await expect(widget.locator('#board-status')).toHaveText('已放置 1 枚棋子');
+  await page.getByRole('button', { name: '查看代码' }).last().click();
+  await expect(page.locator('.interactive-artifact-source').last()).toContainText('jsFunctions');
+  await page.getByRole('button', { name: '渲染作品' }).last().click();
+  await expect(widget.locator('#board-status')).toHaveText('已放置 1 枚棋子');
   await widget.getByRole('gridcell', { name: '第 2 行，第 2 列', exact: true }).click();
   await expect(widget.locator('#board-status')).toHaveText('已放置 2 枚棋子');
   await widget.getByRole('button', { name: '撤销', exact: true }).click();

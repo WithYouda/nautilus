@@ -5,8 +5,10 @@ import json
 import pytest
 
 from app.generation_trace import GenerationRecorder
-from app.harness_model import HarnessTool
+from app.harness_model import HarnessTool, HarnessToolError
 from app.harness_stream import _artifact_call_label, _artifact_call_summary, _artifact_check_steps, _artifact_result_summary, harness_stream
+from app.artifact_creation import creation_prompt
+from app.artifact_revision import MAX_CHECK_STEPS, check_plan
 from app.providers import ProviderError
 from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, sse, validate
 from test_harness_scheduling import provider
@@ -33,7 +35,7 @@ async def test_provider_length_error_remains_specific_in_answer_feedback():
     assert len(requests) == 1
 
 
-def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
+def test_artifact_activity_summary_leaves_checks_for_live_results():
     source = "<script>private generated source</script>"
     call = _artifact_call_summary("artifact_create", {
         "spec": {"html": source},
@@ -43,7 +45,7 @@ def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
             {"op": "reload"},
         ],
     })
-    assert call == "提交完整作品定义；检查步骤（3 项：1. 可见性 #board；2. 文字 .turn，预期：黑方先行；3. 刷新）。"
+    assert call == "提交完整作品定义；开始执行作品检查。"
     assert source not in call
 
     failure = _artifact_result_summary("artifact_create", {"code": "candidate"}, {
@@ -75,6 +77,16 @@ def test_artifact_activity_summaries_show_ordered_checks_and_real_failure():
     assert _artifact_check_steps("artifact_create", {"checks": checks}, {
         "is_error": False, "content": json.dumps({"contract": "interaction/1", "verification": "actions"}),
     })[-1]["status"] == "succeeded"
+    assert [step["index"] for step in details] == [1, 2, 3]
+
+
+def test_artifact_check_plan_uses_task_scope_without_a_sixteen_step_instruction():
+    check_plan([{"op": "visible", "selector": "#result"}] * 17)
+    prompt = creation_prompt([{"role": "system", "content": ""}], compact=True)[0]["content"]
+    assert "1至16" not in prompt
+    assert "完成用户要求所需的检查" in prompt
+    with pytest.raises(HarnessToolError):
+        check_plan([{"op": "visible", "selector": "#result"}] * (MAX_CHECK_STEPS + 1))
 
 
 @pytest.mark.asyncio

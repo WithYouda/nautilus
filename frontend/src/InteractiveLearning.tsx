@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, FlaskConical, RotateCcw } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, CodeXml, FlaskConical, PanelsTopLeft, RotateCcw } from 'lucide-react';
 import { readLocalDraft } from './device-drafts';
 import { interactiveDraftKey, saveInteractiveDraft, clearInteractiveDraft } from './interactive-drafts';
 import { appendCheckpoint, attemptSummary, barGeometry, evaluate, formatNumber, initialDraft, restoreDraft, valuesFor,
@@ -18,15 +18,24 @@ export const InteractiveContext = createContext<InteractiveHost | null>(null);
 export function InteractiveCode({ code }: { code: string }) {
   const host = useContext(InteractiveContext);
   const definition = host?.definitions?.find(item => item.code === code.trim());
+  const [showCode, setShowCode] = useState(false);
   if (host && (host.streaming || host.complete && host.definitions === undefined)) return <div className="interactive-pending" role="status"><FlaskConical size={18} /><span>{host.complete ? '正在载入交互…' : '正在准备交互…'}</span></div>;
   if (!host || !definition?.spec) return <div className="interactive-fallback">
     <p>{definition?.error ?? '这份交互暂时无法展示。'}</p>
     <details><summary>查看原始内容</summary><pre>{code}</pre></details>
   </div>;
   const key = `${host.kind}:${host.id}:${host.answerId}:${definition.digest}`;
-  return definition.spec.version === 2
-    ? <GenerativeWidget key={key} host={host} definition={definition} spec={definition.spec} />
-    : <InteractiveCard key={key} host={host} definition={definition} spec={definition.spec} />;
+  const source = JSON.stringify(definition.spec, null, 2);
+  if (definition.spec.version === 2) return <GenerativeWidget key={key} host={host} definition={definition} spec={definition.spec} />;
+  return <section className="interactive-artifact-view" aria-label={`作品：${definition.spec.title}`}>
+    <div className="interactive-artifact-toolbar">
+      <button type="button" className="interactive-artifact-view-button" title={showCode ? '渲染作品' : '查看代码'} aria-label={showCode ? '渲染作品' : '查看代码'} onClick={() => setShowCode(value => !value)}>
+        {showCode ? <PanelsTopLeft size={16} /> : <CodeXml size={16} />}
+      </button>
+    </div>
+    {showCode ? <pre className="interactive-artifact-source" aria-label="作品代码">{source}</pre> : null}
+    <div hidden={showCode}><InteractiveCard key={key} host={host} definition={definition} spec={definition.spec} /></div>
+  </section>;
 }
 
 function snapshot(draft: InteractiveDraft): InteractiveAttempt {

@@ -25,6 +25,9 @@ def interrupt_trace(value, status='interrupted'):
         if part.get('status') == 'running':
             part['status'] = status
             part['finished_at'] = trace['finished_at']
+        for step in part.get('check_steps', []):
+            if step.get('status') == 'running':
+                step['status'] = 'interrupted'
     return trace
 
 
@@ -101,8 +104,33 @@ class GenerationRecorder:
             info = json.loads(chunk.text)
             part = next((part for part in reversed(self.trace['parts']) if part.get('call_id') == info['call_id']), None)
             if part:
+                observed = {step.get('index'): step for step in part.get('check_steps', []) if isinstance(step, dict)}
+                final_steps = info.get('check_steps')
+                if isinstance(final_steps, list):
+                    merged = []
+                    for step in final_steps:
+                        previous = observed.get(step.get('index')) if isinstance(step, dict) else None
+                        if previous and step.get('status') == 'not_run':
+                            status = 'interrupted' if previous.get('status') == 'running' else previous.get('status')
+                            merged.append({**previous, 'status': status})
+                        else:
+                            merged.append(step)
+                    info['check_steps'] = merged
                 self._close(part, info.get('status', 'succeeded'))
                 part.update({key: value for key, value in info.items() if key not in {'status', 'duration_ms'}})
+                self.flush(force=True)
+        elif chunk.kind == 'tool_progress':
+            info = json.loads(chunk.text)
+            part = next((part for part in reversed(self.trace['parts']) if part.get('call_id') == info.get('call_id')), None)
+            step = info.get('check_step')
+            if part and part.get('status') == 'running' and isinstance(step, dict):
+                steps = part.setdefault('check_steps', [])
+                index = step.get('index')
+                existing = next((position for position, item in enumerate(steps) if item.get('index') == index), None)
+                if existing is None:
+                    steps.append(step)
+                else:
+                    steps[existing] = step
                 self.flush(force=True)
 
     def reset_model(self):
@@ -154,6 +182,9 @@ class GenerationRecorder:
                 activity = self._new('activity', label='本轮未完成')
             activity['message'] = message.strip()[:800]
         for part in self.trace['parts']:
+            for step in part.get('check_steps', []):
+                if step.get('status') == 'running':
+                    step['status'] = 'interrupted'
             self._close(part, status)
         self.trace.update(status=status, finished_at=stamp())
         self.flush(force=True)

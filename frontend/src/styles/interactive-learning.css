@@ -89,3 +89,10 @@
 
 @media (max-width: 359px) { .interactive-controls { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .interactive-bar-scale { margin-left: 62px; margin-right: 66px; } }
+.interactive-artifact-view { min-width: 0; margin: 16px 0; }
+.interactive-artifact-toolbar,.generative-widget__toolbar { display: flex; justify-content: flex-end; min-height: 34px; margin-bottom: 5px; }
+.interactive-artifact-view-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line, #dfe3e8); border-radius: 6px; background: var(--paper, #fff); color: var(--ink, #27303a); cursor: pointer; }
+.interactive-artifact-view-button:hover { background: var(--paper-soft, #f5f7f9); }
+.interactive-artifact-view-button:focus-visible { outline: 2px solid var(--accent, #bd3341); outline-offset: 2px; }
+.interactive-artifact-source { box-sizing: border-box; width: 100%; max-height: min(60vh, 560px); overflow: auto; margin: 0; padding: 14px; border: 1px solid var(--line, #dfe3e8); border-radius: 8px; background: var(--paper-soft, #f6f7f9); color: var(--ink, #27303a); font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; tab-size: 2; }
+.generative-widget__render[hidden] { display: none !important; }

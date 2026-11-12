@@ -51,7 +51,7 @@ def recover_device_runs(chats):
             logger.warning('Committed harness replay cleanup remains pending for run %s', row['id'])
 
 
-def prepare(chats, state, provider, messages, toolset, check, checker=None):
+def prepare(chats, state, provider, messages, toolset, check, checker=None, *, progress=None):
     run = chats.owned_run(state.identity_id, state.run_id)
     snapshot = json.loads(run['config_snapshot_json'])
     previous = snapshot.get('executor') or {}
@@ -99,7 +99,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
     compact = False
     available_work_tools = None
     if checked_work and previous.get('adapter_version', 2) >= 4:
-        creator = ArtifactCreation(journal, checker, check, allow_span=allow_span, task_guidance=task_guidance)
+        creator = ArtifactCreation(journal, checker, check, allow_span=allow_span, task_guidance=task_guidance,
+                                   progress=progress)
         executor.update(adapter_version=previous['adapter_version'], creation_contract=CONTRACT)
     if artifact:
         tools.append(artifact.tool(references, restored['sources']))
@@ -109,7 +110,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None):
             executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
             state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator,
                                                        allow_span=allow_span, numbered_checks=previous.get('adapter_version') in (13, 14),
-                                                       locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance)
+                                                       locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
+                                                       progress=progress)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
