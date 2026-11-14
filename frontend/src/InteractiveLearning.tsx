@@ -19,7 +19,11 @@ export function InteractiveCode({ code }: { code: string }) {
   const host = useContext(InteractiveContext);
   const definition = host?.definitions?.find(item => item.code === code.trim());
   const [showCode, setShowCode] = useState(false);
-  if (host && (host.streaming || host.complete && host.definitions === undefined)) return <div className="interactive-pending" role="status"><FlaskConical size={18} /><span>{host.complete ? '正在载入交互…' : '正在准备交互…'}</span></div>;
+  if (host?.streaming) return <div className="interactive-code-progress">
+    <div><CodeXml size={16} aria-hidden="true" /><span>正在生成作品代码</span><small>已收到 {code.trimEnd().length.toLocaleString()} 字符</small></div>
+    <pre aria-label="最新作品代码片段">{code.trimEnd().slice(-360)}</pre>
+  </div>;
+  if (host?.complete && host.definitions === undefined) return <div className="interactive-pending" role="status"><FlaskConical size={18} /><span>正在载入交互…</span></div>;
   if (!host || !definition?.spec) return <div className="interactive-fallback">
     <p>{definition?.error ?? '这份交互暂时无法展示。'}</p>
     <details><summary>查看原始内容</summary><pre>{code}</pre></details>

@@ -111,10 +111,11 @@ test('long live reasoning follows new text, pauses for reading, and collapses wh
   expect(Math.abs(await scroll.evaluate(node => node.scrollTop) - heldTop)).toBeLessThan(5);
   await answer.getByRole('button', { name: '回到最新' }).click();
   await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(5);
-  const liveHeight = await scroll.evaluate(node => node.clientHeight);
   await expect(answer.locator('.ai-message-content')).toContainText('思考完成', { timeout: 15000 });
   await expect(answer.getByRole('button', { name: /已思考/ })).toBeVisible();
-  expect(await scroll.evaluate(node => node.clientHeight)).toBe(liveHeight);
+  await expect(answer.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(scroll).toHaveCount(0);
+  await expect(answer.getByLabel('最新作品代码片段')).toContainText('svg');
   const overview = answer.getByRole('button', { name: /思考与工具/ });
   await expect(overview).toHaveAttribute('aria-expanded', 'false');
   await expect(answer.locator('.ai-process-reasoning')).toHaveCount(0);

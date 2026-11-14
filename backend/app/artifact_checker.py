@@ -22,6 +22,8 @@ class DesktopArtifactChecker:
     def available(cls, node, root):
         script = root / 'frontend/scripts/artifact-check/run.mjs'
         browser = os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH') or shutil.which('chromium') or shutil.which('google-chrome')
+        if not browser:
+            browser = shutil.which('chromium', path=str(Path.home() / '.local' / 'bin'))
         if (not browser or not Path(browser).is_file() or not script.is_file()
                 or not (root / 'frontend/node_modules/@playwright/test').is_dir()):
             return None

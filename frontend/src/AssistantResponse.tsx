@@ -79,7 +79,7 @@ function ReasoningContent({ text, active }: { text: string; active: boolean }) {
 
 function ReasoningStep({ part, streaming, traceStatus }: { part: ProcessPart; streaming: boolean; traceStatus: ProcessStatus }) {
   const active = part.status === 'running' && streaming;
-  const shouldOpen = streaming || traceStatus !== 'succeeded';
+  const shouldOpen = active || (!streaming && traceStatus !== 'succeeded');
   const [open, setOpen] = useState(shouldOpen);
   const elapsed = useElapsed(part, active);
   const label = active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
@@ -284,7 +284,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   return <div className="ai-assistant-response">
     {overview}
     {expanded && (reasoningContent || actualSearch) && <div className="ai-process-group" aria-label="思考与工具调用过程">
-      {reasoningContent && <details className="ai-process-legacy-reasoning" open><summary>{streaming ? '思考中' : '已思考'}</summary><ReasoningContent text={reasoningContent} active={streaming} /></details>}
+      {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming && !content || !streaming && !completed}><summary>{streaming && !content ? '思考中' : '已思考'}</summary><ReasoningContent text={reasoningContent} active={streaming && !content} /></details>}
       {actualSearch && <details className="ai-process-legacy-search"><summary>{searchTrace.status === 'running' ? '正在搜索' : searchTrace.status === 'failed' ? '搜索失败' : '已搜索'}{searchTrace.query ? `：${searchTrace.query}` : ''}</summary><SearchResults trace={searchTrace} expanded showSuggestions={false} /></details>}
     </div>}
     {content ? <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div> : streaming && <ThinkingIndicator />}
