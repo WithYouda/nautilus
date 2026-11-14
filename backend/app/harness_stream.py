@@ -112,7 +112,7 @@ def _artifact_call_summary(name, args):
         subject = "修正本轮候选" + (f"；局部替换 {len(edits)} 处" if isinstance(edits, list) else "")
     elif name == "artifact_edit":
         edits = args.get("edits")
-        subject = actions[name] + (f"；局部替换 {len(edits)} 处" if isinstance(edits, list) else "")
+        return f"局部替换 {len(edits)} 处" if isinstance(edits, list) else actions[name]
     else:
         subject = actions[name]
     checks = args.get("checks")
@@ -258,10 +258,13 @@ class HarnessRuntime:
         def artifact_progress(call_id, step):
             event_queue.put_nowait(('chunk', ProviderChunk('tool_progress', json.dumps(
                 {'call_id': call_id, 'check_step': step}, ensure_ascii=False))))
+        def edit_result(call_id, rows):
+            event_queue.put_nowait(('chunk', ProviderChunk('tool_progress', json.dumps(
+                {'call_id': call_id, 'edit_rows': rows}, ensure_ascii=False))))
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
-            durable = prepare(chats, state, provider, messages, toolset, check, self.checker, progress=artifact_progress)
+            durable = prepare(chats, state, provider, messages, toolset, check, self.checker, progress=artifact_progress, edit_result=edit_result)
         if continue_authorized and not durable.get('journal'):
             raise HarnessJournalError('not_resumable')
         messages = durable.pop('messages', messages)
@@ -378,7 +381,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
-                         whole_steps=False, search_tool_version='2', event_queue=None):
+                         whole_steps=False, search_tool_version='2', event_queue=None, edit_file_name=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = event_queue if event_queue is not None else asyncio.Queue()
@@ -414,6 +417,14 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         except (TypeError, ValueError):
             args = None
         if kind == 'tool_start':
+            if name == 'artifact_edit' and edit_file_name and isinstance(args, dict):
+                from .artifact_revision import validate_edit
+                try:
+                    validate_edit(args)
+                except HarnessToolError:
+                    pass
+                else:
+                    data.update(edit_args=args, edit_file=edit_file_name)
             pending_starts[call_id] = data
             label = _artifact_call_label(name, args)
             if label:

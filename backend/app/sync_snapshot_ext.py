@@ -209,6 +209,13 @@ def _generation_part(value):
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
+                            **({"edit_file": _s,
+                                "edit_args": _shape({"base_digest": _s, "edits": _array(_shape(
+                                    {"field": _s, "old_string": _s, "new_string": _s},
+                                    required=("field", "old_string", "new_string")))}, required=("base_digest", "edits")),
+                                "edit_rows": _array(_shape({"kind": _enum("context", "add", "del", "gap"),
+                                    "number": _positive, "text": _s}, required=("kind", "text")))}
+                               if name == "artifact_edit" else {}),
                             "check_steps": _array(_shape({
                                 "index": _positive, "op": _s, "status": _enum("running", "succeeded", "failed", "not_run", "interrupted"),
                                 "selector": _s, "relative_to": _s, "value": _s, "start": lambda item: item if type(item) in (int, float) else _fail(),

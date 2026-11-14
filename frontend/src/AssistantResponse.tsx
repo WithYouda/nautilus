@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
+import ArtifactEditDetails, { type EditArgs, type EditRow } from './ArtifactEditDetails';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
 import DialogPortal from './DialogPortal';
@@ -11,6 +12,7 @@ export type ProcessPart = {
   started_at: string; finished_at?: string; duration_ms: number;
   text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
+  edit_args?: EditArgs; edit_file?: string; edit_rows?: EditRow[];
   check_steps?: Array<{ index?: number; op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
@@ -104,7 +106,7 @@ function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: 
 }
 
 const artifactActions: Record<string, string> = {
-  harness_recall: '取回先前的结果', artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '局部修改作品',
+  harness_recall: '取回先前的结果', artifact_repair: '修正新作品', artifact_inspect: '检查原作品', artifact_edit: '修改',
   artifact_read: '读取原作品', artifact_create: '制作交互内容', artifact_propose: '准备修改稿', artifact_verify: '检查作品', artifact_commit: '选定作品版本',
 };
 
@@ -168,7 +170,7 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
     if (list && open && active && followChecks.current) list.scrollTop = list.scrollHeight;
   }, [part.check_steps, open, active]);
   if (action) {
-    const expandable = Boolean(part.summary || part.message || part.check_steps?.length);
+    const expandable = Boolean(part.edit_args || part.summary || part.message || part.check_steps?.length);
     return <div className="ai-process-step ai-process-tool">
       {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         {active ? <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />
@@ -181,9 +183,9 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
             : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        <p>实际工具：{part.name}</p>
+        {part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
         {checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
-        {part.summary && <p>{part.summary}</p>}
+        {part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
         {part.message && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
         {!!part.check_steps?.length && <ol ref={checkListRef} className="ai-process-check-steps" onScroll={event => {
           const list = event.currentTarget;

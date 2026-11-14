@@ -51,7 +51,7 @@ def recover_device_runs(chats):
             logger.warning('Committed harness replay cleanup remains pending for run %s', row['id'])
 
 
-def prepare(chats, state, provider, messages, toolset, check, checker=None, *, progress=None):
+def prepare(chats, state, provider, messages, toolset, check, checker=None, *, progress=None, edit_result=None):
     run = chats.owned_run(state.identity_id, state.run_id)
     snapshot = json.loads(run['config_snapshot_json'])
     previous = snapshot.get('executor') or {}
@@ -113,7 +113,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                                                        allow_span=allow_span, numbered_checks=typed_actions or previous.get('adapter_version') in (13, 14),
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
                                                        explain_check_state=previous.get('adapter_version', 2) >= 19,
-                                                       progress=progress, typed_actions=typed_actions)
+                                                       progress=progress, typed_actions=typed_actions, edit_result=edit_result)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
@@ -148,7 +148,11 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         value = current.get('search_trace') or {'mode': 'off', 'status': 'off', 'items': []}
         return {**value, 'requests': value.get('requests', [])}
 
-    return {'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
+    file_name = None
+    if artifact:
+        title = chats.owned_conversation(state.identity_id, state.conversation_id)['title'] or '作品'
+        file_name = title if title.lower().endswith('.html') else title + '.html'
+    return {'edit_file_name': file_name, 'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
             'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
             'scoped_receipts':previous.get('adapter_version',2)>=8,
             'whole_steps':not coach and previous.get('adapter_version',2)>=9,

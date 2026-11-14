@@ -122,6 +122,10 @@ class GenerationRecorder:
         elif chunk.kind == 'tool_progress':
             info = json.loads(chunk.text)
             part = next((part for part in reversed(self.trace['parts']) if part.get('call_id') == info.get('call_id')), None)
+            if part and part.get('name') == 'artifact_edit' and part.get('status') == 'running' and 'edit_rows' in info:
+                part['edit_rows'] = info['edit_rows']
+                self.flush(force=True)
+                return
             step = info.get('check_step')
             if part and part.get('status') == 'running' and isinstance(step, dict):
                 steps = part.setdefault('check_steps', [])

@@ -195,7 +195,7 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False):
+                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -203,6 +203,7 @@ class ArtifactRevision:
         self.numbered_checks = numbered_checks
         self.locate_source = locate_source
         self.task_guidance = task_guidance
+        self.edit_result = edit_result
         self.progress = progress
         self.typed_actions = typed_actions
         self.explain_check_state = explain_check_state
@@ -239,17 +240,22 @@ class ArtifactRevision:
         self.journal.apply_transactional(key, 'artifact_candidate', meta, lambda *_: {**meta, 'code': code})
         return canonical(meta)
 
-    def edited_code(self, args):
+    def edit_base(self, args):
         definition, _ = self.source.bound(self.source.reference)
         base = args['base_digest']
-        code = definition['code'] if base == self.parent else self.result('artifact_candidate', 'candidate:' + base)['code']
-        return apply_edits(code, args['edits'])
+        return definition['code'] if base == self.parent else self.result('artifact_candidate', 'candidate:' + base)['code']
 
-    async def edit(self, args):
+    async def edit(self, args, call_id=None):
         validate_edit(args)
         if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
-        return self.store_candidate(self.edited_code(args))
+        before = self.edit_base(args)
+        after = apply_edits(before, args['edits'])
+        result = self.store_candidate(after)
+        if call_id and self.edit_result:
+            from .artifact_edit_view import changed_lines
+            self.edit_result(call_id, changed_lines(before, after))
+        return result
 
     def recovered_candidate(self, raw):
         try:
@@ -272,7 +278,7 @@ class ArtifactRevision:
 
     def recover_edit(self, args, call_id):
         try:
-            return self.recovered_candidate(self.edited_code(args))
+            return self.recovered_candidate(apply_edits(self.edit_base(args), args['edits']))
         except HarnessToolError:
             return None  # No completed candidate for this edit.
 
@@ -426,7 +432,7 @@ class ArtifactRevision:
             HarnessTool(tool_schema('artifact_edit', '局部修复优先逐字替换。base_digest为原版或本轮候选摘要，field为html、css、'
                 'jsFunctions或jsExpressions.索引。每个old_string必须唯一，全部成功后返回新候选摘要；仍须检查和提交。',
                 {'base_digest': string, 'edits': {'type': 'array', 'items': parameters({
-                    'field': string, 'old_string': string, 'new_string': string})}}), validate_edit, self.edit, recover_result=self.recover_edit),
+                    'field': string, 'old_string': string, 'new_string': string})}}), validate_edit, self.edit, execute_scoped=self.edit, recover_result=self.recover_edit),
             HarnessTool(tool_schema('artifact_inspect', '在原作品按给定动作复现故障。用artifact_read的digest；checks与artifact_verify相同。'
                 '原版结果仅用于诊断。' + ('浏览器能定位时，source_location 给出原字段、行列和片段。'
                 '结合原代码定位原因，局部故障用 artifact_edit 修必要处。' if self.locate_source else ''),

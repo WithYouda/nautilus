@@ -133,7 +133,12 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
                 if index == 3:
                     assert results[-1]['passed'] is False and results[-1]['failed_step'] == '10.state'
                     verdicts.append(False)
-                name, args = 'artifact_propose', {'parent_digest': results[0]['digest'], 'code': bad if index == 1 else good}
+                if version == 19 and index == 3:
+                    name, args = 'artifact_edit', {'base_digest': results[1]['candidate_digest'], 'edits': [
+                        {'field': 'jsFunctions', 'old_string': "('reset').addEventListener('click',()=>{moves.pop();",
+                         'new_string': "('reset').addEventListener('click',()=>{moves=[];"}]}
+                else:
+                    name, args = 'artifact_propose', {'parent_digest': results[0]['digest'], 'code': bad if index == 1 else good}
             elif index in (2, 4):
                 schema = next(t['function'] for t in body['tools'] if t['function']['name'] == 'artifact_verify')
                 assert ('独立页面' in schema['description']) == (version >= 19)
@@ -165,7 +170,7 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
         assert events[-1][1]['status'] == 'succeeded', events[-1]
         assert verdicts == [False, True]
         assert answer['interactive'][0]['initial_state'] == initial
-        assert answer['interactive'][0]['code'] == good
+        assert json.loads(answer['interactive'][0]['code']) == json.loads(good)
         assert events[-1][1]['content'] == answer['content']
         assert ''.join(p['text'] for p in answer['generation_trace']['parts'] if p['type'] == 'text') == answer['content']
         detail = client.get(f'/api/ai/conversations/{cid}').json()['messages']
@@ -174,6 +179,12 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
         snapshot = json.loads(run['config_snapshot_json'])
         exported = export_run_snapshot(snapshot)
         assert exported['artifact_revision']['candidate_digest'] == answer['interactive'][0]['digest']
+        if version == 19:
+            edit = next(part for part in exported['generation_trace']['parts'] if part.get('name') == 'artifact_edit')
+            assert edit['edit_file'].endswith('.html')
+            assert edit['edit_args']['edits'][0]['field'] == 'jsFunctions'
+            assert any(r['kind'] == 'add' and r['number'] > 0 and 'moves=[];' in r['text'] for r in edit['edit_rows'])
+            assert any(r['kind'] == 'del' and 'number' not in r for r in edit['edit_rows'])
         assert 'executor' not in exported
         receipts = app.state.learning.database.fetchall('SELECT state,result_json FROM learning_harness_effect WHERE run_id=?', (run['id'],))
         assert len(receipts) == 5 and all(tuple(row) == ('applied', None) for row in receipts)

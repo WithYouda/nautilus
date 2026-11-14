@@ -200,3 +200,17 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 @media (prefers-reduced-motion:reduce){.ai-process-check-spinner{animation:none}}
 
 .ai-thinking-indicator{display:flex;justify-content:center;align-items:center;gap:5px;min-height:22px;margin:2px auto 0;color:var(--accent-dark)}.ai-thinking-indicator i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;animation:ai-thinking-pulse 1.05s ease-in-out infinite}.ai-thinking-indicator i:nth-child(2){animation-delay:.16s}.ai-thinking-indicator i:nth-child(3){animation-delay:.32s}@keyframes ai-thinking-pulse{0%,70%,100%{transform:translateY(0);opacity:.3}35%{transform:translateY(-4px);opacity:1}}
+
+.artifact-edit-detail{min-width:0;margin:4px 0 8px;border-left:1px solid var(--line);padding-left:12px}
+.artifact-edit-detail button{display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:7px 9px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+.artifact-edit-detail button svg{flex:none;margin-left:auto;transition:transform .15s}
+.artifact-edit-detail button[aria-expanded=true] svg{transform:rotate(90deg)}
+.artifact-edit-command code,.artifact-edit-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.6 ui-monospace,monospace}
+.artifact-edit-detail .artifact-edit-file{background:var(--paper-soft);border:1px solid var(--line);border-radius:6px}
+.artifact-edit-file small{margin-left:auto;white-space:nowrap;color:var(--danger,#aa4353)}.artifact-edit-file small b{color:#27824e}.artifact-edit-file small+svg{margin-left:0}
+.artifact-edit-detail pre,.artifact-edit-diff{margin:0;max-height:280px;overflow:auto;overscroll-behavior:contain;font:12px/1.6 ui-monospace,monospace}
+.artifact-edit-detail pre{padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.artifact-edit-diff>div{width:max-content;min-width:100%}.artifact-edit-diff [data-kind]{display:grid;grid-template-columns:5ch 2ch auto;padding:0 6px;white-space:pre}
+.artifact-edit-diff [data-kind]>span:first-child{text-align:right;margin-right:1ch;color:var(--muted);user-select:none}
+.artifact-edit-diff [data-kind=add]{background:#e5f4e9;color:#234a33}.artifact-edit-diff [data-kind=del]{background:#fae9ea;color:#733843}
+.artifact-edit-diff code{font:inherit;color:inherit}
