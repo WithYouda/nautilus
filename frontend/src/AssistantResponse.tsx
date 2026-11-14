@@ -277,8 +277,8 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
       ? expanded && <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} traceStatus={trace.status} />
       : block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
-      {!hasText && !content && streaming && <ThinkingIndicator />}
       {trace.parts.filter(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html).map(part => <SearchSuggestions key={`suggestions-${part.id}`} html={(part.result as SearchTrace).search_suggestions_html} />)}
+      {streaming && <ThinkingIndicator />}
     </div>;
   }
   return <div className="ai-assistant-response">
@@ -287,11 +287,12 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
       {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming && !content || !streaming && !completed}><summary>{streaming && !content ? '思考中' : '已思考'}</summary><ReasoningContent text={reasoningContent} active={streaming && !content} /></details>}
       {actualSearch && <details className="ai-process-legacy-search"><summary>{searchTrace.status === 'running' ? '正在搜索' : searchTrace.status === 'failed' ? '搜索失败' : '已搜索'}{searchTrace.query ? `：${searchTrace.query}` : ''}</summary><SearchResults trace={searchTrace} expanded showSuggestions={false} /></details>}
     </div>}
-    {content ? <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div> : streaming && <ThinkingIndicator />}
+    {content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
     {actualSearch && <SearchSuggestions html={searchTrace.search_suggestions_html} />}
+    {streaming && <ThinkingIndicator />}
   </div>;
 }
 
 function ThinkingIndicator() {
-  return <div className="ai-thinking-indicator" role="status" aria-label="正在思考"><i /><i /><i /></div>;
+  return <div className="ai-thinking-indicator" role="status" aria-label="正在生成回答"><i /><i /><i /></div>;
 }

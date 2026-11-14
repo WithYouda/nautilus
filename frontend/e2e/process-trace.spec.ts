@@ -99,9 +99,11 @@ test('long live reasoning follows new text, pauses for reading, and collapses wh
   await input.press('Enter');
   const { run } = await (await sent).json();
   const answer = page.locator('.ai-message--assistant').last();
+  const indicator = answer.getByRole('status', { name: '正在生成回答' });
   const scroll = answer.getByLabel('思考内容');
   await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
   await expect.poll(() => scroll.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(5);
+  await expect(indicator).toBeVisible();
   await scroll.hover();
   await page.mouse.wheel(0, -140);
   await expect(answer.getByRole('button', { name: '回到最新' })).toBeVisible();
@@ -116,8 +118,10 @@ test('long live reasoning follows new text, pauses for reading, and collapses wh
   await expect(answer.getByRole('button', { name: /已思考/ })).toHaveAttribute('aria-expanded', 'false');
   await expect(scroll).toHaveCount(0);
   await expect(answer.getByLabel('最新作品代码片段')).toContainText('svg');
+  await expect(indicator).toBeVisible();
   const overview = answer.getByRole('button', { name: /思考与工具/ });
   await expect(overview).toHaveAttribute('aria-expanded', 'false');
+  await expect(indicator).toHaveCount(0);
   await expect(answer.locator('.ai-process-reasoning')).toHaveCount(0);
   await overview.click();
   await answer.getByRole('button', { name: /已思考/ }).click();
