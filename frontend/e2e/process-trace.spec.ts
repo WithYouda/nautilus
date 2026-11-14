@@ -57,8 +57,13 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByText('中途说明。')).toBeVisible();
   await expect(responseView.getByText('最终回答。')).toBeVisible();
   await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败.*1.3 秒/ })).toBeVisible();
+  const search = responseView.getByRole('button', { name: /联网搜索/ });
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await search.click();
   await expect(responseView.getByText('工具：search_web')).toBeVisible();
-  await expect(responseView.getByRole('button', { name: /制作象棋棋盘.*失败/ })).toHaveAttribute('aria-expanded', 'true');
+  const check = responseView.getByRole('button', { name: /制作象棋棋盘.*失败/ });
+  await expect(check).toHaveAttribute('aria-expanded', 'false');
+  await check.click();
   await expect(responseView.getByText('提交完整作品定义；开始执行作品检查。')).toBeVisible();
   await expect(responseView.getByText('实际工具：artifact_create')).toBeVisible();
   await expect(responseView.getByText('检查执行：本机隔离浏览器')).toBeVisible();
@@ -68,8 +73,8 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
   await expect(responseView.getByText('预期显示黑方先行，实际显示白方先行。').first()).toBeVisible();
   await expect(responseView.getByText('无法连接提供方：RemoteProtocolError')).toBeVisible();
-  await expect(responseView.getByText('先辨认问题')).toBeVisible();
-  await expect(responseView.getByText('对比来源')).toBeVisible();
+  await expect(responseView.getByText('先辨认问题')).toHaveCount(0);
+  await expect(responseView.getByText('对比来源')).toHaveCount(0);
   await responseView.getByRole('button', { name: '查看来源与检索过程' }).first().click();
   const detail = page.getByRole('dialog', { name: '联网搜索详情' });
   await expect(detail.getByRole('link', { name: 'Synthetic source' })).toHaveAttribute('href', 'https://example.com/process-proof');

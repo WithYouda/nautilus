@@ -112,6 +112,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
             state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator,
                                                        allow_span=allow_span, numbered_checks=typed_actions or previous.get('adapter_version') in (13, 14),
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
+                                                       explain_check_state=previous.get('adapter_version', 2) >= 19,
                                                        progress=progress, typed_actions=typed_actions)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT

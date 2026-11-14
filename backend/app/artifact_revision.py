@@ -195,7 +195,7 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False, progress=None, typed_actions=False):
+                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -205,6 +205,7 @@ class ArtifactRevision:
         self.task_guidance = task_guidance
         self.progress = progress
         self.typed_actions = typed_actions
+        self.explain_check_state = explain_check_state
 
     @property
     def parent(self):
@@ -434,6 +435,7 @@ class ArtifactRevision:
                 recover_result=lambda args,call_id:self.recover_check(args,call_id,original=True),step_receipt=True),
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'
                 'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。' +
+                ('每次调用都从同一初始状态在独立页面开始。一次调用内的动作按顺序执行。检查中的点击只影响该次检查页面，无需另一次调用恢复，也不会改变发布作品的状态。' if self.explain_check_state else '') +
                 (CHECK_COVERAGE_GUIDE if self.task_guidance else '') +
                 (SPAN_GUIDE if self.allow_span else ''),
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),
