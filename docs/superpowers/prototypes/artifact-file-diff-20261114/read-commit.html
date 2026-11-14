@@ -4,20 +4,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>读取与选定作品 · 调用展示预览</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#fafbfc;color:#213641;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:790px;margin:clamp(24px,9vh,84px) auto;padding:0 16px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}h1{font-size:20px;margin:0;font-weight:650}button{cursor:pointer;font:inherit;font-size:13px;border:1px solid #bfccd4;background:#fff;color:#344d5d;border-radius:7px;padding:7px 12px}article{border:1px solid #d4dfe6;background:#f6f9fb;border-radius:12px;padding:4px 14px}details+details{border-top:1px solid #dce5ea}summary{list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}summary::-webkit-details-marker{display:none}summary:after{content:"";width:6px;height:6px;border:solid #617581;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}details[open] summary:after{transform:rotate(45deg)}summary strong{font-size:14px;font-weight:600}.meta{margin-left:auto;color:#586f80;font-size:12px}.check{border:1.5px solid #288050;color:#288050;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;font:600 11px/1 system-ui}pre{margin:0 0 12px 7px;padding:4px 0 4px 17px;border-left:1px solid #c9d7df;color:#254967;overflow-x:auto}code{font:13px/1.6 ui-monospace,Consolas,monospace}summary:focus-visible,button:focus-visible{outline:2px solid #49759a;outline-offset:2px}@media(prefers-reduced-motion:reduce){summary:after{transition:none}}
+*{box-sizing:border-box}body{margin:0;background:#fafbfc;color:#213641;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:790px;margin:clamp(24px,9vh,84px) auto;padding:0 16px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}h1{font-size:20px;margin:0;font-weight:650}button{cursor:pointer;font:inherit;font-size:13px;border:1px solid #bfccd4;background:#fff;color:#344d5d;border-radius:7px;padding:7px 12px}article{border:1px solid #d4dfe6;background:#f6f9fb;border-radius:12px;padding:4px 14px}details+details{border-top:1px solid #dce5ea}summary{list-style:none;display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}summary::-webkit-details-marker{display:none}summary:after{content:"";width:6px;height:6px;border:solid #617581;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}details[open]>summary:after{transform:rotate(45deg)}summary strong{font-size:14px;font-weight:600}.meta{margin-left:auto;color:#586f80;font-size:12px}.check{border:1.5px solid #288050;color:#288050;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;font:600 11px/1 system-ui}pre{margin:0 0 12px 7px;padding:4px 0 4px 17px;border-left:1px solid #c9d7df;color:#254967;overflow-x:auto}code{font:13px/1.6 ui-monospace,Consolas,monospace}summary:focus-visible,button:focus-visible{outline:2px solid #49759a;outline-offset:2px}@media(prefers-reduced-motion:reduce){summary:after{transition:none}}
+.command{margin:0 0 8px 7px;padding-left:15px;border-left:1px solid #c9d7df}
+.command>summary{min-width:0;color:#254967}
+.command>summary code{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.command>summary:after{margin-left:auto;flex:none}
+.command pre{margin:0 0 4px;padding:8px 12px;background:#edf2f5;border:0;border-radius:5px}
 </style>
 <main>
 <header><h1>作品工具调用预览</h1><button type="button" id="toggle">展开两项</button></header>
 <article aria-label="思考与工具">
-<details><summary><span class="check" aria-hidden="true">✓</span><strong>读取原作品</strong><span class="meta">已完成 · 0.3 秒</span></summary><pre><code>artifact_read({})</code></pre></details>
-<details><summary><span class="check" aria-hidden="true">✓</span><strong>选定作品版本</strong><span class="meta">已完成 · 0.2 秒</span></summary><pre><code>artifact_commit({choice: 1})</code></pre></details>
+<details><summary><span class="check" aria-hidden="true">✓</span><strong>读取原作品</strong><span class="meta">已完成 · 0.3 秒</span></summary>
+  <details class="command"><summary><code>artifact_read({})</code></summary>
+    <pre aria-label="完整参数"><code>{}</code></pre>
+  </details>
+</details>
+<details><summary><span class="check" aria-hidden="true">✓</span><strong>选定作品版本</strong><span class="meta">已完成 · 0.2 秒</span></summary>
+  <details class="command"><summary><code>artifact_commit({choice: 1})</code></summary>
+    <pre aria-label="完整参数"><code>{
+  "choice": 1
+}</code></pre>
+  </details>
+</details>
 </article>
 </main>
 <script>
-const steps = Array.from(document.querySelectorAll('article details'));
+const steps = Array.from(document.querySelectorAll('article > details'));
 const button = document.getElementById('toggle');
 function bothOpen() { return steps.every(step => step.open); }
 for (const step of steps) step.addEventListener('toggle', () => {
+  if (!step.open) step.querySelector('.command').open = false;
   button.textContent = bothOpen() ? '收起两项' : '展开两项';
 });
 button.addEventListener('click', () => {
