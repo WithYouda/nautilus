@@ -62,7 +62,7 @@ function ReasoningContent({ text, active }: { text: string; active: boolean }) {
     }
   }, [text, active]);
   return <div className="ai-process-reasoning-wrap">
-    <div ref={scrollRef} tabIndex={active ? 0 : undefined} aria-label="思考内容" className={`ai-process-reasoning-text${active ? ' is-preview' : ''}`}
+    <div ref={scrollRef} tabIndex={0} aria-label="思考内容" className={`ai-process-reasoning-text${active ? ' is-preview' : ''}`}
       onWheel={event => { if (event.deltaY < 0) pause(); }}
       onTouchStart={event => { touchY.current = event.touches[0]?.clientY ?? null; }}
       onTouchMove={event => { const y = event.touches[0]?.clientY; if (y !== undefined && touchY.current !== null && y > touchY.current + 2) pause(); touchY.current = y ?? null; }}

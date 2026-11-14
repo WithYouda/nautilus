@@ -455,8 +455,8 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                     self.wfile.write(("data: " + event + "\n\n").encode())
                     self.wfile.flush()
                     time.sleep(.08)
-                chunks = ["思考完成，下面给出简短答复。"]
-                delay = .02
+                chunks = ["思考完成，", "下面给出简短答复。"]
+                delay = .8
             if scenario == "mock-knowledge-tools":
                 results = [message for message in messages[last_user + 1:] if message.get("role") == "tool"]
                 available = {tool.get("function", {}).get("name") for tool in payload.get("tools", [])}
