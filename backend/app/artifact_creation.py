@@ -33,11 +33,12 @@ def creation_prompt(messages, *, compact=False):
 
 
 class ArtifactCreation:
-    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False, progress=None):
+    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False, progress=None, typed_actions=False):
         self.journal, self.checker, self.check = journal, checker, check
         self.allow_span = allow_span
         self.task_guidance = task_guidance
         self.progress = progress
+        self.typed_actions = typed_actions
 
     def records(self, name):
         return [r for r in self.journal.effects() if r['tool_name'] == name]
@@ -57,7 +58,7 @@ class ArtifactCreation:
 
     def tool(self, *, compact=False, repair=False, existing_work=False):
         string = {'type': 'string'}
-        step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span)
+        step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span, typed_actions=self.typed_actions)
         spec = parameters({'version':{'type':'integer','enum':[2]},'initialHeight':{'type':'integer'},'css':string,
                            'html':string,'jsFunctions':string,'jsExpressions':{'type':'array','items':string}})
         properties = {'checks':{'type':'array','items':step}}
@@ -77,7 +78,12 @@ class ArtifactCreation:
                   'parameters':{'type':'object','properties':properties,'additionalProperties':False}}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
-        return HarnessTool(schema, self.validate, unavailable, execute_scoped=self.create, recover_result=self.recover_result, step_receipt=True)
+        def validate_call(args):
+            self.validate(args)
+            if self.typed_actions and 'checks' in args and args['checks'] != SMOKE:
+                check_plan(args['checks'], allow_span=self.allow_span)
+
+        return HarnessTool(schema, validate_call, unavailable, execute_scoped=self.create, recover_result=self.recover_result, step_receipt=True)
 
     @staticmethod
     def validate(args):
@@ -176,7 +182,7 @@ class ArtifactCreation:
                 else:
                     check_plan(checks, allow_span=self.allow_span)
                     if not any(s['op'] in ('visible','text','value','state','horizontal_span') for s in checks):
-                        raise HarnessToolError('新作品需要肯定断言')
+                        raise HarnessToolError('检查参数被拒：新作品需要肯定断言')
             except HarnessToolError as error:
                 raise HarnessToolError(canonical({'candidate_digest':version,'detail':str(error),
                     'retry':'用base_digest及修正后的checks重试，无须再发作品正文。'})) from error

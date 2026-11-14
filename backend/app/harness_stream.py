@@ -97,8 +97,14 @@ def _artifact_call_summary(name, args):
     }
     if name not in actions:
         return None
-    if not args:
+    if name == "artifact_commit":
+        return "提交已通过检查的作品版本。"
+    if name == "artifact_read":
+        return "读取当前作品与版本。"
+    if not args and name in {"artifact_create", "artifact_repair"}:
         return "读取作品操作说明；没有提交候选。"
+    if not isinstance(args, dict):
+        return actions[name]
     if name == "artifact_create":
         subject = "提交完整作品定义" if "spec" in args else "提交作品代码"
     elif name == "artifact_repair":
@@ -118,17 +124,20 @@ def _artifact_call_summary(name, args):
 
 def _artifact_result_summary(name, args, outcome):
     """Keep real artifact-check outcomes while excluding candidate source bodies."""
+    if name == "artifact_commit" and isinstance(outcome, dict) and outcome.get("is_error"):
+        detail = str(outcome.get("content", "")).removeprefix("Error: ").strip()
+        if detail.startswith(("请选择本轮已通过的检查编号", "请用检查通过时返回", "这个候选或检查回执", "此版本没有通过", "本轮已选择另一个")):
+            return "提交回执未匹配：" + _trim_activity_text(detail, 220)
+        return "提交作品失败，请核对本轮已通过的检查编号。"
     if name not in _ARTIFACT_TOOLS or not isinstance(outcome, dict):
         return None
-    if name == "artifact_create" and not args:
+    if name == "artifact_create" and args == {} and not outcome.get("is_error"):
         return "已返回操作说明；本次没有创建作品候选。"
     content = outcome.get("content")
     if not isinstance(content, str):
         return None
     if outcome.get("is_error"):
         detail = content.removeprefix("Error: ").strip()
-        if name == "artifact_inspect":
-            return "原作品诊断未完成。原因：" + _trim_activity_text(detail, 220)
         try:
             report = json.loads(detail)
         except (ValueError, TypeError):
@@ -138,16 +147,19 @@ def _artifact_result_summary(name, args, outcome):
         failed_step = report.get("failed_step")
         passed = report.get("steps")
         reason = report.get("detail")
-        passed_count = len(passed) if isinstance(passed, list) else 0
+        completed = passed if isinstance(passed, list) else []
+        passed_count = sum(1 for step in completed if isinstance(step, str) and re.fullmatch(r"\d+\.[a-z_]+", step))
         if isinstance(failed_step, str):
             match = re.fullmatch(r"(\d+)\.([a-z_]+)", failed_step)
             if match:
                 position, operation = int(match.group(1)), match.group(2)
                 label = _CHECK_LABELS.get(operation, "操作")
-                summary = f"前 {passed_count} 项通过；第 {position} 项{label}检查未通过。"
+                summary = f"浏览器检查未通过：前 {passed_count} 项通过；第 {position} 项{label}检查未通过。"
             else:
                 label = {"render": "页面渲染", "browser": "浏览器运行"}.get(failed_step, "作品检查")
                 summary = f"作品检查在{label}阶段失败。"
+        elif isinstance(reason, str) and reason.startswith("检查参数被拒"):
+            return _trim_activity_text(reason)
         elif isinstance(reason, str) and "检查次数已用完" in reason:
             summary = "本轮检查次数已用完；这次修正没有运行检查。"
         elif isinstance(reason, str):
@@ -238,7 +250,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 17
+    adapter_version: int = 18
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -439,6 +451,17 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if label:
                 data['label'] = label
             summary = _artifact_result_summary(name, args, outcome)
+            if not summary and data.get('status') == 'failed' and outcome is None:
+                if name == 'artifact_commit':
+                    summary = '提交请求被拒，请核对本轮可用的提交参数。'
+                elif name in _ARTIFACT_CHECK_TOOLS:
+                    summary = '检查请求被拒，未取得浏览器检查回执。'
+                    if isinstance(args, dict) and 'checks' in args:
+                        from .artifact_revision import check_plan
+                        try:
+                            check_plan(args['checks'], allow_span=True)
+                        except HarnessToolError as error:
+                            summary = _trim_activity_text(str(error))
             if summary:
                 data['message'] = summary
             check_steps = _artifact_check_steps(name, args, outcome)

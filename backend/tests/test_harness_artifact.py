@@ -87,7 +87,7 @@ def test_other_paths_and_mismatched_submissions_cannot_select_an_artifact():
         'version': 2, 'answer_id': 'a', 'digest': 'different'}}, {'a': item}) is None
 
 
-@pytest.mark.parametrize('version', [12, 13, 15, 17])
+@pytest.mark.parametrize('version', [12, 13, 15, 17, 18])
 def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, version):
     from app.artifact_checker import DesktopArtifactChecker
     from app.config import PROJECT_ROOT
@@ -140,7 +140,7 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
                 assert results[-1]['passed'] and results[-1]['steps'][-1] == 'reload_state'
                 verdicts.append(True)
                 name = 'artifact_commit'
-                args = {'choice': results[-1]['choice']} if version == 13 else {
+                args = {'choice': results[-1]['choice']} if version in (13, 18) else {
                     key: results[-1][key] for key in ('candidate_digest','receipt')}
             else:
                 name, args = None, {}

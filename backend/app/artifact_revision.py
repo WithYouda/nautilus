@@ -35,16 +35,39 @@ def previous_pass(attempts, key, info):
     return None
 
 
-def check_schema(operations, allow_span):
+def check_schema(operations, allow_span, *, typed_actions=False):
     props = {'op':{'type':'string','enum':list(operations)}, 'selector':{'type':'string'}, 'value':{'type':'string'}}
     if allow_span:
         props['op']['enum'].append('horizontal_span')
         props.update(relative_to={'type':'string'}, start={'type':'number','minimum':0,'maximum':1},
                      end={'type':'number','minimum':0,'maximum':1})
+    if typed_actions:
+        fields = {
+            'click': ('selector',), 'visible': ('selector',), 'absent': ('selector',),
+            'text': ('selector', 'value'), 'value': ('selector', 'value'), 'fill': ('selector', 'value'),
+            'state': ('value',), 'reload': (), 'horizontal_span': ('selector', 'relative_to', 'start', 'end'),
+        }
+        actions = []
+        for op in props['op']['enum']:
+            action = parameters({'op': {'type': 'string', 'enum': [op]},
+                                 **{key: props[key] for key in fields[op]}})
+            if op == 'state':
+                action['description'] = '读取整个作品的已保存状态。value 是 JSON 字符串。'
+            elif op == 'value':
+                action['description'] = '检查输入控件的值。检查普通元素文字用 text，可见性用 visible。'
+            actions.append(action)
+        return {'anyOf': actions}
     return {'type':'object','properties':props,'required':['op'],'additionalProperties':False}
 
 
 def check_plan(value, *, allow_span=False):
+    try:
+        _validate_check_plan(value, allow_span=allow_span)
+    except HarnessToolError as error:
+        raise HarnessToolError('检查参数被拒：' + str(error)) from error
+
+
+def _validate_check_plan(value, *, allow_span):
     if type(value) is not list or not 1 <= len(value) <= MAX_CHECK_STEPS:
         raise HarnessToolError('请提供必要的实际操作和结果断言')
     for index, item in enumerate(value, 1):
@@ -172,7 +195,7 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False, progress=None):
+                 task_guidance=False, progress=None, typed_actions=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -181,6 +204,7 @@ class ArtifactRevision:
         self.locate_source = locate_source
         self.task_guidance = task_guidance
         self.progress = progress
+        self.typed_actions = typed_actions
 
     @property
     def parent(self):
@@ -385,7 +409,7 @@ class ArtifactRevision:
 
     def tools(self):
         string = {'type': 'string'}
-        step = check_schema(sorted(CHECK_OPS), self.allow_span)
+        step = check_schema(sorted(CHECK_OPS), self.allow_span, typed_actions=self.typed_actions)
         commit_description = '选择通过检查的候选随本轮回答发布。提交后用简短文字回答，由宿主附上作品。'
         commit_fields = {'candidate_digest': string, 'receipt': string}
         if self.numbered_checks:

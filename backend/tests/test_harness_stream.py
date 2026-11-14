@@ -8,7 +8,7 @@ from app.generation_trace import GenerationRecorder
 from app.harness_model import HarnessTool, HarnessToolError
 from app.harness_stream import _artifact_call_label, _artifact_call_summary, _artifact_check_steps, _artifact_result_summary, harness_stream
 from app.artifact_creation import creation_prompt
-from app.artifact_revision import MAX_CHECK_STEPS, check_plan
+from app.artifact_revision import MAX_CHECK_STEPS, check_plan, check_schema
 from app.providers import ProviderError
 from test_harness_bridge import CONTEXT, NODE, SCRIPT, SCHEMA, require_core, response, sse, validate
 from test_harness_scheduling import provider
@@ -51,11 +51,11 @@ def test_artifact_activity_summary_leaves_checks_for_live_results():
     failure = _artifact_result_summary("artifact_create", {"code": "candidate"}, {
         "is_error": True,
         "content": "Error: " + json.dumps({
-            "failed_step": "6.text", "steps": ["1.visible", "2.text", "3.visible", "4.click", "5.text"],
+            "failed_step": "6.text", "steps": ["render", "1.visible", "2.text", "3.visible", "4.click", "5.text"],
             "detail": "预期显示黑方先行，实际显示白方先行。",
         }, ensure_ascii=False),
     })
-    assert failure == "前 5 项通过；第 6 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。"
+    assert failure == "浏览器检查未通过：前 5 项通过；第 6 项文字检查未通过。原因：预期显示黑方先行，实际显示白方先行。"
     assert _artifact_result_summary("artifact_create", {"code": "candidate"}, {
         "is_error": False, "content": json.dumps({"contract": "interaction/1", "verification": "actions"}),
     }) == "新作品通过检查并已登记；回答完成后随本轮发布。"
@@ -78,6 +78,20 @@ def test_artifact_activity_summary_leaves_checks_for_live_results():
         "is_error": False, "content": json.dumps({"contract": "interaction/1", "verification": "actions"}),
     })[-1]["status"] == "succeeded"
     assert [step["index"] for step in details] == [1, 2, 3]
+
+
+def test_state_check_and_commit_refusals_are_distinct():
+    state = check_schema(['state'], False, typed_actions=True)['anyOf'][0]
+    assert set(state['properties']) == set(state['required']) == {'op', 'value'}
+    assert state['additionalProperties'] is False
+    checks = [{'op': 'state', 'selector': 'body', 'value': '{}'}]
+    with pytest.raises(HarnessToolError) as exc:
+        check_plan(checks)
+    assert _artifact_result_summary('artifact_verify', {'checks': checks},
+        {'is_error': True, 'content': str(exc.value)}).startswith('检查参数被拒')
+    message = _artifact_result_summary('artifact_commit', {'choice': 2},
+        {'is_error': True, 'content': 'Error: 请选择本轮已通过的检查编号，可选：1'})
+    assert message.startswith('提交回执未匹配') and '可选：1' in message
 
 
 def test_artifact_check_plan_uses_task_scope_without_a_sixteen_step_instruction():
