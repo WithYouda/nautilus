@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>按文件查看修改 · 学海无涯</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#1d303a;background:#fafbfc}
+main{max-width:790px;margin:clamp(24px,9vh,84px) auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:12px}h1{font-size:20px;margin:0;font-weight:650}header p{margin:2px 0;color:#586c79;font-size:13px}
+button,summary{cursor:pointer}button{border:1px solid #bdcbd4;border-radius:7px;background:white;color:#334956;font:inherit;font-size:13px;padding:7px 12px;white-space:nowrap}
+button:hover,summary:hover{background:#ecf1f5}button:focus-visible,summary:focus-visible{outline:2px solid #426787;outline-offset:2px}
+article{background:white;border:1px solid #d3dfe6;border-radius:12px;padding:12px clamp(10px,3vw,22px);box-shadow:0 3px 12px #263e5508}
+summary{list-style:none;display:flex;align-items:center;gap:10px;border-radius:5px;padding:9px 4px}summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:6px;height:6px;border:solid #697e8b;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+details[open]>summary:after{transform:rotate(45deg)}
+.status{width:16px;height:16px;border:1.5px solid #257b56;color:#257b56;border-radius:50%;display:inline-grid;place-items:center;font:bold 11px/1 sans-serif;flex:none}
+.running .status{border-color:#9ab0c3;border-top-color:#285c88;animation:spin .85s linear infinite;color:transparent}@keyframes spin{to{transform:rotate(1turn)}}
+code, .counts, .file strong, .diff{font-family:ui-monospace,Consolas,"Liberation Mono",monospace}
+.cmd{font-weight:600;color:#25425a}.meta,.counts{margin-left:auto;font-size:12px;white-space:nowrap}.meta{color:#5e7280}
+.payload{margin:0 0 4px 11px;border-left:1px solid #d1dde6;padding:3px 0 3px 15px}
+.file{border:1px solid #d6e0e5;border-radius:7px;overflow:hidden}.file summary{background:#f4f7f9;padding:9px 10px;border-radius:0}.file strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.plus{color:#216b47}.minus{color:#9d4356}.diff{max-height:320px;overflow:auto;overscroll-behavior:contain;font-size:12px;line-height:1.75}.sheet{width:max-content;min-width:100%}
+.line{display:grid;grid-template-columns:3ch 3ch 1.6ch 1fr;column-gap:7px;padding:0 10px;white-space:pre}.line span:nth-child(-n+2){text-align:right;color:#65747f;user-select:none}
+.cols,.gap{color:#61717c;background:#f3f6f8}.cols{position:sticky;top:0;border-block:1px solid #dbe2e6}
+.add{background:#ebf7ef}.del{background:#fcf0f0}.add b{color:#21764d}.del b{color:#a6344d}b{font-weight:500}
+footer{font-size:12px;color:#647580;margin-top:12px}@media(max-width:460px){.payload{padding-left:7px;margin-left:4px}.meta{font-size:11px}.cmd{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.running .status{animation:none}summary:after{transition:none}}
+</style>
+<main>
+<header><div><h1>按文件查看修改</h1><p>车筐里的鱼 · 交互预览</p></div><button id="play" type="button">播放过程</button></header>
+<article><details id="call" open class="running"><summary><span class="status" aria-hidden="true">✓</span><code class="cmd">artifact_edit(…)</code><span class="meta" id="state" aria-live="polite">执行中</span></summary>
+<div class="payload"><details id="file" class="file"><summary><strong>鹈鹕骑车.html</strong><span class="counts"><span class="plus" id="adds"></span> <span class="minus" id="dels"></span></span></summary>
+<div class="diff" role="region" aria-label="文件差异，左侧依次为旧版和新版行号" tabindex="0"><div class="sheet" id="sheet"><div class="line cols"><span>旧</span><span>新</span><b></b><span>代码</span></div></div></div></details></div></details></article>
+<footer>示例文件视图 · 行号对应合并展示的 HTML 源码</footer>
+</main>
+<script>
+const rows=[["ctx", 6, 6, "    .basket { fill: #b38251; }"], ["del", 7, "", "    .fish { fill: silver; }"], ["add", "", 7, "    .fish { fill: steelblue; }"], ["ctx", 8, 8, "  \u003c/style>"], ["gap", "", "", ""], ["ctx", 13, 13, "      \u003crect width=\"48\" height=\"24\" />"], ["add", "", 14, "      \u003cellipse class=\"fish\" cx=\"22\" cy=\"6\" rx=\"8\" ry=\"3\" />"], ["ctx", 14, 15, "    \u003c/g>"], ["gap", "", "", ""], ["ctx", 19, 20, "      basket.setAttribute(\"transform\", \"translate(410 205)\");"], ["add", "", 21, "      basket.querySelector(\".fish\").setAttribute(\"cy\", 6 + Math.sin(angle));"], ["ctx", 20, 22, "    }"]];
+const sheet=document.querySelector('#sheet');
+for(const [kind,oldNo,newNo,line] of rows){
+ const row=document.createElement('div');row.className='line '+kind;
+ for(const [index,value] of [oldNo,newNo,({add:'+',del:'−',gap:'⋯'})[kind]||' ',line].entries()){
+   const cell=document.createElement(index===2?'b':'span');cell.textContent=value;row.appendChild(cell);
+ }
+ sheet.appendChild(row);
+}
+document.querySelector('#adds').textContent='+'+rows.filter(r=>r[0]==='add').length;
+document.querySelector('#dels').textContent='−'+rows.filter(r=>r[0]==='del').length;
+const call=document.querySelector('#call'),file=document.querySelector('#file'),state=document.querySelector('#state'),play=document.querySelector('#play');
+let timer;
+play.onclick=()=>{clearTimeout(timer);file.open=false;call.open=true;call.classList.add('running');state.textContent='执行中';play.textContent='重新播放';
+timer=setTimeout(()=>{file.open=false;call.open=false;call.classList.remove('running');state.textContent='已完成';},4500)};
+</script></html>
