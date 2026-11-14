@@ -180,6 +180,9 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
         exported = export_run_snapshot(snapshot)
         assert exported['artifact_revision']['candidate_digest'] == answer['interactive'][0]['digest']
         if version == 19:
+            parts = exported['generation_trace']['parts']
+            assert next(p for p in parts if p.get('name') == 'artifact_read')['call_args'] == {}
+            assert next(p for p in parts if p.get('name') == 'artifact_commit')['call_args'] == {'choice': 2}
             edit = next(part for part in exported['generation_trace']['parts'] if part.get('name') == 'artifact_edit')
             assert edit['edit_file'].endswith('.html')
             assert edit['edit_args']['edits'][0]['field'] == 'jsFunctions'

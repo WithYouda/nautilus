@@ -417,6 +417,13 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         except (TypeError, ValueError):
             args = None
         if kind == 'tool_start':
+            if name == 'artifact_read' and args == {}:
+                data['call_args'] = args
+            elif name == 'artifact_commit' and isinstance(args, dict):
+                if set(args) == {'choice'} and type(args['choice']) is int:
+                    data['call_args'] = args
+                elif set(args) == {'candidate_digest', 'receipt'} and all(isinstance(v, str) for v in args.values()):
+                    data['call_args'] = args
             if name == 'artifact_edit' and edit_file_name and isinstance(args, dict):
                 from .artifact_revision import validate_edit
                 try:

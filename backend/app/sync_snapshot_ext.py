@@ -192,6 +192,12 @@ def _knowledge_summary(value):
                         "complete": _b, "unreadable_count": _nonnegative}, required=("references", "count", "has_more"))
 
 
+def _commit_args(value):
+    if isinstance(value, dict) and 'choice' in value:
+        return _obj(value, {'choice': _i}, required=('choice',))
+    return _obj(value, {'candidate_digest': _s, 'receipt': _s}, required=('candidate_digest', 'receipt'))
+
+
 def _generation_part(value):
     if type(value) is not dict:
         _fail()
@@ -209,6 +215,8 @@ def _generation_part(value):
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
+                            **({"call_args": _shape({})} if name == "artifact_read" else {}),
+                            **({"call_args": _commit_args} if name == "artifact_commit" else {}),
                             **({"edit_file": _s,
                                 "edit_args": _shape({"base_digest": _s, "edits": _array(_shape(
                                     {"field": _s, "old_string": _s, "new_string": _s},

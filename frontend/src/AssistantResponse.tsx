@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
+import { ArrowDown, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import ArtifactEditDetails, { type EditArgs, type EditRow } from './ArtifactEditDetails';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
@@ -12,6 +12,7 @@ export type ProcessPart = {
   started_at: string; finished_at?: string; duration_ms: number;
   text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
+  call_args?: Record<string, string | number>;
   edit_args?: EditArgs; edit_file?: string; edit_rows?: EditRow[];
   check_steps?: Array<{ index?: number; op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
@@ -128,9 +129,23 @@ const toolLabels: Record<string, string> = {
   harness_recall: '取回先前结果', artifact_diagnosis: '检查原作品', artifact_verdict: '核对作品修改',
 };
 
+function ShortArtifactCall({ part }: { part: ProcessPart }) {
+  const [expanded, setExpanded] = useState(false);
+  const args = part.call_args;
+  if (!args) return <small>{part.name} · 未记录参数</small>;
+  const inline = Object.entries(args).map(([key, value]) => key + ': ' + JSON.stringify(value)).join(', ');
+  return <div className="artifact-edit-detail">
+    <button className="artifact-edit-command" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <code>{part.name + '({' + inline + '})'}</code><ChevronRight size={14}/>
+    </button>
+    {expanded && <pre aria-label="完整参数">{JSON.stringify(args, null, 2)}</pre>}
+  </div>;
+}
+
 function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
   const active = streaming && part.status === 'running';
-  const compact = part.name === 'artifact_read' || part.name === 'artifact_commit' || part.label === '读取交互内容运行说明';
+  const shortCall = part.name === 'artifact_read' || part.name === 'artifact_commit';
+  const compact = shortCall || part.label === '读取交互内容运行说明';
   const shouldOpen = active && !compact;
   const [open, setOpen] = useState(shouldOpen);
   const [showDetail, setShowDetail] = useState(false);
@@ -148,7 +163,7 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
   const checkingArtifact = Boolean(part.check_steps?.length || part.summary?.includes('开始执行作品检查'));
-  useLayoutEffect(() => { setOpen(shouldOpen); }, [part.id, shouldOpen, part.status]);
+  useLayoutEffect(() => { setOpen(shouldOpen); }, [part.id, shouldOpen]);
   useEffect(() => {
     if (!showDetail) return;
     dialogRef.current?.focus();
@@ -170,7 +185,7 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
     if (list && open && active && followChecks.current) list.scrollTop = list.scrollHeight;
   }, [part.check_steps, open, active]);
   if (action) {
-    const expandable = Boolean(part.edit_args || part.summary || part.message || part.check_steps?.length);
+    const expandable = Boolean(shortCall || part.edit_args || part.summary || part.message || part.check_steps?.length);
     return <div className="ai-process-step ai-process-tool">
       {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         {active ? <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />
@@ -183,9 +198,9 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
             : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        {part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
+        {shortCall ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
         {checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
-        {part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
+        {!shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
         {part.message && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
         {!!part.check_steps?.length && <ol ref={checkListRef} className="ai-process-check-steps" onScroll={event => {
           const list = event.currentTarget;
