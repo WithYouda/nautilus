@@ -5,7 +5,7 @@ import json
 
 from .artifact_revision import (
     CHECK_COVERAGE_GUIDE, CONTRACT, MAX_CANDIDATES, MAX_CHECKS, SPAN_GUIDE, apply_edits, candidate_code, check_plan, check_schema,
-    fence, parameters, previous_pass, strings, validate_edit, verify_answer,
+    fence, output_source, parameters, previous_pass, strings, validate_edit, verify_answer,
 )
 from .generative_ui import ARTIFACT_EXECUTION_GUIDE, CONTENT_FIELDS, DIRECT_ARTIFACT_DELIVERY, generation_allowed
 from .harness_journal import canonical, digest
@@ -42,7 +42,7 @@ class ArtifactCreation:
         self.visible_guidance = visible_guidance
 
     def records(self, name):
-        return [r for r in self.journal.effects() if r['tool_name'] == name]
+        return [r for r in self.journal.effects(results_for=name) if r['tool_name'] == name]
 
     def started(self):
         return bool(self.records('artifact_new_candidate') or self.records('artifact_standalone'))
@@ -124,6 +124,8 @@ class ArtifactCreation:
         if raw is None:
             base = self.result('artifact_new_candidate','new:'+args['base_digest'])
             raw = apply_edits(base['code'],args['edits']) if args.get('edits') else base['code']
+        if 'code' in args:
+            raw = output_source(self.journal, raw, args.get('checks'))
         return candidate_code(raw, allow_legacy=True)
 
     def recover_result(self, args, call_id):

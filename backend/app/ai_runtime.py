@@ -416,9 +416,11 @@ class AiRunManager:
                             continue
                         if chunk.kind == "model_reset":
                             del state.chunks[state.model_attempt_content_start:]
-                            del state.reasoning_chunks[state.model_attempt_reasoning_start:]
+                            keep_reasoning = chunk.text == 'unsubmitted_output'
+                            if not keep_reasoning:
+                                del state.reasoning_chunks[state.model_attempt_reasoning_start:]
                             state.response_chars = len(''.join(state.chunks)) + len(''.join(state.reasoning_chunks))
-                            state.recorder.reset_model()
+                            state.recorder.reset_model(keep_reasoning=keep_reasoning)
                             continue
                         if chunk.kind == "model_start":
                             state.model_attempt_content_start = len(state.chunks)

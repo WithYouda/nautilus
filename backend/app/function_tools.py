@@ -134,6 +134,15 @@ class ToolSession:
         message = {'role': 'user', 'content': content}
         self._history.append(encode_message(message, self.kind))
 
+    def remove_final_response(self, turn: ToolTurn) -> None:
+        """Undo only the native history entries appended by _finish for this stop."""
+        count = len(turn.continuation) if self.kind == 'openai_responses' else 1
+        if (turn.calls or self._history is None or self._pending is not None
+                or count > len(self._history) - self._initial_history_length):
+            raise _bad('无法定位待纠正的模型回复')
+        if count:
+            del self._history[-count:]
+
     def discard_unaccepted_turn(self) -> None:
         """A response never admitted by the host grants no tool execution rights."""
         self._pending = None
@@ -461,11 +470,53 @@ class ToolSession:
                    "include": ["reasoning.encrypted_content"]}
         apply_json_output(payload, self.kind, self.messages)
         apply_reasoning_parameters(payload, self.provider.config)
-        items: dict[int, dict] = {}
-        calls_delta: dict[str, str] = {}
+        indexed: dict[int, dict] = {}
+        identified: dict[str, dict] = {}
+        records: list[dict] = []
+        event_bytes = 0
+
+        def invalid(field: str, stage: str, problem: str) -> ProviderError:
+            # Report protocol locations, never provider-supplied names, IDs or arguments.
+            return _bad(f"Responses 工具响应在 {stage} {problem} {field}，本次工具未执行。")
+
+        def record(index, item_id, stage: str) -> dict:
+            if index is not None and (type(index) is not int or index < 0):
+                raise invalid("output_index", stage, "返回了无效的")
+            if item_id is not None and (not isinstance(item_id, str) or not item_id):
+                raise invalid("item_id / item.id", stage, "返回了无效的")
+            if index is None and item_id is None:
+                raise invalid("output_index 或 item_id / item.id", stage, "缺少")
+            by_index, by_id = indexed.get(index), identified.get(item_id)
+            matches = [value for value in (by_index, by_id) if value is not None]
+            for value in matches:
+                if index is not None and value['index'] is not None and index != value['index']:
+                    raise invalid("output_index", stage, "存在冲突的")
+                if item_id is not None and value['id'] is not None and item_id != value['id']:
+                    raise invalid("item_id / item.id", stage, "存在冲突的")
+            current = matches[0] if matches else {'index': None, 'id': None, 'events': []}
+            if not matches:
+                records.append(current)
+            elif by_index is not None and by_id is not None and by_index is not by_id:
+                # A later event can explicitly bind earlier index-only and ID-only events.
+                current['events'].extend(by_id['events'])
+                records.remove(by_id)
+            if index is not None:
+                current['index'] = index
+                indexed[index] = current
+            if item_id is not None:
+                current['id'] = item_id
+                identified[item_id] = current
+            return current
+
+        def remember(index, item_id, stage: str, item: dict, delta: str | None = None) -> None:
+            nonlocal event_bytes
+            current = record(index, item_id, stage)
+            current['events'].append((event_bytes, stage, copy.deepcopy(item), delta))
+            event_bytes += len(json.dumps(item, ensure_ascii=False).encode('utf-8')) + len((delta or '').encode('utf-8'))
+            ensure_capacity(event_bytes)
+
         completed = False
         completion: Literal["complete", "unknown"] = "unknown"
-        response_output: list[dict] | None = None
         async for event, body in self.provider._events(self.provider.endpoint, payload):
             kind = body.get("type") or event
             if kind == "response.output_text.delta":
@@ -476,21 +527,21 @@ class ToolSession:
                 value = body.get("delta")
                 if isinstance(value, str) and value:
                     yield ProviderChunk("reasoning", value)
-            elif kind == "response.output_item.added":
+            elif kind in {"response.output_item.added", "response.output_item.done"}:
                 index, item = body.get("output_index"), body.get("item")
-                if isinstance(index, int) and isinstance(item, dict):
-                    items[index] = copy.deepcopy(item)
-            elif kind == "response.function_call_arguments.delta":
-                index, delta = body.get("output_index"), body.get("delta")
-                if not isinstance(index, int) or not isinstance(delta, str):
-                    raise _bad()
-                key = str(index)
-                calls_delta[key] = calls_delta.get(key, "") + delta
-                ensure_capacity(len(calls_delta[key].encode("utf-8")))
-            elif kind == "response.output_item.done":
-                index, item = body.get("output_index"), body.get("item")
-                if isinstance(index, int) and isinstance(item, dict):
-                    items[index] = copy.deepcopy(item)
+                if not isinstance(item, dict):
+                    raise invalid("item", kind, "缺少有效的")
+                remember(index, item.get('id'), kind, item)
+            elif kind in {"response.function_call_arguments.delta", "response.function_call_arguments.done"}:
+                field = 'delta' if kind.endswith('.delta') else 'arguments'
+                value = body.get(field)
+                if not isinstance(value, str):
+                    raise invalid(field, kind, "缺少字符串形式的")
+                remember(body.get('output_index'), body.get('item_id'), kind,
+                         {'type': 'function_call',
+                          **{key: body[key] for key in ('name', 'call_id') if key in body},
+                          **({'arguments': value} if field == 'arguments' else {})},
+                         value if field == 'delta' else None)
             elif kind == "response.completed":
                 response = body.get("response") or {}
                 if not isinstance(response, dict):
@@ -500,33 +551,73 @@ class ToolSession:
                     raise _bad("提供方回复未正常完成")
                 completed = True
                 completion = "complete" if status == "completed" else "unknown"
-                if isinstance(response.get("output"), list):
-                    response_output = response["output"]
+                output = response.get('output')
+                if output is not None:
+                    if not isinstance(output, list):
+                        raise invalid("response.output", kind, "返回了无效的")
+                    for index, item in enumerate(output):
+                        if not isinstance(item, dict):
+                            raise invalid("response.output item", kind, "返回了无效的")
+                        remember(index, item.get('id'), kind, item)
             elif kind in {"response.refusal.delta", "response.refusal.done"}:
                 raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
         if not completed:
-            raise _bad("提供方流式响应未正常结束")
-        output = copy.deepcopy(response_output) if response_output is not None else [items[i] for i in sorted(items)]
-        if not isinstance(output, list):
-            raise _bad()
-        # Some gateways omit encrypted reasoning from the terminal snapshot even
-        # though it was present in the completed output item event.
-        for index, item in items.items():
-            if index < len(output) and item.get("type") == "reasoning" and isinstance(output[index], dict):
-                if "encrypted_content" in item and "encrypted_content" not in output[index]:
-                    output[index]["encrypted_content"] = item["encrypted_content"]
-        calls = []
-        for index, item in enumerate(output):
-            if not isinstance(item, dict):
-                raise _bad()
+            raise invalid("response.completed 结束事件", "流式响应结束时", "缺少")
+        output, calls = [], []
+        # Indices define wire order; ID-only items retain their observed order.
+        for current in sorted(records, key=lambda value: (value['index'] is None, value['index'] or 0)):
+            item: dict[str, Any] = {}
+            sources: dict[str, str] = {}
+            arguments, arguments_stage, delta = None, '', ''
+            for _, stage, snapshot, fragment in sorted(current['events'], key=lambda value: value[0]):
+                if fragment is not None:
+                    delta += fragment
+                for field, value in snapshot.items():
+                    if value is None or value == '' and field in {'id', 'type', 'call_id', 'name', 'arguments', 'encrypted_content'}:
+                        continue  # Empty added/done placeholders cannot erase known fields.
+                    if field == 'arguments':
+                        if not isinstance(value, str):
+                            raise invalid(field, stage, "返回了非字符串形式的")
+                        if arguments is not None and arguments != value:
+                            raise invalid(field, f"{arguments_stage} 与 {stage}", "存在冲突的")
+                        arguments, arguments_stage = value, stage
+                        continue
+                    if field in {'id', 'type', 'call_id', 'name', 'encrypted_content'} and field in item and item[field] != value:
+                        raise invalid(field, f"{sources[field]} 与 {stage}", "存在冲突的")
+                    item[field], sources[field] = copy.deepcopy(value), stage
+            if current['id'] is not None:
+                item['id'] = current['id']
+            if delta:
+                if arguments is not None and not arguments.startswith(delta):
+                    raise invalid('arguments', f"response.function_call_arguments.delta 与 {arguments_stage}", "存在冲突的")
+                if arguments is None:
+                    arguments, arguments_stage = delta, 'response.function_call_arguments.delta'
+                # A gateway may omit suffix deltas. A matching complete snapshot
+                # supplies those bytes; JSON validation below still gates execution.
+            if not isinstance(item.get('type'), str) or not item['type']:
+                raise invalid('item.type', 'response.completed 合并后', '仍缺少有效的')
             if any(isinstance(part, dict) and part.get("type") == "refusal"
                    for part in (item.get("content") or [])):
                 raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
             if item.get("type") == "function_call":
-                arguments = item.get("arguments")
-                if not isinstance(arguments, str) or not arguments:
-                    arguments = calls_delta.get(str(index), "")
-                calls.append(_call(item.get("call_id"), item.get("name"), arguments))
+                missing = [field for field in ('call_id', 'name') if field not in item]
+                if arguments is None:
+                    missing.append('arguments')
+                if missing:
+                    raise invalid(' / '.join(missing), 'response.completed 合并后', '仍缺少')
+                for field in ('call_id', 'name'):
+                    if not isinstance(item[field], str) or not 0 < len(item[field]) <= MAX_NAME:
+                        raise invalid(field, sources[field], '返回了无效的')
+                try:
+                    item['arguments'] = _args(arguments)
+                except ProviderError as error:
+                    if error.kind != 'protocol_error':
+                        raise
+                    raise _bad(f"Responses 工具响应在 {arguments_stage} 的 arguments 无效：{error}") from error
+                calls.append(ToolCall(item['call_id'], item['name'], item['arguments']))
+            output.append(item)
+        if len({call.id for call in calls}) != len(calls):
+            raise invalid('call_id', 'response.completed 合并后', '返回了重复的')
         yield self._finish(calls, copy.deepcopy(output), completion=completion)
 
     async def _google(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:

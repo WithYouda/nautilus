@@ -6,7 +6,7 @@ import re
 
 from .generative_ui import MAX_BYTES, generation_allowed
 from .harness_journal import HarnessJournalError, canonical, digest
-from .harness_model import HarnessTool, HarnessToolError
+from .harness_model import HarnessTool, HarnessToolError, StopCorrection
 from .interactive_learning import definitions
 from .providers import ProviderError
 from .run_failures import UNSUBMITTED
@@ -172,6 +172,18 @@ def candidate_code(raw, *, allow_legacy=False):
     return code, parsed[0]['digest']
 
 
+def output_source(journal, code, checks):
+    """Only a completed output of this run can stand in for the code argument."""
+    if not code.startswith('output:'):
+        return code
+    if not checks:
+        raise HarnessToolError('引用本轮输出时请提供本次要求的检查动作')
+    stored = journal.applied_effect(code, 'artifact_output', {'step': code[7:]})
+    if stored is None:
+        raise HarnessToolError('本轮没有这份已完成的作品输出')
+    return stored['code']
+
+
 def validate_edit(args):
     if (not isinstance(args, dict) or set(args) != {'base_digest', 'edits'} or not isinstance(args['base_digest'], str)
             or not isinstance(args['edits'], list) or not 1 <= len(args['edits']) <= 16):
@@ -212,7 +224,7 @@ class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
                  task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None, visible_guidance=False,
-                 guide_candidate=False, inline_checks=False):
+                 guide_candidate=False, inline_checks=False, recover_output=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -222,6 +234,7 @@ class ArtifactRevision:
         self.task_guidance = task_guidance
         self.inline_checks = inline_checks
         self.guide_candidate = guide_candidate
+        self.recover_output = recover_output
         self.edit_result = edit_result
         self.progress = progress
         self.typed_actions = typed_actions
@@ -233,7 +246,7 @@ class ArtifactRevision:
         return self.source.reference['digest']
 
     def records(self, name):
-        return [r for r in self.journal.effects() if r['tool_name'] == name]
+        return [r for r in self.journal.effects(results_for=name) if r['tool_name'] == name]
 
     def result(self, name, key):
         row = next((r for r in self.records(name) if r['operation_key'] == key and r['state'] == 'applied'), None)
@@ -268,7 +281,7 @@ class ArtifactRevision:
         self.source.resolve(self.source.reference)
         if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
-        return await self.finish_candidate(self.store_candidate(args['code']), args, call_id)
+        return await self.finish_candidate(self.store_candidate(output_source(self.journal, args['code'], args.get('checks'))), args, call_id)
 
     def candidate_receipt(self, meta):
         if self.guide_candidate:
@@ -324,7 +337,7 @@ class ArtifactRevision:
         if args['parent_digest'] != self.parent:
             return None
         self.source.resolve(self.source.reference)
-        return self.recovered_candidate(args['code'], args, call_id)
+        return self.recovered_candidate(output_source(self.journal, args['code'], args.get('checks')), args, call_id)
 
     def recover_edit(self, args, call_id):
         try:
@@ -526,12 +539,13 @@ class ArtifactRevision:
         """Read only candidate IDs and check receipts needed at a model stop."""
         rows = self.journal.effects(results_for='artifact_verdict')
         applied = [row for row in rows if row['state'] == 'applied']
-        if any(row['tool_name'] == 'artifact_commit' for row in applied):
+        if any(row['tool_name'] in ('artifact_commit', 'artifact_standalone', 'artifact_new_candidate') for row in applied):
             return None
         candidates = [row['operation_key'].removeprefix('candidate:') for row in applied
                       if row['tool_name'] == 'artifact_candidate']
         if not candidates:
-            return None
+            output = next((row['operation_key'] for row in applied if row['tool_name'] == 'artifact_output'), None)
+            return {'output': output} if output else None
         verified = []
         for row in applied:
             if row['tool_name'] == 'artifact_verdict':
@@ -540,11 +554,52 @@ class ArtifactRevision:
                     verified.append({'candidate_digest': receipt['candidate_digest'], 'choice': receipt['choice']})
         return {'candidates': candidates, 'verified': verified}
 
+    def stop_correction(self, text=None, step_ref=None):
+        if text is not None:
+            return self.output_correction(text, step_ref)
+        pending = self.pending_delivery()
+        if pending and 'output' in pending:
+            return self.unsubmitted_correction(pending['output'])
+        if pending:
+            verified = pending['verified']
+            return StopCorrection(
+                ('artifact_commit',) if verified else ('artifact_verify',), 2 if verified else 3,
+                'artifact_commit_missing' if verified else 'artifact_check_missing',
+                '候选已通过检查，尚未选定提交。' if verified else '候选尚未通过检查，原作品已保留。',
+                '宿主：复用本轮候选。' + ('用 artifact_commit 选定 choice。' if verified else
+                '用 artifact_verify 检查 candidate_digest，通过后用 choice 提交。') + canonical(pending))
+        return None
+
+    def output_correction(self, text, step_ref):
+        # This runs only on an actual model stop with no pending revision.
+        if not self.recover_output:
+            return None
+        parsed = definitions(text)
+        if not parsed or (parsed[0].get('spec') or {}).get('version') != 2:
+            return None
+        rows = self.journal.effects(results_for='')
+        if any(row['tool_name'] in ('artifact_commit', 'artifact_standalone', 'artifact_new_candidate') for row in rows):
+            return None
+        ref = 'output:' + step_ref
+        self.journal.apply_transactional(ref, 'artifact_output', {'step': step_ref},
+                                         lambda *_: {'code': parsed[0]['code']})
+        return self.unsubmitted_correction(ref)
+
+    def unsubmitted_correction(self, ref):
+        return StopCorrection(('artifact_propose', 'artifact_create'), 2, 'artifact_unverified', UNSUBMITTED,
+            f'宿主：完整作品已保存在本轮。将 code 设为 "{ref}"，并附本次要求的 checks。'
+            f'修改当前作品用 artifact_propose，parent_digest 为 {self.parent}，通过后用 choice 提交；'
+            '另建独立作品用 artifact_create。无需重写代码。')
+
     def continuation_state(self):
         if self.creator is not None and self.creator.started():
             return self.creator.continuation_state()
         candidates = self.records('artifact_candidate')
         if not candidates:
+            if self.recover_output:
+                output = self.pending_delivery()
+                if output and 'output' in output:
+                    return {'remaining': self.unsubmitted_correction(output['output']).notice}
             return None
         commits = self.records('artifact_commit')
         if commits and commits[0]['state'] == 'applied':

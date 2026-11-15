@@ -252,7 +252,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 23
+    adapter_version: int = 24
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -395,6 +395,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                           'search_web' in host_activity_names)
     readable_at_dispatch = set()
     any_content = False
+    content_before_model = False
     step_content = False
 
     def publish(chunk):
@@ -404,10 +405,12 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         queue.put_nowait(('chunk', chunk))
 
     def activity(value):
+        nonlocal content_before_model
         if session.closed:
             return
         kind = value['kind']
         if kind == 'model_start':
+            content_before_model = any_content
             publish(ProviderChunk(kind, ''))
             return
         call_id = value['call_id']
@@ -517,8 +520,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         nonlocal any_content, step_content
         kind = value.get('type')
         if kind == 'model-reset':
+            any_content = content_before_model
             step_content = False
-            publish(ProviderChunk('model_reset', ''))
+            publish(ProviderChunk('model_reset', value.get('reason', '')))
         elif kind == 'correction-start':
             publish(ProviderChunk('model_start', ''))
         elif kind == 'text-delta':

@@ -11,7 +11,7 @@ from app.providers import OpenAICompatibleProvider, ProviderConfig, ProviderErro
 
 def cfg(kind):
     return SimpleNamespace(base_url="https://api.example.test/v1beta" if kind == "google" else "https://api.example.test/v1",
-                           model="test", api_key="sk-private-test-secret", timeout_seconds=5,
+                           model="test", api_key="sk-private-test-secret", timeout_seconds=5, idle_timeout_seconds=5,
                            provider_kind=kind, web_search=True, max_output_tokens=64000)
 
 
@@ -113,6 +113,195 @@ async def test_responses_call_id_and_reasoning_item_roundtrip():
     assert requests[0]["store"] is False
     assert requests[1]["input"][-3] == reasoning
     assert requests[1]["input"][-1] == {"type": "function_call_output", "call_id": "call_1", "output": "found"}
+
+
+def responses_event(kind, **body):
+    return kind, {'type': kind, **body}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('argument_stage', ['delta', 'arguments.done', 'item.done', 'added'])
+@pytest.mark.parametrize('terminal_output', [None, 'sparse'])
+async def test_responses_sparse_snapshots_reconcile_execution_and_native_history(argument_stage, terminal_output):
+    native = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1',
+              'name': 'search', 'arguments': '{"q":"x"}'}
+    added = {**native, 'arguments': native['arguments'] if argument_stage == 'added' else ''}
+    events = [responses_event('response.output_item.added', output_index=0, item=added)]
+    if argument_stage == 'delta':
+        # ID-only argument events must join the already indexed item.
+        events.extend(responses_event('response.function_call_arguments.delta', item_id='fc_1', delta=part)
+                      for part in ('{"q":', '"x"}'))
+    elif argument_stage == 'arguments.done':
+        events.append(responses_event('response.function_call_arguments.done', item_id='fc_1',
+                                      arguments=native['arguments']))
+    events.append(responses_event('response.output_item.done', output_index=0,
+                                  item={'type': 'function_call', 'id': 'fc_1',
+                                        'arguments': native['arguments'] if argument_stage == 'item.done' else ''}))
+    events.append(responses_event('response.completed', response={
+        'status': 'completed', **({'output': [{'type': 'function_call', 'id': 'fc_1', 'arguments': ''}]}
+                                if terminal_output else {})}))
+    requests = []
+    def handler(request):
+        requests.append(json.loads(request.content))
+        return sse(*events) if len(requests) == 1 else sse(responses_event(
+            'response.completed', response={'status': 'completed', 'output': []}))
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(handler))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    turn = (await collect(session))[-1]
+    assert len(turn.calls) == 1
+    assert (turn.calls[0].id, turn.calls[0].name, turn.calls[0].arguments) == ('call_1', 'search', native['arguments'])
+    assert turn.continuation == [native]
+    session.append_results(turn, [{'call_id': 'call_1', 'content': 'found'}])
+    await collect(session)
+    assert requests[1]['input'][-2:] == [native, {'type': 'function_call_output', 'call_id': 'call_1', 'output': 'found'}]
+    saved = session.export_turn()
+    restored = ToolSession(provider, [{'role': 'user', 'content': 'q'},
+                                      {'role': 'assistant', 'content': 'answer', '_model_turn': saved},
+                                      {'role': 'user', 'content': 'again'}])
+    await collect(restored)
+    assert requests[2]['input'][1:3] == requests[1]['input'][-2:]
+
+
+@pytest.mark.asyncio
+async def test_responses_interleaved_calls_bind_index_and_id_without_duplicate_execution():
+    reasoning = {'type': 'reasoning', 'id': 'rs_1', 'encrypted_content': 'opaque'}
+    first = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1', 'name': 'search', 'arguments': '{"q":"one"}'}
+    second = {**first, 'id': 'fc_2', 'call_id': 'call_2', 'arguments': '{"q":"two"}'}
+    events = [
+        responses_event('response.output_item.done', output_index=0, item=reasoning),
+        responses_event('response.function_call_arguments.delta', item_id='fc_2', delta='{"q":'),
+        responses_event('response.function_call_arguments.delta', output_index=2, delta='"two"}'),
+        responses_event('response.output_item.added', output_index=1, item={**first, 'arguments': ''}),
+        responses_event('response.output_item.added', output_index=2, item={**second, 'arguments': ''}),
+        responses_event('response.function_call_arguments.delta', output_index=1, item_id='fc_1', delta=first['arguments']),
+        responses_event('response.function_call_arguments.done', output_index=2, item_id='fc_2', arguments=second['arguments']),
+        responses_event('response.output_item.done', output_index=2, item=second),
+        responses_event('response.completed', response={'status': 'completed', 'output': [
+            {'type': 'reasoning', 'id': 'rs_1'}, {'id': 'fc_1'}, second]}),
+    ]
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(lambda request: sse(*events)))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    turn = (await collect(session))[-1]
+    assert [call.id for call in turn.calls] == ['call_1', 'call_2']
+    assert [call.arguments for call in turn.calls] == [first['arguments'], second['arguments']]
+    assert turn.continuation == [reasoning, first, second]
+    session.append_results(turn, [{'call_id': 'call_2', 'content': 'two'}, {'call_id': 'call_1', 'content': 'one'}])
+    assert session.request_history[-5:] == [reasoning, first, second,
+        {'type': 'function_call_output', 'call_id': 'call_1', 'output': 'one'},
+        {'type': 'function_call_output', 'call_id': 'call_2', 'output': 'two'}]
+
+
+@pytest.mark.asyncio
+async def test_responses_arguments_done_explicit_metadata_completes_sparse_item():
+    events = [responses_event('response.function_call_arguments.done', item_id='fc_1', output_index=0,
+                              name='search', call_id='call_1', arguments='{"q":"x"}'),
+              responses_event('response.completed', response={'status': 'completed', 'output': [{'id': 'fc_1'}]})]
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(lambda request: sse(*events)))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    turn = (await collect(session))[-1]
+    assert [(call.id, call.name, call.arguments) for call in turn.calls] == [('call_1', 'search', '{"q":"x"}')]
+    assert turn.continuation == [{'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1', 'name': 'search', 'arguments': '{"q":"x"}'}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('snapshot_stage', ['arguments.done', 'item.done', 'completed'])
+async def test_responses_complete_argument_snapshot_supplies_missing_suffix_deltas(snapshot_stage):
+    native = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1', 'name': 'search', 'arguments': '{"q":"full"}'}
+    events = [responses_event('response.output_item.added', output_index=0, item={**native, 'arguments': ''}),
+              responses_event('response.function_call_arguments.delta', item_id='fc_1', delta='{"q":"fu')]
+    if snapshot_stage == 'arguments.done':
+        events.append(responses_event('response.function_call_arguments.done', item_id='fc_1', arguments=native['arguments']))
+    elif snapshot_stage == 'item.done':
+        events.append(responses_event('response.output_item.done', output_index=0, item=native))
+    events.append(responses_event('response.completed', response={'status': 'completed', 'output': [
+        native if snapshot_stage == 'completed' else {'id': 'fc_1'}]}))
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(lambda request: sse(*events)))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    turn = (await collect(session))[-1]
+    assert len(turn.calls) == 1 and turn.calls[0].arguments == native['arguments']
+    session.append_results(turn, [{'call_id': 'call_1', 'content': 'found'}])
+    assert session.request_history[-2] == native
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing', ['call_id', 'name', 'arguments'])
+async def test_responses_missing_required_field_reports_terminal_merge_and_never_admits_call(missing):
+    native = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1',
+              'name': 'search', 'arguments': '{"q":"private-argument"}'}
+    del native[missing]
+    response = sse(responses_event('response.output_item.added', output_index=0, item=native),
+                   responses_event('response.completed', response={'status': 'completed', 'output': [{'id': 'fc_1'}]}))
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(lambda request: response))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    emitted = []
+    with pytest.raises(ProviderError) as error:
+        async for item in session.stream_turn([TOOL]):
+            emitted.append(item)
+    assert error.value.kind == 'protocol_error'
+    assert missing in str(error.value) and 'response.completed 合并后' in str(error.value)
+    assert 'private-argument' not in str(error.value) and 'sk-private-test-secret' not in str(error.value)
+    assert session.pending_turn is None and not any(isinstance(item, ToolTurn) for item in emitted)
+    assert session.request_history == [{'role': 'user', 'content': 'q'}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('conflict', ['call_id', 'name', 'arguments', 'item.id', 'output_index', 'duplicate_call_id',
+                                    'arguments.done.name', 'arguments.done.call_id'])
+async def test_responses_conflicting_fields_report_location_without_disclosing_values(conflict):
+    private = 'private-conflicting-value'
+    native = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1', 'name': 'search', 'arguments': '{"q":"x"}'}
+    events = [responses_event('response.output_item.added', output_index=0, item=native)]
+    if conflict.startswith('arguments.done.'):
+        events.append(responses_event('response.function_call_arguments.done', item_id='fc_1',
+                                      arguments=native['arguments'], **{conflict.rsplit('.', 1)[-1]: private}))
+    elif conflict in {'call_id', 'name', 'arguments'}:
+        value = json.dumps({'q': private}) if conflict == 'arguments' else private
+        events.append(responses_event('response.output_item.done', output_index=0, item={**native, conflict: value}))
+    elif conflict == 'item.id':
+        events.append(responses_event('response.function_call_arguments.delta', output_index=0, item_id=private, delta='{}'))
+    elif conflict == 'output_index':
+        events.append(responses_event('response.function_call_arguments.done', output_index=1, item_id='fc_1', arguments=native['arguments']))
+    else:
+        events.append(responses_event('response.output_item.done', output_index=1, item={**native, 'id': private}))
+    events.append(responses_event('response.completed', response={'status': 'completed'}))
+    requests = []
+    def handler(request):
+        requests.append(request)
+        return sse(*events)
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(handler))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    with pytest.raises(ProviderError) as error:
+        await collect(session)
+    assert error.value.kind == 'protocol_error'
+    assert ('call_id' if conflict == 'duplicate_call_id' else conflict.rsplit('.', 1)[-1]) in str(error.value)
+    assert 'response.' in str(error.value)
+    assert private not in str(error.value) and 'sk-private-test-secret' not in str(error.value)
+    assert len(requests) == 1 and session.pending_turn is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('failure', ['missing_identity', 'missing_terminal', 'invalid_json', 'delta_conflict'])
+async def test_responses_unusable_argument_stream_reports_field_and_stage(failure):
+    native = {'type': 'function_call', 'id': 'fc_1', 'call_id': 'call_1', 'name': 'search', 'arguments': ''}
+    events = [responses_event('response.output_item.added', output_index=0, item=native)]
+    arguments = '{"q":"private-argument"}'
+    identity = {} if failure == 'missing_identity' else {'item_id': 'fc_1'}
+    events.append(responses_event('response.function_call_arguments.delta', **identity,
+                                  delta=arguments[:-1] if failure == 'invalid_json' else arguments))
+    if failure == 'delta_conflict':
+        events.append(responses_event('response.function_call_arguments.done', item_id='fc_1', arguments='{}'))
+    if failure != 'missing_terminal':
+        events.append(responses_event('response.completed', response={'status': 'completed'}))
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(lambda request: sse(*events)))
+    session = ToolSession(provider, [{'role': 'user', 'content': 'q'}])
+    with pytest.raises(ProviderError) as error:
+        await collect(session)
+    message = str(error.value)
+    assert error.value.kind == 'protocol_error'
+    assert ('response.completed' if failure == 'missing_terminal' else 'response.function_call_arguments.delta') in message
+    assert ('output_index' if failure == 'missing_identity' else 'response.completed' if failure == 'missing_terminal' else 'arguments') in message
+    assert 'private-argument' not in message and 'sk-private-test-secret' not in message
+    assert session.pending_turn is None
 
 
 @pytest.mark.asyncio

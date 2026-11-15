@@ -117,7 +117,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
                                                        explain_check_state=previous.get('adapter_version', 2) >= 19,
                                                        progress=progress, typed_actions=typed_actions, visible_guidance=visible_guidance,
-                                                       edit_result=edit_result, guide_candidate=correct_revision_stop, inline_checks=inline_checks)
+                                                       edit_result=edit_result, guide_candidate=correct_revision_stop, inline_checks=inline_checks,
+                                                       recover_output=previous.get('adapter_version', 2) >= 24)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
@@ -165,7 +166,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                                    '3' if previous.get('adapter_version',2)>=11 else
                                    '2' if previous.get('adapter_version',2)>=10 else '1'),
             'resume_state':state.artifact_revision.continuation_state if state.artifact_revision and previous.get('adapter_version',2)>=7 else None,
-            'pending_delivery': (state.artifact_revision.pending_delivery if artifact and checked_work
+            'pending_delivery': (state.artifact_revision.stop_correction if artifact and checked_work
                                  and correct_revision_stop else None),
             'context_tokens':((snapshot.get('model') or {}).get('capabilities') or {}).get('max_context_tokens'),
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,

@@ -45,6 +45,7 @@ class GenerationRecorder:
         self.native = None
         self.usage_requests = {}
         self.next_part_id = 0
+        self.model_part_start = 0
 
     def record_usage(self, sequence, fields, elapsed_ms):
         if self.trace['status'] != 'running':
@@ -81,6 +82,7 @@ class GenerationRecorder:
 
     def observe(self, chunk):
         if chunk.kind == 'model_start':
+            self.model_part_start = len(self.trace['parts'])
             self._close(self.active)
             self.active = self._new('activity', label='模型调用')
             self.flush(force=True)
@@ -139,17 +141,17 @@ class GenerationRecorder:
                     steps[existing] = step
                 self.flush(force=True)
 
-    def reset_model(self):
-        """Drop the currently running model attempt after a safe replay."""
-        cut = len(self.trace['parts'])
-        for index in range(len(self.trace['parts']) - 1, -1, -1):
-            if self.trace['parts'][index].get('type') == 'tool':
-                cut = index + 1
-                break
-        removed = self.trace['parts'][cut:]
-        self.trace['parts'] = self.trace['parts'][:cut]
-        for part in removed:
-            self.beginnings.pop(part.get('id'), None)
+    def reset_model(self, *, keep_reasoning=False):
+        """Withdraw this attempt's provisional answer before the next model request."""
+        self._close(self.active)
+        parts = self.trace['parts']
+        tail = parts[self.model_part_start:]
+        del parts[self.model_part_start:]
+        for part in tail:
+            if keep_reasoning and part['type'] != 'text':
+                parts.append(part)
+            else:
+                self.beginnings.pop(part.get('id'), None)
         self.active = None
         self.flush(force=True)
 

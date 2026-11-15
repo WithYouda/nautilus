@@ -303,3 +303,21 @@ async def test_new_work_text_fallback_keeps_failed_check_without_publishing(jour
             await creator.publication(text, final_text=final)
         assert error.value.kind == 'artifact_unverified'
     assert not creator.selected() and len(checker.calls) == 1
+
+
+def test_completed_output_reference_survives_reopening_the_run(journal_world):
+    store = journal(journal_world)
+    start(store)
+    code, parent = candidate_code((EXAMPLES/'generated-input-check.json').read_text())
+    source = SimpleNamespace(reference={'digest': parent})
+    revision = ArtifactRevision(source, store, Checker(), recover_output=True)
+    correction = revision.stop_correction('作品\n```open-generative-ui\n' + code + '\n```', 'step-one')
+    store.close()
+
+    restored = journal(journal_world)
+    restored.open(restored.run_id, 'write')
+    revision = ArtifactRevision(source, restored, Checker(), recover_output=True)
+    assert revision.continuation_state()['remaining'] == correction.notice
+    creator = ArtifactCreation(restored, Checker(), lambda: None)
+    args = {'code': 'output:step-one', 'checks': [{'op': 'visible', 'selector': '#board'}]}
+    assert creator.candidate(args) == (code, parent)

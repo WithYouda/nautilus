@@ -1,7 +1,8 @@
 import asyncio
 import json
+import re
 from dataclasses import replace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -276,6 +277,156 @@ def test_premature_revision_stop(tmp_path, repeat_stop):
             assert frames[-1][1]['status'] == 'succeeded' and answer['status'] == 'complete'
             assert answer['interactive'][0]['digest'] == correction_requests[0]
             assert 'fill="black"' in json.loads(answer['interactive'][0]['code'])['html']
+
+
+@pytest.mark.parametrize('delivery', ['artifact_propose', 'artifact_create', 'stop-twice'])
+def test_completed_output_is_recovered_once_without_resending_its_source(tmp_path, delivery):
+    require_core()
+    marker = 'v24-output-source-must-not-return-to-the-model'
+    spec = board()
+    candidate = {**spec, 'html': spec['html'].replace('棋盘探索', '棋盘练习'),
+                 'css': spec['css'] + '\n/* ' + marker + ' */'}
+    raw = json.dumps(candidate, ensure_ascii=False)
+    checks = [{'op': 'visible', 'selector': '#board'}]
+    phase = 'original'
+    corrections, calls, checked = [], [], []
+    parent_digest = None
+
+    class Checker:
+        async def check(self, request, parent, digest, *, progress=None):
+            if phase == 'original':
+                assert json.loads(request['candidate']) == spec
+            else:
+                checked.append(request)
+                assert json.loads(request['candidate']) == candidate
+                assert request['checks'] == checks
+            return {'contract': request['contract'], 'parent_digest': parent,
+                    'candidate_digest': digest, 'passed': True, 'steps': ['render', '1.visible', 'reload_state']}
+
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': '棋盘'}}]})
+        history = body['messages']
+        names = {tool['function']['name'] for tool in body.get('tools', [])}
+        results = [m['content'] for m in history if m['role'] == 'tool']
+        assert marker not in request.content.decode()
+
+        def call(name, args):
+            assert name in names
+            calls.append(name)
+            return {'delta': {'tool_calls': [{'index': 0, 'id': str(uuid4()), 'type': 'function',
+                    'function': {'name': name, 'arguments': json.dumps(args)}}]}, 'finish_reason': 'tool_calls'}
+
+        if phase == 'original':
+            event = answer_chunk(answer_body())
+        elif phase == 'foreign':
+            if not results:
+                event = call('artifact_propose', {'parent_digest': parent_digest,
+                             'code': corrections[0], 'checks': checks})
+            else:
+                assert len(results) == 1 and results[0].startswith('Error: ')
+                assert '本轮没有' in results[0]
+                event = answer_chunk('这份引用已不属于本轮。')
+        elif not results and history[-1]['content'] == '调整这份棋盘':
+            assert 'artifact_propose' in names
+            event = answer_chunk('棋盘已调整。\n```open-generative-ui\n' + raw + '\n```')
+        elif not results:
+            notice = history[-1]
+            assert notice['role'] == 'user' and parent_digest in notice['content']
+            assert any(m['role'] == 'system' for m in history)
+            assert any(m['role'] == 'user' and m['content'] == '调整这份棋盘' for m in history[:-1])
+            assert '棋盘已调整。' not in json.dumps(history, ensure_ascii=False)
+            refs = re.findall(r'output:([0-9a-f-]{36})', notice['content'])
+            assert len(set(refs)) == 1
+            reference = 'output:' + str(UUID(refs[0]))
+            corrections.append(reference)
+            assert len(corrections) == 1
+            if delivery == 'stop-twice':
+                event = answer_chunk('棋盘已调整。\n```open-generative-ui\n' + raw + '\n```')
+            else:
+                args = {'code': reference, 'checks': checks}
+                if delivery == 'artifact_propose':
+                    args['parent_digest'] = parent_digest
+                event = call(delivery, args)
+        elif delivery == 'artifact_propose' and len(results) == 1:
+            verdict = json.loads(results[0])
+            assert verdict['passed'] and verdict['parent_digest'] == parent_digest
+            event = call('artifact_commit', {'choice': verdict['choice']})
+        else:
+            event = answer_chunk('新的棋盘已准备好。')
+        return httpx.Response(200, text=chat_stream(event))
+
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=24, checker=Checker())
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '创建棋盘')
+        parent_digest = old['interactive'][0]['digest']
+        phase = 'recover'
+        answer, frames, _ = send(client, cid, '调整这份棋盘', parent_message_id=old['id'])
+        assert len(corrections) == 1
+        if delivery == 'stop-twice':
+            assert not calls and not checked
+            assert answer['status'] == 'failed' and not answer['interactive']
+            assert frames[-1][1]['kind'] == 'artifact_unverified'
+        else:
+            assert calls == [delivery, *(['artifact_commit'] if delivery == 'artifact_propose' else [])]
+            assert frames[-1][1]['status'] == 'succeeded' and answer['status'] == 'complete'
+            assert len(checked) == 1
+            assert checked[0]['parent_digest'] == (parent_digest if delivery == 'artifact_propose' else None)
+            assert json.loads(answer['interactive'][0]['code']) == candidate
+            assert answer['interactive'][0]['digest'] != parent_digest
+            if delivery == 'artifact_propose':
+                phase = 'foreign'
+                other, _, _ = send(client, cid, '复用上一轮输出引用', parent_message_id=old['id'])
+                assert other['status'] == 'complete' and not other['interactive']
+                assert len(checked) == 1
+        messages = client.get(f'/api/ai/conversations/{cid}').json()['messages']
+        assert next(m for m in messages if m['id'] == old['id'])['content'] == old['content']
+
+
+def test_output_recovery_preserves_v23_prompts_and_normal_tool_payloads(tmp_path):
+    require_core()
+    requests = {23: [], 24: []}
+    phase, version = 'original', 23
+
+    class Checker:
+        async def check(self, request, parent, digest, *, progress=None):
+            return {'contract': request['contract'], 'parent_digest': parent,
+                    'candidate_digest': digest, 'passed': True, 'steps': ['render', 'reload_state']}
+
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': '棋盘'}}]})
+        if phase == 'original':
+            event = answer_chunk(answer_body())
+        else:
+            requests[version].append(body)
+            if phase == 'tool' and not any(m['role'] == 'tool' for m in body['messages']):
+                event = {'delta': {'tool_calls': [{'index': 0, 'id': 'normal-read', 'type': 'function',
+                         'function': {'name': 'artifact_read', 'arguments': '{}'}}]}, 'finish_reason': 'tool_calls'}
+            else:
+                event = answer_chunk('棋盘说明。')
+        return httpx.Response(200, text=chat_stream(event))
+
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        app.state.ai_runs.harness = replace(app.state.ai_runs.harness, checker=Checker())
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '创建棋盘')
+        for phase in ('text', 'tool'):
+            for version in (23, 24):
+                app.state.ai_runs.harness = replace(app.state.ai_runs.harness, adapter_version=version)
+                answer, frames, _ = send(client, cid, '说明棋盘', parent_message_id=old['id'])
+                assert answer['content'] == '棋盘说明。' and frames[-1][1]['status'] == 'succeeded'
+        assert len(requests[23]) == len(requests[24]) == 3
+        assert requests[24] == requests[23]
 
 
 @pytest.mark.parametrize('version', [12, 15])

@@ -38,6 +38,15 @@ class HarnessToolError(Exception):
 
 
 @dataclass(frozen=True)
+class StopCorrection:
+    tools: tuple[str, ...]
+    min_steps: int
+    error_kind: str
+    error_message: str
+    notice: str
+
+
+@dataclass(frozen=True)
 class HarnessTool:
     schema: dict[str, Any]
     validate: Callable[[dict[str, Any]], None]
@@ -549,7 +558,7 @@ class HarnessModelSession:
             raise _protocol('本轮工具策略不能扩大冻结的工具清单')
         allow_tools = self.steps - self.retry_credits < self.max_model_steps and not self.tools_exhausted and bool(available)
         delivery = self.pending_delivery() if self.pending_delivery else None
-        history_size = len(self.session.request_history)
+        defer_core = self.pending_delivery is not None
         stream = self.session.stream_turn(available, allow_tools=allow_tools, projected=projected)
         turn = None
         usage_recorded = False
@@ -565,10 +574,10 @@ class HarnessModelSession:
                     continue
                 kind = "text" if item.kind == "content" else "reasoning"
                 if not self.blocks or self.blocks[-1]["type"] != kind:
-                    if self.blocks and not delivery:
+                    if self.blocks and not defer_core:
                         yield {"type": "block-end", "index": len(self.blocks) - 1, "block": copy.deepcopy(self.blocks[-1])}
                     self.blocks.append({"type": kind, "text": ""})
-                    if not delivery:
+                    if not defer_core:
                         yield {"type": "block-start", "index": len(self.blocks) - 1, "blockType": kind}
                 self.blocks[-1]["text"] += item.text
                 if self.journal:
@@ -578,45 +587,40 @@ class HarnessModelSession:
                 if not delivery or kind == "reasoning":
                     yield {"type": "text-delta" if kind == "text" else "reasoning-delta",
                            "index": len(self.blocks) - 1, "text": item.text,
-                           **({"audience": "host"} if delivery else {})}
-            if self.blocks and not delivery:
+                           **({"audience": "host"} if defer_core else {})}
+            if self.blocks and not defer_core:
                 yield {"type": "block-end", "index": len(self.blocks) - 1, "block": copy.deepcopy(self.blocks[-1])}
             if turn is None or turn.completion != "complete":
                 raise ProviderError("提供方没有明确确认本轮响应结束", kind="invalid_response")
             if turn.calls and not allow_tools:
                 raise ProviderError("模型未遵守工具步骤预算", kind="tool_limit")
             self.check()
+            if defer_core and not delivery and not turn.calls:
+                final_text = ''.join(block['text'] for block in self.blocks if block['type'] == 'text')
+                delivery = self.pending_delivery(final_text, self.step_ref)
+                if delivery:
+                    yield {'type': 'model-reset', 'reason': 'unsubmitted_output'}
             if delivery and not turn.calls:
-                # Drop the unaccepted final answer from native history too. Keep all
-                # prior tool calls, receipts and window indices exactly as received.
-                del self.session.request_history[history_size:]
-                self.blocks = []
-                verified = bool(delivery['verified'])
-                next_tool = 'artifact_commit' if verified else 'artifact_verify'
-                steps_needed = 2 if verified else 3  # tools followed by final text
                 remaining = self.max_model_steps - (self.steps - self.retry_credits)
-                if (self.corrected_stop or not allow_tools or remaining < steps_needed
-                        or not any(schema['name'] == next_tool for schema in available)):
-                    raise ProviderError('作品修改尚未完成', kind=(
-                        'artifact_commit_missing' if verified else 'artifact_check_missing'))
-                notice = ('宿主：本轮作品修改尚未交付。复用已有候选。' +
-                          ('用 artifact_commit 显式选定符合要求的 choice。' if verified else
-                           '用 artifact_verify 检查对应的 candidate_digest 和用户要求，通过后用 choice 调用 artifact_commit。') +
-                          '选定后只写简短答复，宿主附上作品。' + canonical(delivery))
-                self.session.append_recovery_notice(notice)
+                if (self.corrected_stop or not allow_tools or remaining < delivery.min_steps
+                        or not any(schema['name'] in delivery.tools for schema in available)):
+                    raise ProviderError(delivery.error_message, kind=delivery.error_kind)
+                self.session.remove_final_response(turn)
+                self.blocks = []
+                self.session.append_recovery_notice(delivery.notice)
                 self.corrected_stop = True
                 self.usage.append(self._usage_snapshot())
                 usage_recorded = True
                 self.save_checkpoint('ready', clear_partial=True)
                 raise _CorrectRevisionStop()
-            if delivery:
+            if defer_core:
                 # Only an admitted tool turn reaches the core. The live UI already
                 # received its reasoning. Premature answer text never reaches either.
                 for index, block in enumerate(self.blocks):
                     kind = block['type']
                     yield {"type": "block-start", "index": index, "blockType": kind}
                     yield {"type": kind + "-delta", "index": index, "text": block['text'],
-                           **({"audience": "core"} if kind == "reasoning" else {})}
+                           **({"audience": "core"} if not delivery or kind == "reasoning" else {})}
                     yield {"type": "block-end", "index": index, "block": block}
             self.pending = turn if turn.calls else None
             for call in turn.calls:
