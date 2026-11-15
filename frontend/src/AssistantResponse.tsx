@@ -148,8 +148,7 @@ function ShortArtifactCall({ part }: { part: ProcessPart }) {
   </div>;
 }
 
-function ArtifactStatusIcon({ status, pending = false }: { status: ProcessStatus; pending?: boolean }) {
-  if (pending) return <Circle size={16} aria-hidden="true" />;
+function ArtifactStatusIcon({ status }: { status: ProcessStatus }) {
   if (status === 'running') return <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />;
   if (status === 'succeeded') return <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />;
   if (status === 'failed') return <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />;
@@ -177,7 +176,8 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
   const title = toolLabels[part.name ?? ''] ?? `执行工具：${part.name || '未知工具'}`;
   const searchTool = ['search_web', 'scrape_web', 'native_search'].includes(part.name ?? '');
   const elapsed = useElapsed(part, active);
-  const status = active ? '进行中' : actionStatus[part.status];
+  const toolStatus = part.status === 'running' && !streaming ? 'interrupted' : part.status;
+  const status = actionStatus[toolStatus];
   const checkingArtifact = Boolean(part.check_steps?.length || part.summary?.includes('开始执行作品检查'));
   useLayoutEffect(() => { setOpen(shouldOpen); }, [part.id, shouldOpen]);
   useEffect(() => {
@@ -206,7 +206,8 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
           followChecks.current = list.scrollHeight - list.clientHeight - list.scrollTop < 16;
         }}>{part.check_steps.map((step, index) => {
           const rowNumber = step.index ?? index + 1;
-          const mark = <span className="ai-process-check-mark" aria-hidden="true">{step.status === 'running' ? <LoaderCircle className="ai-process-check-spinner" size={16} />
+          const spinning = active && (step.status === 'pending' || step.status === 'running');
+          const mark = <span className="ai-process-check-mark" aria-hidden="true">{spinning ? <LoaderCircle className="ai-process-check-spinner" size={16} />
               : step.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} />
                 : step.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} /> : <Circle size={16} />}</span>;
           const title = <strong>{rowNumber}. {checkLabels[step.op] || step.op}</strong>;
@@ -226,13 +227,12 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
             </div></>}
           </li>;
         })}</ol>;
-    const checksPending = active && Boolean(part.check_steps?.length && part.check_steps.every(step => step.status === 'pending'));
     const expandable = Boolean(verify || shortCall || part.edit_args || part.summary || part.message || part.check_steps?.length);
     return <div className="ai-process-step ai-process-tool">
       {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <ArtifactStatusIcon status={part.status === 'running' && !active ? 'interrupted' : part.status} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
       </button> : <div className="ai-process-step-head">
-        <ArtifactStatusIcon status={part.status} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
+        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
         {shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
@@ -242,8 +242,8 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
           || !part.check_steps?.length) && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
         {combined ? <details className="ai-process-step artifact-inline-checks" open={active}>
           <summary className="ai-process-step-head">
-            <ArtifactStatusIcon status={part.status} pending={checksPending} /><span>检查作品</span>
-            <small>{checksPending ? '待检查' : status}</small><ChevronDown size={14} aria-hidden="true" />
+            <ArtifactStatusIcon status={toolStatus} /><span>检查作品</span>
+            <small>{status}</small><ChevronDown size={14} aria-hidden="true" />
           </summary>{checkList}
         </details> : checkList}
       </div>}
