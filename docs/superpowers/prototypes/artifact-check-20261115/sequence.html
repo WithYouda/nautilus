@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>检查作品 · 执行顺序预览</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: white; color: #22343e; font: 15px/1.5 system-ui,"Microsoft YaHei",sans-serif }
+  main { width: min(824px,100%); margin: clamp(24px,9vh,86px) auto; padding: 0 16px }
+  article { background: #f5f8fa; border: 1px solid #d9e2e8; border-radius: 12px; padding: 2px 15px 4px }
+  summary { display: flex; align-items: center; gap: 9px; list-style: none; cursor: pointer; min-width: 0 }
+  summary::-webkit-details-marker { display: none }
+  summary:focus-visible { outline: 2px solid #577b98; outline-offset: 1px; border-radius: 4px }
+  summary::after { content: ""; width: 6px; height: 6px; flex: none; margin-right: 4px; border: solid #718694;
+    border-width: 0 1.4px 1.4px 0; transform: rotate(-45deg) }
+  details[open] > summary::after { transform: rotate(45deg) }
+  .head { min-height: 46px }
+  .status { margin-left: auto; color: #577082; font-size: 12px; white-space: nowrap }
+  .mark { width: 16px; height: 16px; display: inline-grid; place-items: center; flex: none;
+    border: 1.5px solid #288051; color: #288051; border-radius: 50%; font: bold 10px/1 system-ui }
+  .body { margin: 0 0 8px 7px; border-left: 1px solid #cedbe2; padding-left: 14px; min-width: 0 }
+  .command > summary { min-height: 38px; color: #365773 }
+  .command > summary code { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  code, pre { font: 12px/1.6 ui-monospace,Consolas,monospace }
+  pre { max-height: 220px; margin: 3px 0 9px; padding: 10px 12px; overflow: auto; white-space: pre-wrap;
+    overflow-wrap: anywhere; border-radius: 6px; background: #eaf0f4; color: #29475a }
+  ol { padding: 0; margin: 2px 0 0; list-style: none; border-top: 1px solid #dbe4e9;
+    max-height: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+  li + li { border-top: 1px solid #e4eaee }
+  li summary { min-height: 37px; font-size: 13px; font-weight: 550 }
+  li .mark { width: 13px; height: 13px; font-size: 9px }
+  li .status { font-weight: 400 }
+  dl { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 3px 10px;
+    margin: 0 12px 11px 22px; font-size: 12px; color: #41586a }
+  dt { color: #637887 }
+  dd { margin: 0; overflow-wrap: anywhere }
+  @media (hover:hover) { summary:hover { background-color: #eaf0f4; border-radius: 4px } }
+  @media (max-width:480px) { main { padding: 0 10px } article { padding-inline: 11px } .body { padding-left: 10px } li summary,.command > summary { min-height: 44px } }
+
+  header { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px }
+  header h1 { font-size:17px; font-weight:630; margin:0 auto 0 0 }
+  nav { display:flex; gap:6px }
+  button { font:inherit; font-size:13px; border:1px solid #c7d4df; border-radius:6px; color:#345468;
+    background:#fff; padding:6px 12px; cursor:pointer }
+  button:disabled { color:#84949e; cursor:default }
+  .state { display:flex; align-items:center; gap:8px; color:#4d6879; font-size:13px; padding:11px 0; border-bottom:1px solid #dbe4e9 }
+  .state i { width:7px; height:7px; border-radius:100%; background:#6c849f }
+  .mark[data-state="pending"] { border-color:#aebcc6; background:transparent }
+  .mark[data-state="running"] { border-color:#d2e1eb; border-top-color:#386f96; border-right-color:#386f96; animation:turn .8s linear infinite }
+  li:has([data-state="running"]) { background:#eaf1f6 }
+  li:has([data-state="pending"]) .label { color:#60707c }
+  .after { color:#506c80; font-size:13px; margin:0; padding:10px 0; border-top:1px solid #dbe4e9 }
+  @keyframes turn { to {transform:rotate(1turn)} }
+  @media(prefers-reduced-motion:reduce) { .mark[data-state="running"] {animation:none} }
+</style>
+<main>
+  <header><h1>检查顺序预览</h1>
+    <nav aria-label="演示控制"><button type="button" id="play">播放</button><button type="button" id="next">下一步</button></nav>
+  </header>
+  <article aria-label="思考与工具">
+    <div class="state"><i aria-hidden="true"></i><span>思考与工具</span></div>
+    <details id="verify" open>
+      <summary class="head"><span class="mark" aria-hidden="true">✓</span><strong>检查作品</strong><span class="status">已发起 · 0/3</span></summary>
+      <div class="body">
+        <details class="command">
+          <summary><code>artifact_verify({candidate_digest: "7bd60a4f…", checks: […]})</code></summary>
+          <pre tabindex="0" aria-label="完整检查命令"></pre>
+        </details>
+        <ol aria-label="检查结果"></ol>
+      </div>
+    </details>
+    <p class="after" hidden>正在思考…</p>
+  </article>
+</main>
+<template id="result">
+  <li><details>
+    <summary><span class="mark" aria-hidden="true">✓</span><span class="label"></span><span class="status">已通过</span></summary>
+    <dl></dl>
+  </details></li>
+</template>
+<script>
+  const checks = [
+    {op: 'visible', selector: '#lens[fill="#202124"]'},
+    {op: 'click', selector: '#rocketBtn'},
+    {op: 'text', selector: '#rocketBtn', value: '喷射中…'}
+  ];
+  const args = {candidate_digest: '7bd60a4f6d035a910cba371fea85d2c682bc48bdb74fd121ab940075eb63cc87', checks};
+  const names = {visible: '可见性', click: '点击', text: '文字'};
+  document.querySelector('pre').textContent = 'artifact_verify(' + JSON.stringify(args, null, 2) + ')';
+  for (const [index, check] of checks.entries()) {
+    const row = document.querySelector('#result').content.cloneNode(true);
+    row.querySelector('.label').textContent = (index + 1) + '. ' + names[check.op];
+    const fields = [['选择器', check.selector]];
+    if (check.value !== undefined) fields.push(['预期文字', check.value]);
+    for (const [label, value] of fields) {
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      const text = document.createElement(label === '选择器' ? 'code' : 'span');
+      text.textContent = value;
+      description.append(text);
+      row.querySelector('dl').append(term, description);
+    }
+    document.querySelector('ol').append(row);
+  }
+  const verify = document.querySelector('#verify');
+  verify.addEventListener('toggle', () => {
+    if (!verify.open) verify.querySelectorAll('details[open]').forEach(detail => { detail.open = false; });
+  });
+
+  // Requests supply the rows. Progress events change those same DOM nodes.
+  const rows = Array.from(document.querySelectorAll('li'));
+  const events = checks.flatMap((_, index) => [
+    {type:'running', index}, {type:'passed', index}
+  ]).concat({type:'end'});
+  const play = document.querySelector('#play');
+  const next = document.querySelector('#next');
+  const after = document.querySelector('.after');
+  let position = 0;
+  let timer = null;
+
+  function mark(node, state) {
+    node.dataset.state = state;
+    node.textContent = state === 'passed' ? '✓' : '';
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = position === events.length ? '重播' : '播放';
+  }
+  function request() {
+    position = 0;
+    next.disabled = false;
+    after.hidden = true;
+    verify.open = true;
+    verify.querySelectorAll('details').forEach(panel => { panel.open = false; });
+    mark(verify.querySelector('.head .mark'), 'running');
+    verify.querySelector('.head .status').textContent = '已发起 · 0/' + rows.length;
+    for (const row of rows) {
+      mark(row.querySelector('.mark'), 'pending');
+      row.querySelector('.status').textContent = '待检查';
+    }
+  }
+  function advance() {
+    if (position === events.length) return;
+    const event = events[position++];
+    const headStatus = verify.querySelector('.head .status');
+    if (event.type === 'end') {
+      mark(verify.querySelector('.head .mark'), 'passed');
+      headStatus.textContent = '已完成 · ' + rows.length + '/' + rows.length;
+      verify.open = false;
+      after.hidden = false;
+      next.disabled = true;
+      stop();
+      return;
+    }
+    const row = rows[event.index];
+    mark(row.querySelector('.mark'), event.type);
+    row.querySelector('.status').textContent = event.type === 'passed' ? '已通过' : '进行中';
+    const done = rows.filter(node => node.querySelector('.mark').dataset.state === 'passed').length;
+    headStatus.textContent = '进行中 · ' + done + '/' + rows.length;
+  }
+  next.addEventListener('click', () => { stop(); advance(); });
+  play.addEventListener('click', () => {
+    if (timer !== null) { stop(); return; }
+    if (position === events.length) request();
+    play.textContent = '暂停';
+    timer = setInterval(advance, 1100);
+  });
+  request();
+</script>
+</html>
