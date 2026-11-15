@@ -26,7 +26,9 @@ def interrupt_trace(value, status='interrupted'):
             part['status'] = status
             part['finished_at'] = trace['finished_at']
         for step in part.get('check_steps', []):
-            if step.get('status') == 'running':
+            if step.get('status') == 'pending':
+                step['status'] = 'not_run'
+            elif step.get('status') == 'running':
                 step['status'] = 'interrupted'
     return trace
 
@@ -110,7 +112,7 @@ class GenerationRecorder:
                     merged = []
                     for step in final_steps:
                         previous = observed.get(step.get('index')) if isinstance(step, dict) else None
-                        if previous and step.get('status') == 'not_run':
+                        if previous and previous.get('status') != 'pending' and step.get('status') == 'not_run':
                             status = 'interrupted' if previous.get('status') == 'running' else previous.get('status')
                             merged.append({**previous, 'status': status})
                         else:
@@ -187,7 +189,9 @@ class GenerationRecorder:
             activity['message'] = message.strip()[:800]
         for part in self.trace['parts']:
             for step in part.get('check_steps', []):
-                if step.get('status') == 'running':
+                if step.get('status') == 'pending':
+                    step['status'] = 'not_run'
+                elif step.get('status') == 'running':
                     step['status'] = 'interrupted'
             self._close(part, status)
         self.trace.update(status=status, finished_at=stamp())

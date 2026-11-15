@@ -204,6 +204,10 @@ def _commit_args(value):
     return _obj(value, {'candidate_digest': _s, 'receipt': _s}, required=('candidate_digest', 'receipt'))
 
 
+_CHECK_PLAN = _array(_shape({"op": _s, "selector": _s, "relative_to": _s, "value": _s,
+                            "start": _number, "end": _number}, required=("op",)))
+
+
 def _generation_part(value):
     if type(value) is not dict:
         _fail()
@@ -223,20 +227,21 @@ def _generation_part(value):
                             "summary": _s, "message": _s, "label": _s,
                             **({"call_args": _shape({})} if name == "artifact_read" else {}),
                             **({"call_args": _shape({
-                                "candidate_digest": _s, "checks": _array(_shape({
-                                    "op": _s, "selector": _s, "relative_to": _s, "value": _s,
-                                    "start": _number, "end": _number}, required=("op",)))
+                                "candidate_digest": _s, "checks": _CHECK_PLAN
                             }, required=("candidate_digest", "checks"))} if name == "artifact_verify" else {}),
+                            **({"call_args": _shape({"parent_digest": _s, "code": _s, "checks": _CHECK_PLAN},
+                                                   required=("parent_digest", "code", "checks"))}
+                               if name == "artifact_propose" else {}),
                             **({"call_args": _commit_args} if name == "artifact_commit" else {}),
                             **({"edit_file": _s,
-                                "edit_args": _shape({"base_digest": _s, "edits": _array(_shape(
+                                "edit_args": _shape({"base_digest": _s, "checks": _CHECK_PLAN, "edits": _array(_shape(
                                     {"field": _s, "old_string": _s, "new_string": _s},
                                     required=("field", "old_string", "new_string")))}, required=("base_digest", "edits")),
                                 "edit_rows": _array(_shape({"kind": _enum("context", "add", "del", "gap"),
                                     "number": _positive, "text": _s}, required=("kind", "text")))}
                                if name == "artifact_edit" else {}),
                             "check_steps": _array(_shape({
-                                "index": _positive, "op": _s, "status": _enum("running", "succeeded", "failed", "not_run", "interrupted"),
+                                "index": _positive, "op": _s, "status": _enum("pending", "running", "succeeded", "failed", "not_run", "interrupted"),
                                 "selector": _s, "relative_to": _s, "value": _s, "start": _number, "end": _number, "feedback": _s,
                             }, required=("op", "status")))},
                     required=("id", "type", "name", "status", "started_at", "duration_ms"))

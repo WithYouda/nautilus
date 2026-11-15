@@ -90,6 +90,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
     if coach:
         executor.update(coach_contract=1, adapter_version=previous['adapter_version'])
     allow_span = previous.get('adapter_version', 2) >= 12
+    inline_checks = previous.get('adapter_version', 2) >= 22
     correct_revision_stop = previous.get('adapter_version', 2) >= 21
     typed_actions = previous.get('adapter_version', 2) >= 18
     visible_guidance = previous.get('adapter_version', 2) >= 20
@@ -116,11 +117,11 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
                                                        explain_check_state=previous.get('adapter_version', 2) >= 19,
                                                        progress=progress, typed_actions=typed_actions, visible_guidance=visible_guidance,
-                                                       edit_result=edit_result, guide_candidate=correct_revision_stop)
+                                                       edit_result=edit_result, guide_candidate=correct_revision_stop, inline_checks=inline_checks)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
-                initial = revision_prompt(initial, local_edits=local_edits)
+                initial = revision_prompt(initial, local_edits=local_edits, inline_checks=inline_checks)
         executor['artifact_source'] = artifact.reference
     elif creator:
         state.artifact_revision = creator

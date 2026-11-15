@@ -14,7 +14,7 @@ export type ProcessPart = {
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
   call_args?: Record<string, unknown>;
   edit_args?: EditArgs; edit_file?: string; edit_rows?: EditRow[];
-  check_steps?: Array<{ index?: number; op: string; status: 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
+  check_steps?: Array<{ index?: number; op: string; status: 'pending' | 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
 type KnowledgeToolResult = { status?: ProcessStatus; references?: KnowledgeReference[]; count?: number; has_more?: boolean; complete?: boolean; unreadable_count?: number };
 export type GenerationTrace = {
@@ -135,15 +135,16 @@ function ShortArtifactCall({ part }: { part: ProcessPart }) {
   const verify = part.name === 'artifact_verify';
   if (!args && !verify) return <small>{part.name} · 未记录参数</small>;
   const digest = args?.candidate_digest;
-  const preview = verify
+  const proposal = part.name === 'artifact_propose';
+  const preview = proposal ? 'artifact_propose({parent_digest: …, code: …, checks: […]})' : verify
     ? (typeof digest === 'string' ? `artifact_verify({candidate_digest: "${digest.slice(0, 8)}…", checks: […]})` : 'artifact_verify(…)')
     : part.name + '({' + Object.entries(args ?? {}).map(([key, value]) => key + ': ' + JSON.stringify(value)).join(', ') + '})';
   return <div className="artifact-edit-detail">
     <button className="artifact-edit-command" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <code>{preview}</code><ChevronRight size={14}/>
     </button>
-    {expanded && (args ? <pre aria-label={verify ? '完整检查命令' : '完整参数'}>{verify
-      ? 'artifact_verify(' + JSON.stringify(args, null, 2) + ')' : JSON.stringify(args, null, 2)}</pre> : <small>未记录完整参数</small>)}
+    {expanded && (args ? <pre aria-label={proposal ? '完整修改命令' : verify ? '完整检查命令' : '完整参数'}>{verify || proposal
+      ? part.name + '(' + JSON.stringify(args, null, 2) + ')' : JSON.stringify(args, null, 2)}</pre> : <small>未记录完整参数</small>)}
   </div>;
 }
 
@@ -151,8 +152,9 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
   const active = streaming && part.status === 'running';
   const shortCall = part.name === 'artifact_read' || part.name === 'artifact_commit';
   const verify = part.name === 'artifact_verify';
+  const combined = Boolean(part.edit_args?.checks || (part.name === 'artifact_propose' && part.call_args?.checks));
   const compact = shortCall || part.label === '读取交互内容运行说明';
-  const shouldOpen = verify ? streaming : active && !compact;
+  const shouldOpen = active && !compact;
   const [open, setOpen] = useState(shouldOpen);
   const [showDetail, setShowDetail] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -191,25 +193,7 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
     if (list && open && active && followChecks.current) list.scrollTop = list.scrollHeight;
   }, [part.check_steps, open, active]);
   if (action) {
-    const expandable = Boolean(verify || shortCall || part.edit_args || part.summary || part.message || part.check_steps?.length);
-    return <div className="ai-process-step ai-process-tool">
-      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        {active ? <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />
-          : part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
-            : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
-              : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button> : <div className="ai-process-step-head">
-        {part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
-          : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
-            : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
-      </div>}
-      {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        {shortCall || verify ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
-        {!verify && checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
-        {!verify && !shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
-        {part.message && (!verify || (part.status !== 'succeeded' && !part.check_steps?.some(step => step.status === 'failed' && step.feedback))
-          || !part.check_steps?.length) && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
-        {!!part.check_steps?.length && <ol ref={checkListRef} className="ai-process-check-steps" onScroll={event => {
+    const checkList = !!part.check_steps?.length && <ol ref={checkListRef} className="ai-process-check-steps" onScroll={event => {
           const list = event.currentTarget;
           followChecks.current = list.scrollHeight - list.clientHeight - list.scrollTop < 16;
         }}>{part.check_steps.map((step, index) => {
@@ -225,15 +209,37 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
               {step.start !== undefined && step.end !== undefined && <span>范围：{step.start}–{step.end}</span>}
               {step.feedback && <p role="alert">{step.feedback}</p>}
             </>;
-          return <li key={`${rowNumber}-${step.op}`} data-status={step.status} className={verify ? 'artifact-check-result' : undefined}>
-            {verify ? <details>
+          return <li key={`${rowNumber}-${step.op}`} data-status={step.status} className={verify || combined ? 'artifact-check-result' : undefined}>
+            {verify || combined ? <details>
               <summary>{mark}{title}{status}<ChevronRight size={13} aria-hidden="true" /></summary>
               <div className="ai-process-check-copy"><code>{step.op}</code>{details}</div>
             </details> : <>{mark}<div className="ai-process-check-copy">
               <div className="ai-process-check-heading">{title}{status}</div>{details}
             </div></>}
           </li>;
-        })}</ol>}
+        })}</ol>;
+    const expandable = Boolean(verify || shortCall || part.edit_args || part.summary || part.message || part.check_steps?.length);
+    return <div className="ai-process-step ai-process-tool">
+      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        {active ? <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />
+          : part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
+            : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
+              : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button> : <div className="ai-process-step-head">
+        {part.status === 'succeeded' ? <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />
+          : part.status === 'failed' ? <CircleAlert className="ai-process-check-failed" size={16} aria-hidden="true" />
+            : <PanelsTopLeft size={15} aria-hidden="true" />}<span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
+      </div>}
+      {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
+        {shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
+        {!combined && !verify && checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
+        {!combined && !verify && !shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
+        {part.message && ((!verify && !combined) || (part.status !== 'succeeded' && !part.check_steps?.some(step => step.status === 'failed' && step.feedback))
+          || !part.check_steps?.length) && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
+        {combined ? <details className="artifact-inline-checks" open={active}>
+          <summary>检查作品 <small>{active && part.check_steps?.every(step => step.status === 'pending')
+            ? '待检查' : status}</small></summary>{checkList}
+        </details> : checkList}
       </div>}
     </div>;
   }
@@ -261,7 +267,7 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
 }
 
 const checkLabels: Record<string, string> = { visible: '可见性', text: '文字', click: '点击', fill: '输入', absent: '元素不存在', value: '输入值', state: '界面状态', reload: '刷新', horizontal_span: '横向布局' };
-const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { running: '进行中', succeeded: '已通过', failed: '未通过', not_run: '未执行', interrupted: '未完成' };
+const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { pending: '待检查', running: '进行中', succeeded: '已通过', failed: '未通过', not_run: '未执行', interrupted: '未完成' };
 
 function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
   return <div className="ai-process-group" aria-label="思考与工具调用过程">

@@ -100,7 +100,8 @@ def reload(chats, owner, run_id):
     from .artifact_revision import CONTRACT, revision_prompt
     executor = snapshot.get('executor') or {}
     if executor.get('artifact_contract') == CONTRACT:
-        messages = revision_prompt(messages, local_edits=executor.get('adapter_version', 2) >= 3)
+        messages = revision_prompt(messages, local_edits=executor.get('adapter_version', 2) >= 3,
+                                   inline_checks=executor.get('adapter_version', 2) >= 22)
     if executor.get('creation_contract') == CONTRACT:
         from .artifact_creation import creation_prompt
         compact = not executor.get('artifact_contract') and (snapshot.get('presentation') or {}).get('mode','model') == 'model'

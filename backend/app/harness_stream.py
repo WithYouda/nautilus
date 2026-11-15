@@ -15,7 +15,7 @@ import re
 
 from typing import Protocol
 from .function_tools import ToolCall
-from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError
+from .harness_model import HarnessModelSession, HarnessTool, HarnessToolError, active_tool_call
 from .harness_search import WEB_TOOLS, SearchLookup, public_parameters, search_schema
 from .harness_process import run_harness
 from .harness_journal import HarnessJournalError
@@ -129,7 +129,8 @@ def _artifact_result_summary(name, args, outcome):
         if detail.startswith(("请选择本轮已通过的检查编号", "请用检查通过时返回", "这个候选或检查回执", "此版本没有通过", "本轮已选择另一个")):
             return "提交回执未匹配：" + _trim_activity_text(detail, 220)
         return "提交作品失败，请核对本轮已通过的检查编号。"
-    if name not in _ARTIFACT_TOOLS or not isinstance(outcome, dict):
+    if not isinstance(outcome, dict) or (name not in _ARTIFACT_TOOLS and not (
+            name in {"artifact_edit", "artifact_propose"} and isinstance(args, dict) and "checks" in args)):
         return None
     if name == "artifact_create" and args == {} and not outcome.get("is_error"):
         return "已返回操作说明；本次没有创建作品候选。"
@@ -184,9 +185,9 @@ def _artifact_result_summary(name, args, outcome):
     return "作品检查已返回结果。"
 
 
-def _artifact_check_steps(name, args, outcome=None):
+def _artifact_check_steps(name, args, outcome=None, *, requested=False):
     """Project the submitted plan and host receipt without retaining candidate source."""
-    if name not in _ARTIFACT_CHECK_TOOLS or not isinstance(args, dict) or not isinstance(args.get("checks"), list):
+    if name not in _ARTIFACT_CHECK_TOOLS | {"artifact_edit", "artifact_propose"} or not isinstance(args, dict) or not isinstance(args.get("checks"), list):
         return None
     report = None
     if isinstance(outcome, dict) and isinstance(outcome.get("content"), str):
@@ -209,8 +210,8 @@ def _artifact_check_steps(name, args, outcome=None):
         if not isinstance(check, dict) or not isinstance(check.get("op"), str):
             continue
         step_id = f"{index}.{check['op']}"
-        if outcome is None:
-            status = "running"
+        if requested:
+            status = "pending"
         elif step_id in completed or passed:
             status = "succeeded"
         elif step_id == failed:
@@ -250,17 +251,17 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 21
+    adapter_version: int = 22
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
         event_queue = asyncio.Queue()
         def artifact_progress(call_id, step):
             event_queue.put_nowait(('chunk', ProviderChunk('tool_progress', json.dumps(
-                {'call_id': call_id, 'check_step': step}, ensure_ascii=False))))
+                {'call_id': active_tool_call.get() or call_id, 'check_step': step}, ensure_ascii=False))))
         def edit_result(call_id, rows):
             event_queue.put_nowait(('chunk', ProviderChunk('tool_progress', json.dumps(
-                {'call_id': call_id, 'edit_rows': rows}, ensure_ascii=False))))
+                {'call_id': active_tool_call.get() or call_id, 'edit_rows': rows}, ensure_ascii=False))))
         if conversation is not None:
             from .harness_conversation import prepare
             chats, state = conversation
@@ -419,14 +420,16 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         if kind == 'tool_start':
             if name == 'artifact_read' and args == {}:
                 data['call_args'] = args
-            elif name == 'artifact_verify' and isinstance(args, dict) and set(args) == {'candidate_digest', 'checks'}:
+            elif name in {'artifact_verify', 'artifact_propose'} and isinstance(args, dict) and 'checks' in args:
                 from .artifact_revision import check_plan
                 try:
                     check_plan(args['checks'], allow_span=True)
                 except HarnessToolError:
                     pass
                 else:
-                    if isinstance(args['candidate_digest'], str):
+                    if (name == 'artifact_verify' and set(args) == {'candidate_digest', 'checks'} and isinstance(args['candidate_digest'], str)
+                        or name == 'artifact_propose' and set(args) == {'parent_digest', 'code', 'checks'}
+                        and all(isinstance(args[k], str) for k in ('parent_digest', 'code'))):
                         data['call_args'] = args
             elif name == 'artifact_commit' and isinstance(args, dict):
                 if set(args) == {'choice'} and type(args['choice']) is int:
@@ -434,13 +437,17 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 elif set(args) == {'candidate_digest', 'receipt'} and all(isinstance(v, str) for v in args.values()):
                     data['call_args'] = args
             if name == 'artifact_edit' and edit_file_name and isinstance(args, dict):
-                from .artifact_revision import validate_edit
+                from .artifact_revision import check_plan, validate_edit
                 try:
-                    validate_edit(args)
+                    validate_edit({key: val for key, val in args.items() if key != 'checks'})
+                    if 'checks' in args:
+                        check_plan(args['checks'], allow_span=True)
                 except HarnessToolError:
                     pass
                 else:
                     data.update(edit_args=args, edit_file=edit_file_name)
+            if name in {'artifact_edit', 'artifact_propose', 'artifact_verify'} and ('edit_args' in data or 'call_args' in data) and 'checks' in args:
+                data['check_steps'] = _artifact_check_steps(name, args, requested=True)
             pending_starts[call_id] = data
             label = _artifact_call_label(name, args)
             if label:

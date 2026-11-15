@@ -475,3 +475,75 @@ def test_scoped_edits_and_original_diagnoses_use_distinct_receipts(journal_world
     second = json.loads(asyncio.run(revision.edit({'base_digest':result['candidate_digest'],'edits':[update]})))
     assert second['parent_digest'] == parent and len(revision.records('artifact_candidate')) == 2
     assert canonical(definition['spec']) == canonical(json.loads(code))
+
+
+@pytest.mark.parametrize('wrong_selector', [False, True], ids=['edit-and-check', 'proposal-and-recheck'])
+def test_inline_revision_from_chat(tmp_path, monkeypatch, wrong_selector):
+    from app.generation_trace import GenerationRecorder
+    from app.sync_snapshot import export_run_snapshot
+    require_core()
+    spec = {'version': 2, 'initialHeight': 100, 'css': '', 'jsFunctions': '', 'jsExpressions': [],
+            'html': '<svg width="80" height="40"><rect id="lens" width="60" height="25" fill="blue"/></svg>'}
+    checks = [{'op': 'visible', 'selector': '#lens[fill="black"]'}]
+    modify = 'artifact_propose' if wrong_selector else 'artifact_edit'
+    observed, calls = [], []
+    original = GenerationRecorder.observe
+
+    def observe(recorder, chunk):
+        original(recorder, chunk)
+        if chunk.kind in {'tool_start', 'tool_progress', 'tool_end'} and recorder.trace['parts']:
+            part = recorder.trace['parts'][-1]
+            if part.get('name') in (modify, 'artifact_verify') and part.get('check_steps'):
+                observed.append((part['name'], part['status'], part['check_steps'][0]['status']))
+    monkeypatch.setattr(GenerationRecorder, 'observe', observe)
+
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': '作品'}}]})
+        schemas = {t['function']['name']: t['function'] for t in body.get('tools', [])}
+        results = [json.loads(m['content'].removeprefix('Error: ')) for m in body['messages'] if m['role'] == 'tool']
+        def call(name, args):
+            assert name in schemas
+            calls.append(name)
+            return {'delta': {'tool_calls': [{'index': 0, 'id': str(uuid4()), 'type': 'function',
+                    'function': {'name': name, 'arguments': json.dumps(args)}}]}, 'finish_reason': 'tool_calls'}
+        if 'artifact_read' not in schemas:
+            event = answer_chunk('原作品\n```open-generative-ui\n' + json.dumps(spec) + '\n```')
+        elif not results:
+            event = call('artifact_read', {})
+        elif len(results) == 1:
+            assert 'checks' in schemas[modify]['parameters']['properties']
+            if wrong_selector:
+                event = call(modify, {'parent_digest': results[0]['digest'],
+                    'code': json.dumps({**spec, 'html': spec['html'].replace('blue', 'black')}),
+                    'checks': [{'op': 'visible', 'selector': '#missing'}]})
+            else:
+                event = call(modify, {'base_digest': results[0]['digest'], 'edits': [
+                    {'field': 'html', 'old_string': 'fill="blue"', 'new_string': 'fill="black"'}], 'checks': checks})
+        elif results[-1].get('passed') is False:
+            assert 'choice' not in results[-1] and 'artifact_commit' not in schemas
+            event = call('artifact_verify', {'candidate_digest': results[-1]['candidate_digest'], 'checks': checks})
+        elif results[-1].get('passed') is True:
+            assert results[-1]['candidate_digest'] == results[1]['candidate_digest']
+            event = call('artifact_commit', {'choice': results[-1]['choice']})
+        else:
+            event = answer_chunk('镜片已改为黑色。')
+        return httpx.Response(200, text=chat_stream(event))
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '画一副风镜')
+        answer, frames, _ = send(client, cid, '把镜片改为黑色', parent_message_id=old['id'])
+        assert frames[-1][1]['status'] == 'succeeded', frames[-1]
+        assert calls == ['artifact_read', modify, *(['artifact_verify'] if wrong_selector else []), 'artifact_commit']
+        assert (modify, 'running', 'pending') in observed and (modify, 'running', 'running') in observed
+        assert (modify, 'running', 'failed' if wrong_selector else 'succeeded') in observed
+        assert 'fill="black"' in answer['interactive'][0]['spec']['html']
+        run = app.state.database.fetchone('select config_snapshot_json from ai_run where response_message_id=?', (answer['id'],))
+        parts = export_run_snapshot(json.loads(run[0]))['generation_trace']['parts']
+        part = next(p for p in parts if p.get('name') == modify)
+        args = part['call_args'] if wrong_selector else part['edit_args']
+        assert args['checks'][0]['selector'] == ('#missing' if wrong_selector else checks[0]['selector'])

@@ -249,3 +249,37 @@ async def test_offered_tools_follow_receipts_across_calls_and_reopen(journal_wor
     # Pending-call recovery consults the durable receipt even without a new tool dispatch.
     assert revision.recover_check(verified, 'check-1', original=False) == (verdict, False)
     assert len(checker.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_inline_recovery_after_candidate_write(journal_world, monkeypatch):
+    store = journal(journal_world)
+    start(store)
+    code, parent = candidate_code((EXAMPLES/'generated-input-check.json').read_text())
+    definition = {'spec': json.loads(code), 'code': code}
+    source = SimpleNamespace(reference={'digest': parent}, check=lambda: None,
+        bound=lambda _: (definition, None), resolve=lambda _: canonical({'submitted_state': None}))
+    checker = Checker()
+    def reopen():
+        return ArtifactRevision(source, store, checker, numbered_checks=True, inline_checks=True, guide_candidate=True)
+    revision = reopen()
+    args = {'base_digest': parent, 'edits': [{'field': 'jsFunctions', 'old_string': 'moves.pop();',
+            'new_string': 'moves.splice(-2,2);'}], 'checks': [{'op': 'visible', 'selector': '#undo'}]}
+    def cut(*_):
+        raise InterruptedError('candidate saved before check')
+    monkeypatch.setattr(revision, 'finish_candidate', cut)
+    with pytest.raises(InterruptedError):
+        await revision.edit(args, 's2-c1')
+    resumed = reopen()
+    result, error = resumed.recover_edit(args, 's2-c1')
+    assert not error and not checker.calls
+    candidate = json.loads(result)
+    assert 'choice' not in candidate and not resumed.pending_delivery()['verified']
+    check_args = {'candidate_digest': candidate['candidate_digest'], 'checks': args['checks']}
+    receipt = await resumed.verify(check_args, 's3-c1')
+    assert json.loads(receipt)['choice'] == 1
+    # If the host stopped after the check write and before the call reply, recovery
+    # can retrieve the exact verdict (including a reused receipt) without execution.
+    assert reopen().recover_check(check_args, 's3-c1', original=False) == (receipt, False)
+    assert reopen().recover_edit(args, 's2-c1') == (receipt, False)
+    assert len(checker.calls) == len(resumed.records('artifact_candidate')) == 1

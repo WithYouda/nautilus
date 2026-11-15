@@ -126,12 +126,15 @@ def fence(code):
     return '\n\n```open-generative-ui\n' + code + '\n```'
 
 
-def revision_prompt(messages, *, local_edits=True):
+def revision_prompt(messages, *, local_edits=True, inline_checks=False):
     messages = [dict(message) for message in messages]
     if local_edits:
         messages[0]['content'] += ('\n本轮有当前作品。先用artifact_read读取。修复报错时用artifact_inspect在原版复现。'
             '只修局部行为时优先用artifact_edit逐字替换必要片段，保留其他内容；需要整体改写时使用artifact_propose。'
-            '候选用artifact_verify检查实际操作和刷新，再用artifact_commit提交。另做独立作品用artifact_create；宿主负责附上作品。')
+            + ('修改时在同一次调用中附上 checks，只核对本次要求及受影响的行为。通过就用返回的 choice 调用 artifact_commit；'
+               '需要换检查计划时对同一候选调用 artifact_verify。' if inline_checks else
+               '候选用artifact_verify检查实际操作和刷新，再用artifact_commit提交。') +
+            '另做独立作品用artifact_create；宿主负责附上作品。')
         return messages
     messages[0]['content'] += ('\n本轮有当前作品。修改它时先artifact_read，使用artifact_propose、artifact_verify、artifact_commit。'
         '检查实际操作、刷新状态和用户指定的改变；失败时按检查结果修正。若要另做独立作品，用artifact_create给出完整定义。'
@@ -202,7 +205,7 @@ class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
                  task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None, visible_guidance=False,
-                 guide_candidate=False):
+                 guide_candidate=False, inline_checks=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -210,6 +213,7 @@ class ArtifactRevision:
         self.numbered_checks = numbered_checks
         self.locate_source = locate_source
         self.task_guidance = task_guidance
+        self.inline_checks = inline_checks
         self.guide_candidate = guide_candidate
         self.edit_result = edit_result
         self.progress = progress
@@ -230,14 +234,34 @@ class ArtifactRevision:
             raise HarnessToolError('这个候选或检查回执不属于本次修改')
         return json.loads(row['result_json'])
 
-    async def propose(self, args):
-        strings(args, ('parent_digest', 'code'))
+    def modification_fields(self, args):
+        if self.inline_checks and isinstance(args, dict) and 'checks' in args:
+            check_plan(args['checks'], allow_span=self.allow_span)
+            return {key: value for key, value in args.items() if key != 'checks'}
+        return args
+
+    def validate_proposal(self, args):
+        strings(self.modification_fields(args), ('parent_digest', 'code'))
+
+    def validate_modification(self, args):
+        validate_edit(self.modification_fields(args))
+
+    async def finish_candidate(self, candidate, args, call_id):
+        if 'checks' not in args:
+            return candidate
+        version = json.loads(candidate)['candidate_digest']
+        if call_id is None:
+            raise HarnessToolError('作品检查缺少宿主调用编号')
+        return await self.verify({'candidate_digest': version, 'checks': args['checks']}, call_id)
+
+    async def propose(self, args, call_id=None):
+        self.validate_proposal(args)
         if args['parent_digest'] != self.parent:
             raise HarnessToolError('原作品版本已变化，请重新读取')
         self.source.resolve(self.source.reference)
         if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
-        return self.store_candidate(args['code'])
+        return await self.finish_candidate(self.store_candidate(args['code']), args, call_id)
 
     def candidate_receipt(self, meta):
         if self.guide_candidate:
@@ -260,7 +284,7 @@ class ArtifactRevision:
         return definition['code'] if base == self.parent else self.result('artifact_candidate', 'candidate:' + base)['code']
 
     async def edit(self, args, call_id=None):
-        validate_edit(args)
+        self.validate_modification(args)
         if self.records('artifact_standalone') or self.records('artifact_new_candidate'):
             raise HarnessToolError('本轮已生成独立作品')
         before = self.edit_base(args)
@@ -269,9 +293,9 @@ class ArtifactRevision:
         if call_id and self.edit_result:
             from .artifact_edit_view import changed_lines
             self.edit_result(call_id, changed_lines(before, after))
-        return result
+        return await self.finish_candidate(result, args, call_id)
 
-    def recovered_candidate(self, raw):
+    def recovered_candidate(self, raw, args, call_id):
         try:
             code, candidate = candidate_code(raw)
         except HarnessToolError:
@@ -282,17 +306,22 @@ class ArtifactRevision:
             return None
         if stored['code'] != code:
             raise HarnessJournalError('effect_conflict')
+        if self.inline_checks and 'checks' in args:
+            check_args = {'candidate_digest': candidate, 'checks': args['checks']}
+            recovered = self.recover_check(check_args, call_id, original=False)
+            if recovered is not None:
+                return recovered
         return self.candidate_receipt(meta), False
 
     def recover_proposal(self, args, call_id):
         if args['parent_digest'] != self.parent:
             return None
         self.source.resolve(self.source.reference)
-        return self.recovered_candidate(args['code'])
+        return self.recovered_candidate(args['code'], args, call_id)
 
     def recover_edit(self, args, call_id):
         try:
-            return self.recovered_candidate(apply_edits(self.edit_base(args), args['edits']))
+            return self.recovered_candidate(apply_edits(self.edit_base(args), args['edits']), args, call_id)
         except HarnessToolError:
             return None  # No completed candidate for this edit.
 
@@ -340,6 +369,10 @@ class ArtifactRevision:
         kind = 'artifact_diagnosis' if original else 'artifact_verdict'
         receipt = self.journal.applied_effect(key,kind,info)
         if receipt is None:
+            if not original and self.inline_checks:
+                reused = previous_pass(self.records(kind), key, info)
+                if reused is not None:
+                    return canonical(reused), False
             return None
         if receipt.get('receipt') != key or any(receipt.get(k) != v for k,v in info.items()):
             raise HarnessJournalError('effect_conflict')
@@ -435,19 +468,29 @@ class ArtifactRevision:
         commit_description = '选择通过检查的候选随本轮回答发布。提交后用简短文字回答，由宿主附上作品。'
         commit_fields = {'candidate_digest': string, 'receipt': string}
         if self.numbered_checks:
-            commit_description += '只传 artifact_verify 通过时返回的整数 choice。'
+            commit_description += ('只传检查通过时返回的整数 choice。' if self.inline_checks else '只传 artifact_verify 通过时返回的整数 choice。')
             commit_fields = {'choice': {'type': 'integer'}}
         async def unavailable(args):
             raise HarnessToolError('作品操作缺少本轮宿主')
+        def modification_schema(name, description, fields):
+            schema = tool_schema(name, description, fields)
+            if self.inline_checks:
+                schema['parameters']['properties']['checks'] = {'type': 'array', 'items': step}
+                schema['description'] += (' 通常随本次修改提供 checks，宿主会在同一调用中运行。只验证用户所改或受影响的行为；'
+                                          '加载和刷新状态由宿主核对。通过后用 choice 提交，复查只需使用已有候选。')
+            return schema
+
         tools = [
             HarnessTool(tool_schema('artifact_create', '仅用于用户要另做独立作品。提供完整JSON，宿主随回答附上；不继承旧作品状态。'
                 '修改当前作品请用artifact_propose。', {'code': string}), lambda a: strings(a, ('code',)), self.create),
-            HarnessTool(tool_schema('artifact_propose', '修改当前作品时先读取原版并提交完整候选JSON。后续必须检查并提交，通过前不覆盖原版。',
-                {'parent_digest': string, 'code': string}), lambda a: strings(a, ('parent_digest', 'code')), self.propose, recover_result=self.recover_proposal),
-            HarnessTool(tool_schema('artifact_edit', '局部修复优先逐字替换。base_digest为原版或本轮候选摘要，field为html、css、'
+            HarnessTool(modification_schema('artifact_propose', '修改当前作品时先读取原版并提交完整候选JSON。后续必须检查并提交，通过前不覆盖原版。',
+                {'parent_digest': string, 'code': string}), self.validate_proposal, self.propose, execute_scoped=self.propose if self.inline_checks else None,
+                recover_result=self.recover_proposal, step_receipt=self.inline_checks),
+            HarnessTool(modification_schema('artifact_edit', '局部修复优先逐字替换。base_digest为原版或本轮候选摘要，field为html、css、'
                 'jsFunctions或jsExpressions.索引。每个old_string必须唯一，全部成功后返回新候选摘要；仍须检查和提交。',
                 {'base_digest': string, 'edits': {'type': 'array', 'items': parameters({
-                    'field': string, 'old_string': string, 'new_string': string})}}), validate_edit, self.edit, execute_scoped=self.edit, recover_result=self.recover_edit),
+                    'field': string, 'old_string': string, 'new_string': string})}}), self.validate_modification, self.edit, execute_scoped=self.edit,
+                recover_result=self.recover_edit, step_receipt=self.inline_checks),
             HarnessTool(tool_schema('artifact_inspect', '在原作品按给定动作复现故障。用artifact_read的digest；checks与artifact_verify相同。'
                 '原版结果仅用于诊断。' + ('浏览器能定位时，source_location 给出原字段、行列和片段。'
                 '结合原代码定位原因，局部故障用 artifact_edit 修必要处。' if self.locate_source else ''),
@@ -457,6 +500,7 @@ class ArtifactRevision:
             HarnessTool(tool_schema('artifact_verify', '实际运行候选。按次序指定CSS选择器的click/fill、visible/absent/text/value断言、reload或state断言。'
                 'text/fill的value为字符串，state的value为JSON字符串。检查用户要求和需保留的行为；失败后修正。' +
                 ('每次调用都从同一初始状态在独立页面开始。一次调用内的动作按顺序执行。检查中的点击只影响该次检查页面，无需另一次调用恢复，也不会改变发布作品的状态。' if self.explain_check_state else '') +
+                ('修改时可随工具附 checks。此工具用于已有候选的补检或复查；已有符合要求的 choice 就直接提交。' if self.inline_checks else '') +
                 (CHECK_COVERAGE_GUIDE if self.task_guidance else '') +
                 (SPAN_GUIDE if self.allow_span else ''),
                 {'candidate_digest': string, 'checks': {'type': 'array', 'items': step}}),

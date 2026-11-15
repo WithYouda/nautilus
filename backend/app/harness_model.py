@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 from contextlib import aclosing
+from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 import time
@@ -22,6 +23,10 @@ from .harness_usage import deepseek_usage, finalize_observation, usage_observati
 from .harness_journal import canonical, digest, HarnessJournalError
 from .provider_network import ProviderDiagnostics
 from .providers import ProviderError
+
+
+# Progress is displayed under the provider call while storage uses a scoped receipt key.
+active_tool_call = ContextVar('active_tool_call', default=None)
 
 
 class _CorrectRevisionStop(Exception):
@@ -655,6 +660,7 @@ class HarnessModelSession:
         if len(self.executing) >= self.max_parallel_tools:
             raise _protocol('工具并发超过宿主预算')
         self.executing.add(call_id)
+        active_call = active_tool_call.set(call_id)
         try:
             if tool.check_dispatch is not None:
                 tool.check_dispatch()
@@ -708,6 +714,7 @@ class HarnessModelSession:
             self.save_checkpoint('awaiting_tools')
             return {"error": message}
         finally:
+            active_tool_call.reset(active_call)
             self.executing.discard(call_id)
 
     def _tool_outcome(self, content):
