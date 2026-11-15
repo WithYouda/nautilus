@@ -1,12 +1,16 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前ARM64 v40（`2026.11.12.40`）包含实时回答过程与失败检查详情；已于2026-11-12在原`Nautilus_S5_Check / emulator-5720`由v39保留数据覆盖安装并打开。模拟器只完成启动核对，交互和小米13真机体验待作者反馈，不以模拟器验收代替真机验收。v39曾交付作者自行上传手机试用。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前 ARM64 正式包为 v41（2026.11.15.41），已交付 Windows 下载目录。上一版 v40 曾在模拟器启动；v41 的设备运行待体验。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 40（`2026.11.12.40`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 41（`2026.11.15.41`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v41 APK 交付（2026-11-15）
+
+`Downloads/Nautilus/学海无涯-20261115-v41-独立运行.apk`，111475430 字节，SHA-256 `3bcc0f43176938213ef60d41e3c799fbcaa88d836476da8a9dfb5dac5cd2e733`。沿用正式包名和签名，ARM64 release 构建及 lint 通过。包内 90 个网页文件与电脑端本轮已验证的干净构建一致，8 个作品检查与进度相关的业务模块与源码一致。已核对 16KB ZIP 对齐和下载副本摘要，并清理下载目录中被替代的 v39。v41 尚未在设备安装试用。
 
 ## v40 模拟器构建（2026-11-12）
 
