@@ -126,7 +126,7 @@ def fence(code):
     return '\n\n```open-generative-ui\n' + code + '\n```'
 
 
-def revision_prompt(messages, *, local_edits=True, inline_checks=False):
+def revision_prompt(messages, *, local_edits=True, inline_checks=False, focused_checks=False):
     messages = [dict(message) for message in messages]
     if local_edits:
         messages[0]['content'] += ('\n本轮有当前作品。先用artifact_read读取。修复报错时用artifact_inspect在原版复现。'
@@ -135,6 +135,12 @@ def revision_prompt(messages, *, local_edits=True, inline_checks=False):
                '需要换检查计划时对同一候选调用 artifact_verify。' if inline_checks else
                '候选用artifact_verify检查实际操作和刷新，再用artifact_commit提交。') +
             '另做独立作品用artifact_create；宿主负责附上作品。')
+        if focused_checks:
+            messages[0]['content'] += (
+                ' 先确定这次用户能看到的变化，为每个独立目标选择能在改错时失败的最小断言。'
+                '纯外观修改只核对改动部件的实际外观属性，例如两处配色分别核对各自的填充；已命中可见部件就省去容器可见性。'
+                '同步更新描述不必逐字核对整段标题。仅在用户要求文字、控件或持久状态变化，或修改确实影响它们时才检查。'
+                'click/fill 用于触发待验证的结果。宿主已负责加载与刷新，勿为凑回归项操作无关按钮、读取默认控件值或重复核对状态。')
         return messages
     messages[0]['content'] += ('\n本轮有当前作品。修改它时先artifact_read，使用artifact_propose、artifact_verify、artifact_commit。'
         '检查实际操作、刷新状态和用户指定的改变；失败时按检查结果修正。若要另做独立作品，用artifact_create给出完整定义。'

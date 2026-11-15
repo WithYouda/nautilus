@@ -121,7 +121,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):
-                initial = revision_prompt(initial, local_edits=local_edits, inline_checks=inline_checks)
+                initial = revision_prompt(initial, local_edits=local_edits, inline_checks=inline_checks,
+                                          focused_checks=previous.get('adapter_version', 2) >= 23)
         executor['artifact_source'] = artifact.reference
     elif creator:
         state.artifact_revision = creator

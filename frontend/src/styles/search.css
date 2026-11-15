@@ -225,4 +225,7 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .artifact-check-result summary>svg{color:var(--muted);flex:none}
 .artifact-check-result details[open]>summary>svg{transform:rotate(90deg)}
 .artifact-check-result .ai-process-check-copy{padding:0 6px 8px 28px}
-.artifact-inline-checks>summary{cursor:pointer;color:var(--ink);font-weight:600;padding:5px 0}
+.artifact-inline-checks{margin:6px 0 0 8px}
+.artifact-inline-checks>summary{list-style:none}
+.artifact-inline-checks>summary::-webkit-details-marker{display:none}
+.artifact-inline-checks[open]>summary>svg:last-child{transform:rotate(180deg)}
