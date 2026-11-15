@@ -564,9 +564,9 @@ class ArtifactRevision:
                 'candidates':[json.loads(row['result_json'])['candidate_digest'] for row in candidates if row['state']=='applied'],
                 'verified':checks,'remaining':instruction if checks else '候选仍需实际检查，再选择交付。'}
 
-    async def publication(self, text):
+    async def publication(self, text, *, final_text=None):
         if self.creator is not None and self.creator.started():
-            return await self.creator.publication(text)
+            return await self.creator.publication(text, final_text=final_text)
         commits = self.records('artifact_commit')
         if not commits:
             if self.records('artifact_candidate'):

@@ -27,6 +27,8 @@
     const styleValue = Function.prototype.call.bind(CSSStyleDeclaration.prototype.getPropertyValue);
     const rectX = get(DOMRectReadOnly.prototype, 'x'), rectY = get(DOMRectReadOnly.prototype, 'y');
     const rectW = get(DOMRectReadOnly.prototype, 'width'), rectH = get(DOMRectReadOnly.prototype, 'height');
+    const textOf = get(Node.prototype, 'textContent'), innerText = get(HTMLElement.prototype, 'innerText');
+    const trim = Function.prototype.call.bind(String.prototype.trim);
     const input = get(HTMLInputElement.prototype, 'value'), checked = get(HTMLInputElement.prototype, 'checked');
     const inputType = get(HTMLInputElement.prototype, 'type');
     const setInput = Function.prototype.call.bind(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set);
@@ -66,6 +68,34 @@
     }
     port.onmessage = event => {
       const { key, selector, first, rangeValue, relativeTo } = data(event);
+      // The private verifier requests a bounded observation using DOM intrinsics
+      // captured before the work runs. Only the parent chooses the assertion.
+      const observation = data(event).observation;
+      if (observation === 'rendered') {
+        const bodies = query('body');
+        const body = item(bodies, 0);
+        let rendered = !!body && rectH(bounds(body)) > 0 && !!trim(innerText(body));
+        const graphics = query('button,input,textarea,select,canvas,svg,img');
+        for (let i = 0; !rendered && i < listSize(graphics); i++) {
+          const el = item(graphics, i), rect = bounds(el);
+          rendered = rectW(rect) > 0 && rectH(rect) > 0 && styleValue(computed(el),'visibility') === 'visible';
+        }
+        send({key, rendered});
+        return;
+      }
+      if (observation === 'element') {
+        const nodes = query(selector), count = listSize(nodes);
+        if (!count || (!first && count !== 1)) { send({key, node: {count}}); return; }
+        const el = item(nodes, 0), rect = bounds(el), tag = tagName(el);
+        const controls = query('input:not([type=file]):not([type=password]),textarea,select');
+        let controlIndex = -1;
+        for (let i = 0; i < listSize(controls); i++) if (item(controls, i) === el) { controlIndex = i; break; }
+        send({key, node: {count, id:id(el), name:attr(el,'name') || '', tag,
+          type:tag === 'input' ? inputType(el) : null, controlIndex, text:trim(textOf(el) || ''),
+          visible:rectW(rect)>0 && rectH(rect)>0 && styleValue(computed(el),'visibility')==='visible',
+          enabled:!matchesSelector(el, ':disabled')}});
+        return;
+      }
       if (relativeTo) {
         send({key,rects:[layout(selector),layout(relativeTo)]});
         return;
@@ -136,9 +166,9 @@
       else window.measuredState = reply.data;
     };
   });
-  window.measureLogicalState = (key, selector = null, first = false, rangeValue = null, relativeTo = null) => {
+  window.measureLogicalState = (key, selector = null, first = false, rangeValue = null, relativeTo = null, observation = null) => {
     const port = ports.get(live()?.contentWindow);
-    if (port) port.postMessage({key, selector, first, rangeValue, relativeTo});
+    if (port) port.postMessage({key, selector, first, rangeValue, relativeTo, observation});
     return !!port;
   };
   window.checkerResetMirror = () => { mirror?.remove(); mirror = null; };

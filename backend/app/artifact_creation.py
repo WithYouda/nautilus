@@ -220,11 +220,17 @@ class ArtifactCreation:
                     'remaining':'新作品尚未选定；按本轮候选摘要完成检查和选定。'}
         return None
 
-    async def publication(self, text):
+    async def publication(self, text, *, final_text=None):
         parsed = definitions(text)
         if self.started():
             chosen = self.selected()
             if chosen is None:
+                # A completed text reply may follow a failed new-work check.
+                # A pre-tool preamble alone, or an embedded candidate, cannot be delivered this way.
+                if final_text and final_text.strip() and not parsed and any(
+                        row['state'] == 'applied' and json.loads(row['result_json']).get('passed') is False
+                        for row in self.records('artifact_new_verdict')):
+                    return None
                 raise ProviderError('新作品没有通过本轮检查。', 'artifact_unverified')
             suffix = '' if parsed else fence(chosen['code'])
             items = definitions(text + suffix)

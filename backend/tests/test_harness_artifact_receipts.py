@@ -283,3 +283,23 @@ async def test_inline_recovery_after_candidate_write(journal_world, monkeypatch)
     assert reopen().recover_check(check_args, 's3-c1', original=False) == (receipt, False)
     assert reopen().recover_edit(args, 's2-c1') == (receipt, False)
     assert len(checker.calls) == len(resumed.records('artifact_candidate')) == 1
+
+
+@pytest.mark.asyncio
+async def test_new_work_text_fallback_keeps_failed_check_without_publishing(journal_world):
+    from app.artifact_revision import fence
+    from app.providers import ProviderError
+    store = journal(journal_world)
+    start(store)
+    checker = Checker()
+    checker.passed = False
+    creator = ArtifactCreation(store, checker, lambda: None)
+    code = (EXAMPLES / 'generated-board.json').read_text().strip()
+    with pytest.raises(HarnessToolError):
+        await creator.create({'code': code}, 'new-board')
+    assert await creator.publication('下面改用文字走棋。', final_text='下面改用文字走棋。') is None
+    for text, final in [('准备棋盘。', ''), (fence(code), fence(code))]:
+        with pytest.raises(ProviderError) as error:
+            await creator.publication(text, final_text=final)
+        assert error.value.kind == 'artifact_unverified'
+    assert not creator.selected() and len(checker.calls) == 1

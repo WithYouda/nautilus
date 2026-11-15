@@ -133,5 +133,23 @@ async def ranges():
     return {'passed':correct['passed'] and not wrong['passed'] and wrong.get('failed_step')=='3.horizontal_span'
             and '横向起止比例' in wrong.get('detail',''),'correct':correct,'shifted':wrong}
 
-cases = {'network':network, 'repair':repair, 'archive':run, 'range':ranges}
+async def noarchive():
+    from android_artifact_view import check
+    class WithoutArchive:
+        def snapshot(self):
+            raise OSError("archive unavailable in this test")
+        def __getattr__(self, name):
+            return getattr(test_view, name)
+    def grade(steps):
+        request = dict(contract='interaction/1', candidate=str(fixture), parent_digest=None,
+                       parent_spec=None, initial=None, checks=steps)
+        return json.loads(check(WithoutArchive(), json.dumps(request)))
+    initial = {'op': 'text', 'selector': '#cell', 'value': 'EMPTY'}
+    black = {**initial, 'value': 'BLACK'}
+    wrong = grade([black])
+    good = grade([initial, {'op':'click', 'selector':'#cell'}, black, {'op':'reload'}, black])
+    return {'passed': good['passed'] and not wrong['passed'] and wrong['failed_step']=='1.text',
+            'moves':good, 'wrong':wrong}
+
+cases = {'noarchive':noarchive, 'network':network, 'repair':repair, 'archive':run, 'range':ranges}
 report = json.dumps(asyncio.run(cases[str(check_name)]()),ensure_ascii=False)

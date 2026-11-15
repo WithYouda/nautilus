@@ -446,7 +446,8 @@ class AiRunManager:
                                 ),
                             )
             if state.artifact_revision and not state.cancel_requested:
-                publication = await state.artifact_revision.publication(state.text)
+                publication = await state.artifact_revision.publication(state.text,
+                    final_text=''.join(state.chunks[state.model_attempt_content_start:]))
                 if publication:
                     state.artifact_publication, suffix = publication
                     if suffix:

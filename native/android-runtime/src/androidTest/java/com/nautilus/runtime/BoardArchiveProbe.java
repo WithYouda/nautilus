@@ -32,10 +32,18 @@ final class BoardArchiveProbe {
         globals.callAttr("__setitem__", "context", context);
         globals.callAttr("__setitem__", "check_name", checkName);
         globals.callAttr("__setitem__", "fixture",asset(test.getContext(), "repair".equals(checkName) ? "n08-broken-curve.json" : "checker-stone.json"));
-        python.getBuiltins().callAttr("exec",asset(test.getContext(),"check_artifact_runtime.py"),globals);
+        String script = asset(test.getContext(), "check_artifact_runtime.py");
+        if ("noarchive".equals(checkName)) {
+            try (ArtifactView view = new ArtifactView(context)) {
+                globals.callAttr("__setitem__", "test_view", view);
+                python.getBuiltins().callAttr("exec", script, globals);
+            }
+        } else {
+            python.getBuiltins().callAttr("exec", script, globals);
+        }
         JSONObject cases = new JSONObject(globals.callAttr("__getitem__","report").toString());
         report.putString("checks",cases.toString());
-        if ("network".equals(checkName) || "repair".equals(checkName) || "range".equals(checkName)) {
+        if ("noarchive".equals(checkName) || "network".equals(checkName) || "repair".equals(checkName) || "range".equals(checkName)) {
             if (!cases.getBoolean("passed")) throw new IllegalStateException("Device check failed: " + cases);
         } else if (!"1.text".equals(cases.getJSONObject("false_claim").optString("failed_step"))
                 || !"1.value".equals(cases.getJSONObject("fake_value").optString("failed_step"))

@@ -12,6 +12,7 @@ export type ProcessPart = {
   started_at: string; finished_at?: string; duration_ms: number;
   text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
+  check_plan?: Array<Record<string, unknown>>;
   call_args?: Record<string, unknown>;
   edit_args?: EditArgs; edit_file?: string; edit_rows?: EditRow[];
   check_steps?: Array<{ index?: number; op: string; status: 'pending' | 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
@@ -148,6 +149,17 @@ function ShortArtifactCall({ part }: { part: ProcessPart }) {
   </div>;
 }
 
+function CreationCheckCall({ part }: { part: ProcessPart }) {
+  const [open, setOpen] = useState(false);
+  const call = <code>{part.name}(…)</code>;
+  if (!part.check_plan) return call;
+  return <div className="artifact-edit-detail">
+    <button type="button" className="artifact-edit-command" aria-label={part.name + ' 检查参数'}
+      aria-expanded={open} onClick={() => setOpen(!open)}>{call}<ChevronRight size={14}/></button>
+    {open && <pre aria-label="检查参数">{JSON.stringify({checks: part.check_plan}, null, 2)}</pre>}
+  </div>;
+}
+
 function ArtifactStatusIcon({ status }: { status: ProcessStatus }) {
   if (status === 'running') return <LoaderCircle className="ai-process-check-spinner" size={16} aria-hidden="true" />;
   if (status === 'succeeded') return <CircleCheck className="ai-process-check-passed" size={16} aria-hidden="true" />;
@@ -160,6 +172,9 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
   const shortCall = part.name === 'artifact_read' || part.name === 'artifact_commit';
   const verify = part.name === 'artifact_verify';
   const combined = Boolean(part.edit_args?.checks || (part.name === 'artifact_propose' && part.call_args?.checks));
+  const createCheck = (part.name === 'artifact_create' || part.name === 'artifact_repair') &&
+    Boolean(part.check_plan || part.check_steps?.length || part.summary?.includes('开始执行作品检查'));
+  const compactCheck = verify || combined || createCheck;
   const compact = shortCall || part.label === '读取交互内容运行说明';
   const shouldOpen = active && !compact;
   const [open, setOpen] = useState(shouldOpen);
@@ -218,8 +233,8 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
               {step.start !== undefined && step.end !== undefined && <span>范围：{step.start}–{step.end}</span>}
               {step.feedback && <p role="alert">{step.feedback}</p>}
             </>;
-          return <li key={`${rowNumber}-${step.op}`} data-status={step.status} className={verify || combined ? 'artifact-check-result' : undefined}>
-            {verify || combined ? <details>
+          return <li key={`${rowNumber}-${step.op}`} data-status={step.status} className={compactCheck ? 'artifact-check-result' : undefined}>
+            {compactCheck ? <details>
               <summary>{mark}{title}{status}<ChevronRight size={13} aria-hidden="true" /></summary>
               <div className="ai-process-check-copy"><code>{step.op}</code>{details}</div>
             </details> : <>{mark}<div className="ai-process-check-copy">
@@ -235,12 +250,12 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
         <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
       {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        {shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
-        {!combined && !verify && checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
-        {!combined && !verify && !shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
-        {part.message && ((!verify && !combined) || (part.status !== 'succeeded' && !part.check_steps?.some(step => step.status === 'failed' && step.feedback))
+        {createCheck ? <CreationCheckCall part={part}/> : shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
+        {!compactCheck && checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
+        {!compactCheck && !shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
+        {part.message && (!compactCheck || (part.status !== 'succeeded' && !part.check_steps?.some(step => step.status === 'failed' && step.feedback))
           || !part.check_steps?.length) && <p role={part.status === 'failed' ? 'alert' : undefined}>{part.message}</p>}
-        {combined ? <details className="ai-process-step artifact-inline-checks" open={active}>
+        {combined || createCheck ? <details className="ai-process-step artifact-inline-checks" open={active}>
           <summary className="ai-process-step-head">
             <ArtifactStatusIcon status={toolStatus} /><span>检查作品</span>
             <small>{status}</small><ChevronDown size={14} aria-hidden="true" />

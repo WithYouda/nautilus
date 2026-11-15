@@ -225,6 +225,7 @@ def _generation_part(value):
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
+                            **({"check_plan": _CHECK_PLAN} if name in {"artifact_create", "artifact_repair"} else {}),
                             **({"call_args": _shape({})} if name == "artifact_read" else {}),
                             **({"call_args": _shape({
                                 "candidate_digest": _s, "checks": _CHECK_PLAN

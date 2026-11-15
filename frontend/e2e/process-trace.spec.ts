@@ -64,13 +64,13 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   const check = responseView.getByRole('button', { name: /制作象棋棋盘.*失败/ });
   await expect(check).toHaveAttribute('aria-expanded', 'false');
   await check.click();
-  await expect(responseView.getByText('提交完整作品定义；开始执行作品检查。')).toBeVisible();
-  await expect(responseView.getByText('实际工具：artifact_create')).toBeVisible();
-  await expect(responseView.getByText('检查执行：本机隔离浏览器')).toBeVisible();
+  await expect(responseView.getByText('artifact_create(…)')).toBeVisible();
+  await responseView.locator('.artifact-inline-checks > summary').click();
+  await responseView.locator('.ai-process-check-steps li').nth(1).locator('summary').click();
   await expect(responseView.locator('.ai-process-check-steps li')).toHaveCount(3);
   await expect(responseView.locator('.ai-process-check-steps li').nth(0)).toHaveAttribute('data-status', 'succeeded');
   await expect(responseView.locator('.ai-process-check-steps li').nth(1)).toHaveAttribute('data-status', 'failed');
-  await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
+  await expect(responseView.locator('li[data-status=failed] [role=alert]')).toContainText('实际显示白方先行');
   await expect(responseView.getByText('预期显示黑方先行，实际显示白方先行。').first()).toBeVisible();
   await expect(responseView.getByText('无法连接提供方：RemoteProtocolError')).toBeVisible();
   await expect(responseView.getByText('先辨认问题')).toHaveCount(0);
@@ -82,7 +82,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   await page.screenshot({ path: '/tmp/nautilus-process-trace-failed.png', fullPage: true });
   await expect(answer.locator(':scope > .search-result-block')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(responseView.getByRole('alert').first()).toContainText('第 2 项文字检查未通过');
+  await expect(responseView.locator('li[data-status=failed] [role=alert]')).toContainText('实际显示白方先行');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '/tmp/nautilus-process-trace-failed-mobile.png', fullPage: true });
 });

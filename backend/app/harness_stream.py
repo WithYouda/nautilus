@@ -446,7 +446,16 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     pass
                 else:
                     data.update(edit_args=args, edit_file=edit_file_name)
-            if name in {'artifact_edit', 'artifact_propose', 'artifact_verify'} and ('edit_args' in data or 'call_args' in data) and 'checks' in args:
+            if name in {'artifact_create', 'artifact_repair'} and isinstance(args, dict) and args.get('checks'):
+                from .artifact_revision import check_plan
+                try:
+                    check_plan(args['checks'], allow_span=True)
+                except HarnessToolError:
+                    pass
+                else:
+                    data['check_plan'] = args['checks']
+            if ('check_plan' in data or (name in {'artifact_edit', 'artifact_propose', 'artifact_verify'}
+                    and ('edit_args' in data or 'call_args' in data) and 'checks' in args)):
                 data['check_steps'] = _artifact_check_steps(name, args, requested=True)
             pending_starts[call_id] = data
             label = _artifact_call_label(name, args)
