@@ -1823,6 +1823,11 @@ function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeCont
     <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
       {message.inherited_from && <small className="ai-inherited-answer">继承的历史回答</small>}
       <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
+      {message.failure && message.status === 'failed' && <details className="ai-run-failure">
+        <summary>错误详情</summary><p>{message.failure.message}</p>
+        <div>错误类型：<code>{message.failure.kind}</code></div>
+        {message.ai_run_id && <div>运行编号：<code>{message.ai_run_id}</code></div>}
+      </details>}
       {message.can_continue && onContinue && <div className="ai-continuation-actions" role="group" aria-label="继续这次回答">
         <p>原回答会保留，续跑结果将作为新的回答版本。</p>
         <button className="button button--quiet ai-retry-button" type="button" disabled={continueDisabled || continuing} onClick={onContinue}>

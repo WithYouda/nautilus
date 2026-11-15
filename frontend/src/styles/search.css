@@ -229,3 +229,5 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .artifact-inline-checks>summary{list-style:none}
 .artifact-inline-checks>summary::-webkit-details-marker{display:none}
 .artifact-inline-checks[open]>summary>svg:last-child{transform:rotate(180deg)}
+
+.ai-run-failure{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.ai-run-failure>summary{cursor:pointer}.ai-run-failure p{margin:6px 0;color:var(--ink)}

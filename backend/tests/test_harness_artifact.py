@@ -314,6 +314,8 @@ def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_av
         failed, events, _ = send(client, cid, '修改棋盘', parent_message_id=old['id'])
         assert events[-1][1]['kind'] == 'artifact_unverified'
         assert failed['status'] == 'failed' and not failed['interactive']
+        assert failed['failure'] == {'kind': 'artifact_unverified', 'message': events[-1][1]['message']}
+        assert '没有提交候选版本' in failed['failure']['message']
         phase = 'standalone'
         new, _, _ = send(client, cid, '另画一条曲线', parent_message_id=old['id'])
         assert new['interactive'][0]['code'] == standalone

@@ -241,6 +241,21 @@ class OpenAIResponsesProvider(_NativeProvider):
         async with aclosing(super()._events(url, payload)) as events:
             async for event, body in events:
                 kind = body.get("type") or event
+                response = _object(body.get("response"))
+                if kind in {"response.incomplete", "response.failed", "error"} or (
+                        kind == "response.completed" and response.get("status") in ("incomplete", "failed")):
+                    reason = _object(response.get("incomplete_details")).get("reason")
+                    error_code = _object(response.get("error") or body.get("error")).get("code") or body.get("code")
+                    if reason == "max_output_tokens":
+                        raise ProviderError("模型服务报告已达到输出长度上限，回答没有生成完整。", kind="output_truncated")
+                    if reason == "content_filter":
+                        raise ProviderError("模型服务停止了本次内容输出。", kind="content_filtered")
+                    if error_code == "context_length_exceeded":
+                        raise ProviderError(CONTEXT_LIMIT_MESSAGE, kind="context_limit")
+                    if error_code == "rate_limit_exceeded":
+                        raise ProviderError("模型服务限制了请求频率，请稍后重试。", kind="rate_limited")
+                    if kind != "response.completed":
+                        raise ProviderError(f"模型服务返回 {kind} 事件，本轮未完成。", kind="upstream_error")
                 if kind == "response.output_text.delta" and isinstance(body.get("delta"), str):
                     emitted.append(body["delta"])
                 elif kind == "response.output_item.done" and isinstance(body.get("output_index"), int):
@@ -325,13 +340,6 @@ class OpenAIResponsesProvider(_NativeProvider):
                 delta = body.get("delta")
                 if isinstance(delta, str) and delta:
                     yield ProviderChunk("reasoning", delta)
-            elif event in {"response.failed", "response.incomplete", "error"}:
-                reason = _object(_object(body.get("response")).get("incomplete_details")).get("reason")
-                if reason == "max_output_tokens":
-                    raise ProviderError("提供方输出达到长度上限，结果不完整", kind="output_truncated")
-                if reason == "content_filter":
-                    raise ProviderError("提供方未返回可用内容", kind="content_filtered")
-                raise ProviderError("提供方未完成回复", kind="upstream_error")
             elif event in {"response.refusal.delta", "response.refusal.done"}:
                 raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
             elif event == "[DONE]":

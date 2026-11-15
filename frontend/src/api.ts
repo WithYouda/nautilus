@@ -582,6 +582,7 @@ export function changeAdaptiveLearning(payload: AdaptiveLearningChange, signal?:
 }
 
 export type AiMessage = {
+  failure?: { kind: string; message: string };
   interactive?: InteractiveDefinition[];
   interactive_attempt?: InteractiveAttempt | null;
   coach?: CoachMessageContext | null;

@@ -101,12 +101,13 @@ async def run_harness(session: HarnessModelSession, *, executable: Path, script:
             error = {'code': exc.code, 'message': '本轮资料或任务范围已不可用：' + exc.code}
         except HarnessJournalError as exc:
             error = {'code': 'journal_' + exc.code, 'message': '执行日志未能完成本步骤：' + exc.code}
-        except Exception:
+        except Exception as exc:
             # An unexpected host failure has no trustworthy tool receipt.
-            error = {"code": "harness_host_failed", "message": "运行宿主未能完成本步骤"}
+            error = {"code": "harness_host_failed", "message": f"本机运行组件出错（{type(exc).__name__}）。"}
         finally:
             if error is not None:
-                host_errors.append({"operation": frame["op"], "code": error["code"]})
+                host_errors.append({"operation": frame["op"], "code": error["code"],
+                                    "message": error["message"], "step": session.steps})
             requests.pop(key, None)
             request_operations.pop(key, None)
             if not closing:

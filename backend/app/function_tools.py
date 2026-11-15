@@ -13,6 +13,7 @@ from typing import Any, AsyncIterator, Literal
 import httpx
 
 from .providers import ProviderChunk, ProviderError, _ThinkStreamParser, _teaching_opening
+from .provider_network import timeout_message
 from .provider_messages import encode_message, message_images
 from .teaching_wire import apply_json_output, output_kind, uses_json
 from .reasoning_wire import apply_reasoning_parameters
@@ -40,9 +41,13 @@ def _bad(message: str = "提供方工具响应格式不正确") -> ProviderError
 
 
 def _args(value: str) -> str:
+    if not isinstance(value, str):
+        raise _bad("模型没有返回 JSON 字符串形式的工具参数，本次工具未执行。")
     ensure_capacity(len(value.encode("utf-8")))
     try:
         parsed = json.loads(value)
+    except json.JSONDecodeError as error:
+        raise _bad(f"模型返回的工具参数不是完整有效的 JSON（第 {error.lineno} 行，第 {error.colno} 列），本次工具未执行。") from error
     except ValueError as error:
         raise _bad("提供方工具参数无法解析") from error
     if not isinstance(parsed, dict):
@@ -339,7 +344,7 @@ class ToolSession:
                 async with client.stream("POST", provider.endpoint, headers=provider._headers(), json=payload) as response:
                     if not response.is_success:
                         raise provider._http_error(response.status_code, await provider._read_limited(response),
-                                                   include_detail=not self._image_data)
+                                                   include_detail=False)
                     async for line in response.aiter_lines():
                         if not line.startswith("data:"):
                             continue
@@ -363,7 +368,7 @@ class ToolSession:
                             diagnostic.capture_usage(event)
                         yield event
         except httpx.TimeoutException as error:
-            raise ProviderError("提供方响应超时", kind="timeout") from error
+            raise ProviderError(timeout_message(error), kind="timeout") from error
         except httpx.HTTPError as error:
             raise ProviderError(f"无法连接提供方：{type(error).__name__}", kind="network_error") from error
 
@@ -497,8 +502,6 @@ class ToolSession:
                 completion = "complete" if status == "completed" else "unknown"
                 if isinstance(response.get("output"), list):
                     response_output = response["output"]
-            elif kind in {"response.failed", "response.incomplete", "error"}:
-                raise ProviderError("提供方未完成回复", kind="upstream_error")
             elif kind in {"response.refusal.delta", "response.refusal.done"}:
                 raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
         if not completed:

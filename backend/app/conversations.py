@@ -11,6 +11,7 @@ from typing import Any
 from .auth import utc_now
 from .credentials import CredentialError, CredentialStore
 from .db import Database
+from .run_failures import LEGACY_GENERIC, LEGACY_UNSUBMITTED, failure_reason
 from .plans import PlanError, PlanService
 from .providers import ProviderConfig, normalize_base_url
 from .help_records import public_help, record_display
@@ -1558,7 +1559,7 @@ class ConversationService:
         self.owned_conversation(identity_id, conversation_id)
         rows = self.database.fetchall(
             """SELECT m.*, r.config_snapshot_json, r.request_message_id,
-                      r.status AS ai_run_status, r.error_kind AS ai_run_error_kind
+                      r.status AS ai_run_status, r.error_kind AS ai_run_error_kind, r.error_message AS ai_run_error_message
                FROM message m LEFT JOIN ai_run r
                ON r.response_message_id=m.id OR r.request_message_id=m.id
                WHERE m.conversation_id=? ORDER BY m.sequence""", (conversation_id,),
@@ -1570,6 +1571,7 @@ class ConversationService:
             snapshot = json.loads(item.pop("config_snapshot_json") or "{}")
             run_status = item.pop('ai_run_status', None)
             run_error = item.pop('ai_run_error_kind', None)
+            run_message = item.pop('ai_run_error_message', None)
             reply = snapshot.get("reply", {})
             item["source_scope"] = public_scope(snapshot.get("source_scope"), item["content"])
             item["attachment_version_ids"] = snapshot.get("attachment_version_ids", [])
@@ -1598,6 +1600,14 @@ class ConversationService:
                                               'message_id': origin['source_message_id']}
                 item["search_trace"] = snapshot.get("search_trace")
                 item["generation_trace"] = snapshot.get("generation_trace")
+                if item['status'] == 'failed' and run_error and not (item['source_scope'] or {}).get('purged'):
+                    reason = failure_reason(run_error, run_message)
+                    item['failure'] = {'kind': run_error, 'message': reason}
+                    # Old versions kept the error category even when they discarded
+                    # the detailed reason. Improve the read projection only.
+                    for part in (item['generation_trace'] or {}).get('parts', []):
+                        if part.get('type') == 'activity' and part.get('message') in (LEGACY_GENERIC, LEGACY_UNSUBMITTED):
+                            part['message'] = reason
                 item["help_record"] = public_help(snapshot, item["content"], item["status"], item["updated_at"] if item["status"] != "streaming" else None)
             request_id = item.pop("request_message_id")
             item["parent_message_id"] = (

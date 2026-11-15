@@ -25,7 +25,7 @@ export function InteractiveCode({ code }: { code: string }) {
   </div>;
   if (host?.complete && host.definitions === undefined) return <div className="interactive-pending" role="status"><FlaskConical size={18} /><span>正在载入交互…</span></div>;
   if (!host || !definition?.spec) return <div className="interactive-fallback">
-    <p>{definition?.error ?? '这份交互暂时无法展示。'}</p>
+    <p>{definition?.error ?? (host && !host.complete ? '本轮回答未成功发布这份作品，已保留收到的代码。' : '没有找到可展示的作品定义。')}</p>
     <details><summary>查看原始内容</summary><pre>{code}</pre></details>
   </div>;
   const key = `${host.kind}:${host.id}:${host.answerId}:${definition.digest}`;

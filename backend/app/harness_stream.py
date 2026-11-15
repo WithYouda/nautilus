@@ -22,6 +22,7 @@ from .harness_journal import HarnessJournalError
 from .providers import ProviderChunk, ProviderError
 from .search_adapters import SearchError
 from .search_service import SearchService
+from .run_failures import failure_reason
 
 
 _ARTIFACT_TOOLS = frozenset({"artifact_create", "artifact_repair", "artifact_verify", "artifact_inspect"})
@@ -678,14 +679,19 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 if value['status'] == 'canceled':
                     raise asyncio.CancelledError()
                 if value['status'] != 'succeeded':
-                    errors = value.get('host_errors') or value.get('errors') or [{}]
-                    code = errors[-1].get('code') or 'harness_failed'
-                    message = ('本轮已达到工具或模型步骤预算。' if code == 'tool_limit' else
-                               '候选已修改，尚未通过检查，原作品已保留。' if code == 'artifact_check_missing' else
-                               '候选已通过检查，尚未选定提交，原作品已保留。' if code == 'artifact_commit_missing' else
-                               '提供方输出达到长度上限，已收到的内容保留。' if code == 'output_truncated' else
-                               '执行记录未能保存，已停止后续操作。' if code.startswith('journal_') else
-                               '模型执行未能完成，已收到的内容保留。')
+                    host_errors = value.get('host_errors')
+                    failure = (host_errors or value.get('errors') or [{}])[-1]
+                    code = failure.get('code') or 'harness_failed'
+                    # Only the local adapter supplies displayable detail. Raw child
+                    # errors can contain provider data or generated tool arguments.
+                    detail = failure.get('message') if host_errors else None
+                    if code in {'artifact_check_missing', 'artifact_commit_missing'}:
+                        detail = None
+                    reason = failure_reason(code, detail)
+                    stage = {'model': '模型请求', 'tool': '执行工具', 'storage': '保存运行记录'}.get(failure.get('operation'))
+                    step = failure.get('step')
+                    message = (f'第 {step} 次模型请求：{reason}' if stage == '模型请求' and step else
+                               f'{stage}：{reason}' if stage else reason)
                     raise ProviderError(message, kind=code)
                 if session.resuming and not any_content:
                     yield ProviderChunk('content', value.get('text', ''))

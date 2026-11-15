@@ -168,7 +168,8 @@ async def test_unknown_completion_cannot_be_reported_as_success(kind):
     result = await run_harness(session, executable=NODE, script=SCRIPT, timeout=10)
     assert result['status'] == 'failed'
     assert result['tool_executions'] == 0
-    assert result['host_errors'] == [{'operation': 'model', 'code': 'invalid_response'}]
+    assert result['host_errors'] == [{'operation': 'model', 'code': 'invalid_response',
+                                       'message': '提供方没有明确确认本轮响应结束', 'step': 1}]
 
 
 @pytest.mark.asyncio
@@ -236,7 +237,8 @@ async def test_truncated_provider_output_is_not_a_successful_answer():
     visible = []
     result = await run_harness(session, executable=NODE, script=SCRIPT, on_chunk=visible.append, timeout=10)
     assert result['status'] == 'failed'
-    assert result['host_errors'] == [{'operation': 'model', 'code': 'output_truncated'}]
+    assert result['host_errors'] == [{'operation': 'model', 'code': 'output_truncated',
+                                       'message': '提供方输出达到长度上限，结果不完整', 'step': 1}]
     assert any(chunk.get('text') == 'partial' for chunk in visible)
 
 
@@ -313,3 +315,39 @@ async def test_original_core_process_does_not_inherit_provider_environment(tmp_p
     session = make_session('openai_compatible', lambda request: response('openai_compatible', call=False))
     result = await run_harness(session, executable=NODE, script=entry, timeout=10)
     assert result['status'] == 'succeeded', result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('failure,kind,reason', [
+    ('length', 'output_truncated', '输出长度上限'),
+    ('eof', 'protocol_error', '流式响应未正常结束'),
+    ('args', 'protocol_error', '工具参数不是完整有效的 JSON'),
+    ('disconnect', 'network_error', 'ReadError'),
+])
+async def test_second_responses_request_explains_failure_after_tools(failure, kind, reason):
+    from app.harness_stream import harness_stream
+    require_core()
+    requests = []
+    def handler(request):
+        requests.append(1)
+        if len(requests) == 1:
+            return response('openai_responses', call=True)
+        if failure == 'disconnect':
+            raise httpx.ReadError('private fixture detail')
+        events = [('response.reasoning_text.delta', {'type': 'response.reasoning_text.delta', 'delta': '思考'})]
+        if failure == 'length':
+            events.append(('response.incomplete', {'response': {'status': 'incomplete',
+                'incomplete_details': {'reason': 'max_output_tokens'}}}))
+        if failure == 'args':
+            events.append(('response.completed', {'response': {'status': 'completed', 'output': [
+                {'type': 'function_call', 'call_id': 'bad', 'name': 'read_piece_count', 'arguments': '{"secret-fixture":'}]}}))
+        return sse(events)
+    session = make_session('openai_responses', handler)
+    session.close()
+    with pytest.raises(ProviderError) as caught:
+        async for _ in harness_stream(session.provider, CONTEXT, executable=NODE, script=SCRIPT, check=lambda: None,
+                                      max_model_steps=5, tools=list(session.tools.values())):
+            pass
+    assert caught.value.kind == kind and reason in str(caught.value)
+    assert str(caught.value).startswith(f'第 {len(requests)} 次模型请求')
+    assert 'private fixture' not in str(caught.value) and 'secret-fixture' not in str(caught.value)

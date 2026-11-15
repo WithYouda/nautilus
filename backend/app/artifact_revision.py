@@ -9,6 +9,7 @@ from .harness_journal import HarnessJournalError, canonical, digest
 from .harness_model import HarnessTool, HarnessToolError
 from .interactive_learning import definitions
 from .providers import ProviderError
+from .run_failures import UNSUBMITTED
 
 
 CONTRACT = 'interaction/1'
@@ -581,7 +582,7 @@ class ArtifactRevision:
                     raise ProviderError('回答与本轮新作品版本不一致。', 'artifact_version_mismatch')
                 return None, suffix
             if definitions(text):
-                raise ProviderError('作品尚未通过本轮提交步骤，请重新生成。', 'artifact_unverified')
+                raise ProviderError(UNSUBMITTED, 'artifact_unverified')
             return None
         row = commits[0]
         if row['state'] != 'applied':
