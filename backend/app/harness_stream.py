@@ -419,6 +419,15 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         if kind == 'tool_start':
             if name == 'artifact_read' and args == {}:
                 data['call_args'] = args
+            elif name == 'artifact_verify' and isinstance(args, dict) and set(args) == {'candidate_digest', 'checks'}:
+                from .artifact_revision import check_plan
+                try:
+                    check_plan(args['checks'], allow_span=True)
+                except HarnessToolError:
+                    pass
+                else:
+                    if isinstance(args['candidate_digest'], str):
+                        data['call_args'] = args
             elif name == 'artifact_commit' and isinstance(args, dict):
                 if set(args) == {'choice'} and type(args['choice']) is int:
                     data['call_args'] = args

@@ -185,6 +185,9 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
         assert exported['artifact_revision']['candidate_digest'] == answer['interactive'][0]['digest']
         if version == 19:
             parts = exported['generation_trace']['parts']
+            verify_calls = [p['call_args'] for p in parts if p.get('name') == 'artifact_verify']
+            assert [args['checks'] for args in verify_calls] == [plan, plan]
+            assert verify_calls[-1]['candidate_digest'] == answer['interactive'][0]['digest']
             assert next(p for p in parts if p.get('name') == 'artifact_read')['call_args'] == {}
             assert next(p for p in parts if p.get('name') == 'artifact_commit')['call_args'] == {'choice': 2}
             edit = next(part for part in exported['generation_trace']['parts'] if part.get('name') == 'artifact_edit')

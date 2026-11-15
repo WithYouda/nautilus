@@ -192,6 +192,12 @@ def _knowledge_summary(value):
                         "complete": _b, "unreadable_count": _nonnegative}, required=("references", "count", "has_more"))
 
 
+def _number(value):
+    if type(value) not in (int, float):
+        _fail()
+    return value
+
+
 def _commit_args(value):
     if isinstance(value, dict) and 'choice' in value:
         return _obj(value, {'choice': _i}, required=('choice',))
@@ -216,6 +222,11 @@ def _generation_part(value):
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
                             **({"call_args": _shape({})} if name == "artifact_read" else {}),
+                            **({"call_args": _shape({
+                                "candidate_digest": _s, "checks": _array(_shape({
+                                    "op": _s, "selector": _s, "relative_to": _s, "value": _s,
+                                    "start": _number, "end": _number}, required=("op",)))
+                            }, required=("candidate_digest", "checks"))} if name == "artifact_verify" else {}),
                             **({"call_args": _commit_args} if name == "artifact_commit" else {}),
                             **({"edit_file": _s,
                                 "edit_args": _shape({"base_digest": _s, "edits": _array(_shape(
@@ -226,8 +237,7 @@ def _generation_part(value):
                                if name == "artifact_edit" else {}),
                             "check_steps": _array(_shape({
                                 "index": _positive, "op": _s, "status": _enum("running", "succeeded", "failed", "not_run", "interrupted"),
-                                "selector": _s, "relative_to": _s, "value": _s, "start": lambda item: item if type(item) in (int, float) else _fail(),
-                                "end": lambda item: item if type(item) in (int, float) else _fail(), "feedback": _s,
+                                "selector": _s, "relative_to": _s, "value": _s, "start": _number, "end": _number, "feedback": _s,
                             }, required=("op", "status")))},
                     required=("id", "type", "name", "status", "started_at", "duration_ms"))
     if name not in {"search_web", "scrape_web", "native_search", "search_knowledge_base", "read_knowledge_note"}:
