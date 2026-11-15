@@ -201,7 +201,8 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None, visible_guidance=False):
+                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None, visible_guidance=False,
+                 guide_candidate=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -209,6 +210,7 @@ class ArtifactRevision:
         self.numbered_checks = numbered_checks
         self.locate_source = locate_source
         self.task_guidance = task_guidance
+        self.guide_candidate = guide_candidate
         self.edit_result = edit_result
         self.progress = progress
         self.typed_actions = typed_actions
@@ -237,6 +239,11 @@ class ArtifactRevision:
             raise HarnessToolError('本轮已生成独立作品')
         return self.store_candidate(args['code'])
 
+    def candidate_receipt(self, meta):
+        if self.guide_candidate:
+            return canonical({**meta, 'next': '用 candidate_digest 调用 artifact_verify 检查本次修改；通过后用 choice 调用 artifact_commit，宿主会附上作品。'})
+        return canonical(meta)
+
     def store_candidate(self, raw):
         code, candidate = candidate_code(raw)
         key = 'candidate:' + candidate
@@ -245,7 +252,7 @@ class ArtifactRevision:
             raise HarnessToolError('本轮候选版本次数已用完')
         meta = {'parent_digest': self.parent, 'candidate_digest': candidate}
         self.journal.apply_transactional(key, 'artifact_candidate', meta, lambda *_: {**meta, 'code': code})
-        return canonical(meta)
+        return self.candidate_receipt(meta)
 
     def edit_base(self, args):
         definition, _ = self.source.bound(self.source.reference)
@@ -275,7 +282,7 @@ class ArtifactRevision:
             return None
         if stored['code'] != code:
             raise HarnessJournalError('effect_conflict')
-        return canonical(meta), False
+        return self.candidate_receipt(meta), False
 
     def recover_proposal(self, args, call_id):
         if args['parent_digest'] != self.parent:
@@ -463,6 +470,24 @@ class ArtifactRevision:
         if not self.local_edits:
             return [tool for tool in tools if tool.schema['name'] not in ('artifact_edit', 'artifact_inspect')]
         return tools
+
+    def pending_delivery(self):
+        """Read only candidate IDs and check receipts needed at a model stop."""
+        rows = self.journal.effects(results_for='artifact_verdict')
+        applied = [row for row in rows if row['state'] == 'applied']
+        if any(row['tool_name'] == 'artifact_commit' for row in applied):
+            return None
+        candidates = [row['operation_key'].removeprefix('candidate:') for row in applied
+                      if row['tool_name'] == 'artifact_candidate']
+        if not candidates:
+            return None
+        verified = []
+        for row in applied:
+            if row['tool_name'] == 'artifact_verdict':
+                receipt = json.loads(row['result_json'])
+                if receipt['passed']:
+                    verified.append({'candidate_digest': receipt['candidate_digest'], 'choice': receipt['choice']})
+        return {'candidates': candidates, 'verified': verified}
 
     def continuation_state(self):
         if self.creator is not None and self.creator.started():

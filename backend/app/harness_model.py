@@ -24,6 +24,10 @@ from .provider_network import ProviderDiagnostics
 from .providers import ProviderError
 
 
+class _CorrectRevisionStop(Exception):
+    """The premature reply was discarded and the corrected request is checkpointed."""
+
+
 class HarnessToolError(Exception):
     """A known, safe-to-display tool refusal/failure supplied by its owner."""
 
@@ -87,7 +91,7 @@ class HarnessModelSession:
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
                  runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
                  pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False, whole_steps=False,
-                 search_sources=False):
+                 search_sources=False, pending_delivery=None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -105,6 +109,8 @@ class HarnessModelSession:
         self.partial = []
         self.partial_bytes = 0
         self.last_partial_flush = -float('inf')
+        self.pending_delivery = pending_delivery
+        self.corrected_stop = False
         self.resume_state = resume_state
         self.scoped_receipts = scoped_receipts
         self.session = ToolSession(provider, messages)
@@ -228,6 +234,7 @@ class HarnessModelSession:
             'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
             'binding': self.binding, **({'result_window_bytes':self.window.threshold} if self.window else {}),
             **({'pressure_policy':{'version':1,'context_tokens':self.window.context_tokens}} if self.window and self.window.pressure_only else {}),
+            **({'revision_stop_correction': 1} if self.pending_delivery else {}),
             **({'resume_state_contract':'artifact-progress/1'} if self.resume_state else {}),
             **({'artifact_receipt_ids':'step-and-call/1'} if self.scoped_receipts else {}),
             **({'state_contract': self.state_contract} if self.state_contract else {})}
@@ -241,6 +248,8 @@ class HarnessModelSession:
                  'invalid_calls': self.invalid_calls, 'tools_exhausted': self.tools_exhausted,
                  'binding': self.binding, 'wire': self.session.checkpoint(
                      referenced_images=bool(self.journal and self.journal.references))}
+        if self.pending_delivery:
+            state['corrected_stop'] = self.corrected_stop
         if self.window:
             state['result_window'] = self.window.snapshot()
         if self.runtime_checkpoint:
@@ -286,6 +295,7 @@ class HarnessModelSession:
         for name in ('phase', 'input', 'prefix', 'step_ref', 'blocks', 'outcomes',
                      'steps', 'tool_executions', 'usage', 'completed', 'invalid_calls', 'tools_exhausted'):
             setattr(self, name, copy.deepcopy(state[name]))
+        self.corrected_stop = state.get('corrected_stop', False)
         self.retry_credits = state.get('retry_credits', 0)
         if self.window:
             self.window.restore(state['result_window'])
@@ -468,6 +478,18 @@ class HarnessModelSession:
 
     async def model_events(self, request: dict) -> AsyncIterator[dict]:
         self._validate_request(request)
+        try:
+            async with aclosing(self._model_events()) as events:
+                async for event in events:
+                    yield event
+        except _CorrectRevisionStop:
+            self.check()
+            yield {'type': 'correction-start', 'audience': 'host'}
+            async with aclosing(self._model_events()) as events:
+                async for event in events:
+                    yield event
+
+    async def _model_events(self):
         if self.steps - self.retry_credits >= self.max_model_steps:
             raise ProviderError("本轮已达到模型步骤预算", kind="tool_limit")
         projected = self.window.project(self.session,self.usage,resume_state=self.resume_state) if self.window else None
@@ -521,6 +543,8 @@ class HarnessModelSession:
         if any(schema not in self.schemas for schema in available):
             raise _protocol('本轮工具策略不能扩大冻结的工具清单')
         allow_tools = self.steps - self.retry_credits < self.max_model_steps and not self.tools_exhausted and bool(available)
+        delivery = self.pending_delivery() if self.pending_delivery else None
+        history_size = len(self.session.request_history)
         stream = self.session.stream_turn(available, allow_tools=allow_tools, projected=projected)
         turn = None
         usage_recorded = False
@@ -536,24 +560,59 @@ class HarnessModelSession:
                     continue
                 kind = "text" if item.kind == "content" else "reasoning"
                 if not self.blocks or self.blocks[-1]["type"] != kind:
-                    if self.blocks:
+                    if self.blocks and not delivery:
                         yield {"type": "block-end", "index": len(self.blocks) - 1, "block": copy.deepcopy(self.blocks[-1])}
                     self.blocks.append({"type": kind, "text": ""})
-                    yield {"type": "block-start", "index": len(self.blocks) - 1, "blockType": kind}
+                    if not delivery:
+                        yield {"type": "block-start", "index": len(self.blocks) - 1, "blockType": kind}
                 self.blocks[-1]["text"] += item.text
                 if self.journal:
                     self.partial.append({'step_ref': self.step_ref, 'kind': item.kind, 'text': item.text})
                     self.partial_bytes += len(item.text.encode('utf-8'))
                     self.flush_partial()
-                yield {"type": "text-delta" if kind == "text" else "reasoning-delta",
-                       "index": len(self.blocks) - 1, "text": item.text}
-            if self.blocks:
+                if not delivery or kind == "reasoning":
+                    yield {"type": "text-delta" if kind == "text" else "reasoning-delta",
+                           "index": len(self.blocks) - 1, "text": item.text,
+                           **({"audience": "host"} if delivery else {})}
+            if self.blocks and not delivery:
                 yield {"type": "block-end", "index": len(self.blocks) - 1, "block": copy.deepcopy(self.blocks[-1])}
             if turn is None or turn.completion != "complete":
                 raise ProviderError("提供方没有明确确认本轮响应结束", kind="invalid_response")
             if turn.calls and not allow_tools:
                 raise ProviderError("模型未遵守工具步骤预算", kind="tool_limit")
             self.check()
+            if delivery and not turn.calls:
+                # Drop the unaccepted final answer from native history too. Keep all
+                # prior tool calls, receipts and window indices exactly as received.
+                del self.session.request_history[history_size:]
+                self.blocks = []
+                verified = bool(delivery['verified'])
+                next_tool = 'artifact_commit' if verified else 'artifact_verify'
+                steps_needed = 2 if verified else 3  # tools followed by final text
+                remaining = self.max_model_steps - (self.steps - self.retry_credits)
+                if (self.corrected_stop or not allow_tools or remaining < steps_needed
+                        or not any(schema['name'] == next_tool for schema in available)):
+                    raise ProviderError('作品修改尚未完成', kind=(
+                        'artifact_commit_missing' if verified else 'artifact_check_missing'))
+                notice = ('宿主：本轮作品修改尚未交付。复用已有候选。' +
+                          ('用 artifact_commit 显式选定符合要求的 choice。' if verified else
+                           '用 artifact_verify 检查对应的 candidate_digest 和用户要求，通过后用 choice 调用 artifact_commit。') +
+                          '选定后只写简短答复，宿主附上作品。' + canonical(delivery))
+                self.session.append_recovery_notice(notice)
+                self.corrected_stop = True
+                self.usage.append(self._usage_snapshot())
+                usage_recorded = True
+                self.save_checkpoint('ready', clear_partial=True)
+                raise _CorrectRevisionStop()
+            if delivery:
+                # Only an admitted tool turn reaches the core. The live UI already
+                # received its reasoning. Premature answer text never reaches either.
+                for index, block in enumerate(self.blocks):
+                    kind = block['type']
+                    yield {"type": "block-start", "index": index, "blockType": kind}
+                    yield {"type": kind + "-delta", "index": index, "text": block['text'],
+                           **({"audience": "core"} if kind == "reasoning" else {})}
+                    yield {"type": "block-end", "index": index, "block": block}
             self.pending = turn if turn.calls else None
             for call in turn.calls:
                 index = len(self.blocks)

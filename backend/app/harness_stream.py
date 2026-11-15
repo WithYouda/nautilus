@@ -250,7 +250,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 20
+    adapter_version: int = 21
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -381,7 +381,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
-                         whole_steps=False, search_tool_version='2', event_queue=None, edit_file_name=None):
+                         whole_steps=False, search_tool_version='2', event_queue=None, edit_file_name=None, pending_delivery=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = event_queue if event_queue is not None else asyncio.Queue()
@@ -493,6 +493,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         if kind == 'model-reset':
             step_content = False
             publish(ProviderChunk('model_reset', ''))
+        elif kind == 'correction-start':
+            publish(ProviderChunk('model_start', ''))
         elif kind == 'text-delta':
             if any_content and not step_content:
                 publish(ProviderChunk('content', '\n\n'))
@@ -593,7 +595,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
         window_bytes=WINDOW_BYTES if result_window and journal else None,
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
-        whole_steps=whole_steps,
+        whole_steps=whole_steps, pending_delivery=pending_delivery,
         search_sources=search_sources,
         available_tools=available if toolset or available_work_tools else None,
         runtime_checkpoint=runtime_checkpoint if durable_tools else None,
@@ -654,6 +656,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     errors = value.get('host_errors') or value.get('errors') or [{}]
                     code = errors[-1].get('code') or 'harness_failed'
                     message = ('本轮已达到工具或模型步骤预算。' if code == 'tool_limit' else
+                               '候选已修改，尚未通过检查，原作品已保留。' if code == 'artifact_check_missing' else
+                               '候选已通过检查，尚未选定提交，原作品已保留。' if code == 'artifact_commit_missing' else
                                '提供方输出达到长度上限，已收到的内容保留。' if code == 'output_truncated' else
                                '执行记录未能保存，已停止后续操作。' if code.startswith('journal_') else
                                '模型执行未能完成，已收到的内容保留。')

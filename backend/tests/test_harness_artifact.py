@@ -205,6 +205,76 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
 
 
 
+@pytest.mark.parametrize('repeat_stop', [False, True], ids=['reuse-candidate', 'stop-twice'])
+def test_premature_revision_stop(tmp_path, repeat_stop):
+    from app.artifact_checker import DesktopArtifactChecker
+    from app.config import PROJECT_ROOT
+    require_core()
+    if not DesktopArtifactChecker.available(NODE, PROJECT_ROOT):
+        pytest.skip('Desktop artifact tools unavailable')
+    spec = {'version': 2, 'initialHeight': 100, 'css': '', 'jsFunctions': '', 'jsExpressions': [],
+            'html': '<svg width="80" height="40"><rect id="lens" width="60" height="25" fill="blue"/></svg>'}
+    calls = []
+    correction_requests = []
+    premature = '提前回答：修改完成。'
+    def model(request):
+        body = json.loads(request.content)
+        if not body.get('stream'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': '作品'}}]})
+        history = body['messages']
+        names = {tool['function']['name'] for tool in body.get('tools', [])}
+        results = [json.loads(m['content']) for m in history if m['role'] == 'tool']
+        def call(name, args):
+            assert name in names
+            calls.append(name)
+            return {'delta': {'tool_calls': [{'index': 0, 'id': str(uuid4()), 'type': 'function',
+                    'function': {'name': name, 'arguments': json.dumps(args)}}]}, 'finish_reason': 'tool_calls'}
+        if 'artifact_read' not in names:
+            event = answer_chunk('原作品\n```open-generative-ui\n' + json.dumps(spec) + '\n```')
+        elif not results:
+            event = call('artifact_read', {})
+        elif len(results) == 1:
+            event = call('artifact_edit', {'base_digest': results[0]['digest'], 'edits': [
+                {'field': 'html', 'old_string': 'fill="blue"', 'new_string': 'fill="black"'}]})
+        elif len(results) == 2 and history[-1]['role'] == 'tool':
+            assert 'artifact_verify' in results[1]['next']
+            event = answer_chunk(premature)
+        elif len(results) == 2:
+            candidate = results[1]['candidate_digest']
+            assert history[-1]['role'] == 'user' and candidate in history[-1]['content']
+            assert premature not in json.dumps(history, ensure_ascii=False)
+            correction_requests.append(candidate)
+            event = answer_chunk(premature) if repeat_stop else call('artifact_verify', {
+                'candidate_digest': candidate, 'checks': [{'op': 'visible', 'selector': '#lens[fill="black"]'}]})
+        elif len(results) == 3:
+            assert results[-1]['passed']
+            event = call('artifact_commit', {'choice': results[-1]['choice']})
+        else:
+            event = answer_chunk('镜片已改为黑色。')
+        return httpx.Response(200, text=chat_stream(event))
+
+    app = create_app(replace(build_settings(tmp_path), harness_node=NODE), provider_transport=httpx.MockTransport(model))
+    with TestClient(app) as client:
+        authorize(client)
+        configure_provider(client)
+        cid = new_chat(client)
+        old, _, _ = send(client, cid, '画一副风镜')
+        answer, frames, _ = send(client, cid, '把镜片改为黑色', parent_message_id=old['id'])
+        assert len(correction_requests) == 1
+        assert premature not in json.dumps(frames, ensure_ascii=False)
+        messages = client.get(f'/api/ai/conversations/{cid}').json()['messages']
+        assert next(m for m in messages if m['id'] == old['id'])['content'] == old['content']
+        if repeat_stop:
+            assert calls == ['artifact_read', 'artifact_edit']
+            assert frames[-1][1]['kind'] == 'artifact_check_missing'
+            assert answer['status'] == 'failed' and not answer['interactive']
+        else:
+            assert calls == ['artifact_read', 'artifact_edit', 'artifact_verify', 'artifact_commit']
+            assert frames[-1][1]['status'] == 'succeeded' and answer['status'] == 'complete'
+            assert answer['interactive'][0]['digest'] == correction_requests[0]
+            assert 'fill="black"' in json.loads(answer['interactive'][0]['code'])['html']
+
+
 @pytest.mark.parametrize('version', [12, 15])
 def test_direct_fence_cannot_publish_a_revision_and_standalone_creation_stays_available(tmp_path, version):
     from test_generative_ui import EXAMPLES
