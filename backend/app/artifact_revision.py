@@ -35,7 +35,7 @@ def previous_pass(attempts, key, info):
     return None
 
 
-def check_schema(operations, allow_span, *, typed_actions=False):
+def check_schema(operations, allow_span, *, typed_actions=False, visible_guidance=False):
     props = {'op':{'type':'string','enum':list(operations)}, 'selector':{'type':'string'}, 'value':{'type':'string'}}
     if allow_span:
         props['op']['enum'].append('horizontal_span')
@@ -53,6 +53,12 @@ def check_schema(operations, allow_span, *, typed_actions=False):
                                  **{key: props[key] for key in fields[op]}})
             if op == 'state':
                 action['description'] = '读取整个作品的已保存状态。value 是 JSON 字符串。'
+            elif op == 'visible' and visible_guidance:
+                action['description'] = (
+                    'selector 必须恰好匹配一个元素，并且该元素可见。检查整体请选容器，检查部件请用其唯一标识。'
+                    '核对 SVG 填充色时，在可见主体的选择器中匹配 fill 属性。渐变还需核对引用的渐变及其预期色标，'
+                    '例如 svg:has(#paint > stop[stop-color="#ffcc00"]) #shape[fill="url(#paint)"]。'
+                    '请使用作品实际的标识和预期色值，多个色标可串接 :has() 条件。')
             elif op == 'value':
                 action['description'] = '检查输入控件的值。检查普通元素文字用 text，可见性用 visible。'
             actions.append(action)
@@ -195,7 +201,7 @@ def apply_edits(code, edits):
 class ArtifactRevision:
     """The local execution journal owns intermediates and expires them with the run."""
     def __init__(self, source, journal, checker, *, local_edits=True, creator=None, allow_span=False, numbered_checks=False, locate_source=False,
-                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None):
+                 task_guidance=False, progress=None, typed_actions=False, explain_check_state=False, edit_result=None, visible_guidance=False):
         self.source, self.journal, self.checker = source, journal, checker
         self.local_edits = local_edits
         self.creator = creator
@@ -206,6 +212,7 @@ class ArtifactRevision:
         self.edit_result = edit_result
         self.progress = progress
         self.typed_actions = typed_actions
+        self.visible_guidance = visible_guidance
         self.explain_check_state = explain_check_state
 
     @property
@@ -416,7 +423,8 @@ class ArtifactRevision:
 
     def tools(self):
         string = {'type': 'string'}
-        step = check_schema(sorted(CHECK_OPS), self.allow_span, typed_actions=self.typed_actions)
+        step = check_schema(sorted(CHECK_OPS), self.allow_span,
+                            typed_actions=self.typed_actions, visible_guidance=self.visible_guidance)
         commit_description = '选择通过检查的候选随本轮回答发布。提交后用简短文字回答，由宿主附上作品。'
         commit_fields = {'candidate_digest': string, 'receipt': string}
         if self.numbered_checks:

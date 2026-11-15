@@ -33,12 +33,13 @@ def creation_prompt(messages, *, compact=False):
 
 
 class ArtifactCreation:
-    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False, progress=None, typed_actions=False):
+    def __init__(self, journal, checker, check, *, allow_span=False, task_guidance=False, progress=None, typed_actions=False, visible_guidance=False):
         self.journal, self.checker, self.check = journal, checker, check
         self.allow_span = allow_span
         self.task_guidance = task_guidance
         self.progress = progress
         self.typed_actions = typed_actions
+        self.visible_guidance = visible_guidance
 
     def records(self, name):
         return [r for r in self.journal.effects() if r['tool_name'] == name]
@@ -58,7 +59,8 @@ class ArtifactCreation:
 
     def tool(self, *, compact=False, repair=False, existing_work=False):
         string = {'type': 'string'}
-        step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span, typed_actions=self.typed_actions)
+        step = check_schema(['click','fill','visible','absent','text','value','state','reload'], self.allow_span,
+                            typed_actions=self.typed_actions, visible_guidance=self.visible_guidance)
         spec = parameters({'version':{'type':'integer','enum':[2]},'initialHeight':{'type':'integer'},'css':string,
                            'html':string,'jsFunctions':string,'jsExpressions':{'type':'array','items':string}})
         properties = {'checks':{'type':'array','items':step}}

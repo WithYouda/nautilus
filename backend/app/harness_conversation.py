@@ -91,6 +91,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         executor.update(coach_contract=1, adapter_version=previous['adapter_version'])
     allow_span = previous.get('adapter_version', 2) >= 12
     typed_actions = previous.get('adapter_version', 2) >= 18
+    visible_guidance = previous.get('adapter_version', 2) >= 20
     task_guidance = previous.get('adapter_version', 2) >= 17
     window_enabled = not coach and previous.get('adapter_version', 2) >= 5
     if window_enabled:
@@ -101,7 +102,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
     available_work_tools = None
     if checked_work and previous.get('adapter_version', 2) >= 4:
         creator = ArtifactCreation(journal, checker, check, allow_span=allow_span, task_guidance=task_guidance,
-                                   progress=progress, typed_actions=typed_actions)
+                                   progress=progress, typed_actions=typed_actions, visible_guidance=visible_guidance)
         executor.update(adapter_version=previous['adapter_version'], creation_contract=CONTRACT)
     if artifact:
         tools.append(artifact.tool(references, restored['sources']))
@@ -113,7 +114,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                                                        allow_span=allow_span, numbered_checks=typed_actions or previous.get('adapter_version') in (13, 14),
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
                                                        explain_check_state=previous.get('adapter_version', 2) >= 19,
-                                                       progress=progress, typed_actions=typed_actions, edit_result=edit_result)
+                                                       progress=progress, typed_actions=typed_actions, visible_guidance=visible_guidance,
+                                                       edit_result=edit_result)
             tools.extend(state.artifact_revision.tools())
             executor['artifact_contract'] = CONTRACT
             if not previous.get('artifact_contract'):

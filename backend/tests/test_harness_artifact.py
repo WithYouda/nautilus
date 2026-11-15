@@ -87,7 +87,7 @@ def test_other_paths_and_mismatched_submissions_cannot_select_an_artifact():
         'version': 2, 'answer_id': 'a', 'digest': 'different'}}, {'a': item}) is None
 
 
-@pytest.mark.parametrize('version', [12, 13, 15, 17, 18, 19])
+@pytest.mark.parametrize('version', [12, 13, 15, 17, 18, 19, 20])
 def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, version):
     from app.artifact_checker import DesktopArtifactChecker
     from app.config import PROJECT_ROOT
@@ -142,6 +142,10 @@ def test_chat_verifies_corrects_and_publishes_only_the_selected_work(tmp_path, v
             elif index in (2, 4):
                 schema = next(t['function'] for t in body['tools'] if t['function']['name'] == 'artifact_verify')
                 assert ('独立页面' in schema['description']) == (version >= 19)
+                if version >= 18:
+                    actions = schema['parameters']['properties']['checks']['items']['anyOf']
+                    visible = next(action for action in actions if action['properties']['op']['enum'] == ['visible'])
+                    assert ('恰好匹配一个元素' in visible.get('description', '')) == (version >= 20)
                 name, args = 'artifact_verify', {'candidate_digest': results[-1]['candidate_digest'], 'checks': plan}
             elif index == 5:
                 assert results[-1]['passed'] and results[-1]['steps'][-1] == 'reload_state'
