@@ -7,6 +7,7 @@ https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
 """
 from __future__ import annotations
 
+from contextlib import aclosing
 import json
 import time
 from typing import Any, AsyncIterator
@@ -231,6 +232,34 @@ class OpenAIResponsesProvider(_NativeProvider):
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.config.api_key}", "Content-Type": "application/json"}
+
+    async def _events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        # A terminal Responses event completes the request even if the transport
+        # stays open. Some services send the answer in item/response snapshots.
+        emitted = []
+        done_items = {}
+        async with aclosing(super()._events(url, payload)) as events:
+            async for event, body in events:
+                kind = body.get("type") or event
+                if kind == "response.output_text.delta" and isinstance(body.get("delta"), str):
+                    emitted.append(body["delta"])
+                elif kind == "response.output_item.done" and isinstance(body.get("output_index"), int):
+                    item = _object(body.get("item"))
+                    if item.get("type") == "message":
+                        done_items[body["output_index"]] = item
+                elif kind == "response.completed":
+                    response = _object(body.get("response"))
+                    output = _array(response.get("output")) or [done_items[i] for i in sorted(done_items)]
+                    parts = [p for item in output if _object(item).get("type") == "message"
+                             for p in _array(item.get("content")) if isinstance(p, dict)]
+                    if response.get("status") == "completed" and not any(p.get("type") == "refusal" for p in parts):
+                        final = "".join(p["text"] for p in parts if p.get("type") == "output_text" and isinstance(p.get("text"), str))
+                        prior = "".join(emitted)
+                        if final.startswith(prior) and len(final) > len(prior):
+                            yield "response.output_text.delta", {"type": "response.output_text.delta", "delta": final[len(prior):]}
+                yield event, body
+                if kind in {"response.completed", "response.failed", "response.incomplete", "error", "[DONE]"}:
+                    return
 
     def _payload(self, messages: list[dict[str, Any]], *, stream: bool, max_tokens: int | None = None, json_mode: bool = False) -> dict[str, Any]:
         payload: dict[str, Any] = {"model": self.config.model, "input": encode_messages(messages, self.kind), "stream": stream, "store": False}

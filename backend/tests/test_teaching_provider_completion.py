@@ -341,3 +341,28 @@ async def test_function_turn_refusal_keeps_partial_text_without_completed_turn(k
     assert error.value.kind == "content_filtered"
     assert not any(isinstance(chunk, ToolTurn) for chunk in chunks)
     assert "".join(chunk.text for chunk in chunks if chunk.kind == "content") == PARTIAL
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_tools", [True, False])
+@pytest.mark.parametrize("prefix", ["", "收", "收到"])
+async def test_responses_finishes_from_snapshot_before_transport_eof(with_tools, prefix):
+    item = {"id": "m1", "type": "message", "role": "assistant",
+            "content": [{"type": "output_text", "text": "收到"}]}
+    class Stream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            wire = event("response.reasoning_text.delta", {"delta": "核对"})
+            if prefix:
+                wire += content("openai_responses", prefix)
+            wire += event("response.output_item.done", {"output_index": 0, "item": item})
+            wire += event("response.completed", {"response": {"status": "completed", "output": [item]}})
+            yield wire.encode()
+            pytest.fail("An accepted terminal event must not wait for transport EOF")
+
+    p = provider("openai_responses", httpx.Response(200, stream=Stream()))
+    messages = [{"role": "user", "content": "简短回答"}]
+    stream = ToolSession(p, messages).stream_turn([]) if with_tools else p.stream_chat(messages)
+    chunks = [chunk async for chunk in stream]
+    assert "".join(c.text for c in chunks if getattr(c, "kind", None) == "reasoning") == "核对"
+    assert "".join(c.text for c in chunks if getattr(c, "kind", None) == "content") == "收到"
+    assert (chunks[-1].completion if with_tools else chunks[-1].text) == "complete"

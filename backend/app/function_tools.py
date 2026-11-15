@@ -467,7 +467,7 @@ class ToolSession:
                 value = body.get("delta")
                 if isinstance(value, str) and value:
                     yield ProviderChunk("content", value)
-            elif kind == "response.reasoning_summary_text.delta":
+            elif kind in {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}:
                 value = body.get("delta")
                 if isinstance(value, str) and value:
                     yield ProviderChunk("reasoning", value)
