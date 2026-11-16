@@ -129,6 +129,10 @@
 .scene-study-room .scene-send { flex: none; display: grid; place-items: center; margin-left: auto; width: 40px; height: 40px; border: 0; border-radius: 2px; color: #fff; background: #d73520; padding: 0; }
 .scene-study-room .scene-send:disabled { color: #9cabb4; background: #e7edf1; }
 .scene-study-room .scene-send:hover:not(:disabled) { background: #be2f1e; }
+@media (max-width: 699px) {
+  .scene-study-room .ai-message-list { padding-right: 12px; }
+  /* The user's 8px offset outline occupies the existing 8px end margin. */
+}
 @media (min-width: 700px) {
   .scene-study-room .ai-message-list { padding-inline: 40px; }
 .scene-study-room .ai-message--user { max-width: 75%; margin-left: auto; }
