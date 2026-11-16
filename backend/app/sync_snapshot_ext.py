@@ -214,7 +214,7 @@ def _generation_part(value):
     if value.get("type") in {"text", "reasoning"}:
         return _base("_generation_part", value)
     if value.get("type") == "code":
-        return _obj(value, {"id": _s, "type": _enum("code"), "call_id": _s, "text": _s, "offset": _nonnegative,
+        return _obj(value, {"id": _s, "type": _enum("code"), "call_id": _s, "name": _s, "label": _s, "text": _s, "offset": _nonnegative,
                             "status": _s, "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
                     required=("id", "type", "call_id", "text", "offset", "started_at", "status", "duration_ms"))
     if value.get("type") == "activity":
@@ -229,6 +229,7 @@ def _generation_part(value):
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
                             "summary": _s, "message": _s, "label": _s,
+                            **({"code_ref": _s} if name == "artifact_create" else {}),
                             **({"check_plan": _CHECK_PLAN} if name in {"artifact_create", "artifact_repair"} else {}),
                             **({"call_args": _shape({})} if name == "artifact_read" else {}),
                             **({"call_args": _shape({

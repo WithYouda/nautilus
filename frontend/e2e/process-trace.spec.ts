@@ -222,7 +222,10 @@ test('streamed artifact arguments paint code before execution, then fold into th
   const input = page.getByLabel('输入学习问题');
   await input.fill('制作一个小作品');
   await input.press('Enter');
-  const pane = page.getByLabel('作品代码片段');
+  const creation = page.locator('.artifact-creation-step');
+  const pane = creation.getByLabel('作品代码片段');
+  await expect(creation.getByRole('button', {name:/编写代码/})).toHaveAttribute('aria-expanded', 'true');
+  await expect(creation.getByRole('button', {name:/artifact_create/})).toHaveCount(0);
   await expect(pane).toContainText('drawing tile 20');
   const observation = await pane.evaluate(async el => {
     const heights = new Set<number>(), lengths = new Set<number>(), tops = new Set<number>(), frames: number[] = [];
@@ -244,4 +247,31 @@ test('streamed artifact arguments paint code before execution, then fold into th
   expect(observation.scrollPositions).toBeGreaterThan(8);
   await expect(page.locator('.generative-widget')).toBeVisible({timeout:30000});
   await expect(pane).toBeHidden();
+  await page.getByRole('button', {name:/思考与工具/}).last().click();
+  await creation.getByRole('button', {name:/制作/}).first().click();
+  await expect(creation.getByRole('button', {name:/编写代码/})).toHaveAttribute('aria-expanded', 'false');
+  const command = creation.getByRole('button', {name:'artifact_create 检查参数'});
+  await command.click();
+  await expect(creation.getByLabel('检查参数', {exact:true})).toContainText('#ready');
+  await expect(creation.locator('summary').filter({hasText:'检查作品'})).toBeVisible();
+  await expect(page.getByRole('button', {name:'artifact_create 检查参数'})).toHaveCount(1);
+
+  // Reopen the same saved conversation in its v46 representation.
+  await page.route('**/api/ai/conversations/*', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const detail = await response.json();
+    for (const message of detail.messages ?? []) {
+      for (const part of message.generation_trace?.parts ?? []) {
+        if (part.type === 'code') { delete part.name; delete part.label; }
+        delete part.code_ref;
+      }
+    }
+    await route.fulfill({response, json:detail});
+  });
+  await page.reload();
+  await page.getByRole('button', {name:/思考与工具/}).last().click();
+  await creation.getByRole('button', {name:/制作/}).first().click();
+  await expect(creation.getByRole('button', {name:/编写代码/})).toBeVisible();
+  await expect(creation.getByRole('button', {name:'artifact_create 检查参数'})).toBeVisible();
 });

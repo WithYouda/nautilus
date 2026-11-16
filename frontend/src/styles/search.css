@@ -238,3 +238,8 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 
 .ai-process-reasoning-text > span {display:block}
 .ai-process-reasoning-text.is-preview {mask-image:none}
+
+.artifact-creation-children{margin:2px 0 8px 4px;padding-left:10px;border-left:1px solid var(--line)}
+.artifact-creation-children>.ai-process-step{border-left:0;padding-left:3px}
+.artifact-creation-children>.ai-process-step::before{display:none}
+.artifact-creation-children .artifact-edit-command small{margin-left:auto}

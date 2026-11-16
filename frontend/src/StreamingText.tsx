@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
 
 // The network supplies snapshots. Paint only newly arrived characters, with one
-// frame callback per visible pane. A large burst gets the same time budget.
+// frame callback per visible pane. Pace the cursor from arrivals in this stage.
 export default function StreamingText({ text, active, label, code = false, offset = 0 }: {
   text: string; active: boolean; label: string; code?: boolean; offset?: number;
 }) {
@@ -10,7 +10,8 @@ export default function StreamingText({ text, active, label, code = false, offse
   const body = useRef<HTMLSpanElement>(null);
   const painted = useRef('');
   const origin = useRef(offset);
-  const motion = useRef<Animation | null>(null);
+  const pace = useRef({ received: 0, at: 0, rate: 0, credit: 0, frameAt: 0,
+    packets: [] as { end: number; at: number }[] });
   const following = useRef(true);
   const lastTop = useRef(0);
   const touchY = useRef<number | null>(null);
@@ -21,59 +22,68 @@ export default function StreamingText({ text, active, label, code = false, offse
     if (!node || !span) return;
     const now = performance.now();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Carry an unfinished compositor animation across a burst. Once the pane
-    // overflows, lay out each incoming batch once and animate only its offset.
-    const carry = motion.current?.playState === 'running'
-      ? new DOMMatrixReadOnly(getComputedStyle(span).transform).m42 : 0;
-    motion.current?.cancel();
-    motion.current = null;
     if (paused && active && origin.current !== offset) return;
     const replaced = origin.current !== offset || !text.startsWith(painted.current);
-    const oldTop = node.scrollTop;
-    const filled = node.scrollHeight > node.clientHeight + 1;
-    if (replaced) {
-      painted.current = '';
-      origin.current = offset;
-      span.replaceChildren();
-    }
-    const from = painted.current.length;
-    if (filled || paused || !active || reduced) {
-      const chunk = text.slice(from);
-      if (chunk) {
-        if (span.lastChild instanceof Text) span.lastChild.appendData(chunk);
-        else span.append(document.createTextNode(chunk));
-      }
+    const clock = pace.current;
+    if (replaced || !active || reduced) {
+      span.textContent = text;
       painted.current = text;
+      origin.current = offset;
+      clock.received = text.length;
+      clock.at = now;
+      clock.credit = clock.rate = 0;
+      clock.packets = [];
       if (active && following.current) {
         node.scrollTop = node.scrollHeight;
         lastTop.current = node.scrollTop;
-        const shift = Math.min(node.clientHeight * .7, Math.max(0, node.scrollTop - oldTop + carry));
-        if (shift > 1 && !reduced && !replaced) {
-          motion.current = span.animate([{transform: `translateY(${shift}px)`}, {transform:'translateY(0)'}],
-            {duration: 135, easing: 'cubic-bezier(.18,.55,.4,1)'});
-        }
       }
       return;
     }
-    const duration = active && !reduced && from > 0 ? Math.min(145, (text.length - from) * 6) : 0;
+    const added = text.length - clock.received;
+    if (added > 0) {
+      const interval = Math.max(16, now - clock.at);
+      if (clock.at) {
+        const weight = 1 - Math.exp(-interval / 380);
+        clock.rate += (1000 * added / interval - clock.rate) * weight;
+      } else {
+        clock.rate = added / .18;
+        clock.credit = 1;
+        clock.frameAt = now;
+      }
+      clock.received = text.length;
+      clock.at = now;
+      clock.packets.push({end: text.length, at: now});
+    }
     let frame = 0;
     function draw(t: number) {
       if (!node || !span) return;
-      const fraction = duration ? Math.min(1, Math.max(0, (t - now) / duration)) : 1;
-      let end = from + Math.ceil((text.length - from) * fraction);
-      if (end < text.length && text.charCodeAt(end - 1) >= 0xd800 && text.charCodeAt(end - 1) <= 0xdbff) end++;
-      if (end > painted.current.length) {
-        const chunk = text.slice(painted.current.length, end);
-        const tail = span.lastChild;
-        if (tail instanceof Text) tail.appendData(chunk);
+      const dt = Math.min(100, Math.max(0, t - clock.frameAt)) / 1000;
+      clock.frameAt = t;
+      const from = painted.current.length;
+      const backlog = text.length - from;
+      // Target 180ms of incoming text. Release old packets within 350ms,
+      // including the final few characters when the provider goes silent.
+      clock.credit += dt * Math.max(0, clock.rate + (backlog - clock.rate * .18) / .26);
+      let end = Math.min(text.length, from + Math.floor(clock.credit));
+      while (clock.packets.length && t - clock.packets[0].at >= 350)
+        end = Math.max(end, clock.packets.shift()!.end);
+      if (end > from && end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end++;
+      if (end > from) {
+        const chunk = text.slice(from, end);
+        if (span.lastChild instanceof Text) span.lastChild.appendData(chunk);
         else span.append(document.createTextNode(chunk));
         painted.current = text.slice(0, end);
+        clock.credit = Math.max(0, clock.credit - (end - from));
+        while (clock.packets.length && clock.packets[0].end <= end) clock.packets.shift();
       }
+      let gap = 0;
       if (following.current) {
-        node.scrollTop = node.scrollHeight;
+        gap = node.scrollHeight - node.clientHeight - node.scrollTop;
+        if (gap > 1) node.scrollTop += Math.min(gap, Math.max(1, gap * (1 - Math.exp(-dt / .055))));
         lastTop.current = node.scrollTop;
       }
-      if (fraction < 1) frame = requestAnimationFrame(draw);
+      if (!clock.packets.length) clock.credit = 0;
+      if (clock.packets.length || gap > 1) frame = requestAnimationFrame(draw);
     }
     draw(now);
     return () => cancelAnimationFrame(frame);

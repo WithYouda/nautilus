@@ -98,7 +98,7 @@ class GenerationRecorder:
                     self._close(self.active)
                 part = self._new('code', call_id=info['key'])
             self.active = part
-            part.update(text=info['text'], offset=info['offset'])
+            part.update({k: info[k] for k in ('text', 'offset', 'name', 'label') if k in info})
             self.flush(force=True)
         elif chunk.kind in {'content', 'reasoning'}:
             if not chunk.text:

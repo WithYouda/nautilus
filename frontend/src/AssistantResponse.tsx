@@ -11,7 +11,7 @@ type ProcessStatus = 'running' | 'succeeded' | 'failed' | 'canceled' | 'interrup
 export type ProcessPart = {
   id: string; type: 'activity' | 'reasoning' | 'code' | 'text' | 'tool'; status: ProcessStatus;
   started_at: string; finished_at?: string; duration_ms: number;
-  text?: string; offset?: number; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
+  text?: string; offset?: number; code_ref?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
   check_plan?: Array<Record<string, unknown>>;
   call_args?: Record<string, unknown>;
@@ -48,7 +48,7 @@ function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: bool
   const [open, setOpen] = useState(shouldOpen);
   const elapsed = useElapsed(part, active);
   const code = part.type === 'code';
-  const label = code ? (active ? '正在编写作品代码' : '作品代码') : active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
+  const label = code ? '编写代码' : active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
   useLayoutEffect(() => { setOpen(shouldOpen); }, [shouldOpen, part.id, part.status]);
   return <div className="ai-process-step ai-process-reasoning">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
@@ -114,11 +114,11 @@ function ShortArtifactCall({ part }: { part: ProcessPart }) {
 function CreationCheckCall({ part }: { part: ProcessPart }) {
   const [open, setOpen] = useState(false);
   const call = <code>{part.name}(…)</code>;
-  if (!part.check_plan) return call;
   return <div className="artifact-edit-detail">
     <button type="button" className="artifact-edit-command" aria-label={part.name + ' 检查参数'}
-      aria-expanded={open} onClick={() => setOpen(!open)}>{call}<ChevronRight size={14}/></button>
-    {open && <pre aria-label="检查参数">{JSON.stringify({checks: part.check_plan}, null, 2)}</pre>}
+      aria-expanded={open} onClick={() => setOpen(!open)}>{call}<small>{actionStatus[part.status]}</small><ChevronRight size={14}/></button>
+    {open && <>{part.summary && <p>{part.summary}</p>}{part.check_plan &&
+      <pre aria-label="检查参数">{JSON.stringify({checks: part.check_plan}, null, 2)}</pre>}{part.message && <p>{part.message}</p>}</>}
   </div>;
 }
 
@@ -129,7 +129,7 @@ function ArtifactStatusIcon({ status }: { status: ProcessStatus }) {
   return <PanelsTopLeft size={15} aria-hidden="true" />;
 }
 
-function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
+function ToolStep({ part, streaming, nested = false }: { part: ProcessPart; streaming: boolean; nested?: boolean }) {
   const active = streaming && part.status === 'running';
   const shortCall = part.name === 'artifact_read' || part.name === 'artifact_commit';
   const verify = part.name === 'artifact_verify';
@@ -205,14 +205,8 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
           </li>;
         })}</ol>;
     const expandable = Boolean(verify || shortCall || part.edit_args || part.summary || part.message || part.check_steps?.length);
-    return <div className="ai-process-step ai-process-tool">
-      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </button> : <div className="ai-process-step-head">
-        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
-      </div>}
-      {open && expandable && <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
-        {createCheck ? <CreationCheckCall part={part}/> : shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
+    const details = <div className="ai-process-tool-summary ai-process-tool-summary--artifact">
+        {(createCheck || nested) ? <CreationCheckCall part={part}/> : shortCall || verify || (combined && part.name === 'artifact_propose') ? <ShortArtifactCall part={part}/> : part.name === 'artifact_edit' ? <ArtifactEditDetails part={part}/> : <p>实际工具：{part.name}</p>}
         {!compactCheck && checkingArtifact && <p>检查执行：本机隔离浏览器</p>}
         {!compactCheck && !shortCall && part.name !== 'artifact_edit' && part.summary && <p>{part.summary}</p>}
         {part.message && (!compactCheck || (part.status !== 'succeeded' && !part.check_steps?.some(step => step.status === 'failed' && step.feedback))
@@ -223,7 +217,15 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
             <small>{status}</small><ChevronDown size={14} aria-hidden="true" />
           </summary>{checkList}
         </details> : checkList}
+      </div>;
+    if (nested) return details;
+    return <div className="ai-process-step ai-process-tool">
+      {expandable ? <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button> : <div className="ai-process-step-head">
+        <ArtifactStatusIcon status={toolStatus} /><span>{action}</span><small>{status} · {formatDuration(elapsed)}</small>
       </div>}
+      {open && expandable && details}
     </div>;
   }
   return <div className="ai-process-step ai-process-tool">
@@ -252,9 +254,49 @@ function ToolStep({ part, streaming }: { part: ProcessPart; streaming: boolean }
 const checkLabels: Record<string, string> = { visible: '可见性', text: '核对文字', click: '点击控件', fill: '填写控件', absent: '元素不存在', value: '核对控件值', state: '核对保存状态', reload: '刷新', horizontal_span: '横向布局' };
 const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['status'], string> = { pending: '待检查', running: '进行中', succeeded: '已通过', failed: '未通过', not_run: '未执行', interrupted: '未完成' };
 
+function CreationStep({ source, tool, streaming }: { source: ProcessPart; tool?: ProcessPart; streaming: boolean }) {
+  const active = streaming && (!tool || tool.status === 'running');
+  const openByDefault = active || tool?.status === 'failed' || source.status === 'failed';
+  const [open, setOpen] = useState(openByDefault);
+  useLayoutEffect(() => setOpen(openByDefault), [openByDefault]);
+  const status = active ? 'running' : tool?.status ?? (source.status === 'succeeded' ? 'interrupted' : source.status);
+  return <div className="ai-process-step ai-process-tool artifact-creation-step">
+    <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <ArtifactStatusIcon status={status}/><span>{tool?.label || source.label || '制作交互内容'}</span>
+      <small>{actionStatus[status]}</small>{open ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}
+    </button>
+    {open && <div className="artifact-creation-children">
+      <ReasoningStep part={source} streaming={streaming && !tool}/>
+      {tool && <ToolStep part={tool} streaming={streaming} nested/>}
+    </div>}
+  </div>;
+}
+
 function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
+  const calls = new Map(parts.filter(p => p.type === 'tool' && p.name === 'artifact_create' && p.code_ref)
+    .map(p => [p.code_ref, p]));
+  // v46 stored the preview before the tool without an explicit link. Only
+  // pair a solitary adjacent preview and creation, never a batch or guide.
+  const paired = new Map<string, ProcessPart>();
+  parts.forEach((p, index) => {
+    if (p.type !== 'code') return;
+    const next = parts[index + 1];
+    const legacy = !p.name && parts[index - 1]?.type !== 'code' && next?.type === 'tool'
+      && next.name === 'artifact_create' && !next.code_ref && artifactAction(next) !== '读取交互内容运行说明'
+      && parts[index + 2]?.type !== 'tool';
+    const call = calls.get(p.call_id) ?? (legacy ? next : undefined);
+    if (call) paired.set(p.id, call);
+  });
+  const nested = new Set(Array.from(paired.values(), p => p.id));
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
-    <div className="ai-process-timeline">{parts.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : (part.type === 'reasoning' || part.type === 'code') ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} streaming={streaming} />)}</div>
+    <div className="ai-process-timeline">{parts.map(part => {
+      if (nested.has(part.id)) return null;
+      if (part.type === 'code' && (part.name === 'artifact_create' || paired.has(part.id)))
+        return <CreationStep key={part.id} source={part} tool={paired.get(part.id)} streaming={streaming}/>;
+      if (part.type === 'activity') return <ModelActivityStep key={part.id} part={part} streaming={streaming}/>;
+      if (part.type === 'reasoning' || part.type === 'code') return <ReasoningStep key={part.id} part={part} streaming={streaming}/>;
+      return <ToolStep key={part.id} part={part} streaming={streaming}/>;
+    })}</div>
   </div>;
 }
 

@@ -460,6 +460,7 @@ class ToolSession:
             yield chunk
         for index, value in indexed.items():
             self.preview.sample(index, value["name"], lambda: value["arguments"], final=True)
+            self.preview.bind(index, value["id"])
         calls = [_call(value["id"], value["name"], value["arguments"]) for _, value in sorted(indexed.items())]
         assistant: dict[str, Any] = {"role": "assistant", "content": content or None}
         if reasoning_seen:
@@ -527,7 +528,7 @@ class ToolSession:
                     if item.get('arguments'):
                         return item['arguments']
                     return ''.join(fragment for _, _, _, fragment in current['events'] if fragment)
-                key = current['index'] if current['index'] is not None else current['id']
+                key = current.setdefault('preview_key', current['index'] if current['index'] is not None else current['id'])
                 final = stage.endswith(('.done', '.completed'))
                 if delta or item.get('arguments') or final:
                     self.preview.sample(key, current.get('preview_name'), arguments, final=final)
@@ -632,6 +633,7 @@ class ToolSession:
                     if error.kind != 'protocol_error':
                         raise
                     raise _bad(f"Responses 工具响应在 {arguments_stage} 的 arguments 无效：{error}") from error
+                self.preview.bind(current.get('preview_key'), item['call_id'])
                 calls.append(ToolCall(item['call_id'], item['name'], item['arguments']))
             output.append(item)
         if len({call.id for call in calls}) != len(calls):
@@ -680,6 +682,7 @@ class ToolSession:
                 self.preview.sample(index, fc.get("name"), lambda: fc.get("args"), final=True)
                 raw = json.dumps(fc.get("args", {}), ensure_ascii=False, separators=(",", ":"))
                 calls.append(_call(fc.get("id") or f"google-local-{index}", fc.get("name"), raw))
+                self.preview.bind(index, calls[-1].id)
         yield self._finish(calls, {"role": "model", "parts": parts})
 
     async def _anthropic(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
@@ -767,6 +770,7 @@ class ToolSession:
                 _args(raw)
                 block["input"] = json.loads(raw)
                 calls.append(_call(block.get("id"), block.get("name"), raw))
+                self.preview.bind(index, calls[-1].id)
         if bool(calls) != (reason == "tool_use"):
             raise _bad()
         yield self._finish(calls, ordered, completion="complete" if reason is not None else "unknown")

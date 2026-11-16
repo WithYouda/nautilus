@@ -422,6 +422,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         except (TypeError, ValueError):
             args = None
         if kind == 'tool_start':
+            preview = getattr(session.session, 'preview', None)
+            if name == 'artifact_create' and preview and call_id in preview.call_keys:
+                data['code_ref'] = f'{session.step_ref}/{preview.call_keys[call_id]}'
             if name == 'artifact_read' and args == {}:
                 data['call_args'] = args
             elif name in {'artifact_verify', 'artifact_propose'} and isinstance(args, dict) and 'checks' in args:
@@ -653,9 +656,14 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         raise
 
     if any(tool.schema['name'] == 'artifact_create' for tool in tools):
-        def show_code(key, text, offset):
-            publish(ProviderChunk('artifact_code', json.dumps({
-                'key': f'{session.step_ref}/{key}', 'text': text, 'offset': offset}, ensure_ascii=True)))
+        def show_code(key, text, offset, name, spec):
+            info = {'key': f'{session.step_ref}/{key}', 'text': text, 'offset': offset, 'name': name}
+            if name == 'artifact_create':
+                try:
+                    info['label'] = _artifact_call_label(name, {'spec': spec})
+                except (ValueError, AssertionError):
+                    info['label'] = '制作交互内容'
+            publish(ProviderChunk('artifact_code', json.dumps(info, ensure_ascii=True)))
         session.session.on_code_preview = show_code
 
     previous_change = toolset.on_change if durable_tools else None

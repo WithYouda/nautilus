@@ -554,12 +554,13 @@ async def test_responses_artifact_preview_is_readable_bounded_and_keeps_exact_to
     session = ToolSession(provider, [{'role':'user','content':'board'}])
     recorder = GenerationRecorder(lambda _: None)
     previews = []
-    def preview(key, text, offset):
+    def preview(key, text, offset, name, spec):
         previews.append((offset, text))
         recorder.observe(ProviderChunk('artifact_code', json.dumps({'key':key,'text':text,'offset':offset})))
     session.on_code_preview = preview
     tools = [{**TOOL, 'name':'artifact_create'}]
     turns = [value async for value in session.stream_turn(tools, allow_tools=True)]
+    assert session.preview.call_keys == {'tool-1': '0'}
     assert turns[-1].calls[0].arguments == args
     assert '<button>' in previews[0][1] and len(previews[0][1]) < 120
     offset, tail = previews[-1]
