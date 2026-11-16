@@ -259,6 +259,8 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   const ref = textareaRef ?? localRef;
   const suggested = !value.trim() && Boolean(nextSuggestion) && !disabled;
   const suggestionRef = useRef<HTMLButtonElement>(null);
+  const touchHint = useRef<{ hint: string; tap?: { time: number; x: number; y: number } } | null>(null);
+  useLayoutEffect(() => { touchHint.current = null; }, [nextSuggestion, suggested, id, collapseSignal]);
   const formRef = useRef<HTMLFormElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -318,7 +320,24 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   const input = (<div className={`next-suggestion-input${scene && (overflows || expanded) ? ' has-expand-control' : ''}`}>
     {scene && (overflows || expanded) && <button className="composer-expand" type="button" aria-label={expanded ? '收起全屏输入' : '展开全屏输入'} aria-expanded={expanded} aria-controls={id}
       onPointerDown={event => event.preventDefault()} onClick={toggleExpanded}>{expanded ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}</button>}
-    <textarea ref={ref} id={id} value={value} onChange={event => onChange(event.target.value)}
+    <textarea ref={ref} id={id} value={value} onChange={event => { touchHint.current = null; onChange(event.target.value); }}
+      onBlur={() => { touchHint.current = null; }}
+      onClick={event => {
+        if (!suggested || value || !event.detail || !window.matchMedia('(pointer: coarse)').matches) return;
+        // Count a double tap only after the first tap has opened the editor.
+        if (touchHint.current?.hint !== nextSuggestion) {
+          touchHint.current = { hint: nextSuggestion };
+          return;
+        }
+        const last = touchHint.current.tap;
+        const time = performance.now();
+        if (last && time - last.time <= 350 && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= 24) {
+          touchHint.current = null;
+          onChange(nextSuggestion);
+        } else {
+          touchHint.current.tap = {time, x: event.clientX, y: event.clientY};
+        }
+      }}
       onKeyDown={event => {
         // Full-screen editing uses Return for a new line, as in the approved mobile editor.
         if (scene && expanded && event.key === 'Enter' && !event.ctrlKey && !event.metaKey) return;

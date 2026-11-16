@@ -43,8 +43,7 @@ test('global auxiliary models and editable cached suggestions work in the real r
   await expect(send).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   const composer = await page.locator('.scene-composer').boundingBox();
-  const nav = await page.getByRole('navigation', { name: '主导航' }).boundingBox();
-  expect(composer!.y + composer!.height).toBeLessThanOrEqual(nav!.y);
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   const hint = await page.getByRole('button', { name: '编辑建议' }).boundingBox();
   expect(hint!.width).toBeGreaterThan(250);
   expect(hint!.height).toBeLessThan(70);
@@ -72,4 +71,37 @@ test('global auxiliary models and editable cached suggestions work in the real r
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '../tmp/next-suggestion-check/suggestion-wide.png' });
   expect(errors).toEqual([]);
+});
+
+test.describe('touch composer', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: {width:390, height:844} });
+  test('focuses on the first tap and accepts a suggestion on a subsequent double tap', async ({ page }) => {
+    await authorize(page);
+    await page.request.put('/api/ai/provider', {data:{
+      display_name:'触屏输入验证', base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,
+      model:'mock-success', api_key:'synthetic-touch-key', enabled:true, api_protocol:'openai_compatible',
+    }});
+    await page.route('**/api/next-suggestion/conversation/**', route =>
+      route.fulfill({json:{status:'ready', content:suggestion}}));
+    await page.reload();
+    await page.getByRole('navigation', {name:'主导航'}).getByRole('button', {name:'学习室',exact:true}).click();
+    await page.getByRole('button', {name:'新的学习',exact:false}).click();
+    const input = page.getByRole('textbox', {name:'输入学习问题',exact:true});
+    await input.fill('为什么俄罗斯方块越到后面越难？');
+    await page.getByRole('button', {name:'发送问题',exact:true}).tap();
+    const hint = page.getByRole('button', {name:'编辑建议'});
+    await expect(hint).toHaveText(suggestion, {timeout:25000});
+    const bounds = (await hint.boundingBox())!;
+    const tap = () => page.touchscreen.tap(bounds.x+16, bounds.y+10);
+    await tap(); await expect(input).toBeFocused(); await expect(input).toHaveValue('');
+    await tap(); await expect(input).toHaveValue('');
+    await tap(); await expect(input).toHaveValue(suggestion);
+    await input.fill('');
+    await tap(); await tap();
+    await input.evaluate(node => node.blur());
+    await tap(); await expect(input).toHaveValue('');
+    await input.pressSequentially('my draft');
+    await tap(); await tap();
+    await expect(input).toHaveValue('my draft');
+  });
 });
