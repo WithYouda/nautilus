@@ -356,7 +356,11 @@ class AiRunManager:
                     outbound.context = text_context(messages)
                     if search_enabled:
                         from .outbound import NATIVE_PRIVATE_MESSAGE
-                        verdict = sensitive_reason({'native_input': text_context(messages)}) or await outbound.review({'native_input': True})
+                        diagnostic.mark('native_review_started')
+                        state.recorder.start_native_review()
+                        verdict = sensitive_reason({'native_input': outbound.context}) or await outbound.review({'native_input': True})
+                        state.recorder.end_native_review(verdict == 'public')
+                        diagnostic.mark('native_review_finished')
                         check_request()
                         if verdict != 'public':
                             raise ProviderError(NATIVE_PRIVATE_MESSAGE, kind='native_private_search')
@@ -497,7 +501,8 @@ class AiRunManager:
         if state.finished:
             return
         state.progress['timings'][name] = elapsed
-        phase = {'generation_started':'preparing','provider_requested':'waiting',
+        phase = {'generation_started':'preparing','native_review_started':'reviewing',
+                 'native_review_finished':'preparing','provider_requested':'waiting',
                  'first_reasoning':'reasoning','first_content':'content'}.get(name)
         if phase and not (phase == 'reasoning' and 'first_content' in state.progress['timings']):
             state.progress['phase'] = phase

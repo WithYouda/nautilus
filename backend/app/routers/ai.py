@@ -800,7 +800,7 @@ def get_conversation_branch_map(conversation_id: str, request: Request, identity
 
 class ClientDisplayTiming(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    phase: Literal['preparing','queued','waiting','reasoning','content']
+    phase: Literal['preparing','queued','reviewing','waiting','reasoning','content']
     elapsed_ms: float = Field(ge=0, le=86400000)
     accepted_ms: float = Field(ge=0, le=86400000)
     subscription_delay_ms: float = Field(ge=0, le=86400000)

@@ -218,7 +218,7 @@ def _generation_part(value):
                             "status": _s, "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
                     required=("id", "type", "call_id", "text", "offset", "started_at", "status", "duration_ms"))
     if value.get("type") == "activity":
-        return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用", "本轮未完成"),
+        return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用", "本轮未完成", "联网内容核对"),
                             "status": _s, "started_at": _s, "finished_at": _s, "message": _s,
                             "duration_ms": _nonnegative},
                     required=("id", "type", "label", "status", "started_at", "duration_ms"))

@@ -1,12 +1,16 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前 ARM64 正式包为 v49（2026.11.17.49），已交付 Windows 下载目录，模拟器已保留数据覆盖安装。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前 ARM64 正式包为 v50（2026.11.17.50），已交付 Windows 下载目录，模拟器已保留数据覆盖安装。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
-- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 49（`2026.11.17.49`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
+- `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 50（`2026.11.17.50`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
 - v13包含学习室1至4行输入、溢出滚动、键盘上方全屏编辑/收起、计时工具栏位置和系统返回收起。浏览器主流程已验证；当前模拟器的输入法为悬浮模式，普通停靠键盘和真实手机键盘仍待验收。
 - 构建仅复制明确列出的 host 类及 `local_runtime.py`、`android_vault.py`，不包含 `ProbeActivity`、隔离探针、合成模型或预设学习数据。业务依赖与检查包共同读取 `native/python-probe/python-requirements.txt`。
 - 本机 HTTP 服务仅监听设备回环地址，授权会话由原生 host 交给 HttpOnly cookie。模型凭据由该应用自身的 AndroidKeyStore 保护；不导入旧服务的 cookie 或模型密钥。
+
+## v50 覆盖升级与内置搜索核对
+
+`Downloads/Nautilus/学海无涯-20261117-v50-独立运行.apk`。升级使用新的网页入口缓存键，模拟器正式包实测回复横线、思考栏及用户气泡外框右边距均为 12 CSS px。模型内置搜索判断公开性时显示核对进度，结束后可查耗时。作者真机待复测。
 
 ## v49 手机对话宽度
 

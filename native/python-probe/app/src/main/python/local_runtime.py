@@ -227,6 +227,8 @@ async def _serve(directory, web_root, state, configure):
     async def page_frames(request, call_next):
         response = await call_next(request)
         if response.headers.get('content-type', '').startswith('text/html'):
+            if request.url.path in ('/', '/index.html'):
+                response.headers['Cache-Control'] = 'no-store'
             response.headers.append('Content-Security-Policy', "frame-src 'self'; object-src 'none'; frame-ancestors 'none'")
         return response
     application.mount('/', StaticFiles(directory=web_root, html=True), name='shared-interface')

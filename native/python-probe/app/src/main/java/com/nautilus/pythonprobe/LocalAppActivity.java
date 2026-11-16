@@ -178,7 +178,17 @@ public class LocalAppActivity extends Activity {
             }
         });
         root.removeAllViews(); root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-        CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(origin); });
+        CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(entryUrl(origin)); });
+    }
+    private String entryUrl(String origin) {
+        // The port and device storage survive upgrades. Give each installed UI
+        // its own entry URL while retaining the origin and hashed asset cache.
+        try {
+            long updated = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            return origin + "/?ui_build=" + updated;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
     private boolean trustedDocument(String url) {
         if (url == null || localOrigin == null) return false;

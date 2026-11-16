@@ -284,3 +284,36 @@ def test_transient_tls_disconnect_during_review_does_not_show_confirmation(tmp_p
         verdicts=[e for e in logs if e['event']=='outbound.review_decided']
         assert len(verdicts)==1 and verdicts[0]['code']=='public'
         assert not any('上海天气' in json.dumps(e,ensure_ascii=False) for e in logs)
+
+
+def test_native_public_review_is_visible_before_search_and_retained_in_trace(tmp_path):
+    from app.sync_snapshot import export_run_snapshot
+
+    async def handle(request):
+        payload = json.loads(request.content)
+        text = '辅助回答'
+        if MARKER in str(payload.get('input')):
+            await asyncio.sleep(.15)
+            text = '{"decision":"public","reason":"public_information"}'
+        answer = {'status':'completed', 'output':[{'type':'message', 'content':[{'type':'output_text','text':text}]}]}
+        if payload.get('stream'):
+            assert payload['tools'][0]['type'] == 'web_search'
+            return httpx.Response(200, text='event: response.completed\ndata: ' + json.dumps({
+                'type':'response.completed', 'response':answer}) + '\n\n')
+        return httpx.Response(200, json=answer)
+
+    with make_client(tmp_path,handle) as client:
+        authorize(client)
+        assert client.put('/api/ai/provider',json={'display_name':'Native','api_protocol':'openai_responses',
+            'base_url':'https://model.example/v1','model':'native-model','api_key':'synthetic-key'}).is_success
+        cid=client.post('/api/ai/conversations',json={'context_scope':'independent'}).json()['conversation']['id']
+        accepted=send(client,cid,search={'mode':'native'},content='唐诗的常见意象')
+        events=read_sse(client,accepted['id'])
+        progress=[data['progress'] for event,data in events if event in {'start','progress'} and data.get('progress')]
+        assert 'reviewing' in [p['phase'] for p in progress]
+        t=progress[-1]['timings']
+        assert t['native_review_started'] < t['native_review_finished'] <= t['provider_requested'] <= t['first_content']
+        trace=events[-1][1]['generation_trace']
+        review=next(p for p in trace['parts'] if p.get('label')=='联网内容核对')
+        assert review['status']=='succeeded' and review['duration_ms']>=140
+        assert export_run_snapshot({'generation_trace':trace})['generation_trace']['parts']==trace['parts']
