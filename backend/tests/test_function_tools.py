@@ -535,3 +535,34 @@ async def test_replay_keeps_all_permitted_whole_turns_without_byte_truncation():
     assert wire[5:8] == recent_native
     assert not any("_model_turn" in m for m in wire)
     assert any(m.get("tool_call_id") == "old_call" for m in wire)
+
+
+@pytest.mark.asyncio
+async def test_responses_artifact_preview_is_readable_bounded_and_keeps_exact_tool_arguments():
+    from app.generation_trace import GenerationRecorder
+    from app.providers import ProviderChunk
+    from app.sync_snapshot import export_run_snapshot
+
+    html = '<button>试一试</button>\n' * 900
+    args = json.dumps({'spec': {'html': html}, 'checks': [{'value': 'not in source'}]}, ensure_ascii=False)
+    item = {'type':'function_call','id':'piece','call_id':'tool-1','name':'artifact_create','arguments':''}
+    events = [responses_event('response.output_item.added', output_index=0, item=item),
+              responses_event('response.function_call_arguments.delta', item_id='piece', delta=args[:120]),
+              responses_event('response.function_call_arguments.done', item_id='piece', arguments=args),
+              responses_event('response.completed', response={'status':'completed','output':[{**item,'arguments':args}]})]
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), transport=httpx.MockTransport(lambda _: sse(*events)))
+    session = ToolSession(provider, [{'role':'user','content':'board'}])
+    recorder = GenerationRecorder(lambda _: None)
+    previews = []
+    def preview(key, text, offset):
+        previews.append((offset, text))
+        recorder.observe(ProviderChunk('artifact_code', json.dumps({'key':key,'text':text,'offset':offset})))
+    session.on_code_preview = preview
+    tools = [{**TOOL, 'name':'artifact_create'}]
+    turns = [value async for value in session.stream_turn(tools, allow_tools=True)]
+    assert turns[-1].calls[0].arguments == args
+    assert '<button>' in previews[0][1] and len(previews[0][1]) < 120
+    offset, tail = previews[-1]
+    assert offset > 0 and tail == html[offset:]
+    recorder.finish('succeeded')
+    assert export_run_snapshot({'generation_trace':recorder.trace})['generation_trace']['parts'] == recorder.trace['parts']

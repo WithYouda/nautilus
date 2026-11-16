@@ -1,6 +1,6 @@
 import { InteractiveCode } from "./InteractiveLearning";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { isValidElement, type ReactElement } from "react";
+import { memo, isValidElement, type ReactElement } from "react";
 import { PythonCode } from "./PythonCode";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -73,10 +73,12 @@ const markdownComponents: Components = { pre: ({children: block}) => {
       return <pre>{block}</pre>;
     }, a: ({ children: label, ...props }) => <a {...props} target="_blank" rel="noreferrer">{label}</a> };
 
-export default function LearningMarkdown({ children }: { children: string }) {
+function LearningMarkdown({ children }: { children: string }) {
   return <ReactMarkdown
     remarkPlugins={[remarkGfm, remarkMath]}
     rehypePlugins={[[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]]}
     components={markdownComponents}
   >{normalizeMathDelimiters(children)}</ReactMarkdown>;
 }
+
+export default memo(LearningMarkdown);

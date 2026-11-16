@@ -335,7 +335,7 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
             if STATE.reject_teaching_check():
                 self._json(401, {"error": {"message": "Synthetic temporary teaching-check rejection"}})
                 return
-        scenario = model if model in {"mock-success", "mock-first-response", "mock-long-reasoning", "mock-python", "mock-reasoning", "mock-refresh", "mock-slow", "mock-evidence", "mock-error", "mock-math", "mock-review", "mock-search-tools", "mock-process-tools", "mock-knowledge-tools"} else "mock-success"
+        scenario = model if model in {"mock-code-preview", "mock-success", "mock-first-response", "mock-long-reasoning", "mock-python", "mock-reasoning", "mock-refresh", "mock-slow", "mock-evidence", "mock-error", "mock-math", "mock-review", "mock-search-tools", "mock-process-tools", "mock-knowledge-tools"} else "mock-success"
         system_prompt = str(payload.get('messages', [{}])[0].get('content', ''))
         is_outbound_review = payload.get('stream') is not True and '独立的搜索外发内容核对器' in system_prompt
         is_suggestion = payload.get('stream') is not True and '后续消息建议' in system_prompt
@@ -447,6 +447,23 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 return
             has_result = any(message.get("role") == "tool" for message in messages[last_user + 1:])
+            if scenario == "mock-code-preview" and not has_result:
+                spec = {"version": 2, "initialHeight": 160, "css": "", "html": "<p id='ready'>Ready</p>",
+                        "jsFunctions": "\n".join(f'// drawing tile {i}' for i in range(320)), "jsExpressions": []}
+                args = json.dumps({"spec": spec, "checks": [{"op": "visible", "selector": "#ready"}]})
+                for offset in range(0, len(args), 170):
+                    fn = {"arguments": args[offset:offset + 170]}
+                    call = {"index": 0, "function": fn}
+                    if offset == 0:
+                        fn["name"] = "artifact_create"
+                        call.update(id="preview-1", type="function")
+                    event = json.dumps({"choices": [{"delta": {"tool_calls": [call]}}]})
+                    self.wfile.write(f'data: {event}\n\n'.encode())
+                    self.wfile.flush()
+                    time.sleep(.09)
+                self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n')
+                self.wfile.flush()
+                return
             if scenario == "mock-long-reasoning" and not has_result:
                 thought = ("先把题目里的目标和限制条件逐项拆开，再检查它们之间的关系。 "
                            "每收到一段新推理，都继续显示最新位置；用户上翻回看时先停在原处，" * 32)

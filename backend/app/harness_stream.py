@@ -652,6 +652,12 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         session.close()
         raise
 
+    if any(tool.schema['name'] == 'artifact_create' for tool in tools):
+        def show_code(key, text, offset):
+            publish(ProviderChunk('artifact_code', json.dumps({
+                'key': f'{session.step_ref}/{key}', 'text': text, 'offset': offset}, ensure_ascii=True)))
+        session.session.on_code_preview = show_code
+
     previous_change = toolset.on_change if durable_tools else None
     if durable_tools:
         def persist_runtime():

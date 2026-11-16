@@ -12,6 +12,7 @@ from typing import Any, AsyncIterator, Literal
 
 import httpx
 
+from .artifact_code_preview import CodePreview
 from .providers import ProviderChunk, ProviderError, _ThinkStreamParser, _teaching_opening
 from .provider_network import timeout_message
 from .provider_messages import encode_message, message_images
@@ -81,6 +82,7 @@ class ToolSession:
         self._history: list[dict] | None = None
         self._initial_history_length = 0
         self._system = ""
+        self.on_code_preview = None
         self._pending: ToolTurn | None = None
         self._image_data: set[str] = set()
 
@@ -281,6 +283,7 @@ class ToolSession:
             self._history = self._initial()
             self._initial_history_length = len(self._history)
         ensure_capacity(len(json.dumps(tools).encode("utf-8")))
+        self.preview = CodePreview(self.on_code_preview if allow_tools else None, tools)
         history = self._history if projected is None else projected
         if self.kind == "openai_compatible":
             async for item in self._chat(tools, allow_tools, history):
@@ -438,6 +441,7 @@ class ToolSession:
                         if not isinstance(value, str):
                             raise _bad()
                         current[key] += value
+                self.preview.sample(index, current['name'], lambda: current['arguments'])
                 if len(current["name"]) > MAX_NAME or len(current["id"]) > MAX_NAME:
                     raise _bad("提供方工具调用过大")
             if choice.get("finish_reason") is not None:
@@ -454,6 +458,8 @@ class ToolSession:
             raise _bad()
         for chunk in think_parser.finish():
             yield chunk
+        for index, value in indexed.items():
+            self.preview.sample(index, value["name"], lambda: value["arguments"], final=True)
         calls = [_call(value["id"], value["name"], value["arguments"]) for _, value in sorted(indexed.items())]
         assistant: dict[str, Any] = {"role": "assistant", "content": content or None}
         if reasoning_seen:
@@ -514,6 +520,18 @@ class ToolSession:
             current['events'].append((event_bytes, stage, copy.deepcopy(item), delta))
             event_bytes += len(json.dumps(item, ensure_ascii=False).encode('utf-8')) + len((delta or '').encode('utf-8'))
             ensure_capacity(event_bytes)
+            if self.preview.publish:
+                if item.get('name'):
+                    current['preview_name'] = item['name']
+                def arguments():
+                    if item.get('arguments'):
+                        return item['arguments']
+                    return ''.join(fragment for _, _, _, fragment in current['events'] if fragment)
+                key = current['index'] if current['index'] is not None else current['id']
+                final = stage.endswith(('.done', '.completed'))
+                if delta or item.get('arguments') or final:
+                    self.preview.sample(key, current.get('preview_name'), arguments, final=final)
+
 
         completed = False
         completion: Literal["complete", "unknown"] = "unknown"
@@ -659,6 +677,7 @@ class ToolSession:
         for index, part in enumerate(parts):
             fc = part.get("functionCall")
             if isinstance(fc, dict):
+                self.preview.sample(index, fc.get("name"), lambda: fc.get("args"), final=True)
                 raw = json.dumps(fc.get("args", {}), ensure_ascii=False, separators=(",", ":"))
                 calls.append(_call(fc.get("id") or f"google-local-{index}", fc.get("name"), raw))
         yield self._finish(calls, {"role": "model", "parts": parts})
@@ -685,6 +704,7 @@ class ToolSession:
                 if not isinstance(index, int) or not isinstance(block, dict) or index < 0:
                     raise _bad()
                 blocks[index] = copy.deepcopy(block)
+                self.preview.sample(index, block.get("name"), lambda: block.get("input"), final=True)
             elif kind == "content_block_delta":
                 index, delta = body.get("index"), body.get("delta")
                 if not isinstance(index, int) or index not in blocks or not isinstance(delta, dict):
@@ -712,8 +732,12 @@ class ToolSession:
                     if not isinstance(value, str):
                         raise _bad()
                     raw_inputs[index] = raw_inputs.get(index, "") + value
+                    self.preview.sample(index, block.get("name"), lambda: raw_inputs[index])
                     ensure_capacity(len(raw_inputs[index].encode("utf-8")))
                 ensure_capacity(len(json.dumps(block, ensure_ascii=False).encode("utf-8")))
+            elif kind == "content_block_stop" and body.get("index") in raw_inputs:
+                index = body["index"]
+                self.preview.sample(index, blocks[index].get("name"), lambda: raw_inputs[index], final=True)
             elif kind == "message_delta":
                 current_reason = (body.get("delta") or {}).get("stop_reason")
                 if current_reason is not None:

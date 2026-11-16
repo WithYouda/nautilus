@@ -76,6 +76,9 @@ class GenerationRecorder:
             part.update(status=status, finished_at=stamp(), duration_ms=max(0, round((self.clock() - self.beginnings[part['id']]) * 1000)))
 
     def boundary(self):
+        for part in self.trace['parts'][self.model_part_start:]:
+            if part['type'] == 'code':
+                self._close(part)
         self._close(self.active)
         self.active = None
         self.flush(force=True)
@@ -85,6 +88,17 @@ class GenerationRecorder:
             self.model_part_start = len(self.trace['parts'])
             self._close(self.active)
             self.active = self._new('activity', label='模型调用')
+            self.flush(force=True)
+        elif chunk.kind == 'artifact_code':
+            info = json.loads(chunk.text)
+            part = next((p for p in reversed(self.trace['parts'])
+                         if p['type'] == 'code' and p['call_id'] == info['key']), None)
+            if part is None:
+                if self.active and self.active['type'] != 'code':
+                    self._close(self.active)
+                part = self._new('code', call_id=info['key'])
+            self.active = part
+            part.update(text=info['text'], offset=info['offset'])
             self.flush(force=True)
         elif chunk.kind in {'content', 'reasoning'}:
             if not chunk.text:

@@ -669,6 +669,25 @@ export default function AiLearningRoom({
     }
     saveCurrentSession({ runId: run.id });
     let terminal = false;
+    let frame = 0;
+    let contentDelta = '', reasoningDelta = '';
+    let latestTrace: GenerationTrace | undefined;
+    let hasTrace = false;
+    const flush = () => {
+      frame = 0;
+      if (controller.signal.aborted || runIdRef.current !== run.id || !mountedRef.current) return;
+      const content = contentDelta, reasoning = reasoningDelta, trace = latestTrace;
+      contentDelta = reasoningDelta = '';
+      latestTrace = undefined;
+      setDetail(previous => {
+        if (!previous) return previous;
+        const id = run.response_message_id;
+        const message = previous.messages.find(item => item.id === id);
+        return { ...previous, messages: upsertAssistantMessage(previous.messages, id,
+          (message?.content ?? '') + content, 'streaming', (message?.reasoning_content ?? '') + reasoning,
+          undefined, trace) };
+      });
+    };
     try {
       await streamAiRun(run.id, (event: AiStreamEvent) => {
         if (!mountedRef.current || runIdRef.current !== run.id) return;
@@ -683,6 +702,11 @@ export default function AiLearningRoom({
           throw new Error("正在恢复回答连接");
         }
         if (event.type === "start") {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          latestTrace = undefined;
+          hasTrace = Boolean(event.data.generation_trace);
+          contentDelta = reasoningDelta = '';
           if (event.data.progress) setRunProgress({id:run.id,progress:event.data.progress});
           setError("");
           setStatus("streaming");
@@ -708,31 +732,20 @@ export default function AiLearningRoom({
           setDetail(previous => previous ? { ...previous, messages: previous.messages.map(message => message.id === event.data.message_id ? { ...message, search_trace: event.data.trace } : message) } : previous);
           return;
         }
-        if (event.type === "process") {
-          if (event.data.run_id !== run.id) return;
-          setDetail(previous => previous ? { ...previous, messages: previous.messages.map(message => message.id === event.data.message_id ? { ...message, generation_trace: event.data.trace } : message) } : previous);
+        if (event.type === 'process' || event.type === 'delta') {
+          if (event.type === 'process') {
+            if (event.data.run_id !== run.id) return;
+            hasTrace = true;
+            latestTrace = event.data.trace;
+          } else if (event.data.kind === 'content') contentDelta += event.data.text;
+          else reasoningDelta += event.data.text;
+          // The process snapshot drives this view. Fold raw text deltas into
+          // the next snapshot instead of repainting the room a second time.
+          if (!frame && (!hasTrace || event.type === 'process')) frame = requestAnimationFrame(flush);
           return;
         }
-        if (event.type === "delta") {
-          setDetail((previous) => {
-            if (!previous) return previous;
-            const assistantId = previous.active_run?.response_message_id ?? run.response_message_id;
-            const message = previous.messages.find((item) => item.id === assistantId);
-            const current = message?.content ?? "";
-            const reasoning = message?.reasoning_content ?? "";
-            return {
-              ...previous,
-              messages: upsertAssistantMessage(
-                previous.messages,
-                assistantId,
-                event.data.kind === "content" ? current + event.data.text : current,
-                "streaming",
-                event.data.kind === "reasoning" ? reasoning + event.data.text : reasoning,
-              ),
-            };
-          });
-          return;
-        }
+        cancelAnimationFrame(frame);
+        frame = 0;
         terminal = true;
         if (event.type === "done") {
           setStatus(event.data.status === "canceled" ? "canceled" : "succeeded");
@@ -778,6 +791,8 @@ export default function AiLearningRoom({
         setStatus("failed");
         setError(reason instanceof Error ? reason.message : "流式连接失败，请重试");
       }
+    } finally {
+      cancelAnimationFrame(frame);
     }
   }, [effectiveScope, effectiveTargetId, pollTitle, reconcile, saveCurrentSession]);
 

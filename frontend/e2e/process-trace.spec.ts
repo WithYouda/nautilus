@@ -209,3 +209,39 @@ test('live tool run preserves process and sources after reload', async ({ page }
   await page.screenshot({ path: '/tmp/nautilus-process-source-detail-mobile.png' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
+
+test('streamed artifact arguments paint code before execution, then fold into the process', async ({ page }) => {
+  const provider = await page.request.put('/api/ai/provider', { data: {
+    display_name: 'Streaming code fixture', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,
+    model: 'mock-code-preview', api_key: 'synthetic-preview-key', enabled: true, api_protocol: 'openai_compatible',
+  } });
+  expect(provider.ok()).toBeTruthy();
+  await page.reload();
+  await page.getByRole('button', {name:'学习室',exact:true}).click();
+  await page.getByRole('button', {name:'新的学习',exact:false}).click();
+  const input = page.getByLabel('输入学习问题');
+  await input.fill('制作一个小作品');
+  await input.press('Enter');
+  const pane = page.getByLabel('作品代码片段');
+  await expect(pane).toContainText('drawing tile 20');
+  const observation = await pane.evaluate(async el => {
+    const heights = new Set<number>(), lengths = new Set<number>(), tops = new Set<number>(), frames: number[] = [];
+    const start = performance.now(); let last = start;
+    await new Promise<void>(resolve => {
+      function sample(now: number) {
+        frames.push(now - last); last = now;
+        heights.add(el.clientHeight); lengths.add(el.textContent?.length ?? 0); tops.add(el.firstElementChild!.getBoundingClientRect().top);
+        if (now - start < 1100) requestAnimationFrame(sample); else resolve();
+      }
+      requestAnimationFrame(sample);
+    });
+    return {heights: [...heights], changes: lengths.size, scrollPositions: tops.size,
+            p95ms: frames.sort((a,b) => a-b)[Math.floor(frames.length * .95)]};
+  });
+  console.log('Live code sample', observation);
+  expect(observation.heights.length).toBe(1);
+  expect(observation.changes).toBeGreaterThan(3);
+  expect(observation.scrollPositions).toBeGreaterThan(8);
+  await expect(page.locator('.generative-widget')).toBeVisible({timeout:30000});
+  await expect(pane).toBeHidden();
+});

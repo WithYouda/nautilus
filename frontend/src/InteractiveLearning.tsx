@@ -5,6 +5,7 @@ import { interactiveDraftKey, saveInteractiveDraft, clearInteractiveDraft } from
 import { appendCheckpoint, attemptSummary, barGeometry, evaluate, formatNumber, initialDraft, restoreDraft, valuesFor,
   type InteractiveAttempt, type InteractiveDefinition, type InteractiveDraft, type InteractivePanel, type InteractiveSpec } from './interactive-learning';
 import './styles/interactive-learning.css';
+import StreamingText from './StreamingText';
 import GenerativeWidget from './GenerativeWidget';
 import type { InteractionSubmission } from './interactive-learning';
 
@@ -21,7 +22,7 @@ export function InteractiveCode({ code }: { code: string }) {
   const [showCode, setShowCode] = useState(false);
   if (host?.streaming) return <div className="interactive-code-progress">
     <div><CodeXml size={16} aria-hidden="true" /><span>正在生成作品代码</span><small>已收到 {code.trimEnd().length.toLocaleString()} 字符</small></div>
-    <pre aria-label="最新作品代码片段">{code.trimEnd().slice(-360)}</pre>
+    <StreamingText label="最新作品代码片段" code active text={code} />
   </div>;
   if (host?.complete && host.definitions === undefined) return <div className="interactive-pending" role="status"><FlaskConical size={18} /><span>正在载入交互…</span></div>;
   if (!host || !definition?.spec) return <div className="interactive-fallback">

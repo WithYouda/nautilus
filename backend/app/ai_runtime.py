@@ -427,7 +427,7 @@ class AiRunManager:
                             state.model_attempt_reasoning_start = len(state.reasoning_chunks)
                             state.recorder.observe(chunk)
                             continue
-                        if chunk.kind in {"tool_start", "tool_progress", "tool_end", "turn_end"}:
+                        if chunk.kind in {"artifact_code", "tool_start", "tool_progress", "tool_end", "turn_end"}:
                             state.recorder.observe(chunk)
                             continue
                         ensure_capacity((state.response_chars + len(chunk.text)) * 4)
@@ -510,7 +510,11 @@ class AiRunManager:
         if state.finished or (state.cancel_requested and trace['status'] == 'running'):
             raise asyncio.CancelledError()
         save = getattr(self.conversations, 'save_generation_trace', None)
-        if save and not save(state.run_id, trace):
+        last = trace['parts'][-1] if trace['parts'] else {}
+        # A live excerpt can be reconstructed for subscribers from memory. The
+        # next phase/terminal snapshot persists it without a write per frame.
+        live_code = last.get('type') == 'code' and last.get('status') == 'running'
+        if save and not live_code and not save(state.run_id, trace):
             raise asyncio.CancelledError()
         state.generation_trace = trace
         self._broadcast(state, sse_event('process', {'run_id': state.run_id, 'message_id': state.response_message_id, 'trace': trace}))

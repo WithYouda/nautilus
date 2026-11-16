@@ -213,6 +213,10 @@ def _generation_part(value):
         _fail()
     if value.get("type") in {"text", "reasoning"}:
         return _base("_generation_part", value)
+    if value.get("type") == "code":
+        return _obj(value, {"id": _s, "type": _enum("code"), "call_id": _s, "text": _s, "offset": _nonnegative,
+                            "status": _s, "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
+                    required=("id", "type", "call_id", "text", "offset", "started_at", "status", "duration_ms"))
     if value.get("type") == "activity":
         return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用", "本轮未完成"),
                             "status": _s, "started_at": _s, "finished_at": _s, "message": _s,

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
+import { CodeXml, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
+import StreamingText from './StreamingText';
 import ArtifactEditDetails, { type EditArgs, type EditRow } from './ArtifactEditDetails';
 import LearningMarkdown from './LearningMarkdown';
 import SearchResults, { SearchSuggestions, type SearchTrace } from './SearchResults';
@@ -8,9 +9,9 @@ import type { KnowledgeReference } from './api';
 
 type ProcessStatus = 'running' | 'succeeded' | 'failed' | 'canceled' | 'interrupted';
 export type ProcessPart = {
-  id: string; type: 'activity' | 'reasoning' | 'text' | 'tool'; status: ProcessStatus;
+  id: string; type: 'activity' | 'reasoning' | 'code' | 'text' | 'tool'; status: ProcessStatus;
   started_at: string; finished_at?: string; duration_ms: number;
-  text?: string; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
+  text?: string; offset?: number; label?: string; call_id?: string; name?: string; query?: string; url?: string; summary?: string;
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
   check_plan?: Array<Record<string, unknown>>;
   call_args?: Record<string, unknown>;
@@ -41,58 +42,19 @@ function useElapsed(part: ProcessPart, active: boolean) {
   return active ? part.duration_ms + Math.max(0, now - receivedAt) : part.duration_ms;
 }
 
-function ReasoningContent({ text, active }: { text: string; active: boolean }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
-  const lastTop = useRef(0);
-  const touchY = useRef<number | null>(null);
-  const [paused, setPaused] = useState(false);
-  function pause() {
-    const node = scrollRef.current;
-    if (!active || !node || node.scrollHeight <= node.clientHeight) return;
-    following.current = false;
-    setPaused(true);
-  }
-  function follow() {
-    following.current = true;
-    setPaused(false);
-    const node = scrollRef.current;
-    if (node) { node.scrollTop = node.scrollHeight; lastTop.current = node.scrollTop; }
-  }
-  useLayoutEffect(() => {
-    if (active && following.current) {
-      const node = scrollRef.current;
-      if (node) { node.scrollTop = node.scrollHeight; lastTop.current = node.scrollTop; }
-    }
-  }, [text, active]);
-  return <div className="ai-process-reasoning-wrap">
-    <div ref={scrollRef} tabIndex={0} aria-label="思考内容" className={`ai-process-reasoning-text${active ? ' is-preview' : ''}`}
-      onWheel={event => { if (event.deltaY < 0) pause(); }}
-      onTouchStart={event => { touchY.current = event.touches[0]?.clientY ?? null; }}
-      onTouchMove={event => { const y = event.touches[0]?.clientY; if (y !== undefined && touchY.current !== null && y > touchY.current + 2) pause(); touchY.current = y ?? null; }}
-      onKeyDown={event => { if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) pause(); }}
-      onScroll={event => {
-        const node = event.currentTarget;
-        if (active && node.scrollTop < lastTop.current - 1) pause();
-        else if (active && node.scrollHeight - node.clientHeight - node.scrollTop < 16) { following.current = true; setPaused(false); }
-        lastTop.current = node.scrollTop;
-      }}>{text}</div>
-    {active && paused && <button className="ai-process-follow" type="button" onClick={follow}><ArrowDown size={13} />回到最新</button>}
-  </div>;
-}
-
 function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
   const active = part.status === 'running' && streaming;
   const shouldOpen = active;
   const [open, setOpen] = useState(shouldOpen);
   const elapsed = useElapsed(part, active);
-  const label = active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
+  const code = part.type === 'code';
+  const label = code ? (active ? '正在编写作品代码' : '作品代码') : active ? '思考中' : part.status === 'failed' ? '思考失败' : part.status === 'canceled' ? '思考已取消' : part.status === 'interrupted' || part.status === 'running' ? '思考已中断' : '已思考';
   useLayoutEffect(() => { setOpen(shouldOpen); }, [shouldOpen, part.id, part.status]);
   return <div className="ai-process-step ai-process-reasoning">
     <button className="ai-process-step-head" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      <Clock3 size={15} aria-hidden="true" /><span>{label}</span><small>{formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      {code ? <CodeXml size={15} /> : <Clock3 size={15} aria-hidden="true" />}<span>{label}</span><small>{formatDuration(elapsed)}</small>{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </button>
-    {open && part.text && <ReasoningContent text={part.text} active={active} />}
+    {open && part.text && <StreamingText text={part.text} active={active} offset={part.offset} code={code} label={code ? "作品代码片段" : "思考内容"} />}
   </div>;
 }
 
@@ -292,7 +254,7 @@ const checkStatuses: Record<NonNullable<ProcessPart['check_steps']>[number]['sta
 
 function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
-    <div className="ai-process-timeline">{parts.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : part.type === 'reasoning' ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} streaming={streaming} />)}</div>
+    <div className="ai-process-timeline">{parts.map(part => part.type === 'activity' ? <ModelActivityStep key={part.id} part={part} streaming={streaming} /> : (part.type === 'reasoning' || part.type === 'code') ? <ReasoningStep key={part.id} part={part} streaming={streaming} /> : <ToolStep key={part.id} part={part} streaming={streaming} />)}</div>
   </div>;
 }
 
@@ -324,6 +286,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   const stepCount = hasTrace ? steps.length : Number(Boolean(reasoningContent)) + Number(Boolean(actualSearch));
   const last = trace?.parts.at(-1);
   const liveLabel = last?.type === 'tool' ? (artifactAction(last) || toolLabels[last.name ?? ''] || '正在执行工具')
+    : last?.type === 'code' ? '正在编写作品代码'
     : last?.type === 'reasoning' || (!hasTrace && reasoningContent) ? '正在思考'
     : last?.type === 'text' ? '正在回复' : '等待回复';
   const overview = (stepCount > 0 || streaming) && <button className={`ai-process-overview${streaming ? ' is-running' : ''}`} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
@@ -344,7 +307,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   return <div className="ai-assistant-response">
     {overview}
     {expanded && (reasoningContent || actualSearch) && <div className="ai-process-group" aria-label="思考与工具调用过程">
-      {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming && !content}><summary>{streaming && !content ? '思考中' : '已思考'}</summary><ReasoningContent text={reasoningContent} active={streaming && !content} /></details>}
+      {reasoningContent && <details className="ai-process-legacy-reasoning" open={streaming && !content}><summary>{streaming && !content ? '思考中' : '已思考'}</summary><StreamingText text={reasoningContent} active={streaming && !content} label="思考内容" /></details>}
       {actualSearch && <details className="ai-process-legacy-search" open={streaming && searchTrace.status === 'running'}><summary>{searchTrace.status === 'running' ? '正在搜索' : searchTrace.status === 'failed' ? '搜索失败' : '已搜索'}{searchTrace.query ? `：${searchTrace.query}` : ''}</summary><SearchResults trace={searchTrace} expanded showSuggestions={false} /></details>}
     </div>}
     {content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}

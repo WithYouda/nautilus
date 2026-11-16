@@ -231,3 +231,10 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .artifact-inline-checks[open]>summary>svg:last-child{transform:rotate(180deg)}
 
 .ai-run-failure{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.ai-run-failure>summary{cursor:pointer}.ai-run-failure p{margin:6px 0;color:var(--ink)}
+
+.ai-process-reasoning-text.is-code {box-sizing:border-box;height:clamp(150px,24vh,220px);max-height:none;contain:layout paint;font:12px/1.65 ui-monospace,monospace;color:var(--ink);tab-size:2}
+.ai-process-reasoning-text.is-preview {contain:layout paint}
+.interactive-code-progress > .ai-process-reasoning-wrap {display:block}
+
+.ai-process-reasoning-text > span {display:block}
+.ai-process-reasoning-text.is-preview {mask-image:none}
