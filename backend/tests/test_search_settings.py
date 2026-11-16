@@ -47,13 +47,13 @@ def make_service(row, index):
             "options": options, "secret_updates": secrets}, secrets
 
 
-def test_catalog_all_19_service_fields_save_read_and_encrypt(client):
+def test_catalog_all_20_service_fields_save_read_and_encrypt(client):
     authorize(client)
     catalog = client.get("/api/search/catalog")
     assert catalog.status_code == 200
     rows = catalog.json()
     assert [row["kind"] for row in rows] == [row["kind"] for row in SEARCH_CATALOG]
-    assert len(rows) == 19
+    assert len(rows) == 20
     assert all(row["search_parameters"]["required"] == ["query"] for row in rows)
     assert all(all(field["type"] == "secret" for field in row["fields"] if field["key"] in {"api_key", "password"}) for row in rows)
     bing_language = next(field for field in rows[0]["fields"] if field["key"] == "language")
@@ -66,7 +66,7 @@ def test_catalog_all_19_service_fields_save_read_and_encrypt(client):
     assert saved_response.status_code == 200, saved_response.text
     saved = saved_response.json()
     assert saved["revision"] == 1
-    assert len(saved["services"]) == 19
+    assert len(saved["services"]) == 20
     assert saved["selected_service_id"] == services[3]["id"]
     assert saved == client.get("/api/search/settings").json()
 

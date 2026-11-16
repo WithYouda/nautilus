@@ -63,12 +63,12 @@ test('search choices remain open through persisted saves; nested exits and froze
   await page.screenshot({ path: `${out}/picker-390.png` }); await fit(page, picker);
   await expect(picker.locator('.search-mode-hero h3')).toHaveText('外部服务');
   await expect(picker.locator('.search-mode-hero h3')).toHaveCSS('color', 'rgb(25, 25, 29)');
-  await expect(picker.locator('.search-hero-art circle[fill="#d73520"]')).toHaveCount(0);
+  await expect(picker.locator('.search-mode-art')).toBeVisible();
   await expect(picker.getByText('当前联网方式', { exact: true })).toHaveCount(0);
   await expect(picker.locator('.search-mode-hint')).toHaveCount(0);
   expect(await picker.locator('.search-picker-service-list button.is-active').evaluate(n => getComputedStyle(n).backgroundImage)).toBe(await picker.locator('.search-query-disclosure').evaluate(n => getComputedStyle(n).backgroundImage));
   await mode(page, '关闭'); await mode(page, '模型内置');
-  await expect(picker.locator('.search-hero-art')).toHaveAttribute('data-mode', 'native');
+  await expect(picker.locator('.search-model-monogram')).toBeVisible();
   await page.screenshot({ path: `${out}/native-mode-390.png`, animations: 'disabled' });
   await mode(page, '外部服务');
   await page.setViewportSize({ width: 360, height: 760 }); await fit(page, picker);
@@ -78,7 +78,7 @@ test('search choices remain open through persisted saves; nested exits and froze
   await picker.getByRole('button', { name: 'Bing', exact: true }).click();
   await expect.poll(async () => (await read()).search_override?.service_id).toBe('bing-ui-check');
   expect((await read()).search_override.parameters).toBeUndefined();
-  await picker.getByRole('button', { name: '恢复默认', exact: true }).click();
+  await picker.getByRole('button', { name: '恢复默认联网方式', exact: true }).click();
   await expect.poll(async () => (await read()).search_override).toBeNull();
   await expect(picker).toBeVisible(); await mode(page, '外部服务');
   // Back goes one layer; rapid subsequent Escape must not be swallowed by the exit animation.
@@ -116,7 +116,7 @@ test('search settings deep link preserves all services, configuration, secrets, 
   await manager.getByRole('button', { name: '添加搜索服务', exact: true }).click();
   const add = page.getByRole('dialog', { name: '添加搜索服务', exact: true });
   const catalog = await (await page.request.get('/api/search/catalog')).json();
-  expect(catalog).toHaveLength(19); await expect(add.getByRole('radio')).toHaveCount(19);
+  expect(catalog).toHaveLength(20); await expect(add.getByRole('radio')).toHaveCount(20);
   expect(await add.getByRole('radio').evaluateAll(nodes => nodes.map(n => n.querySelector('strong')?.textContent))).toEqual(catalog.map((item: {label: string}) => item.label));
   await add.getByRole('radio', { name: /^Custom JS/ }).click();
   await page.screenshot({ path: `${out}/add-390.png` });

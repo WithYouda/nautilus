@@ -194,7 +194,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
       <input ref={inputFile} type="file" aria-label="选择上传文件" accept={materialFileAccept} multiple hidden onChange={event => void upload(event.target.files)} />
     </div>
     {composerTools && <ComposerDrawer open={menu} onClose={() => setMenu(false)} title="更多输入功能" className="composer-more-drawer">
-      <h2>更多功能</h2><div className="composer-more-actions">
+      <div className="composer-more-actions">
         <button type="button" disabled={disabled || busy} onClick={() => { inputImage.current?.click(); setMenu(false); }}><Image size={22}/><span>上传图片</span></button>
         <button type="button" disabled={disabled || busy} onClick={() => { inputFile.current?.click(); setMenu(false); }}><FileText size={22}/><span>上传文件</span></button>
         <button type="button" disabled={disabled || busy} onClick={() => void openHistory()}><FolderOpen size={22}/><span>已上传文件</span></button>

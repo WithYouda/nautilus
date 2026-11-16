@@ -394,7 +394,7 @@ class QuestionDiscussionService:
                 if getattr(self.chats, 'generative_ui', None):
                     runtime_snapshot['presentation'] = self.chats.generative_ui.freeze(owner)
                 if getattr(self.chats, 'search_service', None):
-                    search_run = self.chats.search_service.prepare(owner, search, config.provider_kind)
+                    search_run = self.chats.search_service.prepare(owner, search, config)
             except (SearchError, ConversationError, DomainError) as error:
                 preparation_error = error
         try:

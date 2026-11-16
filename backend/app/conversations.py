@@ -2072,7 +2072,7 @@ class ConversationService:
         search_run = None
         if self.search_service is not None:
             try:
-                search_run = self.search_service.prepare(identity_id, search, config.provider_kind)
+                search_run = self.search_service.prepare(identity_id, search, config)
             except SearchError as error:
                 raise ConversationError(str(error)) from error
         config_snapshot["search_request"] = search or {"mode": "off"}

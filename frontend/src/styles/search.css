@@ -243,3 +243,12 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .artifact-creation-children>.ai-process-step{border-left:0;padding-left:3px}
 .artifact-creation-children>.ai-process-step::before{display:none}
 .artifact-creation-children .artifact-edit-command small{margin-left:auto}
+
+.composer-drawer .search-picker-panel .search-mode-hero{min-height:98px;padding:6px 19px;margin:11px 0 15px;border:1px solid #dce3f1;border-radius:12px;background:linear-gradient(108deg,#eef4ff,#f0edfa)}
+.composer-drawer .search-mode-hero h3{font-size:23px;font-weight:650}
+.search-mode-art{width:94px;height:83px;flex:none}
+.search-model-brand,.search-model-monogram{width:62px;height:62px;margin-inline:16px;object-fit:contain}
+.search-model-monogram{display:grid;place-items:center;font-size:26px;font-weight:650;color:#465999}
+.composer-drawer .search-picker-options{margin-bottom:0}
+.composer-drawer .search-picker-panel .search-picker-options>button,.composer-drawer .search-picker-panel .search-picker-options>button.is-active{flex:1;font-size:13px}
+.search-picker-header .search-picker-icon-button:disabled{opacity:.35}

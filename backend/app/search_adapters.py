@@ -442,6 +442,11 @@ async def search(kind: str, params: dict, common: dict, options: dict, *, transp
         if kind == "rikkahub":
             url = "https://api.rikka-ai.com/v1/search"
             body = {"q": query, "depth": options.get("depth", "standard"), "outputType": "sourcedAnswer", "includeImages": "false"}
+        elif kind == "deepseek":
+            if len(query) > 128:
+                raise SearchError("DeepSeek 搜索词最多 128 个字符。", "invalid_query")
+            url = "https://api.deepseek.com/v1/tools/search"
+            body = {"query": query, "count": min(size, 50), "need_content": params.get("need_content", False)}
         elif kind == "zhipu":
             url = "https://open.bigmodel.cn/api/paas/v4/web_search"
             body = {"search_query": query, "search_engine": "search_std", "count": size}
@@ -575,6 +580,13 @@ def _parse_search(kind, data, size, options):
     if kind in {"rikkahub", "linkup"}:
         values = data.get("sources", [])
         mapping = {"title": "name", "text": "snippet"}
+    elif kind == "deepseek":
+        values = data.get("results")
+        if not isinstance(values, list):
+            raise SearchError("DeepSeek 搜索结果格式不正确。", "invalid_response")
+        values = [{**row, "text": row.get("content") or row.get("summary") or row.get("snippet") or ""}
+                  for row in values if isinstance(row, dict)]
+        mapping = {"date": "published_at"}
     elif kind == "zhipu":
         values = data.get("search_result", [])
         mapping = {"url": "link", "text": "content"}
@@ -665,7 +677,10 @@ async def scrape(kind: str, params: dict, common: dict, options: dict, *, transp
     key = _key(options)
     headers = _headers(key)
     body = {}
-    if kind == "tavily":
+    if kind == "deepseek":
+        endpoint = "https://api.deepseek.com/v1/tools/fetch"
+        body = {"url": page}
+    elif kind == "tavily":
         endpoint = "https://api.tavily.com/extract"
         body = {"urls": [page]}
     elif kind == "exa":
@@ -715,7 +730,7 @@ def _parse_scrape(kind, data, page):
                 for v in values if isinstance(v, dict)]
     elif kind == "linkup":
         urls = [_scraped(page, data.get("markdown"))]
-    elif kind == "ollama":
+    elif kind in {"ollama", "deepseek"}:
         urls = [_scraped(page, data.get("content"), {"title": data.get("title")})]
     elif kind == "firecrawl":
         if data.get("success") is not True:

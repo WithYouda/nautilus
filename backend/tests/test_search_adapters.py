@@ -13,6 +13,7 @@ from app.search_catalog import SEARCH_CATALOG
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind,payload,part", [
     ("bing", '<li class="b_algo"><h2><a href="https://example.com/a">A</a></h2><p>Snippet</p></li>', "/search"),
+    ("deepseek", {"results": [{"title":"A","url":"https://example.com/a","summary":"T"}]}, "/v1/tools/search"),
     ("rikkahub", {"answer": "A", "sources": [{"name": "A", "url": "https://example.com/a", "snippet": "T"}]}, "/v1/search"),
     ("zhipu", {"search_result": [{"title": "A", "link": "https://example.com/a", "content": "T"}]}, "/web_search"),
     ("doubao", {"Result": {"WebResults": [{"Title": "A", "Url": "https://example.com/a", "Summary": "T"}]}}, "/web_search"),
@@ -56,6 +57,7 @@ async def test_every_http_search(kind, payload, part):
 @pytest.mark.parametrize("kind,payload", [
     ("tavily", {"results": [{"url": "https://example.com/a", "raw_content": "T"}]}),
     ("exa", {"results": [{"url": "https://example.com/a", "text": "T"}]}),
+    ("deepseek", {"content":"T","title":"A"}),
     ("linkup", {"markdown": "T"}),
     ("ollama", {"content": "T", "title": "A"}),
     ("firecrawl", {"success": True, "data": {"markdown": "T"}}),
@@ -74,8 +76,8 @@ async def test_every_http_scraper(kind, payload):
 
 
 def test_catalog_is_complete():
-    assert len(SEARCH_CATALOG) == 19
-    assert len({row["kind"] for row in SEARCH_CATALOG}) == 19
+    assert len(SEARCH_CATALOG) == 20
+    assert len({row["kind"] for row in SEARCH_CATALOG}) == 20
     for row in SEARCH_CATALOG:
         assert row["search_parameters"]["required"] == ["query"]
         assert all({"key", "label", "type", "default"} <= field.keys() for field in row["fields"])

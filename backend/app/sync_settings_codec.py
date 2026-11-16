@@ -100,10 +100,10 @@ _SEARCH_BUSINESS = {"result_size", "max_requests", "knowledge_max_requests"}
 _SEARCH_LOCAL = {"revision", "selected_service_id", "timeout_seconds", "services"}
 _SEARCH_PARAMETER_FIELDS = {
     "query", "topic", "type", "startPublishedDate", "endPublishedDate", "includeDomains",
-    "excludeDomains", "maxAgeHours", "sources", "categories",
+    "excludeDomains", "maxAgeHours", "sources", "categories", "need_content",
 }
 _SERVICE_KINDS = {
-    "bing", "rikkahub", "zhipu", "doubao", "tavily", "exa", "searxng", "linkup", "brave",
+    "bing", "deepseek", "rikkahub", "zhipu", "doubao", "tavily", "exa", "searxng", "linkup", "brave",
     "metaso", "ollama", "perplexity", "firecrawl", "jina", "bocha", "grok", "tinyfish", "serper", "custom_js",
 }
 _SERVICE_OPTIONS = {

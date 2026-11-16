@@ -80,10 +80,10 @@ test('can add services after deleting all settings when randomUUID is unavailabl
   expect(new Set(second.services.map((service: { id: string }) => service.id)).size).toBe(2);
 });
 
-test('all 19 catalog services expose their fields and save without echoing secrets', async ({ page }) => {
+test('all 20 catalog services expose their fields and save without echoing secrets', async ({ page }) => {
   test.setTimeout(60_000);
   const catalog = await (await page.request.get('/api/search/catalog')).json() as Array<{kind:string; label:string; fields:Array<{key:string;label:string;type:string;required?:boolean}>}>;
-  expect(catalog).toHaveLength(19);
+  expect(catalog).toHaveLength(20);
   const dialog = await settings(page);
   const initialServiceCount = await dialog.locator('.search-service-row').count();
   const seenKinds = new Set<string>();
@@ -101,8 +101,8 @@ test('all 19 catalog services expose their fields and save without echoing secre
       if (kind.kind === 'custom_js' && field.key === 'search_script') await wrapper.locator('textarea').fill(script);
     }
   }
-  expect(seenKinds.size).toBe(19);
-  await expect(dialog.locator('.search-service-row')).toHaveCount(initialServiceCount + 19);
+  expect(seenKinds.size).toBe(20);
+  await expect(dialog.locator('.search-service-row')).toHaveCount(initialServiceCount + 20);
   await dialog.locator('.search-service-row').filter({ hasText: 'Perplexity' }).first().getByRole('button', { name: /Perplexity/ }).first().click();
   const tokenLabel = catalog.find(item => item.kind === 'perplexity')!.fields.find(field => field.key === 'max_tokens')!.label;
   const tokenField = dialog.locator('.search-fields .field').filter({ hasText: tokenLabel }).first().locator('input');
@@ -111,7 +111,7 @@ test('all 19 catalog services expose their fields and save without echoing secre
   await dialog.getByRole('button', { name: '保存设置' }).click();
   await expect(dialog).toHaveCount(0);
   const saved = await (await page.request.get('/api/search/settings')).json();
-  expect(saved.services).toHaveLength(initialServiceCount + 19);
+  expect(saved.services).toHaveLength(initialServiceCount + 20);
   for (const item of catalog) {
     const savedService = saved.services.find((service: {kind:string}) => service.kind === item.kind);
     expect(savedService, item.kind).toBeTruthy();
@@ -125,7 +125,7 @@ test('all 19 catalog services expose their fields and save without echoing secre
   expect(saved.services.find((item: {kind:string}) => item.kind === 'tavily')?.has_secrets.api_key).toBe(true);
   await page.reload();
   const reopened = await settings(page);
-  await expect(reopened.locator('.search-service-row')).toHaveCount(initialServiceCount + 19);
+  await expect(reopened.locator('.search-service-row')).toHaveCount(initialServiceCount + 20);
   await reopened.locator('.search-service-row').filter({ hasText: 'Tavily' }).first().getByRole('button', { name: /Tavily/ }).first().click();
   const keyLabel = catalog.find(item => item.kind === 'tavily')!.fields.find(field => field.key === 'api_key')!.label;
   const secret = reopened.locator('.search-fields .field').filter({ hasText: keyLabel }).first().locator('input');

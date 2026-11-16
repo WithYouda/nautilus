@@ -25,6 +25,8 @@ AGE = {"type": "integer", "title": "内容缓存时效（小时）", "descriptio
 
 SEARCH_CATALOG: list[dict] = [
     entry("bing", "Bing", "https://www.bing.com/", "通过 Bing 公开网页搜索，无需 API 密钥。", fields=[field("language", "搜索语言", default="zh-CN", description="跟随界面语言与地区；旧首选语言仅为配置兼容保留，不覆盖界面语言。")]),
+    entry("deepseek", "DeepSeek", "https://api-docs.deepseek.com/zh-cn/guides/search/", "使用 DeepSeek 搜索网页和抓取正文。", True, [KEY()],
+          {"need_content": {"type": "boolean", "title": "包含网页正文"}}),
     entry("rikkahub", "RikkaHub", "https://rikka-ai.com/", "通过 RikkaHub 服务获取带来源的回答。", fields=[KEY(), DEPTH("standard", ["standard", "deep"])]),
     entry("zhipu", "智谱", "https://bigmodel.cn/", "通过智谱接口搜索网页。", fields=[KEY()]),
     entry("doubao", "豆包", "https://www.volcengine.com/", "通过豆包搜索接口获取网页结果。", fields=[KEY(), choice("mode", "搜索模式", "custom", [("custom", "定制搜索"), ("global", "全网搜索")])]),

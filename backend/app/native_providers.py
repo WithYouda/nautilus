@@ -15,7 +15,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
-from .providers import ProviderChunk, ProviderConfig, ProviderError, normalize_base_url
+from .providers import ProviderChunk, ProviderConfig, ProviderError, deepseek_flash_web, normalize_base_url
 from .providers import context_limit_error, CONTEXT_LIMIT_MESSAGE
 from .provider_network import ProviderHTTPClient, timeout_message
 from .provider_messages import encode_messages
@@ -57,6 +57,19 @@ def _source(title: Any, url: Any) -> dict[str, str] | None:
     if parsed.scheme not in {"http", "https"} or not hostname or parsed.username or parsed.password:
         return None
     return {"title": str(title or parsed.netloc)[:300], "url": url}
+
+
+def collect_web_call(call, sources):
+    if call.get("type") not in {"web_search_call", "deepseek_web_search"}:
+        return None
+    if call.get("status") == "completed":
+        action = _object(call.get("action"))
+        for entry in [*_array(action.get("sources")), *_array(call.get("sources")), call.get("page")]:
+            entry = _object(entry)
+            source = _source(entry.get("title"), entry.get("url"))
+            if source:
+                sources[source["url"]] = source
+    return call.get("status")
 
 
 class _NativeProvider:
@@ -283,7 +296,7 @@ class OpenAIResponsesProvider(_NativeProvider):
         if json_mode:
             payload["text"] = {"format": {"type": "json_object"}}
         if stream and getattr(self.config, "web_search", False):
-            payload["tools"] = [{"type": "web_search"}]
+            payload["tools"] = [{"type": "deepseek_web_search" if deepseek_flash_web(self.config) else "web_search"}]
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         return payload
@@ -291,7 +304,7 @@ class OpenAIResponsesProvider(_NativeProvider):
     async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[ProviderChunk]:
         enabled = bool(getattr(self.config, "web_search", False))
         seen = False
-        searched = False
+        searched = failed = False
         completed = False
         completion = "unknown"
         sources: dict[str, dict[str, str]] = {}
@@ -320,12 +333,10 @@ class OpenAIResponsesProvider(_NativeProvider):
                         source = _source(citation.get("title"), citation.get("url"))
                         if source:
                             sources[source["url"]] = source
-                if item.get("type") == "web_search_call" and item.get("status") == "completed":
-                    searched = True
-                for output in _array(_object(body.get("response")).get("output")):
-                    output = _object(output)
-                    if output.get("type") == "web_search_call" and output.get("status") == "completed":
-                        searched = True
+                for call in [item, *_array(_object(body.get("response")).get("output"))]:
+                    outcome = collect_web_call(_object(call), sources)
+                    searched |= outcome == "completed"
+                    failed |= outcome == "failed"
                 if event == "response.completed":
                     response = _object(body.get("response"))
                     if response.get("status") not in {None, "completed"}:
@@ -351,7 +362,7 @@ class OpenAIResponsesProvider(_NativeProvider):
         if enabled:
             if sources:
                 yield _sources(list(sources.values()))
-            yield _status(self.kind, "succeeded" if searched else "not_used")
+            yield _status(self.kind, "succeeded" if searched else "failed" if failed else "not_used")
         yield ProviderChunk("completion", completion)
 
     async def generate_text(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None, json_mode: bool = False) -> str:
@@ -508,7 +519,9 @@ class AnthropicProvider(_NativeProvider):
         if system:
             payload["system"] = system
         if stream and getattr(self.config, "web_search", False):
-            payload["tools"] = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}]
+            payload["tools"] = ([{"type": "deepseek_web_search", "name": "deepseek_web_search"}]
+                                if deepseek_flash_web(self.config) else
+                                [{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}])
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         return payload

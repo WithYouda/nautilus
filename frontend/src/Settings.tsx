@@ -91,7 +91,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
             </select></label><small className="form-hint">对话中的选择可覆盖此默认值。资料优先表示本次学习口径，并不代表资料一定正确。</small>
           </section>
           <section className={section === 'search' ? 'is-target' : ''}><h3>联网搜索</h3><p>上传或选用资料不会自动关闭联网。这里设置未单独调整的对话所用默认模式；对话中仍可单独调整。</p>
-            <div className="unified-search-choice"><span>默认模式</span><SearchControls value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} providerKind={provider?.api_protocol} onOpenSettings={onOpenSearchSettings} /></div>
+            <div className="unified-search-choice"><span>默认模式</span><SearchControls value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} providerKind={provider?.api_protocol} provider={provider} modelId={provider?.default_model?.model_id || provider?.model} modelDisplayName={provider?.default_model?.display_name} onOpenSettings={onOpenSearchSettings} /></div>
             <button className="button button--quiet" type="button" onClick={onOpenSearchSettings}>管理搜索服务与高级设置</button>
           </section>
           <section id="auxiliary-model-settings"><h3>功能模型</h3>

@@ -67,6 +67,18 @@ class ProviderConfig:
     idle_timeout_seconds: float = 60.0
 
 
+def official_deepseek(config) -> bool:
+    try:
+        url = urlsplit(config.base_url)
+        return url.scheme == "https" and url.hostname == "api.deepseek.com" and url.port in (None, 443) and not url.username and not url.password
+    except (AttributeError, ValueError):
+        return False
+
+
+def deepseek_flash_web(config) -> bool:
+    return official_deepseek(config) and config.model == "deepseek-flash"
+
+
 @dataclass(frozen=True)
 class ProviderChunk:
     kind: Literal["content", "reasoning", "artifact_code", "search_status", "search_sources", "turn_end", "tool_start", "tool_progress", "tool_end", "model_start", "model_reset", "model_turn", "completion"]
@@ -261,6 +273,13 @@ class OpenAICompatibleProvider:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        web = getattr(self.config, "web_search", False) and deepseek_flash_web(self.config)
+        if web:
+            from .native_providers import _array, _object, _source, _sources, _status, collect_web_call
+            payload["tools"] = [{"type": "deepseek_web_search"}]
+            searched = failed = False
+            sources = {}
+            yield _status(self.kind, "running")
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         json_output = uses_json(messages)
@@ -287,6 +306,23 @@ class OpenAICompatibleProvider:
                         chunks, line_terminal, line_finish = self._parse_stream_event(
                             line, secret=self.config.api_key, include_error_detail=include_error_detail
                         )
+                        if web and line.strip().startswith("data:") and line.strip()[5:].strip() and not line_terminal:
+                            envelope = json.loads(line.strip()[5:].strip())
+                            for choice in _array(envelope.get("choices")):
+                                delta = _object(_object(choice).get("delta"))
+                                event = _object(_object(choice).get("server_tool_event"))
+                                calls = [event.get("call")] if event.get("type") == "call_completed" else []
+                                for step in _array(delta.get("server_tool_calls")):
+                                    calls.extend(_array(_object(step).get("calls")))
+                                for call in calls:
+                                    outcome = collect_web_call(_object(call), sources)
+                                    searched |= outcome == "completed"
+                                    failed |= outcome == "failed"
+                                for note in _array(delta.get("annotations")):
+                                    citation = _object(_object(note).get("url_citation"))
+                                    source = _source(citation.get("title"), citation.get("url"))
+                                    if source:
+                                        sources[source["url"]] = source
                         for chunk in chunks:
                             normalized = (
                                 think_parser.feed(chunk.text)
@@ -322,6 +358,10 @@ class OpenAICompatibleProvider:
                         )
                     # Some compatible endpoints omit finish_reason despite [DONE].
                     # Their text remains usable, but cannot advance teaching state.
+                    if web:
+                        if sources:
+                            yield _sources(list(sources.values()))
+                        yield _status(self.kind, "succeeded" if searched else "failed" if failed else "not_used")
                     yield ProviderChunk("completion", "complete" if finish_reason == "stop" else "unknown")
         except httpx.TimeoutException as error:
             raise ProviderError(timeout_message(error), kind="timeout") from error

@@ -278,7 +278,7 @@ def _arguments(name, value):
     if name == "search_web":
         return _obj(value, {"query": _s, "topic": _enum("general", "news", "finance"), "type": _enum("fast", "auto", "deep"),
             "startPublishedDate": _s, "endPublishedDate": _s, "includeDomains": _array(_domain), "excludeDomains": _array(_domain),
-            "maxAgeHours": _age, "sources": _array(_enum("web", "news")), "categories": _array(_enum("github", "research")),
+            "need_content": _b, "maxAgeHours": _age, "sources": _array(_enum("web", "news")), "categories": _array(_enum("github", "research")),
             "source_ref":_s, "source_term":_s}, required=("query",), omit=("source_ref","source_term"))
     if name == "scrape_web":
         result = _obj(value, {"url": URL, "urls": _array(URL), "maxAgeHours": _age, "onlyMainContent": _b})

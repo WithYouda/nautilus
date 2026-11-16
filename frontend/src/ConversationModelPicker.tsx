@@ -1,27 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Cpu, Search } from 'lucide-react';
-import type { AiProvider, ModelEffective } from './api';
+import type { AiProvider } from './api';
 import type { ModelControlState } from './ModelControl';
 import ComposerDrawer from './ComposerDrawer';
 
-// Brand glyphs from LobeHub Icons (MIT); see public/model-icons/LICENSE.
-function modelBrand(model: ModelEffective | undefined, providers: AiProvider[]) {
-  const match = (name: string) => {
-    if (/deepseek|深度求索/.test(name)) return 'deepseek-color';
-    if (/claude|anthropic/.test(name)) return 'claude-color';
-    if (/gemini|gemma|google/.test(name)) return 'gemini-color';
-    if (/qwen|通义|千问/.test(name)) return 'qwen-color';
-    if (/kimi|moonshot|月之暗面/.test(name)) return 'kimi-color';
-    if (/grok|xai|x\.ai/.test(name)) return 'grok';
-    if (/gpt|chatgpt|openai|^o[134](?:-|$)/.test(name)) return 'openai';
-    return null;
-  };
-  const byModel = match(`${model?.model_id ?? ''} ${model?.model_display_name ?? ''}`.toLowerCase());
-  if (byModel) return byModel;
-  const provider = providers.find(item => item.id === model?.provider_profile_id);
-  return match(`${provider?.display_name ?? ''} ${provider?.base_url ?? ''}`.toLowerCase())
-    ?? (model?.provider_kind === 'google' ? 'gemini-color' : model?.provider_kind === 'anthropic' ? 'claude-color' : null);
-}
+import { modelBrand } from './modelBrand';
 
 export default function ConversationModelPicker({ control, providers, disabled, contextKey, onPrepare }: {
   control: ModelControlState; providers: AiProvider[]; disabled: boolean; contextKey: string; onPrepare: () => Promise<string>;
@@ -34,7 +17,7 @@ export default function ConversationModelPicker({ control, providers, disabled, 
   const config = control.config;
   const ready = target && config?.scope_kind === 'conversation' && config.scope_id === target && !control.busy && !disabled;
   const model = config?.effective;
-  const brand = modelBrand(model, providers);
+  const brand = modelBrand([model?.model_id, model?.model_display_name].join(' '), providers.find(p => p.id === model?.provider_profile_id), model?.provider_kind);
   async function show() {
     if (open) { close(); return; }
     const request = ++epoch.current; setOpen(true); setQuery(''); setError(''); setTarget('');

@@ -214,7 +214,7 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
 
     search_service = getattr(service.chats, 'search_service', None)
     try:
-        search_run = search_service.prepare(owner, snapshot.get('search_request'), config.provider_kind) if search_service else None
+        search_run = search_service.prepare(owner, snapshot.get('search_request'), config) if search_service else None
     except (DomainError, ProviderError) as error:
         raise HarnessJournalError('configuration_changed') from error
     refs = json.loads(turn['sources_json'] or '[]')
@@ -488,7 +488,7 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         if current_scope != expected_scope:
             raise HarnessJournalError('source_unavailable')
     search_service = getattr(service.chats,'search_service',None)
-    search_run = search_service.prepare(owner,snapshot.get('search_request'),config.provider_kind) if search_service else None
+    search_run = search_service.prepare(owner,snapshot.get('search_request'),config) if search_service else None
     hits = []
     for ref in refs:
         source_row = service._resolve(owner, discussion['delegation_id'], ref)

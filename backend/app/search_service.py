@@ -12,6 +12,7 @@ from uuid import NAMESPACE_URL, uuid5
 from .credentials import CredentialStore, mask_secret
 from .search_adapters import SearchError, _bing_language, _bing_locale, search, scrape
 from .search_catalog import SEARCH_CATALOG
+from .providers import deepseek_flash_web, official_deepseek
 
 
 NATIVE_KINDS = {"openai_responses", "google", "anthropic"}
@@ -205,7 +206,13 @@ class SearchService:
             raise SearchError("检索参数格式不正确", "invalid_settings")
         if len(json.dumps(selected, ensure_ascii=False)) > 20000:
             raise SearchError("检索参数过长", "invalid_settings")
-        if mode == "native" and provider_kind not in NATIVE_KINDS:
+        config = None if isinstance(provider_kind, str) else provider_kind
+        protocol = config.provider_kind if config else provider_kind
+        native_allowed = protocol in NATIVE_KINDS
+        if config and official_deepseek(config):
+            native_allowed = (deepseek_flash_web(config) and protocol in {"openai_compatible", "openai_responses", "anthropic"}
+                              or protocol == "openai_responses" and config.model == "deepseek-v4-pro")
+        if mode == "native" and not native_allowed:
             raise SearchError("当前提供方协议没有接入模型内置搜索，请选择外部搜索服务", "native_unsupported")
         with self._lock:
             settings = self._read(owner)

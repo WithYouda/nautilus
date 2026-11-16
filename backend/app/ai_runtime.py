@@ -221,7 +221,7 @@ class AiRunManager:
             search_run = None
             if self.conversations.search_service is not None:
                 try:
-                    search_run = self.conversations.search_service.prepare(identity_id, search_request, config.provider_kind)
+                    search_run = self.conversations.search_service.prepare(identity_id, search_request, config)
                 except Exception as error:
                     from .search_adapters import SearchError
                     if isinstance(error, SearchError):
