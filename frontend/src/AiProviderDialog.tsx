@@ -4,7 +4,7 @@ import { listAiProviders, type AiProvider } from './api';
 import ComposerDrawer from './ComposerDrawer';
 import ProviderEditor from './ProviderEditor';
 import ProviderImportPanel from './ProviderImportPanel';
-import { presetFor, protocolNames, providerPresets, type ProviderPreset } from './providerPresets';
+import { presetFor, providerPresets, type ProviderPreset } from './providerPresets';
 import type { ProviderImport } from './providerTransfer';
 import './styles/provider-settings.css';
 
@@ -69,8 +69,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
         {error && <p role="alert">{error} <button onClick={()=>setReload(v=>v+1)}>重新读取</button></p>}
         <div className="provider-list">{filtered.map((row,index)=><div className="provider-row" key={row.key} data-order-key={row.key}>
           <button type="button" className="provider-open" disabled={loading||sorting||!!error} onClick={()=>setTarget(row)}>
-            <ProviderMark preset={row.preset} name={row.title}/><span className="provider-row-copy"><strong>{row.title}</strong><small>{protocolNames[row.profile?.api_protocol ?? row.preset?.protocol ?? 'openai_compatible']}</small></span>
-            {row.profile?.is_default && <span className="provider-badge">默认</span>}{row.profile && !row.profile.enabled && <span className="provider-badge">停用</span>}{!sorting&&<ChevronRight size={17}/>}</button>
+            <ProviderMark preset={row.preset} name={row.title}/><span className="provider-row-copy"><strong>{row.title}</strong></span></button>
           {sorting&&<div className="provider-reorder"><button aria-label={`上移${row.title}`} disabled={!index} onClick={()=>move(row.key,filtered[index-1].key)}><ArrowUp size={16}/></button>
             <button aria-label={`下移${row.title}`} disabled={index===filtered.length-1} onClick={()=>move(row.key,filtered[index+1].key)}><ArrowDown size={16}/></button>
             <button aria-label={`拖动${row.title}`} className="provider-grip" onPointerDown={e=>{dragged.current=row.key;e.currentTarget.setPointerCapture(e.pointerId);}}

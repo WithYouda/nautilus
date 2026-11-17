@@ -20,10 +20,9 @@
 .provider-row:first-child{border-radius:20px 20px 9px 9px}.provider-row:last-child{border-radius:9px 9px 20px 20px}.provider-row:only-child{border-radius:20px}
 .provider-open,.provider-type-list>button{display:flex;align-items:center;text-align:left;gap:14px;border:0;background:none;padding:12px 14px;min-height:68px;min-width:0;flex:1}
 .provider-row-copy{display:grid;gap:2px;flex:1;min-width:0}.provider-row-copy strong,.provider-model-row span{overflow-wrap:anywhere}.provider-row-copy strong{font-size:16px;font-weight:600}
-.provider-row-copy small,.provider-open>svg,.provider-type-list svg{font-size:12px;color:var(--provider-muted)}
+.provider-type-list svg{color:var(--provider-muted)}
 .provider-mark{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:13px;background:#fff;color:#395a75;font-size:17px;font-weight:650}
 .provider-mark img{width:28px;height:28px;object-fit:contain}
-.provider-badge{padding:2px 7px;font-size:11px;border-radius:7px;background:white;color:var(--provider-accent)}
 .provider-reorder,.provider-model-actions,.provider-import-actions{display:flex;align-items:center;gap:7px}.provider-reorder{gap:0}.provider-reorder button{width:31px}.provider-grip{touch-action:none}
 .provider-tabs{display:flex;padding:0 14px;border-bottom:1px solid var(--provider-line);margin-bottom:7px}
 .provider-tabs>button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;position:relative;background:none;border:0;min-height:46px;font-size:14px;color:var(--provider-muted)}
