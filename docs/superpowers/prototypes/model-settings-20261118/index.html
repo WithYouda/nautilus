@@ -1,43 +1,390 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型与工具 · 学海无涯</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6f9;color:#202935;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}button,input,textarea,a{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #477696;outline-offset:2px}main{display:grid;grid-template-columns:210px minmax(0,480px);justify-content:center;gap:44px;align-items:start;padding:5vh 20px}aside{padding:15px 0}aside h1{font-size:23px;letter-spacing:-1px;margin:0 0 24px}nav{display:grid;gap:4px}nav button{padding:12px 16px;text-align:left;border-radius:12px;color:#576577}nav button[aria-current=true]{background:#e4ebf2;color:#254f73;font-weight:650}.panel{height:min(810px,90dvh);display:flex;flex-direction:column;background:white;border:1px solid #d8dee7;border-radius:24px;overflow:hidden;box-shadow:0 8px 30px #1e32490a}.top{display:flex;align-items:center;gap:10px;padding:15px 19px 8px}.top h2{font-size:19px;margin:0;flex:1}.top button{color:#315a7e;border-radius:10px;padding:7px}.top .back{font-size:23px;line-height:1}.tabs{display:flex;gap:22px;padding:0 22px;border-bottom:1px solid #e8ecf0}.tabs button{font-size:14px;padding:12px 0 10px;border-bottom:3px solid transparent;color:#677382}.tabs button[aria-pressed=true]{border-color:#456a8b;color:#294c6b;font-weight:650}.body{padding:0 22px 24px;overflow:auto;flex:1;min-height:0}.eyebrow{color:#717c8b;font-size:12px;letter-spacing:.04em;margin:23px 0 6px}.hero{padding:14px 0 19px;display:flex;gap:13px;align-items:center;border-bottom:1px solid #e5eaf0}.monogram{width:43px;height:43px;background:#edf1f7;border-radius:14px;color:#405d7b;display:grid;place-items:center;font:600 23px Georgia,serif}.hero b{font-size:20px}.hero small,.row small{display:block;font-size:12px;color:#707b89;font-weight:400}.field{display:grid;gap:6px;margin-top:15px;font-size:13px;color:#424f61}.field input,.field textarea{font-size:14px;width:100%;min-width:0;border:1px solid #d8dfe7;background:white;border-radius:10px;padding:9px 12px}.field textarea{resize:vertical}.group{margin:17px 0 0}.group b{font-size:13px;font-weight:500}.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}.chips button,.primary,.secondary{border-radius:11px;padding:8px 15px;background:#f2f4f7;font-size:14px}.chips button[aria-pressed=true]{background:#e4edf7;color:#234e77;box-shadow:inset 0 0 0 1px #aac1d7}.row,details>summary{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 1px;border-bottom:1px solid #e7ebef;text-align:left}.row>span:first-child{flex:1}.row em{font-size:12px;font-style:normal;color:#67768a}.arrow{font-size:22px;color:#8b98a6}.primary{background:#355c7d;color:white;text-decoration:none;display:inline-block}.secondary{color:#315b7f}.action{margin:21px 0 0}.hint,[role=status]{font-size:13px;color:#617084}.switch{width:37px;height:22px;background:#d9dfe6;border-radius:20px;padding:3px;display:inline-flex;align-items:center;flex:none}.switch:after{content:'';display:block;width:16px;height:16px;background:white;border-radius:50%;box-shadow:0 1px 3px #2c3f5140}button[aria-checked=true] .switch{background:#446c91;justify-content:flex-end}details>summary{cursor:pointer;list-style:none}details>summary::after{content:'⌄';color:#748197}details[open]>summary::after{content:'⌃'}button:disabled{opacity:.5}button:hover:not(:disabled),summary:hover{filter:brightness(.95)}
 @media(max-width:720px){body{background:white}main{display:flex;flex-direction:column;gap:0;padding:0;height:100dvh}aside{width:100%;padding:7px 12px;background:#f4f6f9}aside h1{display:none}nav{display:flex;gap:4px}nav button{font-size:13px;padding:8px 12px}.panel{width:100%;height:0;flex:1;border:0;border-radius:0;box-shadow:none}.body{padding:0 18px 20px}}
-</style></head><body><main><aside><h1>模型与工具</h1><nav id="nav"></nav></aside><section class="panel" id="panel"></section></main><script>
-const sections=['模型配置','账户余额','内置工具'], models=['gpt-6-astra','gpt-image-2.5-flare'];
-let section=0, model=models[0], list=false, fetched=false, tab=0, vendor='OpenAI', method='GET';
-const configured=new Set([models[0]]),drafts={},enabled={'图像生成':false,'读取网页':false};
-const $=s=>document.querySelector(s);
-function initial(id){return {name:id===models[0]?'GPT-6 Astra':'GPT Image 2.5 Flare',type:id===models[0]?'对话':'图像',input:['文本','图片'],output:id===models[0]?['文本']:['图片'],ability:id===models[0]?['工具调用','推理']:[],length:'',endpoint:'',headers:'',body:''}}
-models.forEach(id=>drafts[id]=initial(id));
-const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
-function btn(label,act,cls=''){return '<button class="'+cls+'" data-act="'+act+'">'+label+'</button>'}
-function row(title,sub,act){return '<button class="row" data-act="'+act+'"><span>'+title+(sub?'<small>'+sub+'</small>':'')+'</span><span class="arrow" aria-hidden="true">›</span></button>'}
-function field(label,key,value,placeholder='',multi=false){return '<label class="field">'+label+(multi?'<textarea rows="2" data-key="'+key+'" placeholder="'+placeholder+'">'+escape(value)+'</textarea>':'<input data-key="'+key+'" value="'+escape(value)+'" placeholder="'+placeholder+'">')+'</label>'}
-function head(title,back=false,save=false){return '<div class="top">'+(back?'<button class="back" aria-label="返回模型列表" data-act="list">‹</button>':'')+'<h2>'+title+'</h2>'+(save?btn('完成','done'):'')+'</div>'}
-function tabs(names,i){return '<div class="tabs">'+names.map((n,j)=>'<button data-act="tab-'+j+'" aria-pressed="'+(j===i)+'">'+n+'</button>').join('')+'</div>'}
-function choices(label,key,options){const val=drafts[model][key];return '<div class="group"><b>'+label+'</b><div class="chips">'+options.map((v,i)=>'<button data-act="choice" data-key="'+key+'" data-value="'+v+'" aria-pressed="'+(Array.isArray(val)?val.includes(v):v===val)+'">'+v+'</button>').join('')+'</div></div>'}
-function hero(name,sub,mark){return '<div class="hero"><span class="monogram">'+mark+'</span><div><b>'+escape(name)+'</b><small>'+escape(sub)+'</small></div></div>'}
-function toolsPage(){return ['图像生成','读取网页'].map((n,i)=>'<button class="row" role="switch" aria-checked="'+enabled[n]+'" data-act="switch" data-value="'+n+'"><span>'+n+'<small>'+(i?'根据消息里的链接读取网页内容':'允许兼容的对话模型按需生成或编辑图片')+'</small></span><span class="switch"></span></button>').join('')}
-const balance={url:'https://api.deepseek.com/user/balance',header:'Authorization: Bearer {{apiKey}}',path:'balance_infos[0].total_balance',request:''};
-function draw(){
- $('#nav').innerHTML=sections.map((s,i)=>'<button data-act="nav-'+i+'" aria-current="'+(i===section)+'">'+s+'</button>').join('');
- let top='',content='';
- if(section===0 && list){top=head('OpenAI · 模型');content='<div class="action">'+btn('获取模型','fetch','primary')+'</div>'+'<p class="eyebrow">'+(fetched?'可用模型':'已添加的模型')+'</p>'+(fetched?models:[...configured]).map(m=>row(escape(drafts[m].name),m,'model-'+models.indexOf(m))).join('');}
- else if(section===0){const d=drafts[model];top=head('模型配置',true,true)+tabs(['基本设置','高级设置','内置工具'],tab);
- if(tab===0){content=field('模型 ID','id',model)+field('显示名称','name',d.name)+choices('模型类型','type',['对话','嵌入','图像'])+choices('输入模态','input',['文本','图片','视频','音频'])+choices('输出模态','output',['文本','图片'])+(d.type==='对话'?choices('能力','ability',['工具调用','推理'])+field('上下文长度（tokens）','length',d.length,'使用模型默认值'):'');}
- if(tab===1){content=field('覆盖提供方地址','endpoint',d.endpoint,'沿用提供方地址')+field('自定义请求头','headers',d.headers,'名称和值',true)+field('自定义请求体','body',d.body,'JSON',true);}
- if(tab===2){content=hero(d.name,model,'A')+(model===models[0]?'<div class="row"><span>图像生成</span><em>'+ (enabled['图像生成']?'已开启':'未开启')+'</em></div>':'<p class="hint">此图像模型可用于生成图片。</p>')+row('管理内置工具','','nav-2');}}
- else if(section===1){top=head('账户余额')+tabs(['OpenAI','DeepSeek'],vendor==='OpenAI'?0:1);
- content=vendor==='OpenAI'?hero('OpenAI','API 账户','O')+'<p class="hint">登录 OpenAI 查看当前额度和充值记录。</p><a class="primary action" target="_blank" rel="noopener" href="https://platform.openai.com/settings/organization/billing/overview">打开官方账单 ↗</a>':hero('DeepSeek','API 账户','D')+'<div class="action">'+btn('查询余额','demo','primary')+'</div><p role="status"></p><details><summary>余额查询配置</summary><div class="group"><b>请求方法</b><div class="chips">'+['GET','POST'].map(m=>'<button data-act="method" data-value="'+m+'" aria-pressed="'+(m===method)+'">'+m+'</button>').join('')+'</div></div>'+field('查询地址','url',balance.url)+field('请求头','header',balance.header)+(method==='POST'?field('请求体','request',balance.request,'JSON',true):'')+field('余额字段','path',balance.path)+'</details>';}
- else{top=head('内置工具');content=toolsPage();}
- $('#panel').innerHTML=top+'<div class="body">'+content+'</div>';const id=$('[data-key=id]');if(id)id.readOnly=true;
+svg {flex:none;width:19px;height:19px}
+button {touch-action:manipulation}
+.icon-button {width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px;flex:none;border-radius:12px;color:#58667a}
+.icon-button:hover {background:#e9edf4}
+.panel {position:relative;background:#fff}
+.top {padding:14px 18px 12px;min-height:64px}
+.top h2 {font-size:19px}
+.body {padding:0 18px 24px}
+.brand {display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#e9edf5;color:#334658;flex:none}
+.brand svg {width:27px;height:27px}
+.brand.small {width:34px;height:34px}
+.brand.small svg {width:23px;height:23px}
+.model-list {display:grid;gap:9px;padding-top:10px}
+.model-card {display:flex;align-items:center;gap:2px;padding:8px 4px 8px 6px;background:#f3f4f8;border:1px solid #e9ecf2;border-radius:19px}
+.model-open {min-width:0;flex:1;display:flex;align-items:center;gap:12px;padding:6px;text-align:left}
+.model-copy {flex:1;min-width:0}
+.model-copy strong {font-size:14px;font-weight:600;display:block;overflow-wrap:anywhere}
+.model-tags {display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+.model-tag,.modality-tag {display:inline-flex;align-items:center;gap:4px;color:#616a80;background:#e7e8f1;border-radius:5px;padding:3px 5px;font-size:10px;line-height:1.2}
+.model-tag svg,.modality-tag svg {width:12px;height:12px}
+.type-tag {color:#4f6686;background:#e3eaf4}
+.model-card>.icon-button {width:34px;color:#916b78}
+.model-card>.icon-button[aria-pressed=true] {background:#dce6f2;color:#315a81}
+.model-card>.icon-button[aria-pressed=false] {color:#426488}
+.model-bottom {padding:14px 18px 22px;flex:none;margin-top:auto}
+.floating-toolbar {display:flex;justify-content:center;align-items:center;gap:10px;padding:8px;border:1px solid #e0e4ed;background:#f0f2f7;border-radius:22px;width:fit-content;margin:auto;box-shadow:0 4px 18px #273a4d0d}
+.floating-toolbar button {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-radius:16px;min-height:46px}
+.floating-toolbar small {font-size:11px;background:#dce3ef;border-radius:8px;padding:0 5px}
+.chips {gap:6px}
+.chips button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 12px;min-height:39px;font-size:13px}
+.chips button svg {width:17px;height:17px}
+.group {margin-top:19px}
+.group>b {display:block;font-size:13px;font-weight:550}
+.chips.connected {display:flex;gap:3px}
+.connected button {flex:1;padding:9px 4px;border-radius:5px}
+.connected button:first-child {border-radius:15px 5px 5px 15px}
+.connected button:last-child {border-radius:5px 15px 15px 5px}
+.field input[readonly] {color:#7b8390;background:#f5f6f9}
+.field textarea {min-height:88px;font:13px/1.5 ui-monospace,monospace}
+.editor-bottom {padding:8px 20px 18px;border-top:1px solid #edf0f4;background:white;flex:none}
+.editor-bottom>div {display:flex;justify-content:flex-end;gap:10px}
+.editor-bottom button {padding:10px 24px}
+.field-error {font-size:12px;color:#a94f64;margin:4px 0}
+.field-error:empty {display:none}
+.advanced-section {margin:18px 0 24px}
+.section-title {display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.section-title h3 {font-size:14px;font-weight:600;margin:0}
+.section-title .icon-button {width:34px;height:34px;border-radius:50%;background:#e9edf4;color:#405e80}
+.advanced-section .hint {font-size:13px;margin:4px 0 15px}
+.wide {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:43px}
+.override-card {display:flex;align-items:center;gap:9px;padding:12px;background:#eff1f7;border-radius:15px}
+.override-card>span:nth-child(2) {flex:1;min-width:0;font-size:14px}
+.override-card small {display:block;color:#727e8c;font-size:12px}
+.pair-row {display:flex;align-items:center;gap:4px;background:#f2f3f7;border-radius:16px;padding:12px 6px 12px 12px;margin-top:8px}
+.pair-inputs {flex:1;min-width:0}
+.pair-inputs .field {margin:0 0 9px;gap:4px;font-size:12px}
+.pair-inputs .field:last-child {margin-bottom:0}
+.pair-inputs input,.pair-inputs textarea {background:transparent;border-color:#cbd3e0}
+.header-name-wrap {position:relative}
+.header-name-wrap>.icon-button {position:absolute;right:1px;top:20px;width:34px}
+.header-name-wrap input {padding-right:35px}
+.header-options {position:absolute;top:100%;left:0;right:0;border:1px solid #d9e0ea;border-radius:10px;background:white;box-shadow:0 5px 20px #1e354223;padding:5px;z-index:5;max-height:200px;overflow:auto}
+.header-options[hidden] {display:none}
+.header-options button {display:block;width:100%;text-align:left;font-size:13px;padding:9px;border-radius:5px}
+.header-options button:hover {background:#eaf0f7}
+dialog {border:1px solid #d8dfeb;border-radius:24px;background:#fff;color:#263445;padding:22px;width:min(440px,calc(100% - 32px));max-height:92dvh;box-shadow:0 16px 70px #11283c28}
+dialog::backdrop {background:#182c4540;backdrop-filter:blur(3px)}
+dialog h2 {font-size:19px;margin:0}
+dialog p {font-size:14px;overflow-wrap:anywhere}
+.dialog-actions {display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.danger {background:#a34f65;color:white;border-radius:11px;padding:9px 19px}
+#picker {padding:0;width:min(480px,100%);height:min(690px,88dvh);max-height:88dvh;overflow:hidden}
+#picker[open] {display:flex;flex-direction:column}
+.sheet-handle {height:4px;width:32px;background:#c7cfdb;border-radius:9px;align-self:center;flex:none;margin-top:12px}
+.picker-title {display:flex;align-items:center;gap:6px;padding:10px 15px 8px}
+.picker-title h2 {flex:1;font-size:17px}
+.text-button {color:#46698c;font-size:13px}
+#remote-models {flex:1;overflow:auto;min-height:0;padding:4px 12px}
+#remote-models .model-card {margin-bottom:5px;border-radius:12px}
+.picker-bottom {display:flex;gap:9px;align-items:center;padding:14px}
+.search-field {display:flex;align-items:center;gap:7px;border:1px solid #cbd5e0;border-radius:13px;padding:11px;flex:1;min-width:0;color:#6f7e91}
+.search-field input {min-width:0;width:100%;border:0;outline:0;font-size:13px;background:none}
+.empty {text-align:center;color:#7c8795;margin:45px 0;font-size:14px}
+#override {padding:0;width:min(470px,100%)}
+#override .dialog-actions {padding:14px 20px;margin:0}
+.override-body {padding:0 22px 12px}
+.protocol-select {position:relative}
+.protocol-select>summary {min-height:42px;padding:8px 12px;border:1px solid #d8dfe7;border-radius:10px;background:white}
+.protocol-select .header-options {position:relative;top:auto;box-shadow:none;margin-top:4px}
+.refreshing svg {animation:spin .45s linear}
+@keyframes spin {to{transform:rotate(360deg)}}
+@media(max-width:720px) {
+  .model-bottom {padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .editor-bottom {padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  #picker {margin:auto auto 0;border-radius:24px 24px 0 0;border-bottom:0}
+  #override {margin:auto auto 0;border-radius:24px 24px 0 0;max-height:94dvh}
+  .chips button {padding-inline:10px}
 }
-document.addEventListener('input',e=>{const key=e.target.dataset.key;if(!key)return;(section===1?balance:drafts[model])[key]=e.target.value});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,v=el.dataset.value,k=el.dataset.key;
- if(a.startsWith('nav-'))section=Number(a.slice(4));else if(a==='list'||a==='done'){if(a==='done')configured.add(model);list=true}else if(a==='fetch')fetched=true;
- else if(a.startsWith('model-')){model=models[Number(a.slice(6))];tab=0;list=false}
- else if(a.startsWith('tab-')){const i=Number(a.slice(4));if(section===1)vendor=i?'DeepSeek':'OpenAI';else tab=i}
- else if(a==='choice'){const d=drafts[model],old=d[k];d[k]=Array.isArray(old)?(old.includes(v)?old.filter(x=>x!==v):[...old,v]):v}
- else if(a==='switch')enabled[v]=!enabled[v];else if(a==='method')method=v;else if(a==='demo'){$('[role=status]').textContent='预览使用示例配置，尚未发起查询。';return}
- const scroll=$('.body')?.scrollTop||0;draw();if(a==='method')$('details').open=true;if(['choice','method','switch'].includes(a))$('.body').scrollTop=scroll;
-});draw();
+</style></head><body><main><aside><h1>模型与工具</h1><nav id="nav"></nav></aside><section class="panel" id="panel"></section></main><dialog id="picker" aria-label="可用模型"></dialog><dialog id="confirm" aria-label="删除模型确认"></dialog><dialog id="override" aria-label="配置提供商重写"></dialog><script>
+const icons={"MessageCircle":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-message-circle\" aria-hidden=\"true\"><path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"></path></svg>","Layers":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-layers\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"></path><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"></path><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"></path></svg>","Image":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-image\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"></rect><circle cx=\"9\" cy=\"9\" r=\"2\"></circle><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"></path></svg>","Type":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-type\" aria-hidden=\"true\"><path d=\"M12 4v16\"></path><path d=\"M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2\"></path><path d=\"M9 20h6\"></path></svg>","Video":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-video\" aria-hidden=\"true\"><path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"></path><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"></rect></svg>","AudioLines":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-audio-lines\" aria-hidden=\"true\"><path d=\"M2 10v3\"></path><path d=\"M6 6v11\"></path><path d=\"M10 3v18\"></path><path d=\"M14 8v7\"></path><path d=\"M18 5v13\"></path><path d=\"M22 10v3\"></path></svg>","Wrench":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wrench\" aria-hidden=\"true\"><path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"></path></svg>","Brain":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-brain\" aria-hidden=\"true\"><path d=\"M12 18V5\"></path><path d=\"M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4\"></path><path d=\"M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5\"></path><path d=\"M17.997 5.125a4 4 0 0 1 2.526 5.77\"></path><path d=\"M18 18a4 4 0 0 0 2-7.464\"></path><path d=\"M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517\"></path><path d=\"M6 18a4 4 0 0 1-2-7.464\"></path><path d=\"M6.003 5.125a4 4 0 0 0-2.526 5.77\"></path></svg>","Trash2":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-trash2 lucide-trash-2\" aria-hidden=\"true\"><path d=\"M10 11v6\"></path><path d=\"M14 11v6\"></path><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"></path><path d=\"M3 6h18\"></path><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"></path></svg>","Plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-plus\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path></svg>","Check":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-check\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"></path></svg>","ArrowLeft":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-left\" aria-hidden=\"true\"><path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path></svg>","ArrowDownToLine":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-down-to-line\" aria-hidden=\"true\"><path d=\"M12 17V3\"></path><path d=\"m6 11 6 6 6-6\"></path><path d=\"M19 21H5\"></path></svg>","ArrowUpFromLine":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-from-line\" aria-hidden=\"true\"><path d=\"m18 9-6-6-6 6\"></path><path d=\"M12 3v14\"></path><path d=\"M5 21h14\"></path></svg>","RefreshCw":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-refresh-cw\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"></path><path d=\"M21 3v5h-5\"></path><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"></path><path d=\"M8 16H3v5\"></path></svg>","Search":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-search\" aria-hidden=\"true\"><path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle></svg>","Package":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-package\" aria-hidden=\"true\"><path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"></path><path d=\"M12 22V12\"></path><polyline points=\"3.29 7 12 12 20.71 7\"></polyline><path d=\"m7.5 4.27 9 5.15\"></path></svg>","SlidersHorizontal":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-sliders-horizontal\" aria-hidden=\"true\"><path d=\"M10 5H3\"></path><path d=\"M12 19H3\"></path><path d=\"M14 3v4\"></path><path d=\"M16 17v4\"></path><path d=\"M21 12h-9\"></path><path d=\"M21 19h-5\"></path><path d=\"M21 5h-7\"></path><path d=\"M8 10v4\"></path><path d=\"M8 12H3\"></path></svg>","ChevronDown":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"></path></svg>","ChevronRight":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"></path></svg>","Pencil":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-pencil\" aria-hidden=\"true\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"></path><path d=\"m15 5 4 4\"></path></svg>","Globe":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-globe\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"></path><path d=\"M2 12h20\"></path></svg>","Settings2":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-settings2 lucide-settings-2\" aria-hidden=\"true\"><path d=\"M14 17H5\"></path><path d=\"M19 7h-9\"></path><circle cx=\"17\" cy=\"17\" r=\"3\"></circle><circle cx=\"7\" cy=\"7\" r=\"3\"></circle></svg>","CircleHelp":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-circle-question-mark\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"></path><path d=\"M12 17h.01\"></path></svg>","KeyRound":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-key-round\" aria-hidden=\"true\"><path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"></path><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle></svg>","OpenAI":"<svg fill=\"currentColor\" fill-rule=\"evenodd\" height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>OpenAI</title><path d=\"M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z\"></path></svg>\n"};
+Object.assign(icons,{"Claude": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Claude</title><path d=\"M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z\" fill=\"#D97757\" fill-rule=\"nonzero\"></path></svg>\n", "Gemini": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Gemini</title><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"#3186FF\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-0-_R_0_)\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-1-_R_0_)\"></path><path d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\" fill=\"url(#lobe-icons-gemini-2-_R_0_)\"></path><defs><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-0-_R_0_\" x1=\"7\" x2=\"11\" y1=\"15.5\" y2=\"12\"><stop stop-color=\"#08B962\"></stop><stop offset=\"1\" stop-color=\"#08B962\" stop-opacity=\"0\"></stop></linearGradient><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-1-_R_0_\" x1=\"8\" x2=\"11.5\" y1=\"5.5\" y2=\"11\"><stop stop-color=\"#F94543\"></stop><stop offset=\"1\" stop-color=\"#F94543\" stop-opacity=\"0\"></stop></linearGradient><linearGradient gradientUnits=\"userSpaceOnUse\" id=\"lobe-icons-gemini-2-_R_0_\" x1=\"3.5\" x2=\"17.5\" y1=\"13.5\" y2=\"12\"><stop stop-color=\"#FABC12\"></stop><stop offset=\".46\" stop-color=\"#FABC12\" stop-opacity=\"0\"></stop></linearGradient></defs></svg>\n", "DeepSeek": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>DeepSeek</title><path d=\"M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z\" fill=\"#4D6BFE\"></path></svg>\n", "Qwen": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Qwen</title><path d=\"M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z\" fill=\"#082dff\"></path></svg>\n", "Kimi": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Kimi</title><path d=\"M21.846 0a1.923 1.923 0 110 3.846H20.15a.226.226 0 01-.227-.226V1.923C19.923.861 20.784 0 21.846 0z\" fill=\"#1783FF\"></path><path d=\"M11.065 11.199l7.257-7.2c.137-.136.06-.41-.116-.41H14.3a.164.164 0 00-.117.051l-7.82 7.756c-.122.12-.302.013-.302-.179V3.82c0-.127-.083-.23-.185-.23H3.186c-.103 0-.186.103-.186.23V19.77c0 .128.083.23.186.23h2.69c.103 0 .186-.102.186-.23v-3.25c0-.069.025-.135.069-.178l2.424-2.406a.158.158 0 01.205-.023l6.484 4.772a7.677 7.677 0 003.453 1.283c.108.012.2-.095.2-.23v-3.06c0-.117-.07-.212-.164-.227a5.028 5.028 0 01-2.027-.807l-5.613-4.064c-.117-.078-.132-.279-.028-.381z\" fill=\"currentColor\"></path></svg>\n", "Grok": "<svg fill=\"currentColor\" fill-rule=\"evenodd\" height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Grok</title><path d=\"M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815\"></path></svg>\n", "Zhipu": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Zhipu</title><path d=\"M11.991 23.503a.24.24 0 00-.244.248.24.24 0 00.244.249.24.24 0 00.245-.249.24.24 0 00-.22-.247l-.025-.001zM9.671 5.365a1.697 1.697 0 011.099 2.132l-.071.172-.016.04-.018.054c-.07.16-.104.32-.104.498-.035.71.47 1.279 1.186 1.314h.366c1.309.053 2.338 1.173 2.286 2.523-.052 1.332-1.152 2.38-2.478 2.327h-.174c-.715.018-1.274.64-1.239 1.368 0 .124.018.23.053.337.209.373.54.658.96.8.75.23 1.517-.125 1.9-.782l.018-.035c.402-.64 1.17-.96 1.92-.711.854.284 1.378 1.226 1.099 2.167a1.661 1.661 0 01-2.077 1.102 1.711 1.711 0 01-.907-.711l-.017-.035c-.2-.323-.463-.58-.851-.711l-.056-.018a1.646 1.646 0 00-1.954.746 1.66 1.66 0 01-1.065.764 1.677 1.677 0 01-1.989-1.279c-.209-.906.332-1.83 1.257-2.043a1.51 1.51 0 01.296-.035h.018c.68-.071 1.151-.622 1.116-1.333a1.307 1.307 0 00-.227-.693 2.515 2.515 0 01-.366-1.403 2.39 2.39 0 01.366-1.208c.14-.195.21-.444.227-.693.018-.71-.506-1.261-1.186-1.332l-.07-.018a1.43 1.43 0 01-.299-.07l-.05-.019a1.7 1.7 0 01-1.047-2.114 1.68 1.68 0 012.094-1.101zm-5.575 10.11c.26-.264.639-.367.994-.27.355.096.633.379.728.74.095.362-.007.748-.267 1.013-.402.41-1.053.41-1.455 0a1.062 1.062 0 010-1.482zm14.845-.294c.359-.09.738.024.992.297.254.274.344.665.237 1.025-.107.36-.396.634-.756.718-.551.128-1.1-.22-1.23-.781a1.05 1.05 0 01.757-1.26zm-.064-4.39c.314.32.49.753.49 1.206 0 .452-.176.886-.49 1.206-.315.32-.74.5-1.185.5-.444 0-.87-.18-1.184-.5a1.727 1.727 0 010-2.412 1.654 1.654 0 012.369 0zm-11.243.163c.364.484.447 1.128.218 1.691a1.665 1.665 0 01-2.188.923c-.855-.36-1.26-1.358-.907-2.228a1.68 1.68 0 011.33-1.038c.593-.08 1.183.169 1.547.652zm11.545-4.221c.368 0 .708.2.892.524.184.324.184.724 0 1.048a1.026 1.026 0 01-.892.524c-.568 0-1.03-.47-1.03-1.048 0-.579.462-1.048 1.03-1.048zm-14.358 0c.368 0 .707.2.891.524.184.324.184.724 0 1.048a1.026 1.026 0 01-.891.524c-.569 0-1.03-.47-1.03-1.048 0-.579.461-1.048 1.03-1.048zm10.031-1.475c.925 0 1.675.764 1.675 1.706s-.75 1.705-1.675 1.705-1.674-.763-1.674-1.705c0-.942.75-1.706 1.674-1.706zm-2.626-.684c.362-.082.653-.356.761-.718a1.062 1.062 0 00-.238-1.028 1.017 1.017 0 00-.996-.294c-.547.14-.881.7-.752 1.257.13.558.675.907 1.225.783zm0 16.876c.359-.087.644-.36.75-.72a1.062 1.062 0 00-.237-1.019 1.018 1.018 0 00-.985-.301 1.037 1.037 0 00-.762.717c-.108.361-.017.754.239 1.028.245.263.606.377.953.305l.043-.01zM17.19 3.5a.631.631 0 00.628-.64c0-.355-.279-.64-.628-.64a.631.631 0 00-.628.64c0 .355.28.64.628.64zm-10.38 0a.631.631 0 00.628-.64c0-.355-.28-.64-.628-.64a.631.631 0 00-.628.64c0 .355.279.64.628.64zm-5.182 7.852a.631.631 0 00-.628.64c0 .354.28.639.628.639a.63.63 0 00.627-.606l.001-.034a.62.62 0 00-.628-.64zm5.182 9.13a.631.631 0 00-.628.64c0 .355.279.64.628.64a.631.631 0 00.628-.64c0-.355-.28-.64-.628-.64zm10.38.018a.631.631 0 00-.628.64c0 .355.28.64.628.64a.631.631 0 00.628-.64c0-.355-.279-.64-.628-.64zm5.182-9.148a.631.631 0 00-.628.64c0 .354.279.639.628.639a.631.631 0 00.628-.64c0-.355-.28-.64-.628-.64zm-.384-4.992a.24.24 0 00.244-.249.24.24 0 00-.244-.249.24.24 0 00-.244.249c0 .142.122.249.244.249zM11.991.497a.24.24 0 00.245-.248A.24.24 0 0011.99 0a.24.24 0 00-.244.249c0 .133.108.236.223.247l.021.001zM2.011 6.36a.24.24 0 00.245-.249.24.24 0 00-.244-.249.24.24 0 00-.244.249.24.24 0 00.244.249zm0 11.263a.24.24 0 00-.243.248.24.24 0 00.244.249.24.24 0 00.244-.249.252.252 0 00-.244-.248zm19.995-.018a.24.24 0 00-.245.248.24.24 0 00.245.25.24.24 0 00.244-.25.252.252 0 00-.244-.248z\" fill=\"#3859FF\" fill-rule=\"nonzero\"></path></svg>", "Doubao": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Doubao</title><path d=\"M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z\" fill=\"#1E37FC\"></path><path d=\"M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z\" fill=\"#37E1BE\"></path><path d=\"M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z\" fill=\"#A569FF\"></path><path d=\"M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z\" fill=\"#1E37FC\"></path></svg>", "MiniMax": "<svg height=\"1em\" style=\"flex:none;line-height:1\" viewBox=\"0 0 24 24\" width=\"1em\" xmlns=\"http://www.w3.org/2000/svg\"><title>Minimax</title><defs><linearGradient id=\"lobe-icons-minimax-_R_0_\" x1=\"0%\" x2=\"100.182%\" y1=\"50.057%\" y2=\"50.057%\"><stop offset=\"0%\" stop-color=\"#E2167E\"></stop><stop offset=\"100%\" stop-color=\"#FE603C\"></stop></linearGradient></defs><path d=\"M16.278 2c1.156 0 2.093.927 2.093 2.07v12.501a.74.74 0 00.744.709.74.74 0 00.743-.709V9.099a2.06 2.06 0 012.071-2.049A2.06 2.06 0 0124 9.1v6.561a.649.649 0 01-.652.645.649.649 0 01-.653-.645V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v7.472a2.037 2.037 0 01-2.048 2.026 2.037 2.037 0 01-2.048-2.026v-12.5a.785.785 0 00-.788-.753.785.785 0 00-.789.752l-.001 15.904A2.037 2.037 0 0113.441 22a2.037 2.037 0 01-2.048-2.026V18.04c0-.356.292-.645.652-.645.36 0 .652.289.652.645v1.934c0 .263.142.506.372.638.23.131.514.131.744 0a.734.734 0 00.372-.638V4.07c0-1.143.937-2.07 2.093-2.07zm-5.674 0c1.156 0 2.093.927 2.093 2.07v11.523a.648.648 0 01-.652.645.648.648 0 01-.652-.645V4.07a.785.785 0 00-.789-.78.785.785 0 00-.789.78v14.013a2.06 2.06 0 01-2.07 2.048 2.06 2.06 0 01-2.071-2.048V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v3.8a2.06 2.06 0 01-2.071 2.049A2.06 2.06 0 010 12.9v-1.378c0-.357.292-.646.652-.646.36 0 .653.29.653.646V12.9c0 .418.343.757.766.757s.766-.339.766-.757V9.099a2.06 2.06 0 012.07-2.048 2.06 2.06 0 012.071 2.048v8.984c0 .419.343.758.767.758.423 0 .766-.339.766-.758V4.07c0-1.143.937-2.07 2.093-2.07z\" fill=\"url(#lobe-icons-minimax-_R_0_)\" fill-rule=\"nonzero\"></path></svg>"});
+const sections = ['模型配置', '账户余额', '内置工具'];
+const $ = selector => document.querySelector(selector);
+const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const icon = name => icons[name] || '';
+const optionIcons = {'对话':'MessageCircle','嵌入':'Layers','图像':'Image','文本':'Type','图片':'Image','视频':'Video','音频':'AudioLines','工具调用':'Wrench','推理':'Brain'};
+const clone = value => JSON.parse(JSON.stringify(value));
+const catalogKey = 'nautilus-model-preview-catalog-v2';
+const modelKey = 'nautilus-model-preview-configured-v2';
+function modelDefaults(id, name, type = '对话') {
+  return {id, name, type, input:['文本','图片'], output:type === '图像' ? ['图片'] : ['文本'],
+    ability:type === '对话' ? ['工具调用','推理'] : [], length:'128000', customLength:false,
+    override:null, headers:[], bodies:[]};
+}
+const sampleCatalog = [
+  modelDefaults('gpt-6-astra', 'GPT-6 Astra'),
+  modelDefaults('gpt-6.1-sol', 'GPT-6.1 Sol'),
+  modelDefaults('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', '图像'),
+  modelDefaults('gpt-image-2.5-sunburst', 'GPT Image 2.5 Sunburst', '图像'),
+];
+function readStorage(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || clone(fallback); }
+  catch { return clone(fallback); }
+}
+let configured = readStorage(modelKey, sampleCatalog.slice(0,3));
+let catalog = readStorage(catalogKey, {models:sampleCatalog, updatedAt:Date.now()});
+localStorage.setItem(catalogKey, JSON.stringify(catalog));
+let section = 0, tab = 0, editor = null, editingId = null, query = '', confirmAction = null;
+let vendor = 'OpenAI', method = 'GET', error = '';
+const enabled = {'图像生成':false, '读取网页':false};
+const balance = {url:'https://api.deepseek.com/user/balance',header:'Authorization: Bearer {{apiKey}}',path:'balance_infos[0].total_balance',request:''};
+function persistModels() {
+  const stored = clone(configured);
+  stored.forEach(model => { if (model.override) model.override.key = ''; });
+  localStorage.setItem(modelKey, JSON.stringify(stored));
+}
+function button(label, action, className = '', extra = '') {
+  return '<button class="'+className+'" data-act="'+action+'" '+extra+'>'+label+'</button>';
+}
+function iconButton(name, label, action, extra = '') {
+  return button(icon(name), action, 'icon-button', 'aria-label="'+escape(label)+'" title="'+escape(label)+'" '+extra);
+}
+function field(label, key, value, options = {}) {
+  const common = 'data-field="'+key+'" '+(options.extra || '');
+  const control = options.multiline
+    ? '<textarea '+common+' rows="3" spellcheck="false">'+escape(value)+'</textarea>'
+    : '<input '+common+' type="'+(options.type || 'text')+'" value="'+escape(value)+'" '+(options.readonly ? 'readonly' : '')+' placeholder="'+escape(options.placeholder || '')+'">';
+  return '<label class="field">'+label+control+'</label>';
+}
+function header(title, back = false) {
+  return '<div class="top">'+(back ? iconButton('ArrowLeft','返回模型列表','back') : '')+'<h2>'+title+'</h2></div>';
+}
+function tabs(names, selected) {
+  return '<div class="tabs">'+names.map((name,index) => button(name,'tab','','data-index="'+index+'" aria-pressed="'+(selected===index)+'"')).join('')+'</div>';
+}
+function choices(title, key, values) {
+  const selected = editor[key];
+  return '<div class="group"><b>'+title+'</b><div class="chips">'+values.map(value =>
+    button(icon(optionIcons[value])+value,'choice','','data-key="'+key+'" data-value="'+value+'" aria-pressed="'+(Array.isArray(selected) ? selected.includes(value) : selected===value)+'"')
+  ).join('')+'</div></div>';
+}
+function modelTags(model) {
+  const tag = (name, value, kind = '') => '<span class="model-tag '+kind+'" title="'+escape(name)+'">'+icon(value)+'<span>'+escape(name)+'</span></span>';
+  return tag(model.type,optionIcons[model.type],'type-tag')
+    + '<span class="modality-tag" title="输入 '+model.input.join('、')+'">'+icon('ArrowDownToLine')+model.input.map(value => icon(optionIcons[value])).join('')+'</span>'
+    + '<span class="modality-tag" title="输出 '+model.output.join('、')+'">'+icon('ArrowUpFromLine')+model.output.map(value => icon(optionIcons[value])).join('')+'</span>'
+    + model.ability.map(value => tag(value,optionIcons[value])).join('')
+    + (model.override ? tag('重写','SlidersHorizontal') : '');
+}
+function companyIcon(model) {
+  const id=model.id.toLowerCase();
+  const brands=[['claude','Claude'],['gemini','Gemini'],['deepseek','DeepSeek'],['qwen','Qwen'],['kimi','Kimi'],['moonshot','Kimi'],['grok','Grok'],['glm','Zhipu'],['doubao','Doubao'],['minimax','MiniMax']];
+  const matched=brands.find(([prefix])=>id.startsWith(prefix));
+  return icon(matched ? matched[1] : 'OpenAI');
+}
+function modelCard(model, remote = false) {
+  const added = configured.some(item => item.id===model.id);
+  const index = (remote ? catalog.models : configured).findIndex(item => item.id===model.id);
+  return '<article class="model-card">'+
+    button('<span class="brand">'+companyIcon(model)+'</span><span class="model-copy"><strong>'+escape(remote ? model.id : model.name)+'</strong><span class="model-tags">'+modelTags(model)+'</span></span>',
+      remote?'toggle-remote':'edit','model-open','data-index="'+index+'" aria-label="'+escape((remote?'选用 ':'编辑 ')+model.name)+'"')+
+    iconButton(remote?(added?'Check':'Plus'):'Trash2',remote?(added?'移除 ':'添加 ')+model.name:'删除 '+model.name,remote?'toggle-remote':'delete','data-index="'+index+'"'+(remote?' aria-pressed="'+added+'"':''))+'</article>';
+}
+function pairRows(kind) {
+  const isHeader = kind==='headers';
+  const title = isHeader ? '自定义 Headers' : '自定义 Body';
+  return '<section class="advanced-section"><div class="section-title"><h3>'+title+'</h3>'+
+    iconButton('Plus',isHeader?'添加 Header':'添加 Body','add-pair','data-kind="'+kind+'"')+'</div>'+
+    editor[kind].map((entry,index) => '<div class="pair-row"><div class="pair-inputs">'+
+      '<div class="header-name-wrap">'+field(isHeader?'名称':'键',kind+'.'+index+'.name',entry.name)+
+      (isHeader?iconButton('ChevronDown','选择常用 Header','header-options','data-index="'+index+'"')+'<div class="header-options" hidden></div>':'')+'</div>'+
+      field(isHeader?'值':'值（JSON）',kind+'.'+index+'.value',entry.value,{multiline:!isHeader})+
+      (!isHeader?'<p class="field-error" id="json-error-'+index+'" role="status"></p>':'')+'</div>'+
+      iconButton('Trash2',isHeader?'删除 Header':'删除 Body','remove-pair','data-kind="'+kind+'" data-index="'+index+'"')+'</div>').join('')+'</section>';
+}
+function basicPage() {
+  const custom = editor.customLength;
+  const presets = [['128K','128000'],['200K','200000'],['1M','1000000'],['自定义','custom']];
+  return field('模型 ID','id',editor.id,{readonly:editingId!==null,placeholder:'例如 gpt-6-astra'})+
+    field('显示名称','name',editor.name)+choices('模型类型','type',['对话','嵌入','图像'])+
+    choices('输入模态','input',['文本','图片','视频','音频'])+choices('输出模态','output',['文本','图片'])+
+    (editor.type==='对话'?choices('能力','ability',['工具调用','推理'])+
+      '<div class="group"><b>上下文长度</b><div class="chips connected">'+presets.map(([label,value]) =>
+        button(label,'context','','data-value="'+value+'" aria-pressed="'+(custom?value==='custom':editor.length===value)+'"')
+      ).join('')+'</div></div>'+
+      (custom?field('自定义长度（tokens）','length',editor.length,{type:'number',extra:'min="1" step="1"'}):''):'');
+}
+function advancedPage() {
+  const override = editor.override;
+  return '<section class="advanced-section"><div class="section-title"><h3>提供商重写</h3></div><p class="hint">为当前模型单独设置连接地址、密钥和接口类型。</p>'+
+    (override?'<div class="override-card"><span class="brand small">'+icon('OpenAI')+'</span><span>'+escape(override.name || 'OpenAI')+'<small>'+escape(override.protocol)+'</small></span>'+
+      iconButton('Pencil','编辑重写配置','override')+iconButton('Trash2','移除重写配置','remove-override')+'</div>':
+      button(icon('Plus')+'添加重写配置','override','wide secondary'))+'</section>'+pairRows('headers')+pairRows('bodies');
+}
+function toolsPage() {
+  return ['图像生成','读取网页'].map((name,index) => button('<span>'+name+'<small>'+(index?'根据消息里的链接读取网页内容':'允许兼容的对话模型按需生成或编辑图片')+'</small></span><span class="switch"></span>','tool','row','role="switch" aria-checked="'+enabled[name]+'" data-value="'+name+'"')).join('');
+}
+function hero(name,subtitle) {
+  return '<div class="hero"><span class="brand">'+icon('OpenAI')+'</span><div><b>'+escape(name)+'</b><small>'+escape(subtitle)+'</small></div></div>';
+}
+function balancePage() {
+  if(vendor==='OpenAI') return hero('OpenAI','API 账户')+'<p class="hint">登录 OpenAI 查看当前额度和充值记录。</p><a class="primary action" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener">打开官方账单 ↗</a>';
+  return '<div class="hero"><b>DeepSeek</b></div><div class="action">'+button('查询余额','query-balance','primary')+'</div><p role="status" id="balance-status"></p>'+
+    '<details><summary>余额查询配置</summary><div class="chips">'+['GET','POST'].map(value => button(value,'method','','data-value="'+value+'" aria-pressed="'+(method===value)+'"')).join('')+'</div>'+
+    field('查询地址','balance.url',balance.url)+field('请求头','balance.header',balance.header)+
+    (method==='POST'?field('请求体','balance.request',balance.request,{multiline:true}):'')+field('余额字段','balance.path',balance.path)+'</details>';
+}
+function draw() {
+  $('#nav').innerHTML=sections.map((name,index) => button(name,'nav','','data-index="'+index+'" aria-current="'+(section===index)+'"')).join('');
+  let top, content, bottom='';
+  if(section===0 && !editor) {
+    top=header('OpenAI · 模型');
+    content='<div class="model-list">'+configured.map(model=>modelCard(model)).join('')+'</div>';
+    if(!configured.length)content='<p class="empty">尚未添加模型</p>';
+    bottom='<footer class="model-bottom"><div class="floating-toolbar">'+button(icon('Package')+'<span>模型列表</span><small>'+catalog.models.length+'</small>','picker','secondary')+button(icon('Plus')+'添加新模型','new','primary')+'</div></footer>';
+  } else if(section===0) {
+    top=header(editingId===null?'添加模型':'编辑模型',true)+tabs(['基本设置','高级设置','内置工具'],tab);
+    content=tab===0?basicPage():tab===1?advancedPage():hero(editor.name || '新模型',editor.id)+
+      (editor.type==='对话'?'<div class="row"><span>图像生成</span><em>'+(enabled['图像生成']?'已开启':'未开启')+'</em></div>':'')+
+      button('<span>管理内置工具</span>'+icon('ChevronRight'),'manage-tools','row');
+    bottom='<footer class="editor-bottom"><p class="field-error" id="editor-error" role="alert">'+escape(error)+'</p><div>'+button('取消','back','secondary')+button(editingId===null?'添加':'保存','save','primary')+'</div></footer>';
+  } else if(section===1) {
+    top=header('账户余额')+tabs(['OpenAI','DeepSeek'],vendor==='OpenAI'?0:1);content=balancePage();
+  } else {
+    top=header('内置工具');content=toolsPage();
+  }
+  $('#panel').innerHTML=top+'<div class="body">'+content+'</div>'+bottom;
+}
+function openEditor(model, existingId) {
+  editor=clone(model);editingId=existingId;tab=0;error='';draw();
+}
+function openPicker() {
+  query='';
+  $('#picker').innerHTML='<div class="sheet-handle"></div><div class="picker-title"><h2>可用模型</h2>'+
+    iconButton('RefreshCw','刷新模型列表','refresh')+button('全选','select-all','text-button')+'</div>'+
+    '<div id="remote-models"></div><div class="picker-bottom"><label class="search-field">'+icon('Search')+'<input id="model-search" type="search" aria-label="筛选模型" placeholder="筛选模型，例如 gpt image"></label>'+button('完成','close-picker','primary')+'</div>';
+  renderCatalog();
+  $('#picker').showModal();
+}
+function visibleCatalog() {
+  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return catalog.models.filter(model=>terms.every(term=>(model.id+' '+model.name).toLowerCase().includes(term)));
+}
+function renderCatalog() {
+  const filtered=visibleCatalog();
+  $('#remote-models').innerHTML=filtered.map(model=>modelCard(model,true)).join('') || '<p class="empty">没有匹配的模型</p>';
+  const remaining=filtered.filter(model=>!configured.some(item=>item.id===model.id)).length;
+  const select=$('[data-act="select-all"]');
+  select.textContent=remaining?'全选（'+remaining+'）':'取消选择';
+  select.disabled=!filtered.length;
+}
+function requestDelete(ids) {
+  const names=configured.filter(model=>ids.includes(model.id)).map(model=>model.name);
+  $('#confirm').innerHTML='<h2>删除模型？</h2><p>'+escape(names.join('、'))+'</p><div class="dialog-actions">'+button('取消','cancel-delete','secondary')+button('删除','confirm-delete','danger')+'</div>';
+  confirmAction=()=>{configured=configured.filter(model=>!ids.includes(model.id));persistModels();draw();if($('#picker').open)renderCatalog()};
+  $('#confirm').showModal();
+}
+function openOverride() {
+  const value=editor.override || {protocol:'OpenAI',name:'OpenAI',url:'https://api.openai.com/v1',key:'',responses:true};
+  $('#override').innerHTML='<div class="top">'+iconButton('ArrowLeft','取消重写配置','cancel-override')+'<h2>配置提供商重写</h2></div><div class="override-body">'+
+    '<div class="field">接口类型<details class="protocol-select"><summary id="override-protocol">'+escape(value.protocol)+'</summary><div class="header-options">'+['OpenAI','Anthropic','Google'].map(name=>button(name,'protocol','','data-value="'+name+'"')).join('')+'</div></details></div>'+
+    field('名称','override.name',value.name)+field('API Key','override.key',value.key,{type:'password'})+field('API 地址','override.url',value.url)+
+    button('<span>Responses API</span><span class="switch"></span>','responses','row','id="responses-switch" role="switch" aria-checked="'+value.responses+'"')+'</div>'+
+    '<div class="dialog-actions">'+button('取消','cancel-override','secondary')+button('保存','save-override','primary')+'</div>';
+  $('#override').showModal();
+}
+function saveEditor() {
+  editor.id=editor.id.trim();editor.name=editor.name.trim();
+  if(!editor.id || !editor.name)error='请填写模型 ID 和显示名称。';
+  else if(editingId===null && configured.some(model=>model.id===editor.id))error='这个模型已在列表中。';
+  else if(editor.type==='对话' && (!/^\d+$/.test(editor.length) || Number(editor.length)<1))error='请输入大于 0 的上下文长度。';
+  else {
+    const invalidBody=editor.bodies.some(entry=>{try{JSON.parse(entry.value);return false}catch{return true}});
+    error=invalidBody?'请检查自定义 Body 的 JSON 值。':'';
+  }
+  if(error){$('#editor-error').textContent=error;return}
+  if(editingId===null)configured.push(clone(editor));
+  else configured=configured.map(model=>model.id===editingId?clone(editor):model);
+  persistModels();editor=null;draw();
+}
+function updateField(target) {
+  error='';
+  const message=$('#editor-error');
+  if(message)message.textContent='';
+  const path=target.dataset.field;if(!path || path.startsWith('override.'))return;
+  const parts=path.split('.');
+  if(parts[0]==='balance'){balance[parts[1]]=target.value;return}
+  if(parts.length===3) {
+    editor[parts[0]][Number(parts[1])][parts[2]]=target.value;
+    if(parts[0]==='bodies' && parts[2]==='value') {
+      let message='';try{JSON.parse(target.value)}catch{message='请输入有效的 JSON。'}
+      $('#json-error-'+parts[1]).textContent=message;
+    }
+  } else editor[path]=target.value;
+}
+document.addEventListener('input',event=>{
+  if(event.target.id==='model-search'){query=event.target.value;renderCatalog();return}
+  updateField(event.target);
+});
+document.addEventListener('click',event=>{
+  const element=event.target.closest('[data-act]');if(!element)return;
+  const action=element.dataset.act,index=Number(element.dataset.index),value=element.dataset.value,kind=element.dataset.kind;
+  const scroll=$('.body')?.scrollTop || 0;
+  switch(action) {
+    case 'nav': section=index;draw();return;
+    case 'edit':openEditor(configured[index],configured[index].id);return;
+    case 'new':openEditor(modelDefaults('',''),null);return;
+    case 'back':editor=null;draw();return;
+    case 'save':saveEditor();return;
+    case 'delete':requestDelete([configured[index].id]);return;
+    case 'cancel-delete':$('#confirm').close();return;
+    case 'confirm-delete':confirmAction();$('#confirm').close();return;
+    case 'picker':openPicker();return;
+    case 'close-picker':$('#picker').close();return;
+    case 'refresh':
+      catalog={models:clone(sampleCatalog),updatedAt:Date.now()};localStorage.setItem(catalogKey,JSON.stringify(catalog));
+      element.classList.add('refreshing');setTimeout(()=>element.classList.remove('refreshing'),450);renderCatalog();return;
+    case 'toggle-remote': {
+      const model=catalog.models[index];
+      if(configured.some(item=>item.id===model.id)){requestDelete([model.id]);return}
+      configured.push(clone(model));persistModels();draw();renderCatalog();return;
+    }
+    case 'select-all': {
+      const filtered=visibleCatalog(),remaining=filtered.filter(model=>!configured.some(item=>item.id===model.id));
+      if(!remaining.length){requestDelete(filtered.map(model=>model.id));return}
+      configured.push(...clone(remaining));persistModels();draw();renderCatalog();return;
+    }
+    case 'tab':if(section===1)vendor=index?'DeepSeek':'OpenAI';else tab=index;draw();return;
+    case 'choice':{
+      const key=element.dataset.key,old=editor[key];
+      editor[key]=Array.isArray(old)?old.includes(value)?old.filter(item=>item!==value):[...old,value]:value;
+      break;
+    }
+    case 'context':editor.customLength=value==='custom';if(!editor.customLength)editor.length=value;break;
+    case 'override':openOverride();return;
+    case 'remove-override':editor.override=null;break;
+    case 'cancel-override':$('#override').close();return;
+    case 'save-override':
+      editor.override={protocol:$('#override-protocol').textContent,
+        name:$('[data-field="override.name"]').value,url:$('[data-field="override.url"]').value,
+        key:$('[data-field="override.key"]').value,responses:$('#responses-switch').getAttribute('aria-checked')==='true'};
+      $('#override').close();break;
+    case 'protocol':$('#override-protocol').textContent=value;$('.protocol-select').open=false;return;
+    case 'responses':element.setAttribute('aria-checked',String(element.getAttribute('aria-checked')!=='true'));return;
+    case 'add-pair':editor[kind].push({name:'',value:kind==='bodies'?'""':''});break;
+    case 'remove-pair':editor[kind].splice(index,1);break;
+    case 'header-options': {
+      const menu=element.parentElement.querySelector('.header-options');
+      menu.hidden=!menu.hidden;
+      menu.innerHTML=['User-Agent','HTTP-Referer','X-Title','Accept-Language','anthropic-beta','OpenAI-Organization','OpenAI-Project'].map(name=>button(name,'choose-header','','data-index="'+index+'" data-value="'+name+'"')).join('');
+      return;
+    }
+    case 'choose-header':editor.headers[index].name=value;break;
+    case 'manage-tools':section=2;draw();return;
+    case 'tool':enabled[value]=!enabled[value];break;
+    case 'method':method=value;draw();$('details').open=true;return;
+    case 'query-balance':$('#balance-status').textContent='预览使用示例配置，尚未发起查询。';return;
+  }
+  draw();$('.body').scrollTop=scroll;
+});
+document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{
+  const box=dialog.getBoundingClientRect();
+  if(event.target===dialog && (event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom))dialog.close();
+}));
+draw();
+
 </script></body></html>
