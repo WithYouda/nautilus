@@ -96,7 +96,8 @@ async def test_responses_call_id_and_reasoning_item_roundtrip():
     def handler(request):
         requests.append(json.loads(request.content))
         if len(requests) == 1:
-            return sse(("response.reasoning_summary_text.delta", {"type": "response.reasoning_summary_text.delta", "delta": "summary"}),
+            return sse(responses_event("response.output_item.added", output_index=0, item={**reasoning, "encrypted_content": "initial"}),
+                       ("response.reasoning_summary_text.delta", {"type": "response.reasoning_summary_text.delta", "delta": "summary"}),
                        ("response.output_item.done", {"type": "response.output_item.done", "output_index": 0, "item": reasoning}),
                        ("response.output_item.done", {"type": "response.output_item.done", "output_index": 1, "item": function}),
                        ("response.completed", {"type": "response.completed", "response": {"output": [reasoning, function]}}))

@@ -601,7 +601,11 @@ class ToolSession:
                             raise invalid(field, f"{arguments_stage} 与 {stage}", "存在冲突的")
                         arguments, arguments_stage = value, stage
                         continue
-                    if field in {'id', 'type', 'call_id', 'name', 'encrypted_content'} and field in item and item[field] != value:
+                    if field == 'encrypted_content' and (snapshot.get('type') or item.get('type')) == 'reasoning':
+                        # Opaque continuation data can change as the provider finalizes the item.
+                        if not isinstance(value, str):
+                            raise invalid(field, stage, "返回了非字符串形式的")
+                    elif field in {'id', 'type', 'call_id', 'name', 'encrypted_content'} and field in item and item[field] != value:
                         raise invalid(field, f"{sources[field]} 与 {stage}", "存在冲突的")
                     item[field], sources[field] = copy.deepcopy(value), stage
             if current['id'] is not None:

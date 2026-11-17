@@ -30,16 +30,26 @@ function formatDuration(ms: number) {
   return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} 秒`;
 }
 
-function useElapsed(part: ProcessPart, active: boolean) {
-  const [receivedAt, setReceivedAt] = useState(() => performance.now());
+function useElapsed(part: Pick<ProcessPart, 'id' | 'duration_ms'>, active: boolean) {
+  const { id, duration_ms } = part;
+  const anchor = useRef({ id, start: performance.now() - duration_ms });
   const [now, setNow] = useState(() => performance.now());
-  useEffect(() => { setReceivedAt(performance.now()); }, [part.id, part.duration_ms]);
+  useLayoutEffect(() => {
+    const tick = performance.now();
+    const start = tick - duration_ms;
+    anchor.current = { id, start: active && id === anchor.current.id ? Math.min(anchor.current.start, start) : start };
+  }, [id, duration_ms, active]);
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => setNow(performance.now()), 100);
     return () => window.clearInterval(timer);
   }, [active]);
-  return active ? part.duration_ms + Math.max(0, now - receivedAt) : part.duration_ms;
+  return active ? Math.max(duration_ms, now - anchor.current.start) : duration_ms;
+}
+
+function LiveTotal({ elapsed }: { elapsed: number }) {
+  const ms = useElapsed({ id: 'total', duration_ms: elapsed }, true);
+  return <>{formatDuration(ms)}</>;
 }
 
 function ReasoningStep({ part, streaming }: { part: ProcessPart; streaming: boolean }) {
@@ -336,7 +346,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
     : last?.type === 'text' ? '正在回复' : '等待回复';
   const overview = (stepCount > 0 || streaming) && <button className={`ai-process-overview${streaming ? ' is-running' : ''}`} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
     <Sparkles size={16} aria-hidden="true" /><span>{streaming ? liveLabel : '思考与工具'}</span>
-    <small>{!streaming && `${stepCount} 个步骤`}{trace && `${!streaming ? ' · ' : ''}${formatDuration(trace.elapsed_ms)}`}</small>
+    <small>{!streaming && `${stepCount} 个步骤`}{streaming && (!trace || trace.status === 'running') ? <LiveTotal elapsed={trace?.elapsed_ms ?? 0} /> : trace && `${!streaming ? ' · ' : ''}${formatDuration(trace.elapsed_ms)}`}</small>
     {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
   </button>;
   if (trace?.version === 1 && trace.parts.length) {
