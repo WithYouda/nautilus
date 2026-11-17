@@ -689,6 +689,22 @@ class ConversationService:
                     VALUES (?,?,?,?,'manual',1,'fresh',?,'inferred_registry',?,?)""",
                     (_id(),provider_id,model,model,json.dumps(DEFAULT_CAPABILITIES),now,now))
 
+    def _apply_model_properties(self, provider_id, advanced, now):
+        if not advanced or not advanced.get('model_options'):
+            return
+        with self.database.transaction() as connection:
+            for model, item in advanced['model_options'].items():
+                row = connection.execute('SELECT id,capabilities_json FROM provider_model WHERE provider_profile_id=? AND model_id=?',
+                                         (provider_id, model)).fetchone()
+                if not row:
+                    continue
+                capabilities = self._decode_json(row['capabilities_json'], {})
+                capabilities.update(input_modalities=item['inputs'], output_modalities=item['outputs'],
+                                    supports_image_input='image' in item['inputs'], supports_reasoning='reasoning' in item['abilities'],
+                                    max_context_tokens=item['context'])
+                connection.execute("UPDATE provider_model SET display_name=?,capabilities_json=?,capability_source='manual_override',updated_at=? WHERE id=?",
+                                   (item['name'], json.dumps(capabilities), now, row['id']))
+
     def connection_settings(self, profile, changes=None):
         previous = read_connection(self.credentials, profile['id'])
         try:
@@ -770,6 +786,7 @@ class ConversationService:
             if reasoning_config is not None:
                 connection.execute('UPDATE provider_model SET capabilities_json=?,overrides_json=?,updated_at=? WHERE id=?',
                     (reasoning_config['capabilities_json'], reasoning_config['overrides_json'], now, model_row['id']))
+        self._apply_model_properties(provider_id, advanced, now)
         self._set_model_protocol(provider_id, model, api_protocol or "openai_compatible")
         profile = self._provider_by_id(identity_id, provider_id)
         public = self._provider_public_row(profile)
@@ -852,6 +869,7 @@ class ConversationService:
             if prepared is not None:
                 connection.execute('UPDATE provider_model SET capabilities_json=?,overrides_json=?,updated_at=? WHERE id=?',
                     (prepared['capabilities_json'], prepared['overrides_json'], now, model_row['id']))
+        self._apply_model_properties(provider_id, advanced, now)
         self._set_model_protocol(provider_id, model, protocol)
         public = self._provider_public_row(self._provider_by_id(identity_id, provider_id))
         public["models"] = self.list_models(identity_id, provider_id)
@@ -1116,7 +1134,7 @@ class ConversationService:
             )
             settings = self.connection_settings(profile or {'id': 'unsaved'}, connection_settings)
             if catalog:
-                settings = {**settings, 'model_urls': {}}
+                settings = {**settings, 'model_urls': {}, 'model_options': {}}
             return profile, apply_connection(config, settings)
 
     def provider_profile_form_runtime(
@@ -1160,7 +1178,7 @@ class ConversationService:
             )
             settings = self.connection_settings(profile or {'id': 'unsaved'}, connection_settings)
             if catalog:
-                settings = {**settings, 'model_urls': {}}
+                settings = {**settings, 'model_urls': {}, 'model_options': {}}
             return profile, apply_connection(config, settings)
 
     def record_provider_test(

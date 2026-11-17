@@ -126,7 +126,7 @@ class _NativeProvider:
     async def _post_json(self, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         try:
             async with self._client() as client:
-                async with client.stream("POST", url, headers=self._headers(), json=payload) as response:
+                async with client.stream("POST", url, headers=self._headers(), json={**(getattr(self.config, "custom_body", None) or {}), **payload}) as response:
                     if not response.is_success:
                         raise await self._response_error(response)
                     body = await _read_bounded(response)
@@ -143,9 +143,18 @@ class _NativeProvider:
         return parsed
 
     async def _events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+        from .model_extras import hosted_events
+        stream = self._wire_events(url, payload)
+        try:
+            async for event in hosted_events(self, payload, stream):
+                yield event
+        finally:
+            await stream.aclose()
+
+    async def _wire_events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         try:
             async with self._client() as client:
-                async with client.stream("POST", url, headers=self._headers(), json=payload) as response:
+                async with client.stream("POST", url, headers=self._headers(), json={**(getattr(self.config, "custom_body", None) or {}), **payload}) as response:
                     if not response.is_success:
                         raise await self._response_error(response)
                     event_name = ""
@@ -247,12 +256,12 @@ class OpenAIResponsesProvider(_NativeProvider):
     def _headers(self) -> dict[str, str]:
         return request_headers(self.config, {"Authorization": f"Bearer {self.config.api_key}", "Content-Type": "application/json"})
 
-    async def _events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+    async def _wire_events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         # A terminal Responses event completes the request even if the transport
         # stays open. Some services send the answer in item/response snapshots.
         emitted = []
         done_items = {}
-        async with aclosing(super()._events(url, payload)) as events:
+        async with aclosing(super()._wire_events(url, payload)) as events:
             async for event, body in events:
                 kind = body.get("type") or event
                 response = _object(body.get("response"))

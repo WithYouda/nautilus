@@ -353,7 +353,7 @@ class ToolSession:
         provider = self.provider
         try:
             async with provider._client() as client:
-                async with client.stream("POST", provider.endpoint, headers=provider._headers(), json=payload) as response:
+                async with client.stream("POST", provider.endpoint, headers=provider._headers(), json={**(getattr(provider.config, "custom_body", None) or {}), **payload}) as response:
                     if not response.is_success:
                         raise provider._http_error(response.status_code, await provider._read_limited(response),
                                                    include_detail=False)

@@ -326,7 +326,12 @@ export function previewProviderReasoning(value: ReasoningPreviewInput): Promise<
   return request('/api/ai/provider/reasoning-preview', { method: 'POST', body: JSON.stringify(value) });
 }
 
-export type ProviderConnection = { headers: Record<string, string | null>; model_urls: Record<string, string> };
+export type ModelOptions = {
+  name: string; type: 'chat' | 'embedding' | 'image'; inputs: string[]; outputs: string[]; abilities: string[];
+  context: number | null; route: {protocol: AiApiProtocol; url: string; key: string | null} | null;
+  headers: Record<string,string|null>; body: Record<string,unknown>;
+};
+export type ProviderConnection = { model_options?: Record<string,ModelOptions>; headers: Record<string, string | null>; model_urls: Record<string, string> };
 export type AiProviderInput = {
   model_ids?: string[];
   connection_settings?: ProviderConnection;
@@ -1191,7 +1196,7 @@ export function testAiProvider(payload?: AiProviderRuntimeInput): Promise<{
 }
 
 export function discoverAiProviderModels(
-  payload: Omit<AiProviderRuntimeInput, "model"> & { force_refresh?: boolean; provider_id?: string },
+  payload: Omit<AiProviderRuntimeInput, "model"> & { force_refresh?: boolean; prefer_saved?: boolean; provider_id?: string },
 ): Promise<{ models: string[]; cached: boolean; ttl_seconds: number; reasoning_metadata?: Record<string, Record<string, unknown>> }> {
   return request("/api/ai/provider/models", {
     method: "POST",
@@ -2583,3 +2588,12 @@ export type BranchComparison = { preview_id: string | null; empty_reason?: strin
 export const getComparisonSources = (kind: string, id: string, other: string) => request<BranchComparisonSource[]>(`/api/branch-comparisons/${kind}/${id}/sources?other_id=${encodeURIComponent(other)}`);
 export const compareBranches = (kind: string, id: string, other: string, signal: AbortSignal) => request<BranchComparison>(`/api/branch-comparisons/${kind}/${id}/previews`, { method: 'POST', body: JSON.stringify({ other_id: other }), signal });
 export const confirmBranchComparison = (preview_id: string, title: string, selected: { id: string; text: string }[]) => request<{ id: string; kind: 'conversation' | 'discussion' }>('/api/branch-comparisons/confirm', { method: 'POST', body: JSON.stringify({ preview_id, title, selected }) });
+
+export type HostedTools = {image_generation:boolean;url_context:boolean;image_model:string};
+export const getHostedTools = () => request<HostedTools>('/api/ai/hosted-tools');
+export const saveHostedTools = (settings:HostedTools) => request<HostedTools>('/api/ai/hosted-tools',{method:'PUT',body:JSON.stringify(settings)});
+export type BalanceSettings = {method:'GET'|'POST';url:string;header:string;path:string;body:string};
+const balancePath=(provider:string)=>'/api/ai/providers/'+encodeURIComponent(provider)+'/balance';
+export const getBalanceSettings=(provider:string)=>request<BalanceSettings>(balancePath(provider)+'-settings');
+export const setBalanceSettings=(provider:string,settings:BalanceSettings)=>request(balancePath(provider)+'-settings',{method:'PUT',body:JSON.stringify(settings)});
+export const queryBalance=(provider:string)=>request<{amount:string;currency:string|null}>(balancePath(provider),{method:'POST',body:'{}'});

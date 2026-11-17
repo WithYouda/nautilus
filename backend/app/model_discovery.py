@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import time
 from dataclasses import dataclass
 
@@ -50,6 +51,24 @@ class ModelDiscoveryService:
     ) -> tuple[list[str], bool]:
         models, _metadata, cached = await self.discover_details(identity_id, config, force_refresh=force_refresh)
         return models, cached
+
+    async def saved_catalog(self, store, identity_id, provider_id, config, *, force_refresh):
+        # One replaceable directory per provider. The binding changes with its connection settings.
+        slot = f"catalog:{identity_id}:{provider_id or 'draft'}"
+        binding = hashlib.sha256(self._cache_key(identity_id, config).encode()).hexdigest()
+        saved = store.get(slot)
+        from_draft = not saved and bool(provider_id)
+        if from_draft:
+            saved = store.get(f"catalog:{identity_id}:draft")
+        if saved and not force_refresh:
+            entry = json.loads(saved)
+            if entry["binding"] == binding:
+                if from_draft:
+                    store.set(slot, saved)
+                return entry["models"], entry["metadata"], True
+        models, metadata, cached = await self.discover_details(identity_id, config, force_refresh=force_refresh)
+        store.set(slot, json.dumps({"binding": binding, "models": models, "metadata": metadata}))
+        return models, metadata, cached
 
     async def discover_details(
         self,

@@ -342,6 +342,11 @@ class AiRunManager:
                             'conversation', state.conversation_id, frozen_scope)
                         if knowledge:
                             knowledge.check()
+                    if not state.coach_stream and (frozen_scope or {}).get('mode') != 'only':
+                        from .model_extras import attach_hosted_tools
+                        if state.teaching_stream and state.teaching_stream.output == 'json':
+                            provider.structured_images = []
+                        attach_hosted_tools(provider, self.conversations, state.identity_id, state.conversation_id, check_request, messages)
                     diagnostic.check = check_request
                     if continuation_source_run_id is None:
                         messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
@@ -388,7 +393,12 @@ class AiRunManager:
                                 yield chunk
                         stream = direct_stream()
                     chunks = state.coach_stream.filter(stream) if state.coach_stream else state.teaching_stream.filter(stream) if state.teaching_stream else stream
-                    async for chunk in chunks:
+                    async def visible_chunks(source):
+                        async for item in source:
+                            yield item
+                        for image in getattr(provider, 'structured_images', []):
+                            yield ProviderChunk('content', image)
+                    async for chunk in visible_chunks(chunks):
                         if state.cancel_requested:
                             break
                         if chunk.kind == 'completion':

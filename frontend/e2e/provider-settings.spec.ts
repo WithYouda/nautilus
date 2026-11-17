@@ -17,9 +17,11 @@ test('provider directory, configuration, model selection and QR image round trip
   await panel.getByLabel('API 地址').fill(process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL!);
   await panel.getByLabel('API 密钥',{exact:true}).fill('synthetic-ui-key');
   await panel.getByRole('tab',{name:'模型',exact:true}).click();
-  await panel.getByRole('button',{name:'手动添加'}).click();
+  await panel.getByRole('button',{name:'添加新模型'}).click();
   const manual=page.getByRole('dialog',{name:'添加模型'});
   await manual.getByRole('textbox',{name:'模型 ID'}).fill('mock-success');
+  await manual.getByRole('button',{name:'200K',exact:true}).click();
+  await manual.getByRole('button',{name:'视频',exact:true}).click();
   await manual.getByRole('button',{name:'添加',exact:true}).click();
   await panel.getByRole('tab',{name:'高级设置'}).click();
   await panel.getByRole('button',{name:'添加自定义请求头'}).click();

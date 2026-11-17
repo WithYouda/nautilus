@@ -8,9 +8,11 @@ export async function openProviderDirectory(page: Page) {
 }
 export async function selectManualModel(page: Page, panel: Locator, model: string) {
   await panel.getByRole('tab',{name:'模型',exact:true}).click();
-  await panel.getByRole('button',{name:'手动添加'}).click();
+  await panel.getByRole('button',{name:'添加新模型'}).click();
   const sheet=page.getByRole('dialog',{name:'添加模型'});
   await sheet.getByRole('textbox',{name:'模型 ID'}).fill(model);
   await sheet.getByRole('button',{name:'添加',exact:true}).click();
-  await panel.getByRole('button',{name:`设为默认模型 ${model}`,exact:true}).click();
+  await panel.getByRole('tab',{name:'配置',exact:true}).click();
+  await panel.getByRole('combobox',{name:'默认模型',exact:true}).click();
+  await page.getByRole('option',{name:model,exact:true}).click();
 }

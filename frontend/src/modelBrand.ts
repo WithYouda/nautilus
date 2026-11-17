@@ -8,6 +8,9 @@ export function modelBrand(model: string | null | undefined, provider?: Pick<AiP
     if (/gemini|gemma|google/.test(name)) return 'gemini-color';
     if (/qwen|通义|千问/.test(name)) return 'qwen-color';
     if (/kimi|moonshot|月之暗面/.test(name)) return 'kimi-color';
+    if (/glm|zhipu|智谱/.test(name)) return 'zhipu-color';
+    if (/doubao|豆包/.test(name)) return 'doubao-color';
+    if (/minimax/.test(name)) return 'minimax-color';
     if (/grok|xai|x\.ai/.test(name)) return 'grok';
     if (/gpt|chatgpt|openai|^o[134](?:-|$)/.test(name)) return 'openai';
     return null;

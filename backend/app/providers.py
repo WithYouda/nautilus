@@ -66,6 +66,7 @@ class ProviderConfig:
     max_output_tokens: int | None = None
     idle_timeout_seconds: float = 60.0
     custom_headers: dict[str, str] | None = None
+    custom_body: dict | None = None
 
 
 def official_deepseek(config) -> bool:
@@ -289,7 +290,7 @@ class OpenAICompatibleProvider:
         try:
             async with self._client() as client:
                 async with client.stream(
-                    "POST", self.endpoint, headers=self._headers(), json=payload
+                    "POST", self.endpoint, headers=self._headers(), json={**(getattr(self.config, "custom_body", None) or {}), **payload}
                 ) as response:
                     if not 200 <= response.status_code < 300:
                         body = await self._read_limited(response)
@@ -398,7 +399,7 @@ class OpenAICompatibleProvider:
                 response = await client.post(
                     self.endpoint,
                     headers={**self._headers(), "Accept": "application/json"},
-                    json=payload,
+                    json={**(getattr(self.config, "custom_body", None) or {}), **payload},
                 )
         except httpx.TimeoutException as error:
             raise ProviderError(timeout_message(error), kind="timeout") from error
@@ -583,7 +584,7 @@ class OpenAICompatibleProvider:
                 response = await client.post(
                     self.endpoint,
                     headers={**self._headers(), "Accept": "application/json"},
-                    json=payload,
+                    json={**(getattr(self.config, "custom_body", None) or {}), **payload},
                 )
         except httpx.TimeoutException as error:
             raise ProviderError(timeout_message(error), kind="timeout") from error

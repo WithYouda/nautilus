@@ -1,0 +1,57 @@
+.pm-form,.pm-route,.pm-list,.pm-catalog {--pm-red:#d73520;--pm-blue:#397cb7;--pm-blend:color-mix(in oklab,#d73520 38%,#397cb7);--pm-selected:linear-gradient(110deg,#fff8f5,#f6f7fd 85%)}
+.composer-drawer.pm-form {display:flex;flex-direction:column;width:min(100%,540px);height:min(810px,100dvh);max-height:100dvh;padding:0;overflow:hidden;border-radius:20px 20px 0 0;color:#222025;background:#fff}
+.pm-form>.composer-drawer-handle {display:none}
+.pm-form header,.pm-form nav,.pm-form footer,.pm-section,.pm-tools,.pm-card,.pm-card>button:first-child,.pm-tags,.pm-tags span {display:flex;align-items:center}
+.pm-form button,.pm-card button,.pm-tools button,.pm-catalog button {border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.pm-form header {padding:10px 12px;gap:10px}
+.pm-form header h2,.pm-form h3 {margin:0;color:#222025}
+.pm-form header button,.pm-section button,.pm-pair>button,.pm-card>button:last-child {display:grid;place-items:center;width:40px;height:40px;color:#52768c}
+.pm-form nav {gap:20px;padding:0 18px;border-bottom:1px solid #e0e7eb}
+.pm-form nav button {min-height:44px;padding:4px 0;border-bottom:3px solid transparent}
+.pm-form nav button[aria-pressed=true] {border-color:var(--pm-red);font-weight:600}
+.pm-scroll {flex:1;overflow:auto;padding:0 18px 20px;min-height:0}
+.pm-scroll label,.pm-route label {display:grid;gap:5px;margin-top:16px;font-size:13px}
+.pm-scroll input,.pm-scroll textarea,.pm-route input {border:1px solid #d8dfe7;border-radius:10px;padding:9px 12px;background:white;color:#222025;font:inherit;width:100%;min-width:0}
+.pm-scroll input:read-only {background:#f5f6f9;color:#737d83}
+.pm-scroll section {margin-top:18px}
+.pm-form h3 {font-size:14px}
+.pm-form p {font-size:13px;color:#606e78}
+.pm-choices,.pm-presets {display:flex;gap:6px;margin-top:7px}
+.pm-choices button {width:48px;min-height:44px;border:1px solid #e0e7eb;border-radius:12px;color:#737d83;display:grid;place-items:center}
+.pm-choices svg {width:21px;height:21px}
+.pm-choices button[aria-pressed=true] {position:relative;background:var(--pm-selected);border-color:#c8c8d6;color:var(--pm-blue)}
+.pm-type button[aria-pressed=true] {color:var(--pm-red)}
+.pm-abilities button[aria-pressed=true] {color:var(--pm-blend)}
+.pm-choices button[aria-pressed=true]::after {content:"";position:absolute;bottom:3px;left:calc(50% - 6px);width:12px;height:2px;background:currentColor;border-radius:2px}
+.pm-presets {gap:3px}
+.pm-presets button {flex:1;min-height:40px;border-radius:5px;background:#f2f4f7}
+.pm-presets button[aria-pressed=true] {background:var(--pm-selected);box-shadow:inset 0 -2px var(--pm-red)}
+.pm-form footer {justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:10px 18px max(14px,env(safe-area-inset-bottom));border-top:1px solid #e0e7eb}
+.pm-form footer button,.pm-form .pm-wide {border-radius:11px;padding:9px 20px;background:#edf3f7;color:#315f7c}
+.pm-form .pm-primary,.pm-tools .pm-primary {background:#d73520;color:#fff}
+.pm-form footer p {color:#aa3629;flex-basis:100%;margin:0}
+.pm-form .pm-wide {width:100%}
+.pm-section {justify-content:space-between}
+.pm-pair {display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center;background:#f2f4f7;border-radius:16px;padding:4px 8px 12px 12px;margin-top:8px}
+.pm-pair textarea {font-family:monospace}
+.pm-header-options {display:flex;gap:4px;flex-wrap:wrap}
+.pm-list,.pm-catalog {display:grid;gap:9px}
+.pm-card {background:white;border:1px solid #e0e7eb;border-radius:18px;padding:6px 4px;gap:2px}
+.pm-card>button:first-child {flex:1;gap:12px;min-width:0;text-align:left;padding:8px}
+.pm-brand {width:42px;height:42px;border-radius:13px;background:#f3f4f4;display:grid;place-items:center;flex:none}
+.pm-brand img {width:28px;height:28px}
+.pm-copy {min-width:0}.pm-copy strong {display:block;overflow-wrap:anywhere;font-size:14px}
+.pm-tags {gap:5px;flex-wrap:wrap;margin-top:6px}
+.pm-tags span {gap:3px;border-radius:6px;padding:4px 6px;background:#f1f4f5;color:#397cb7}
+.pm-tags svg {width:15px;height:15px}
+.pm-tags .pm-type {color:#d73520;background:#fff1eb}
+.pm-tags .pm-abilities {color:var(--pm-blend);background:var(--pm-selected)}
+.pm-tags .pm-outputs svg:first-child {color:#d73520}
+.pm-tools {justify-content:center;gap:8px;padding:7px;background:#f7f8f8;border:1px solid #e0e7eb;border-radius:20px;width:fit-content;margin:0 auto 8px}
+.pm-tools button {border-radius:14px;min-width:54px;height:44px;color:#397cb7;background:#eaf2fb}
+.pm-tools button:disabled {opacity:.5}
+@media(max-width:700px){.composer-drawer.pm-form {height:100dvh;border-radius:0}}
+.pm-scroll .provider-switch-row {display:flex;align-items:center;justify-content:space-between}
+.pm-scroll .provider-switch-row input {width:40px;padding:0}
+.pm-scroll fieldset {margin-top:15px}
+.ai-markdown img[src^="/api/materials/"] {max-width:100%;height:auto;border-radius:12px}

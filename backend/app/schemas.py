@@ -201,6 +201,7 @@ class ProviderSaveRequest(BaseModel):
 
 
 class ProviderModelsRequest(BaseModel):
+    prefer_saved: bool = False
     connection_settings: dict | None = None
     provider_id: str | None = None
     api_protocol: Literal["openai_compatible", "openai_responses", "google", "anthropic"] | None = None

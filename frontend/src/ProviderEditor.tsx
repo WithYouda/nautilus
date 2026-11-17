@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, Check, ChevronRight, CirclePlus, Copy, Download, Eye, EyeOff, FlaskConical, KeyRound, MoreHorizontal, Package, Plus, Search, Settings2, Share2, SlidersHorizontal, Star, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection } from './api';
+import { actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions } from './api';
+import {BalancePage} from "./ProviderExtras";
+import ProviderModelForm, { ModelCardContent, modelProperties } from './ProviderModelForm';
 import ComposerDrawer from './ComposerDrawer';
 import ReasoningSettings, { useProviderReasoningDraft } from './ReasoningSettings';
 import SearchSelect from './SearchSelect';
@@ -10,7 +12,7 @@ import { encodeProvider } from './providerTransfer';
 import type { EditorTarget } from './AiProviderDialog';
 
 type Pair = { id: number; name: string; value: string | null; original?: string };
-type Sheet = 'models' | 'manual' | 'menu' | 'share' | 'discard' | 'delete' | null;
+type Sheet = 'models' | 'removeModel' | 'menu' | 'share' | 'discard' | 'delete' | null;
 type Tab = '配置' | '模型' | '高级设置';
 let rowId=0;
 function pairs(values: Record<string,string|null>): Pair[] {return Object.entries(values).map(([name,value])=>({id:++rowId,name,value,original:name}));}
@@ -43,6 +45,7 @@ const tabs:Tab[]=['配置','模型','高级设置'];
 const tabIcons=[SlidersHorizontal,Package,Settings2];
 export default function ProviderEditor({target,first,back,onBack,onSaved,onDeleted}:{target:EditorTarget;first:boolean;back:RefObject<(()=>void)|null>;onBack:()=>void;onSaved:(p:AiProvider)=>void;onDeleted:()=>void}) {
   const {profile,preset,imported}=target;
+  const [balance,setBalance]=useState(false);
   const [name,setName]=useState(profile?.display_name??imported?.name??preset?.name??'');
   const [url,setUrl]=useState(profile?.base_url??imported?.url??preset?.url??'');
   const [protocol,setProtocol]=useState<AiApiProtocol>(profile?.api_protocol??imported?.protocol??preset?.protocol??'openai_compatible');
@@ -55,8 +58,16 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   const [loaded,setLoaded]=useState(!profile),[loadTry,setLoadTry]=useState(0);
   const [dirty,setDirty]=useState(!!imported),[tab,setTab]=useState<Tab>('配置'),[sheet,setSheet]=useState<Sheet>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
-  const [manual,setManual]=useState(''),[found,setFound]=useState<string[]>([]),[filter,setFilter]=useState(''),[picks,setPicks]=useState<string[]>([]);
-  const [tested,setTested]=useState<string[]>(profile?.last_test_status==='succeeded'?[profile.model]:[]);
+  const [options,setOptions]=useState<Record<string,ModelOptions>>({});
+  const [editing,setEditing]=useState<string|null>(null),[removing,setRemoving]=useState<string[]>([]);
+  const [found,setFound]=useState<string[]>([]),[filter,setFilter]=useState('');
+  const records=profile?.models ?? [];
+  const properties=(id:string)=>Object.hasOwn(options,id)?options[id]:modelProperties(id,records.find(r=>r.model_id===id));
+  const shown=found.filter(id=>filter.toLowerCase().trim().split(/\s+/).every(term=>id.toLowerCase().includes(term)));
+  const [returnToCatalog,setReturnToCatalog]=useState(false);
+  function removeModels(ids:string[],fromCatalog=false){setRemoving(ids);setReturnToCatalog(fromCatalog);setSheet('removeModel')}
+  function closeModelConfirmation(){setSheet(returnToCatalog?'models':null)}
+  const [catalogLoaded,setCatalogLoaded]=useState(false);
   const [code,setCode]=useState(''),[codeText,setCodeText]=useState(false);
   const swipeStart=useRef<{x:number;y:number}|null>(null);
   const nativeShare=(window as Window & { NautilusProviderShare?:{send:(code:string)=>void} }).NautilusProviderShare;
@@ -64,12 +75,12 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(!profile)return;let active=true;setLoaded(false);setError('');
-    getProviderConnection(profile.id).then(settings=>{if(active){setHeaders(pairs(settings.headers));setUrls(pairs(settings.model_urls));setLoaded(true);}})
+    getProviderConnection(profile.id).then(settings=>{if(active){setOptions(settings.model_options??{});setHeaders(pairs(settings.headers));setUrls(pairs(settings.model_urls));setLoaded(true);}})
       .catch(e=>{if(active)setError(e.message);});return()=>{active=false;};
   },[profile,loadTry]);
   const reasoningTarget=useMemo(()=>({...(profile?{provider_id:profile.id}:{}),model:model.trim(),base_url:url.trim(),api_protocol:protocol,...(key.trim()?{api_key:key.trim()}:{})}),[profile,model,url,protocol,key]);
   const reasoning=useProviderReasoningDraft(reasoningTarget,!!model && !!url);
-  function touch(){setTested([]);setDirty(true);setNotice('');setError('');}
+  function touch(){setDirty(true);setNotice('');setError('');}
   function closeSheet(){if(busy)return;setSheet(null);setCode('');setCodeText(false);}
   useEffect(()=>{back.current=()=>{if(!busy){if(dirty)setSheet('discard');else onBack();}};return()=>{back.current=null;};},[dirty,busy,back,onBack]);
   function selectTab(next:Tab){setTab(next);setNotice('');}
@@ -79,19 +90,21 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
     if(!key.trim()&&!profile?.has_api_key)throw Error('请填写 API 密钥');
     const seconds=Number(timeout);
     if(!Number.isInteger(seconds)||seconds<5||seconds>600)throw Error('总等待时间应在 5 至 600 秒之间');
-    return {base_url:url.trim(),api_protocol:protocol,...(key.trim()?{api_key:key.trim()}:{}),request_timeout_seconds:seconds,connection_settings:asConnection(headers,urls)};
+    return {base_url:url.trim(),api_protocol:protocol,...(key.trim()?{api_key:key.trim()}:{}),request_timeout_seconds:seconds,connection_settings:{...asConnection(headers,urls),model_options:options}};
   }
   async function run(action:()=>Promise<void>){if(busy)return;setError('');setNotice('');setBusy(true);try{await action();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'操作失败');}finally{if(alive.current)setBusy(false);}}
   const discover=(force=false)=>run(async()=>{
-    const data=await discoverAiProviderModels({...runtime(),...(profile?{provider_id:profile.id}:{}),force_refresh:force});
+    if(!force){setSheet('models');setFilter('');if(catalogLoaded)return}
+    const data=await discoverAiProviderModels({...runtime(),...(profile?{provider_id:profile.id}:{}),force_refresh:force,prefer_saved:true});
     if(!alive.current)return;
-    setFound(data.models);setFilter('');if(sheet!=='models')setPicks([...models]);setSheet('models');
+    setFound(data.models);setCatalogLoaded(true);setSheet('models');
   });
+  useEffect(()=>{setFound([]);setCatalogLoaded(false)},[url,protocol,key,headers]);
   const test=(selected=model)=>run(async()=>{
     if(!selected){setTab('模型');throw Error('请先选择要测试的模型');}
     const options={...runtime(),model:selected};const r=profile?await testAiProviderProfile(profile.id,options):await testAiProvider(options);
     if(!r.ok)throw Error(actionableProviderError(r.kind,r.message));
-    if(alive.current){setTested(old=>[...new Set([...old,selected])]);setNotice(`连接成功 · ${selected} · ${r.latency_ms??0} ms`);}
+    if(alive.current){setNotice(`连接成功 · ${selected} · ${r.latency_ms??0} ms`);}
   });
   const save=()=>run(async()=>{
     if(!name.trim()){setTab('配置');throw Error('请填写提供方名称');}
@@ -126,25 +139,34 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
       </section><section className="provider-group">
         <label className="provider-switch-row">启用提供方<input type="checkbox" role="switch" checked={enabled} onChange={e=>{touch();setEnabled(e.target.checked);}}/></label>
         <label className="provider-switch-row">默认提供方<input type="checkbox" role="switch" checked={isDefault} onChange={e=>{touch();setDefault(e.target.checked);}}/></label>
-        <button type="button" className="provider-setting-link" onClick={()=>selectTab('模型')}>默认模型<span>{model||'选择模型'}<ChevronRight size={16}/></span></button>
+        <label className="field">默认模型{models.length?<SearchSelect label="默认模型" value={model} options={models.map(id=>({value:id,label:properties(id).name}))} onChange={v=>{touch();setModel(v)}}/>:<button type="button" onClick={()=>selectTab('模型')}>选择模型</button>}</label>
+        <button type="button" className="provider-setting-link" onClick={()=>setBalance(true)}>账户余额<ChevronRight size={16}/></button>
         {urls.some(row=>row.name===model && row.value && row.value!==url) && <button type="button" className="provider-setting-link" onClick={()=>selectTab('高级设置')}>模型连接地址<span>{urls.find(row=>row.name===model)?.value}<ChevronRight size={16}/></span></button>}</section></>}
-      {tab==='模型'&&<><div className="provider-model-actions"><button onClick={()=>void discover()}><Download size={17}/>获取模型</button><button onClick={()=>{setManual('');setSheet('manual');}}><Plus size={17}/>手动添加</button></div>
-        {models.length>0&&<section className="provider-models">{models.map(m=><div key={m} className="provider-model-row">
-          <button aria-label={`设为默认模型 ${m}`} aria-pressed={model===m} onClick={()=>{touch();setModel(m);}}><Star size={17} fill={model===m?'currentColor':'none'}/><span>{m}</span></button>
-          <button className="provider-model-test" aria-label={`测试模型 ${m}`} onClick={()=>void test(m)}>{tested.includes(m)?<Check size={16}/>:<FlaskConical size={16}/>}</button>
-          <button aria-label={`移除模型 ${m}`} onClick={()=>chooseModels(models.filter(id=>id!==m))}><Trash2 size={15}/></button></div>)}</section>}</>}
+      {tab==='模型'&&<div className="pm-list">{models.map(id=><div className="pm-card" key={id}>
+        <button type="button" aria-label={'编辑 '+id} onClick={()=>setEditing(id)}><ModelCardContent id={id} options={properties(id)} brand={preset?.icon}/></button>
+        <button type="button" aria-label={'删除 '+id} onClick={()=>removeModels([id])}><Trash2 size={17}/></button></div>)}</div>}
       {tab==='高级设置'&&<><PairFields title="自定义请求头" headers rows={headers} change={v=>{touch();setHeaders(v);}}/>
         <PairFields title="模型地址覆盖" headers={false} rows={urls} change={v=>{touch();setUrls(v);}}/>
+        {models.length>1&&<label className="field">测试单个模型<SearchSelect label="测试单个模型" value="" options={models.map(id=>({label:properties(id).name,value:id}))} onChange={v=>void test(v)}/></label>}
         <section className="provider-group"><label className="field">总等待时间（秒）<input type="number" min={5} max={600} value={timeout} onChange={e=>{touch();setTimeoutValue(e.target.value);}}/></label></section>
         {model&&<div className="provider-group"><ReasoningSettings draft={{...reasoning,changeDefault:v=>{touch();reasoning.changeDefault(v);},changeProfile:v=>{touch();reasoning.changeProfile(v);}}} disabled={busy}/></div>}</>}
     </fieldset></div>
-    <div className="provider-foot">{error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}{notice&&!sheet&&<p role="status">{notice}</p>}
-      <div><button onClick={()=>void test()} disabled={busy||!loaded}><FlaskConical size={17}/>连接测试</button><button className="provider-primary" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}>{busy?'处理中…':'保存配置'}</button></div></div>
-    <ComposerDrawer open={!!sheet} title={sheet==='models'?'可用模型':sheet==='manual'?'添加模型':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className="provider-sheet" layerClassName="provider-sheet-layer">
-      {sheet==='models'&&<><div className="provider-section-title"><h2>可用模型</h2><button aria-label="刷新模型列表" disabled={busy} onClick={()=>void discover(true)}><Download size={17}/></button></div><label className="provider-filter"><Search size={17}/><input aria-label="搜索模型" value={filter} placeholder="搜索模型" onChange={e=>setFilter(e.target.value)}/></label>
-        <div className="provider-pick-list">{found.filter(m=>m.toLowerCase().includes(filter.toLowerCase())).map(m=><label key={m}><input type="checkbox" checked={picks.includes(m)} onChange={e=>setPicks(e.target.checked?[...picks,m]:picks.filter(id=>id!==m))}/>{m}</label>)}{!found.length&&<p>没有获取到模型，可手动添加。</p>}</div>
-        <button className="provider-primary" onClick={()=>{chooseModels(picks);closeSheet();}}>完成</button></>}
-      {sheet==='manual'&&<form onSubmit={e=>{e.preventDefault();const m=manual.trim();if(!m)return;chooseModels(Array.from(new Set([...models,m])));closeSheet();}}><h2>添加模型</h2><label className="field">模型 ID<input value={manual} maxLength={120} onChange={e=>setManual(e.target.value)} placeholder="输入模型 ID"/></label><button className="provider-primary" disabled={!manual.trim()}><CirclePlus size={16}/>添加</button></form>}
+    {tab==='模型'&&<div className="pm-tools"><button aria-label="模型列表" disabled={busy||!loaded} onClick={()=>void discover()}><Package/></button><button className="pm-primary" aria-label="添加新模型" disabled={busy||!loaded} onClick={()=>setEditing('')}><Plus/></button></div>}
+    {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>setBalance(false)}/>}
+    {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} url={url} protocol={protocol} ids={models}
+      onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
+    <div className="provider-foot" hidden={tab==='模型'&&!dirty&&!error&&!notice}>{error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}{notice&&!sheet&&<p role="status">{notice}</p>}
+      <div>{tab!=='模型'&&<button onClick={()=>void test()} disabled={busy||!loaded}><FlaskConical size={17}/>连接测试</button>}<button className="provider-primary" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}>{busy?'处理中…':'保存配置'}</button></div></div>
+    <ComposerDrawer open={!!sheet} title={sheet==='models'?'可用模型':sheet==='removeModel'?'删除模型确认':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className="provider-sheet" layerClassName="provider-sheet-layer">
+      {sheet==='models'&&<><div className="provider-section-title"><h2>可用模型</h2><button aria-label="刷新模型列表" disabled={busy} onClick={()=>void discover(true)}><Download size={17}/></button>
+        <button disabled={busy||!shown.length} onClick={()=>{const add=shown.filter(m=>!models.includes(m));if(add.length)chooseModels([...models,...add]);else removeModels(shown,true)}}>{shown.some(id=>!models.includes(id))?'全选':'取消选择'}</button></div>
+        <div className="provider-pick-list pm-catalog">{shown.map(id=><div className="pm-card" key={id}>
+          <button aria-label={'配置 '+id} onClick={()=>{setSheet(null);setEditing(id)}}><ModelCardContent id={id} options={properties(id)} brand={preset?.icon}/></button>
+          <button aria-label={(models.includes(id)?'移除 ':'添加 ')+id} onClick={()=>models.includes(id)?removeModels([id],true):chooseModels([...models,id])}>{models.includes(id)?<Check/>:<Plus/>}</button></div>)}
+          {busy?<p role="status">正在读取模型列表…</p>:!shown.length&&!error&&<p>没有匹配的模型</p>}</div>
+        <label className="provider-filter"><Search size={17}/><input aria-label="搜索模型" value={filter} placeholder="筛选模型" onChange={e=>setFilter(e.target.value)}/></label>
+        <button className="provider-primary" onClick={closeSheet}>完成</button></>}
+      {sheet==='removeModel'&&<><h2>删除模型？</h2><p>{removing.map(id=>properties(id).name).join('、')}</p><div className="provider-model-actions"><button onClick={closeModelConfirmation}>取消</button><button onClick={()=>{chooseModels(models.filter(id=>!removing.includes(id)));setOptions(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!removing.includes(id))));closeModelConfirmation()}}>删除</button></div></>}
       {sheet==='menu'&&<div className="provider-menu"><button onClick={()=>{setError('');setSheet('share');}}><Share2/>分享已保存配置</button><button disabled={profile?.is_default} onClick={()=>setSheet('delete')}><Trash2/>移除提供方</button></div>}
       {sheet==='discard'&&<><h2>放弃未保存的修改？</h2><div className="provider-model-actions"><button onClick={closeSheet}>继续编辑</button><button onClick={onBack}>放弃修改</button></div></>}
       {sheet==='delete'&&<><h2>移除「{profile?.display_name}」？</h2><div className="provider-model-actions"><button disabled={busy} onClick={closeSheet}>取消</button><button disabled={busy} onClick={()=>void run(async()=>{if(profile){await deleteAiProvider(profile.id);if(alive.current)onDeleted();}})}>移除</button></div></>}

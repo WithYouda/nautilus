@@ -54,3 +54,93 @@ def test_provider_headers_override_export_and_model_selection(tmp_path):
         invalid=client.patch(path,json={'connection_settings':{'headers':{'Host':'other.example'}}})
         assert invalid.status_code==400
         assert client.get(path+'/connection').json()['headers']=={'x-route-key':None}
+
+
+def test_model_settings_catalog_balance_and_hosted_image(tmp_path):
+    import base64
+    from io import BytesIO
+    from PIL import Image
+
+    pixels = BytesIO()
+    Image.new('RGB', (8, 8), 'red').save(pixels, 'PNG')
+    encoded = base64.b64encode(pixels.getvalue()).decode()
+    calls = []
+
+    def transport(req):
+        calls.append(req)
+        if req.url.path.endswith('/balance'):
+            assert req.headers['authorization'] == 'Bearer account-secret'
+            return httpx.Response(200,json={'balance_infos':[{'total_balance':'12.30','currency':'CNY'}]})
+        if req.method == 'GET':
+            return httpx.Response(200,json={'data':[{'id':'gpt-6-astra'}]})
+        payload = json.loads(req.content)
+        if not payload.get('stream'):
+            return httpx.Response(200,json={'output_text':'OK'})
+        assert req.url.host == 'model.example' and req.headers['authorization']=='Bearer model-secret'
+        assert req.headers['x-model']=='model-header' and payload['temperature']==0.5
+        assert any(t['type']=='image_generation' for t in payload['tools'])
+        item = {'id':'ig_test','type':'image_generation_call','status':'completed','result':encoded}
+        return sse(('response.output_item.done',{'type':'response.output_item.done','output_index':0,'item':item}),
+                   ('response.completed',{'type':'response.completed','response':{'status':'completed','output':[item]}}))
+
+    with make_client(tmp_path,transport) as client:
+        authorize(client)
+        opts = {'type':'chat','name':'Astra custom','inputs':['text','image','audio','video'],'outputs':['text'],
+                'abilities':['tools','reasoning'],'context':200000,'headers':{'X-Model':'model-header'},'body':{'temperature':0.5},
+                'route':{'protocol':'openai_responses','url':'https://model.example/v1','key':'model-secret'}}
+        p=client.post('/api/ai/providers',json={'display_name':'Model options','api_protocol':'openai_responses',
+                'model':'gpt-6-astra','model_ids':['gpt-6-astra'],'base_url':'https://api.deepseek.com/v1',
+                'api_key':'account-secret','is_default':True,'connection_settings':{'model_options':{'gpt-6-astra':opts}}})
+        assert p.status_code==201,p.text
+        profile=p.json()['provider']
+        model=profile['models'][0]
+        assert model['display_name']=='Astra custom' and model['capabilities']['max_context_tokens']==200000
+        path='/api/ai/providers/'+profile['id']
+        settings=client.get(path+'/connection').json()
+        read=settings['model_options']['gpt-6-astra']
+        assert read['route']['key'] is None and read['headers']=={'x-model':None}
+        assert client.patch(path,json={'connection_settings':settings}).is_success
+        args={'provider_id':profile['id'],'prefer_saved':True}
+        assert client.post('/api/ai/provider/models',json=args).json()['models']==['gpt-6-astra']
+        client.app.state.model_discovery._cache.clear()
+        assert client.post('/api/ai/provider/models',json=args).json()['cached'] is True
+        assert len(calls)==1 and calls[0].url.host=='api.deepseek.com'
+        assert client.post('/api/ai/provider/models',json={**args,'force_refresh':True}).is_success
+        assert len(calls)==2
+        assert client.get(path+'/balance-settings').json()['path']=='balance_infos[0].total_balance'
+        assert client.post(path+'/balance').json()=={'amount':'12.30','currency':'CNY'}
+        assert client.get('/api/ai/hosted-tools').json()['image_generation'] is False
+        assert client.put('/api/ai/hosted-tools',json={'image_generation':True}).is_success
+        cid=client.post('/api/ai/conversations',json={'context_scope':'independent'}).json()['conversation']['id']
+        sent=client.post(f'/api/ai/conversations/{cid}/messages',json={'content':'画一个圆','client_message_id':'image-test'})
+        assert sent.status_code==202,sent.text
+        events=read_sse(client,sent.json()['run']['id'])
+        assert events[-1][0]=='done',events[-1]
+        messages=client.get('/api/ai/conversations/'+cid).json()['messages']
+        answer=messages[-1]['content']
+        assert answer.count('![生成图片]')==1 and encoded not in answer
+        url=answer.split('](')[1].split(')')[0]
+        assert client.get(url).headers['content-type']=='image/png'
+
+
+def test_learning_room_google_url_tool_follows_global_switch(tmp_path):
+    calls = []
+    def transport(request):
+        data = json.loads(request.content)
+        if 'streamGenerateContent' in str(request.url):
+            calls.append(data)
+            return sse(('',{'candidates':[{'content':{'parts':[{'text':'网页答复'}]},'finishReason':'STOP',
+                        'urlContextMetadata':{'urlMetadata':[{'retrievedUrl':'https://example.org/page','urlRetrievalStatus':'URL_RETRIEVAL_STATUS_SUCCESS'}]}}]}))
+        return httpx.Response(200,json={'candidates':[{'content':{'parts':[{'text':'测试标题'}]}}]})
+    with make_client(tmp_path,transport) as client:
+        authorize(client)
+        profile=client.post('/api/ai/providers',json={'display_name':'Google','api_protocol':'google',
+            'model':'gemini-3-pro','base_url':'https://gemini.example/v1beta','api_key':'synthetic-google','is_default':True})
+        assert profile.is_success,profile.text
+        cid=client.post('/api/ai/conversations',json={'context_scope':'independent'}).json()['conversation']['id']
+        for enabled in (True,False):
+            assert client.put('/api/ai/hosted-tools',json={'url_context':enabled}).is_success
+            sent=client.post(f'/api/ai/conversations/{cid}/messages',json={'content':'请读 https://example.org/page','client_message_id':'url-'+str(enabled)})
+            assert sent.status_code==202,sent.text
+            assert read_sse(client,sent.json()['run']['id'])[-1][0]=='done'
+            assert ({'urlContext':{}} in calls[-1].get('tools',[])) is enabled

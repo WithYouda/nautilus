@@ -199,8 +199,8 @@ def _tests_saved_profile(service, owner, profile, config, payload):
     if not profile or (payload and payload.api_key):
         return False
     _, saved = service.provider_profile_form_runtime(owner, profile["id"])
-    return (saved.base_url, saved.model, saved.provider_kind, saved.timeout_seconds, saved.custom_headers) == (
-        config.base_url, config.model, config.provider_kind, config.timeout_seconds, config.custom_headers)
+    return (saved.base_url, saved.model, saved.provider_kind, saved.timeout_seconds, saved.custom_headers, saved.custom_body, saved.api_key) == (
+        config.base_url, config.model, config.provider_kind, config.timeout_seconds, config.custom_headers, config.custom_body, config.api_key)
 
 
 @router.post("/providers/{provider_id}/test")
@@ -436,9 +436,13 @@ async def discover_provider_models(
             _profile, config = service.provider_profile_form_runtime(identity['id'], payload.provider_id, **values)
         else:
             _profile, config = service.provider_form_runtime(identity['id'], **values)
-        models, metadata, cached = await request.app.state.model_discovery.discover_details(
-            identity["id"], config, force_refresh=payload.force_refresh
-        )
+        discovery = request.app.state.model_discovery
+        if payload.prefer_saved:
+            models, metadata, cached = await discovery.saved_catalog(
+                service.credentials, identity["id"], payload.provider_id, config, force_refresh=payload.force_refresh)
+        else:
+            models, metadata, cached = await discovery.discover_details(
+                identity["id"], config, force_refresh=payload.force_refresh)
     except ConversationError as error:
         _raise(error)
     except ProviderError as error:
@@ -839,3 +843,55 @@ def display_timing(run_id: str, payload: ClientDisplayTiming, request: Request,
         run_id=run_id, phase=payload.phase, duration_ms=payload.elapsed_ms,
         accepted_ms=payload.accepted_ms, subscription_delay_ms=payload.subscription_delay_ms)
     return {'recorded': True}
+
+
+from ..model_extras import HostedTools, BalanceSettings, balance_request, get_balance_settings, query_balance, read_tools
+
+
+@router.get("/hosted-tools")
+def get_hosted_tools(request: Request, identity=Depends(current_identity)):
+    return read_tools(conversation_service(request).credentials, identity["id"])
+
+
+@router.put("/hosted-tools")
+def put_hosted_tools(payload: HostedTools, request: Request, identity=Depends(current_identity)):
+    conversation_service(request).credentials.set('hosted-tools:' + identity["id"], payload.model_dump_json())
+    return payload
+
+
+@router.get("/providers/{provider_id}/balance-settings")
+def read_balance_settings(provider_id: str, request: Request, response: Response, identity=Depends(current_identity)):
+    service = conversation_service(request)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        profile = service._provider_by_id(identity["id"], provider_id)
+        return get_balance_settings(service.credentials, profile)
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.put("/providers/{provider_id}/balance-settings")
+def put_balance_settings(provider_id: str, payload: BalanceSettings, request: Request, identity=Depends(current_identity)):
+    service = conversation_service(request)
+    try:
+        service._provider_by_id(identity["id"], provider_id)
+        balance_request(payload, '')
+        service.credentials.set('balance:' + provider_id, payload.model_dump_json())
+        return {"ok": True}
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.post("/providers/{provider_id}/balance")
+async def provider_balance(provider_id: str, request: Request, response: Response, identity=Depends(current_identity)):
+    service = conversation_service(request)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        profile = service._provider_by_id(identity["id"], provider_id)
+        key = service._read_key(profile["credential_key"])
+        if not key:
+            raise ConversationError('请先保存提供方密钥')
+        return await query_balance(get_balance_settings(service.credentials, profile), key,
+                                   transport=ai_run_manager(request).transport)
+    except ConversationError as error:
+        _raise(error)

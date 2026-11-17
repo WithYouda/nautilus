@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, ListOrdered, Plus, ScanLine, Search } from 'lucide-react';
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, ListOrdered, Wrench, Plus, ScanLine, Search } from 'lucide-react';
 import { listAiProviders, type AiProvider } from './api';
 import ComposerDrawer from './ComposerDrawer';
+import { HostedToolSettings } from "./ProviderExtras";
 import ProviderEditor from './ProviderEditor';
 import ProviderImportPanel from './ProviderImportPanel';
 import { presetFor, providerPresets, type ProviderPreset } from './providerPresets';
@@ -29,6 +30,7 @@ export default function AiProviderDialog({ open, provider, onClose, onChanged }:
 }
 
 function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;onClose:()=>void;onChanged:(p:AiProvider|null)=>void}) {
+  const [toolsOpen,setToolsOpen]=useState(false);
   const [profiles,setProfiles]=useState<AiProvider[]>(fallback?[fallback]:[]);
   const [loading,setLoading]=useState(true),[error,setError]=useState('');
   const [target,setTarget]=useState<EditorTarget|null>(null);
@@ -62,6 +64,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
   return <><ComposerDrawer open onClose={exit} title="AI 提供方设置" className="provider-page" layerClassName="provider-page-layer">
     <div className="provider-list-page" hidden={!!target}>
       <header className="provider-head"><button type="button" aria-label="关闭 AI 提供方设置" onClick={onClose}><ArrowLeft/></button><h2>模型提供方</h2>
+        <button type="button" aria-label="统一内置工具" onClick={()=>setToolsOpen(true)}><Wrench/></button>
         <button type="button" aria-label={sorting?'完成排序':'排序提供方'} onClick={()=>{setQuery('');setSorting(!sorting);}}>{sorting?<Check/>:<ListOrdered/>}</button>
         <button type="button" aria-label="导入提供方" disabled={loading} onClick={()=>setSheet('import')}><ScanLine/></button>
         <button type="button" aria-label="添加提供方" disabled={loading} onClick={()=>setSheet('add')}><Plus/></button></header>
@@ -81,6 +84,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
       onSaved={p=>{setQuery('');changed([p,...profiles.filter(v=>v.id!==p.id).map(v=>p.is_default?{...v,is_default:false}:v)]);setTarget(null);}}
       onDeleted={()=>{changed(profiles.filter(p=>p.id!==target.profile?.id));setTarget(null);}}/>}
   </ComposerDrawer>
+  {toolsOpen&&<HostedToolSettings onClose={()=>setToolsOpen(false)}/>}
   <ComposerDrawer open={sheet!==null} onClose={()=>setSheet(null)} title={sheet==='import'?'导入提供方':'添加提供方'} className="provider-sheet" layerClassName="provider-sheet-layer">
     <h2>{sheet==='import'?'导入提供方':'添加提供方'}</h2>
     {sheet==='import'?<ProviderImportPanel onRead={imported=>{setSheet(null);setQuery('');setTarget({key:'import',imported});}}/>:
