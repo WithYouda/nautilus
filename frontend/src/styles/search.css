@@ -252,3 +252,5 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .composer-drawer .search-picker-options{margin-bottom:0}
 .composer-drawer .search-picker-panel .search-picker-options>button,.composer-drawer .search-picker-panel .search-picker-options>button.is-active{flex:1;font-size:13px}
 .search-picker-header .search-picker-icon-button:disabled{opacity:.35}
+
+.scene-composer .active-search-button{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;min-height:32px;border:0;border-radius:7px;background:#edf3fb;color:#345979;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}

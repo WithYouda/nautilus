@@ -26,7 +26,7 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, typ
 import { useSyncRefresh } from './SyncUpdates';
 import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
-import SearchControls, { freezeSearchSelection, type SearchSelection } from "./SearchControls";
+import SearchControls, { ActiveSearchButton, freezeSearchSelection, type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
 import type { SearchTrace } from "./SearchResults";
 import AssistantResponse, { type GenerationTrace } from "./AssistantResponse";
@@ -1564,7 +1564,7 @@ export default function AiLearningRoom({
       {!scene && branchMap}
       <LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} scrollHeader={scene ? roomHeader : undefined} scrollKey={conversationId ?? 'new'} notice={<>
           {status==='submitting' && <p role="status">准备请求…</p>}
-          <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun)} />
+          <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun && detail?.messages.some(m => m.ai_run_id === currentRun.id && m.search_trace?.mode === 'external' && m.search_trace.status === 'running'))} />
           {detail?.branch_origin && <p className="ai-branch-origin">从另一对话分出 · <button className="text-button" type="button" disabled={branchBusy} onClick={() => void handleConversationSwitch(detail.branch_origin!.conversation_id)}>返回原对话</button></p>}
           {searchChoice.error && <p role="status">{searchChoice.error}</p>}
           {error && <div className="ai-room-error" role="alert"><CircleAlert size={15} /><span>{error}</span></div>}
@@ -1574,9 +1574,9 @@ export default function AiLearningRoom({
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
       </>} composer={<LearningComposer inputError={error} clock={sceneClock} collapseSignal={attachmentClearSignal} nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
-        sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
+        sendSettings={<><ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
-          disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
+          disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />{scene && !coachMode && <ActiveSearchButton mode={searchSelection.mode} disabled={!sharedState.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onDisable={() => changeSearchSelection({ mode: 'off' })} />}</>}
         value={draft} onChange={changeDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
         label={coachMode ? `和${teacherName}说说今天` : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
         placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : currentRun ? "" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
@@ -1835,7 +1835,7 @@ function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeCont
     onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSendEdit={onSendEdit}
     attachments={!coachMode && <MessageAttachments kind="conversation" id={message.conversation_id} versionIds={message.attachment_version_ids ?? []} versions={materialVersions} />} />;
   return (
-    <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',reviewing:'联网内容核对中',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
+    <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
       {message.inherited_from && <small className="ai-inherited-answer">继承的历史回答</small>}
       <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
       {message.failure && message.status === 'failed' && <details className="ai-run-failure">

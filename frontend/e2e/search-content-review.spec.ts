@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
 import { authorize } from './fact-helpers';
 
-test('public weather searches directly while private requests show concise consent', async ({ page }) => {
+test('an inherited external service searches directly and can be switched off in the composer', async ({ page }) => {
   test.setTimeout(90000);
   const errors: string[]=[]; page.on('pageerror', e=>errors.push(e.message));
   const mock=process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL!;
@@ -14,50 +13,21 @@ test('public weather searches directly while private requests show concise conse
   expect((await page.request.put('/api/search/settings',{data:{revision:settings.revision,
     services:[{id:'review-search',kind:'searxng',name:'合成搜索服务',options:{url:origin,engines:'',language:''},secret_updates:{}}],
     selected_service_id:'review-search',result_size:5,timeout_seconds:15,max_requests:2}})).ok()).toBeTruthy();
+  const prefs = await (await page.request.get('/api/preferences')).json();
+  expect((await page.request.put('/api/preferences',{data:{...prefs,search:{mode:'external',service_id:'review-search'}}})).ok()).toBeTruthy();
+  const { conversation } = await (await page.request.post('/api/ai/conversations',{data:{context_scope:'independent',title:'继承联网方式'}})).json();
   await page.reload();
   await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'学习室',exact:true}).click();
-  await page.getByRole('button',{name:'新的学习',exact:false}).click();
-  const input=page.getByLabel('输入学习问题',{exact:true});
-  await expect(input).toBeEnabled();
-  await page.getByRole('button',{name:'联网搜索：关闭',exact:true}).click();
-  const picker=page.getByRole('dialog',{name:'联网搜索选择'});
-  await picker.getByRole('button',{name:/外部服务/}).click();
-  await expect(page.getByRole('button',{name:'联网搜索：合成搜索服务'})).toBeVisible();
-  await input.fill('上海天气如何？');
-  await input.press('Enter');
-  await expect(page.locator('.scene-send[aria-label="停止生成"]')).toHaveCount(0,{timeout:20000});
-  await expect(page.locator('.ai-message--assistant')).toBeVisible();
-  const count=async()=>((await (await page.request.get(origin+'/__mock__/stats')).json()).requests['outbound-search']??0);
-  await expect.poll(count).toBe(1);
-  await expect(page.getByRole('heading',{name:'确认这次外发'})).toHaveCount(0);
-  const stats=await (await page.request.get(origin+'/__mock__/stats')).json();
-  expect(stats.requests['outbound-review:mock-search-tools']).toBe(1);
-  await input.fill('请检索这份内部客户资料');
-  await input.press('Enter');
-  const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:'确认这次外发'})});
-  await expect(card).toBeVisible();
-  await expect(card).toContainText('私有资料或内部业务信息');
-  await expect(card).toContainText('合成搜索服务');
-  await expect(card).toContainText('Nautilus search reference');
-  expect(await count()).toBe(1);
-  await expect(card.locator('details')).not.toHaveAttribute('open','');
-  await card.getByText('查看完整请求',{exact:true}).click();
-  await expect(card).toContainText('/search?q=');
-  await card.getByText('查看完整请求',{exact:true}).click();
-  await page.reload();
-  await expect(card).toBeVisible();
-  mkdirSync('../tmp/search-content-review',{recursive:true});
-  await page.screenshot({path:'../tmp/search-content-review/approval-wide.png'});
-  await page.setViewportSize({width:390,height:844});
-  await card.scrollIntoViewIfNeeded();
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  const actions=await card.locator('.outbound-approval__actions').boundingBox();
-  const composer=await page.locator('.scene-composer').boundingBox();
-  expect(actions!.y+actions!.height).toBeLessThanOrEqual(composer!.y);
-  await page.screenshot({path:'../tmp/search-content-review/approval-mobile.png'});
-  await card.getByRole('button',{name:'拒绝这次发送'}).click();
-  await expect(card).toHaveCount(0);
-  await expect(page.locator('.scene-send[aria-label="停止生成"]')).toHaveCount(0,{timeout:15000});
-  expect(await count()).toBe(1);
+  await page.locator('.hub-list button').filter({hasText:conversation.title}).first().click();
+  const stopSearch = page.getByRole('button',{name:'关闭外部搜索',exact:true});
+  await expect(stopSearch).toBeEnabled();
+  await page.getByLabel('输入学习问题',{exact:true}).fill('请检索合成测试资料');
+  await page.getByRole('button',{name:'发送问题',exact:true}).click();
+  await expect.poll(async()=>((await (await page.request.get(origin+'/__mock__/stats')).json()).requests['outbound-search']??0)).toBe(1);
+  await expect(stopSearch).toBeEnabled({timeout:20000});
+  await expect(page.locator('.outbound-approval')).toHaveCount(0);
+  await stopSearch.click();
+  await expect(stopSearch).toHaveCount(0);
+  expect((await (await page.request.get('/api/conversation-state/conversation/'+conversation.id)).json()).search_override.mode).toBe('off');
   expect(errors).toEqual([]);
 });

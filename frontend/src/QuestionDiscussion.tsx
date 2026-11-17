@@ -19,7 +19,7 @@ import { LearningChatPanel, LearningComposer, LearningMessage, LearningUserMessa
 import DiscussionSources from './DiscussionSources';
 import QuestionFeedbackContent from './QuestionFeedbackContent';
 import LearningMarkdown from './LearningMarkdown';
-import SearchControls, { freezeSearchSelection, type SearchSelection } from './SearchControls';
+import SearchControls, { ActiveSearchButton, freezeSearchSelection, type SearchSelection } from './SearchControls';
 import OutboundApproval from './OutboundApproval';
 import AssistantResponse from './AssistantResponse';
 import HelpControls from './HelpControls';
@@ -333,9 +333,9 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
       onRenamed={async () => { const version = generation.current; const next = await getQuestionDiscussion(id); if (generation.current === version) setDiscussion(next); }} />
     <details className="model-control-entry" ref={modelEntry}><summary>模型配置</summary><ModelControlEditor control={modelControl} allowOnce disabled={busy || Boolean(pending) || Boolean(editingTurnId)} /></details>
     <LearningChatPanel title={discussion?.title ?? "讨论这道题"} autoFollow={!editingTurnId && (replyHistory.following || busy) && Boolean(discussion?.turns.length || pending)} followToken={`${id}:${(discussion?.turns.length ?? 0) + (pending ? 1 : 0)}`}
-      notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={running || Boolean(continuingTurnId)} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
+      notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={Boolean(continuingTurnId || runningTurn?.search_trace?.mode === 'external' && runningTurn.search_trace.status === 'running')} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
       composer={discussion && !discussion.purged && <LearningComposer nextSuggestion={nextSuggestion}
-        sendSettings={<ReasoningControl control={modelControl} contextKey={id} disabled={sharedState.blocked || busy || branchBusy || Boolean(pending) || Boolean(editingTurnId)} />}
+        sendSettings={<><ReasoningControl control={modelControl} contextKey={id} disabled={sharedState.blocked || busy || branchBusy || Boolean(pending) || Boolean(editingTurnId)} /><ActiveSearchButton mode={searchSelection.mode} disabled={!searchChoice.ready || busy || running || branchBusy || Boolean(pending) || Boolean(editingTurnId)} onDisable={() => searchChoice.change({ mode: 'off' })} /></>}
         id="question-discussion-input" label="继续提问或回答拓展问题" value={content}
         onChange={value => { changeContent(value); key.current = requestId(); }}
         onSubmit={event => { event.preventDefault(); void send(content.trim() || nextSuggestion); }}

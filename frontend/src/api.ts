@@ -731,7 +731,7 @@ export type AiSendResult = {
   messages: AiMessage[];
 };
 
-export type AiRunProgress = {phase:'queued'|'preparing'|'reviewing'|'waiting'|'reasoning'|'content';timings:Record<string,number>};
+export type AiRunProgress = {phase:'queued'|'preparing'|'waiting'|'reasoning'|'content';timings:Record<string,number>};
 export const recordAiDisplayTiming = (runId:string,data:{phase:AiRunProgress['phase'];elapsed_ms:number;accepted_ms:number;subscription_delay_ms:number}) => request(`/api/ai/runs/${encodeURIComponent(runId)}/display-timing`,{method:'POST',body:JSON.stringify(data)});
 
 export type AiStreamStartPayload = {

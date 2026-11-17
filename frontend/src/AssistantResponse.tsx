@@ -72,9 +72,7 @@ function ModelActivityStep({ part, streaming }: { part: ProcessPart; streaming: 
   const active = part.status === 'running' && streaming;
   const elapsed = useElapsed(part, active);
   const status = active ? '进行中' : actionStatus[part.status];
-  const label = part.label === '联网内容核对'
-    ? (active ? '正在判断本轮内容是否可公开' : '联网内容核对')
-    : part.label === '模型调用' ? '等待模型回复' : (part.label || '等待模型回复');
+  const label = part.label === '模型调用' ? '等待模型回复' : (part.label || '等待模型回复');
   return <div className="ai-process-step ai-process-activity">
     <div className="ai-process-step-head"><Clock3 size={15} aria-hidden="true" /><span>{label}</span><small>{status} · {formatDuration(elapsed)}</small></div>
     {part.message && <p className="ai-process-error" role="alert">{part.message}</p>}
@@ -339,8 +337,7 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
   const hasTrace = trace?.version === 1 && trace.parts.length;
   const stepCount = hasTrace ? steps.length : Number(Boolean(reasoningContent)) + Number(Boolean(actualSearch));
   const last = trace?.parts.at(-1);
-  const liveLabel = last?.type === 'activity' && last.label === '联网内容核对' && last.status === 'running' ? '正在判断本轮内容是否可公开'
-    : last?.type === 'tool' ? (artifactAction(last) || toolLabels[last.name ?? ''] || '正在执行工具')
+  const liveLabel = last?.type === 'tool' ? (artifactAction(last) || toolLabels[last.name ?? ''] || '正在执行工具')
     : last?.type === 'code' ? '正在编写作品代码'
     : last?.type === 'reasoning' || (!hasTrace && reasoningContent) ? '正在思考'
     : last?.type === 'text' ? '正在回复' : '等待回复';

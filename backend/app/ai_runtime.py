@@ -137,7 +137,6 @@ class AiRunManager:
             content=content,
             client_message_id=client_message_id,
             search=search,
-            public_search_query=public_search_query,
             help_request=help_request,
             teaching_mode=teaching_mode, teaching_action=teaching_action,
             interactive_attempt=interactive_attempt,
@@ -349,21 +348,6 @@ class AiRunManager:
                         messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
                             {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request)
                     check_request()
-                    from .outbound_review import OutboundReview, text_context, sensitive_reason
-                    outbound.reviewer = OutboundReview(config, transport=self.transport,
-                        diagnostics=getattr(self.conversations, 'diagnostics', None),
-                        owner=state.identity_id, kind='conversation', check=check_request)
-                    outbound.context = text_context(messages)
-                    if search_enabled:
-                        from .outbound import NATIVE_PRIVATE_MESSAGE
-                        diagnostic.mark('native_review_started')
-                        state.recorder.start_native_review()
-                        verdict = sensitive_reason({'native_input': outbound.context}) or await outbound.review({'native_input': True})
-                        state.recorder.end_native_review(verdict == 'public')
-                        diagnostic.mark('native_review_finished')
-                        check_request()
-                        if verdict != 'public':
-                            raise ProviderError(NATIVE_PRIVATE_MESSAGE, kind='native_private_search')
                     if self.harness is not None and not search_enabled:
                         from .search_runtime import SearchToolset
                         toolset = SearchToolset(self.conversations.search_service, search_run, messages,
@@ -501,8 +485,7 @@ class AiRunManager:
         if state.finished:
             return
         state.progress['timings'][name] = elapsed
-        phase = {'generation_started':'preparing','native_review_started':'reviewing',
-                 'native_review_finished':'preparing','provider_requested':'waiting',
+        phase = {'generation_started':'preparing','provider_requested':'waiting',
                  'first_reasoning':'reasoning','first_content':'content'}.get(name)
         if phase and not (phase == 'reasoning' and 'first_content' in state.progress['timings']):
             state.progress['phase'] = phase

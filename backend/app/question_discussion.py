@@ -320,9 +320,6 @@ class QuestionDiscussionService:
             raise DomainError('discussion_busy', 409)
         existing_turn = self.db.fetchone('SELECT id FROM learning_discussion_turn WHERE discussion_id=? AND request_key=?',
                                          (discussion_id, request_key))
-        if not existing_turn and (search or {}).get('mode') == 'native':
-            # Every question discussion includes the private submission/feedback.
-            raise DomainError('native_private_search', 400)
         if not existing_turn and self.current_state is not None:
             self.current_state.check_send(owner, 'discussion', discussion_id, current_state_revision,
                                           source_scope, search, parent_turn_id,
@@ -351,7 +348,6 @@ class QuestionDiscussionService:
             seed = self.db.fetchone('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE discussion_id=? AND id=?', (discussion_id, regenerate_turn_id or edit_turn_id))
             if seed and json.loads(seed[0] or '{}').get('branch_merge'):
                 raise DomainError('branch_conclusion_is_confirmed', 409)
-        material_bound = bool(frozen and frozen['mode'] != 'unspecified')
         original_snapshot = None
         if regenerate_turn_id:
             original = self.db.fetchone('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE discussion_id=? AND id=?',
@@ -761,18 +757,14 @@ class QuestionDiscussionService:
                 def check_request():
                     if not active():
                         raise asyncio.CancelledError()
-                    check_image_sources(self.chats.materials, identity, 'discussion', discussion_id, frozen)
+                    check_image_sources(getattr(self.chats, 'materials', None), identity, 'discussion', discussion_id, frozen)
                     if knowledge:
                         knowledge.check()
                 diagnostic.check = check_request
                 external = knowledge or (search_run is not None and search_run.selection['mode'] == 'external')
                 if external:
                     outbound = RunOutbound(self.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
-                        run_id=attempt_id, active=active, public_query=public_search_query, timeout=deadline, messages=messages)
-                    from .outbound_review import OutboundReview
-                    outbound.reviewer = OutboundReview(config, transport=self.verification.transport,
-                        diagnostics=getattr(self.chats, 'diagnostics', None),
-                        owner=owner, kind='discussion', check=check_request)
+                        run_id=attempt_id, active=active, public_query=public_search_query, timeout=deadline)
                 durable = self.harness is not None and not native
                 if durable:
                     from .harness_discussion import DiscussionExecution, source_refs

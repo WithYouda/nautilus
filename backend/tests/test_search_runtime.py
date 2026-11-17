@@ -155,9 +155,6 @@ def test_native_responses_requires_real_tool_event_and_citation(tmp_path, with_m
     def handler(request):
         payload = json.loads(request.content)
         invoked.append(payload)
-        if '独立的搜索外发内容核对器' in str(payload):
-            assert 'tools' not in payload
-            return httpx.Response(200, json={'status': 'completed', 'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': '{"decision":"public","reason":"public_information"}'}]}]})
         if payload.get("stream"):
             assert payload.get("tools") == [{"type": "web_search"}]
             lines = [
@@ -180,24 +177,25 @@ def test_native_responses_requires_real_tool_event_and_citation(tmp_path, with_m
                 'title': '教材', 'content': 'NATIVE-MATERIAL-TEXT'}).json()
             extra['source_scope'] = {'mode': 'reference', 'version_ids': [material['id']]}
         sent = send(client, conversation, "native", {"mode": "native"}, **extra)
-        if with_material:
-            assert sent.status_code == 400, sent.text
-            assert not invoked
-            return
         assert sent.status_code == 202, sent.text
         events = read_sse(client, sent.json()["run"]["id"])
         trace = events[-1][1]["search_trace"]
         assert trace["status"] == "succeeded" and trace["items"][0]["url"] == SEARCH_URL
         assert events[-1][1]["content"] == "Grounded answer"
-        assert any(call.get("stream") is False and "tools" not in call for call in invoked)
+        assert not any("独立的搜索外发内容核对器" in str(call) for call in invoked)
+        assert all(part.get("label") != "联网内容核对" for part in events[-1][1]["generation_trace"]["parts"])
+        if with_material:
+            assert any("NATIVE-MATERIAL-TEXT" in str(call.get("input")) for call in invoked if call.get("stream"))
+
+        second = send(client, conversation, "native-public-followup", {"mode": "native"},
+                      parent_message_id=sent.json()['run']['response_message_id'])
+        assert second.status_code == 202, second.text
+        assert read_sse(client, second.json()['run']['id'])[-1][0] == 'done'
 
 
 def test_native_without_tool_is_not_used(tmp_path):
     def handler(request):
         payload = json.loads(request.content)
-        if '独立的搜索外发内容核对器' in str(payload):
-            assert 'tools' not in payload
-            return httpx.Response(200, json={'status': 'completed', 'output': [{'type': 'message', 'content': [{'type': 'output_text', 'text': '{"decision":"public","reason":"public_information"}'}]}]})
         if payload.get("stream"):
             assert payload["tools"] == [{"type": "web_search"}]
             return httpx.Response(200, text="".join(
@@ -261,11 +259,6 @@ async def test_discussion_restart_retains_sources_and_finalizes_only_pending_sea
         assert turn["search_trace"]["status"] == ("failed" if turn["request_key"] == "running" else "succeeded")
         assert turn["search_trace"]["items"][0]["url"] == SEARCH_URL
 
-        # Public-only history is eligible for the same whole-input review.
-        second = send(client, conversation, "native-public-followup", {"mode": "native"},
-                      parent_message_id=sent.json()['run']['response_message_id'])
-        assert second.status_code == 202, second.text
-        assert read_sse(client, second.json()['run']['id'])[-1][0] == 'done'
 
 
 def test_external_selection_is_frozen_while_settings_are_removed(tmp_path):
@@ -375,7 +368,7 @@ async def test_discussion_purge_while_search_waits_cannot_resurrect_trace(learni
 
     class HeldSearch:
         def prepare(self, owner, selection, protocol):
-            assert owner == IDENTITY["id"] and protocol == "openai_compatible"
+            assert owner == IDENTITY["id"] and protocol.provider_kind == "openai_compatible"
             return SearchRun(dict(selection), {"result_size": 1, "timeout_seconds": 5, "max_requests": 1},
                              {"id": "held", "kind": "tavily", "name": "Held", "options": {"api_key": "fake"}})
 

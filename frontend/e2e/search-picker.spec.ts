@@ -56,7 +56,7 @@ test('search choices remain open through persisted saves; nested exits and froze
   await type.selectOption('deep'); await expect(type).toBeEnabled();
   await expect.poll(async () => (await read()).search_override?.parameters?.type).toBe('deep');
   await expect(picker.getByRole('button', { name: /^指定检索词/ })).toHaveAttribute('aria-expanded', 'true');
-  await picker.getByRole('textbox', { name: '公开检索词' }).fill('Python 官方文档');
+  await picker.getByRole('textbox', { name: '指定检索词' }).fill('Python 官方文档');
   await picker.locator('.search-disclosure').filter({ has: page.getByRole('button', { name: /^高级参数/ }) }).getByRole('button', { name: /^高级参数/ }).click();
   await picker.evaluate(n => { n.scrollTop = 0; });
   await picker.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));

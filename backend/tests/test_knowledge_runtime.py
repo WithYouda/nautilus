@@ -64,7 +64,8 @@ class WebService:
 
     async def invoke(self, run, params, *, fetch=False, before_request=None):
         assert before_request is not None, 'Actual web requests must keep the A2 hook'
-        request = httpx.Request('POST', 'https://public.example/search', json=params)
+        from app.outbound_request import prepared_request
+        request = await prepared_request(run, params, fetch=fetch)
         await before_request(request)
         self.sent.append(request)
         return {'retrieved_at': '2026-10-03T00:00:00Z',
@@ -110,11 +111,36 @@ async def test_same_loop_supports_local_and_public_web_with_independent_budgets(
     chunks = [chunk async for chunk in external_stream(web, web_run(),
         [{'role': 'user', 'content': 'Compare sources'}], provider, traces.append,
         knowledge=LocalKnowledge(), outbound=outbound)]
-    assert len(web.sent) == 1 and PRIVATE not in web.sent[0].content.decode()
+    assert len(web.sent) == 1 and PRIVATE not in str(web.sent[0].url) and PRIVATE not in web.sent[0].content.decode()
     assert len(payloads) == 3
     assert traces[-1]['status'] == 'succeeded'
     assert [entry['call_id'] for entry in traces[-1]['requests']] == ['web-1']
     assert not any(chunk.kind == 'model_turn' for chunk in chunks)
+
+
+@pytest.mark.asyncio
+async def test_native_search_with_selected_vault_preserves_local_evidence_and_uses_native_tools():
+    from app.native_providers import OpenAIResponsesProvider
+    from test_function_tools import sse, responses_event
+    requests = []
+    def respond(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        if body['tools'] == [{'type': 'web_search'}]:
+            assert PRIVATE in json.dumps(body['input'])
+            return sse(responses_event('response.output_text.delta', delta='Answer'),
+                       responses_event('response.completed', response={'status': 'completed', 'output': [
+                           {'type': 'web_search_call', 'status': 'completed'}]}))
+        assert body['tools'][0]['name'] == 'search_knowledge_base'
+        output = [{'type': 'function_call', 'id': 'fn', 'call_id': 'local', 'name': 'search_knowledge_base',
+                   'arguments': '{"query":"matrix"}'}] if len(requests) == 1 else []
+        return sse(responses_event('response.completed', response={'status':'completed', 'output':output}))
+    provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(respond))
+    chunks = [c async for c in external_stream(None, SearchRun({'mode':'native'}, {}, None),
+              [{'role':'user','content':'Compare the sources'}], provider, lambda _: None, knowledge=LocalKnowledge())]
+    assert ''.join(c.text for c in chunks if c.kind == 'content') == 'Answer'
+    assert any(c.kind == 'search_status' and json.loads(c.text)['status']=='succeeded' for c in chunks)
+    assert not any(c.kind == 'model_turn' for c in chunks)
 
 
 @pytest.mark.asyncio

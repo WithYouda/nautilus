@@ -29,6 +29,14 @@ function Parameters({ schema, value, onChange, disabled }: { schema?: SearchPara
   })}</div>;
 }
 export { Parameters as SearchParameters };
+export function ActiveSearchButton({ mode, disabled, onDisable }: {
+  mode: SearchSelection['mode']; disabled: boolean; onDisable: () => void;
+}) {
+  if (mode === 'off') return null;
+  const label = mode === 'native' ? '内置搜索' : '外部搜索';
+  return <button type="button" className="active-search-button" aria-label={`关闭${label}`} title={`关闭${label}`} disabled={disabled} onClick={onDisable}><Globe2 size={15} />{label}</button>;
+}
+
 export default function SearchControls({ value, onChange, disabled, providerKind, modelId, modelDisplayName, provider, onOpenSettings, onReset, overridden, publicQuery = '', onPublicQueryChange }: { value: SearchSelection; onChange: (value: SearchSelection) => void; disabled?: boolean; providerKind?: string; modelId?: string | null; modelDisplayName?: string | null; provider?: AiProvider | null; onOpenSettings?: () => void; onReset?: () => void; overridden?: boolean; publicQuery?: string; onPublicQueryChange?: (value: string) => void }) {
   const inMore = useContext(ComposerToolsContext) !== null;
   const [services, setServices] = useState<SearchService[]>([]);
@@ -92,7 +100,7 @@ export default function SearchControls({ value, onChange, disabled, providerKind
         {services.length ? <div className="search-picker-service-list">{services.map((item) => <button type="button" disabled={disabled} aria-pressed={item.id === selectedId} key={item.id} className={item.id === selectedId ? 'is-active' : ''} onClick={() => chooseService(item.id)}><span className="search-picker-service-mark" aria-hidden="true">{item.kind === 'bing' ? <Globe2 size={20} /> : item.kind === 'custom_js' ? <Code2 size={20} /> : item.kind === 'tavily' ? 't' : item.kind === 'exa' ? 'e' : (catalog.find(row => row.kind === item.kind)?.label ?? item.kind).slice(0, 1)}</span><strong>{item.name}</strong>{item.id === selectedId && <Check className="search-picker-check" size={11} />}</button>)}</div> : <p className="form-hint">还没有配置搜索服务。请打开搜索设置添加。</p>}
         {service && definition && Object.keys(definition.search_parameters?.properties ?? {}).some(key => key !== 'query') && <SearchDisclosure key={service.id} className="search-advanced-disclosure" icon={<Settings2 size={19} />} title="高级参数" hint={Object.keys(value.parameters ?? {}).length ? `已调整 ${Object.keys(value.parameters ?? {}).length} 项` : '按需调整'}><Parameters schema={definition.search_parameters} value={value.parameters ?? {}} onChange={(parameters) => { onChange({ ...value, parameters }); lastExternalParameters.current = parameters; }} disabled={disabled} /></SearchDisclosure>}
       </div>
-      {onPublicQueryChange && <SearchDisclosure className="search-query-disclosure" defaultOpen icon={<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16M4 11h10M4 17h7m5-2 2 5 3-8" /></svg>} title="指定检索词" hint="可选"><label className="field search-public-query"><span className="visually-hidden">公开检索词</span><textarea rows={2} value={publicQuery} disabled={disabled} onChange={event => onPublicQueryChange(event.target.value)} placeholder="输入可公开发送的检索词" /><small className="form-hint">仅下一次发送给所选服务；其他请求仍按实际内容核对。</small></label></SearchDisclosure>}
+      {onPublicQueryChange && <SearchDisclosure className="search-query-disclosure" defaultOpen icon={<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16M4 11h10M4 17h7m5-2 2 5 3-8" /></svg>} title="指定检索词" hint="可选"><label className="field search-public-query"><span className="visually-hidden">指定检索词</span><textarea rows={2} value={publicQuery} disabled={disabled} onChange={event => onPublicQueryChange(event.target.value)} placeholder="输入本轮检索词" /></label></SearchDisclosure>}
       </div>
     </div></ComposerDrawer>
   </div>;

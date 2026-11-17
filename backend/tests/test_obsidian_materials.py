@@ -310,14 +310,14 @@ async def test_discussion_scope_reuses_the_same_entry_and_stays_scoped(learning_
                          {'mode': 'only', 'version_ids': [saved.json()['id']]})
 
 
-def test_obsidian_snapshot_reaches_model_input_and_keeps_outbound_gate(tmp_path):
+def test_obsidian_snapshot_reaches_model_input_and_custom_script_still_requires_consent(tmp_path):
     """A captured note is ordinary private material: it enters the prompt and stays behind A2."""
     from test_outbound_runtime import SEARCH_URL, _decide, _handler, _pending, _search_calls, _setup
 
     marker = 'OBSIDIAN_PRIVATE_MARKER_5162'
     handler, calls = _handler(query=marker)
     with make_client(tmp_path, handler) as client:
-        conversation = _setup(client)
+        conversation = _setup(client, script=True)
         vault = tmp_path / 'Boundary Vault'
         vault.mkdir()
         (vault / 'boundary.md').write_text(f'# Boundary\n{marker}\n', encoding='utf-8')

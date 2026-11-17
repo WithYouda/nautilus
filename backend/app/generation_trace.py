@@ -75,16 +75,6 @@ class GenerationRecorder:
         if part and part['status'] == 'running':
             part.update(status=status, finished_at=stamp(), duration_ms=max(0, round((self.clock() - self.beginnings[part['id']]) * 1000)))
 
-    def start_native_review(self):
-        self._close(self.active)
-        self.active = self._new('activity', label='联网内容核对')
-        self.flush(force=True)
-
-    def end_native_review(self, allowed):
-        self._close(self.active, 'succeeded' if allowed else 'failed')
-        self.active = None
-        self.flush(force=True)
-
     def boundary(self):
         for part in self.trace['parts'][self.model_part_start:]:
             if part['type'] == 'code':

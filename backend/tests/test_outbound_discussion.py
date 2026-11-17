@@ -10,6 +10,7 @@ from app.search_service import SearchService
 from app.outbound import ApprovalError
 from test_learning_domain_schema import learning_database  # noqa: F401
 from test_verification_review import IDENTITY, attempt
+from test_outbound_runtime import install_test_script
 from test_search_runtime import chat_stream, search_call, answer_chunk
 
 
@@ -29,8 +30,7 @@ async def test_discussion_wait_cannot_send_after_cancel_or_source_purge(learning
     verification.transport = httpx.MockTransport(handler)
     service = QuestionDiscussionService(verification)
     search = SearchService(CredentialStore(tmp_path / 'credentials'), transport=verification.transport)
-    search.save(IDENTITY['id'], {**search.get(IDENTITY['id']), 'services': [dict(id='test', kind='tavily',
-        name='Synthetic', options={}, secret_updates={'api_key': 'fake'})], 'selected_service_id': 'test', 'max_requests': 1})
+    install_test_script(search, IDENTITY['id'], "test")
     service.chats.search_service = search
     discussion = service.create(IDENTITY, original['id'], original['latest_submission_id'], 'q1', 'approval')
     current = service.start(IDENTITY, discussion['id'], '解释合成作答', 'question', search={'mode': 'external', 'service_id': 'test'})

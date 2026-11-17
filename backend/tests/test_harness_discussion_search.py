@@ -83,7 +83,7 @@ class SearchProvider:
 
 
 @contextmanager
-def app_client(root, provider, *, existing=False, search_budget=1):
+def app_client(root, provider, *, existing=False, search_budget=1, script=False):
     app = create_app(replace(build_settings(root), harness_node=NODE), provider_transport=httpx.MockTransport(provider))
     with TestClient(app) as client:
         if not existing:
@@ -99,10 +99,17 @@ def app_client(root, provider, *, existing=False, search_budget=1):
         assert app.state.discussions.harness is app.state.ai_runs.harness
         if not existing:
             configure_provider(client)
-            save_tavily(client)
+            if not script:
+                save_tavily(client)
             if search_budget != 1:
                 search = app.state.search
                 search.save(IDENTITY['id'], {**search.get(IDENTITY['id']), 'max_requests': search_budget})
+        if script:
+            from test_outbound_runtime import install_test_script, ScriptExecutor
+            if existing:
+                app.state.search.script_executor = ScriptExecutor(app.state.search.transport)
+            else:
+                install_test_script(app.state.search, IDENTITY['id'], 'tavily-test')
         yield client
 
 
@@ -184,7 +191,7 @@ def test_discussion_private_search_cannot_send_after_source_purge_or_cancellatio
     require_core()
     provider = SearchProvider(PRIVATE_QUERY)
     loop_errors = []
-    with app_client(tmp_path, provider) as client:
+    with app_client(tmp_path, provider, script=True) as client:
         async def observe_unhandled_tasks():
             asyncio.get_running_loop().set_exception_handler(lambda _loop, context: loop_errors.append(context))
         client.portal.call(observe_unhandled_tasks)
@@ -195,7 +202,7 @@ def test_discussion_private_search_cannot_send_after_source_purge_or_cancellatio
         assert turn['status'] == 'running' and journal['state'] == 'running'
         assert item['run_id'] == snapshot['attempt_id'] == journal['id']
         assert item['call_id'] == 'discussion-search' and PRIVATE_QUERY in item['body']
-        assert len(provider.steps) == len(provider.reviews) == 1 and not provider.searches
+        assert len(provider.steps) == 1 and not provider.reviews and not provider.searches
         if action == 'purge':
             post(client, BASE + '/verifications/' + vid + '/purge', {'confirmation': 'PURGE'})
         else:
@@ -225,7 +232,7 @@ def test_discussion_private_search_cannot_send_after_source_purge_or_cancellatio
 
 def recovery_worker(root):
     provider = SearchProvider(PRIVATE_QUERY, cut=True)
-    with app_client(root, provider, search_budget=2) as client:
+    with app_client(root, provider, search_budget=2, script=True) as client:
         _, did = submitted_discussion(client)
         start(client, did)
         item = pending(client, did)
@@ -249,7 +256,7 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
         await process.wait()
     assert process.returncode == -signal.SIGKILL
     provider = SearchProvider(resumed=True)
-    with app_client(tmp_path, provider, existing=True) as client:
+    with app_client(tmp_path, provider, existing=True, script=True) as client:
         db = client.app.state.learning.database
         turn = db.fetchone("SELECT * FROM learning_discussion_turn WHERE request_key='question'")
         did, tid = turn['discussion_id'], turn['id']
@@ -269,7 +276,7 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
         assert item['id'] != old_consent['id'] and item['digest'] != old_consent['digest']
         assert item['run_id'] == json.loads(turn['provider_snapshot_json'])['attempt_id']
         assert item['call_id'] == 'continued-search' and CONTINUED_QUERY in item['body']
-        assert len(provider.steps) == len(provider.reviews) == 1 and not provider.searches
+        assert len(provider.steps) == 1 and not provider.reviews and not provider.searches
         assert decide(client, old_consent, 'approve').status_code == 409
         assert decide(client, item, 'approve').status_code == 200
         result = continuation.result(timeout=10)

@@ -34,11 +34,39 @@ def _handler(query=PRIVATE, **extra):
     return handle, calls
 
 
-def _setup(client):
+class ScriptExecutor:
+    """Exercise run-scoped consent at the custom script's HTTP boundary."""
+    def __init__(self, transport):
+        self.transport = transport
+
+    async def run(self, request, before_request):
+        async with httpx.AsyncClient(transport=self.transport) as client:
+            call = client.build_request('POST', SEARCH_URL, json={'query': request['argument']},
+                                        headers={'Authorization': 'Bearer fake-search-key'})
+            await before_request(call)
+            response = await client.send(call)
+        return {'items': [{'title': item['title'], 'url': item['url'], 'text': item['content']}
+                          for item in response.json()['results']]}
+
+
+def install_test_script(search, owner, service_id):
+    settings = search.get(owner)
+    search.save(owner, {**settings, 'services': [{'id': service_id, 'kind': 'custom_js',
+        'name': 'Script fixture', 'options': {'search_script': 'function search(){}'}}],
+        'selected_service_id': service_id})
+    search.script_executor = ScriptExecutor(search.transport)
+
+
+def _setup(client, *, script=False):
     authorize(client)
     configure_provider(client)
-    save_tavily(client)
-    return start_conversation(client, create_task(client))
+    if not script:
+        save_tavily(client)
+    cid = start_conversation(client, create_task(client))
+    if script:
+        owner = client.get(f"/api/ai/conversations/{cid}").json()["conversation"]["identity_id"]
+        install_test_script(client.app.state.search, owner, "tavily-test")
+    return cid
 
 
 def _send(client, conversation, key, *, public_query=None):
@@ -75,7 +103,7 @@ def _search_calls(calls):
 def test_pending_survives_refresh_then_exact_approval_is_single_use(tmp_path):
     handler, calls = _handler()
     with make_client(tmp_path, handler) as client:
-        conversation = _setup(client)
+        conversation = _setup(client, script=True)
         sent = _send(client, conversation, "private-approve")
         item = _pending(client, conversation)
         assert PRIVATE in item["body"]
@@ -101,7 +129,7 @@ def test_pending_survives_refresh_then_exact_approval_is_single_use(tmp_path):
 def test_denial_or_cancellation_never_sends_private_search(tmp_path, decision):
     handler, calls = _handler()
     with make_client(tmp_path, handler) as client:
-        conversation = _setup(client)
+        conversation = _setup(client, script=True)
         sent = _send(client, conversation, "private-" + decision)
         item = _pending(client, conversation)
         assert _decide(client, item, decision).status_code == 200
@@ -115,35 +143,23 @@ def test_denial_or_cancellation_never_sends_private_search(tmp_path, decision):
             assert events[-1][0] != "done" or events[-1][1].get("run", {}).get("status") != "succeeded"
 
 
-def test_explicit_public_query_autoruns_only_exact_parameters(tmp_path):
-    handler, calls = _handler("public mathematics")
+@pytest.mark.parametrize("specified", [None, "用户选定的检索词"])
+def test_standard_search_sends_actual_query_without_review(tmp_path, specified):
+    handler, calls = _handler("模型拟定的词")
     with make_client(tmp_path, handler) as client:
-        conversation = _setup(client)
-        body = {"content": "public mathematics", "client_message_id": "public-exact",
-                "search": {"mode": "external", "service_id": "tavily-test"},
-                "public_search_query": "public mathematics"}
-        sent = client.post(f"/api/ai/conversations/{conversation}/messages", json=body)
-        assert sent.status_code == 202, sent.text
-        read_sse(client, sent.json()["run"]["id"])
-        assert len(_search_calls(calls)) == 1
-        assert client.get(f"/api/outbound/requests?kind=conversation&scope_id={conversation}").json()["items"] == []
-
-    handler, calls = _handler("public mathematics", topic="news")
-    with make_client(tmp_path / "extra", handler) as client:
-        conversation = _setup(client)
-        sent = client.post(f"/api/ai/conversations/{conversation}/messages", json=body)
-        assert sent.status_code == 202, sent.text
-        item = _pending(client, conversation)
-        assert json.loads(item["body"])["topic"] == "news"
-        assert _search_calls(calls) == []
-        assert _decide(client, item, "deny").status_code == 200
-        read_sse(client, sent.json()["run"]["id"])
+        cid = _setup(client)
+        sent = _send(client, cid, 'external', public_query=specified)
+        events = read_sse(client, sent['run']['id'])
+        assert events[-1][0] == 'done'
+        assert [p['query'] for p in _search_calls(calls)] == [specified or "模型拟定的词"]
+        assert all('独立的搜索外发内容核对器' not in str(payload) for _, payload in calls)
+        assert not client.app.state.outbound.pending
 
 
 def test_purged_material_invalidates_pending_request(tmp_path):
     handler, calls = _handler()
     with make_client(tmp_path, handler) as client:
-        conversation = _setup(client)
+        conversation = _setup(client, script=True)
         material = client.post(f"/api/materials/conversation/{conversation}", json={
             "title": "Synthetic material", "content": PRIVATE})
         assert material.status_code == 201, material.text
@@ -159,24 +175,3 @@ def test_purged_material_invalidates_pending_request(tmp_path):
         assert purged.status_code == 200, purged.text
         assert _decide(client, item, "approve").status_code == 409
         assert _search_calls(calls) == []
-
-
-def test_native_private_prompt_rejected_before_provider(tmp_path):
-    calls = []
-
-    def handler(request):
-        calls.append(request)
-        return httpx.Response(200, text=chat_stream(answer_chunk()))
-
-    with make_client(tmp_path, handler) as client:
-        authorize(client)
-        configured = client.put("/api/ai/provider", json={"display_name": "Native fake",
-            "api_protocol": "openai_responses", "base_url": "https://api.example.com/v1",
-            "model": "gpt-4o", "api_key": "fake-key"})
-        assert configured.status_code == 200, configured.text
-        conversation = start_conversation(client, create_task(client))
-        response = client.post(f"/api/ai/conversations/{conversation}/messages", json={
-            "content": PRIVATE, "client_message_id": "native-private", "search": {"mode": "native"},
-            "public_search_query": "public mathematics"})
-        assert response.status_code == 400, response.text
-        assert calls == []

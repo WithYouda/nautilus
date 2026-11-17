@@ -1968,7 +1968,6 @@ class ConversationService:
         parent_message_id: str | None = None,
         edit_message_id: str | None = None,
         search: dict | None = None,
-        public_search_query: str | None = None,
         help_request: str | None = None,
         teaching_mode: str | None = None,
         teaching_action: str | None = None,
@@ -2181,11 +2180,6 @@ class ConversationService:
                            for item in history_items]
                 config_snapshot.update(prompt_schema_version=1,
                     prompt_history_message_ids=[item['id'] for item in history_items], prompt_replay_tools=replay_tools)
-                if search_run and search_run.selection['mode'] == 'native':
-                    from .outbound import native_input_candidate, NATIVE_PRIVATE_MESSAGE
-                    if (context or material_bound or not native_input_candidate(
-                            [*history, {'role': 'user', 'content': text}], public_search_query)):
-                        raise ConversationError(NATIVE_PRIVATE_MESSAGE)
                 # Teaching checkpoints can refer to an earlier step even when
                 # the ordinary text context is trimmed. Retain that dependency
                 # for source clearing, without copying older user content.

@@ -411,8 +411,7 @@ class MaterialService:
             'materials': '遇到资料与自身判断或网络来源冲突时，以所选资料作为本次学习口径，说明差异；这不代表资料已被证明客观正确。多份所选资料相互矛盾且用户未指定顺序时，指出冲突并询问，不任意挑选。',
         }[frozen.get('conflict_policy', 'ask')]
         privacy = ('是否联网只由本轮工具授权决定，资料上传与冲突策略不授予或撤销联网权限。'
-                   '搜索只使用必要的公开概念/通用关键词；不得把资料全文、私有片段、私人标识或对话历史放入搜索参数、URL或其他工具字段。'
-                   '如果检索确实需要外发私有内容，先说明拟外发内容与接收方并询问用户，等待明确同意后再继续；不能把开启联网当成同意外发。')
+                   '搜索优先使用用户指定的检索词；未指定时只提取当前问题所需的关键词，不附带资料全文、对话历史或无关的个人信息。')
         entries = [{'marker':f'【资料{i}】','title':item['title'],'version':item['version'],'content':item['content'],
                     **({'source_kind': item['source_kind'], 'pages': item['page_numbers']} if 'source_kind' in item else {}),
                     **({'input': '原图见其所属用户消息中的附图；历史原图不是本轮新上传图片。按实际可见内容判断，无法辨认或推断须明确说明。'} if item.get('input_mode') == 'image' else {})}

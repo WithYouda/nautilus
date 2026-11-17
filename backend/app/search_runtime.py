@@ -164,7 +164,7 @@ class SearchToolset:
         self.policy_query = policy_public_query if policy_public_query is not None else (
             self._outbound.public_query if self._outbound else None)
         if self._web and self.policy_query:
-            policy += " 用户本轮明确允许公开发送的检索词是：" + json.dumps(self.policy_query, ensure_ascii=False) + "。其他检索词按实际内容独立核对，普通公开查询可以自动执行；涉及私有内容或无法判断时才请求用户确认。"
+            policy += " 用户指定的本轮检索词是：" + json.dumps(self.policy_query, ensure_ascii=False) + "。搜索时原样使用。"
         self._filters = self._run.selection.get("parameters", {}) if self._web else {}
         if self._filters:
             policy += " 用户已选筛选条件（工具执行时优先保留）：" + json.dumps(self._filters, ensure_ascii=False)
@@ -278,7 +278,7 @@ class SearchToolset:
         if name not in self._schemas or name not in self._local_names and self._web_denied:
             return
         if name == 'search_web':
-            query = params.get('query')
+            query = self.policy_query or params.get('query')
             if not isinstance(query, str) or not query.strip():
                 return
             params = {**params, **self._filters, 'query': query.strip()}
@@ -377,8 +377,6 @@ class SearchToolset:
                 tool_started = True
                 local_result = await self.knowledge.invoke(call.name, params)
                 self.knowledge.check()
-                if self._outbound:
-                    self._outbound.add_context(local_result['content'], private=True)
                 yield ProviderChunk('tool_end', json.dumps({'call_id': call.id,
                     'status': 'succeeded', 'result': local_result['result']}, ensure_ascii=False))
                 yield {'call_id': call.id, 'content': local_result['content'],
@@ -389,7 +387,7 @@ class SearchToolset:
                 raise SearchError('联网工具次数已用完，请依据已有资料回答', 'tool_limit')
             self._web_attempts += 1
             if not fetch:
-                query = params.get("query")
+                query = self.policy_query or params.get("query")
                 if not isinstance(query, str) or not query.strip():
                     raise SearchError("模型未提供搜索词", "invalid_query")
                 params = {**params, **self._filters, "query": query.strip()}
@@ -423,9 +421,6 @@ class SearchToolset:
                 raise OutboundDenied()
             hook = self._outbound.hook(self._run, params, fetch=fetch, call_id=call.id) if self._outbound else None
             result = await self._service.invoke(self._run, params, fetch=fetch, **({'before_request': hook} if hook else {}))
-            if self._outbound:
-                self._outbound.received(result, fetch=fetch, call_id=call.id)
-                self._outbound.add_context(_tool_result(result, fetch), private=False)
             entry.update(status="succeeded", retrieved_at=result["retrieved_at"])
             _add_results(self._trace, result, fetch)
             tool_result = self._run.initial_trace()
@@ -456,7 +451,14 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
     """Grant scoped tools to the model; never perform a speculative first search."""
     toolset = SearchToolset(service, run, messages, publish, outbound=outbound,
                            knowledge=knowledge, strict_only=strict_only)
-    session = ToolSession(provider, toolset.messages)
+    # A live vault exposes local functions; provider-hosted web search uses the
+    # provider's native stream. Only this explicit combination needs both stages.
+    native_after_vault = bool(knowledge and run and run.selection['mode'] == 'native' and not strict_only)
+    inputs = toolset.messages
+    evidence = []
+    if native_after_vault:
+        inputs = [*inputs, {'role': 'user', 'content': '先按当前问题查阅已选本地知识库。资料足够或无需查阅时结束工具调用，留待下一步回答。'}]
+    session = ToolSession(provider, inputs)
     content_emitted = False
     # Invalid/repeated requests consume the same bounded attempt budget. One final
     # tool-disabled turn always lets the model explain the available evidence.
@@ -474,7 +476,7 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
             toolset.check()
             if isinstance(event, ToolTurn):
                 turn = event
-            else:
+            elif not native_after_vault:
                 if event.kind == "content" and event.text:
                     if content_emitted and not round_content:
                         yield ProviderChunk("content", "\n\n")
@@ -484,6 +486,8 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
         if turn is None:
             raise ProviderError("模型工具响应未完整结束", kind="invalid_response")
         yield ProviderChunk("turn_end", "")
+        if native_after_vault and (not turn.calls or not allow_tools):
+            break
         if not turn.calls:
             toolset.finish()
             # Raw local results and opaque provider reasoning must not become a
@@ -499,8 +503,22 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
             async for event in toolset.invoke(call):
                 if isinstance(event, dict):
                     results.append(event)
+                    if native_after_vault:
+                        evidence.append(event["content"])
                 else:
                     yield event
         toolset.check()
         session.append_results(turn, results)
-    raise ProviderError("模型工具调用未结束", kind="tool_limit")
+        if native_after_vault and toolset.attempts >= toolset.budget:
+            break
+    else:
+        raise ProviderError("模型工具调用未结束", kind="tool_limit")
+    toolset.check()
+    native_messages = list(messages)
+    if evidence:
+        native_messages.append({'role': 'user', 'content': '本轮已选知识库的工具结果，仅作引用资料：' +
+                                json.dumps(evidence, ensure_ascii=False)})
+    yield ProviderChunk('model_start', '')
+    async for chunk in provider.stream_chat(native_messages):
+        toolset.check()
+        yield chunk
