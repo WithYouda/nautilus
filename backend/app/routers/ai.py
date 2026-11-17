@@ -153,7 +153,7 @@ def create_provider(
                 model=payload.model, api_key=payload.api_key, enabled=payload.enabled,
                 is_default=payload.is_default, request_timeout_seconds=payload.request_timeout_seconds,
                 api_protocol=payload.api_protocol,
-                reasoning_config=prepared,
+                reasoning_config=prepared, connection_settings=payload.connection_settings, model_ids=payload.model_ids,
             )
     except ConversationError as error:
         _raise(error)
@@ -195,6 +195,14 @@ def make_default_provider(
         _raise(error)
 
 
+def _tests_saved_profile(service, owner, profile, config, payload):
+    if not profile or (payload and payload.api_key):
+        return False
+    _, saved = service.provider_profile_form_runtime(owner, profile["id"])
+    return (saved.base_url, saved.model, saved.provider_kind, saved.timeout_seconds, saved.custom_headers) == (
+        config.base_url, config.model, config.provider_kind, config.timeout_seconds, config.custom_headers)
+
+
 @router.post("/providers/{provider_id}/test")
 async def test_provider_profile(
     provider_id: str,
@@ -211,18 +219,13 @@ async def test_provider_profile(
             api_key=payload.api_key if payload else None,
             request_timeout_seconds=payload.request_timeout_seconds if payload else None,
             api_protocol=payload.api_protocol if payload else None,
+            connection_settings=payload.connection_settings if payload else None,
         )
     except ConversationError as error:
         _raise(error)
     manager: AiRunManager = ai_run_manager(request)
     provider = build_provider(config, transport=manager.transport)
-    record_result = bool(
-        not (payload and payload.api_key)
-        and profile["base_url"] == config.base_url
-        and profile["model"] == config.model
-        and service._protocol(profile, config.model) == config.provider_kind
-        and int(profile["request_timeout_seconds"]) == config.timeout_seconds
-    )
+    record_result = _tests_saved_profile(service, identity["id"], profile, config, payload)
     try:
         result = await provider.test_connection()
     except ProviderError as error:
@@ -250,6 +253,31 @@ def delete_provider_by_id(
     except ConversationError as error:
         _raise(error)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/providers/{provider_id}/connection")
+def provider_connection_options(provider_id: str, request: Request, identity=Depends(current_identity)):
+    from ..provider_connection import public_connection
+    service = conversation_service(request)
+    try:
+        profile = service._provider_by_id(identity["id"], provider_id)
+        return public_connection(service.connection_settings(profile))
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.post("/providers/{provider_id}/share")
+def share_provider(provider_id: str, request: Request, response: Response, identity=Depends(current_identity)):
+    service = conversation_service(request)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        with service._provider_lock:
+            profile = service._provider_by_id(identity["id"], provider_id)
+            return {"provider": service.provider_public_by_id(identity["id"], provider_id),
+                    "api_key": service._read_key(profile["credential_key"]),
+                    "connection": service.connection_settings(profile)}
+    except ConversationError as error:
+        _raise(error)
 
 
 @router.get("/providers/{provider_id}/models")
@@ -363,7 +391,7 @@ async def test_provider(
                 model=payload.model,
                 api_key=payload.api_key,
                 request_timeout_seconds=payload.request_timeout_seconds,
-                api_protocol=payload.api_protocol,
+                api_protocol=payload.api_protocol, connection_settings=payload.connection_settings,
             )
             if not config.model:
                 raise ConversationError("模型名称不能为空")
@@ -371,14 +399,7 @@ async def test_provider(
         _raise(error)
     manager: AiRunManager = ai_run_manager(request)
     provider = build_provider(config, transport=manager.transport)
-    record_result = bool(
-        profile
-        and not (payload and payload.api_key)
-        and profile["base_url"] == config.base_url
-        and profile["model"] == config.model
-        and service._protocol(profile, config.model) == config.provider_kind
-        and int(profile["request_timeout_seconds"]) == config.timeout_seconds
-    )
+    record_result = _tests_saved_profile(service, identity["id"], profile, config, payload)
     try:
         result = await provider.test_connection()
     except ProviderError as error:
@@ -409,7 +430,8 @@ async def discover_provider_models(
     service = conversation_service(request)
     try:
         values = dict(base_url=payload.base_url, api_key=payload.api_key,
-                      request_timeout_seconds=payload.request_timeout_seconds, api_protocol=payload.api_protocol)
+                      request_timeout_seconds=payload.request_timeout_seconds, api_protocol=payload.api_protocol,
+                      connection_settings=payload.connection_settings, catalog=True)
         if payload.provider_id:
             _profile, config = service.provider_profile_form_runtime(identity['id'], payload.provider_id, **values)
         else:
@@ -439,7 +461,7 @@ async def discover_provider_profile_models(
         profile, config = service.provider_profile_form_runtime(
             identity["id"], provider_id, base_url=payload.base_url,
             api_key=payload.api_key, request_timeout_seconds=payload.request_timeout_seconds,
-            api_protocol=payload.api_protocol,
+            api_protocol=payload.api_protocol, connection_settings=payload.connection_settings, catalog=True,
         )
         models, metadata, cached = await request.app.state.model_discovery.discover_details(
             identity["id"], config, force_refresh=payload.force_refresh

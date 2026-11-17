@@ -201,6 +201,7 @@ class ProviderSaveRequest(BaseModel):
 
 
 class ProviderModelsRequest(BaseModel):
+    connection_settings: dict | None = None
     provider_id: str | None = None
     api_protocol: Literal["openai_compatible", "openai_responses", "google", "anthropic"] | None = None
     base_url: str | None = Field(default=None, max_length=300)
@@ -218,6 +219,7 @@ class ProviderModelsRequest(BaseModel):
 
 
 class ProviderTestRequest(BaseModel):
+    connection_settings: dict | None = None
     api_protocol: Literal["openai_compatible", "openai_responses", "google", "anthropic"] | None = None
     base_url: str | None = Field(default=None, max_length=300)
     model: str | None = Field(default=None, max_length=120)
@@ -234,12 +236,16 @@ class ProviderTestRequest(BaseModel):
 
 
 class ProviderCreateRequest(ProviderSaveRequest):
+    model_ids: list[str] | None = Field(default=None, max_length=512)
+    connection_settings: dict | None = None
     reasoning_settings: dict | None = None
     provider_kind: Literal["openai_compatible"] = "openai_compatible"
     is_default: bool = False
 
 
 class ProviderUpdateRequest(BaseModel):
+    model_ids: list[str] | None = Field(default=None, max_length=512)
+    connection_settings: dict | None = None
     reasoning_settings: dict | None = None
     api_protocol: Literal["openai_compatible", "openai_responses", "google", "anthropic"] | None = None
     display_name: str | None = Field(default=None, max_length=80)

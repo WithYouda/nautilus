@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+import { openProviderDirectory } from './provider-helpers';
+import { authorize } from './fact-helpers';
+
+test('provider directory, configuration, model selection and QR image round trip', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await authorize(page);
+  const panel=await openProviderDirectory(page);
+  await expect(panel.getByRole('heading',{name:'模型提供方'})).toBeVisible();
+  for(const name of ['OpenAI','Anthropic','Google','DeepSeek','通义千问','Kimi','智谱','豆包','MiniMax','xAI'])
+    await expect(panel.locator('.provider-row-copy strong').getByText(name,{exact:true})).toHaveCount(1);
+  await expect(panel.getByText('随想AI网关')).toHaveCount(0);
+  await panel.getByRole('textbox',{name:'搜索提供方'}).fill('DeepSeek');
+  await panel.locator('.provider-open').click();
+  await expect(panel.getByLabel('API 地址')).toHaveValue('https://api.deepseek.com/v1');
+  await panel.getByLabel('名称',{exact:true}).fill('测试连接');
+  await panel.getByLabel('API 地址').fill(process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL!);
+  await panel.getByLabel('API 密钥',{exact:true}).fill('synthetic-ui-key');
+  await panel.getByRole('tab',{name:'模型',exact:true}).click();
+  await panel.getByRole('button',{name:'手动添加'}).click();
+  const manual=page.getByRole('dialog',{name:'添加模型'});
+  await manual.getByRole('textbox',{name:'模型 ID'}).fill('mock-success');
+  await manual.getByRole('button',{name:'添加',exact:true}).click();
+  await panel.getByRole('tab',{name:'高级设置'}).click();
+  await panel.getByRole('button',{name:'添加自定义请求头'}).click();
+  await panel.getByLabel('请求头名称 1').fill('X-Test');
+  await panel.getByLabel('请求头值 1').fill('synthetic-header');
+  await panel.getByRole('button',{name:'添加模型地址覆盖'}).click();
+  await panel.getByLabel('模型 ID 1').fill('mock-success');
+  await panel.getByLabel('模型地址 1').fill(process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL!);
+  await panel.getByRole('button',{name:'保存配置'}).click();
+  await expect(panel.getByRole('heading',{name:'模型提供方'})).toBeVisible();
+  await panel.getByRole('textbox',{name:'搜索提供方'}).fill('测试连接');
+  await panel.locator('.provider-open').click();
+  await panel.getByRole('button',{name:'更多提供方操作'}).click();
+  await page.getByRole('button',{name:'分享已保存配置'}).click();
+  await page.getByRole('button',{name:'生成含密钥的分享码'}).click();
+  const share=page.getByRole('dialog',{name:'分享提供方'});
+  const png=await share.locator('svg[role="img"], svg:has(title)').first().screenshot();
+  await share.getByRole('button',{name:'收起分享提供方'}).click();
+  await panel.getByRole('button',{name:'返回提供方列表'}).click();
+  await panel.getByRole('button',{name:'导入提供方'}).click();
+  const imp=page.getByRole('dialog',{name:'导入提供方'});
+  await imp.locator('input[type=file]').setInputFiles({name:'provider.png',mimeType:'image/png',buffer:png});
+  await expect(panel.getByRole('textbox',{name:'名称',exact:true})).toHaveValue('测试连接');
+  await expect(panel.getByLabel('API 密钥',{exact:true})).toHaveValue('synthetic-ui-key');
+  await panel.getByRole('tab',{name:'高级设置'}).click();
+  await expect(panel.getByLabel('请求头值 1')).toHaveValue('synthetic-header');
+  await expect(panel.getByLabel('模型地址 1')).toHaveValue(process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL!);
+  await panel.getByRole('button',{name:'返回提供方列表'}).click();
+  await page.getByRole('button',{name:'放弃修改',exact:true}).click();
+  await panel.getByRole('button',{name:'导入提供方'}).click();
+  await page.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode();
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
+      const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+      const context=canvas.getContext('2d')!;const stream=canvas.captureStream(10);
+      context.drawImage(img,0,0);return stream;
+    }});
+  },'data:image/png;base64,'+png.toString('base64'));
+  await imp.getByRole('button',{name:'扫码',exact:true}).click();
+  await expect(panel.getByRole('textbox',{name:'名称',exact:true})).toHaveValue('测试连接');
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+});

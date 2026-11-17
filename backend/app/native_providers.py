@@ -15,6 +15,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from .provider_connection import request_headers
 from .providers import ProviderChunk, ProviderConfig, ProviderError, deepseek_flash_web, normalize_base_url
 from .providers import context_limit_error, CONTEXT_LIMIT_MESSAGE
 from .provider_network import ProviderHTTPClient, timeout_message
@@ -244,7 +245,7 @@ class OpenAIResponsesProvider(_NativeProvider):
         return base if base.endswith("/responses") else f"{base}/responses"
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.config.api_key}", "Content-Type": "application/json"}
+        return request_headers(self.config, {"Authorization": f"Bearer {self.config.api_key}", "Content-Type": "application/json"})
 
     async def _events(self, url: str, payload: dict[str, Any]) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         # A terminal Responses event completes the request even if the transport
@@ -388,7 +389,7 @@ class GoogleProvider(_NativeProvider):
     kind = "google"
 
     def _headers(self) -> dict[str, str]:
-        return {"x-goog-api-key": self.config.api_key, "Content-Type": "application/json"}
+        return request_headers(self.config, {"x-goog-api-key": self.config.api_key, "Content-Type": "application/json"})
 
     def _endpoint(self, stream: bool) -> str:
         base = self.base
@@ -508,7 +509,7 @@ class AnthropicProvider(_NativeProvider):
         return base if base.endswith("/messages") else f"{base}/messages"
 
     def _headers(self) -> dict[str, str]:
-        return {"x-api-key": self.config.api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
+        return request_headers(self.config, {"x-api-key": self.config.api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"})
 
     def _payload(self, messages: list[dict[str, Any]], *, stream: bool, max_tokens: int, json_mode: bool = False) -> dict[str, Any]:
         system = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "system")

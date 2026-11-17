@@ -29,6 +29,7 @@ public class LocalAppActivity extends Activity {
     private static boolean notificationsAsked;
     private static volatile java.lang.ref.WeakReference<LocalAppActivity> current = new java.lang.ref.WeakReference<>(null);
     private WebView web;
+    private android.webkit.PermissionRequest pendingCamera;
     private String localOrigin;
     private LinearLayout root;
     private ServiceConnection connection;
@@ -167,6 +168,21 @@ public class LocalAppActivity extends Activity {
                     .setOnCancelListener(dialog -> result.cancel()).show();
                 return true;
             }
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                if (!trustedDocument(request.getOrigin().toString()) || !trustedDocument(web.getUrl()) ||
+                    !java.util.Arrays.asList(request.getResources()).contains(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                    request.deny(); return;
+                }
+                if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE}); return;
+                }
+                if (pendingCamera != null) { request.deny(); return; }
+                pendingCamera = request;
+                requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 54);
+            }
+            @Override public void onPermissionRequestCanceled(android.webkit.PermissionRequest request) {
+                if (pendingCamera == request) pendingCamera = null;
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (trusted != null && !trusted.consumeFileGesture()) { callback.onReceiveValue(null); return true; }
                 if (files != null) files.onReceiveValue(null);
@@ -215,6 +231,14 @@ public class LocalAppActivity extends Activity {
         @JavascriptInterface public boolean enterSession(String token, String request) { return allowed(token) && session.enter(request); }
         @JavascriptInterface public boolean restartForImport(String token, String request) { return allowed(token) && session.restartForImport(request); }
         @JavascriptInterface public void saveJson(String token, String name, String content) { if (allowed(token)) exporter.saveJson(name, content); }
+        @JavascriptInterface public void shareProvider(String token, String content) {
+            if (!allowed(token) || content == null || !content.startsWith("ai-provider:v1:") || content.length() > 250000) return;
+            runOnUiThread(() -> {
+                if (!hasWindowFocus() || web == null || !trustedDocument(web.getUrl())) return;
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, content);
+                startActivity(Intent.createChooser(send, "分享提供方"));
+            });
+        }
         @JavascriptInterface public void tick(String token) { if (allowed(token)) clock.tick(); }
         @JavascriptInterface public void notifications(String token) { if (allowed(token)) clock.notifications(); }
         @JavascriptInterface public synchronized void armFilePicker(String token) { if (allowed(token)) fileGesture = SystemClock.elapsedRealtime(); }
@@ -231,6 +255,7 @@ public class LocalAppActivity extends Activity {
                 + "expose('NautilusDrafts',{read:function(k){return native.readDraft(cap,k)},write:function(k,v){return native.writeDraft(cap,k,v)}});"
                 + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
                 + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)}});"
+                + "expose('NautilusProviderShare',{send:function(c){if(navigator.userActivation.isActive)native.shareProvider(cap,c)}});"
                 + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)}});"
                 + "expose('NautilusClock',{tick:function(){native.tick(cap)},notifications:function(){native.notifications(cap)}});"
                 + "var last=0;document.addEventListener('click',function(e){if(e.isTrusted)last=performance.now();"
@@ -238,6 +263,17 @@ public class LocalAppActivity extends Activity {
                 + "})();";
         }
     }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(code, permissions, grants);
+        if (code != 54 || pendingCamera == null) return;
+        android.webkit.PermissionRequest request = pendingCamera;
+        pendingCamera = null;
+        if (grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            trustedDocument(request.getOrigin().toString()) && web != null && trustedDocument(web.getUrl())) {
+            request.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else request.deny();
+    }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == FileExport.SAVE_FILE && exports != null) exports.result(result, data);

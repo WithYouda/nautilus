@@ -1,3 +1,4 @@
+import { openProviderDirectory, selectManualModel } from './provider-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { authorize } from './fact-helpers';
 import type { AiConversationDetail, AiProvider, ModelConfig, ModelOverride, QuestionDiscussion, ReasoningChoice, ReasoningSupport } from '../src/api';
@@ -73,18 +74,33 @@ test('three and five actual tiers follow selected models; temporary model though
 });
 
 test('Provider form saves model defaults, requires a real default without high, and discards stale preview results', async ({ page }) => {
-  test.setTimeout(60_000); const provider = await configure(page); await page.getByRole('button', { name: '设置', exact: true }).click(); await page.getByRole('button', { name: '打开提供方设置', exact: true }).click(); const dialog = page.getByRole('dialog', { name: 'AI 提供方设置', exact: true });
-  await expect(dialog.getByLabel('默认思考强度', { exact: true })).toHaveValue('effort:high');
-  const discoveries: Record<string, unknown>[] = []; page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/ai/provider/models')) discoveries.push(request.postDataJSON()); });
-  await dialog.getByLabel('模型', { exact: true }).fill('synthetic-no-high'); await dialog.locator('.provider-reasoning details > summary').click(); await dialog.getByLabel('模型思考规格', { exact: true }).selectOption('qwen38'); await expect(dialog).toContainText('这个模型没有高档'); await expect(dialog.getByRole('button', { name: '保存配置', exact: true })).toBeDisabled();
-  await dialog.getByLabel('默认思考强度', { exact: true }).selectOption('effort:medium'); await expect(dialog.getByRole('button', { name: '保存配置', exact: true })).toBeEnabled();
-  const accepted = page.waitForResponse(response => response.url().endsWith(`/api/ai/providers/${provider.id}`) && response.request().method() === 'PATCH'); await dialog.getByRole('button', { name: '保存配置', exact: true }).click(); const response = await accepted; expect(response.ok()).toBeTruthy(); expect(response.request().postDataJSON().reasoning_settings).toEqual({ profile_id: 'qwen38', default_choice: { mode: 'effort', effort: 'medium' } }); await expect(dialog).toContainText('配置已保存');
-  const changed = (await response.json()).provider as AiProvider; const support = await (await page.request.get(`/api/ai/providers/${provider.id}/models/${changed.default_model_id}/reasoning-support`)).json() as ReasoningSupport; expect(support.configured_default).toEqual({ mode: 'effort', effort: 'medium' });
-  expect(discoveries.length).toBeGreaterThan(0); expect(discoveries.every(item => item.provider_id === provider.id)).toBeTruthy();
-  let release: () => void = () => {}; const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/ai/provider/reasoning-preview', async route => { if (route.request().postDataJSON().model === 'o3') { const result = await route.fetch(); await held; await route.fulfill({ response: result }); } else await route.continue(); });
-  await dialog.getByLabel('模型', { exact: true }).fill('o3'); await expect(dialog.getByRole('button', { name: '保存配置', exact: true })).toBeDisabled(); await dialog.getByLabel('模型', { exact: true }).fill('gpt-6-astra'); await expect(dialog.getByLabel('默认思考强度', { exact: true })).toHaveValue('effort:high'); release(); await expect(dialog.getByLabel('默认思考强度', { exact: true })).toHaveValue('effort:high'); await expect(dialog.getByLabel('默认思考强度', { exact: true }).locator('option')).toHaveCount(5); await expect(dialog.getByLabel('模型', { exact: true })).toHaveValue('gpt-6-astra'); await page.unroute('**/api/ai/provider/reasoning-preview');
-  await dialog.getByLabel('默认思考强度', { exact: true }).selectOption('effort:low'); await dialog.getByRole('button', { name: '保存配置', exact: true }).click(); await expect(dialog).toContainText('配置已保存'); await dialog.getByRole('button', { name: '关闭 AI 提供方设置', exact: true }).click(); const settings = page.getByRole('dialog', { name: '设置', exact: true }); if (await settings.isVisible()) await settings.getByRole('button', { name: '关闭设置', exact: true }).click(); await room(page); await open(page); await expect(slider(page)).toHaveAttribute('aria-valuetext', '自动');
+  test.setTimeout(60_000);
+  const provider = await configure(page), dialog = await openProviderDirectory(page);
+  const edit = () => dialog.locator('.provider-open').filter({hasText:provider.display_name}).click();
+  const advanced = () => dialog.getByRole('tab',{name:'高级设置'}).click();
+  const effort = dialog.getByRole('combobox',{name:'默认思考强度'});
+  await edit();await advanced();await expect(effort).toContainText('高');
+  await selectManualModel(page,dialog,'synthetic-no-high');await advanced();
+  await dialog.locator('.provider-reasoning details > summary').click();
+  await dialog.getByRole('combobox',{name:'模型思考规格'}).click();
+  await page.getByRole('option',{name:/^千问 3.8 ·/}).click();
+  await expect(dialog).toContainText('这个模型没有高档');
+  await expect(dialog.getByRole('button',{name:'保存配置',exact:true})).toBeDisabled();
+  await effort.click();await page.getByRole('option',{name:'中等',exact:true}).click();
+  const accepted=page.waitForResponse(r=>r.url().endsWith('/api/ai/providers/'+provider.id)&&r.request().method()==='PATCH');
+  await dialog.getByRole('button',{name:'保存配置',exact:true}).click();
+  const response=await accepted;
+  expect(response.request().postDataJSON().reasoning_settings).toEqual({profile_id:'qwen38',default_choice:{mode:'effort',effort:'medium'}});
+  const changed=(await response.json()).provider as AiProvider;
+  const support=await(await page.request.get(`/api/ai/providers/${provider.id}/models/${changed.default_model_id}/reasoning-support`)).json() as ReasoningSupport;
+  expect(support.configured_default).toEqual({mode:'effort',effort:'medium'});
+  await edit();let release!:()=>void;const held=new Promise<void>(r=>{release=r;});
+  await page.route('**/api/ai/provider/reasoning-preview',async route=>{if(route.request().postDataJSON().model==='o3'){const result=await route.fetch();await held;await route.fulfill({response:result});}else await route.continue();});
+  await selectManualModel(page,dialog,'o3');await selectManualModel(page,dialog,'gpt-6-astra');await advanced();
+  await expect(effort).toContainText('高');release();await expect(effort).toContainText('高');
+  await effort.click();await page.getByRole('option',{name:'低',exact:true}).click();
+  await dialog.getByRole('button',{name:'保存配置',exact:true}).click();
+  await expect(dialog.getByRole('heading',{name:'模型提供方'})).toBeVisible();
 });
 
 test('true Off is a real leftmost setting, literal budgets remain numeric, and new requests contain no once reasoning', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { previewProviderReasoning, type ReasoningChoice, type ReasoningPreview, type ReasoningPreviewInput } from './api';
+import SearchSelect from './SearchSelect';
 import { ReasoningBudget, reasoningChoices, reasoningIssue, reasoningKey, reasoningLabel } from './ReasoningControl';
 
 type Target = Omit<ReasoningPreviewInput, 'profile_id' | 'default_choice'>;
@@ -55,20 +56,17 @@ export default function ReasoningSettings({ draft, disabled = false }: { draft: 
   const blocked = disabled || draft.loading;
   return <section className="provider-reasoning" aria-label="模型思考配置">
     {draft.loading && !preview ? <p role="status">正在读取模型思考设置…</p> : preview && <>
-      {choices.length > 0 && <label><span>默认思考强度</span><select aria-label="默认思考强度" value={selected} disabled={blocked} onChange={event => {
-        const option = choices.find(item => item.key === event.target.value); if (option) draft.changeDefault(option.value);
-      }}>
-        {!selected && <option value="" disabled>选择这个模型的默认设置</option>}
-        {selected && !choices.some(item => item.key === selected) && <option value={selected}>{reasoningLabel(draft.actualChoice)}（当前规格不支持）</option>}
-        {choices.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-      </select></label>}
+      {choices.length > 0 && <label><span>默认思考强度</span><SearchSelect label="默认思考强度" value={selected} disabled={blocked} options={[
+        ...(!selected ? [{value:'',label:'选择默认设置'}] : []),
+        ...(selected && !choices.some(item=>item.key===selected) ? [{value:selected,label:reasoningLabel(draft.actualChoice)}] : []),
+        ...choices.map(item=>({value:item.key,label:item.label}))]}
+        onChange={value=>{const option=choices.find(item=>item.key===value);if(option)draft.changeDefault(option.value);}}/></label>}
       {draft.actualChoice?.mode === 'budget' && <ReasoningBudget value={draft.actualChoice} capability={preview.capability} onChange={draft.changeDefault} disabled={blocked} />}
       {draft.missing && <p className="form-hint">这个模型没有高档，请选择默认设置后保存。</p>}
-      <details><summary>思考规格</summary><label><span>模型思考规格</span><select aria-label="模型思考规格" value={draft.profileId ?? ''} disabled={blocked} onChange={event => draft.changeProfile(event.target.value || null)}>
-        <option value="">根据模型信息识别</option><option value="unsupported">不提供思考控制</option>
-        {draft.profileId && draft.profileId !== 'unsupported' && !preview.profiles.some(item => item.id === draft.profileId) && <option value={draft.profileId}>当前规格（接口已变化）</option>}
-        {preview.profiles.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-      </select></label>{preview.capability.state === 'unknown' && <p className="form-hint">未知别名可按模型文档选择对应规格。</p>}</details>
+      <details><summary>思考规格</summary><label><span>模型思考规格</span><SearchSelect label="模型思考规格" value={draft.profileId ?? ''} disabled={blocked} options={[
+        {value:'',label:'根据模型信息识别'},{value:'unsupported',label:'不提供思考控制'},
+        ...(draft.profileId && draft.profileId!=='unsupported' && !preview.profiles.some(item=>item.id===draft.profileId)?[{value:draft.profileId,label:'当前规格（接口已变化）'}]:[]),
+        ...preview.profiles.map(item=>({value:item.id,label:item.label}))]} onChange={value=>draft.changeProfile(value||null)}/></label>{preview.capability.state === 'unknown' && <p className="form-hint">未知别名可按模型文档选择对应规格。</p>}</details>
     </>}
     {(draft.error || draft.issue) && <p className="form-error" role="alert">{draft.error || draft.issue}</p>}
   </section>;

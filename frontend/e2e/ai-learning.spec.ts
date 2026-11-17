@@ -1,4 +1,5 @@
-import { localAuthorizationCode } from "./fact-helpers";
+import { openProviderDirectory, selectManualModel } from './provider-helpers';
+import { authorize } from "./fact-helpers";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 const mockProviderBaseUrl =
@@ -87,40 +88,27 @@ test('learning room keeps help records in one conversation dialog across answer 
 });
 
 test("provider connection distinguishes an unreachable local API from an upstream error", async ({ page }) => {
-  await page.getByRole("button", { name: "打开 AI 学习伙伴" }).click();
-  await page.getByRole("button", { name: "提供方设置" }).first().click();
-  await page.route("**/api/ai/provider/models", (route) => route.abort("failed"));
-  await page.route("**/api/ai/provider/test", (route) => route.abort("failed"));
-  await page.getByLabel("Base URL").fill("https://api.deepseek.com/v1");
-  await page.getByRole("combobox", { name: "模型" }).fill("deepseek-chat");
-  await page.getByLabel("API Key").fill(fakeApiKey);
-
-  await page.getByRole("button", { name: "连接测试" }).click();
-  await expect(page.getByRole("dialog", { name: "选择要测试的模型" })).toBeVisible();
-  await page.getByRole("button", { name: "测试所选模型" }).click();
+  const dialog=await openProviderDirectory(page);
+  await dialog.locator('.provider-open').filter({hasText:'DeepSeek'}).first().click();
+  await page.route("**/api/ai/provider/test", route => route.abort("failed"));
+  await dialog.getByLabel('API 密钥',{exact:true}).fill(fakeApiKey);
+  await selectManualModel(page,dialog,'deepseek-chat');
+  await dialog.getByRole('button',{name:'连接测试'}).click();
 
   await expect(page.getByRole("alert")).toContainText("无法连接 Nautilus 本地服务");
   await expect(page.getByRole("alert")).not.toContainText("Failed to fetch");
 });
 
 test("model discovery keeps structured upstream errors actionable and allows manual models", async ({ page }) => {
-  await page.getByRole("button", { name: "打开 AI 学习伙伴" }).click();
-  await page.getByRole("button", { name: "提供方设置" }).first().click();
-  await page.route("**/api/ai/provider/models", (route) => route.fulfill({
-    status: 404,
-    contentType: "application/json",
-    body: JSON.stringify({ detail: { kind: "endpoint_not_found", message: "模型发现端点不可用，可手动填写模型名称" } }),
-  }));
-  await page.getByLabel("Base URL").fill("https://api.deepseek.com/v1");
-  await page.getByRole("combobox", { name: "模型" }).fill("deepseek-chat");
-  await page.getByLabel("API Key").fill(fakeApiKey);
-
-  await page.getByRole("button", { name: "连接测试" }).click();
-  await expect(page.getByRole("dialog", { name: "选择要测试的模型" })).toBeVisible();
-  await expect(page.getByText("模型发现端点不可用", { exact: false })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "选择要测试的模型" }).getByText("仍可手动填写", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "取消" }).last().click();
-  await expect(page.getByRole("combobox", { name: "模型" })).toHaveValue("deepseek-chat");
+  const dialog=await openProviderDirectory(page);
+  await dialog.locator('.provider-open').filter({hasText:'DeepSeek'}).first().click();
+  await dialog.getByLabel('API 密钥',{exact:true}).fill(fakeApiKey);
+  await page.route('**/api/ai/provider/models',route=>route.fulfill({status:502,json:{detail:{kind:'upstream_http_error',message:'模型发现端点不可用'}}}));
+  await dialog.getByRole('tab',{name:'模型',exact:true}).click();
+  await dialog.getByRole('button',{name:'获取模型'}).click();
+  await expect(dialog.getByRole('alert')).toContainText('模型发现端点不可用');
+  await selectManualModel(page,dialog,'deepseek-chat');
+  await expect(dialog.getByRole('button',{name:'设为默认模型 deepseek-chat'})).toHaveAttribute('aria-pressed','true');
 });
 
 test('reply versions regenerate in place, switch ancestry, preserve drafts and use icon actions', async ({ page, context }) => {
@@ -593,29 +581,17 @@ test("AI learning room stays within the viewport at desktop, compact, and mobile
 test("provider settings discover and cache models, then choose a model for connection test", async ({ page }) => {
   await configureProvider(page.context().request, "mock-success");
   await page.reload();
-  await openLearningRoom(page);
-  await page.getByRole("button", { name: "AI 提供方设置" }).click();
-
-  const modelInput = page.getByRole("combobox", { name: "模型" });
-  await modelInput.click();
-  await expect(page.getByRole("option", { name: "mock-reasoning" })).toBeVisible();
-  await page.getByRole("heading", { name: "AI 提供方设置" }).click();
-  await expect(page.getByRole("option", { name: "mock-reasoning" })).toBeHidden();
-  await modelInput.click();
-  await page.getByRole("option", { name: "mock-reasoning" }).click();
-  await modelInput.click();
-  await expect(page.getByText(/缓存.*6 个模型|已读取缓存 6 个模型/)).toBeVisible();
-  await page.getByRole("heading", { name: "AI 提供方设置" }).click();
-  await expect(page.getByRole("option", { name: "mock-reasoning" })).toBeHidden();
-
-  await page.getByRole("button", { name: "连接测试" }).click();
-  const testDialog = page.getByRole("dialog", { name: "选择要测试的模型" });
-  await expect(testDialog).toBeVisible();
-  await testDialog.getByRole("button", { name: /mock-reasoning/ }).click();
-  await testDialog.getByRole("button", { name: "测试所选模型" }).click();
-  await expect(page.locator(".ai-provider-success")).toContainText("连接成功 · mock-reasoning");
-  await expect(page.getByLabel("该模型连接测试成功")).toBeVisible();
-
+  const dialog=await openProviderDirectory(page);
+  await dialog.locator('.provider-open').filter({hasText:'Playwright Mock provider'}).click();
+  await dialog.getByRole('tab',{name:'模型',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'可用模型'});
+  await dialog.getByRole('button',{name:'获取模型'}).click();
+  await sheet.getByLabel('mock-reasoning',{exact:true}).check();
+  await sheet.getByRole('button',{name:'完成'}).click();
+  await dialog.getByRole('button',{name:'获取模型'}).click();
+  await sheet.getByRole('button',{name:'完成'}).click();
+  await dialog.getByRole('button',{name:'测试模型 mock-reasoning',exact:true}).click();
+  await expect(dialog.getByRole('status')).toContainText('连接成功 · mock-reasoning');
   const stats = await mockStats(page.context().request);
   expect(stats.requests.models).toBe(1);
   expect(stats.requests["mock-reasoning"]).toBe(1);
@@ -739,13 +715,7 @@ test("refresh and repeated submission reuse the same run without appending messa
   expect(stats.requests["mock-refresh"]).toBe(1);
 });
 
-async function authorize(page: Page) {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "授权此设备，继续学习。" })).toBeVisible();
-  await page.getByLabel("授权码", { exact: true }).fill(localAuthorizationCode());
-  await page.getByRole("button", { name: "进入工作区" }).click();
-  await expect(page.getByRole("heading", { name: "学习首页" })).toBeVisible();
-}
+
 
 async function openLearningRoom(page: Page, _title?: string) {
   await page.getByRole("button", { name: "学习室", exact: true }).click();

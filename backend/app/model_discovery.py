@@ -30,7 +30,9 @@ class ModelDiscoveryService:
     def _cache_key(identity_id: str, config: ProviderConfig) -> str:
         base_url = normalize_base_url(config.base_url)
         fingerprint = hashlib.sha256(config.api_key.encode("utf-8")).hexdigest()
-        return f"{identity_id}:{config.provider_kind}:{base_url}:{fingerprint}"
+        headers = getattr(config, 'custom_headers', None) or {}
+        header_hash = hashlib.sha256(repr(sorted(headers.items())).encode()).hexdigest()
+        return f"{identity_id}:{config.provider_kind}:{base_url}:{fingerprint}:{header_hash}"
 
     def peek_metadata(self, identity_id: str, config: ProviderConfig) -> dict[str, dict]:
         """Read unexpired public discovery facts without issuing any request."""

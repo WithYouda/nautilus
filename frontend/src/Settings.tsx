@@ -109,7 +109,7 @@ export default function Settings({ open, section, provider, onClose, onOpenSearc
             })}
           </section>
           <GenerativeSettings value={generative} disabled={saving} onChange={setGenerative} />
-          <section className={section === 'provider' ? 'is-target' : ''}><h3>AI 提供方</h3><p>配置模型、协议与凭据。</p><button className="button button--quiet" type="button" onClick={onOpenProviderSettings}>打开提供方设置</button></section>
+          <section className={section === 'provider' ? 'is-target' : ''}><h3>AI 提供方</h3><button className="button button--quiet" type="button" onClick={onOpenProviderSettings}>打开提供方设置</button></section>
           <section id="diagnostic-settings"><DiagnosticSettings expanded={section === 'diagnostics'} onOpen={() => { if (!dirty || window.confirm('有未保存的设置，确定放弃修改吗？')) { onClose(); window.dispatchEvent(new Event('nautilus:open-diagnostics')); } }} /></section>
           <ImageModelSettings />
           <ObsidianSettings />

@@ -326,7 +326,10 @@ export function previewProviderReasoning(value: ReasoningPreviewInput): Promise<
   return request('/api/ai/provider/reasoning-preview', { method: 'POST', body: JSON.stringify(value) });
 }
 
+export type ProviderConnection = { headers: Record<string, string | null>; model_urls: Record<string, string> };
 export type AiProviderInput = {
+  model_ids?: string[];
+  connection_settings?: ProviderConnection;
   display_name: string;
   base_url: string;
   model: string;
@@ -338,6 +341,7 @@ export type AiProviderInput = {
 };
 
 export type AiProviderRuntimeInput = {
+  connection_settings?: ProviderConnection;
   api_protocol?: AiApiProtocol;
   base_url?: string;
   model?: string;
@@ -1130,6 +1134,10 @@ export function createAiProvider(payload: AiProviderInput & { is_default?: boole
 export function updateAiProvider(providerId: string, payload: Partial<AiProviderInput> & { is_default?: boolean }): Promise<{ provider: AiProvider }> {
   return request<{ provider: AiProvider }>(`/api/ai/providers/${providerId}`, { method: "PATCH", body: JSON.stringify(payload) });
 }
+
+export const getProviderConnection = (id: string) => request<ProviderConnection>(`/api/ai/providers/${encodeURIComponent(id)}/connection`);
+export const shareProvider = (id: string) => request<{ provider: AiProvider; api_key: string; connection: ProviderConnection }>(`/api/ai/providers/${encodeURIComponent(id)}/share`, { method: 'POST', body: '{}' });
+export const deleteAiProvider = (id: string) => request<void>(`/api/ai/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export function setDefaultAiProvider(providerId: string): Promise<{ provider: AiProvider }> {
   return request<{ provider: AiProvider }>(`/api/ai/providers/${providerId}/default`, { method: "POST" });

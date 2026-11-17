@@ -352,6 +352,7 @@ class ModelControlService:
             public = {key: value for key, value in effective.items()
                       if key not in {'has_api_key', 'available', 'supports_image_input', 'supports_reasoning', 'reasoning_capability'}}
             public.update(idle_timeout_seconds=config.idle_timeout_seconds, sources=view['sources'], captured_at=utc_timestamp(), layers=view['layers'])
+            config = self.chats.with_connection(profile, config)
             snapshot = {'schema_version': 1,
                 'provider': {'id': profile['id'], 'kind': config.provider_kind, 'base_url': config.base_url, 'config_version': profile['config_version']},
                 'model': {'id': model['id'], 'model_id': model['model_id'], 'display_name': model['display_name'],

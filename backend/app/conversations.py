@@ -35,6 +35,9 @@ DEFAULT_CAPABILITIES = {
 }
 
 
+from .provider_connection import apply_connection, connection_key, read_connection, validated_connection
+
+
 class ConversationError(ValueError):
     """对话领域的可预期错误，消息以中文直接面向用户。"""
 
@@ -668,6 +671,34 @@ class ConversationService:
         assert result is not None
         return result
 
+    def _apply_model_selection(self, connection, provider_id, model_ids, default, now):
+        if model_ids is None:
+            return
+        selected = set(model_ids) | {default}
+        if len(selected) > 512 or any(not m or m != m.strip() or len(m) > 120 for m in selected):
+            raise ConversationError("模型清单无效")
+        existing = {row['model_id']: bool(row['enabled']) for row in connection.execute(
+            "SELECT model_id,enabled FROM provider_model WHERE provider_profile_id=?", (provider_id,))}
+        for model, enabled in existing.items():
+            if enabled != (model in selected):
+                connection.execute("UPDATE provider_model SET enabled=?,updated_at=? WHERE provider_profile_id=? AND model_id=?",
+                                   (int(model in selected), now, provider_id, model))
+        for model in selected - existing.keys():
+            connection.execute("""INSERT INTO provider_model
+                    (id,provider_profile_id,model_id,display_name,source,enabled,discovery_status,capabilities_json,capability_source,created_at,updated_at)
+                    VALUES (?,?,?,?,'manual',1,'fresh',?,'inferred_registry',?,?)""",
+                    (_id(),provider_id,model,model,json.dumps(DEFAULT_CAPABILITIES),now,now))
+
+    def connection_settings(self, profile, changes=None):
+        previous = read_connection(self.credentials, profile['id'])
+        try:
+            return validated_connection(changes, previous) if changes is not None else previous
+        except ValueError as error:
+            raise ConversationError(str(error)) from error
+
+    def with_connection(self, profile, config):
+        return apply_connection(config, self.connection_settings(profile)) if profile else config
+
     def create_provider(
         self,
         identity_id: str,
@@ -681,6 +712,8 @@ class ConversationService:
         request_timeout_seconds: int = 600,
         api_protocol: str | None = None,
         reasoning_config: dict | None = None,
+        connection_settings: dict | None = None,
+        model_ids: list[str] | None = None,
     ) -> dict[str, Any]:
         """创建独立 provider；旧单数接口仍走 save_provider。"""
         try:
@@ -696,9 +729,12 @@ class ConversationService:
         display_name = display_name.strip() or "OpenAI 兼容提供方"
         provider_id = _id()
         credential_key = f"provider:{provider_id}"
+        advanced = self.connection_settings({'id': provider_id}, connection_settings) if connection_settings is not None else None
         self._store_key(credential_key, api_key)
         now = _now()
         try:
+            if advanced is not None:
+                self.credentials.set(connection_key(provider_id), json.dumps(advanced))
             with self.database.transaction() as connection:
                 if is_default:
                     connection.execute(
@@ -716,8 +752,10 @@ class ConversationService:
                     (provider_id, identity_id, display_name, normalized_url, model, credential_key,
                      1 if enabled else 0, 1 if is_default else 0, request_timeout_seconds, now, now),
                 )
+                self._apply_model_selection(connection, provider_id, model_ids, model, now)
         except Exception as error:
             self._restore_key(credential_key, None)
+            self._restore_key(connection_key(provider_id), None)
             raise ConversationError("无法保存提供方配置") from error
         self.add_manual_model(identity_id, provider_id, model_id=model)
         model_row = self.database.fetchone(
@@ -753,18 +791,26 @@ class ConversationService:
         enabled = bool(changes.get("enabled", bool(profile["enabled"])))
         timeout = int(changes.get("request_timeout_seconds", profile["request_timeout_seconds"]))
         is_default = changes.get("is_default")
+        advanced = self.connection_settings(profile, changes['connection_settings']) if changes.get('connection_settings') is not None else None
+        old_advanced = self.credentials.get(connection_key(provider_id)) if advanced is not None else None
+        advanced_changed = advanced is not None and advanced != (json.loads(old_advanced) if old_advanced else {'headers': {}, 'model_urls': {}})
         old_secret = self._read_key(profile["credential_key"])
         if changes.get("api_key"):
             self._store_key(profile["credential_key"], changes["api_key"])
         elif not old_secret:
             raise ConversationError("尚未保存 API 密钥，请先填写")
-        changed = (
+        selected_ids = changes.get("model_ids")
+        model_list_changed = selected_ids is not None and set(selected_ids) | {model} != {
+            row['model_id'] for row in self.list_models(identity_id, provider_id) if row['enabled']}
+        changed = advanced_changed or model_list_changed or (
             display_name != profile["display_name"] or base_url != profile["base_url"] or
             model != profile["model"] or enabled != bool(profile["enabled"]) or
             timeout != int(profile["request_timeout_seconds"]) or bool(changes.get("api_key")) or protocol != self._protocol(profile)
         )
         now = _now()
         try:
+            if advanced_changed:
+                self.credentials.set(connection_key(provider_id), json.dumps(advanced))
             with self.database.transaction() as connection:
                 if is_default is True:
                     connection.execute("UPDATE provider_profile SET is_default = 0 WHERE identity_id = ?", (identity_id,))
@@ -780,10 +826,13 @@ class ConversationService:
                     """,
                     (display_name, base_url, model, 1 if enabled else 0,
                      1 if is_default is True else 0 if is_default is False else None,
-                     timeout, 1 if changed else 0, 1 if changes.get("api_key") else 0,
+                     timeout, 1 if changed else 0, 1 if changes.get("api_key") or advanced_changed else 0,
                      changed, changed, changed, now, provider_id),
                 )
+                self._apply_model_selection(connection, provider_id, changes.get("model_ids"), model, now)
         except Exception as error:
+            if advanced_changed:
+                self._restore_key(connection_key(provider_id), old_advanced)
             if changes.get("api_key"):
                 self._restore_key(profile["credential_key"], old_secret)
             raise ConversationError("无法保存提供方配置") from error
@@ -817,8 +866,11 @@ class ConversationService:
     def _delete_provider_profile(self, identity_id: str, profile: dict[str, Any]) -> None:
         credential_key = profile["credential_key"]
         old_secret = self._read_key(credential_key)
+        advanced_key = connection_key(profile['id'])
+        old_advanced = self.credentials.get(advanced_key)
         try:
             self.credentials.delete(credential_key)
+            self.credentials.delete(advanced_key)
             now = _now()
             with self.database.transaction() as connection:
                 connection.execute(
@@ -827,6 +879,7 @@ class ConversationService:
                 )
         except Exception as error:
             self._restore_key(credential_key, old_secret)
+            self._restore_key(advanced_key, old_advanced)
             raise ConversationError("无法删除提供方配置") from error
 
     def delete_provider(self, identity_id: str) -> bool:
@@ -837,8 +890,11 @@ class ConversationService:
             profile = dict(row)
             credential_key = profile["credential_key"]
             old_secret = self._read_key(credential_key)
+            advanced_key = connection_key(profile['id'])
+            old_advanced = self.credentials.get(advanced_key)
             try:
                 self.credentials.delete(credential_key)
+                self.credentials.delete(advanced_key)
             except CredentialError as error:
                 raise ConversationError(str(error)) from error
             try:
@@ -850,6 +906,7 @@ class ConversationService:
                     )
             except Exception as error:
                 self._restore_key(credential_key, old_secret)
+                self._restore_key(advanced_key, old_advanced)
                 raise ConversationError("无法删除提供方配置") from error
             return True
 
@@ -901,13 +958,13 @@ class ConversationService:
             api_key = self._read_key(profile["credential_key"])
             if not api_key:
                 raise ConversationError("尚未保存 API 密钥")
-            return profile, ProviderConfig(
+            return profile, self.with_connection(profile, ProviderConfig(
                 base_url=profile["base_url"],
                 model=selected_model,
                 api_key=api_key,
                 timeout_seconds=int(profile["request_timeout_seconds"]),
                 provider_kind=self._protocol(profile),
-            )
+            ))
 
     def provider_runtime_for(
         self,
@@ -930,13 +987,13 @@ class ConversationService:
             api_key = self._read_key(profile["credential_key"])
             if not api_key:
                 raise ConversationError("尚未保存证据分析提供方密钥")
-            return profile, ProviderConfig(
+            return profile, self.with_connection(profile, ProviderConfig(
                 base_url=profile["base_url"],
                 model=model["model_id"],
                 api_key=api_key,
                 timeout_seconds=int(profile["request_timeout_seconds"]),
                 provider_kind=self._protocol(profile, model["model_id"]),
-            )
+            ))
 
     def runtime_for_conversation(
         self,
@@ -1014,6 +1071,8 @@ class ConversationService:
                 timeout_seconds=timeout,
                 provider_kind=self._protocol(profile, model["model_id"]),
             )
+        config = self.with_connection(profile, config)
+        snapshot["provider"]["base_url"] = config.base_url
         return profile, config, snapshot
 
     def provider_form_runtime(
@@ -1025,6 +1084,8 @@ class ConversationService:
         api_key: str | None = None,
         request_timeout_seconds: int | None = None,
         api_protocol: str | None = None,
+        connection_settings: dict | None = None,
+        catalog: bool = False,
     ) -> tuple[dict[str, Any] | None, ProviderConfig]:
         """用当前表单值构建一次性配置，不持久化临时密钥或字段。"""
         with self._provider_lock:
@@ -1046,13 +1107,17 @@ class ConversationService:
             timeout = request_timeout_seconds
             if timeout is None:
                 timeout = int(profile["request_timeout_seconds"]) if profile else 600
-            return profile, ProviderConfig(
+            config = ProviderConfig(
                 base_url=normalized_base_url,
                 model=selected_model,
                 api_key=secret,
                 timeout_seconds=timeout,
                 provider_kind=self._validate_protocol(api_protocol) if api_protocol else self._protocol(profile, selected_model),
             )
+            settings = self.connection_settings(profile or {'id': 'unsaved'}, connection_settings)
+            if catalog:
+                settings = {**settings, 'model_urls': {}}
+            return profile, apply_connection(config, settings)
 
     def provider_profile_form_runtime(
         self,
@@ -1064,6 +1129,8 @@ class ConversationService:
         api_key: str | None = None,
         request_timeout_seconds: int | None = None,
         api_protocol: str | None = None,
+        connection_settings: dict | None = None,
+        catalog: bool = False,
     ) -> tuple[dict[str, Any], ProviderConfig]:
         """为指定 provider 构建临时测试配置，不写入配置或凭据。"""
         with self._provider_lock:
@@ -1084,13 +1151,17 @@ class ConversationService:
             timeout = request_timeout_seconds
             if timeout is None:
                 timeout = int(profile["request_timeout_seconds"])
-            return profile, ProviderConfig(
+            config = ProviderConfig(
                 base_url=normalized_base_url,
                 model=selected_model,
                 api_key=secret,
                 timeout_seconds=timeout,
                 provider_kind=self._validate_protocol(api_protocol) if api_protocol else self._protocol(profile, selected_model),
             )
+            settings = self.connection_settings(profile or {'id': 'unsaved'}, connection_settings)
+            if catalog:
+                settings = {**settings, 'model_urls': {}}
+            return profile, apply_connection(config, settings)
 
     def record_provider_test(
         self, profile_id: str, status: str, error_message: str | None = None

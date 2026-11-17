@@ -191,9 +191,11 @@ test('provider and image settings refresh effective configuration without a fail
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '打开提供方设置', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'AI 提供方设置' });
-  await dialog.getByLabel('超时（秒）', { exact: true }).fill('24');
+  await dialog.locator('.provider-open').filter({hasText:provider.display_name}).click();
+  await dialog.getByRole('tab',{name:'高级设置'}).click();
+  await dialog.getByLabel('总等待时间（秒）', { exact: true }).fill('24');
   await dialog.getByRole('button', { name: '保存配置', exact: true }).click();
-  await expect(dialog.getByText('配置已保存。建议连接测试通过后再开始对话。', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:'模型提供方',exact:true})).toBeVisible();
   await dialog.getByRole('button', { name: '关闭 AI 提供方设置', exact: true }).click();
   const settings = page.getByRole('dialog', { name: '设置' });
   if (await settings.isVisible()) await settings.getByRole('button', { name: '关闭设置', exact: true }).click();

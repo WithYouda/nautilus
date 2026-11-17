@@ -65,6 +65,7 @@ class ProviderConfig:
     reasoning_parameters_json: str | None = None
     max_output_tokens: int | None = None
     idle_timeout_seconds: float = 60.0
+    custom_headers: dict[str, str] | None = None
 
 
 def official_deepseek(config) -> bool:
@@ -250,11 +251,12 @@ class OpenAICompatibleProvider:
         return f"{base}/models"
 
     def _headers(self) -> dict[str, str]:
-        return {
+        from .provider_connection import request_headers
+        return request_headers(self.config, {
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
-        }
+        })
 
     def _client(self) -> httpx.AsyncClient:
         return ProviderHTTPClient(
@@ -283,7 +285,7 @@ class OpenAICompatibleProvider:
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         json_output = uses_json(messages)
-        include_error_detail = not any(message.get("_images") for message in messages)
+        include_error_detail = not getattr(self.config, "custom_headers", None) and not any(message.get("_images") for message in messages)
         try:
             async with self._client() as client:
                 async with client.stream(
@@ -386,7 +388,7 @@ class OpenAICompatibleProvider:
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
-        include_error_detail = not any(message.get("_images") for message in messages)
+        include_error_detail = not getattr(self.config, "custom_headers", None) and not any(message.get("_images") for message in messages)
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         apply_json_output(payload, self.kind, messages)
@@ -639,7 +641,7 @@ class OpenAICompatibleProvider:
         else:
             kind = "request_error"
             message = f"提供方拒绝了请求（HTTP {status_code}）"
-        if detail and include_detail:
+        if detail and include_detail and not getattr(self.config, "custom_headers", None):
             # 提供方有时会把密钥回显在错误里，写进 ai_run 之前必须抹掉。
             message = f"{message}：{_truncate(redact(detail, self.config.api_key))}"
         return ProviderError(message, kind=kind)
