@@ -60,6 +60,17 @@ public final class FileSelection {
             intent.setType(types.size() == 1 ? types.iterator().next() : sameFamily ? family + "/*" : "*/*");
             intent.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
         }
+        if (!unrestricted && !types.isEmpty() && types.stream().allMatch(t -> t.startsWith("image/"))) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                Intent photos = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+                if (multiple) photos.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,
+                        android.provider.MediaStore.getPickImagesMaxLimit());
+                return photos;
+            }
+            return new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
         return intent;
     }
 }

@@ -97,3 +97,47 @@
   .next-suggestion-text { pointer-events: none; }
   .next-suggestion-input textarea { touch-action: manipulation; }
 }
+
+.attachment-quick-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px 0 18px}
+.attachment-quick-actions button,.attachment-extra-actions button,.attachment-fullpage button {border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.attachment-quick-actions button {display:grid;justify-items:center;gap:7px;font-size:13px}
+.attachment-quick-actions button span {display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#edf2fa;color:#3c6284}
+.attachment-quick-actions button:nth-child(2) span {background:#f6edf2;color:#915d78}
+.attachment-quick-actions button:nth-child(3) span {background:#eff0f8;color:#65648b}
+.attachment-extra-actions {display:grid;grid-template-columns:minmax(0,1fr)}
+.attachment-extra-actions>div {width:100%;min-width:0}
+.attachment-extra-actions>div>button,.attachment-extra-actions>button {display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;height:48px;padding:0 9px;text-align:left;border:0;border-top:1px solid #eef1f4;border-radius:0;background:white;color:#33485e}
+.attachment-extra-actions>div>button small {display:none}
+.attachment-extra-actions>div>button::after,.attachment-extra-actions>button::after {content:'›';margin-left:auto;color:#8291a1;font-size:21px}
+.attachment-page-layer .attachment-fullpage {display:flex;flex-direction:column;height:100dvh;max-height:100dvh;padding:0;border-radius:0;overflow:hidden}
+.attachment-fullpage .composer-drawer-handle {display:none}
+.attachment-fullpage header,.attachment-fullpage footer {display:flex;align-items:center;gap:10px;flex:none;padding:9px 12px}
+.attachment-fullpage header button {display:grid;place-items:center;width:40px;height:40px;color:#47627a}
+.attachment-fullpage header h2,.attachment-fullpage header input {flex:1;min-width:0;margin:0;font-size:18px}
+.attachment-fullpage header input {background:white;border:0;border-bottom:1px solid #d3dce5;height:40px;font-size:15px}
+.upload-filters {display:flex;gap:24px;border-bottom:1px solid #e8ecf0;padding:0 20px}
+.upload-filters button {height:44px;padding:0;border-bottom:3px solid transparent}
+.upload-filters button[aria-pressed=true] {border-color:#467298;color:#234d71;font-weight:650}
+.uploaded-scroll {flex:1;min-height:0;overflow:auto;padding:4px 18px 12px}
+.uploaded-scroll p,.attachment-fullpage>p {padding:20px;text-align:center}
+.uploaded-scroll h3 {margin:15px 0 4px;font-size:12px;color:#687582}
+.uploaded-item {position:relative;display:flex;align-items:center;gap:12px;min-height:66px;border-bottom:1px solid #edf0f3;cursor:pointer}
+.uploaded-item input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.uploaded-item img,.uploaded-doc {width:47px;height:47px;object-fit:cover;border-radius:9px;flex:none}
+.uploaded-doc {background:#f5edf1;color:#92586d;display:grid;place-items:center}
+.uploaded-copy {min-width:0;flex:1}
+.uploaded-copy strong,.uploaded-copy small {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.uploaded-copy small {color:#75818d;font-size:12px}
+.uploaded-check {width:20px;height:20px;border:1px solid #b4c2d0;border-radius:50%;display:grid;place-items:center;color:white;flex:none}
+.uploaded-item input:checked~.uploaded-check {background:#385e80;border-color:#385e80}
+.uploaded-item input:focus-visible~.uploaded-check {outline:2px solid #577fa1;outline-offset:2px}
+.uploaded-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.uploaded-grid .uploaded-item {aspect-ratio:1;border:0;border-radius:8px;overflow:hidden}
+.uploaded-grid img {width:100%;height:100%}
+.uploaded-grid .uploaded-check {position:absolute;top:6px;right:6px;background:#23384b50;border-color:white}
+.attachment-fullpage footer {justify-content:space-between;border-top:1px solid #e7ebef;padding:11px 18px max(14px,env(safe-area-inset-bottom));font-size:13px}
+.attachment-fullpage footer button,.attachment-fullpage .attachment-shutter {background:#355c7d;color:white;border-radius:25px;padding:10px 22px}
+.attachment-fullpage button:disabled {opacity:.45}
+.attachment-fullpage video {flex:1;min-height:0;width:100%;object-fit:contain;background:#111}
+.attachment-shutter {align-self:center;margin:14px}
+@media(min-width:600px) {.attachment-page-layer {align-items:center}.attachment-page-layer .attachment-fullpage {height:min(820px,92dvh);border-radius:20px}}

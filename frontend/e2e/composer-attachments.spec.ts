@@ -32,15 +32,15 @@ async function ocrReview(page: Page, name: string, action = '识别与核对文�
 async function uploadedFiles(page: Page) {
   const composer = page.locator('.ai-composer:visible').last();
   await composer.getByRole('button', { name: '添加图片或文件' }).click();
-  await composer.getByRole('button', { name: '已上传的文件', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '已上传的文件', exact: true });
+  await page.getByRole('button', { name: '已上传', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '已上传', exact: true });
   await expect(dialog.getByRole('status')).toHaveCount(0);
   return dialog;
 }
 async function uploadImage(page: Page, name = '合成图片.png') {
   const composer = page.locator('.ai-composer:visible').last();
   await composer.getByRole('button', { name: '添加图片或文件' }).click();
-  await expect(composer.getByRole('button', { name: '上传图片', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '图片', exact: true })).toBeVisible();
   const request = page.waitForResponse(response => /\/api\/materials\/(conversation|discussion)\/[^/]+\/upload$/.test(response.url()) && response.request().method() === 'POST');
   await composer.getByLabel('选择上传图片').setInputFiles(image(name));
   const response = await request; expect(response.ok()).toBeTruthy();
@@ -143,8 +143,8 @@ test('compact pending attachments, persistent reference, clean composer and uplo
     await route.fulfill({ response, json: body });
   });
   const files = await uploadedFiles(page); await expect(files.getByRole('checkbox')).toHaveCount(2); await expect(files).not.toContainText('Obsidian历史笔记.md'); await expect(files).not.toContainText('手写历史资料');
-  await files.getByLabel('搜索文件').fill('合成'); await expect(files.getByRole('checkbox')).toHaveCount(1);
-  await files.getByRole('checkbox', { name: '合成图片.png' }).check(); await files.getByRole('button', { name: '参考', exact: true }).click();
+  await files.getByRole('button', { name: '搜索', exact: true }).click(); await files.getByLabel('搜索已上传').fill('合成'); await expect(files.getByRole('checkbox')).toHaveCount(1);
+  await files.getByRole('checkbox', { name: '合成图片.png' }).check(); await files.getByRole('button', { name: '添加', exact: true }).click();
   await expect(composerCards(page)).toHaveCount(1); expect(uploads).toBe(2);
   await attachmentCard(page, '合成图片.png').getByRole('button', { name: '移除附件：合成图片.png' }).click();
   await expect(composerCards(page)).toHaveCount(0); expect(purges).toBe(0);
@@ -154,7 +154,7 @@ test('compact pending attachments, persistent reference, clean composer and uplo
   await multiple.screenshot({ path: '/tmp/nautilus-attachment-ux-history-desktop.png' });
   await page.setViewportSize({ width: 390, height: 720 }); await multiple.screenshot({ path: '/tmp/nautilus-attachment-ux-history-mobile.png' });
   const dialogBox = (await multiple.boundingBox())!; expect(dialogBox.x).toBeGreaterThanOrEqual(0); expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(390);
-  await multiple.getByRole('button', { name: '参考', exact: true }).click(); await expect(composerCards(page)).toHaveCount(2); expect(uploads).toBe(2);
+  await multiple.getByRole('button', { name: '添加', exact: true }).click(); await expect(composerCards(page)).toHaveCount(2); expect(uploads).toBe(2);
 });
 
 test('OCR starts only explicitly, requires separate settings, editable reviewed derivative preserves original', async ({ page }) => {
@@ -276,7 +276,7 @@ test('readable PDF explicitly switches text and original-page input without a ne
   const scopeId = response.url().split('/').at(-2);
   await expect.poll(async () => (await (await page.request.get(`/api/ai/conversations/${scopeId}`)).json()).active_run).toBeNull();
   await expect(composerCards(page)).toHaveCount(0);
-  const historical = await uploadedFiles(page); await historical.getByRole('checkbox', { name: '可读原页.pdf' }).check(); await historical.getByRole('button', { name: '参考', exact: true }).click();
+  const historical = await uploadedFiles(page); await historical.getByRole('checkbox', { name: '可读原页.pdf' }).check(); await historical.getByRole('button', { name: '添加', exact: true }).click();
   const repeated = await attachmentDetails(page, '可读原页.pdf'); await repeated.getByLabel('本次参考方式：可读原页.pdf').selectOption('text'); await expect(repeated.getByLabel('本次参考方式：可读原页.pdf')).toHaveValue('text');
   await page.keyboard.press('Escape');
   await attachmentCard(page, '可读原页.pdf').getByRole('button', { name: '移除附件：可读原页.pdf' }).click();

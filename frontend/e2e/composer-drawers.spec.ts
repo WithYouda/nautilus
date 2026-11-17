@@ -78,7 +78,7 @@ test('more drawers, attachments and running timer fit narrow/full-screen compose
   await page.screenshot({path:`${out}/more-390.png`});
   await page.getByLabel('选择上传文件').setInputFiles({name:'drawer-check.txt',mimeType:'text/plain',buffer:Buffer.from('合成附件：抽屉交互检查。')});
   await expect(page.getByLabel('待发送附件')).toContainText('drawer-check.txt');await expect(extras).toHaveCount(0);
-  await more.click();await extras.getByRole('button',{name:'已上传文件',exact:true}).click();const history=page.getByRole('dialog',{name:'已上传的文件',exact:true});await expect(history).toHaveClass(/composer-drawer/);await expect(history).toContainText('drawer-check.txt');await dismiss(page,'已上传的文件');
+  await more.click();await extras.getByRole('button',{name:'已上传',exact:true}).click();const history=page.getByRole('dialog',{name:'已上传',exact:true});await expect(history).toHaveClass(/composer-drawer/);await expect(history).toContainText('drawer-check.txt');await dismiss(page,'已上传');await dismiss(page,'更多输入功能');
   await page.getByRole('button',{name:'选择对话模型',exact:true}).click();await expect(page.getByRole('dialog',{name:'选择对话模型',exact:true})).toBeVisible();await dismiss(page,'选择对话模型');
   await input.fill('第一行\n第二行\n第三行\n第四行\n第五行');await page.getByRole('button',{name:'展开全屏输入',exact:true}).click();await page.setViewportSize({width:360,height:460});
   const clock=page.locator('.room-clock');await clock.getByRole('button',{name:'学习计时',exact:true}).click();
@@ -122,4 +122,53 @@ test('reasoning sheet stays still between auto and low and dismisses without a c
   await page.mouse.move(heading.x + 30, heading.y + 10); await page.mouse.down(); await page.mouse.move(heading.x + 30, heading.y + 95, { steps: 8 }); await page.mouse.up();
   await expect(dialog).toHaveCount(0); await expect(quick).toBeFocused();
   await page.reload(); await expect(quick).toHaveAttribute('title', '思考：低');
+});
+
+test('uploaded photos and documents stay selected across filters and search', async ({page}) => {
+  await setup(page);
+  const pngUrl = await page.evaluate(() => document.createElement('canvas').toDataURL('image/png'));
+  const photo = Buffer.from(pngUrl.split(',')[1], 'base64');
+  for (const file of [
+    {name:'附件布局图.png', mimeType:'image/png', buffer:photo},
+    {name:'课前清单.txt', mimeType:'text/plain', buffer:Buffer.from('课前准备')},
+  ]) {
+    await page.getByLabel(file.mimeType === 'image/png' ? '选择上传图片' : '选择上传文件').setInputFiles(file);
+    await page.getByRole('button', {name:'移除附件：'+file.name, exact:true}).click();
+  }
+  await page.getByRole('button', {name:'更多输入功能', exact:true}).click();
+  await page.getByRole('button', {name:'已上传', exact:true}).click();
+  const picker = page.getByRole('dialog', {name:'已上传', exact:true});
+  await picker.getByRole('button', {name:'图片', exact:true}).click();
+  await picker.getByRole('checkbox', {name:'附件布局图.png'}).check();
+  await picker.getByRole('button', {name:'文件', exact:true}).click();
+  await picker.getByRole('button', {name:'搜索', exact:true}).click();
+  await picker.getByRole('searchbox').fill('清单');
+  await picker.getByRole('checkbox', {name:'课前清单.txt'}).check();
+  await expect(picker).toContainText('已选 2 项');
+  await picker.getByRole('button', {name:'添加', exact:true}).click();
+  await expect(page.locator('.composer-attachment-card')).toHaveCount(2);
+});
+
+test('camera captures a JPEG attachment and releases the camera', async ({page}) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160; canvas.height = 120;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#416b91'; context.fillRect(0, 0, 160, 120);
+      const stream = canvas.captureStream(5);
+      (window as unknown as { captureStream: MediaStream }).captureStream = stream;
+      return stream;
+    };
+  });
+  await setup(page);
+  await page.getByRole('button', {name:'更多输入功能', exact:true}).click();
+  await page.getByRole('button', {name:'拍照', exact:true}).click();
+  const saved = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/upload'));
+  await page.getByRole('button', {name:'拍摄', exact:true}).click();
+  const response = await saved;
+  expect(response.ok()).toBeTruthy();
+  expect((await response.json()).original.media_type).toBe('image/jpeg');
+  await expect(page.locator('.composer-attachment-card')).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as {captureStream:MediaStream}).captureStream.getTracks().every(t => t.readyState === 'ended'))).toBe(true);
 });

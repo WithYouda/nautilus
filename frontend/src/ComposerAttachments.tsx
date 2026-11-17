@@ -1,12 +1,14 @@
 import { deviceDraftKey, readLocalDraft, writeLocalDraft, type AttachmentDraft } from './device-drafts';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Plus, FileText, Image, FolderOpen } from 'lucide-react';
-import { getMaterials, materialPreviewUrl, uploadMaterial, type MaterialKind, type MaterialVersion, type SourceScope } from './api';
+import UploadedPicker from './UploadedPicker';
+import AttachmentCamera from './AttachmentCamera';
+import { Plus, FileText, Image, History, Camera } from 'lucide-react';
+import { getMaterials, uploadMaterial, type MaterialKind, type MaterialVersion, type SourceScope } from './api';
 import { AttachmentDialog, AttachmentOcrReview, AttachmentPreview } from './AttachmentReview';
 import AttachmentCard from './AttachmentCard';
 import ImageModelSettings from './ImageModelSettings';
 import AttachmentInputChoice from './AttachmentInputChoice';
-import { attachmentChanged, attachmentError, attachmentName, imageFileAccept, latestUploadedAttachments, materialFileAccept, uploadedAttachments } from './AttachmentSupport';
+import { attachmentChanged, attachmentError, imageFileAccept, latestUploadedAttachments, materialFileAccept, uploadedAttachments } from './AttachmentSupport';
 import './styles/composer-attachments.css';
 import ComposerDrawer, { ComposerToolsContext } from './ComposerDrawer';
 
@@ -33,12 +35,11 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   const [unselected, setUnselected] = useState<string[]>([]);
   const [history, setHistory] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [query, setQuery] = useState('');
+  const [camera, setCamera] = useState(false);
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const inputImage = useRef<HTMLInputElement>(null);
   const inputFile = useRef<HTMLInputElement>(null);
   const plus = useRef<HTMLButtonElement>(null);
-  const picker = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   const creating = useRef(false);
   const operation = useRef(false);
@@ -51,7 +52,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   useEffect(() => {
     if (creating.current && id) { setLoadedDraftContext(draftContext); return; }
     if (!preparingInitial) setMenu(false);
-    setBusy(false); setError(''); setUploading(''); setLocalVersions([]); setPreview(null); setReview(null); setSettings(false); setUnselected([]); setHistory(false); setHistoryLoading(false); setChosenIds([]); setQuery('');
+    setBusy(false); setError(''); setUploading(''); setLocalVersions([]); setPreview(null); setReview(null); setSettings(false); setUnselected([]); setHistory(false); setHistoryLoading(false); setChosenIds([]); setCamera(false);
     const saved = readLocalDraft<AttachmentDraft>(draftKey);
     updateDraft(Array.isArray(saved?.ids) ? saved.ids.filter(value => typeof value === 'string') : []);
     setUnselected(Array.isArray(saved?.unselected) ? saved.unselected.filter(value => typeof value === 'string') : []);
@@ -68,12 +69,6 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   }, [loadedDraftContext, draftContext, draftKey, draftIds, unselected]);
   useEffect(() => { live.current.onBusyChange?.(busy || unselected.some(versionId => !scope.version_ids.includes(versionId))); }, [busy, unselected, scope.version_ids]);
   useEffect(() => () => { generation.current++; live.current.onBusyChange?.(false); }, []);
-  useEffect(() => {
-    if (!menu || composerTools) return;
-    const dismiss = (event: MouseEvent) => { if (event.target instanceof Node && !picker.current?.contains(event.target)) setMenu(false); };
-    document.addEventListener('mousedown', dismiss);
-    return () => document.removeEventListener('mousedown', dismiss);
-  }, [menu, composerTools]);
   const purgedGroups = new Set(versions.filter(item => item.purged_at).map(item => item.material_id));
   useEffect(() => {
     const purged = new Set(versions.filter(item => item.purged_at).map(item => item.material_id));
@@ -108,7 +103,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     updateDraft([...draft.current.filter(versionId => !known.some(item => item.id === versionId && materialIds.has(item.material_id))), ...selected.map(item => item.id)]);
     setUnselected(previous => previous.filter(value => !selected.some(item => item.id === value) && !known.some(item => item.id === value && materialIds.has(item.material_id)))); setError(''); return true;
   }
-  async function upload(fileList: FileList | null) {
+  async function upload(fileList: FileList | File[] | null) {
     if (!fileList?.length || operation.current || disabled) return;
     const chosen = [...fileList]; const expected = generation.current;
     operation.current = true; setBusy(true); setMenu(false); setError('');
@@ -170,7 +165,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     else { updateDraft(draft.current.filter(value => value !== version.id)); setUnselected(previous => previous.filter(value => value !== version.id)); setError(''); }
   }
   async function openHistory() {
-    setMenu(false); setHistory(true); setChosenIds([]); setQuery(''); setError('');
+    setMenu(false); setHistory(true); setChosenIds([]); setCamera(false); setError('');
     if (!id) return;
     const expected = generation.current; const target = id; setHistoryLoading(true);
     try { const fresh = await getMaterials(kind, target); if (generation.current === expected && live.current.id === target) live.current.onVersions(fresh.versions); }
@@ -185,38 +180,32 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     finally { if (generation.current === expected) setBusy(false); }
   }
   const imageSelected = files.some(item => scope.version_ids.includes(item.id) && (item.attachment?.mode === 'image' || scope.image_version_ids?.includes(item.id)));
+  const attachmentActions = <div className="attachment-quick-actions">
+    <button disabled={disabled||busy} type="button" onClick={()=>{setMenu(false);setCamera(true);}}><span><Camera/></span>拍照</button>
+    <button disabled={disabled||busy} type="button" onClick={()=>{inputImage.current?.click();setMenu(false);}}><span><Image/></span>图片</button>
+    <button disabled={disabled||busy} type="button" onClick={()=>{inputFile.current?.click();setMenu(false);}}><span><FileText/></span>文件</button>
+    <button disabled={disabled||busy} type="button" onClick={()=>void openHistory()}><span><History/></span>已上传</button>
+  </div>;
   return <div className="composer-attachments">
-    <div className="attachment-picker" ref={picker} onKeyDown={event => {
+    <div className="attachment-picker" onKeyDown={event => {
       if (event.key === 'Escape' && menu) { event.preventDefault(); event.stopPropagation(); setMenu(false); plus.current?.focus(); }
     }}><button ref={plus} className="icon-button attachment-plus" type="button" aria-label={composerTools ? "更多输入功能" : "添加图片或文件"} aria-expanded={menu} disabled={disabled || busy} onClick={() => setMenu(value => !value)}><Plus size={20} /></button>
-      {menu && !composerTools && <div className="attachment-picker-menu" aria-label="添加附件"><button className="button button--quiet" type="button" onClick={() => inputImage.current?.click()}>上传图片</button><button className="button button--quiet" type="button" onClick={() => inputFile.current?.click()}>上传文件</button><button className="button button--quiet" type="button" onClick={() => void openHistory()}>已上传的文件</button></div>}
       <input ref={inputImage} type="file" aria-label="选择上传图片" accept={imageFileAccept} multiple hidden onChange={event => void upload(event.target.files)} />
       <input ref={inputFile} type="file" aria-label="选择上传文件" accept={materialFileAccept} multiple hidden onChange={event => void upload(event.target.files)} />
     </div>
-    {composerTools && <ComposerDrawer open={menu} onClose={() => setMenu(false)} title="更多输入功能" className="composer-more-drawer">
-      <div className="composer-more-actions">
-        <button type="button" disabled={disabled || busy} onClick={() => { inputImage.current?.click(); setMenu(false); }}><Image size={22}/><span>上传图片</span></button>
-        <button type="button" disabled={disabled || busy} onClick={() => { inputFile.current?.click(); setMenu(false); }}><FileText size={22}/><span>上传文件</span></button>
-        <button type="button" disabled={disabled || busy} onClick={() => void openHistory()}><FolderOpen size={22}/><span>已上传文件</span></button>
-        {composerTools.tools}
-      </div>
-    </ComposerDrawer>}
+    <ComposerDrawer open={menu} onClose={()=>setMenu(false)} title="更多输入功能" className="composer-more-drawer">
+      {attachmentActions}{composerTools && <div className="attachment-extra-actions">{composerTools.tools}</div>}
+    </ComposerDrawer>
+    {camera && <AttachmentCamera onClose={()=>{setCamera(false);setMenu(true);}} onPhoto={file=>{setCamera(false);void upload([file]);}}/>}
     {(cards.length > 0 || busy || error) && <div className="composer-attachment-cards" aria-label="待发送附件">
       {busy && !history && <p role="status">正在保存附件：{uploading || '正在打开对话…'}</p>}
       {id && cards.length > 0 && <div className="composer-attachment-strip">{cards.map(version => <AttachmentCard key={version.id} kind={kind} id={id} version={version} disabled={disabled || busy} pending={unselected.includes(version.id) && !scope.version_ids.includes(version.id)} onOpen={() => setPreview(version)} onRemove={() => void removeReference(version)} onRetry={() => void reference([version])} />)}</div>}
       {imageSelected && supportsImages !== true && <p className="attachment-model-hint">{supportsImages === false ? '当前模型不支持图片。' : '当前模型的图片能力未确认。'}{discussionModel ? '可到学习室更换模型，或识别文字。' : '可更换模型，或识别文字。'} <button className="text-button" type="button" onClick={() => setSettings(true)}>图片与 OCR 模型设置</button></p>}
       {error && !history && <p className="form-error" role="alert">{error}</p>}
     </div>}
-    <ComposerDrawer open={history} title="已上传的文件" onClose={() => setHistory(false)}><h2>已上传的文件</h2>
-      <div className="attachment-history"><label>搜索文件<input type="search" placeholder="搜索文件名" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        {historyLoading ? <p role="status">正在读取文件…</p> : <div className="attachment-history-list">{groups.filter(item => attachmentName(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(version => <label className="attachment-history-row" key={version.id}>
-          <input type="checkbox" checked={chosenIds.includes(version.id)} disabled={busy} onChange={event => setChosenIds(previous => event.target.checked ? [...previous, version.id] : previous.filter(value => value !== version.id))} />
-          {version.attachment?.kind === 'image' && id ? <img src={materialPreviewUrl(kind, id, version.id)} alt="" /> : <FileText size={22} aria-hidden="true" />}<span>{attachmentName(version)}</span>
-        </label>)}{!groups.length && <p>还没有上传文件。可从“＋”上传图片或文件。</p>}{groups.length > 0 && !groups.some(item => attachmentName(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) && <p>没有找到匹配的文件。</p>}</div>}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <footer><span>已选择 {chosenIds.length} 个文件</span><button className="button button--accent" type="button" disabled={disabled || busy || historyLoading || !chosenIds.length} onClick={() => void addHistory()}>{busy ? '添加中…' : '参考'}</button></footer>
-      </div>
-    </ComposerDrawer>
+    {history && <UploadedPicker kind={kind} id={id} items={groups} chosen={chosenIds} loading={historyLoading} busy={busy||!!disabled} error={error}
+      toggle={key=>setChosenIds(prev=>prev.includes(key)?prev.filter(v=>v!==key):[...prev,key])}
+      onClose={()=>{setHistory(false);setMenu(true);}} onAdd={()=>void addHistory()}/>}
     {id && preview && <AttachmentPreview key={`${id}:${preview.id}`} kind={kind} id={id} version={preview} onClose={() => setPreview(null)}>
       <AttachmentInputChoice version={preview} scope={scope} disabled={disabled || busy} onChange={onChange} />
       {preview.attachment && ['image', 'pdf'].includes(preview.attachment.kind) && (!preview.inherited || preview.library) && <button className="button button--quiet" type="button" disabled={disabled || busy} onClick={() => { setPreview(null); setReview(preview); }}>{preview.attachment.origin === 'ocr' ? '修改核对文字' : '识别与核对文字'}</button>}
