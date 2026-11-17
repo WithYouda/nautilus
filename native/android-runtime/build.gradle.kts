@@ -17,8 +17,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 53
-        versionName = "2026.11.17.53"
+        versionCode = 54
+        versionName = "2026.11.17.54"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {

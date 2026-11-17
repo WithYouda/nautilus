@@ -35,12 +35,6 @@ class ApprovalError(Exception):
         self.status = status
 
 
-def validate_public_query(value):
-    if value is not None and not isinstance(value, str):
-        raise SearchError('检索词格式不正确', 'invalid_query')
-    return (value or '').strip()
-
-
 class ProviderLease:
     """An approval wait must not occupy one of the four active provider slots."""
     def __init__(self, semaphore):
@@ -144,11 +138,10 @@ def _request_view(request, secrets):
 
 class RunOutbound:
     def __init__(self, approvals, *, owner, kind, scope_id, run_id, active,
-                 public_query=None, timeout=None, lease=None):
+                 timeout=None, lease=None):
         self.approvals = approvals
         self.owner, self.kind, self.scope_id, self.run_id = owner, kind, scope_id, run_id
         self.active = active
-        self.public_query = validate_public_query(public_query)
         self.timeout, self.lease = timeout, lease
         self.denied = False
 

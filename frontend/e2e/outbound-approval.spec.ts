@@ -52,7 +52,7 @@ test('question discussion sends a standard search directly', async ({ page }) =>
   const url = `/?view=records&discussion=${id}`;
   await page.goto(url);
   const input = page.getByLabel('继续提问或回答拓展问题');
-  await expect(page.getByRole('button',{name:'关闭外部搜索'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'关闭外部搜索'})).toHaveCount(0);
   await input.fill('请检索合成资料');
   await input.press('Enter');
   await expect.poll(() => outboundCount(page),{timeout:20000}).toBe(1);

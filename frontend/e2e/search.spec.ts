@@ -239,7 +239,8 @@ test('switching external services clears advanced parameters while mode toggles 
   await picker.getByRole('button', { name: /外部服务/ }).click();
   picker = await openPicker(page);
   await picker.getByRole('button', { name: '展开高级参数' }).click();
-  await picker.getByRole('combobox', { name: /搜索类型/ }).selectOption('deep');
+  await picker.getByRole('combobox', { name: /搜索类型/ }).click();
+  await page.getByRole('option', { name: 'deep', exact: true }).click();
   await picker.getByRole('button', { name: /^关闭 不使用联网搜索/ }).click();
   picker = await openPicker(page);
   await picker.getByRole('button', { name: /外部服务/ }).click();

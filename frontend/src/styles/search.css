@@ -89,15 +89,9 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .search-advanced-disclosure .search-disclosure-toggle{padding:14px 1px}
 .search-advanced-disclosure .search-disclosure-inner{padding:0 2px 16px}
 .search-drawer .search-query-disclosure{border:1px solid #e8e0e9;border-radius:16px;margin-top:10px;background:var(--search-selected)}
-.search-query-disclosure .search-disclosure-toggle{padding:15px 15px 13px}
-.search-query-disclosure .search-disclosure-inner{padding:0 15px 15px}
-.search-drawer .search-public-query{gap:9px}
-.composer-drawer .search-picker-panel .search-public-query textarea{min-height:84px;padding:12px 13px;border:1px solid #d9dfed;border-radius:11px;background:#ffffffdd;color:var(--ink);font-size:13px;line-height:1.7}
-.search-drawer .search-public-query .form-hint{font-size:10.5px;line-height:1.7;color:var(--muted)}
 .search-drawer .field>span{font-size:12px}
 .search-drawer .search-parameter-grid :is(input,select,textarea){min-height:40px;padding:9px 11px;font-size:12px;border-color:#dce5f1;border-radius:10px;background:#f8fafe}
 .search-drawer .search-parameter-grid .form-hint{font-size:10.5px}
-.search-public-query .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .search-choice-origin{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px;margin:18px 1px 0;color:var(--muted);font-size:10.5px}
 .search-choice-origin>span{display:flex;align-items:center;gap:5px}
 .search-choice-origin .text-button{padding:4px 0;font-size:11px;color:var(--ink);text-decoration:none}
@@ -253,4 +247,15 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .composer-drawer .search-picker-panel .search-picker-options>button,.composer-drawer .search-picker-panel .search-picker-options>button.is-active{flex:1;font-size:13px}
 .search-picker-header .search-picker-icon-button:disabled{opacity:.35}
 
-.scene-composer .active-search-button{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;min-height:32px;border:0;border-radius:7px;background:#edf3fb;color:#345979;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+/* Keep the base veil composited when another search sheet opens. Only the new panel slides. */
+.composer-drawer-layer[inert]:where(:has(~ :is(.search-drawer-layer,.search-management-layer,.search-add-layer))){backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.composer-drawer-layer ~ :is(.search-drawer-layer,.search-management-layer,.search-add-layer)[inert],
+.composer-drawer-layer ~ :is(.search-drawer-layer,.search-management-layer,.search-add-layer),
+.composer-drawer-layer ~ :is(.search-drawer-layer,.search-management-layer,.search-add-layer).is-closing{backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}
+.composer-drawer-layer.search-management-layer[inert]:has(~ .search-add-layer)>.composer-drawer{filter:none}
+
+.search-inline-select,.search-inline-options{box-sizing:border-box;border:1px solid #dce3ec;border-radius:9px;background:white;color:#263943;font:inherit}
+.search-inline-select{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:8px 11px;text-align:left;cursor:pointer}
+.search-inline-options{position:fixed;z-index:1200;margin:0;padding:3px;overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 12px #26394320;font:14px/1.5 system-ui,sans-serif}
+.search-inline-options [role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;padding:6px 10px;box-sizing:border-box;border-radius:6px;cursor:pointer}
+.search-inline-options [role=option]:hover,.search-inline-options .is-highlighted{background:#f1f5fa}

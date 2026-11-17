@@ -1,4 +1,4 @@
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import DialogPortal from './DialogPortal';
 import './styles/composer-drawer.css';
 
@@ -19,7 +19,7 @@ export default function ComposerDrawer({ open, onClose, title, children, classNa
     const timer = window.setTimeout(() => setPresent(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
     return () => clearTimeout(timer);
   }, [open]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!present || !open || suspended) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = document.getElementById('root');

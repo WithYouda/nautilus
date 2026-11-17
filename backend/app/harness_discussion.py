@@ -250,7 +250,7 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
     outbound = None
     if external:
         outbound = RunOutbound(service.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
-            run_id=attempt, active=active, public_query=None, timeout=None)
+            run_id=attempt, active=active, timeout=None)
     toolset = None
     if external:
         executor = snapshot.get('executor') or {}
@@ -512,7 +512,7 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         if knowledge or (search_run and search_run.selection['mode']=='external'):
             # A prior runtime's leases or outbound approvals cannot authorize a new send.
             outbound = RunOutbound(service.outbound,owner=owner,kind='discussion',scope_id=discussion_id,run_id=attempt,
-                                   active=active,public_query=None,timeout=deadline)
+                                   active=active,timeout=deadline)
             toolset = SearchToolset(search_service,search_run,messages,execution.continued_trace,outbound=outbound,
                 knowledge=knowledge,strict_only=bool(frozen and frozen['mode']=='only' and knowledge),
                 policy_time=executor['policy_time'],policy_public_query=executor['policy_query'])

@@ -50,6 +50,8 @@ Product design discussion continuity:
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.
 - **手机与桌面关闭交互（作者2026-10-25明确要求）：** 手机端不应频繁出现关闭叉号，不能照搬桌面鼠标界面。轻浮层和下拉选择优先点击外部收起；本次回答信息下拉不得撑开布局。 手机输入栏入口不展示桌面式下拉箭头；学习室附件/模型/思考/搜索/资料/发送同排（工具入口按作者后续要求暂时移除），模型入口只显示所选模型品牌图标。保留明确、可达的退出路径，取消生成/移除内容等实质操作不能只因图标类似而删除。
 
+- **联网与选项控件（作者 2026-11-17 确认）：** 输入栏思考强度旁不显示联网状态，模式在联网面板切换。外部搜索的检索词由模型拟定，不设手填入口。选项使用朴素的页内下拉菜单，不唤起手机系统选择弹窗。
+
 - **App文案边界（作者2026-10-23明确要求）：** 未经作者明确要求，不得擅自在App加入“离线首页预览”“示例数据”“不保存学习记录”等防御性说明、标语或常驻提示；限制与工程验证情况在对话和开发记录中说明，不塞进产品界面。必要的操作失败反馈保持简短、具体。首页背景采用自然白色，不擅自改回暖黄纸色。已确认HTML的遮罩、轨道与转场必须实质移植，不能用泛化淡入冒充；手机性能需依据测量，不能用桌面测试通过代替真机流畅结论。
 
 

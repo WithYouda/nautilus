@@ -151,7 +151,7 @@ def test_standard_search_sends_actual_query_without_review(tmp_path, specified):
         sent = _send(client, cid, 'external', public_query=specified)
         events = read_sse(client, sent['run']['id'])
         assert events[-1][0] == 'done'
-        assert [p['query'] for p in _search_calls(calls)] == [specified or "模型拟定的词"]
+        assert [p['query'] for p in _search_calls(calls)] == ["模型拟定的词"]
         assert all('独立的搜索外发内容核对器' not in str(payload) for _, payload in calls)
         assert not client.app.state.outbound.pending
 

@@ -106,7 +106,7 @@ async def test_same_loop_supports_local_and_public_web_with_independent_budgets(
         return httpx.Response(200, text=chat_stream(events[len(payloads) - 1]))
     web = WebService()
     outbound = RunOutbound(OutboundApprovals(), owner='owner', kind='conversation', scope_id='scope',
-        run_id='run', active=lambda: True, public_query='public matrix')
+        run_id='run', active=lambda: True)
     provider = OpenAICompatibleProvider(cfg('openai_compatible'), httpx.MockTransport(handler))
     chunks = [chunk async for chunk in external_stream(web, web_run(),
         [{'role': 'user', 'content': 'Compare sources'}], provider, traces.append,

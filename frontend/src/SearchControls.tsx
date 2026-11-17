@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ComposerDrawer, { ComposerToolsContext } from './ComposerDrawer';
 import { ArrowLeft, Check, Code2, Globe2, Search, Settings, Settings2, Sparkles } from 'lucide-react';
+import SearchSelect from './SearchSelect';
 import SearchDisclosure from './SearchDisclosure';
 import { modelBrand } from './modelBrand';
 import type { AiProvider } from './api';
@@ -20,8 +21,9 @@ function Parameters({ schema, value, onChange, disabled }: { schema?: SearchPara
     const update = (next: unknown) => { const copy = { ...value }; if (next === '' || next === undefined) delete copy[key]; else copy[key] = next; onChange(copy); };
     const type = Array.isArray(definition.type) ? definition.type.find((x) => x !== 'null') : definition.type;
     return <label className="field" key={key}><span>{label(definition, key)}{schema?.required?.includes(key) ? ' *' : ''}</span>
-      {definition.enum ? <select disabled={disabled} value={String(raw ?? '')} onChange={(event) => update(event.target.value)}><option value="">使用默认值</option>{definition.enum.map((option) => <option key={String(option)} value={String(option)}>{String(option)}</option>)}</select>
-        : type === 'boolean' ? <select disabled={disabled} value={raw === undefined ? '' : String(raw)} onChange={(event) => update(event.target.value === '' ? '' : event.target.value === 'true')}><option value="">使用默认值</option><option value="true">是</option><option value="false">否</option></select>
+      {definition.enum || type === 'boolean' ? <SearchSelect label={label(definition, key)} disabled={disabled} value={String(raw ?? '')}
+        options={[{ value: '', label: '使用默认值' }, ...(definition.enum?.map(item => ({ value: String(item), label: String(item) })) ?? [{ value: 'true', label: '是' }, { value: 'false', label: '否' }])]}
+        onChange={next => update(type === 'boolean' && next !== '' ? next === 'true' : next)} />
         : type === 'array' ? <textarea disabled={disabled} value={Array.isArray(raw) ? raw.join('\n') : ''} onChange={(event) => update(event.target.value.trim() ? event.target.value.split(/[\n,]/).map((x) => x.trim()).filter(Boolean) : '')} placeholder="每行一个值" rows={3} />
         : <input disabled={disabled} type={type === 'integer' || type === 'number' ? 'number' : 'text'} min={definition.minimum} max={definition.maximum} step={type === 'integer' ? 1 : 'any'} value={raw == null ? '' : String(raw)} onChange={(event) => update(event.target.value === '' ? '' : type === 'integer' || type === 'number' ? Number(event.target.value) : event.target.value)} />}
       {definition.description && <small className="form-hint">{definition.description}</small>}
@@ -29,21 +31,14 @@ function Parameters({ schema, value, onChange, disabled }: { schema?: SearchPara
   })}</div>;
 }
 export { Parameters as SearchParameters };
-export function ActiveSearchButton({ mode, disabled, onDisable }: {
-  mode: SearchSelection['mode']; disabled: boolean; onDisable: () => void;
-}) {
-  if (mode === 'off') return null;
-  const label = mode === 'native' ? '内置搜索' : '外部搜索';
-  return <button type="button" className="active-search-button" aria-label={`关闭${label}`} title={`关闭${label}`} disabled={disabled} onClick={onDisable}><Globe2 size={15} />{label}</button>;
-}
-
-export default function SearchControls({ value, onChange, disabled, providerKind, modelId, modelDisplayName, provider, onOpenSettings, onReset, overridden, publicQuery = '', onPublicQueryChange }: { value: SearchSelection; onChange: (value: SearchSelection) => void; disabled?: boolean; providerKind?: string; modelId?: string | null; modelDisplayName?: string | null; provider?: AiProvider | null; onOpenSettings?: () => void; onReset?: () => void; overridden?: boolean; publicQuery?: string; onPublicQueryChange?: (value: string) => void }) {
+export default function SearchControls({ value, onChange, disabled, providerKind, modelId, modelDisplayName, provider, onOpenSettings, onReset, overridden }: { value: SearchSelection; onChange: (value: SearchSelection) => void; disabled?: boolean; providerKind?: string; modelId?: string | null; modelDisplayName?: string | null; provider?: AiProvider | null; onOpenSettings?: () => void; onReset?: () => void; overridden?: boolean }) {
   const inMore = useContext(ComposerToolsContext) !== null;
   const [services, setServices] = useState<SearchService[]>([]);
   const [catalog, setCatalog] = useState<SearchCatalogItem[]>([]);
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const priorTrigger = useRef({ mode: value.mode, caption: '' });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastExternalId = useRef<string | undefined>(undefined);
   const lastExternalParameters = useRef<Record<string, unknown> | undefined>(undefined);
@@ -65,7 +60,9 @@ export default function SearchControls({ value, onChange, disabled, providerKind
   const nativeAllowed = officialDeepSeek ? modelId === 'deepseek-flash' ||
     (providerKind === 'openai_responses' && modelId === 'deepseek-v4-pro') : nativeKinds.has(providerKind ?? '');
   const close = () => { setOpen(false); triggerRef.current?.focus(); };
-  const toggle = () => setOpen(previous => !previous);
+  const currentCaption = value.mode === 'off' ? '关闭' : value.mode === 'native' ? '模型内置' : service?.name ?? '选择服务';
+  const trigger = open ? priorTrigger.current : { mode: value.mode, caption: currentCaption };
+  const toggle = () => { priorTrigger.current = { mode: value.mode, caption: currentCaption }; setOpen(previous => !previous); };
   const changeMode = (mode: SearchSelection['mode']) => {
     if (value.mode === 'external') { lastExternalId.current = value.service_id; lastExternalParameters.current = value.parameters; }
     if (mode === 'off' || mode === 'native') { onChange({ mode }); return; }
@@ -77,11 +74,11 @@ export default function SearchControls({ value, onChange, disabled, providerKind
     lastExternalId.current = id;
     lastExternalParameters.current = id === value.service_id ? value.parameters : undefined;
   };
-  const triggerLabel = value.mode === 'off' ? '联网搜索：关闭' : value.mode === 'native' ? '联网搜索：模型内置' : `联网搜索：${service?.name ?? '请选择服务'}`;
+  const triggerLabel = `联网搜索：${trigger.caption}`;
   return <div className="search-controls">
-    <button ref={triggerRef} type="button" className={`search-picker-trigger ${value.mode !== 'off' ? 'is-active' : ''}`} aria-label={triggerLabel} title={triggerLabel} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={toggle}>
-      {value.mode === 'native' ? <Sparkles size={17} /> : value.mode === 'external' ? <Globe2 size={17} /> : <Search size={17} />}
-      {inMore && <span>联网搜索<small>{value.mode === 'off' ? '关闭' : value.mode === 'native' ? '模型内置' : service?.name ?? '选择服务'}</small></span>}
+    <button ref={triggerRef} type="button" className={`search-picker-trigger ${trigger.mode !== 'off' ? 'is-active' : ''}`} aria-label={triggerLabel} title={triggerLabel} aria-haspopup="dialog" aria-expanded={open} disabled={!open && disabled} onClick={toggle}>
+      {trigger.mode === 'native' ? <Sparkles size={17} /> : trigger.mode === 'external' ? <Globe2 size={17} /> : <Search size={17} />}
+      {inMore && <span>联网搜索<small>{trigger.caption}</small></span>}
     </button>
     <ComposerDrawer open={open} onClose={close} title="联网搜索选择" className="search-drawer" layerClassName="search-drawer-layer" swipeFromContent><div className="search-picker-panel search-surface">
       <div className="search-picker-header"><button type="button" className="search-picker-icon-button" aria-label={inMore ? '返回更多功能' : '返回上一级'} onClick={close}><ArrowLeft size={21} /></button><h2>联网搜索</h2>{onReset && <button type="button" className="search-picker-icon-button" disabled={disabled || !overridden} aria-label="恢复默认联网方式" title="恢复默认联网方式" onClick={onReset}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4.4 10a8 8 0 1 1 .5 6.2M4 4.9v5.7h5.7"/></svg></button>}<button type="button" className="search-picker-icon-button" aria-label="搜索设置" disabled={disabled} onClick={() => { onOpenSettings ? onOpenSettings() : window.dispatchEvent(new Event('nautilus:open-search-settings')); }}><Settings size={21} /></button></div>
@@ -100,7 +97,6 @@ export default function SearchControls({ value, onChange, disabled, providerKind
         {services.length ? <div className="search-picker-service-list">{services.map((item) => <button type="button" disabled={disabled} aria-pressed={item.id === selectedId} key={item.id} className={item.id === selectedId ? 'is-active' : ''} onClick={() => chooseService(item.id)}><span className="search-picker-service-mark" aria-hidden="true">{item.kind === 'bing' ? <Globe2 size={20} /> : item.kind === 'custom_js' ? <Code2 size={20} /> : item.kind === 'tavily' ? 't' : item.kind === 'exa' ? 'e' : (catalog.find(row => row.kind === item.kind)?.label ?? item.kind).slice(0, 1)}</span><strong>{item.name}</strong>{item.id === selectedId && <Check className="search-picker-check" size={11} />}</button>)}</div> : <p className="form-hint">还没有配置搜索服务。请打开搜索设置添加。</p>}
         {service && definition && Object.keys(definition.search_parameters?.properties ?? {}).some(key => key !== 'query') && <SearchDisclosure key={service.id} className="search-advanced-disclosure" icon={<Settings2 size={19} />} title="高级参数" hint={Object.keys(value.parameters ?? {}).length ? `已调整 ${Object.keys(value.parameters ?? {}).length} 项` : '按需调整'}><Parameters schema={definition.search_parameters} value={value.parameters ?? {}} onChange={(parameters) => { onChange({ ...value, parameters }); lastExternalParameters.current = parameters; }} disabled={disabled} /></SearchDisclosure>}
       </div>
-      {onPublicQueryChange && <SearchDisclosure className="search-query-disclosure" defaultOpen icon={<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16M4 11h10M4 17h7m5-2 2 5 3-8" /></svg>} title="指定检索词" hint="可选"><label className="field search-public-query"><span className="visually-hidden">指定检索词</span><textarea rows={2} value={publicQuery} disabled={disabled} onChange={event => onPublicQueryChange(event.target.value)} placeholder="输入本轮检索词" /></label></SearchDisclosure>}
       </div>
     </div></ComposerDrawer>
   </div>;

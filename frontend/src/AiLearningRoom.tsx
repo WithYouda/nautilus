@@ -26,7 +26,7 @@ import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, typ
 import { useSyncRefresh } from './SyncUpdates';
 import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
-import SearchControls, { ActiveSearchButton, freezeSearchSelection, type SearchSelection } from "./SearchControls";
+import SearchControls, { freezeSearchSelection, type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
 import type { SearchTrace } from "./SearchResults";
 import AssistantResponse, { type GenerationTrace } from "./AssistantResponse";
@@ -99,7 +99,6 @@ type PendingSubmission = {
   modelOverride?: ModelOverride | null;
   modelConfigToken?: string | null;
   search?: SearchSelection;
-  publicQuery?: string;
   sourceScope?: SourceScope;
   attachmentVersionIds?: string[];
   helpRequest?: HelpRequestKind | null;
@@ -110,12 +109,12 @@ type PendingSubmission = {
   parentMessageId?: string;
 };
 
-type DeviceDraft = { text: string; publicQuery?: string; searchSelection?: SearchSelection; pending?: PendingSubmission; pendingText?: string; clearOnAccept?: boolean };
+type DeviceDraft = { text: string; searchSelection?: SearchSelection; pending?: PendingSubmission; pendingText?: string; clearOnAccept?: boolean };
 function readDeviceDraft(key: string | null): DeviceDraft {
   try {
     const value = key ? JSON.parse(readDraftStorage(key) ?? 'null') : null;
     if (typeof value?.text === 'string') return {
-      text: value.text, publicQuery: typeof value.publicQuery === 'string' ? value.publicQuery : '',
+      text: value.text,
       searchSelection: ['off', 'external', 'native'].includes(value.searchSelection?.mode) ? value.searchSelection : undefined,
       ...(typeof value.pending?.clientMessageId === 'string' && typeof value.pendingText === 'string'
         ? { pending: value.pending, pendingText: value.pendingText, clearOnAccept: value.clearOnAccept === true } : {}),
@@ -126,11 +125,11 @@ function readDeviceDraft(key: string | null): DeviceDraft {
 function writeDeviceDraft(key: string | null, value: DeviceDraft): boolean {
   if (!key) return true;
   try {
-    return writeDraftStorage(key, value.text || value.pending || value.publicQuery || value.searchSelection ? JSON.stringify(value) : null);
+    return writeDraftStorage(key, value.text || value.pending || value.searchSelection ? JSON.stringify(value) : null);
   } catch { return false; }
 }
 function acceptedDeviceDraft(value: DeviceDraft): DeviceDraft {
-  return { text: value.clearOnAccept && value.text === value.pendingText ? '' : value.text, publicQuery: value.pending?.publicQuery && value.publicQuery?.trim() === value.pending.publicQuery ? '' : value.publicQuery };
+  return { text: value.clearOnAccept && value.text === value.pendingText ? '' : value.text };
 }
 
 type DraftConfig = {
@@ -220,7 +219,6 @@ function writeSession(session: RoomSession | null, storageKey = SESSION_KEY) {
       ...session,
       pending: session.pending ? {
         ...session.pending,
-        publicQuery: undefined,
       } : undefined,
     }));
   } catch {
@@ -386,8 +384,6 @@ export default function AiLearningRoom({
     setDraft(text);
     saveDraft({ ...readDeviceDraft(draftKey.current), text });
   }
-  const [publicQuery, setPublicQuery] = useState('');
-  function changePublicQuery(value: string) { setPublicQuery(value); saveDraft({ ...readDeviceDraft(draftKey.current), publicQuery: value }); }
   const [error, setError] = useState("");
   const [providers, setProviders] = useState<AiProvider[]>([]);
   const [conversations, setConversations] = useState<AiConversation[]>([]);
@@ -444,7 +440,6 @@ export default function AiLearningRoom({
   const pendingContentRef = useRef<string | null>(null);
   const initialDraftSentRef = useRef<string | null>(null);
   const sendingRef = useRef(false);
-  const previousConversationId = useRef<string | null>(null);
   const [mapLocation, setMapLocation] = useState<{ id: string; source: string } | null>(null);
   const branchKeysRef = useRef<Record<string, string>>({});
   const branchBusyRef = useRef(false);
@@ -585,8 +580,6 @@ export default function AiLearningRoom({
 
 
   useEffect(() => {
-    if (previousConversationId.current && previousConversationId.current !== conversationId) setPublicQuery('');
-    previousConversationId.current = conversationId;
     setEditingMessageId(null); setMaterialVersions([]); setHelpHistoryOpen(false); setFailedHelpDisplays({});
   }, [conversationId]);
 
@@ -822,7 +815,6 @@ export default function AiLearningRoom({
       }
     }
     setDraft(savedDraft.text);
-    setPublicQuery(savedDraft.publicQuery ?? '');
     setDetail(next);
     conversationContextRef.current = conversationContext(next);
     setDraftConfig(null);
@@ -915,7 +907,6 @@ export default function AiLearningRoom({
         setDetail(null);
         draftKey.current = entryDraftKey;
         setDraft(readDeviceDraft(entryDraftKey).text || (coachMode ? initialDraft ?? '' : ''));
-        setPublicQuery(readDeviceDraft(entryDraftKey).publicQuery ?? '');
         setStatus("idle");
       }
       if (mountedRef.current && !(initialAnchor ?? learningBrief?.path_anchor)?.leaf_id) setEntryReady(true);
@@ -1019,6 +1010,7 @@ export default function AiLearningRoom({
 
   async function submitMessage(content: string, preserveDraft = false, regenerateMessageId?: string, editMessageId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null, interactiveAttempt?: InteractiveAttempt): Promise<boolean> {
     if (attachmentBusy || !entryReady || !content || branchBusyRef.current || sendingRef.current || status === "submitting" || status === "streaming" || status === "reconnecting") return false;
+    if (!searchChoice.ready && !sharedState.blocked) return false;
     if (sharedState.blocked) { setError("请先确认或修复当前学习状态，再发送消息。"); return false; }
     if (!coachMode && sourceScope.mode !== 'unspecified' && sourceScope.version_ids.length === 0 && !sourceScope.knowledge_base && !pendingSubmissionRef.current) { setError('请先选择至少一个资料版本或知识库，或改为未指定资料。'); return false; }
     const unresolved = pendingSubmissionRef.current;
@@ -1061,7 +1053,6 @@ export default function AiLearningRoom({
       const parentMessageId = canReusePending ? savedPending!.parentMessageId : (!regenerateMessageId && !editMessageId ? replyHistory.leaf ?? undefined : undefined);
       const interactiveAttemptJson = canReusePending ? savedPending!.interactiveAttemptJson : interactiveAttempt ? JSON.stringify(interactiveAttempt) : undefined;
       const frozenSearch = coachMode ? { mode: "off" as const } : canReusePending ? savedPending!.search ?? { mode: "off" as const } : automatic ? { mode: "off" as const } : freezeSearchSelection(searchSelection);
-      const frozenPublicQuery = interactiveAttemptJson ? '' : canReusePending ? savedPending!.publicQuery ?? publicQuery.trim() : !automatic && !regenerateMessageId && !editMessageId && frozenSearch.mode === 'external' ? publicQuery.trim() : '';
       const frozenHelp = coachMode ? null : canReusePending ? savedPending!.helpRequest ?? null : requestedHelp !== undefined ? requestedHelp : regenerateMessageId ? detail?.messages.find(message => message.id === regenerateMessageId)?.help_record?.request?.kind ?? null : null;
       const frozenTeachingMode = coachMode ? null : canReusePending ? savedPending!.teachingMode ?? null : requestedTeachingMode;
       const frozenTeachingAction = coachMode ? null : canReusePending ? savedPending!.teachingAction ?? null : regenerateMessageId
@@ -1072,18 +1063,17 @@ export default function AiLearningRoom({
         ? { model_override: savedPending!.modelOverride ?? null, model_config_token: savedPending!.modelConfigToken ?? null }
         : await modelControl.forSend('conversation', conversation.conversation.id);
       if (!stillCurrent()) return false;
-      const pending: PendingSubmission = { interactiveAttemptJson, modelOverride: frozenModel.model_override, modelConfigToken: frozenModel.model_config_token, attachmentVersionIds: frozenAttachments, search: frozenSearch, publicQuery: frozenPublicQuery, sourceScope: frozenScope, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, regenerateMessageId, editMessageId, parentMessageId, taskId: effectiveScope === "task" ? effectiveTargetId : null, contextScope: effectiveScope, targetId: effectiveTargetId, conversationId: conversation.conversation.id, clientMessageId };
+      const pending: PendingSubmission = { interactiveAttemptJson, modelOverride: frozenModel.model_override, modelConfigToken: frozenModel.model_config_token, attachmentVersionIds: frozenAttachments, search: frozenSearch, sourceScope: frozenScope, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, regenerateMessageId, editMessageId, parentMessageId, taskId: effectiveScope === "task" ? effectiveTargetId : null, contextScope: effectiveScope, targetId: effectiveTargetId, conversationId: conversation.conversation.id, clientMessageId };
       pendingSubmissionRef.current = pending;
       pendingContentRef.current = content;
       persistSession({ conversationId: conversation.conversation.id, runId: null, pending });
-      saveDraft({ text: preserveDraft ? draft : content, publicQuery, pending, pendingText: content, clearOnAccept: !preserveDraft });
+      saveDraft({ text: preserveDraft ? draft : content, pending, pendingText: content, clearOnAccept: !preserveDraft });
       if (!preserveDraft) setDraft("");
-      const result = await sendAiMessage(conversation.conversation.id, content, clientMessageId, { ...frozenModel, ...(interactiveAttemptJson ? { interactive_attempt: JSON.parse(interactiveAttemptJson) as InteractiveAttempt } : {}), current_state_revision: sharedState.revisionFor(conversation.conversation.id), regenerate_message_id: regenerateMessageId, edit_message_id: editMessageId, parent_message_id: parentMessageId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== "off" ? { search: frozenSearch } : {}), ...(frozenPublicQuery ? { public_search_query: frozenPublicQuery } : {}) });
+      const result = await sendAiMessage(conversation.conversation.id, content, clientMessageId, { ...frozenModel, ...(interactiveAttemptJson ? { interactive_attempt: JSON.parse(interactiveAttemptJson) as InteractiveAttempt } : {}), current_state_revision: sharedState.revisionFor(conversation.conversation.id), regenerate_message_id: regenerateMessageId, edit_message_id: editMessageId, parent_message_id: parentMessageId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== "off" ? { search: frozenSearch } : {}) });
       if (!stillCurrent() || conversationIdRef.current !== conversation.conversation.id) return false;
       if (sendMetrics.current) {sendMetrics.current.runId=result.run.id;sendMetrics.current.accepted=performance.now()-sendMetrics.current.started;}
       setRunProgress({id:result.run.id,progress:{phase:'queued',timings:{}}});
       if (!regenerateMessageId && !editMessageId && !automatic && !interactiveAttemptJson) setAttachmentClearSignal(value => value + 1);
-      if (frozenPublicQuery) setPublicQuery(previous => previous.trim() === frozenPublicQuery ? '' : previous);
       if (initialDraft?.trim() === content) { initialDraftSentRef.current = content; persistSession({ initialDraft: null }); }
       modelControl.clearOnce();
       pendingSubmissionRef.current = null;
@@ -1130,7 +1120,7 @@ export default function AiLearningRoom({
         pendingSubmissionRef.current = null;
         pendingContentRef.current = null;
         persistSession({ pending: undefined });
-        saveDraft({ text: preserveDraft ? draft : content, publicQuery });
+        saveDraft({ text: preserveDraft ? draft : content });
         if (!regenerateMessageId) setSelectedTeachingMode(requestedTeachingMode);
         if (reason instanceof ApiError && reason.status === 409) void modelControl.reload().catch(() => {});
       }
@@ -1234,7 +1224,6 @@ export default function AiLearningRoom({
     setError("");
     draftKey.current = entryDraftKey;
     setDraft(readDeviceDraft(entryDraftKey).text);
-    setPublicQuery(readDeviceDraft(entryDraftKey).publicQuery ?? '');
     setSelectedTeachingMode(null);
     setStatus("idle");
     persistSession({ conversationId: null, runId: null, draftConfig: null });
@@ -1254,7 +1243,6 @@ export default function AiLearningRoom({
     pendingContentRef.current = null;
     setOpenLayer(null);
     setError("");
-    setPublicQuery('');
     setStatus("loading");
     try {
       await activateConversation(id);
@@ -1287,7 +1275,7 @@ export default function AiLearningRoom({
       if (!mountedRef.current) return;
       const nextId = created.conversation.id;
       await sharedState.initializeNew(nextId, { leaf_id: created.messages.at(-1)?.id ?? null, source_scope: created.branch_source_scope ?? emptySourceScope(), search_override: searchSelection });
-      saveDraft({ text: draft, publicQuery }, conversationDraftKey(nextId));
+      saveDraft({ text: draft }, conversationDraftKey(nextId));
       await activateConversation(nextId);
       delete branchKeysRef.current[key];
     } catch (reason) {
@@ -1574,14 +1562,14 @@ export default function AiLearningRoom({
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
       </>} composer={<LearningComposer inputError={error} clock={sceneClock} collapseSignal={attachmentClearSignal} nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
-        sendSettings={<><ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
+        sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
-          disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />{scene && !coachMode && <ActiveSearchButton mode={searchSelection.mode} disabled={!sharedState.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onDisable={() => changeSearchSelection({ mode: 'off' })} />}</>}
+          disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
         value={draft} onChange={changeDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
         label={coachMode ? `和${teacherName}说说今天` : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
         placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : currentRun ? "" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
         attachments={!coachMode && <ComposerAttachments kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} onEnsure={async () => (await ensureConversation()).conversation.id} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} />}
-        disabled={!canSend || Boolean(editingMessageId)} sendDisabled={attachmentBusy} suggestions={!coachMode && <HelpControls disabled={!canSend || attachmentBusy || Boolean(editingMessageId)} onChoose={(kind, label) => void submitMessage(label, true, undefined, undefined, kind)} />} tools={!coachMode && <><SearchControls value={searchSelection} onChange={changeSearchSelection} onReset={resetSearchSelection} overridden={searchChoice.overridden} publicQuery={publicQuery} onPublicQueryChange={changePublicQuery} disabled={!sharedState.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} modelId={modelEffective?.model_id} modelDisplayName={modelEffective?.model_display_name} provider={providers.find(p => p.id === modelEffective?.provider_profile_id)} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials compact={scene} kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={(detail?.messages ?? []).flatMap(message => message.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onEnsure={async () => (await ensureConversation()).conversation.id} onPurged={async () => { if (conversationId) { const next = await readConversation(conversationId); if (conversationIdRef.current === conversationId) { setDetail(next); await sharedState.reload(); } } }} candidates={webMaterialCandidates((detail?.messages ?? []).filter(message => message.role === 'assistant').map(message => ({ runId: message.ai_run_id, trace: message.search_trace, complete: message.status === 'complete' })))} /></>} actions={detail?.active_run && <button className="button button--danger button--with-icon" type="button" onClick={() => void handleCancel()}><Square size={14} fill="currentColor" />取消生成</button>}
+        disabled={!canSend || Boolean(editingMessageId)} sendDisabled={attachmentBusy || !searchChoice.ready} suggestions={!coachMode && <HelpControls disabled={!canSend || attachmentBusy || Boolean(editingMessageId)} onChoose={(kind, label) => void submitMessage(label, true, undefined, undefined, kind)} />} tools={!coachMode && <><SearchControls value={searchSelection} onChange={changeSearchSelection} onReset={resetSearchSelection} overridden={searchChoice.overridden} disabled={!searchChoice.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} modelId={modelEffective?.model_id} modelDisplayName={modelEffective?.model_display_name} provider={providers.find(p => p.id === modelEffective?.provider_profile_id)} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials compact={scene} kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={(detail?.messages ?? []).flatMap(message => message.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onEnsure={async () => (await ensureConversation()).conversation.id} onPurged={async () => { if (conversationId) { const next = await readConversation(conversationId); if (conversationIdRef.current === conversationId) { setDetail(next); await sharedState.reload(); } } }} candidates={webMaterialCandidates((detail?.messages ?? []).filter(message => message.role === 'assistant').map(message => ({ runId: message.ai_run_id, trace: message.search_trace, complete: message.status === 'complete' })))} /></>} actions={detail?.active_run && <button className="button button--danger button--with-icon" type="button" onClick={() => void handleCancel()}><Square size={14} fill="currentColor" />取消生成</button>}
       />}>
             {visibleMessages.length ? visibleMessages.map((message, index) => {
               if (message.role === 'user' && message.branch_conclusion) return null;

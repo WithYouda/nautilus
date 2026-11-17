@@ -504,7 +504,7 @@ class QuestionDiscussionService:
                                   (json.dumps(saved_snapshot), turn_id))
         if turn_id:
             task = asyncio.create_task(self._generate(identity, discussion, source, content, turn_id, attempt_id,
-                                                      search_run, prepared_runtime, preparation_error, frozen, public_search_query))
+                                                      search_run, prepared_runtime, preparation_error, frozen))
             self.tasks[turn_id] = task
             def finished(done):
                 if self.tasks.get(turn_id) is done:
@@ -615,7 +615,7 @@ class QuestionDiscussionService:
         return row is not None
 
     async def _generate(self, identity, discussion, source, content, turn_id, attempt_id,
-                        search_run=None, prepared_runtime=None, preparation_error=None, frozen=None, public_search_query=None):
+                        search_run=None, prepared_runtime=None, preparation_error=None, frozen=None):
         owner, discussion_id = discussion['owner_id'], discussion['id']
         trace = search_run.initial_trace() if search_run else {'mode': 'off', 'status': 'off', 'items': []}
         if preparation_error:
@@ -764,7 +764,7 @@ class QuestionDiscussionService:
                 external = knowledge or (search_run is not None and search_run.selection['mode'] == 'external')
                 if external:
                     outbound = RunOutbound(self.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
-                        run_id=attempt_id, active=active, public_query=public_search_query, timeout=deadline)
+                        run_id=attempt_id, active=active, timeout=deadline)
                 durable = self.harness is not None and not native
                 if durable:
                     from .harness_discussion import DiscussionExecution, source_refs

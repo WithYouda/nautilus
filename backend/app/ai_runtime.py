@@ -176,7 +176,7 @@ class AiRunManager:
                 from .teaching_runtime import TeachingStream
                 state.teaching_stream = TeachingStream(teaching)
             state.task = asyncio.create_task(
-                self._execute(state, messages, prepared["provider_config"], prepared.get("search_run"), public_search_query,
+                self._execute(state, messages, prepared["provider_config"], prepared.get("search_run"),
                               prepared.get('frozen_scope'))
             )
         except Exception as error:
@@ -253,7 +253,7 @@ class AiRunManager:
                 from .teaching_runtime import TeachingStream
                 state.teaching_stream = TeachingStream(snapshot['teaching'])
             state.task = asyncio.create_task(self._execute(state, prepared['messages'], prepared['provider_config'],
-                prepared.get('search_run'), None, prepared.get('frozen_scope'),
+                prepared.get('search_run'), prepared.get('frozen_scope'),
                 continuation_source_run_id=prepared['source_run_id']))
         except Exception as error:
             self._finish(state, 'failed', kind='startup_error', message='无法启动 AI 运行')
@@ -275,7 +275,6 @@ class AiRunManager:
         messages: list[dict[str, str]],
         config: ProviderConfig,
         search_run=None,
-        public_search_query=None,
         frozen_scope=None,
         continuation_source_run_id=None,
     ) -> None:
@@ -323,7 +322,7 @@ class AiRunManager:
                         return bool(row and row['status'] == 'running' and row['deleted_at'] is None)
                     outbound = RunOutbound(self.outbound, owner=state.identity_id, kind='conversation',
                         scope_id=state.conversation_id, run_id=state.run_id, active=active,
-                        public_query=public_search_query, timeout=deadline, lease=lease)
+                        timeout=deadline, lease=lease)
                     knowledge = None
                     if frozen_scope and frozen_scope.get('knowledge_base'):
                         from .knowledge import KnowledgeRun

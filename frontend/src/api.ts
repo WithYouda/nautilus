@@ -1260,7 +1260,7 @@ export function sendAiMessage(
   conversationId: string,
   content: string,
   clientMessageId: string,
-  versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_message_id?: string; regenerate_message_id?: string; parent_message_id?: string; search?: SearchSelection; public_search_query?: string; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {},
+  versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_message_id?: string; regenerate_message_id?: string; parent_message_id?: string; search?: SearchSelection; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {},
 ): Promise<AiSendResult> {
   return request<AiSendResult>(`/api/ai/conversations/${conversationId}/messages`, {
     method: "POST",
@@ -2451,7 +2451,7 @@ export function continueDiscussionTurn(id: string, turnId: string): Promise<Ques
 export function branchQuestionDiscussion(id: string, turnId: string, requestKey: string): Promise<QuestionDiscussion> {
   return request(`/api/learning/discussions/${id}/branches`, { method: 'POST', body: JSON.stringify({ turn_id: turnId, request_key: requestKey }) });
 }
-export function sendDiscussionMessage(id: string, content: string, requestKey: string, retry = false, versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_turn_id?: string; regenerate_turn_id?: string; parent_turn_id?: string; search?: SearchSelection; public_search_query?: string; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {}): Promise<QuestionDiscussion> {
+export function sendDiscussionMessage(id: string, content: string, requestKey: string, retry = false, versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_turn_id?: string; regenerate_turn_id?: string; parent_turn_id?: string; search?: SearchSelection; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {}): Promise<QuestionDiscussion> {
   return request(`/api/learning/discussions/${id}/messages`, { method: 'POST', body: JSON.stringify({ content, request_key: requestKey, retry, ...versions }) });
 }
 export function recordDiscussionHelpDisplay(discussionId: string, turnId: string, characters: number): Promise<HelpRecord> {

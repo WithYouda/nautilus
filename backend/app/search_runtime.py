@@ -161,15 +161,13 @@ class SearchToolset:
             policy += '\n' + self.knowledge.policy
         if strict_only:
             policy += '本轮答案依据仅限明确选用的资料和知识库，资料不足时说明缺口，不得用其他来源填补。'
-        self.policy_query = policy_public_query if policy_public_query is not None else (
-            self._outbound.public_query if self._outbound else None)
+        # Older resumable runs retain their frozen tool policy; new runs use model queries.
+        self.policy_query = policy_public_query
         if self._web and self.policy_query:
             policy += " 用户指定的本轮检索词是：" + json.dumps(self.policy_query, ensure_ascii=False) + "。搜索时原样使用。"
         self._filters = self._run.selection.get("parameters", {}) if self._web else {}
         if self._filters:
             policy += " 用户已选筛选条件（工具执行时优先保留）：" + json.dumps(self._filters, ensure_ascii=False)
-        if self._web and self._run.selection.get("query"):
-            policy += " 兼容旧客户端的可选查询提示（仍由你判断是否需要及如何检索）：" + self._run.selection["query"]
         self.policy = policy
         self.messages = self.prompt_with(self._input_messages)
         self.attempts = 0

@@ -6,7 +6,7 @@ import { authorize } from './fact-helpers';
 const out = fileURLToPath(new URL('../../tmp/search-settings-v20', import.meta.url));
 const pickerOf = (page: Page) => page.getByRole('dialog', { name: '联网搜索选择', exact: true });
 const managerOf = (page: Page) => page.getByRole('dialog', { name: '联网搜索设置', exact: true });
-async function setup(page: Page) {
+async function setup(page: Page, withDeepSeek = false) {
   await page.setViewportSize({ width: 390, height: 844 });
   await authorize(page);
   expect((await page.request.put('/api/ai/provider', { data: {
@@ -15,7 +15,7 @@ async function setup(page: Page) {
   } })).ok()).toBeTruthy();
   const before = await (await page.request.get('/api/search/settings')).json();
   expect((await page.request.put('/api/search/settings', { data: { ...before,
-    services: [{ id: 'bing-ui-check', kind: 'bing', name: 'Bing', options: { language: 'ja-JP' } },
+    services: [...(withDeepSeek ? [{id: 'deepseek-ui', kind: 'deepseek', name: 'DeepSeek', options: {}}] : []), { id: 'bing-ui-check', kind: 'bing', name: 'Bing', options: { language: 'ja-JP' } },
       { id: 'exa-ui-check', kind: 'exa', name: 'Exa', options: {}, secret_updates: { api_key: 'synthetic-exa-key' } }],
     selected_service_id: 'bing-ui-check',
   } })).ok()).toBeTruthy();
@@ -53,10 +53,9 @@ test('search choices remain open through persisted saves; nested exits and froze
   await expect(picker).toBeVisible();
   await picker.getByRole('button', { name: /^高级参数/ }).click();
   const type = picker.getByRole('combobox', { name: '搜索类型' });
-  await type.selectOption('deep'); await expect(type).toBeEnabled();
+  await type.click(); await page.getByRole('option', { name: 'deep', exact: true }).click(); await expect(type).toBeEnabled();
   await expect.poll(async () => (await read()).search_override?.parameters?.type).toBe('deep');
-  await expect(picker.getByRole('button', { name: /^指定检索词/ })).toHaveAttribute('aria-expanded', 'true');
-  await picker.getByRole('textbox', { name: '指定检索词' }).fill('Python 官方文档');
+  await expect(picker.getByText('指定检索词')).toHaveCount(0);
   await picker.locator('.search-disclosure').filter({ has: page.getByRole('button', { name: /^高级参数/ }) }).getByRole('button', { name: /^高级参数/ }).click();
   await picker.evaluate(n => { n.scrollTop = 0; });
   await picker.evaluate(n => Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
@@ -66,7 +65,6 @@ test('search choices remain open through persisted saves; nested exits and froze
   await expect(picker.locator('.search-mode-art')).toBeVisible();
   await expect(picker.getByText('当前联网方式', { exact: true })).toHaveCount(0);
   await expect(picker.locator('.search-mode-hint')).toHaveCount(0);
-  expect(await picker.locator('.search-picker-service-list button.is-active').evaluate(n => getComputedStyle(n).backgroundImage)).toBe(await picker.locator('.search-query-disclosure').evaluate(n => getComputedStyle(n).backgroundImage));
   await mode(page, '关闭'); await mode(page, '模型内置');
   await expect(picker.locator('.search-model-monogram')).toBeVisible();
   await page.screenshot({ path: `${out}/native-mode-390.png`, animations: 'disabled' });
@@ -159,4 +157,48 @@ test('search settings deep link preserves all services, configuration, secrets, 
   await expect(manager).toHaveCount(0); await expect(pickerOf(page)).toBeVisible();
   await expect(pickerOf(page)).not.toHaveAttribute('inert'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await expect(page.getByLabel('输入学习问题', { exact: true })).toBeEnabled(); expect(errors).toEqual([]);
+});
+
+test('search saves keep the background still and DeepSeek choices open in place', async ({ page }) => {
+  const id = await setup(page, true), picker = pickerOf(page);
+  const input = page.locator('#ai-learning-question');
+  const original = await input.getAttribute('placeholder');
+  const parent = page.locator('.composer-more-drawer').getByRole('button', { name: /^联网搜索：/ ,includeHidden: true});
+  const originalLabel = await parent.getAttribute('aria-label');
+  const initialDocument = await page.evaluate(() => performance.timeOrigin);
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/conversation-state/conversation/' + id, async route => {
+    if (route.request().method() === 'PUT') await wait;
+    await route.continue();
+  });
+  const writing = page.waitForRequest(r => r.method()==='PUT' && r.url().endsWith('/'+id));
+  await picker.getByRole('button', { name: '外部服务',exact:true }).click();
+  await writing;
+  try {
+    await expect(input).toBeEnabled();
+    await expect(input).toHaveAttribute('placeholder', original!);
+    await expect(parent).toHaveAttribute('aria-label', originalLabel!);
+  } finally { release(); }
+  await picker.getByRole('button',{name:'DeepSeek',exact:true}).click();
+  await picker.getByRole('button',{name:/^高级参数/}).click();
+  const choice = picker.getByRole('combobox',{name:'包含网页正文'});
+  await choice.click();
+  await expect(page.getByRole('listbox',{name:'包含网页正文'})).toBeVisible();
+  await page.getByRole('option',{name:'是',exact:true}).click();
+  await expect(choice).toHaveText('是');
+  await expect(picker.getByText('指定检索词')).toHaveCount(0);
+  await expect(page.locator('.scene-composer-toolbar .active-search-button')).toHaveCount(0);
+  await expect.poll(async()=> (await (await page.request.get('/api/conversation-state/conversation/'+id)).json()).search_override?.parameters?.need_content).toBe(true);
+  await choice.click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button',{name:'搜索设置'}).click();
+  const manager = managerOf(page);
+  await manager.getByRole('button',{name:'添加搜索服务',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'添加搜索服务'})).toBeVisible();
+  await expect(page.locator('.search-add-layer')).toHaveCSS('backdrop-filter','none');
+  await expect(page.locator('.search-management-layer .search-settings-dialog')).toHaveCSS('filter','none');
+  expect(await page.evaluate(()=>performance.timeOrigin)).toBe(initialDocument);
 });

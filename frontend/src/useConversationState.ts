@@ -34,6 +34,7 @@ export default function useConversationState(kind: MaterialKind, identity: strin
   const key = id && identity ? `${kind}:${identity}:${id}` : null;
   const [snapshot, setSnapshot] = useState<ConversationState>({ ...blank(), initialized: false, revision: 0, issues: [] });
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [savingSearch, setSavingSearch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [migration, setMigration] = useState<LegacyState | null>(null);
   const [error, setError] = useState('');
@@ -70,7 +71,7 @@ export default function useConversationState(kind: MaterialKind, identity: strin
 
   useEffect(() => {
     let active = true;
-    setMigration(null); setError(''); setNotice(''); setBusy(false); saving.current = false;
+    setMigration(null); setError(''); setNotice(''); setBusy(false); setSavingSearch(false); saving.current = false;
     loadedRef.current = null; setLoadedKey(null);
     if (!key || !id || !identity) {
       const value = { ...blank(), initialized: false, revision: 0, issues: [] };
@@ -119,7 +120,8 @@ export default function useConversationState(kind: MaterialKind, identity: strin
     }
     if (saving.current || loadedRef.current !== key) return false;
     const target = key;
-    saving.current = true; setBusy(true); setError(''); setNotice('');
+    const setPending = Object.keys(patch).length === 1 && 'search_override' in patch ? setSavingSearch : setBusy;
+    saving.current = true; setPending(true); setError(''); setNotice('');
     try {
       const value = await putConversationState(kind, id, { ...stateRef.current, ...patch }, initial ? 0 : stateRef.current.revision);
       if (keyRef.current === target) { apply(value, target); setMigration(null); }
@@ -129,7 +131,7 @@ export default function useConversationState(kind: MaterialKind, identity: strin
       if (isStateConflict(reason)) await reload(true);
       else setError(reason instanceof Error ? `状态未保存：${reason.message}` : '状态未保存，请重试。');
       return false;
-    } finally { if (keyRef.current === target) { saving.current = false; setBusy(false); } }
+    } finally { if (keyRef.current === target) { saving.current = false; setPending(false); } }
   }
   // Called only for a newly created conversation, before it is activated.
   async function initializeNew(targetId: string, values?: Partial<ConversationStateValues>) {
@@ -140,6 +142,7 @@ export default function useConversationState(kind: MaterialKind, identity: strin
     return value;
   }
   function revisionFor(targetId: string) {
+    if (saving.current) throw new Error('设置正在保存，请稍后发送。');
     if (id === targetId && loadedRef.current === key && stateRef.current.initialized) return stateRef.current.revision;
     const fresh = newStates.current.get(targetId);
     if (fresh) return fresh.revision;
@@ -167,7 +170,7 @@ export default function useConversationState(kind: MaterialKind, identity: strin
   const preview = migration ? { ...snapshot, ...migration } : snapshot;
   return { teachingDefault, snapshot: preview, sourceScope: preview.source_scope, ready, busy, migration, error, notice,
     blocked: !ready || snapshot.issues.length > 0,
-    search: { value: preview.search_override ?? defaults, overridden: preview.search_override !== null, ready,
+    search: { value: preview.search_override ?? defaults, overridden: preview.search_override !== null, ready: ready && !savingSearch,
       change: (value: SearchSelection) => { void save({ search_override: value }); }, reset: () => { void save({ search_override: null }); }, error: '' },
     save, reload, retryLoad, initializeNew, revisionFor,
     confirmMigration: () => migration && !migration.unreadable && void save(migration, true),
