@@ -236,7 +236,23 @@ class ProviderTestRequest(BaseModel):
         return trimmed or None
 
 
+class BalanceSettings(BaseModel):
+    interval_minutes: Literal[0, 15, 30, 60, 360, 1440] = 0
+    after_reply: bool = True
+    method: Literal['GET','POST'] = 'GET'
+    url: str = Field(max_length=1000)
+    header: str = Field(default='Authorization: Bearer {{apiKey}}', max_length=2048)
+    path: str = Field(min_length=1, max_length=250)
+    body: str = Field(default='', max_length=4096)
+
+
+    def for_provider(self, base_url):
+        import json
+        return json.dumps({**self.model_dump(), 'provider_base_url': base_url})
+
+
 class ProviderCreateRequest(ProviderSaveRequest):
+    balance_settings: BalanceSettings | None = None
     model_ids: list[str] | None = Field(default=None, max_length=512)
     connection_settings: dict | None = None
     reasoning_settings: dict | None = None
@@ -245,6 +261,7 @@ class ProviderCreateRequest(ProviderSaveRequest):
 
 
 class ProviderUpdateRequest(BaseModel):
+    balance_settings: BalanceSettings | None = None
     model_ids: list[str] | None = Field(default=None, max_length=512)
     connection_settings: dict | None = None
     reasoning_settings: dict | None = None

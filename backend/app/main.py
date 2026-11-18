@@ -166,6 +166,8 @@ def create_app(
         # Reads may enter through either a provider or a material transaction.
         # Use the databases' reentrant gate before dependent services cache locks.
         conversation_service._provider_lock = workspace_gate.lock
+        from .provider_balance import ProviderBalances
+        conversation_service.balances = ProviderBalances(conversation_service, provider_transport)
         conversation_service.generative_ui = GenerativeUIService(credential_store, transport=provider_transport)
         search_service = SearchService(credential_store, transport=provider_transport)
         outbound_approvals = OutboundApprovals()
@@ -357,6 +359,7 @@ def create_app(
             await graph_service.shutdown()
             await discussion_service.shutdown()
             await ai_run_manager.shutdown()
+            await conversation_service.balances.shutdown()
             await suggestions.shutdown()
             await ocr_service.shutdown()
             diagnostic_service.record(identity['id'], module='system', event='service.stopped')

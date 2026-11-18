@@ -847,6 +847,8 @@ class QuestionDiscussionService:
                         (json.dumps(current_snapshot, ensure_ascii=False), turn_id))
                 from .branch_maps import name_new_discussion_turn
                 name_new_discussion_turn(c, discussion_id, turn_id)
+            if balances := getattr(self.chats, 'balances', None):
+                balances.after_reply(owner, profile.get('id'))
             if self.suggestions:
                 self.suggestions.schedule(owner, 'discussion', discussion_id, turn_id)
         except BaseException as error:

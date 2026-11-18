@@ -148,12 +148,15 @@ def create_provider(
         with service._provider_lock:
             prepared, view, protocol = _prepare_reasoning(request, identity['id'], payload.model_dump(), settings=payload.reasoning_settings)
             validate_configuration(view, protocol)
+            if payload.balance_settings is not None:
+                validate_balance_settings(payload.balance_settings)
             provider = service.create_provider(
                 identity["id"], display_name=payload.display_name, base_url=payload.base_url,
                 model=payload.model, api_key=payload.api_key, enabled=payload.enabled,
                 is_default=payload.is_default, request_timeout_seconds=payload.request_timeout_seconds,
                 api_protocol=payload.api_protocol,
                 reasoning_config=prepared, connection_settings=payload.connection_settings, model_ids=payload.model_ids,
+                balance_settings=payload.balance_settings,
             )
     except ConversationError as error:
         _raise(error)
@@ -172,6 +175,9 @@ def update_provider(
         service = conversation_service(request)
         with service._provider_lock:
             changes = payload.model_dump(exclude_unset=True)
+            if payload.balance_settings is not None:
+                validate_balance_settings(payload.balance_settings)
+                changes['balance_settings'] = payload.balance_settings
             settings = changes.pop('reasoning_settings', None)
             prepared, view, protocol = _prepare_reasoning(request, identity['id'], changes, provider_id, settings)
             if settings is not None or {'model', 'base_url', 'api_protocol'} & changes.keys():
@@ -845,7 +851,7 @@ def display_timing(run_id: str, payload: ClientDisplayTiming, request: Request,
     return {'recorded': True}
 
 
-from ..model_extras import HostedTools, BalanceSettings, balance_request, get_balance_settings, query_balance, read_tools
+from ..model_extras import HostedTools, BalanceSettings, validate_balance_settings, get_balance_settings, read_tools
 
 
 @router.get("/model-ability-specs")
@@ -880,7 +886,8 @@ def read_balance_settings(provider_id: str, request: Request, response: Response
     response.headers["Cache-Control"] = "no-store"
     try:
         profile = service._provider_by_id(identity["id"], provider_id)
-        return get_balance_settings(service.credentials, profile)
+        settings = get_balance_settings(service.credentials, profile)
+        return {**settings.model_dump(), 'last_balance': service.balances.last(profile, settings)}
     except ConversationError as error:
         _raise(error)
 
@@ -889,9 +896,10 @@ def read_balance_settings(provider_id: str, request: Request, response: Response
 def put_balance_settings(provider_id: str, payload: BalanceSettings, request: Request, identity=Depends(current_identity)):
     service = conversation_service(request)
     try:
-        service._provider_by_id(identity["id"], provider_id)
-        balance_request(payload, '')
-        service.credentials.set('balance:' + provider_id, payload.model_dump_json())
+        with service._provider_lock:
+            profile = service._provider_by_id(identity["id"], provider_id)
+            validate_balance_settings(payload)
+            service.credentials.set('balance:' + provider_id, payload.for_provider(profile['base_url']))
         return {"ok": True}
     except ConversationError as error:
         _raise(error)
@@ -902,12 +910,24 @@ async def provider_balance(provider_id: str, request: Request, response: Respons
     service = conversation_service(request)
     response.headers["Cache-Control"] = "no-store"
     try:
-        profile = service._provider_by_id(identity["id"], provider_id)
-        key = service._read_key(profile["credential_key"])
-        if not key:
-            raise ConversationError('请先保存提供方密钥')
-        return await query_balance(get_balance_settings(service.credentials, profile), key,
-                                   transport=ai_run_manager(request).transport)
+        return await service.balances.refresh(identity['id'], provider_id, 'manual')
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.post("/balance-tick")
+async def balance_tick(request: Request, identity=Depends(current_identity)):
+    return await conversation_service(request).balances.tick(identity['id'])
+
+
+@router.get("/providers/{provider_id}/balance-last")
+def last_balance(provider_id: str, request: Request, response: Response, identity=Depends(current_identity)):
+    service = conversation_service(request)
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        with service._provider_lock:
+            profile = service._provider_by_id(identity['id'], provider_id)
+            return service.balances.last(profile, get_balance_settings(service.credentials, profile))
     except ConversationError as error:
         _raise(error)
 

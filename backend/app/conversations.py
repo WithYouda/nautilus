@@ -530,6 +530,14 @@ class ConversationService:
         public["models"] = self.list_models(identity_id, provider_id)
         return public
 
+    def _bind_legacy_balance(self, profile):
+        key = 'balance:' + profile['id']
+        raw = self.credentials.get(key)
+        if raw:
+            stored = json.loads(raw)
+            if 'provider_base_url' not in stored:
+                self.credentials.set(key, json.dumps({**stored, 'provider_base_url': profile['base_url']}))
+
     def save_provider(
         self,
         identity_id: str,
@@ -605,6 +613,8 @@ class ConversationService:
                 profile_id = profile["id"]
                 credential_key = profile["credential_key"]
                 old_secret = self._read_key(credential_key)
+                if profile['base_url'] != base_url:
+                    self._bind_legacy_balance(profile)
                 if api_key:
                     self._store_key(credential_key, api_key)
                 elif not old_secret:
@@ -734,6 +744,7 @@ class ConversationService:
         reasoning_config: dict | None = None,
         connection_settings: dict | None = None,
         model_ids: list[str] | None = None,
+        balance_settings=None,
     ) -> dict[str, Any]:
         """创建独立 provider；旧单数接口仍走 save_provider。"""
         try:
@@ -753,6 +764,8 @@ class ConversationService:
         self._store_key(credential_key, api_key)
         now = _now()
         try:
+            if balance_settings is not None:
+                self.credentials.set('balance:' + provider_id, balance_settings.for_provider(normalized_url))
             if advanced is not None:
                 self.credentials.set(connection_key(provider_id), json.dumps(advanced))
             with self.database.transaction() as connection:
@@ -774,6 +787,8 @@ class ConversationService:
                 )
                 self._apply_model_selection(connection, provider_id, model_ids, model, now)
         except Exception as error:
+            if balance_settings is not None:
+                self._restore_key('balance:' + provider_id, None)
             self._restore_key(credential_key, None)
             self._restore_key(connection_key(provider_id), None)
             raise ConversationError("无法保存提供方配置") from error
@@ -815,6 +830,11 @@ class ConversationService:
         advanced = self.connection_settings(profile, changes['connection_settings']) if changes.get('connection_settings') is not None else None
         old_advanced = self.credentials.get(connection_key(provider_id)) if advanced is not None else None
         advanced_changed = advanced is not None and advanced != (json.loads(old_advanced) if old_advanced else {'headers': {}, 'model_urls': {}})
+        balance = changes.get('balance_settings')
+        if base_url != profile['base_url']:
+            self._bind_legacy_balance(profile)
+        balance_key = 'balance:' + provider_id
+        old_balance = self.credentials.get(balance_key) if balance is not None else None
         old_secret = self._read_key(profile["credential_key"])
         if changes.get("api_key"):
             self._store_key(profile["credential_key"], changes["api_key"])
@@ -830,6 +850,8 @@ class ConversationService:
         )
         now = _now()
         try:
+            if balance is not None:
+                self.credentials.set(balance_key, balance.for_provider(base_url))
             if advanced_changed:
                 self.credentials.set(connection_key(provider_id), json.dumps(advanced))
             with self.database.transaction() as connection:
@@ -852,6 +874,8 @@ class ConversationService:
                 )
                 self._apply_model_selection(connection, provider_id, changes.get("model_ids"), model, now)
         except Exception as error:
+            if balance is not None:
+                self._restore_key(balance_key, old_balance)
             if advanced_changed:
                 self._restore_key(connection_key(provider_id), old_advanced)
             if changes.get("api_key"):
@@ -880,28 +904,35 @@ class ConversationService:
         return public
 
     def delete_provider_by_id(self, identity_id: str, provider_id: str) -> None:
-        profile = self._provider_by_id(identity_id, provider_id)
-        if profile["is_default"]:
-            raise ConversationError("请先将其他提供方设为默认后再删除当前默认提供方")
-        self._delete_provider_profile(identity_id, profile)
+        with self._provider_lock:
+            profile = self._provider_by_id(identity_id, provider_id)
+            if profile["is_default"]:
+                raise ConversationError("请先将其他提供方设为默认后再删除当前默认提供方")
+            self._delete_provider_profile(identity_id, profile)
 
     def _delete_provider_profile(self, identity_id: str, profile: dict[str, Any]) -> None:
         credential_key = profile["credential_key"]
         old_secret = self._read_key(credential_key)
         advanced_key = connection_key(profile['id'])
         old_advanced = self.credentials.get(advanced_key)
+        balance_values = {prefix + profile['id']: self.credentials.get(prefix + profile['id'])
+                          for prefix in ('balance:', 'balance-last:')}
         try:
             self.credentials.delete(credential_key)
             self.credentials.delete(advanced_key)
+            for key in balance_values:
+                self.credentials.delete(key)
             now = _now()
             with self.database.transaction() as connection:
                 connection.execute(
-                    "UPDATE provider_profile SET deleted_at = ?, updated_at = ? WHERE id = ? AND identity_id = ?",
+                    "UPDATE provider_profile SET deleted_at = ?, is_default = 0, updated_at = ? WHERE id = ? AND identity_id = ?",
                     (now, now, profile["id"], identity_id),
                 )
         except Exception as error:
             self._restore_key(credential_key, old_secret)
             self._restore_key(advanced_key, old_advanced)
+            for key, value in balance_values.items():
+                self._restore_key(key, value)
             raise ConversationError("无法删除提供方配置") from error
 
     def delete_provider(self, identity_id: str) -> bool:
@@ -909,27 +940,7 @@ class ConversationService:
             row = self._provider_row(identity_id)
             if not row:
                 return False
-            profile = dict(row)
-            credential_key = profile["credential_key"]
-            old_secret = self._read_key(credential_key)
-            advanced_key = connection_key(profile['id'])
-            old_advanced = self.credentials.get(advanced_key)
-            try:
-                self.credentials.delete(credential_key)
-                self.credentials.delete(advanced_key)
-            except CredentialError as error:
-                raise ConversationError(str(error)) from error
-            try:
-                now = _now()
-                with self.database.transaction() as connection:
-                    connection.execute(
-                        "UPDATE provider_profile SET deleted_at = ?, is_default = 0, updated_at = ? WHERE id = ?",
-                        (now, now, profile["id"]),
-                    )
-            except Exception as error:
-                self._restore_key(credential_key, old_secret)
-                self._restore_key(advanced_key, old_advanced)
-                raise ConversationError("无法删除提供方配置") from error
+            self._delete_provider_profile(identity_id, dict(row))
             return True
 
     def _store_key(self, credential_key: str, api_key: str) -> None:

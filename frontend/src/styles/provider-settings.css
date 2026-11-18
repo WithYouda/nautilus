@@ -128,3 +128,28 @@
 .probe-jumps {padding:4px 8px;flex:none}
 .probe-jumps button {display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:32px;padding:3px 12px 3px 8px;border:1px solid #8996a4;border-radius:8px;font-size:14px;overflow-wrap:anywhere}
 .probe-jumps :is(img,b) {width:16px;height:16px;line-height:16px;object-fit:contain}
+
+.provider-balance {border-top:1px solid var(--provider-line)}
+.balance-heading {display:flex;align-items:center;gap:4px;padding-top:6px}
+.balance-heading h3 {flex:1;min-width:0;margin:0}
+.balance-heading h3 button {width:100%;min-height:54px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 7px;padding:7px 0;border:0;background:none;text-align:left}
+.balance-caption {display:inline-flex;align-items:center;gap:4px;color:var(--provider-ink);font-size:16px;font-weight:550}
+.balance-heading [aria-expanded=true] .balance-caption svg {transform:rotate(90deg)}
+.balance-amount {display:inline-flex;align-items:baseline;gap:7px;max-width:100%;font-variant-numeric:tabular-nums}
+.balance-amount strong {font-size:17px;font-weight:600;color:#b23a30;overflow-wrap:anywhere}
+.balance-amount small {white-space:nowrap;font-size:12px;font-weight:400;color:var(--provider-muted)}
+.balance-heading .balance-refresh {display:grid;place-items:center;flex:none;width:40px;min-height:44px;border:0;background:none;color:var(--provider-accent)}
+.balance-refresh svg {box-sizing:content-box;padding:7px;border-radius:50%;background:#edf3f8}
+.balance-refresh .spinning {animation:balance-refresh-turn 1s linear infinite}
+@keyframes balance-refresh-turn {to{transform:rotate(360deg)}}
+.balance-panel {padding-top:9px}
+.balance-panel fieldset {display:grid;gap:10px;padding:0;margin:0;border:0;min-width:0}
+.balance-panel h4 {margin:0;color:var(--provider-accent);font-size:15px;line-height:1.5;font-weight:400}
+.balance-request {display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
+.provider-page .balance-panel .field {font-size:14px;font-weight:400}
+.balance-panel summary,.balance-panel a {color:var(--provider-accent)}
+.balance-panel summary {cursor:pointer;font-size:13px;padding:8px 0}
+.balance-panel h4.balance-auto {margin-top:5px;border-top:1px solid var(--provider-line);padding-top:15px}
+.balance-panel .balance-option {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.balance-option .search-inline-select {width:auto;min-width:92px;background:#edf3f8;color:var(--provider-accent)}
+.provider-fields .balance-panel .balance-code {font:13px/1.5 ui-monospace,Consolas,monospace}

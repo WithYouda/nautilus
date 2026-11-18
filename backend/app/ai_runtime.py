@@ -458,6 +458,8 @@ class AiRunManager:
                 raise ProviderError('提供方没有返回回答正文', kind='empty_response')
             self._finish(state, "canceled" if state.cancel_requested else "succeeded")
             if state.status == "succeeded":
+                if balances := getattr(self.conversations, 'balances', None):
+                    balances.after_reply(state.identity_id, snapshot['provider']['id'])
                 self._schedule_automatic_title(state, config)
                 if self.suggestions:
                     self.suggestions.schedule(state.identity_id, 'conversation', state.conversation_id, state.response_message_id)

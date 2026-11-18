@@ -338,6 +338,7 @@ export type ModelOptions = {
 };
 export type ProviderConnection = { model_options?: Record<string,ModelOptions>; headers: Record<string, string | null>; model_urls: Record<string, string> };
 export type AiProviderInput = {
+  balance_settings?: BalanceSettings;
   model_ids?: string[];
   connection_settings?: ProviderConnection;
   display_name: string;
@@ -2597,9 +2598,12 @@ export const confirmBranchComparison = (preview_id: string, title: string, selec
 export type HostedTools = {image_generation:boolean;url_context:boolean;image_model:string};
 export const getHostedTools = () => request<HostedTools>('/api/ai/hosted-tools');
 export const saveHostedTools = (settings:HostedTools) => request<HostedTools>('/api/ai/hosted-tools',{method:'PUT',body:JSON.stringify(settings)});
-export type BalanceSettings = {method:'GET'|'POST';url:string;header:string;path:string;body:string};
+export type BalanceSnapshot = {amount:string;currency:string|null;updated_at:number};
+export type BalanceSettings = {interval_minutes:number;after_reply:boolean;method:'GET'|'POST';url:string;header:string;path:string;body:string};
 const balancePath=(provider:string)=>'/api/ai/providers/'+encodeURIComponent(provider)+'/balance';
-export const getBalanceSettings=(provider:string)=>request<BalanceSettings>(balancePath(provider)+'-settings');
+export const getBalanceSettings=(provider:string)=>request<BalanceSettings & {last_balance:BalanceSnapshot|null}>(balancePath(provider)+'-settings');
+export const getLastBalance=(provider:string)=>request<BalanceSnapshot|null>(balancePath(provider)+'-last');
+export const tickBalances=()=>request<{next_seconds:number|null;providers:string[]}>('/api/ai/balance-tick',{method:'POST',body:'{}'});
 export const setBalanceSettings=(provider:string,settings:BalanceSettings)=>request(balancePath(provider)+'-settings',{method:'PUT',body:JSON.stringify(settings)});
 export const queryBalance=(provider:string)=>request<{amount:string;currency:string|null}>(balancePath(provider),{method:'POST',body:'{}'});
 

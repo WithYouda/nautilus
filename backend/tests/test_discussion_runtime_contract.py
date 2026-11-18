@@ -1,5 +1,6 @@
 """Execution configuration belongs to the accepted discussion answer version."""
 import json
+from unittest.mock import Mock, call
 
 import httpx
 import pytest
@@ -29,6 +30,7 @@ async def room(db):
 @pytest.mark.asyncio
 async def test_acceptance_freezes_model_before_requests_and_new_versions_use_new_selection(learning_database):
     service, _, discussion_id = await room(learning_database)
+    service.chats.balances = Mock()
     settings = dict(profile={'id': 'profile-one', 'config_version': 7}, config=ProviderConfig(
         base_url='https://first.example/v1', model='first-model', api_key='synthetic-secret-key',
         timeout_seconds=31))
@@ -80,6 +82,8 @@ async def test_acceptance_freezes_model_before_requests_and_new_versions_use_new
     service.chats.provider_runtime = unavailable
     replay = service.start(IDENTITY, discussion_id, '解释这一小点', 'original')
     assert len(replay['turns']) == 2 and len(calls) == 4
+    assert service.chats.balances.after_reply.call_args_list == [
+        call(IDENTITY['id'], 'profile-one'), call(IDENTITY['id'], 'profile-two')]
     assert snapshot(learning_database, turn_id) == original_snapshot
     with pytest.raises(DomainError, match='idempotency_conflict'):
         service.start(IDENTITY, discussion_id, '另一个问题', 'original')

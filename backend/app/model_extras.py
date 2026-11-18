@@ -6,13 +6,14 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import Literal
 
 from .conversations import ConversationError
 from .learning_domain import DomainError
 from .material_files import prepare_material_file
 from .providers import ProviderError
+from .schemas import BalanceSettings
 
 
 class HostedTools(BaseModel):
@@ -43,24 +44,23 @@ def save_generated_image(service, identity, conversation_id, encoded):
     return f"\n\n![生成图片](/api/materials/conversation/{conversation_id}/versions/{version['id']}/preview/1)\n\n"
 
 
-class BalanceSettings(BaseModel):
-    method: Literal['GET','POST'] = 'GET'
-    url: str = Field(max_length=1000)
-    header: str = Field(default='Authorization: Bearer {{apiKey}}', max_length=2048)
-    path: str = Field(min_length=1, max_length=250)
-    body: str = Field(default='', max_length=4096)
-
-
 def get_balance_settings(store, profile):
     raw = store.get('balance:' + profile['id'])
     if raw:
-        return BalanceSettings.model_validate_json(raw)
+        stored = json.loads(raw)
+        if stored.get('provider_base_url', profile['base_url']) == profile['base_url']:
+            return BalanceSettings.model_validate(stored)
     host = urlsplit(profile['base_url']).hostname
     if host == 'api.deepseek.com':
         return BalanceSettings(url='https://api.deepseek.com/user/balance', path='balance_infos[0].total_balance')
     if host in ('api.moonshot.cn','api.moonshot.ai'):
         return BalanceSettings(url=f'https://{host}/v1/users/me/balance', path='data.available_balance')
     return BalanceSettings(url='', path='data.balance')
+
+
+def validate_balance_settings(settings):
+    if settings.url or settings.interval_minutes:
+        balance_request(settings, '')
 
 
 def balance_request(settings, key):

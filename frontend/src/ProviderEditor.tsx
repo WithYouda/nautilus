@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, Check, ChevronRight, CirclePlus, Copy, Download, Eye, EyeOff, FlaskConical, KeyRound, MoreHorizontal, Package, Plus, Search, Settings2, Share2, SlidersHorizontal, Save, Cable, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { getModelAbilitySpecs, type AbilitySpecs, type AbilityFlags, actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions } from './api';
-import {BalancePage} from "./ProviderExtras";
+import { getModelAbilitySpecs, type AbilitySpecs, type AbilityFlags, actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions, type BalanceSettings, setBalanceSettings } from './api';
+import ProviderBalance from "./ProviderBalance";
 import { useProbePreferences, type QuotaCache } from './ProbeModelPicker';
 import ConnectionTestDialog from "./ConnectionTestDialog";
 import ProviderModelForm, { ModelCardContent, modelProperties, resolveAbilities } from './ProviderModelForm';
@@ -49,7 +49,8 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   const {profile,preset,imported}=target;
   const pickerLayout = useProbePreferences(profile?.id);
   const quotaCache: QuotaCache = useRef(null);
-  const [balance,setBalance]=useState(false);
+  const [balanceDraft,setBalanceDraft]=useState<BalanceSettings|null>(null);
+  const [balanceRevision,setBalanceRevision]=useState(0);
   const [name,setName]=useState(profile?.display_name??imported?.name??preset?.name??'');
   const [url,setUrl]=useState(profile?.base_url??imported?.url??preset?.url??'');
   const [protocol,setProtocol]=useState<AiApiProtocol>(profile?.api_protocol??imported?.protocol??preset?.protocol??'openai_compatible');
@@ -113,7 +114,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   const reasoning=useProviderReasoningDraft(reasoningTarget,!!model && !!url);
   function touch(){setDirty(true);setNotice('');setError('');}
   function closeSheet(){if(busy)return;setSheet(null);setCode('');setCodeText(false);}
-  useEffect(()=>{back.current=()=>{if(!busy){if(dirty)setSheet('discard');else onBack();}};return()=>{back.current=null;};},[dirty,busy,back,onBack]);
+  useEffect(()=>{back.current=()=>{if(!busy){if(dirty||balanceDraft)setSheet('discard');else onBack();}};return()=>{back.current=null;};},[dirty,balanceDraft,busy,back,onBack]);
   function selectTab(next:Tab){setTab(next);setNotice('');}
   function chooseModels(values:string[]) {touch();setModels(values);if(!values.includes(model))setModel(values[0]??'');}
   function runtime() {
@@ -151,12 +152,18 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
     return ()=>window.clearTimeout(timer);
   },[toast]);
   const save=()=>run(async()=>{
+    if(profile && balanceDraft && !dirty){
+      await setBalanceSettings(profile.id,balanceDraft);
+      setBalanceDraft(null);setBalanceRevision(n=>n+1);quotaCache.current=null;setToast('保存成功');
+      window.dispatchEvent(new Event('nautilus:model-settings-changed'));
+      return;
+    }
     if(!name.trim()){setTab('配置');throw Error('请填写提供方名称');}
     if(!model){setTab('模型');throw Error('请先获取或手动添加模型');}
     if(reasoning.blocked){setTab('高级设置');throw Error(reasoning.error||reasoning.issue||(reasoning.loading?'正在读取思考设置':'请选择默认思考强度'));}
-    const data={...runtime(),model,model_ids:models,display_name:name.trim(),enabled,is_default:isDefault,reasoning_settings:reasoning.settings};
+    const data={...runtime(),...(balanceDraft?{balance_settings:balanceDraft}:{}),model,model_ids:models,display_name:name.trim(),enabled,is_default:isDefault,reasoning_settings:reasoning.settings};
     const result=profile?await updateAiProvider(profile.id,data):await createAiProvider(data);
-    if(alive.current){quotaCache.current=null;setDirty(false);setKey('');setReveal(false);onSaved(result.provider);setToast('保存成功');}
+    if(alive.current){quotaCache.current=null;setBalanceDraft(null);setDirty(false);setKey('');setReveal(false);onSaved(result.provider);setToast('保存成功');}
   });
   const share=()=>run(async()=>{
     if(!profile)return;
@@ -179,13 +186,16 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
       {tab==='配置'&&<><section className="provider-group">
         <label className="field">名称<input value={name} maxLength={80} onChange={e=>{touch();setName(e.target.value);}} placeholder="提供方名称"/></label>
         <label className="field">接口协议<SearchSelect label="接口协议" value={protocol} options={Object.entries(protocolNames).map(([value,label])=>({value,label}))} onChange={v=>{touch();setProtocol(v as AiApiProtocol);}}/></label>
-        <label className="field">API 地址<input type="url" autoCapitalize="none" spellCheck={false} value={url} onChange={e=>{touch();setUrl(e.target.value);}} placeholder="https://…"/></label>
+        <label className="field">API 地址<input type="url" autoCapitalize="none" spellCheck={false} value={url} onChange={e=>{touch();setUrl(e.target.value);setBalanceDraft(null);}} placeholder="https://…"/></label>
         <label className="field">API 密钥<span className="provider-secret"><KeyRound size={16}/><input type={reveal?'text':'password'} aria-label="API 密钥" autoComplete="off" spellCheck={false} value={key} onChange={e=>{touch();setKey(e.target.value);}} placeholder={profile?.has_api_key?`已保存 ${profile.api_key_masked}`:'输入密钥'}/><button type="button" aria-label={reveal?'隐藏输入的密钥':'显示输入的密钥'} onClick={()=>setReveal(!reveal)}>{reveal?<EyeOff size={17}/>:<Eye size={17}/>}</button></span></label>
       </section><section className="provider-group">
         <label className="provider-switch-row">启用提供方<input type="checkbox" role="switch" checked={enabled} onChange={e=>{touch();setEnabled(e.target.checked);}}/></label>
         <label className="provider-switch-row">默认提供方<input type="checkbox" role="switch" checked={isDefault} onChange={e=>{touch();setDefault(e.target.checked);}}/></label>
         <label className="field">默认模型{models.length?<SearchSelect label="默认模型" value={model} options={models.map(id=>({value:id,label:properties(id).name}))} onChange={v=>{touch();setModel(v)}}/>:<button type="button" onClick={()=>selectTab('模型')}>选择模型</button>}</label>
-        <button type="button" className="provider-setting-link" onClick={()=>setBalance(true)}>账户余额<ChevronRight size={16}/></button>
+        <ProviderBalance key={(profile?.id??'new')+url.trim()} provider={profile?.base_url===url.trim()?profile.id:undefined}
+          baseUrl={url.trim()} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} savedConnection={profile?.base_url===url.trim()&&!key.trim()}
+          revision={String(balanceRevision)+(profile?.updated_at??'')} draft={balanceDraft}
+          onChange={v=>{setBalanceDraft(v);setNotice('');setError('')}}/>
         {urls.some(row=>row.name===model && row.value && row.value!==url) && <button type="button" className="provider-setting-link" onClick={()=>selectTab('高级设置')}>模型连接地址<span>{urls.find(row=>row.name===model)?.value}<ChevronRight size={16}/></span></button>}</section></>}
       {tab==='模型'&&<div className="pm-list">{models.map(id=><div className="pm-card" key={id}>
         <button type="button" aria-label={'编辑 '+id} onClick={()=>setEditing(id)}><ModelCardContent id={id} options={properties(id)} brand={preset?.icon}/></button>
@@ -197,7 +207,6 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         {model&&<div className="provider-group"><ReasoningSettings draft={{...reasoning,changeDefault:v=>{touch();reasoning.changeDefault(v);},changeProfile:v=>{touch();reasoning.changeProfile(v);}}} disabled={busy}/></div>}</>}
     </fieldset></div>
 
-    {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>{quotaCache.current=null;setBalance(false)}}/>}
     {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
       onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
     <div className="provider-foot">
@@ -208,7 +217,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
           <button aria-label="模型列表" disabled={busy||!loaded} onClick={openCatalog}><Package/>{catalogLoaded&&<small className="catalog-count">{found.length}</small>}</button>
           <button className="pm-primary" aria-label="添加新模型" disabled={busy||!loaded} onClick={()=>setEditing('')}><Plus/></button>
         </>:<button aria-label="连接测试" onClick={()=>setTestOpen(true)} disabled={busy||!loaded}><Cable size={20}/></button>}
-        {(tab!=='模型'||dirty)&&<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button>}
+        {(tab!=='模型'||dirty||balanceDraft)&&<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button>}
       </div>
     </div>
     {testOpen&&<ConnectionTestDialog providerIcon={preset?.icon} providerName={title} layout={pickerLayout}

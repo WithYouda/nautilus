@@ -205,3 +205,52 @@ test('model abilities use catalog facts and exact IDs, and retain individual man
   await manual.getByLabel('模型 ID',{exact:true}).fill('gpt-6.1-sol');
   await expect(manual.getByRole('button',{name:'工具调用'})).toHaveAttribute('aria-pressed','true');
 });
+
+test('inline balance saves preferences and pauses its timer while hidden', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  let ticks=0,refreshes=0;
+  await page.route('**/balance-tick',route=>{
+    ticks++;return route.fulfill({json:{next_seconds:900,providers:[]}});
+  });
+  await authorize(page);
+  const created=await page.request.post('/api/ai/providers',{data:{
+    display_name:'余额校验',model:'fixture',api_protocol:'openai_compatible',
+    base_url:'https://fixture.example/v1',api_key:'synthetic-key',
+    balance_settings:{url:'https://fixture.example/balance',path:'data.balance'}
+  }});
+  expect(created.ok()).toBeTruthy();
+  const pid=(await created.json()).provider.id;
+  const path='/api/ai/providers/'+pid+'/balance';
+  let last={amount:'7.30',currency:'CNY',updated_at:Date.now()/1000};
+  await page.route('**'+path+'-settings',async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    const res=await route.fetch();
+    await route.fulfill({json:{...await res.json(),last_balance:last}});
+  });
+  await page.route('**'+path+'-last',route=>route.fulfill({json:last}));
+  await page.route('**'+path,route=>{
+    refreshes++;last={...last,amount:'6.82',updated_at:Date.now()/1000};return route.fulfill({json:last});
+  });
+  const panel=await openProviderDirectory(page);
+  await panel.getByRole('button',{name:'余额校验',exact:true}).click();
+  const header=panel.getByRole('button',{name:/^账户余额/});
+  await expect(header).toContainText('¥7.30');
+  await panel.getByRole('button',{name:'立即刷新余额'}).click();
+  await expect(header).toContainText('¥6.82');
+  await expect(header).toHaveAttribute('aria-expanded','false');
+  await header.click();
+  await panel.getByRole('combobox',{name:'使用期间定时更新'}).click();
+  await page.getByRole('option',{name:'15 分钟',exact:true}).click();
+  await panel.getByRole('switch',{name:'每次回复完成后更新'}).uncheck();
+  await panel.getByRole('button',{name:'保存配置',exact:true}).click();
+  await expect(panel.getByText('保存成功')).toBeVisible();
+  expect(await (await page.request.get(path+'-settings')).json()).toMatchObject({interval_minutes:15,after_reply:false});
+  await page.clock.install();
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
+  const previous=ticks;
+  await page.clock.fastForward(5*3600000);
+  expect(ticks).toBe(previous);
+  await page.evaluate(()=>{delete (document as {hidden?:boolean}).hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  await expect.poll(()=>ticks).toBe(previous+1);
+  expect(refreshes).toBe(1);
+});

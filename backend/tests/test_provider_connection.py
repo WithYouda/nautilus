@@ -1,4 +1,5 @@
 import json
+import threading
 
 import httpx
 
@@ -65,10 +66,13 @@ def test_model_settings_catalog_balance_and_hosted_image(tmp_path):
     Image.new('RGB', (8, 8), 'red').save(pixels, 'PNG')
     encoded = base64.b64encode(pixels.getvalue()).decode()
     calls = []
+    refreshed = threading.Event()
 
     def transport(req):
         calls.append(req)
         if req.url.path.endswith('/balance'):
+            if sum(r.url.path.endswith('/balance') for r in calls)==2:
+                refreshed.set()
             assert req.headers['authorization'] == 'Bearer account-secret'
             return httpx.Response(200,json={'balance_infos':[{'total_balance':'12.30','currency':'CNY'}]})
         if req.method == 'GET':
@@ -116,6 +120,7 @@ def test_model_settings_catalog_balance_and_hosted_image(tmp_path):
         assert sent.status_code==202,sent.text
         events=read_sse(client,sent.json()['run']['id'])
         assert events[-1][0]=='done',events[-1]
+        assert refreshed.wait(2), 'successful reply should trigger a balance query'
         messages=client.get('/api/ai/conversations/'+cid).json()['messages']
         answer=messages[-1]['content']
         assert answer.count('![生成图片]')==1 and encoded not in answer
@@ -165,3 +170,48 @@ def test_three_connection_probes_use_chosen_model_without_executing_tools(tmp_pa
             result=client.post('/api/ai/provider/connection-probe/'+mode,json=form)
             assert result.json()=={'ok':True,'text':text},result.text
         assert calls==['chosen']*3
+
+
+def test_balance_foreground_catchup_and_last_success(tmp_path):
+    calls = []
+    fail = False
+
+    def transport(request):
+        calls.append(request)
+        return httpx.Response(503) if fail else httpx.Response(200, json={'credit': {'amount':'7.12','currency':'CNY'}})
+
+    with make_client(tmp_path,transport) as client:
+        authorize(client)
+        settings = {'url':'https://fixture.example/credits','path':'credit.amount','interval_minutes':15,'after_reply':False}
+        response = client.post('/api/ai/providers',json={'base_url':'https://fixture.example/v1','model':'fixture',
+            'display_name':'fixture','api_key':'synthetic','balance_settings':settings})
+        assert response.is_success, response.text
+        pid=response.json()['provider']['id']
+        path='/api/ai/providers/'+pid
+        tick='/api/ai/balance-tick'
+        assert client.get(path+'/balance-last').json() is None
+        assert client.post(tick).json()['providers']==[pid]
+        last=client.get(path+'/balance-last').json()
+        assert last['amount']=='7.12' and last['updated_at']>0
+        assert client.post(tick).json()['providers']==[]
+        assert len(calls)==1
+        store=client.app.state.credentials
+        key='balance-last:'+pid
+        record=json.loads(store.get(key))
+        record['result']['updated_at']-=5*3600
+        store.set(key,json.dumps(record))
+        assert client.post(tick).json()['providers']==[pid]
+        assert client.post(tick).json()['providers']==[]
+        assert len(calls)==2
+        last=client.get(path+'/balance-last').json()
+        fail=True
+        assert not client.post(path+'/balance').is_success
+        assert client.get(path+'/balance-last').json()==last
+        assert client.put(path+'/balance-settings',json={**settings,'interval_minutes':0}).is_success
+        assert client.post(tick).json()=={'next_seconds':None,'providers':[]}
+        assert client.get(path+'/balance-last').json()==last
+        assert client.patch(path,json={'base_url':'https://other.example/v1','api_key':'other-key'}).is_success
+        assert client.get(path+'/balance-last').json() is None
+        assert client.get(path+'/balance-settings').json()['url']==''
+        assert client.patch(path,json={'base_url':'https://fixture.example/v1'}).is_success
+        assert client.get(path+'/balance-settings').json()['url']==settings['url']

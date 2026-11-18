@@ -12,6 +12,7 @@ import {
   type Health,
 } from "./api";
 import Workspace from "./Workspace";
+import { useForegroundBalances } from "./ProviderBalance";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -34,6 +35,7 @@ function App() {
       });
   }, []);
 
+  useForegroundBalances(auth?.authenticated === true);
   if (loadState === "loading") return <LoadingScreen />;
   if (loadState === "error") return <ErrorScreen message={error} />;
 

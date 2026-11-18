@@ -44,7 +44,9 @@ function ProviderQuota({ provider, cache }: { provider?: string; cache: QuotaCac
         const settings = await getBalanceSettings(provider);
         if (!live || !settings.url) return;
         setText('…');
-        const result = await queryBalance(provider);
+        const recent = settings.last_balance;
+        const result = recent && Date.now()-recent.updated_at*1000 < 120000 ? recent : await queryBalance(provider);
+        if (!recent || result !== recent) window.dispatchEvent(new Event('nautilus:balance-updated'));
         const amount = [result.amount, result.currency].filter(Boolean).join(' ');
         if (live) {
           cache.current = { provider, expires: Date.now() + 120000, text: amount };
