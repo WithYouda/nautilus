@@ -31,23 +31,31 @@ figure{margin:0;min-width:0}figcaption{color:var(--muted);font-size:12px;margin:
 .switch:before{position:absolute;content:"";width:17px;height:17px;top:3px;left:3px;border-radius:50%;background:white;box-shadow:0 1px 3px #21394b20}
 .switch.on,.switch[aria-checked=true]{background:#406d90}.switch.on:before,.switch[aria-checked=true]:before{left:19px}
 .default-model{margin:8px 0 10px}.balance{border-top:1px solid #e7edf2}
-.balance-head{display:flex;align-items:center;gap:6px;padding-top:7px}.opener{min-width:0;flex:1;display:flex;align-items:center;min-height:56px;text-align:left;gap:6px}
-.opener>.arrow{color:#5c7488;width:15px;transition:transform .16s}.opener[aria-expanded=true]>.arrow{transform:rotate(90deg)}
-.amount{margin-left:auto;display:grid;text-align:right;line-height:1.3;white-space:nowrap}.amount strong{font-size:18px;letter-spacing:.01em;font-weight:650;font-variant-numeric:tabular-nums;color:#254d6d}
-.amount small{margin-top:3px;font-size:11px;color:var(--muted)}
-.refresh{min-width:42px;min-height:44px;display:grid;place-items:center;color:var(--blue)}.refresh svg{box-sizing:content-box;padding:7px;border-radius:50%;background:#edf3f8;width:16px;height:16px}
+.balance{--balance-title:#943e39;--balance-blue:#305f89;--balance-plum:#69506e}
+.balance-head{display:flex;align-items:center;gap:4px;padding-top:6px}
+.balance-head h2{flex:1;min-width:0;margin:0}
+.opener{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 7px;width:100%;min-height:54px;padding:7px 0;text-align:left}
+.balance-name{display:inline-flex;align-items:center;gap:4px;font-size:20px;line-height:1.35;font-weight:700;color:var(--balance-title)}
+.balance-name .arrow{width:14px;height:14px;transition:transform .16s}
+.opener[aria-expanded=true] .arrow{transform:rotate(90deg)}
+.amount{display:inline-flex;align-items:baseline;gap:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.amount strong{font-size:18px;line-height:1.35;font-weight:650;color:var(--balance-blue)}
+.amount small{font-size:12px;font-weight:400;color:var(--muted)}
+.refresh{flex:none;width:40px;min-height:44px;display:grid;place-items:center;color:var(--balance-blue)}
+.refresh svg{box-sizing:content-box;padding:7px;border-radius:50%;background:#edf3f8;width:16px;height:16px}
 .refresh:disabled svg{animation:spin .85s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .body{padding:9px 0 0}.body[hidden],.menu[hidden],.post[hidden]{display:none}
-h3{margin:0 0 10px;font-size:14px;font-weight:650}.query{display:grid;gap:10px}
-.request{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}.query input,.query textarea{min-width:0;width:100%;font:400 13px/1.5 system-ui,sans-serif}
-.query .code,.query textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}.query textarea{resize:vertical}
+.body h3{margin:0 0 10px;font-size:16px;line-height:1.4;font-weight:650;color:var(--balance-blue)}.query .field{font-size:14px}.query{display:grid;gap:10px}
+.request{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}.query input,.query textarea{min-width:0;width:100%;font:400 14px/1.5 system-ui,sans-serif}
+.query .code,.query textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px}.query textarea{resize:vertical}
 details{font-size:13px;color:var(--blue)}summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:5px;list-style:none}summary::-webkit-details-marker{display:none}summary svg{width:14px;height:14px}details[open] summary svg{transform:rotate(90deg)}details .field{color:var(--ink);margin:6px 0 10px}
-.auto{margin-top:10px;border-top:1px solid #e2e9ef;padding-top:15px}.auto h3{margin-bottom:2px}.option-row{min-height:46px}.select{position:relative;min-width:0}.menu-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:500;padding:8px 9px}.menu-btn svg{width:14px}.interval .menu-btn{background:#f2f6f9;border:0;min-height:35px;min-width:92px;color:var(--blue)}
+.auto{margin-top:10px;border-top:1px solid #e2e9ef;padding-top:15px}.auto h3{margin-bottom:3px;color:var(--balance-plum)}.after[aria-checked=true]{background:var(--balance-plum)}.option-row{min-height:46px}.select{position:relative;min-width:0}.menu-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:500;padding:8px 9px}.menu-btn svg{width:14px}.interval .menu-btn{border:0;min-height:35px;min-width:92px;color:var(--balance-plum);background:#f3eff5}
 .menu{position:absolute;z-index:6;right:0;min-width:100%;padding:4px;background:white;border:1px solid var(--line);border-radius:11px;box-shadow:0 6px 20px #22425a26;max-height:225px;overflow:auto}.menu.up{bottom:calc(100% + 4px)}.menu:not(.up){top:calc(100% + 4px)}.menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:5px 8px;text-align:left;white-space:nowrap;border-radius:6px}.menu button[aria-selected=true]{color:var(--blue);background:#edf4f8}.menu svg{width:14px}
 .bottom{flex:none;align-self:center;display:flex;align-items:center;gap:8px;margin:8px 0 10px;padding:5px;background:#f0f3f6;border:1px solid #dce3e8;border-radius:24px;box-shadow:0 3px 10px #25394712;color:var(--blue)}.bottom>span{padding:7px 11px}.bottom button{padding:9px 15px;display:flex;align-items:center;gap:6px;border-radius:19px;color:white;background:#365d7c}
 #toast{position:fixed;z-index:8;bottom:18px;left:50%;transform:translateX(-50%);padding:7px 15px;color:white;background:#243a4d;border-radius:18px;box-shadow:0 2px 8px #3452;pointer-events:none;white-space:nowrap}
 @media(min-width:741px){.top{gap:10px}.scroll{padding-top:9px}.app-head{padding-block:10px 7px}.provider-row{min-height:40px}.phone{height:min(860px,calc(100dvh - 112px))}}
 @media(max-width:740px){.board{padding:0}header.review{margin:0;padding:7px 12px;background:#eaf0f4}header.review small{display:none}h1{font-size:14px}.simulate{font-size:12px;padding:4px 9px}.layout{display:block}figure+figure,figcaption{display:none}.phone{height:calc(100dvh - 43px);min-height:0;border:0;border-radius:0;box-shadow:none}}
+@media(max-width:355px){.card{padding-inline:12px}.balance-head{gap:0}.opener,.amount{column-gap:4px}.balance-name{gap:2px}}
 @media(prefers-reduced-motion:reduce){*,*:before{transition:none!important;animation-duration:1.5s!important}}
 </style></head>
 <body><main class="board"><header class="review"><div><small>学海无涯 · 交互预览</small><h1>提供方配置 / 账户余额</h1></div><button class="simulate" id="reply"><i data-i="message"></i>模拟回复完成</button></header>
@@ -60,7 +68,7 @@ details{font-size:13px;color:var(--blue)}summary{cursor:pointer;min-height:36px;
 <div class="field">API 地址<div class="box">https://api.deepseek.com</div></div><div class="field">API 密钥<div class="box key"><i data-i="key"></i>已保存 ••••<i data-i="eye"></i></div></div></section>
 <section class="card"><div class="provider-row">启用提供方<span class="switch on"></span></div><div class="provider-row">默认提供方<span class="switch on"></span></div>
 <div class="field default-model">默认模型<div class="box"><b>deepseek-flash</b><i data-i="down"></i></div></div>
-<div class="balance"><div class="balance-head"><button class="opener" aria-expanded="false"><span>账户余额</span><i class="arrow" data-i="right"></i><span class="amount"><strong></strong><small></small></span></button><button class="refresh" aria-label="立即刷新余额" title="立即刷新余额"><i data-i="refresh"></i></button></div>
+<div class="balance"><div class="balance-head"><h2><button class="opener" aria-expanded="false"><span class="balance-name">账户余额<i class="arrow" data-i="right"></i></span><span class="amount"><strong></strong><small></small></span></button></h2><button class="refresh" aria-label="立即刷新余额" title="立即刷新余额"><i data-i="refresh"></i></button></div>
 <div class="body" hidden><h3>余额查询配置</h3><div class="query"><div class="request"><div class="field">请求方法<div class="select" data-select="method"></div></div><label class="field">查询地址<input data-key="url" type="url" value="https://api.deepseek.com/user/balance"></label></div>
 <label class="field">余额字段<input class="code" data-key="path" value="balance_infos[0].total_balance"></label>
 <details><summary><i data-i="right"></i>请求头</summary><label class="field"><textarea data-key="header" aria-label="请求头" rows="2">Authorization: Bearer {{apiKey}}</textarea></label></details>
