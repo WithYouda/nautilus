@@ -193,13 +193,22 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         <section className="provider-group"><label className="field">总等待时间（秒）<input type="number" min={5} max={600} value={timeout} onChange={e=>{touch();setTimeoutValue(e.target.value);}}/></label></section>
         {model&&<div className="provider-group"><ReasoningSettings draft={{...reasoning,changeDefault:v=>{touch();reasoning.changeDefault(v);},changeProfile:v=>{touch();reasoning.changeProfile(v);}}} disabled={busy}/></div>}</>}
     </fieldset></div>
-    {tab==='模型'&&<div className="pm-tools"><button aria-label="模型列表" disabled={busy||!loaded} onClick={openCatalog}><Package/>{catalogLoaded&&<small className="catalog-count">{found.length}</small>}</button><button className="pm-primary" aria-label="添加新模型" disabled={busy||!loaded} onClick={()=>setEditing('')}><Plus/></button></div>}
+
     {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>setBalance(false)}/>}
     {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
       onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
-    <div className="provider-foot" hidden={tab==='模型'&&!dirty&&!error&&!notice}>{error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}{notice&&!sheet&&<p role="status">{notice}</p>}
-      <div className="provider-floating-actions">{tab!=='模型'&&<button aria-label="连接测试" onClick={()=>setTestOpen(true)} disabled={busy||!loaded}><Cable size={20}/></button>}<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button></div></div>
-    {testOpen&&<ConnectionTestDialog choices={models.filter(id=>properties(id).type==='chat').map(id=>({value:id,label:properties(id).name}))} initial={model} runtime={()=>({...runtime(),provider_id:profile?.id})} onClose={()=>setTestOpen(false)}/>}
+    <div className="provider-foot">
+      {error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}
+      {notice&&!sheet&&<p role="status">{notice}</p>}
+      <div className={tab==='模型'?'pm-tools':'provider-floating-actions'}>
+        {tab==='模型'?<>
+          <button aria-label="模型列表" disabled={busy||!loaded} onClick={openCatalog}><Package/>{catalogLoaded&&<small className="catalog-count">{found.length}</small>}</button>
+          <button className="pm-primary" aria-label="添加新模型" disabled={busy||!loaded} onClick={()=>setEditing('')}><Plus/></button>
+        </>:<button aria-label="连接测试" onClick={()=>setTestOpen(true)} disabled={busy||!loaded}><Cable size={20}/></button>}
+        {(tab!=='模型'||dirty)&&<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button>}
+      </div>
+    </div>
+    {testOpen&&<ConnectionTestDialog providerIcon={preset?.icon} choices={models.filter(id=>properties(id).type==='chat').map(id=>({value:id,label:properties(id).name}))} initial={model} runtime={()=>({...runtime(),provider_id:profile?.id})} onClose={()=>setTestOpen(false)}/>}
     {sheet&&<ComposerDrawer open centered={['removeModel','delete','discard'].includes(sheet)} title={sheet==='models'?'可用模型':sheet==='removeModel'?'删除模型确认':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className={'provider-sheet '+(sheet==='models'?'provider-catalog-sheet':['removeModel','delete','discard'].includes(sheet)?'provider-alert':'')} layerClassName="provider-sheet-layer">
       {sheet==='models'&&<><div className="catalog-heading"><h2>可用模型</h2><button aria-label="刷新模型列表" disabled={fetching} onClick={()=>void loadCatalog(true)}><RefreshCw size={17}/></button>
         <button disabled={busy||!shown.length} onClick={()=>{const add=shown.filter(m=>!models.includes(m));if(add.length)chooseModels([...models,...add]);else chooseModels(models.filter(id=>!shown.includes(id)))}}>{shown.some(id=>!models.includes(id))?'全选':'取消选择'}</button></div>

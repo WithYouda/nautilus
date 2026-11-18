@@ -82,3 +82,14 @@
 .catalog-heading button {display:inline-grid;place-items:center;min-height:42px;min-width:38px;padding:0 7px;border:0;background:none;color:#345d80}
 .provider-catalog-sheet .pm-catalog {flex:1;align-content:start;min-height:0;max-height:none;overscroll-behavior:contain}
 .provider-catalog-sheet .provider-filter {flex:none;margin:0}
+
+.provider-foot>.pm-tools {justify-content:center;flex-wrap:nowrap;margin:0 auto}
+.provider-foot>.pm-tools .pm-primary {background:#d73520;color:#fff}
+.provider-foot>.pm-tools button {flex:none}
+.provider-sheet .probe-model-trigger,.probe-model-list button {display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 12px;background:#f2f5f8;border:0;border-radius:14px;text-align:left}
+.probe-model-trigger img,.probe-model-list img {width:27px;height:27px;object-fit:contain;flex:none}
+.probe-model-trigger span,.probe-model-list span {min-width:0;flex:1;overflow-wrap:anywhere}
+.composer-drawer.probe-picker {display:flex;flex-direction:column;max-height:80dvh}
+.probe-model-list {display:grid;gap:5px;overflow:auto;min-height:0}
+.probe-model-list button[aria-pressed=true] {background:linear-gradient(110deg,#fff8f5,#f6f7fd 85%);box-shadow:inset 0 0 0 1px #d6dce6}
+.probe-model-list button>svg:last-child {color:#397cb7}
