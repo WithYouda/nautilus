@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>账户余额 · 提供方配置预览</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192632;--blue:#345d80;--line:#dce4eb;--muted:#657582;--paper:#fafbfd}
+body{margin:0;background:#eef2f5;color:var(--ink);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+button,input,textarea,summary{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}button:disabled{cursor:default}
+button:focus-visible,summary:focus-visible{outline:2px solid #426f97;outline-offset:2px}input:focus,textarea:focus{outline:2px solid #9ab5cb;outline-offset:-1px}
+svg{width:18px;height:18px;display:inline-block;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.board{max-width:1000px;margin:auto;padding:20px 38px 22px}
+header.review{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
+h1{margin:0;font-size:20px;letter-spacing:.025em}header.review small{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.simulate{display:inline-flex;align-items:center;gap:7px;border:1px solid #c5d2dc;border-radius:20px;padding:7px 13px;color:#3c5c75;background:#f9fbfd}
+.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+figure{margin:0;min-width:0}figcaption{color:var(--muted);font-size:12px;margin:0 0 7px 4px}
+.phone{position:relative;display:flex;flex-direction:column;height:min(850px,calc(100dvh - 115px));min-height:460px;background:var(--paper);overflow:hidden;border-radius:23px;border:1px solid #cfd9e1;box-shadow:0 8px 26px #233e5310}
+.app-head{display:flex;align-items:center;gap:12px;padding:12px 16px 10px;color:var(--blue)}
+.app-head strong{flex:1;font-size:22px;color:var(--ink);font-weight:650}.app-head svg{width:21px;height:21px}
+.tabs{display:flex;justify-content:space-around;border-bottom:1px solid var(--line);color:#5e7182}
+.tabs span{position:relative;display:flex;gap:6px;align-items:center;height:45px}
+.tabs .active{font-weight:600;color:var(--blue)}.tabs .active:after{content:"";position:absolute;height:3px;bottom:0;left:12%;right:12%;background:var(--blue);border-radius:4px 4px 0 0}
+.scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbd7df transparent;padding:14px 11px 8px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:15px 16px}
+.card+.card{margin-top:12px}.top{display:grid;gap:13px}
+.field{display:grid;gap:6px;font-weight:600;font-size:13px}.box,input,textarea,.menu-btn{border:1px solid var(--line);border-radius:10px;min-height:42px;padding:9px 11px;background:white;font-family:inherit;font-size:14px;font-weight:400;line-height:1.5}
+.box{font-size:14px;font-weight:400;display:flex;align-items:center;gap:8px}.box svg:last-child{margin-left:auto;width:16px}
+.key{color:#627884}.key svg{width:15px}.box b{font-weight:600}
+.provider-row,.option-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.switch{display:inline-block;position:relative;width:39px;height:23px;border-radius:16px;background:#d7dfe5;flex:none}
+.switch:before{position:absolute;content:"";width:17px;height:17px;top:3px;left:3px;border-radius:50%;background:white;box-shadow:0 1px 3px #21394b20}
+.switch.on,.switch[aria-checked=true]{background:#406d90}.switch.on:before,.switch[aria-checked=true]:before{left:19px}
+.default-model{margin:8px 0 10px}.balance{border-top:1px solid #e7edf2}
+.balance-head{display:flex;align-items:center;gap:6px;padding-top:7px}.opener{min-width:0;flex:1;display:flex;align-items:center;min-height:56px;text-align:left;gap:6px}
+.opener>.arrow{color:#5c7488;width:15px;transition:transform .16s}.opener[aria-expanded=true]>.arrow{transform:rotate(90deg)}
+.amount{margin-left:auto;display:grid;text-align:right;line-height:1.3;white-space:nowrap}.amount strong{font-size:18px;letter-spacing:.01em;font-weight:650;font-variant-numeric:tabular-nums;color:#254d6d}
+.amount small{margin-top:3px;font-size:11px;color:var(--muted)}
+.refresh{min-width:42px;min-height:44px;display:grid;place-items:center;color:var(--blue)}.refresh svg{box-sizing:content-box;padding:7px;border-radius:50%;background:#edf3f8;width:16px;height:16px}
+.refresh:disabled svg{animation:spin .85s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.body{padding:9px 0 0}.body[hidden],.menu[hidden],.post[hidden]{display:none}
+h3{margin:0 0 10px;font-size:14px;font-weight:650}.query{display:grid;gap:10px}
+.request{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}.query input,.query textarea{min-width:0;width:100%;font:400 13px/1.5 system-ui,sans-serif}
+.query .code,.query textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}.query textarea{resize:vertical}
+details{font-size:13px;color:var(--blue)}summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:5px;list-style:none}summary::-webkit-details-marker{display:none}summary svg{width:14px;height:14px}details[open] summary svg{transform:rotate(90deg)}details .field{color:var(--ink);margin:6px 0 10px}
+.auto{margin-top:10px;border-top:1px solid #e2e9ef;padding-top:15px}.auto h3{margin-bottom:2px}.option-row{min-height:46px}.select{position:relative;min-width:0}.menu-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:500;padding:8px 9px}.menu-btn svg{width:14px}.interval .menu-btn{background:#f2f6f9;border:0;min-height:35px;min-width:92px;color:var(--blue)}
+.menu{position:absolute;z-index:6;right:0;min-width:100%;padding:4px;background:white;border:1px solid var(--line);border-radius:11px;box-shadow:0 6px 20px #22425a26;max-height:225px;overflow:auto}.menu.up{bottom:calc(100% + 4px)}.menu:not(.up){top:calc(100% + 4px)}.menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:5px 8px;text-align:left;white-space:nowrap;border-radius:6px}.menu button[aria-selected=true]{color:var(--blue);background:#edf4f8}.menu svg{width:14px}
+.bottom{flex:none;align-self:center;display:flex;align-items:center;gap:8px;margin:8px 0 10px;padding:5px;background:#f0f3f6;border:1px solid #dce3e8;border-radius:24px;box-shadow:0 3px 10px #25394712;color:var(--blue)}.bottom>span{padding:7px 11px}.bottom button{padding:9px 15px;display:flex;align-items:center;gap:6px;border-radius:19px;color:white;background:#365d7c}
+#toast{position:fixed;z-index:8;bottom:18px;left:50%;transform:translateX(-50%);padding:7px 15px;color:white;background:#243a4d;border-radius:18px;box-shadow:0 2px 8px #3452;pointer-events:none;white-space:nowrap}
+@media(min-width:741px){.top{gap:10px}.scroll{padding-top:9px}.app-head{padding-block:10px 7px}.provider-row{min-height:40px}.phone{height:min(860px,calc(100dvh - 112px))}}
+@media(max-width:740px){.board{padding:0}header.review{margin:0;padding:7px 12px;background:#eaf0f4}header.review small{display:none}h1{font-size:14px}.simulate{font-size:12px;padding:4px 9px}.layout{display:block}figure+figure,figcaption{display:none}.phone{height:calc(100dvh - 43px);min-height:0;border:0;border-radius:0;box-shadow:none}}
+@media(prefers-reduced-motion:reduce){*,*:before{transition:none!important;animation-duration:1.5s!important}}
+</style></head>
+<body><main class="board"><header class="review"><div><small>学海无涯 · 交互预览</small><h1>提供方配置 / 账户余额</h1></div><button class="simulate" id="reply"><i data-i="message"></i>模拟回复完成</button></header>
+<div class="layout"><figure><figcaption>配置页全貌</figcaption><article class="phone"></article></figure><figure><figcaption>余额区域展开</figcaption><article class="phone"></article></figure></div></main><div id="toast" role="status" hidden></div>
+<template id="screen">
+<div class="app-head"><i data-i="back"></i><strong>deepseek</strong><i data-i="more"></i></div>
+<div class="tabs"><span class="active"><i data-i="sliders"></i>配置</span><span><i data-i="box"></i>模型</span><span><i data-i="settings"></i>高级设置</span></div>
+<div class="scroll"><section class="card top">
+<div class="field">名称<div class="box">deepseek</div></div><div class="field">接口协议<div class="box"><b>OpenAI Responses</b><i data-i="down"></i></div></div>
+<div class="field">API 地址<div class="box">https://api.deepseek.com</div></div><div class="field">API 密钥<div class="box key"><i data-i="key"></i>已保存 ••••<i data-i="eye"></i></div></div></section>
+<section class="card"><div class="provider-row">启用提供方<span class="switch on"></span></div><div class="provider-row">默认提供方<span class="switch on"></span></div>
+<div class="field default-model">默认模型<div class="box"><b>deepseek-flash</b><i data-i="down"></i></div></div>
+<div class="balance"><div class="balance-head"><button class="opener" aria-expanded="false"><span>账户余额</span><i class="arrow" data-i="right"></i><span class="amount"><strong></strong><small></small></span></button><button class="refresh" aria-label="立即刷新余额" title="立即刷新余额"><i data-i="refresh"></i></button></div>
+<div class="body" hidden><h3>余额查询配置</h3><div class="query"><div class="request"><div class="field">请求方法<div class="select" data-select="method"></div></div><label class="field">查询地址<input data-key="url" type="url" value="https://api.deepseek.com/user/balance"></label></div>
+<label class="field">余额字段<input class="code" data-key="path" value="balance_infos[0].total_balance"></label>
+<details><summary><i data-i="right"></i>请求头</summary><label class="field"><textarea data-key="header" aria-label="请求头" rows="2">Authorization: Bearer {{apiKey}}</textarea></label></details>
+<label class="field post" hidden>请求体<textarea data-key="body" rows="2">{}</textarea></label></div>
+<section class="auto"><h3>自动更新余额</h3><div class="option-row">定时更新<div class="select interval" data-select="interval"></div></div>
+<div class="option-row"><span>每次回复完成后更新</span><button type="button" role="switch" class="switch after" aria-label="每次回复完成后更新"></button></div></section></div></div></section></div>
+<div class="bottom"><span><i data-i="cable"></i></span><button class="save"><i data-i="save"></i>保存</button></div></template>
+<script>
+const shapes={back:'<path d="M19 12H5m7-7-7 7 7 7"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',sliders:'<path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11M10 4v4m6 2v4M7 16v4"/>',box:'<path d="m12 3 9 5v9l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v9M7 6l9 5"/>',settings:'<path d="M4 7h16M4 17h16"/><circle fill="white" cx="8" cy="7" r="2.5"/><circle fill="white" cx="15" cy="17" r="2.5"/>',down:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>',key:'<path d="M13 14a6 6 0 1 0-4-4l-7 7v4h4v-3h3v-2z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',refresh:'<path d="M20 6v5h-5M4 18v-5h5M5.4 8a7.8 7.8 0 0 1 13-2l1.6 2M4 16l1.8 2a7.8 7.8 0 0 0 12.8-2"/>',save:'<path d="M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8"/>',message:'<path d="M21 12a7 7 0 0 1-7 7H8l-5 3 1-6a8 8 0 0 1-1-4 8 8 0 0 1 8-8h3a8 8 0 0 1 7 8Z"/><path d="m8 11 3 3 5-5"/>',cable:'<path d="M5 3v5m4-5v5M4 8h6v2a3 3 0 0 1-6 0zm3 5v4a4 4 0 0 0 8 0V7a3 3 0 0 1 6 0v6m-8 2h5v5h-5z"/>',check:'<path d="m5 12 4 4L19 6"/>'};
+const icon=(name,cls='')=>'<svg aria-hidden="true" class="'+cls+'" viewBox="0 0 24 24">'+shapes[name]+'</svg>';
+const screens=[...document.querySelectorAll('.phone')],intervals=[['off','关闭'],['15','15 分钟'],['30','30 分钟'],['60','1 小时'],['360','6 小时'],['1440','24 小时']];
+const config={method:'GET',interval:'off',after:true};
+let cents=8640,shown=cents,last=new Date(Date.now()-18*60000),busy=false,timer,toastTimer;
+function notice(text){const toast=document.querySelector('#toast');toast.textContent=text;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,1700)}
+function paint(){for(const s of screens){s.querySelector('.amount strong').textContent='¥'+(shown/100).toFixed(2);s.querySelector('.amount small').textContent=busy?'更新中…':last.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+' 更新';s.querySelector('.refresh').disabled=busy;s.querySelector('.after').setAttribute('aria-checked',config.after);s.querySelector('.post').hidden=config.method!=='POST';
+for(const select of s.querySelectorAll('[data-select]')){const key=select.dataset.select;for(const b of select.querySelectorAll('[role=option]')){const chosen=b.dataset.value===config[key];b.setAttribute('aria-selected',chosen);b.querySelector('svg').style.visibility=chosen?'visible':'hidden';if(chosen)select.querySelector('.value').textContent=b.firstChild.textContent}}
+}}
+function refresh(){if(busy)return;busy=true;paint();setTimeout(()=>{shown=cents;last=new Date();busy=false;paint();notice('余额已更新')},650)}
+function schedule(){clearInterval(timer);if(config.interval!=='off')timer=setInterval(refresh,Number(config.interval)*60000)}
+function closeMenus(){document.querySelectorAll('.menu').forEach(m=>{m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')})}
+function setOpen(s,open,scroll){s.querySelector('.body').hidden=!open;s.querySelector('.opener').setAttribute('aria-expanded',open);closeMenus();if(open&&scroll){const area=s.querySelector('.scroll'),h=s.querySelector('.balance-head');area.scrollBy({top:h.getBoundingClientRect().top-area.getBoundingClientRect().top-12,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}}
+screens.forEach((s,i)=>{s.append(document.querySelector('#screen').content.cloneNode(true));s.querySelector('.body').id='balance-panel-'+i;s.querySelector('.opener').setAttribute('aria-controls','balance-panel-'+i);
+for(const sel of s.querySelectorAll('[data-select]')){const key=sel.dataset.select,opts=key==='method'?[['GET','GET'],['POST','POST']]:intervals;const name=key==='method'?'请求方法':'定时更新';
+sel.innerHTML='<button class="menu-btn" aria-label="'+name+'" aria-haspopup="listbox" aria-expanded="false"><span class="value"></span>'+icon('down')+'</button><div class="menu" role="listbox" aria-label="'+name+'" hidden></div>';const menu=sel.lastElementChild;
+opts.forEach(([value,label])=>{const b=document.createElement('button');b.dataset.value=value;b.setAttribute('role','option');b.innerHTML=label+icon('check');menu.append(b);b.onclick=()=>{config[key]=value;closeMenus();paint();if(key==='interval')schedule();sel.firstElementChild.focus({preventScroll:true})}});
+sel.firstElementChild.onclick=()=>{const open=menu.hidden;closeMenus();if(open){const r=sel.getBoundingClientRect(),bounds=s.querySelector('.scroll').getBoundingClientRect();menu.classList.toggle('up',bounds.bottom-r.bottom<Math.min(230,opts.length*38+8)&&r.top-bounds.top>bounds.bottom-r.bottom);menu.hidden=false;sel.firstElementChild.setAttribute('aria-expanded','true');menu.querySelector('[aria-selected=true]').focus({preventScroll:true})}}
+}
+s.querySelector('.opener').onclick=()=>setOpen(s,s.querySelector('.body').hidden,true);s.querySelector('.refresh').onclick=refresh;s.querySelector('.after').onclick=()=>{config.after=!config.after;paint()};s.querySelector('.save').onclick=()=>notice('预览设置已应用');
+for(const field of s.querySelectorAll('[data-key]')) field.oninput=()=>{for(const other of screens)if(other!==s)other.querySelector('[data-key="'+field.dataset.key+'"]').value=field.value};
+});
+document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i,el.className));
+paint();setOpen(screens[1],true,false);
+function initialScroll(){
+  screens.forEach((s,i)=>{
+    if(!s.clientHeight)return;
+    const area=s.querySelector('.scroll'),top=area.getBoundingClientRect().top;
+    const firstVisibleHeight=s.querySelector('.balance-head').getBoundingClientRect().bottom-top;
+    const fullConfig=s.querySelectorAll('.card')[1];
+    if(i){area.scrollTop=fullConfig.getBoundingClientRect().top-top-8;return}
+    if(firstVisibleHeight>area.clientHeight){
+      const fields=[...s.querySelectorAll('.top .field'),fullConfig];
+      const first=fields.find(f=>firstVisibleHeight-(f.getBoundingClientRect().top-top)+12<=area.clientHeight);
+      if(first)area.scrollTop=first.getBoundingClientRect().top-top-6;
+    }
+  });
+}
+requestAnimationFrame(initialScroll);
+document.addEventListener('click',e=>{if(!e.target.closest('.select'))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.querySelector('.menu:not([hidden])');if(m){closeMenus();m.previousElementSibling.focus()}}});
+document.querySelector('#reply').onclick=()=>{cents=Math.max(0,cents-12);if(config.after)refresh();else notice('模拟回复已完成')};
+</script></body></html>
