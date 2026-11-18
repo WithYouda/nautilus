@@ -1,6 +1,6 @@
 # Android 本机运行构建入口
 
-此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前 ARM64 正式构建为 v61（2026.11.18.61），下载目录最近交付的是 v61；小米 13 模拟器此前覆盖安装 v60。
+此模块复用现行 `backend/app`、共享 React 界面及已经验证的安卓 host。当前 ARM64 正式构建为 v61（2026.11.18.61），下载目录最近交付的是 v61；小米 13 模拟器已覆盖安装 v61。
 
 - `debug` 使用独立包名 `com.nautilus.homepreview.independentcheck`，供合成数据检查。
 - `release` 沿用 `com.nautilus.homepreview`、原签名和 `MainActivity` 启动入口，当前版本号 61（`2026.11.18.61`）；关闭 WebView 调试。v24保留既有标题、滚动、计时/触觉及OpenIntelligentUI接入，并取消默认备注生成；真机体验待作者反馈。
