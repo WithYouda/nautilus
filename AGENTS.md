@@ -13,6 +13,8 @@ The lead agent completes the baseline reading below. Delegated agents read this 
 
 Collaboration and engineering judgment:
 
+- **作者纠正的同轮记录（2026-11-19）：** 每次作者指出问题，在[开发纠正与经验](docs/progress/nautilus-development-lessons.md)记录具体误区、应避免的做法、替代做法和可观察的验收点；同轮将可复用的短规则同步到本文件对应段落。已有同类条目直接补充，保留单次设计决定的适用范围。
+
 - Treat the user as the product owner and a collaborator, not as an unquestionable source of implementation decisions.
 - For every material product or technical request, first identify the underlying goal and check it against the formal specification, current architecture, data safety, usability, maintenance cost, and MVP priority.
 - Do not accept a proposal merely because the user suggested it. If it is unsafe, internally inconsistent, premature, unnecessarily complex, or likely to produce a worse product, say so directly before implementation, explain the concrete trade-off, and recommend a better alternative.
@@ -45,6 +47,7 @@ Product design discussion continuity:
 - **Project chat names (owner confirmed 2026-10-03):** Use `学海无涯{工作类别}开发{序号}`. While developing functionality, use `学海无涯功能开发N`; the handoff requested on 2026-10-03 is `学海无涯功能开发7`, following `学海无涯功能开发6`. Continue the numbering for later chats, checking existing titles and honoring any explicit name/number from the owner. Do not rename historical chats unless asked.
 - New chats receive a compact handoff with the current commit, confirmed decisions, actual validation and trial state, unresolved questions and the exact next task. Create a new chat only when the owner asks; naming/model preferences do not themselves authorize automatic creation. Compaction counts may be checked from available local session metadata; report the observed scope and keep missing records unknown. A suggested count threshold is not an adopted automatic handoff rule.
 
+- **同页控件与视觉核对（2026-11-19）：** 主次入口都沿用同页控件的图标、位置、字号和点击范围。正式实现须显式处理 WebView 默认标记，并在目标宽度核对本次变更控件的收起和展开外观。用留白与分组表达层级，加粗和强调色留给当前重点；余额页红色用于金额。
 - **UI配色原则（作者2026-11-06明确要求）：** 颜色设计是UI设计的重要一环。以红色和蓝色为主色，需要补充颜色时，从两者之间选择并调和合适的颜色。具体色号、比例和分配通过设计稿审阅，不将Agent试稿值当作已确认规范；本次联网搜索先交网页预览，再由作者决定是否实施。
 
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.

@@ -135,7 +135,7 @@ export default function ProviderBalance({provider,baseUrl,official,savedConnecti
         <div className="balance-request"><div className="field">请求方法<SearchSelect label="请求方法" value={settings.method} options={['GET','POST'].map(value=>({value,label:value}))} onChange={v=>change({method:v as BalanceSettings['method']})}/></div>
         <label className="field">查询地址<input type="url" value={settings.url} onChange={e=>change({url:e.target.value})}/></label></div>
         <label className="field">余额字段<input className="balance-code" value={settings.path} onChange={e=>change({path:e.target.value})}/></label>
-        <details><summary>请求头</summary><textarea aria-label="余额查询请求头" rows={2} spellCheck={false} value={settings.header} onChange={e=>change({header:e.target.value})}/></details>
+        <details><summary>请求头<ChevronRight size={14} aria-hidden="true"/></summary><textarea aria-label="余额查询请求头" rows={2} spellCheck={false} value={settings.header} onChange={e=>change({header:e.target.value})}/></details>
         {settings.method==='POST'&&<label className="field">请求体<textarea rows={2} value={settings.body} onChange={e=>change({body:e.target.value})}/></label>}
         <h4 className="balance-auto">自动更新余额</h4>
         <div className="balance-option">使用期间定时更新<SearchSelect label="使用期间定时更新" value={String(settings.interval_minutes)} options={intervals} onChange={v=>change({interval_minutes:Number(v)})}/></div>

@@ -239,6 +239,22 @@ test('inline balance saves preferences and pauses its timer while hidden', async
   await expect(header).toContainText('¥6.82');
   await expect(header).toHaveAttribute('aria-expanded','false');
   await header.click();
+  const disclosure=panel.locator('.balance-panel summary',{hasText:'请求头'});
+  const chevron=disclosure.locator('svg');
+  const headers=panel.getByRole('textbox',{name:'余额查询请求头'});
+  await expect(disclosure).toHaveCSS('list-style-type','none');
+  await expect(chevron).toBeVisible();
+  const hit=await disclosure.boundingBox();
+  await disclosure.click({position:{x:hit!.width-4,y:hit!.height/2}});
+  await expect(headers).toBeVisible();
+  await expect(chevron).not.toHaveCSS('transform','none');
+  await headers.fill('X-Test: fixture');
+  await disclosure.press('Enter');
+  await expect(headers).toBeHidden();
+  await expect(chevron).toHaveCSS('transform','none');
+  await disclosure.press('Enter');
+  await expect(headers).toHaveValue('X-Test: fixture');
+
   await panel.getByRole('combobox',{name:'使用期间定时更新'}).click();
   await page.getByRole('option',{name:'15 分钟',exact:true}).click();
   await panel.getByRole('switch',{name:'每次回复完成后更新'}).uncheck();
