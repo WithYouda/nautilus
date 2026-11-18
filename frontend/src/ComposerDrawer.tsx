@@ -7,12 +7,13 @@ let activeDrawers = 0;
 let originalRootInert = false;
 
 /** Shared bottom sheet for the composer's existing controls. Keeps exit motion mounted. */
-export default function ComposerDrawer({ open, onClose, title, children, className = '', suspended = false, overlay, layerClassName = '', swipeFromContent = false }: {
-  open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; suspended?: boolean; overlay?: ReactNode; layerClassName?: string; swipeFromContent?: boolean;
+export default function ComposerDrawer({ open, onClose, title, children, className = '', suspended = false, overlay, layerClassName = '', swipeFromContent = false, centered = false }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; suspended?: boolean; overlay?: ReactNode; layerClassName?: string; swipeFromContent?: boolean; centered?:boolean;
 }) {
   const [present, setPresent] = useState(open);
   const panel = useRef<HTMLElement>(null), layer = useRef<HTMLDivElement>(null);
   const close = useRef(onClose); close.current = onClose;
+  const touchStart=useRef<{x:number;y:number}|null>(null);
   const startY = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (open) { setPresent(true); return; }
@@ -51,20 +52,32 @@ export default function ComposerDrawer({ open, onClose, title, children, classNa
     };
   }, [present, open, suspended]);
   if (!present) return null;
-  return <DialogPortal><div ref={layer} className={`composer-drawer-layer ${layerClassName}${open ? '' : ' is-closing'}`} onPointerDown={event => { if (event.target === event.currentTarget && !suspended) onClose(); }}>
+  return <DialogPortal><div ref={layer} className={`composer-drawer-layer ${layerClassName}${centered?' is-centered':''}${open ? '' : ' is-closing'}`} onClick={event => { if (event.target === event.currentTarget) {event.stopPropagation();if(open&&!suspended)onClose();} }}>
     <section ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} inert={!open || suspended || !!overlay} className={`composer-drawer ${className}`}
+      onTouchStart={event=>{
+        touchStart.current=null;
+        if(centered||!open||event.touches.length!==1||!(event.target instanceof Element)||event.target.closest('.composer-drawer')!==panel.current||event.target.closest('input,textarea,select,[role="slider"],.composer-drawer-handle'))return;
+        for(let node:Element|null=event.target;node;node=node.parentElement){if(node.scrollTop>1)return;if(node===panel.current)break}
+        touchStart.current={x:event.touches[0].clientX,y:event.touches[0].clientY};
+      }}
+      onTouchCancel={()=>{touchStart.current=null}}
+      onTouchEnd={event=>{
+        const start=touchStart.current;touchStart.current=null;if(!start)return;
+        const dx=event.changedTouches[0].clientX-start.x,dy=event.changedTouches[0].clientY-start.y;
+        if(dy>55&&dy>Math.abs(dx)*1.5){event.preventDefault();event.stopPropagation();onClose()}
+      }}
       onPointerDown={event => {
-        if (!swipeFromContent || event.button !== 0 || panel.current?.scrollTop || !(event.target instanceof Element) || event.target.closest('button,input,select,textarea,a,summary,[role="slider"]')) return;
+        if (event.pointerType==='touch'||!swipeFromContent || event.button !== 0 || panel.current?.scrollTop || !(event.target instanceof Element) || event.target.closest('button,input,select,textarea,a,summary,[role="slider"]')) return;
         startY.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={event => { if (startY.current !== null) panel.current?.style.setProperty('--drawer-drag', `${Math.max(0, event.clientY - startY.current)}px`); }}
       onPointerUp={event => { if (startY.current === null) return; const distance = event.clientY - startY.current; startY.current = null; panel.current?.style.removeProperty('--drawer-drag'); if (distance > 48) onClose(); }}
       onPointerCancel={() => { startY.current = null; panel.current?.style.removeProperty('--drawer-drag'); }}>
-      <button type="button" className="composer-drawer-handle" aria-label={`收起${title}`} onClick={onClose}
+      {!centered&&<button type="button" className="composer-drawer-handle" aria-label={`收起${title}`} onClick={onClose}
         onPointerDown={event => { startY.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
         onPointerMove={event => { if (startY.current !== null) panel.current?.style.setProperty('--drawer-drag', `${Math.max(0, event.clientY - startY.current)}px`); }}
         onPointerUp={event => { const distance = startY.current === null ? 0 : event.clientY - startY.current; startY.current = null; panel.current?.style.removeProperty('--drawer-drag'); if (distance > 48) onClose(); }}
-        onPointerCancel={() => { startY.current = null; panel.current?.style.removeProperty('--drawer-drag'); }}><span/></button>
+        onPointerCancel={() => { startY.current = null; panel.current?.style.removeProperty('--drawer-drag'); }}><span/></button>}
       {children}
     </section>{overlay}
   </div></DialogPortal>;

@@ -144,3 +144,24 @@ def test_learning_room_google_url_tool_follows_global_switch(tmp_path):
             assert sent.status_code==202,sent.text
             assert read_sse(client,sent.json()['run']['id'])[-1][0]=='done'
             assert ({'urlContext':{}} in calls[-1].get('tools',[])) is enabled
+
+
+def test_three_connection_probes_use_chosen_model_without_executing_tools(tmp_path):
+    calls = []
+    def transport(req):
+        payload = json.loads(req.content)
+        calls.append(payload['model'])
+        if payload.get('tools'):
+            item = {'type':'function_call','id':'fc_1','call_id':'call_1','name':'connection_test','arguments':'{}'}
+            return sse(('response.completed',{'type':'response.completed','response':{'status':'completed','output':[item]}}))
+        output = [{'type':'message','content':[{'type':'output_text','text':'Hello'}]}]
+        if payload.get('stream'):
+            return sse(('response.completed',{'type':'response.completed','response':{'status':'completed','output':output}}))
+        return httpx.Response(200,json={'output':output,'status':'completed'})
+    with make_client(tmp_path,transport) as client:
+        authorize(client)
+        form = {'model':'chosen','api_protocol':'openai_responses','api_key':'fixture','base_url':'https://fixture.example/v1'}
+        for mode,text in [('plain','Hello'),('stream','Hello'),('tools','connection_test()')]:
+            result=client.post('/api/ai/provider/connection-probe/'+mode,json=form)
+            assert result.json()=={'ok':True,'text':text},result.text
+        assert calls==['chosen']*3

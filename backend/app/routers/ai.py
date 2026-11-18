@@ -895,3 +895,44 @@ async def provider_balance(provider_id: str, request: Request, response: Respons
                                    transport=ai_run_manager(request).transport)
     except ConversationError as error:
         _raise(error)
+
+
+@router.post("/provider/connection-probe/{mode}")
+async def connection_probe(mode: Literal['plain', 'stream', 'tools'], payload: ReasoningPreview, request: Request,
+                           identity=Depends(current_identity)):
+    from ..function_tools import ToolSession, ToolTurn
+    service = conversation_service(request)
+    values = dict(base_url=payload.base_url, model=payload.model, api_key=payload.api_key,
+                  request_timeout_seconds=payload.request_timeout_seconds, api_protocol=payload.api_protocol,
+                  connection_settings=payload.connection_settings)
+    try:
+        if payload.provider_id:
+            _, config = service.provider_profile_form_runtime(identity['id'], payload.provider_id, **values)
+        else:
+            _, config = service.provider_form_runtime(identity['id'], **values)
+        if not config.model:
+            raise ConversationError('请选择要测试的模型')
+        provider = build_provider(config, transport=ai_run_manager(request).transport)
+        messages = [{'role': 'user', 'content': 'Say hello briefly.'}]
+        if mode == 'plain':
+            text = await provider.generate_text(messages)
+        elif mode == 'stream':
+            text = ''
+            async for chunk in provider.stream_chat(messages):
+                if chunk.kind == 'content':
+                    text = (text + chunk.text)[:320]
+        else:
+            session = ToolSession(provider, [{'role': 'user', 'content': 'Call the connection_test function once.'}])
+            tool = {'name':'connection_test','description':'Confirm this connection test.',
+                    'parameters':{'type':'object','properties':{},'required':[]}}
+            text = ''
+            async for item in session.stream_turn([tool]):
+                if isinstance(item, ToolTurn) and any(call.name == 'connection_test' for call in item.calls):
+                    text = 'connection_test()'
+        if not text:
+            return {'ok':False, 'text':'模型未返回工具调用' if mode == 'tools' else '模型未返回正文'}
+        return {'ok':True, 'text':text[:320]}
+    except ConversationError as error:
+        _raise(error)
+    except ProviderError as error:
+        return {'ok':False, 'text':str(error)}

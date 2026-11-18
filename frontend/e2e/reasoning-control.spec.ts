@@ -81,7 +81,6 @@ test('Provider form saves model defaults, requires a real default without high, 
   const effort = dialog.getByRole('combobox',{name:'默认思考强度'});
   await edit();await advanced();await expect(effort).toContainText('高');
   await selectManualModel(page,dialog,'synthetic-no-high');await advanced();
-  await dialog.locator('.provider-reasoning details > summary').click();
   await dialog.getByRole('combobox',{name:'模型思考规格'}).click();
   await page.getByRole('option',{name:/^千问 3.8 ·/}).click();
   await expect(dialog).toContainText('这个模型没有高档');
@@ -94,13 +93,13 @@ test('Provider form saves model defaults, requires a real default without high, 
   const changed=(await response.json()).provider as AiProvider;
   const support=await(await page.request.get(`/api/ai/providers/${provider.id}/models/${changed.default_model_id}/reasoning-support`)).json() as ReasoningSupport;
   expect(support.configured_default).toEqual({mode:'effort',effort:'medium'});
-  await edit();let release!:()=>void;const held=new Promise<void>(r=>{release=r;});
+  let release!:()=>void;const held=new Promise<void>(r=>{release=r;});
   await page.route('**/api/ai/provider/reasoning-preview',async route=>{if(route.request().postDataJSON().model==='o3'){const result=await route.fetch();await held;await route.fulfill({response:result});}else await route.continue();});
   await selectManualModel(page,dialog,'o3');await selectManualModel(page,dialog,'gpt-6-astra');await advanced();
   await expect(effort).toContainText('高');release();await expect(effort).toContainText('高');
   await effort.click();await page.getByRole('option',{name:'低',exact:true}).click();
   await dialog.getByRole('button',{name:'保存配置',exact:true}).click();
-  await expect(dialog.getByRole('heading',{name:'模型提供方'})).toBeVisible();
+  await expect(dialog.getByText('保存成功',{exact:true})).toBeVisible();
 });
 
 test('true Off is a real leftmost setting, literal budgets remain numeric, and new requests contain no once reasoning', async ({ page }) => {

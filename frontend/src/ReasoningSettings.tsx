@@ -63,10 +63,10 @@ export default function ReasoningSettings({ draft, disabled = false }: { draft: 
         onChange={value=>{const option=choices.find(item=>item.key===value);if(option)draft.changeDefault(option.value);}}/></label>}
       {draft.actualChoice?.mode === 'budget' && <ReasoningBudget value={draft.actualChoice} capability={preview.capability} onChange={draft.changeDefault} disabled={blocked} />}
       {draft.missing && <p className="form-hint">这个模型没有高档，请选择默认设置后保存。</p>}
-      <details><summary>思考规格</summary><label><span>模型思考规格</span><SearchSelect label="模型思考规格" value={draft.profileId ?? ''} disabled={blocked} options={[
+      <label><span>思考规格</span><SearchSelect label="模型思考规格" value={draft.profileId ?? ''} disabled={blocked} options={[
         {value:'',label:'根据模型信息识别'},{value:'unsupported',label:'不提供思考控制'},
         ...(draft.profileId && draft.profileId!=='unsupported' && !preview.profiles.some(item=>item.id===draft.profileId)?[{value:draft.profileId,label:'当前规格（接口已变化）'}]:[]),
-        ...preview.profiles.map(item=>({value:item.id,label:item.label}))]} onChange={value=>draft.changeProfile(value||null)}/></label>{preview.capability.state === 'unknown' && <p className="form-hint">未知别名可按模型文档选择对应规格。</p>}</details>
+        ...preview.profiles.map(item=>({value:item.id,label:item.label}))]} onChange={value=>draft.changeProfile(value||null)}/></label>{preview.capability.state === 'unknown' && <p className="form-hint">未知别名可按模型文档选择对应规格。</p>}
     </>}
     {(draft.error || draft.issue) && <p className="form-error" role="alert">{draft.error || draft.issue}</p>}
   </section>;

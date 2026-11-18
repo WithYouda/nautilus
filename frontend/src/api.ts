@@ -2597,3 +2597,6 @@ const balancePath=(provider:string)=>'/api/ai/providers/'+encodeURIComponent(pro
 export const getBalanceSettings=(provider:string)=>request<BalanceSettings>(balancePath(provider)+'-settings');
 export const setBalanceSettings=(provider:string,settings:BalanceSettings)=>request(balancePath(provider)+'-settings',{method:'PUT',body:JSON.stringify(settings)});
 export const queryBalance=(provider:string)=>request<{amount:string;currency:string|null}>(balancePath(provider),{method:'POST',body:'{}'});
+
+export const probeConnection=(mode:'plain'|'stream'|'tools',payload:AiProviderRuntimeInput & {provider_id?:string},signal:AbortSignal)=>
+  request<{ok:boolean;text:string}>('/api/ai/provider/connection-probe/'+mode,{method:'POST',body:JSON.stringify(payload),signal});

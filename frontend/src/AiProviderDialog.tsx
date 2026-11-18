@@ -81,7 +81,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
         </div>)}</div>{!filtered.length&&<p>没有匹配的提供方</p>}
       </div></div>
     {target&&<ProviderEditor key={target.key} target={target} first={!profiles.length} back={back} onBack={()=>setTarget(null)}
-      onSaved={p=>{setQuery('');changed([p,...profiles.filter(v=>v.id!==p.id).map(v=>p.is_default?{...v,is_default:false}:v)]);setTarget(null);}}
+      onSaved={p=>{setQuery('');changed([p,...profiles.filter(v=>v.id!==p.id).map(v=>p.is_default?{...v,is_default:false}:v)]);setTarget({...target,profile:p,imported:undefined});}}
       onDeleted={()=>{changed(profiles.filter(p=>p.id!==target.profile?.id));setTarget(null);}}/>}
   </ComposerDrawer>
   {toolsOpen&&<HostedToolSettings onClose={()=>setToolsOpen(false)}/>}
