@@ -699,8 +699,12 @@ class ConversationService:
                 if not row:
                     continue
                 capabilities = self._decode_json(row['capabilities_json'], {})
+                manual = item.get('ability_overrides')
+                reasoning = 'reasoning' in item['abilities']
+                if manual is not None and not reasoning:
+                    reasoning = manual.get('reasoning')
                 capabilities.update(input_modalities=item['inputs'], output_modalities=item['outputs'],
-                                    supports_image_input='image' in item['inputs'], supports_reasoning='reasoning' in item['abilities'],
+                                    supports_image_input='image' in item['inputs'], supports_reasoning=reasoning,
                                     max_context_tokens=item['context'])
                 connection.execute("UPDATE provider_model SET display_name=?,capabilities_json=?,capability_source='manual_override',updated_at=? WHERE id=?",
                                    (item['name'], json.dumps(capabilities), now, row['id']))

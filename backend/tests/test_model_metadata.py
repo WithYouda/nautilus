@@ -229,3 +229,16 @@ async def test_discovery_errors_keep_kind_and_redaction_without_caching_raw_meta
         await service.discover_details('owner-a', config(kind))
     assert error.value.kind == expected and SECRET not in str(error.value)
     assert len(calls) == 1 and service._cache == {}
+
+
+async def test_supported_parameters_report_boolean_abilities_only():
+    rows = await catalog('openai_compatible', [
+        {'id':'alias','supported_parameters':['tools','reasoning','arbitrary_extension']},
+        {'id':'plain','supported_parameters':[]},
+        {'id':'malformed','supported_parameters':['tools',False]},
+        {'id':'flags','supports_tools':True,'supports_reasoning':False},
+    ])
+    assert rows == [{'id':'alias','reasoning_metadata':{'thinking_supported':True,'tools_supported':True}},
+                    {'id':'flags','reasoning_metadata':{'tools_supported':True,'thinking_supported':False}},
+                    {'id':'malformed'},
+                    {'id':'plain','reasoning_metadata':{'thinking_supported':False,'tools_supported':False}}]

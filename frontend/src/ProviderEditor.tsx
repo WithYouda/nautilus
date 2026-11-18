@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, Check, ChevronRight, CirclePlus, Copy, Download, Eye, EyeOff, FlaskConical, KeyRound, MoreHorizontal, Package, Plus, Search, Settings2, Share2, SlidersHorizontal, Save, Cable, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions } from './api';
+import { getModelAbilitySpecs, type AbilitySpecs, type AbilityFlags, actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions } from './api';
 import {BalancePage} from "./ProviderExtras";
 import ConnectionTestDialog from "./ConnectionTestDialog";
-import ProviderModelForm, { ModelCardContent, modelProperties } from './ProviderModelForm';
+import ProviderModelForm, { ModelCardContent, modelProperties, resolveAbilities } from './ProviderModelForm';
 import ComposerDrawer from './ComposerDrawer';
 import ReasoningSettings, { useProviderReasoningDraft } from './ReasoningSettings';
 import SearchSelect from './SearchSelect';
@@ -63,7 +63,35 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   const [editing,setEditing]=useState<string|null>(null),[removing,setRemoving]=useState<string[]>([]);
   const [found,setFound]=useState<string[]>([]),[filter,setFilter]=useState('');
   const records=profile?.models ?? [];
-  const properties=(id:string)=>Object.hasOwn(options,id)?options[id]:modelProperties(id,records.find(r=>r.model_id===id));
+  const [specs,setSpecs]=useState<AbilitySpecs>({});
+  const [metadata,setMetadata]=useState<Record<string,Record<string,unknown>>>({});
+  useEffect(()=>{let live=true;getModelAbilitySpecs().then(data=>{if(live)setSpecs(data)}).catch(()=>{if(live)setError('本机模型规格读取失败，请重新打开提供方设置')});return()=>{live=false}},[]);
+  function abilityFacts(id:string,route:ModelOptions['route']):AbilityFlags {
+    const spec=specs[id];
+    const flags:AbilityFlags={};
+    if(spec?.protocols?.includes(route?.protocol??protocol)){
+      flags.reasoning=spec.reasoning;
+      flags.tools=spec.tools;
+    }
+    if(route && (route.protocol!==protocol || route.url!==url || route.key!==''))return flags;
+    const record=records.find(r=>r.model_id===id);
+    if(!Object.hasOwn(options,id)&&typeof record?.capabilities.supports_reasoning==='boolean')flags.reasoning=record.capabilities.supports_reasoning;
+    const facts=metadata[id];
+    if(typeof facts?.tools_supported==='boolean')flags.tools=facts.tools_supported;
+    if(typeof facts?.thinking_supported==='boolean')flags.reasoning=facts.thinking_supported;
+    else if(Array.isArray(facts?.effort_levels)&&facts.effort_levels.some(v=>v!=='none'))flags.reasoning=true;
+    else if(Array.isArray(facts?.thinking_modes)&&facts.thinking_modes.length)flags.reasoning=true;
+    return flags;
+  }
+  function properties(id:string){
+    const saved=Object.hasOwn(options,id)?options[id]:undefined;
+    const base=saved??modelProperties(id,records.find(r=>r.model_id===id));
+    const overrides=saved && !saved.ability_overrides
+      ? {tools:saved.abilities.includes('tools'),reasoning:saved.abilities.includes('reasoning')}
+      : base.ability_overrides??{};
+    const facts=abilityFacts(id,base.route);
+    return {...base,ability_overrides:overrides,abilities:resolveAbilities(facts,overrides)};
+  }
   const shown=found.filter(id=>filter.toLowerCase().trim().split(/\s+/).every(term=>id.toLowerCase().includes(term)));
   function removeModels(ids:string[]){setRemoving(ids);setSheet('removeModel')}
   function closeModelConfirmation(){setSheet(null)}
@@ -98,7 +126,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
   const binding=JSON.stringify([profile?.id,url.trim(),protocol,key,headers.map(h=>[h.name,h.value])]);
   const requestBinding=useRef<string|null>(null),generation=useRef(0);
   useEffect(()=>{
-    generation.current++;requestBinding.current=null;setCatalogLoaded(false);setFound([]);setFetching(false);setCatalogError('');
+    generation.current++;requestBinding.current=null;setCatalogLoaded(false);setFound([]);setMetadata({});setFetching(false);setCatalogError('');
   },[binding]);
   async function loadCatalog(force=false){
     if(!force&&requestBinding.current===binding)return;
@@ -106,7 +134,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
     const epoch=++generation.current;setFetching(true);setCatalogError('');
     try{
       const result=await discoverAiProviderModels({...runtime(),...(profile?{provider_id:profile.id}:{}),force_refresh:force,prefer_saved:true});
-      if(alive.current&&epoch===generation.current){setFound(result.models);setCatalogLoaded(true)}
+      if(alive.current&&epoch===generation.current){setFound(result.models);setMetadata(result.reasoning_metadata??{});setCatalogLoaded(true)}
     }catch(e){if(alive.current&&epoch===generation.current)setCatalogError((e as Error).message)}
     finally{if(alive.current&&epoch===generation.current)setFetching(false)}
   }
@@ -167,7 +195,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
     </fieldset></div>
     {tab==='模型'&&<div className="pm-tools"><button aria-label="模型列表" disabled={busy||!loaded} onClick={openCatalog}><Package/>{catalogLoaded&&<small className="catalog-count">{found.length}</small>}</button><button className="pm-primary" aria-label="添加新模型" disabled={busy||!loaded} onClick={()=>setEditing('')}><Plus/></button></div>}
     {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>setBalance(false)}/>}
-    {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} url={url} protocol={protocol} ids={models}
+    {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
       onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
     <div className="provider-foot" hidden={tab==='模型'&&!dirty&&!error&&!notice}>{error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}{notice&&!sheet&&<p role="status">{notice}</p>}
       <div className="provider-floating-actions">{tab!=='模型'&&<button aria-label="连接测试" onClick={()=>setTestOpen(true)} disabled={busy||!loaded}><Cable size={20}/></button>}<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button></div></div>

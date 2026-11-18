@@ -21,6 +21,7 @@ class ProviderModelOptions(BaseModel):
     inputs: list[Literal['text', 'image', 'video', 'audio']]
     outputs: list[Literal['text', 'image', 'audio', 'video']]
     abilities: list[Literal['tools', 'reasoning']]
+    ability_overrides: dict[Literal['tools', 'reasoning'], bool] | None = None
     context: int | None = Field(default=None, gt=0, le=2147483647)
     route: ModelRouting | None = None
     headers: dict[str, str | None] = Field(default_factory=dict)

@@ -91,3 +91,50 @@ test('provider directory, configuration, model selection and QR image round trip
   await expect(panel.getByRole('textbox',{name:'名称',exact:true})).toHaveValue('测试连接');
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
 });
+
+test('model abilities use catalog facts and exact IDs, and retain individual manual choices', async ({page})=>{
+  await authorize(page);
+  const model='gpt-6-astra';
+  const created=await page.request.post('/api/ai/providers',{data:{
+    display_name:'能力检查',model,model_ids:[model,'old-alias'],api_key:'synthetic-key',
+    api_protocol:'openai_responses',base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,
+    connection_settings:{model_options:{'old-alias':{name:'旧配置',type:'chat',inputs:['text'],outputs:['text'],abilities:[]}}}
+  }});
+  expect(created.ok()).toBeTruthy();
+  const profile=(await created.json()).provider;
+  let metadata:Record<string,Record<string,boolean>>={};
+  await page.route('**/api/ai/provider/models',r=>r.fulfill({json:{models:[model,'old-alias'],reasoning_metadata:metadata,cached:true,ttl_seconds:600}}));
+  const directory=await openProviderDirectory(page);
+  const enter=async()=>{
+    await directory.getByRole('button',{name:'能力检查',exact:true}).click();
+    await directory.getByRole('tab',{name:'模型',exact:true}).click();
+    await expect(directory.locator('.catalog-count')).toHaveText('2');
+  };
+  await enter();
+  const form=page.getByRole('dialog',{name:'编辑模型',exact:true});
+  const flag=(name:string)=>form.getByRole('button',{name,exact:true});
+  await directory.getByRole('button',{name:'编辑 '+model,exact:true}).click();
+  await expect(flag('工具调用')).toHaveAttribute('aria-pressed','true');
+  await expect(flag('推理')).toHaveAttribute('aria-pressed','true');
+  await flag('工具调用').click();
+  await flag('保存').click();
+  await directory.getByRole('button',{name:'保存配置'}).click();
+  await expect(directory.getByText('保存成功',{exact:true})).toBeVisible();
+  const saved=(await (await page.request.get('/api/ai/providers/'+profile.id+'/connection')).json()).model_options;
+  expect(saved[model].ability_overrides).toEqual({tools:false});
+  metadata={[model]:{tools_supported:true,thinking_supported:false},'old-alias':{tools_supported:true,thinking_supported:true}};
+  await directory.getByRole('button',{name:'返回提供方列表'}).click();
+  await enter();
+  for(const id of [model,'old-alias']){
+    await directory.getByRole('button',{name:'编辑 '+id,exact:true}).click();
+    await expect(flag('工具调用')).toHaveAttribute('aria-pressed','false');
+    await expect(flag('推理')).toHaveAttribute('aria-pressed','false');
+    await flag('取消').click();
+  }
+  await directory.getByRole('button',{name:'添加新模型'}).click();
+  const manual=page.getByRole('dialog',{name:'添加模型',exact:true});
+  await manual.getByLabel('模型 ID',{exact:true}).fill('gpt-6-astra-private-alias');
+  await expect(manual.getByRole('button',{name:'工具调用'})).toHaveAttribute('data-unknown','true');
+  await manual.getByLabel('模型 ID',{exact:true}).fill('gpt-6.1-sol');
+  await expect(manual.getByRole('button',{name:'工具调用'})).toHaveAttribute('aria-pressed','true');
+});

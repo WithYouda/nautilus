@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, AudioLines, Brain, Check, FileBox, Image, Layers, MessageCircle, Pencil, Plus, SlidersHorizontal, Trash2, Type, Video, Wrench } from 'lucide-react';
-import type { AiApiProtocol, AiProviderModel, ModelOptions } from './api';
+import type { AbilityFlags, AiApiProtocol, AiProviderModel, ModelOptions } from './api';
 import ComposerDrawer from './ComposerDrawer';
 import {ModelToolStatus} from './ProviderExtras';
 import SearchSelect from './SearchSelect';
@@ -12,11 +12,14 @@ const symbols = {chat:MessageCircle,embedding:Layers,image:Image,text:Type,video
 type Attribute = keyof typeof symbols;
 const names:Record<Attribute,string> = {chat:'对话',embedding:'嵌入',image:'图片',text:'文本',video:'视频',audio:'音频',tools:'工具调用',reasoning:'推理'};
 function SymbolIcon({value}:{value:string}) {const Icon=symbols[value as Attribute] || FileBox;return <Icon size={18} aria-hidden="true"/>}
+export function resolveAbilities(facts:AbilityFlags, overrides:AbilityFlags) {
+  return (['tools','reasoning'] as const).filter(key=>overrides[key]??facts[key]??false);
+}
 export function modelProperties(id:string, record?:AiProviderModel):ModelOptions {
   const caps=record?.capabilities;
   return {name:record?.display_name || id,type:/^(gpt-image|dall-e)/i.test(id)?'image':/embedding/i.test(id)?'embedding':'chat',
     inputs:caps?.input_modalities ?? ['text'],outputs:caps?.output_modalities ?? [/^(gpt-image|dall-e)/i.test(id)?'image':'text'],
-    abilities:caps?.supports_reasoning?['reasoning']:[],context:caps?.max_context_tokens??(record?null:128000),route:null,headers:{},body:{}};
+    abilities:[],context:caps?.max_context_tokens??(record?null:128000),route:null,headers:{},body:{}};
 }
 export function ModelCardContent({id,options,brand}:{id:string;options:ModelOptions;brand?:string}) {
   const logo=modelBrand(id) || brand;
@@ -38,9 +41,12 @@ function Pairs({kind,rows,onChange}:{kind:'Headers'|'Body';rows:DraftPair[];onCh
     <label>{kind==='Body'?'值（JSON）':'值'}{kind==='Body'?<textarea rows={3} value={row.value??''} onChange={e=>patch(i,{value:e.target.value})}/>:<input type="password" autoComplete="off" placeholder={row.value===null?'已保存':''} value={row.value??''} onChange={e=>patch(i,{value:e.target.value})}/>}</label></div>
     <button aria-label={'删除 '+kind} onClick={()=>onChange(rows.filter((_,j)=>j!==i))}><Trash2/></button></div>)}</section>;
 }
-type Props={id:string;existing:boolean;initial:ModelOptions;url:string;protocol:AiApiProtocol;onClose:()=>void;onSave:(id:string,opts:ModelOptions)=>void;ids:string[]};
+type Props={facts:(id:string,route:ModelOptions['route'])=>AbilityFlags;id:string;existing:boolean;initial:ModelOptions;url:string;protocol:AiApiProtocol;onClose:()=>void;onSave:(id:string,opts:ModelOptions)=>void;ids:string[]};
 export default function ProviderModelForm(props:Props) {
   const [id,setId]=useState(props.id),[opt,setOpt]=useState(props.initial),[tab,setTab]=useState(0),[error,setError]=useState('');
+  const facts=props.facts(id.trim(),opt.route);
+  const overrides=opt.ability_overrides??{};
+  const abilities=resolveAbilities(facts,overrides);
   const presets=[128000,200000,1000000];
   const [custom,setCustom]=useState(opt.context!==null&&!presets.includes(opt.context)),[length,setLength]=useState(String(opt.context??''));
   const [route,setRoute]=useState<ModelOptions['route']>(null);
@@ -48,8 +54,25 @@ export default function ProviderModelForm(props:Props) {
   const [body,setBody]=useState<DraftPair[]>(Object.entries(opt.body).map(([name,v])=>({name,value:JSON.stringify(v,null,2)})));
   function change<K extends keyof ModelOptions>(key:K,v:ModelOptions[K]) {setOpt(old=>({...old,[key]:v}));setError('')}
   function choices(label:string,key:'type'|'inputs'|'outputs'|'abilities',values:Attribute[]){
-    const selected=opt[key];
-    return <section><h3>{label}</h3><div className={'pm-choices pm-'+key}>{values.map(v=><button key={v} aria-label={v==='image'&&key==='type'?'图像':names[v]} aria-pressed={Array.isArray(selected)?selected.includes(v):selected===v} onClick={()=>key==='type'?change('type',v as ModelOptions['type']):change(key,selected.includes(v)?(selected as string[]).filter(i=>i!==v):[...selected,v])}><SymbolIcon value={v}/></button>)}</div></section>;
+    const selected=key==='abilities'?abilities:opt[key];
+    function toggle(value:Attribute){
+      if(key==='abilities'){
+        const ability=value as keyof AbilityFlags;
+        change('ability_overrides',{...overrides,[ability]:!abilities.includes(ability)});
+      }else if(key==='type'){
+        change('type',value as ModelOptions['type']);
+      }else{
+        const old=opt[key];
+        change(key,old.includes(value)?old.filter(item=>item!==value):[...old,value]);
+      }
+    }
+    return <section><h3>{label}</h3><div className={'pm-choices pm-'+key}>{values.map(value=>{
+      const ability=value as keyof AbilityFlags;
+      const unknown=key==='abilities' && (overrides[ability]??facts[ability])===undefined;
+      const name=value==='image'&&key==='type'?'图像':names[value];
+      return <button key={value} aria-label={name} aria-pressed={Array.isArray(selected)?selected.includes(value):selected===value}
+        data-unknown={unknown||undefined} title={unknown?name+' · 待确认':name} onClick={()=>toggle(value)}><SymbolIcon value={value}/></button>;
+    })}</div></section>;
   }
   function save(){
     const trimmed=id.trim();
@@ -60,7 +83,7 @@ export default function ProviderModelForm(props:Props) {
         const k=name.trim();if(!k||rows.slice(0,i).some(r=>r.name.trim().toLowerCase()===k.toLowerCase()))throw Error('请检查重复或空白的字段名');
         return [k,isBody?JSON.parse(value??''):value];
       }));
-      props.onSave(trimmed,{...opt,name:opt.name.trim(),context:custom?Number(length):opt.context,headers:collect(headers,false),body:collect(body,true)});
+      props.onSave(trimmed,{...opt,abilities,ability_overrides:overrides,name:opt.name.trim(),context:custom?Number(length):opt.context,headers:collect(headers,false),body:collect(body,true)});
     }catch(e){setError(e instanceof SyntaxError?'请检查 Body 的 JSON 值':(e as Error).message)}
   }
   return <ComposerDrawer open onClose={props.onClose} title={props.existing?'编辑模型':'添加模型'} className="pm-form" layerClassName="provider-sheet-layer">

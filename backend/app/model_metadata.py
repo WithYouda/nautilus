@@ -82,6 +82,12 @@ def reasoning_metadata(item, kind):
             if _positive_integer(item['max_tokens']):
                 result['max_output_tokens'] = item['max_tokens']
     else:
+        # OpenRouter and compatible directories expose the full supported parameter list.
+        parameters = item.get('supported_parameters')
+        if isinstance(parameters, list) and all(isinstance(name, str) for name in parameters):
+            seen = True
+            result['tools_supported'] = 'tools' in parameters
+            result['thinking_supported'] = 'reasoning' in parameters or 'reasoning_effort' in parameters
         if 'effort' in item:
             seen = True
         effort = item.get('effort')
@@ -97,6 +103,11 @@ def reasoning_metadata(item, kind):
             seen = True
             if _positive_integer(item['max_output_tokens']):
                 result['max_output_tokens'] = item['max_output_tokens']
+    for key, flag in [('supports_tools', 'tools_supported'), ('supports_reasoning', 'thinking_supported')]:
+        value = item.get(key)
+        if type(value) is bool and flag not in result:
+            seen = True
+            result[flag] = value
     return result if seen else None
 
 

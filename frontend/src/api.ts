@@ -326,7 +326,12 @@ export function previewProviderReasoning(value: ReasoningPreviewInput): Promise<
   return request('/api/ai/provider/reasoning-preview', { method: 'POST', body: JSON.stringify(value) });
 }
 
+export type AbilityFlags = Partial<Record<'tools'|'reasoning',boolean>>;
+export type AbilitySpecs = Record<string,AbilityFlags & {protocols:AiApiProtocol[]}>;
+export const getModelAbilitySpecs = () => request<AbilitySpecs>('/api/ai/model-ability-specs');
+
 export type ModelOptions = {
+  ability_overrides?: AbilityFlags | null;
   name: string; type: 'chat' | 'embedding' | 'image'; inputs: string[]; outputs: string[]; abilities: string[];
   context: number | null; route: {protocol: AiApiProtocol; url: string; key: string | null} | null;
   headers: Record<string,string|null>; body: Record<string,unknown>;

@@ -848,6 +848,21 @@ def display_timing(run_id: str, payload: ClientDisplayTiming, request: Request,
 from ..model_extras import HostedTools, BalanceSettings, balance_request, get_balance_settings, query_balance, read_tools
 
 
+@router.get("/model-ability-specs")
+def model_ability_specs(identity=Depends(current_identity)):
+    from ..reasoning_control import MODEL_PROFILES, PROFILES
+    # Function calling confirmed in the OpenAI model pages and DeepSeek model details.
+    specs = {model: {'reasoning': True, 'protocols': PROFILES[profile]['protocols']}
+             for model, profile in MODEL_PROFILES.items()}
+    for model in ('o3', 'o4-mini', 'gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini',
+                  'gpt-5', 'gpt-5-mini', 'gpt-5.4', 'gpt-5.5', 'gpt-6-sol', 'gpt-6-luna',
+                  'gpt-6-astra', 'gpt-6.1-sol', 'deepseek-flash', 'deepseek-v4-pro'):
+        specs.setdefault(model, {'protocols': ['openai_compatible', 'openai_responses']})['tools'] = True
+    for model in ('gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-4-hydrogen'):
+        specs.setdefault(model, {'protocols': ['google']})['tools'] = True
+    return specs
+
+
 @router.get("/hosted-tools")
 def get_hosted_tools(request: Request, identity=Depends(current_identity)):
     return read_tools(conversation_service(request).credentials, identity["id"])
