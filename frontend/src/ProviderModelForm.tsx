@@ -21,13 +21,18 @@ export function modelProperties(id:string, record?:AiProviderModel):ModelOptions
     inputs:caps?.input_modalities ?? ['text'],outputs:caps?.output_modalities ?? [/^(gpt-image|dall-e)/i.test(id)?'image':'text'],
     abilities:[],context:caps?.max_context_tokens??(record?null:128000),route:null,headers:{},body:{}};
 }
-export function ModelCardContent({id,options,brand}:{id:string;options:ModelOptions;brand?:string}) {
-  const logo=modelBrand(id) || brand;
-  return <><span className="pm-brand">{logo?<img alt="" src={'/model-icons/'+logo+'.svg'}/>:<FileBox/>}</span><span className="pm-copy"><strong>{options.name || id}</strong><span className="pm-tags">
+export function ModelAttributeTags({options,hasRoute}:{
+  options: Pick<ModelOptions,'type'|'inputs'|'outputs'|'abilities'>; hasRoute:boolean;
+}) {
+  return <span className="pm-tags">
     <span className="pm-type" aria-label={names[options.type]}><SymbolIcon value={options.type}/></span>
     {([['inputs',ArrowDownToLine],['outputs',ArrowUpFromLine]] as const).map(([key,Direction])=>options[key].length>0&&<span className={'pm-'+key} key={key} aria-label={(key==='inputs'?'输入':'输出')+options[key].map(v=>names[v as Attribute]).join('、')}><Direction/>{options[key].map(v=><SymbolIcon key={v} value={v}/>)}</span>)}
-    {options.abilities.map(v=><span className="pm-abilities" aria-label={names[v as Attribute]} key={v}><SymbolIcon value={v}/></span>)}{options.route&&<span aria-label="提供商重写"><SlidersHorizontal/></span>}
-  </span></span></>;
+    {options.abilities.map(v=><span className="pm-abilities" aria-label={names[v as Attribute]} key={v}><SymbolIcon value={v}/></span>)}{hasRoute&&<span aria-label="提供商重写"><SlidersHorizontal/></span>}
+  </span>;
+}
+export function ModelCardContent({id,options,brand}:{id:string;options:ModelOptions;brand?:string}) {
+  const logo=modelBrand(id) || brand;
+  return <><span className="pm-brand">{logo?<img alt="" src={'/model-icons/'+logo+'.svg'}/>:<FileBox/>}</span><span className="pm-copy"><strong>{options.name || id}</strong><ModelAttributeTags options={options} hasRoute={!!options.route}/></span></>;
 }
 
 type DraftPair={name:string;value:string|null};

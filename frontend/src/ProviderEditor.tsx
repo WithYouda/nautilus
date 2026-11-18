@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ChevronRight, CirclePlus, Copy, Download, Eye, EyeOff
 import { QRCodeSVG } from 'qrcode.react';
 import { getModelAbilitySpecs, type AbilitySpecs, type AbilityFlags, actionableProviderError, createAiProvider, deleteAiProvider, discoverAiProviderModels, getProviderConnection, shareProvider, testAiProvider, testAiProviderProfile, updateAiProvider, type AiProvider, type AiApiProtocol, type ProviderConnection, type ModelOptions } from './api';
 import {BalancePage} from "./ProviderExtras";
+import { useProbePreferences, type QuotaCache } from './ProbeModelPicker';
 import ConnectionTestDialog from "./ConnectionTestDialog";
 import ProviderModelForm, { ModelCardContent, modelProperties, resolveAbilities } from './ProviderModelForm';
 import ComposerDrawer from './ComposerDrawer';
@@ -46,6 +47,8 @@ const tabs:Tab[]=['配置','模型','高级设置'];
 const tabIcons=[SlidersHorizontal,Package,Settings2];
 export default function ProviderEditor({target,first,back,onBack,onSaved,onDeleted}:{target:EditorTarget;first:boolean;back:RefObject<(()=>void)|null>;onBack:()=>void;onSaved:(p:AiProvider)=>void;onDeleted:()=>void}) {
   const {profile,preset,imported}=target;
+  const pickerLayout = useProbePreferences(profile?.id);
+  const quotaCache: QuotaCache = useRef(null);
   const [balance,setBalance]=useState(false);
   const [name,setName]=useState(profile?.display_name??imported?.name??preset?.name??'');
   const [url,setUrl]=useState(profile?.base_url??imported?.url??preset?.url??'');
@@ -153,7 +156,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
     if(reasoning.blocked){setTab('高级设置');throw Error(reasoning.error||reasoning.issue||(reasoning.loading?'正在读取思考设置':'请选择默认思考强度'));}
     const data={...runtime(),model,model_ids:models,display_name:name.trim(),enabled,is_default:isDefault,reasoning_settings:reasoning.settings};
     const result=profile?await updateAiProvider(profile.id,data):await createAiProvider(data);
-    if(alive.current){setDirty(false);setKey('');setReveal(false);onSaved(result.provider);setToast('保存成功');}
+    if(alive.current){quotaCache.current=null;setDirty(false);setKey('');setReveal(false);onSaved(result.provider);setToast('保存成功');}
   });
   const share=()=>run(async()=>{
     if(!profile)return;
@@ -194,7 +197,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         {model&&<div className="provider-group"><ReasoningSettings draft={{...reasoning,changeDefault:v=>{touch();reasoning.changeDefault(v);},changeProfile:v=>{touch();reasoning.changeProfile(v);}}} disabled={busy}/></div>}</>}
     </fieldset></div>
 
-    {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>setBalance(false)}/>}
+    {balance&&<BalancePage provider={profile?.id} official={/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url)} onClose={()=>{quotaCache.current=null;setBalance(false)}}/>}
     {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
       onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
     <div className="provider-foot">
@@ -208,7 +211,13 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         {(tab!=='模型'||dirty)&&<button className="provider-primary" aria-label="保存配置" onClick={()=>void save()} disabled={busy||!loaded||(tab==='高级设置' && reasoning.blocked && !!model)}><Save size={17}/>{busy?'保存中…':'保存'}</button>}
       </div>
     </div>
-    {testOpen&&<ConnectionTestDialog providerIcon={preset?.icon} choices={models.filter(id=>properties(id).type==='chat').map(id=>({value:id,label:properties(id).name}))} initial={model} runtime={()=>({...runtime(),provider_id:profile?.id})} onClose={()=>setTestOpen(false)}/>}
+    {testOpen&&<ConnectionTestDialog providerIcon={preset?.icon} providerName={title} layout={pickerLayout}
+      quotaProvider={profile?.base_url===url.trim() && !key.trim() && !/^https:\/\/api\.openai\.com(?:\/|$)/i.test(url) ? profile.id : undefined}
+      quotaCache={quotaCache} choices={models.flatMap(id=>{
+        const {type,name,inputs,outputs,abilities,route}=properties(id);
+        return type==='chat'?[{id,type,name,inputs,outputs,abilities,hasRoute:!!route}]:[];
+      })} initial={model} runtime={()=>({...runtime(),provider_id:profile?.id})}
+      onProvider={()=>{setTestOpen(false);selectTab('配置')}} onClose={()=>setTestOpen(false)}/>}
     {sheet&&<ComposerDrawer open centered={['removeModel','delete','discard'].includes(sheet)} title={sheet==='models'?'可用模型':sheet==='removeModel'?'删除模型确认':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className={'provider-sheet '+(sheet==='models'?'provider-catalog-sheet':['removeModel','delete','discard'].includes(sheet)?'provider-alert':'')} layerClassName="provider-sheet-layer">
       {sheet==='models'&&<><div className="catalog-heading"><h2>可用模型</h2><button aria-label="刷新模型列表" disabled={fetching} onClick={()=>void loadCatalog(true)}><RefreshCw size={17}/></button>
         <button disabled={busy||!shown.length} onClick={()=>{const add=shown.filter(m=>!models.includes(m));if(add.length)chooseModels([...models,...add]);else chooseModels(models.filter(id=>!shown.includes(id)))}}>{shown.some(id=>!models.includes(id))?'全选':'取消选择'}</button></div>

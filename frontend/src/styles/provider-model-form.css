@@ -1,4 +1,4 @@
-.pm-form,.pm-route,.pm-list,.pm-catalog {--pm-red:#d73520;--pm-blue:#397cb7;--pm-blend:color-mix(in oklab,#d73520 38%,#397cb7);--pm-selected:linear-gradient(110deg,#fff8f5,#f6f7fd 85%)}
+.pm-form,.pm-route,.pm-list,.pm-catalog,.probe-picker {--pm-red:#d73520;--pm-blue:#397cb7;--pm-blend:color-mix(in oklab,#d73520 38%,#397cb7);--pm-selected:linear-gradient(110deg,#fff8f5,#f6f7fd 85%)}
 .composer-drawer.pm-form {display:flex;flex-direction:column;width:min(100%,540px);height:min(810px,100dvh);max-height:100dvh;padding:0;overflow:hidden;border-radius:20px 20px 0 0;color:#222025;background:#fff}
 .pm-form>.composer-drawer-handle {display:none}
 .pm-form header,.pm-form nav,.pm-form footer,.pm-section,.pm-tools,.pm-card,.pm-card>button:first-child,.pm-tags,.pm-tags span {display:flex;align-items:center}
