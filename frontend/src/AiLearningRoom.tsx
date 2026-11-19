@@ -1,3 +1,5 @@
+import {InlineChoicesContext} from './SearchSelect';
+import ComposerDrawer from './ComposerDrawer';
 import { clearUnavailableInteractiveDrafts } from "./interactive-drafts";
 import { InteractiveContext } from "./InteractiveLearning";
 import { pendingInteractiveId, type InteractionSubmission as InteractiveAttempt } from "./interactive-learning";
@@ -24,7 +26,7 @@ import QuestionDiscussion from "./QuestionDiscussion";
 import { setReviewLocation } from "./LearningRecords";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
 import { useSyncRefresh } from './SyncUpdates';
-import { ArrowLeft, Bot, Check, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, ChevronRight, GitBranch, BookOpen, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
 import SearchControls, { freezeSearchSelection, type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
@@ -396,6 +398,9 @@ export default function AiLearningRoom({
   const [deleteTarget, setDeleteTarget] = useState<AiConversation | null>(null);
   const [historyDismissSuspended, setHistoryDismissSuspended] = useState(false);
   const [draftConfig, setDraftConfig] = useState<DraftConfig | null>(readCurrentSession()?.draftConfig ?? null);
+  const [roomPage,setRoomPage]=useState<'menu'|'learning'|'help'|null>(null);
+  const [sceneMap,setSceneMap]=useState(false);
+  const menuTrigger=useRef<HTMLButtonElement>(null);
   const [openLayer, setOpenLayer] = useState<"history" | "config" | "context" | null>(null);
   const [verificationOpen, setVerificationOpen] = useState(learningBrief?.open_verification === true);
   const [verificationCompleted, setVerificationCompleted] = useState(false);
@@ -454,9 +459,9 @@ export default function AiLearningRoom({
 
   const dismissLayer = useCallback(() => setOpenLayer(null), []);
   const closeHelpHistory = useCallback(() => setHelpHistoryOpen(false), []);
-  useDismissibleLayer(openLayer === "config", [configLayerRef], dismissLayer);
-  useDismissibleLayer(openLayer === "history" && !historyDismissSuspended, [historyLayerRef, deleteDialogRef], dismissLayer);
-  useDismissibleLayer(openLayer === "context", [contextLayerRef], dismissLayer);
+  useDismissibleLayer(!scene && openLayer === "config", [configLayerRef], dismissLayer);
+  useDismissibleLayer(!scene && openLayer === "history" && !historyDismissSuspended, [historyLayerRef, deleteDialogRef], dismissLayer);
+  useDismissibleLayer(!scene && openLayer === "context", [contextLayerRef], dismissLayer);
   useEffect(() => {
     if (!scene) return;
     const disclosures = () => Array.from(roomRef.current?.querySelectorAll<HTMLDetailsElement>('details.room-more[open], details.room-clock[open], details.scene-composer-tools[open]') ?? []);
@@ -1205,6 +1210,7 @@ export default function AiLearningRoom({
   }
 
   function handleNewConversation() {
+    setRoomPage(null);
     if (!entryReady || branchBusyRef.current) return;
     coachCreationKey.current = null;
     if (coachMode) initialDraftSentRef.current = initialDraft?.trim() ?? null;
@@ -1230,6 +1236,7 @@ export default function AiLearningRoom({
   }
 
   async function handleConversationSwitch(id: string) {
+    setRoomPage(null);
     if (branchBusyRef.current) return;
     if (id === conversationId) {
       setOpenLayer(null);
@@ -1373,9 +1380,9 @@ export default function AiLearningRoom({
   ) && !["loading", "submitting", "streaming", "reconnecting"].includes(status);
   const teaching = <TeachingState
     key={conversationId ?? 'new'} kind="conversation" scopeId={conversationId ?? ''} pathKey={teachingPath}
-    entries={conversationTeachingEntries(visibleMessages)} standalone={!learningBrief} showImmediate={!learningBrief && !scene}
+    entries={conversationTeachingEntries(visibleMessages)} standalone={!learningBrief && !scene} showImmediate={!learningBrief && !scene}
     defaultMode={sharedState.teachingDefault} selectedMode={pendingSubmissionRef.current ? pendingSubmissionRef.current.teachingMode ?? null : selectedTeachingMode} onModeChange={setSelectedTeachingMode}
-    onAction={(action, label) => void submitMessage(label, true, undefined, undefined, undefined, action)}
+    onAction={(action, label) => {setRoomPage(null);void submitMessage(label, true, undefined, undefined, undefined, action)}}
     disabled={!entryReady || attachmentBusy || sharedState.blocked || branchBusy || Boolean(currentRun) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
     onUpdated={(answerId, record) => setDetail(previous => previous?.conversation.id === conversationId
       ? { ...previous, messages: previous.messages.map(message => message.id === answerId ? { ...message, teaching: record } : message) } : previous)} />;
@@ -1398,7 +1405,7 @@ export default function AiLearningRoom({
               {coachMode ? <p className="coach-context-summary">{(detail as CoachConversationDetail | null)?.coach_context?.summary ?? "打开对话后可核对当前学习安排。"}</p> : displayContext ? <ContextFacts context={displayContext} /> : learningBrief ? <LearningRoomBriefDetails brief={learningBrief} /> : <p>本次对话不自动注入计划数据。</p>}
             </div>}
           </div>);
-  const branchMap = (!coachMode && conversationId && <BranchMap kind="conversation" id={conversationId} revision={`${detail?.conversation.title}:${detail?.messages.at(-1)?.status}:${detail?.messages.length}`} disabled={branchBusy || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
+  const branchMap = (!coachMode && conversationId && <BranchMap {...(scene?{visible:sceneMap,onVisibleChange:setSceneMap}:{})} kind="conversation" id={conversationId} revision={`${detail?.conversation.title}:${detail?.messages.at(-1)?.status}:${detail?.messages.length}`} disabled={branchBusy || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId) || Boolean(pendingSubmissionRef.current)}
         onNavigate={async (id, source) => { await handleConversationSwitch(id); if (source) setMapLocation({ id, source }); }}
         onRenamed={async () => { const [next, list] = await Promise.all([readConversation(conversationId), listConversations()]); if (conversationIdRef.current === conversationId) { setDetail(next); setConversations(list); } }} />);
   const learningControls = (<>{learningBrief && <><LearningRoomBriefCard brief={learningBrief} conversationId={conversationId} visibleMessages={visibleMessages} teaching={teaching} chatBusy={Boolean(currentRun) || status === "submitting" || status === "streaming" || status === "reconnecting"} /><div className="return-room-actions">
@@ -1407,25 +1414,7 @@ export default function AiLearningRoom({
         {learningBrief.continuity_review_id && <button className="text-button" onClick={async () => { try { await chooseReturnReview(learningBrief.continuity_review_id!, "corrected", `corrected:${learningBrief.continuity_review_id}`); onBack(); } catch { setError("纠正未保存，请重试"); } }}>恢复错了，重新选择</button>}
       </div></>}
       {!coachMode && !learningBrief && teaching}</>);
-  const roomActions = (<div className="ai-room-actions">
-          {!coachMode && <button ref={helpHistoryTriggerRef} className="ai-room-tool-trigger" type="button" aria-label="当前对话帮助记录" title="帮助记录" aria-haspopup="dialog" onClick={() => { setOpenLayer(null); setHelpHistoryOpen(true); }}>
-            <ListChecks size={14} /><span>帮助记录</span>
-          </button>}
-          <div className="ai-room-layer-anchor" ref={historyLayerRef}>
-            <button
-              className={`ai-room-tool-trigger${openLayer === "history" ? " is-open" : ""}`}
-              type="button"
-              aria-label="对话历史"
-              title="对话历史"
-              aria-expanded={openLayer === "history"}
-              aria-controls="ai-conversation-history-panel"
-              onClick={() => setOpenLayer((value) => value === "history" ? null : "history")}
-            >
-              <History size={14} /><span>对话历史</span>
-            </button>
-            {openLayer === "history" && <div id="ai-conversation-history-panel" className="ai-layer-panel ai-history-panel">
-              <div className="ai-layer-heading"><div><small>HISTORY</small><strong>{coachMode ? "教练对话" : "学习对话"}</strong></div><button className="icon-button" type="button" onClick={() => setOpenLayer(null)} aria-label="关闭对话历史"><X size={15} /></button></div>
-              <button className="button button--quiet button--with-icon ai-history-new" type="button" disabled={branchBusy} onClick={handleNewConversation}><Plus size={13} />新建{coachMode ? "教练" : scopeNoun(effectiveScope)}对话</button>
+  const historyList = (<>
               {historyActionError && <p className="ai-history-action-error" role="alert">{historyActionError}</p>}
               <div className="ai-history-list" aria-label="对话列表">
                 {historyLoading ? <p className="ai-history-state">正在加载对话…</p> : historyError ? <><p className="ai-history-state is-error" role="alert">{historyError}</p><button className="text-button" type="button" onClick={() => void reloadConversationHistory()}>重读对话历史</button></> : conversations.length === 0 ? <p className="ai-history-state">还没有历史对话。</p> : conversations.map((item) => {
@@ -1470,6 +1459,27 @@ export default function AiLearningRoom({
                   </div>;
                 })}
               </div>
+  </>);
+  const roomActions = (<div className="ai-room-actions">
+          {!coachMode && <button ref={helpHistoryTriggerRef} className="ai-room-tool-trigger" type="button" aria-label="当前对话帮助记录" title="帮助记录" aria-haspopup="dialog" onClick={() => { setOpenLayer(null); setHelpHistoryOpen(true); }}>
+            <ListChecks size={14} /><span>帮助记录</span>
+          </button>}
+          <div className="ai-room-layer-anchor" ref={historyLayerRef}>
+            <button
+              className={`ai-room-tool-trigger${openLayer === "history" ? " is-open" : ""}`}
+              type="button"
+              aria-label="对话历史"
+              title="对话历史"
+              aria-expanded={openLayer === "history"}
+              aria-controls="ai-conversation-history-panel"
+              onClick={() => setOpenLayer((value) => value === "history" ? null : "history")}
+            >
+              <History size={14} /><span>对话历史</span>
+            </button>
+            {openLayer === "history" && <div id="ai-conversation-history-panel" className="ai-layer-panel ai-history-panel">
+              <div className="ai-layer-heading"><div><small>HISTORY</small><strong>{coachMode ? "教练对话" : "学习对话"}</strong></div><button className="icon-button" type="button" onClick={() => setOpenLayer(null)} aria-label="关闭对话历史"><X size={15} /></button></div>
+              <button className="button button--quiet button--with-icon ai-history-new" type="button" disabled={branchBusy} onClick={handleNewConversation}><Plus size={13} />新建{coachMode ? "教练" : scopeNoun(effectiveScope)}对话</button>
+              {historyList}
             </div>}
           </div>
           {!scene && contextControl}
@@ -1500,8 +1510,8 @@ export default function AiLearningRoom({
               {learningBrief?.action_id && learningBrief.delegation_id && <button className="button button--accent button--compact button--with-icon" type="button" disabled={branchBusy} aria-label={verificationCompleted ? "查看验证结果" : "进入验证"} onClick={() => setVerificationOpen(true)}>
             <ShieldCheck size={15} /><span>{verificationCompleted ? "查看验证结果" : "进入验证"}</span>
           </button>}
-          <button className="icon-button icon-button--bordered" onClick={handleNewConversation} disabled={!entryReady || branchBusy} title="新建对话" aria-label="新建对话"><Plus size={16} />{scene && <span>新建对话</span>}</button>
-        {scene && <>{branchMap}<details className="room-learning-details"><summary>学习方式与安排</summary>{learningControls}</details></>}
+          <button className="icon-button icon-button--bordered" onClick={handleNewConversation} disabled={!entryReady || branchBusy} title="新建对话" aria-label="新建对话"><Plus size={16} /></button>
+
         </div>);
 
   const roomHeader = (
@@ -1515,14 +1525,30 @@ export default function AiLearningRoom({
             <h1>{coachMode ? teacherName : "学习室"}</h1>
           </div>}
         </div>
-        {scene ? <details className="room-more">
-          <summary aria-label="对话更多操作" title="对话更多操作"><MoreHorizontal size={22}/></summary>
-          <div className="room-more-panel"><p className="room-menu-title">{conversationTitle}</p>{contextControl}{roomActions}</div>
-        </details> : roomActions}
+        {scene ? <button className="room-menu-trigger" ref={menuTrigger} aria-label="对话更多操作" aria-haspopup="dialog" aria-expanded={!!roomPage||!!openLayer} onClick={()=>setRoomPage('menu')}><MoreHorizontal size={22}/></button> : roomActions}
 
       </header>
   );
 
+  const helpView=(inline:boolean)=><ConversationHelpDialog inline={inline} key={conversationId ?? 'new'} messages={detail?.messages ?? []} title={conversationTitle} failedDisplays={failedHelpDisplays} triggerRef={scene?menuTrigger:helpHistoryTriggerRef} onRetryDisplay={async message => {
+        const characters = failedHelpDisplays[message.id];
+        if (!characters || message.conversation_id !== conversationIdRef.current) return;
+        const record = await recordAiHelpDisplay(message.conversation_id, message.id, characters);
+        setFailedHelpDisplays(previous => { const next = { ...previous }; delete next[message.id]; return next; });
+        setDetail(previous => previous?.conversation.id === message.conversation_id ? {
+          ...previous, messages: previous.messages.map(item => item.id === message.id ? { ...item, help_record: record } : item),
+        } : previous);
+      }} onClose={closeHelpHistory} />;
+  const sheetPage=openLayer??roomPage;
+  const lastPage=useRef<NonNullable<typeof sheetPage>>('menu');
+  if(sheetPage)lastPage.current=sheetPage;
+  const presented=sheetPage??lastPage.current;
+  const titles={menu:'对话操作',help:'帮助记录',history:'对话历史',learning:'学习方式与安排',context:'对话信息',config:'对话配置'};
+  function backSheet(){if(sheetPage==='menu'){setRoomPage(null);}else if(sheetPage==='config'){showLayer('context');}else{setOpenLayer(null);setRoomPage('menu');}}
+  function showLayer(value:'history'|'context'|'config'){setRoomPage(null);setOpenLayer(value);}
+  const sheetAction=(name:string,Icon:typeof Plus,action:()=>void,disabled=false)=>(
+    <button type="button" disabled={disabled} onClick={action}><Icon size={19}/><span>{name}</span><ChevronRight size={15}/></button>);
+  useEffect(()=>{if(verificationOpen||completionOpen){setRoomPage(null);setOpenLayer(null)}},[verificationOpen,completionOpen]);
   return (
     <>
       {learningBrief?.action_id && learningBrief.delegation_id && <div className="verification-scroll" hidden={!verificationOpen || Boolean(discussionId)}>
@@ -1633,15 +1659,31 @@ export default function AiLearningRoom({
             )}
       </LearningChatPanel>
       </div>
-      {helpHistoryOpen && <ConversationHelpDialog key={conversationId ?? 'new'} messages={detail?.messages ?? []} title={conversationTitle} failedDisplays={failedHelpDisplays} triggerRef={helpHistoryTriggerRef} onRetryDisplay={async message => {
-        const characters = failedHelpDisplays[message.id];
-        if (!characters || message.conversation_id !== conversationIdRef.current) return;
-        const record = await recordAiHelpDisplay(message.conversation_id, message.id, characters);
-        setFailedHelpDisplays(previous => { const next = { ...previous }; delete next[message.id]; return next; });
-        setDetail(previous => previous?.conversation.id === message.conversation_id ? {
-          ...previous, messages: previous.messages.map(item => item.id === message.id ? { ...item, help_record: record } : item),
-        } : previous);
-      }} onClose={closeHelpHistory} />}
+      {scene&&<>{branchMap}<InlineChoicesContext.Provider value><ComposerDrawer open={!!sheetPage} suspended={!!deleteTarget} title={titles[presented]} onClose={backSheet} className="room-actions-sheet" layerClassName="room-actions-layer">
+        <header>{presented!=='menu'&&<button type="button" aria-label={presented==='config'?'返回对话信息':'返回对话操作'} onClick={backSheet}><ArrowLeft size={19}/></button>}<h2>{titles[presented]}</h2></header>
+        <div className="room-action-content" key={presented}>
+        {presented==='menu'&&<div className="room-action-list">
+          {sheetAction('新建对话',Plus,handleNewConversation,!entryReady||branchBusy)}
+          {sheetAction('对话历史',History,()=>showLayer('history'))}
+          {conversationId&&sheetAction('分支图',GitBranch,()=>{setRoomPage(null);setSceneMap(true)})}
+          {sheetAction('学习方式与安排',BookOpen,()=>setRoomPage('learning'))}
+          {detail?.messages.some(m=>m.help_record)&&sheetAction('帮助记录',ListChecks,()=>setRoomPage('help'))}
+          {sheetAction('对话信息',SlidersHorizontal,()=>showLayer('context'))}
+        </div>}
+        {presented==='help'&&helpView(true)}
+        {presented==='history'&&historyList}
+        {presented==='learning'&&<>{learningControls}{learningBrief?.action_id && learningBrief.delegation_id&&
+          <button type="button" className="room-action-link" onClick={()=>setVerificationOpen(true)} disabled={branchBusy}>{verificationCompleted?'查看验证结果':'进入验证'}<ChevronRight size={15}/></button>}</>}
+        {presented==='context'&&<div className="room-info-content"><strong>{conversationTitle}</strong><p>{contextTitle}</p>
+          {displayContext?<ContextFacts context={displayContext}/>:learningBrief?<LearningRoomBriefDetails brief={learningBrief}/>:null}
+          <div className="room-action-list">{sheetAction('对话配置',SlidersHorizontal,()=>{setRoomPage(null);openModelConfig()})}
+          {conversationId&&detail?.messages.some(m=>m.status==='complete')&&sheetAction(titleBusy?'标题生成中…':'重新生成标题',Sparkles,()=>void handleRegenerateTitle(),titleBusy)}</div>
+          {detail?.conversation.title_generation_status==='failed'&&<p role="status">上次标题生成失败，可重新生成。</p>}</div>}
+        {presented==='config'&&<><ModelControlEditor control={modelControl} allowOnce disabled={!conversationId||Boolean(pendingSubmissionRef.current)||status==='submitting'}/>
+          {!modelEffective?.has_api_key&&<button className="room-action-link" onClick={()=>{setOpenLayer(null);onProviderOpen()}}>配置提供方<ChevronRight size={15}/></button>}</>}
+        </div>
+      </ComposerDrawer></InlineChoicesContext.Provider></>}
+      {helpHistoryOpen&&helpView(false)}
       {deleteTarget && (coachMode ? <CoachPurgeDialog conversation={deleteTarget} onClose={closeDeleteDialog} onCleared={() => { writeDeviceDraft(conversationDraftKey(deleteTarget.id), { text: '' }); setConversations(items => items.filter(item => item.id !== deleteTarget.id)); if (deleteTarget.id === conversationId) { abortRef.current?.abort(); runIdRef.current = null; conversationIdRef.current = null; pendingSubmissionRef.current = null; pendingContentRef.current = null; draftKey.current = entryDraftKey; setDetail(null); setDraft(readDeviceDraft(entryDraftKey).text); setError(""); setStatus("idle"); persistSession({ conversationId: null, runId: null, pending: undefined, initialDraft: null }); } }} /> : <ConversationDeleteDialog
         conversation={deleteTarget}
         busy={historyActionBusy === deleteTarget.id}
@@ -1658,8 +1700,8 @@ function scopeNoun(scope: AiContextScope) {
   return { independent: "独立", global: "全局", plan: "当前计划", task: "当前任务" }[scope];
 }
 
-function ConversationHelpDialog({ messages, title, failedDisplays, triggerRef, onRetryDisplay, onClose }: {
-  messages: AiMessage[]; title: string; failedDisplays: Record<string, number>;
+function ConversationHelpDialog({ inline, messages, title, failedDisplays, triggerRef, onRetryDisplay, onClose }: {
+  inline:boolean; messages: AiMessage[]; title: string; failedDisplays: Record<string, number>;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onRetryDisplay: (message: AiMessage) => Promise<void>;
   onClose: () => void;
@@ -1669,6 +1711,7 @@ function ConversationHelpDialog({ messages, title, failedDisplays, triggerRef, o
   const [retryErrorId, setRetryErrorId] = useState<string | null>(null);
   const entries = messages.filter(message => message.role === 'assistant' && message.help_record);
   useEffect(() => {
+    if(inline)return;
     dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -1680,13 +1723,10 @@ function ConversationHelpDialog({ messages, title, failedDisplays, triggerRef, o
     };
     document.addEventListener('keydown', onKeyDown);
     return () => { document.removeEventListener('keydown', onKeyDown); triggerRef.current?.focus(); };
-  }, [onClose, triggerRef]);
+  }, [inline,onClose,triggerRef]);
 
-  return <DialogPortal><div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section ref={dialogRef} tabIndex={-1} className="ai-help-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-help-dialog-title">
-      <header className="dialog-header"><div><p className="eyebrow">CURRENT CONVERSATION</p><h2 id="ai-help-dialog-title">帮助记录</h2><p className="ai-help-dialog-title">{title}</p></div><button className="icon-button" type="button" aria-label="关闭帮助记录" onClick={onClose}><X size={18} /></button></header>
-      <div className="ai-help-dialog-body">
-        {entries.length === 0 ? <p>当前对话还没有帮助记录。无记录不证明独立完成。</p> : entries.map(message => {
+  const content=<div className="ai-help-dialog-body">
+        {entries.length === 0 ? <p>当前对话还没有帮助记录。</p> : entries.map(message => {
           const question = messages.find(item => item.id === message.parent_message_id);
           const questionVersions = question ? messages.filter(item => item.role === 'user' && (item.question_version_id ?? item.id) === (question.question_version_id ?? question.id)) : [];
           const questionIndex = questionVersions.findIndex(item => item.id === question?.id) + 1;
@@ -1707,7 +1747,12 @@ function ConversationHelpDialog({ messages, title, failedDisplays, triggerRef, o
             </p>}
           </article>;
         })}
-      </div>
+      </div>;
+  if(inline)return content;
+  return <DialogPortal><div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section ref={dialogRef} tabIndex={-1} className="ai-help-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-help-dialog-title">
+      <header className="dialog-header"><div><h2 id="ai-help-dialog-title">帮助记录</h2><p className="ai-help-dialog-title">{title}</p></div><button className="icon-button" type="button" aria-label="关闭帮助记录" onClick={onClose}><X size={18} /></button></header>
+      {content}
     </section>
   </div></DialogPortal>;
 }

@@ -84,10 +84,13 @@ async def serve_driver(driver, request, before_request):
 
 class AndroidSearchExecutor:
     def __init__(self, runtime):
-        self.assets = SearchAssets(runtime)
+        self.runtime = runtime
+        self.assets = None
 
     async def run(self, request, *, before_request=None):
         from java import jclass
+        if self.assets is None:
+            self.assets = SearchAssets(self.runtime)
         native = jclass('com.nautilus.pythonprobe.LocalRuntimeService').searchExecutor()
         class Driver:
             async def result(self):
@@ -103,4 +106,7 @@ class AndroidSearchExecutor:
         finally:
             native.close()
 
-    def close(self): self.assets.close()
+    def close(self):
+        if self.assets is not None:
+            self.assets.close()
+            self.assets = None

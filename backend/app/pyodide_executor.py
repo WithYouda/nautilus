@@ -74,16 +74,21 @@ def payload(code, stdin):
 class AndroidPyodideExecutor:
     def __init__(self, runtime):
         self.assets = PyodideAssets(runtime)
-        self.url = self.assets.start()
+
+    def _runner_url(self):
+        if self.assets.server is None:
+            self.assets.start()
+        return self.assets.url
 
     async def info(self):
+        self._runner_url()
         return dict(available=True, libraries=LIBRARIES, image='pyodide-314.0.7', memory_limit=False)
 
     async def run(self, code, stdin):
         from java import jclass
         driver = jclass('com.nautilus.pythonprobe.LocalRuntimeService').pythonExecutor()
         try:
-            driver.begin(self.url, json.dumps(payload(code, stdin)))
+            driver.begin(self._runner_url(), json.dumps(payload(code, stdin)))
             while True:
                 raw = driver.result()
                 if raw is not None:

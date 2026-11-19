@@ -2,8 +2,8 @@ import type { Page, Locator } from '@playwright/test';
 
 export async function openProviderDirectory(page: Page) {
   await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'我的',exact:true}).click();
-  await page.getByRole('button',{name:/模型与工具/}).click();
-  await page.getByRole('button',{name:'打开提供方设置'}).click();
+  await page.getByRole('button',{name:'设置',exact:true}).click();
+  await page.getByRole('button',{name:'AI 提供方',exact:true}).click();
   return page.getByRole('dialog',{name:'AI 提供方设置',exact:true});
 }
 export async function selectManualModel(page: Page, panel: Locator, model: string) {

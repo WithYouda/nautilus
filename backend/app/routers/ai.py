@@ -124,13 +124,6 @@ def _raise(error: ConversationError) -> None:
 # ======================================================================
 # 提供方配置：只进出非敏感信息，密钥仅由 CredentialStore 保存
 # ======================================================================
-@router.get("/provider")
-def get_provider(
-    request: Request, identity: dict[str, Any] = Depends(current_identity)
-) -> dict[str, Any]:
-    return {"provider": conversation_service(request).provider_public(identity["id"])}
-
-
 @router.get("/providers")
 def list_providers(request: Request, identity: dict[str, Any] = Depends(current_identity)) -> list[dict[str, Any]]:
     return conversation_service(request).list_providers(identity["id"])
@@ -913,11 +906,6 @@ async def provider_balance(provider_id: str, request: Request, response: Respons
         return await service.balances.refresh(identity['id'], provider_id, 'manual')
     except ConversationError as error:
         _raise(error)
-
-
-@router.post("/balance-tick")
-async def balance_tick(request: Request, identity=Depends(current_identity)):
-    return await conversation_service(request).balances.tick(identity['id'])
 
 
 @router.get("/providers/{provider_id}/balance-last")

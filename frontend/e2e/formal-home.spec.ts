@@ -37,7 +37,7 @@ with sqlite3.connect(p/'learning.sqlite3') as c:
   day=monday+timedelta(days=(today.weekday()+offset)%7)
   start=datetime.combine(day,time(9),ZoneInfo('Asia/Shanghai')).astimezone(timezone.utc)
   end=start+timedelta(minutes=minutes);pid=str(uuid.uuid4())
-  c.execute("INSERT INTO study_clock_period VALUES (?,?,'finished',?,?)",(pid,v['owner'],start.isoformat(),end.isoformat()))
+  c.execute("INSERT INTO study_clock_period(id,owner_id,status,started_at,finished_at) VALUES (?,?,'finished',?,?)",(pid,v['owner'],start.isoformat(),end.isoformat()))
   c.execute('INSERT INTO study_clock_interval VALUES (?,?,?,?)',(str(uuid.uuid4()),pid,start.isoformat(),end.isoformat()))
 `],{input:JSON.stringify({directory:process.env.NAUTILUS_E2E_DATA_DIR,owner})});
 }
@@ -59,11 +59,11 @@ test('formal home timing survives navigation; calendar, preferences and five ent
   }
   await page.locator('.dial-slot').first().click();await expect(page.getByRole('region',{name:'时长明细'})).toBeVisible();
   await nav.getByRole('button',{name:'学习库',exact:true}).click();await page.getByRole('button',{name:'资料',exact:true}).click();await expect(page.getByRole('heading',{name:'资料',exact:true})).toBeVisible();
-  await nav.getByRole('button',{name:'我的',exact:true}).click();await page.getByRole('button',{name:'学习偏好与人格',exact:false}).click();await page.getByLabel('老师展示名',{exact:true}).fill('阿澜');await page.getByRole('button',{name:'保存默认设置',exact:true}).click();await expect(page.getByRole('button',{name:'保存默认设置',exact:true})).toBeDisabled();await page.getByRole('button',{name:'关闭设置',exact:true}).click();
-  await page.getByRole('button',{name:'学习记录设置',exact:false}).click();
-  await page.getByRole('combobox',{name:'统计时区',exact:true}).selectOption('custom');await page.getByRole('combobox',{name:'指定时区',exact:true}).fill('America/New_York');
-  await page.getByRole('button',{name:'保存默认设置',exact:true}).click();await expect(page.getByRole('button',{name:'保存默认设置',exact:true})).toBeDisabled();await page.getByRole('button',{name:'关闭设置',exact:true}).click();
-  await page.reload();await page.getByRole('button',{name:'学习记录设置',exact:false}).click();await expect(page.getByRole('combobox',{name:'指定时区',exact:true})).toHaveValue('America/New_York');await page.getByRole('button',{name:'关闭设置',exact:true}).click();
+  await nav.getByRole('button',{name:'我的',exact:true}).click();await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'学习方式',exact:true}).click();await page.getByLabel('老师展示名',{exact:true}).fill('阿澜');await page.getByRole('button',{name:'保存修改',exact:true}).click();await expect(page.locator('.settings-save')).toHaveCount(0);await page.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
+  await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'学习统计',exact:true}).click();
+  await page.getByRole('combobox',{name:'统计时区',exact:true}).click();await page.getByRole('option',{name:'指定时区'}).click();await page.getByRole('combobox',{name:'指定时区',exact:true}).fill('America/New_York');
+  await page.getByRole('button',{name:'保存修改',exact:true}).click();await expect(page.locator('.settings-save')).toHaveCount(0);await page.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
+  await page.reload();await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'学习统计',exact:true}).click();await expect(page.getByRole('combobox',{name:'指定时区',exact:true})).toHaveValue('America/New_York');await page.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
   const statsResponse=page.waitForResponse(r=>r.url().includes('/home/statistics?')&&new URL(r.url()).searchParams.get('timezone')==='America/New_York'&&r.ok());
   await nav.getByRole('button',{name:'首页',exact:true}).click();await statsResponse;await expect(page.getByRole('button',{name:'阿澜',exact:true})).toBeVisible();
   await page.setViewportSize({width:1280,height:900});await shot(page,'home-wide');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();expect(errors).toEqual([]);
@@ -77,8 +77,8 @@ test('resume opens the exact conversation and new learning stays empty; long tex
   await page.reload();await page.locator('.scene-title').filter({hasText:'继续学习'}).click();await expect(page.locator('.resume-preview')).toContainText('items[-1]');await shot(page,'resume-long-360');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.getByRole('button',{name:'继续提问',exact:false}).click();await expect(page.locator('.ai-message--assistant')).toContainText('这是正在学习的列表与切片');
   expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nautilus.ai.learning-room')!).conversationId)).toBe(wanted);
-  const nav=page.getByRole('navigation',{name:'主导航'});await expect(nav.getByRole('button',{name:'学习室',exact:true})).toHaveAttribute('aria-current','page');await shot(page,'room-360');
-  await page.getByRole('button',{name:'进入沉浸',exact:true}).click();await expect(nav).toHaveCount(0);await page.getByRole('button',{name:'退出沉浸',exact:true}).click();await expect(nav).toBeVisible();
+  const nav=page.getByRole('navigation',{name:'主导航'});await expect(nav).toHaveCount(0);await shot(page,'room-360');
+  await page.getByRole('button',{name:'返回工作区'}).click();
   await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:'新的学习',exact:false}).click();await expect(page.locator('.ai-message--assistant')).toHaveCount(0);await expect(page.getByLabel('输入学习问题',{exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 
@@ -224,9 +224,9 @@ test('teacher suggestions refresh on return without generating a review and keep
     data.candidates=suggest?[{id:'visual-suggestion',run_id:'visual-run',revision:1,scope:'global',plan_id:null,status:'pending',title:'先回看索引边界',explanation:'把已经记录的问题按来源梳理，再决定下一步练习。'.repeat(8),unknowns:[],target:null,sources:[],content_available:true,created_at:'2026-10-24T00:00:00Z',decided_at:null}]:[];
     await route.fulfill({json:data});
   });
-  await authorize(page);failReads=true;await page.locator('.scene-title').last().click();
+  await authorize(page);failReads=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('.scene-title').last().click();
   await expect(page.locator('.scene-home')).toHaveAttribute('data-motion','false');
-  const panel=page.getByRole('region',{name:'老师',exact:true});
+  const panel=page.locator('.scene-detail--teacher');
   await expect(panel.getByRole('alert')).toBeVisible();
   await expect(panel.getByText('正在读取建议…',{exact:true})).toHaveCount(0);
   failReads=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));

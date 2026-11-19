@@ -1,3 +1,11 @@
+## 当前试用 · 11-19 v65
+
+学习室三点菜单按对话状态显示操作；“我的”从一个设置入口进入目录，每个功能单独打开。首页切换保留现有文字、统计和插画。Android 启动按真实阶段展示居中动效，按需载入本地服务。已启用电脑试用（172.17.253.105:5188，API 8018）；ARM64 正式包已覆盖安装小米 13 配置模拟器，并交付到 Windows 下载目录 Nautilus。
+
+主要改动在前端 Workspace、Settings、AiLearningRoom、SceneHome、设置子表单及样式，Android 的 LocalAppActivity、LocalRuntimeService 和 local_runtime，以及后端 main、http_routes、provider_status 与两个执行器。无数据库迁移。验收覆盖 18 个设置入口、普通和任务学习室、首页往返时数据与字体、进退场动效、系统返回、签名及覆盖安装。最终包冷开到首页统计可见的中位数由 49.31 秒降至 34.71 秒，同一模拟器各三次。下一项是作者真机上的冷开与首页往返体验。[设计决定、完整验收与动效记录](2026-11-19-room-settings-startup.md)
+
+## 此前交付记录
+
 **11-19 提供方连接测试选模 v62。** 选模按钮将品牌图标与名称作为一组水平居中。按 RikkaHub 3.3.0 标签提交 `eb33917`（AGPL-3.0）的连接测试入口和选模组件核对 React/WebView 实现。抽屉支持按 ID 和显示名搜索、折叠提供方、定位当前模型和分组、收藏、长按手柄排序及长按模型返回该提供方。分组按适用配置查询余额，成功结果在编辑器内缓存两分钟。普通列表与收藏均只取本提供方已选对话模型，属性图标直接复用模型页组件。收藏顺序与折叠状态按已保存提供方在本机保存。上游参考见[测试窗口](https://github.com/rikkahub/rikkahub/blob/3.3.0/app/src/main/java/me/rerere/rikkahub/ui/pages/setting/components/ProviderConnectionTester.kt)、[选择器、抽屉及行布局](https://github.com/rikkahub/rikkahub/blob/3.3.0/app/src/main/java/me/rerere/rikkahub/ui/components/ai/ModelList.kt)和[许可证](https://github.com/rikkahub/rikkahub/blob/3.3.0/LICENSE)。
 
 **改动与验证。** 涉及 `ProviderEditor`、`ConnectionTestDialog`、新增的 `ProbeModelPicker`、`ProviderModelForm`、两份提供方样式、提供方 E2E 与 Android 版本号。无数据库迁移。390px 隔离浏览器旅程通过，覆盖两处属性图标一致、居中、搜索、嵌入模型排除、收藏拖动和重开顺序、分组折叠、余额模拟回执与复用、长按返回；点击测试前零探测，显式测试的三项请求均使用新选模型。电脑试用入口及其 JS/CSS 与受测构建一致。ARM64 release 已在小米 13 模拟器覆盖安装，实际 WebView 的图标与名称整组中心偏差小于 0.01 CSS 像素。搜索软键盘收起后抽屉仍在。选模抽屉待作者体验，本次未做真机或真实模型连接验收。
@@ -2350,3 +2358,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-19：v64 修正余额请求头入口，并建立[开发纠正与经验](nautilus-development-lessons.md)及同轮同步根 AGENTS.md 的规则。
 
 - 2026-11-19：三项改进任务在调查阶段由作者暂停。已中止未显式指定模型与推理强度的性能子代理，无产品代码变更。恢复后如需委派，仅按 AGENTS.md 显式创建 Astra 6.2 high 子代理。
+
+- 2026-11-19：v65 三项体验改进已进入电脑试用与模拟器，交付正式包；记录最终包冷启动数据、逐项交互验收及真机待观察项。将作者纠正后的就地修正和继续执行写入 AGENTS.md 与经验文档。

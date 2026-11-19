@@ -181,3 +181,39 @@
  .scene-study-room .scene-composer.composer-revised .clock-controls .clock-direct{width:34px}
  .scene-study-room .scene-composer.composer-revised .clock-controls .clock-time{min-width:47px;font-size:13px}
 }
+
+.scene-study-room .ai-room-header .room-menu-trigger {display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:#294a63}
+.scene-study-room .ai-room-header .room-menu-trigger:active {background:#eef2f5}
+.room-actions-layer {z-index:95}
+.composer-drawer.room-actions-sheet {display:flex;flex-direction:column;width:min(100%,460px);max-height:82dvh;padding:0 16px max(14px,env(safe-area-inset-bottom));color:#192632;border-radius:22px 22px 0 0}
+.room-actions-sheet>header {display:flex;align-items:center;gap:6px;min-height:40px;margin-bottom:6px}
+.room-actions-sheet>header h2 {margin:0;font-size:17px;font-weight:600}
+.room-actions-sheet>header>button {display:grid;place-items:center;width:38px;height:40px;border:0;background:none;color:#345d80}
+.room-action-content {min-height:0;overflow:auto;overscroll-behavior:contain;animation:settings-enter 170ms ease-out}
+.room-action-list {display:grid}
+.room-action-list>button,.room-action-link {display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 9px;border:0;border-radius:9px;text-align:left;color:#243442;background:white;font:inherit}
+.room-action-list>button:active,.room-action-list>button:hover {background:#f1f5f8}
+.room-action-list>button>svg,.room-action-link svg {color:#345d80;flex:none}.room-action-list>button>span {flex:1}
+.room-action-list>button>svg:last-child {color:#80909b}
+.room-info-content>strong {display:block;font-size:16px;overflow-wrap:anywhere}.room-info-content>p {margin:5px 0 12px;color:#536777}
+.room-action-content .ai-history-list {max-height:none}.room-action-content .ai-history-item {min-height:48px}
+.room-action-content .teaching-arrangement>details>summary {display:none}
+.room-action-content .room-action-link {color:#345d80;justify-content:space-between}
+.dialog-backdrop:has(.ai-conversation-delete-dialog) {z-index:1200}
+
+.room-action-content .model-control {padding:12px 0;border:0;border-bottom:1px solid #e2e8ed;background:#fff}
+.room-action-content .model-control label,.room-action-content .teaching-state__choice {display:grid;gap:6px;font-size:14px;font-weight:400;color:#233442}
+.room-action-content .search-inline-select {display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;min-height:42px;padding:8px 12px;border:1px solid #d7e1e8;border-radius:10px;background:#fff;color:#213b4e;text-align:left}
+.room-action-content .model-control__summary,.room-action-content .form-hint {font-size:13px;color:#526674}
+.room-action-content .ai-history-item {border:0;border-bottom:1px solid #e4eaf0;border-radius:0;background:white}
+.room-action-content .ai-history-item.is-current {border:0;border-radius:10px;background:#eaf2f8}
+.room-action-content .ai-history-current {color:#345d80}
+.room-action-content .model-control__scope button {border:0;background:#eef3f6;border-radius:12px;color:#345d80;padding:6px 12px}
+.room-action-content .model-control__scope button[aria-pressed=true] {background:#345d80;color:white}
+.room-action-content .model-control .button {min-height:38px;border:1px solid #d4e0e8;border-radius:12px;background:#f1f5f8;color:#345d80}
+.room-action-content .ai-history-item-actions button{width:38px;height:40px}
+.room-action-content .ai-history-edit input{min-width:0}
+
+@media(prefers-reduced-motion:reduce){.room-action-content{animation:none}}
+.room-action-content .ai-help-dialog-body {padding:6px 4px 12px;color:#253744;font-size:14px}
+.room-action-content .ai-help-dialog-entry h3 {font-size:15px;font-weight:500}

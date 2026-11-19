@@ -5,9 +5,11 @@ The check APK supplies its synthetic fixture through a private setup callback.
 """
 import asyncio
 import json
+import logging
 import socket
 import threading
 from pathlib import Path
+from time import monotonic
 
 _state = None
 _lock = threading.Lock()
@@ -61,17 +63,24 @@ def start(directory, web_root, configure=None):
     global _state
     with _lock:
         if _state is None or not _state['thread'].is_alive():
-            _state = {'ready': threading.Event()}
+            _state = {'ready': threading.Event(), 'stage': 'imports'}
             _state['thread'] = threading.Thread(target=_run, args=(Path(directory).resolve(), Path(web_root).resolve(), _state, configure), daemon=True)
             _state['thread'].start()
         state = _state
         if state.get('stopping'):
             raise RuntimeError('本机服务仍在停止。')
     if not state['ready'].wait(30):
-        raise RuntimeError('本机业务启动未完成。')
+        logging.getLogger(__name__).warning('Android startup still running at %s', state['stage'])
+        # First installs and large data upgrades can exceed 30s. A caller can
+        # retry the same host after the deadline without starting a second one.
+        if not state['ready'].wait(90):
+            raise RuntimeError('本机业务启动未完成。')
     if 'error' in state:
         raise RuntimeError(state['error'])
-    return _authorize_active(state)
+    started = monotonic()
+    result = _authorize_active(state)
+    state['record_time']('authorize', round((monotonic() - started) * 1000))
+    return result
 
 
 def reauthorize():
@@ -152,33 +161,61 @@ def restart_for_import(directory, web_root, token):
     return start(directory, web_root)
 
 
+def _mount_shared_interface(application, web_root):
+    from fastapi.staticfiles import StaticFiles
+    from starlette.routing import Route
+
+    static = StaticFiles(directory=web_root, html=True)
+    # The embedded page and its startup assets need no API route matching.
+    # Keep every other path on the existing router, including its static fallback.
+    page_paths = ('/', '/index.html', '/favicon.svg', '/assets/{file:path}', '/home/{file:path}', '/model-icons/{file:path}')
+    application.router.routes[:0] = [
+        Route(path, static, methods=['GET', 'HEAD'], include_in_schema=False) for path in page_paths
+    ]
+    application.mount('/', static, name='shared-interface')
+
+
 def _run(directory, web_root, state, configure):
     try:
-        asyncio.run(_serve(directory, web_root, state, configure))
-    except BaseException as error:
-        from app.initial_import_workspace import rollback_initial_import_startup
-        if rollback_initial_import_startup(directory):
+        try:
+            asyncio.run(_serve(directory, web_root, state, configure))
+        except BaseException:
+            failed_stage = state['stage']
+            state['stage'] = 'import rollback'
+            from app.initial_import_workspace import rollback_initial_import_startup
+            if not rollback_initial_import_startup(directory):
+                state['stage'] = failed_stage
+                raise
             state['notice'] = '导入未完成，原内容已保留。'
-            try:
-                asyncio.run(_serve(directory, web_root, state, configure))
-                return
-            except BaseException as retry_error:
-                error = retry_error
-        state['error'] = type(error).__name__ + ': ' + str(error)
+            asyncio.run(_serve(directory, web_root, state, configure))
+    except BaseException as error:
+        logging.getLogger(__name__).warning('Android host failed at %s (%s)', state['stage'], type(error).__name__)
+        state['error'] = '本机业务启动失败。'
         state['ready'].set()
 
 
 async def _serve(directory, web_root, state, configure):
+    from java import jclass
+    record_time = jclass('com.nautilus.pythonprobe.LocalRuntimeService').recordHostTime
+    state['record_time'] = record_time
+    state['stage'] = 'imports'
+    started = monotonic()
+    def advance(stage):
+        nonlocal started
+        now = monotonic()
+        record_time(state['stage'], round((now - started) * 1000))
+        state['stage'] = stage
+        started = now
     import uvicorn
-    from fastapi.staticfiles import StaticFiles
+    advance('business-imports')
     from app.config import Settings
     from app.db import Database
-    from app.learning_storage import open_learning_database
     from app.main import create_app
     import app
 
     from app.initial_import_control import apply_pending_import, cleanup_import_staging
     from app.initial_import_workspace import active_workspace, finish_initial_import_startup, rollback_initial_import_startup
+    advance('workspace')
     try:
         imported = apply_pending_import(directory, credential_store_factory=_credential_type(), has_drafts=_has_import_drafts)
         if imported: state['notice'] = '学习数据已导入。'
@@ -188,6 +225,7 @@ async def _serve(directory, web_root, state, configure):
     cleanup_import_staging(directory)
     root = active_workspace(directory)
     root.mkdir(exist_ok=True)
+    advance('database')
     migrations = Path(app.__file__).parent / 'migrations'
     Database(root/'nautilus.sqlite3', migrations).close()
     from app.learning_production import upgrade_learning_database
@@ -196,8 +234,8 @@ async def _serve(directory, web_root, state, configure):
                         runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
                         session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
                         cookie_secure=False, learning_database_path=root/'learning.sqlite3')
+    advance('application')
     AndroidCredentials = _credential_type()
-    from java import jclass
     def resume_sync(materials, gate, identity):
         from app.sync_host import HostBinding
         # Only a previously confirmed, protected binding can resume. A fresh
@@ -206,8 +244,8 @@ async def _serve(directory, web_root, state, configure):
     from android_vault import AndroidObsidianService
     from app.pyodide_executor import AndroidPyodideExecutor
     from app.search_wasm_executor import AndroidSearchExecutor
-    python_executor = AndroidPyodideExecutor(directory / "pyodide-runtime")
-    search_executor = AndroidSearchExecutor(directory / "search-runtime")
+    python_executor = AndroidPyodideExecutor(web_root.parent / "pyodide")
+    search_executor = AndroidSearchExecutor(web_root.parent / "search-runtime")
     from app.harness_stream import HarnessRuntime
     executable = jclass('com.nautilus.pythonprobe.LocalRuntimeService').harnessExecutable()
     bridge = migrations.parent / 'harness-core/bridge.mjs'
@@ -218,8 +256,10 @@ async def _serve(directory, web_root, state, configure):
         from app.android_artifact_checker import AndroidArtifactChecker
         context = jclass('com.nautilus.pythonprobe.LocalRuntimeService').runtimeContext()
         harness = HarnessRuntime(Path(str(executable)), bridge, AndroidArtifactChecker(context))
+    advance('create-app')
     application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
                              harness_runtime=harness,
+                             defer_http_routes=True,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.
@@ -231,7 +271,8 @@ async def _serve(directory, web_root, state, configure):
                 response.headers['Cache-Control'] = 'no-store'
             response.headers.append('Content-Security-Policy', "frame-src 'self'; object-src 'none'; frame-ancestors 'none'")
         return response
-    application.mount('/', StaticFiles(directory=web_root, html=True), name='shared-interface')
+    _mount_shared_interface(application, web_root)
+    advance('listen')
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     endpoint = root / 'runtime/local-port'
@@ -244,12 +285,14 @@ async def _serve(directory, web_root, state, configure):
     server = uvicorn.Server(uvicorn.Config(application, host='127.0.0.1', port=port,
         loop='asyncio', http='h11', ws='websockets-sansio', lifespan='on', access_log=False, log_level='warning'))
     state.update(server=server, loop=asyncio.get_running_loop(), application=application, settings=settings)
+    advance('lifespan')
     task = asyncio.create_task(server.serve(sockets=[listener]))
     while not server.started and not task.done():
         await asyncio.sleep(0.02)
     if not server.started:
         await task
         raise RuntimeError('本机业务未启动。')
+    advance('platform-services')
     application.state.search.script_executor = search_executor
     from app.sync_inventory_request import InventoryRequests
     state['inventory_requests']=InventoryRequests(application.state.credentials,
@@ -279,6 +322,7 @@ async def _serve(directory, web_root, state, configure):
     clock.expire()
     clock.notify_change()
     finish_initial_import_startup(directory)
+    advance('serving')
     state['ready'].set()
     try:
         await task

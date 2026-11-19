@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
+import { createContext,useContext,Children, isValidElement, type ReactNode, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; disabled?: boolean };
 
-export default function SearchSelect({ label, descriptionId, value, options, disabled, onChange }: {
-  label: string; descriptionId?: string; value: string; options: Option[]; disabled?: boolean; onChange: (value: string) => void;
+export default function SearchSelect({ id:buttonId, label, descriptionId, value, options, disabled, onChange }: {
+  id?:string; label: string; descriptionId?: string; value: string; options: Option[]; disabled?: boolean; onChange: (value: string) => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -40,7 +40,7 @@ export default function SearchSelect({ label, descriptionId, value, options, dis
       window.removeEventListener('resize', place);
     };
   }, [expanded, options.length]);
-  const choose = (index: number) => { close(); onChange(options[index].value); };
+  const choose = (index: number) => { if(!options[index]||options[index].disabled)return;close(); onChange(options[index].value); };
   useEffect(() => {
     if (!expanded) return;
     const outside = (event: Event) => {
@@ -63,7 +63,7 @@ export default function SearchSelect({ label, descriptionId, value, options, dis
     else if (option.offsetTop + option.offsetHeight > menu.scrollTop + menu.clientHeight)
       menu.scrollTop = option.offsetTop + option.offsetHeight - menu.clientHeight;
   }, [expanded, highlight]);
-  return <><button type="button" ref={trigger} role="combobox" aria-label={label} aria-describedby={descriptionId}
+  return <><button id={buttonId} type="button" ref={trigger} role="combobox" aria-label={label} aria-describedby={descriptionId}
     className="search-inline-select" aria-expanded={!!position} aria-controls={position ? id : undefined}
     aria-activedescendant={position ? `${id}-${highlight}` : undefined} disabled={disabled}
     onBlur={close} onClick={() => expanded ? close() : open()}
@@ -77,8 +77,23 @@ export default function SearchSelect({ label, descriptionId, value, options, dis
     }}>{options[selected]?.label ?? value}<ChevronDown size={15} aria-hidden="true" /></button>
     {position && createPortal(<div ref={list} role="listbox" aria-label={label} id={id} className="search-inline-options" style={position}
       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      {options.map((option, index) => <div key={option.value} id={`${id}-${index}`} role="option" aria-selected={index === selected}
+      {options.map((option, index) => <div key={option.value} id={`${id}-${index}`} role="option" aria-disabled={option.disabled||undefined} aria-selected={index === selected}
         className={index === highlight ? 'is-highlighted' : ''} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>
         {option.label}{index === selected && <Check size={15} aria-hidden="true" />}</div>)}
     </div>, trigger.current?.closest('.composer-drawer-layer') ?? document.body)}</>;
+}
+
+export const InlineChoicesContext=createContext(false);
+
+/** Keep the same labels, values and disabled states as the form's option list. */
+export function InlineChoices({children,value,...props}: {
+  id?:string; label:string; value:string|number; disabled?:boolean; onChange:(value:string)=>void; children:ReactNode
+}){
+  const inline=useContext(InlineChoicesContext);
+  if(!inline)return <select id={props.id} aria-label={props.label} value={value} disabled={props.disabled} onChange={e=>props.onChange(e.target.value)}>{children}</select>;
+  const options=Children.toArray(children).flatMap(child=>{
+    if(!isValidElement<{value:string|number; children:ReactNode; disabled?:boolean}>(child)||child.type!=='option')return [];
+    return [{value:String(child.props.value),label:Children.toArray(child.props.children).join(''),disabled:child.props.disabled}];
+  });
+  return <SearchSelect {...props} value={String(value)} options={options}/>;
 }

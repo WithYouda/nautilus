@@ -1,31 +1,56 @@
 import { useInteractiveDraftMaintenance } from "./interactive-drafts";
-import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native-client';
+import { isAndroidClient } from './native-client';
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { SyncUpdates } from './SyncUpdates';
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, Home, Library, UserRound } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BookOpen, CalendarDays, Home, Library, UserRound, Settings2, ChevronRight } from 'lucide-react';
 import { getAiProvider, getReturnReview, chooseReturnReview, getLearningRoom, type Health, type Identity, type AiProvider, type AiContextScope, type LearningRoomBrief } from './api';
-import AiLearningRoom from './AiLearningRoom';
-import AiProviderDialog from './AiProviderDialog';
-import SearchSettings from './SearchSettings';
-import Settings, { type SettingsSection } from './Settings';
-import SyncConflicts from './SyncConflicts';
-import InitialImport from './InitialImport';
-import FactWorkspace from './FactWorkspace';
-import LearningPlans from './LearningPlans';
-import LearningLibrary from './LearningLibrary';
-import { DelayedHomePanel } from './DelayedFollowUp';
-import { CoachSourceBar } from './BackgroundCoach';
+
+
+
+import type { SettingsSection } from './Settings';
+
+
+
+
+
+
+
+
 import { coachHref } from './background-coach-api';
 import { COACH_SESSION_KEY, coachKey, getCoachConversation, openCoachConversation } from './coach-conversation-api';
 import CoachReminderHost from './CoachReminderHost';
 import Diagnostics from './Diagnostics';
 import SceneHome from './SceneHome';
-import ConversationHub, { type HubConversation } from './ConversationHub';
+import type { HubConversation } from './ConversationHub';
+
 import { resolveResume, type ResumeEntry } from './home-api';
+import { useForegroundBalances } from "./ProviderBalance";
 import StudyClock, { StudyClockProvider } from './StudyClock';
 import { getPreferences, type UserPreferences } from './preferences';
 import './styles/scene-home.css';
+
+const AiLearningRoom = lazy(()=>import('./AiLearningRoom'));
+
+const AiProviderDialog = lazy(()=>import('./AiProviderDialog'));
+
+const SearchSettings = lazy(()=>import('./SearchSettings'));
+
+const Settings = lazy(()=>import('./Settings'));
+
+
+
+const FactWorkspace = lazy(()=>import('./FactWorkspace'));
+
+const LearningPlans = lazy(()=>import('./LearningPlans'));
+
+const LearningLibrary = lazy(()=>import('./LearningLibrary'));
+
+const ConversationHub = lazy(()=>import('./ConversationHub'));
+
+const DelayedHomePanel = lazy(()=>import('./DelayedFollowUp').then(m=>({default:m.DelayedHomePanel})));
+
+const CoachSourceBar = lazy(()=>import('./BackgroundCoach').then(m=>({default:m.CoachSourceBar})));
 
 type View = 'home' | 'plans' | 'room' | 'records' | 'my';
 type RoomEntry = { coach?: boolean; scope: AiContextScope; targetId: string | null; conversationId?: string; anchor?: LearningRoomBrief['path_anchor']; newConversation?: boolean; initialDraft?: string; learningBrief?: LearningRoomBrief };
@@ -59,7 +84,16 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   const active=room?'room':view;
   const params=new URLSearchParams(window.location.search);
   const legacyHome=!!creation||['follow_up','permission_action','evidence_action','review_claim','review_revisit','coach_candidate','workspace'].some(k=>params.has(k));
-  useEffect(()=>{void getAiProvider().then(v=>setProvider(v.provider)).catch(e=>setError(e.message));void getPreferences().then(v=>setTeacher(v.teacher_display_name||'老师')).catch(e=>setError(e.message));},[]);
+  const showHome=!room && view==='home' && !legacyHome;
+  const [visitedHome,setVisitedHome]=useState(showHome);
+  useEffect(()=>{if(showHome)setVisitedHome(true)},[showHome]);
+  const [homeRead,setHomeRead]=useState(false);
+  const [auxReady,setAuxReady]=useState(!showHome);
+  useEffect(()=>{if(homeRead||!showHome)setAuxReady(true)},[homeRead,showHome]);
+  useForegroundBalances(auxReady);
+  const needsProvider=!!room||settingsOpen||providerOpen||searchOpen;
+  useEffect(()=>{if(!needsProvider)return;let live=true;getAiProvider().then(v=>{if(live)setProvider(v.provider)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[needsProvider]);
+  useEffect(()=>{void getPreferences().then(v=>setTeacher(v.teacher_display_name||'老师')).catch(e=>setError(e.message));},[]);
   useEffect(()=>{
     const preference=(e:Event)=>setTeacher((e as CustomEvent<UserPreferences>).detail.teacher_display_name||'老师');
     const settings=(section:SettingsSection)=>()=>{setSettingsSection(section);setSettingsOpen(true);};
@@ -72,6 +106,10 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   },[]);
   useEffect(()=>{const open=()=>void openCoach();window.addEventListener('nautilus:open-coach-room',open);return()=>window.removeEventListener('nautilus:open-coach-room',open);});
   function choose(next:View,extra:Record<string,string>={}){
+    if(!room && next===view && !creation && !Object.keys(extra).length && !legacyHome && params.size<=1){
+      if(next==='home')window.dispatchEvent(new Event('nautilus:home-root'));
+      return;
+    }
     epoch.current++;closeStoredRoom();setRoom(null);setView(next);setCreation(null);setPageKey(k=>k+1);setError('');
     const url=new URL(location.href);url.search=new URLSearchParams({view:next,...extra}).toString();history.pushState({},'',url);
   }
@@ -101,19 +139,24 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}`}>
     {error&&<div className="workspace-alert" role="alert">{error}<button onClick={()=>setError('')}>关闭提示</button></div>}
     {room?.coach&&<header className="formal-room-header"><span>{teacher}</span><StudyClock compact allowStart/></header>}
-    {!room&&view!=='home'&&<StudyClock compact allowStart={view==='room'}/>}
+    {!room&&view!=='home'&&view!=='my'&&<StudyClock compact allowStart={view==='room'}/>}
     <div className="formal-content">
+      {(showHome||visitedHome)&&<div className="home-surface" hidden={!showHome}><SceneHome active={showHome} onHomeRead={setHomeRead} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></div>}
+      <Suspense fallback={<div className="workspace-route-loading" role="status" aria-label="正在打开"/>}>
       {room?<AiLearningRoom draftOwnerId={identity?.id ?? null} key={pageKey} sceneClock={!room.coach && <StudyClock popover/>} task={null} teacherName={teacher} coachMode={room.coach} initialConversationId={room.conversationId} initialAnchor={room.anchor} newConversation={room.newConversation} contextScope={room.scope} targetId={room.targetId} initialDraft={room.initialDraft} learningBrief={room.learningBrief} provider={provider} onBack={()=>{epoch.current++;closeStoredRoom();setRoom(null);setPageKey(k=>k+1);}} onProviderOpen={()=>setProviderOpen(true)}/>
-      :view==='home'?(legacyHome?<><button className="legacy-back" onClick={()=>choose('home')}>← 返回首页</button><CoachSourceBar key={`source-${pageKey}`}/><DelayedHomePanel key={`delayed-${pageKey}`}/><FactWorkspace key={pageKey} creation={creation} onOpenPlans={id=>choose('plans',id?{plan:id}:{})} onOpenRecord={(id,verification)=>choose('records',{record:id,...(verification?{verification}:{})})} onOpenLearningRoom={learning} onOpenCoach={draft=>void openCoach(draft)} coachOpening={opening}/></>:<><SceneHome key={pageKey} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></>)
+      :view==='home'?(legacyHome?<><button className="legacy-back" onClick={()=>choose('home')}>← 返回首页</button><CoachSourceBar key={`source-${pageKey}`}/><DelayedHomePanel key={`delayed-${pageKey}`}/><FactWorkspace key={pageKey} creation={creation} onOpenPlans={id=>choose('plans',id?{plan:id}:{})} onOpenRecord={(id,verification)=>choose('records',{record:id,...(verification?{verification}:{})})} onOpenLearningRoom={learning} onOpenCoach={draft=>void openCoach(draft)} coachOpening={opening}/></>:null)
       :view==='plans'?<LearningPlans key={pageKey} onCreate={planId=>{choose('home');setCreation({planId});}} onOpenRecord={id=>choose('records',{record:id})} onLearning={brief=>learning('',brief)}/>
       :view==='room'?<ConversationHub key={pageKey} onOpen={openConversation} onNew={newLearning} busy={opening}/>
       :view==='records'?<LearningLibrary key={pageKey} onClose={()=>choose('home')} onLearning={brief=>learning('',brief)}/>
-      :<section className="workspace-page my-page"><h1>我的</h1><p>{identity?.display_name??'学习者'}</p><div className="my-entries"><SyncConflicts/>{isLocalAndroid && <InitialImport/>}{isAndroidClient && !isLocalAndroid && <button onClick={openServiceConnection}><strong>连接服务</strong><span>{window.location.origin}</span></button>}<button onClick={()=>openSettings('general')}><strong>学习偏好与人格</strong><span>老师展示名、学习方式、回答偏好</span></button><button onClick={()=>openSettings('statistics')}><strong>学习记录设置</strong><span>统计时区与说明</span></button><button onClick={()=>openSettings('reminders')}><strong>提醒与复盘</strong><span>学习提醒、自动复盘与建议</span></button><button onClick={()=>openSettings('provider')}><strong>模型与工具</strong><span>AI模型、联网搜索、知识库与代码运行</span></button><button onClick={()=>openSettings('diagnostics')}><strong>诊断</strong><span>查看运行问题与记录</span></button></div><button className="text-button" onClick={()=>void onLogout()}>退出会话</button></section>}
+      :<section className="workspace-page my-page"><h1>我的</h1><div className="my-identity"><UserRound aria-hidden="true"/><span>{identity?.display_name??'学习者'}</span></div>
+        <button className="my-settings-entry" onClick={()=>openSettings('index')}><Settings2 size={20}/>设置<ChevronRight size={16}/></button>
+        <button className="text-button my-logout" onClick={()=>void onLogout()}>退出会话</button></section>}
+      </Suspense>
     </div>
     {!room&&<nav className="formal-navigation" aria-label="主导航">{navigation.map(({id,label,icon:Icon})=><button key={id} aria-current={active===id?'page':undefined} onClick={()=>choose(id)}><Icon size={23}/><span>{label}</span></button>)}</nav>}
-    <Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>
-    <SearchSettings open={searchOpen} onClose={()=>setSearchOpen(false)}/><AiProviderDialog open={providerOpen} provider={provider} onClose={()=>setProviderOpen(false)} onChanged={p=>{setProvider(p);window.dispatchEvent(new Event('nautilus:model-settings-changed'));}}/>
+    <Suspense fallback={null}>{settingsOpen&&<Settings open={settingsOpen} section={settingsSection} provider={provider} onClose={()=>setSettingsOpen(false)} onOpenSearchSettings={()=>setSearchOpen(true)} onOpenProviderSettings={()=>setProviderOpen(true)}/>}</Suspense>
+    <Suspense fallback={null}>{searchOpen&&<SearchSettings open={searchOpen} onClose={()=>setSearchOpen(false)}/>}</Suspense><Suspense fallback={null}>{providerOpen&&<AiProviderDialog open={providerOpen} provider={provider} onClose={()=>setProviderOpen(false)} onChanged={p=>{setProvider(p);window.dispatchEvent(new Event('nautilus:model-settings-changed'));}}/>}</Suspense>
     {interactiveDraftError && <p role="alert" className="form-error">{interactiveDraftError}</p>}
-    <CoachReminderHost/><Diagnostics key={identity?.id??'local'}/>
+    {auxReady&&<><CoachReminderHost/><Diagnostics key={identity?.id??'local'}/></>}
   </main>;
 }

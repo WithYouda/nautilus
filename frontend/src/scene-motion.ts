@@ -16,16 +16,18 @@ const original = [
 ] as const;
 const imageFiles={ home:'standing.png',rest:'rest-complete.png',today:'today-invite.png',reading:'resume-reading-airy.png',teacher:'teacher-book.png' };
 type Painting = keyof typeof imageFiles;
-let pictures: Promise<Record<Painting,ImageBitmap>> | undefined;
-function loadPictures() {
-  // Decode and apply the previously approved colour treatment once, never per frame.
-  return pictures ??= Promise.all(Object.entries(imageFiles).map(async ([name,file])=>{
-    const img=new Image();img.src=`/home/${file}`;await img.decode();
+const pictures = new Map<Painting, Promise<ImageBitmap>>();
+function loadPicture(name:Painting){
+  const existing=pictures.get(name);
+  if(existing)return existing;
+  const decoded=(async()=>{
+    const img=new Image();img.src='/home/'+imageFiles[name];await img.decode();
     const width=Math.min(img.naturalWidth,1000),height=Math.round(img.naturalHeight*width/img.naturalWidth);
     const buffer=document.createElement('canvas');buffer.width=width;buffer.height=height;
     const ctx=buffer.getContext('2d')!;ctx.filter='saturate(.78) contrast(.93) brightness(1.02)';ctx.drawImage(img,0,0,width,height);
-    return [name,await createImageBitmap(buffer)] as const;
-  })).then(entries=>Object.fromEntries(entries) as Record<Painting,ImageBitmap>);
+    return createImageBitmap(buffer);
+  })().catch(error=>{pictures.delete(name);throw error});
+  pictures.set(name,decoded);return decoded;
 }
 export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   const renderState={progress:0,radius:0,band:0};
@@ -37,10 +39,12 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   const hits=Array.from(root.querySelectorAll<HTMLElement>('[data-motion-node]'));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let serial=0,compositing=false;let animations:Animation[]=[];
-  let imgs:Record<Painting,ImageBitmap>|null=null, frame=0, progress=0, focus:ScenePanel='records', alive=true;
+  const imgs:Partial<Record<Painting,ImageBitmap>>={};
+  let frame=0, progress=0, focus:ScenePanel='records', alive=true;
   let width=412,height=915,recordsExtra=0,sx=1,ky=1,dpr=1,panel:HTMLElement|null=null;
   let bases:Point[]=[],dest={x:32,y:32},readingLift=0;
-  const ready=loadPictures().then(value=>{if(alive){imgs=value;draw();root.dataset.artworkReady="true";}}).catch(()=>{pictures=undefined;});
+  async function prepare(name:Painting){try{const bitmap=await loadPicture(name);if(alive){imgs[name]=bitmap;draw();if(name==='home')root.dataset.artworkReady='true'}}catch{/* Keep the controls usable when an illustration cannot be decoded. */}}
+  void prepare('home');
   const center={x:206,y:457.5},focal=740,aspect=742.64/334;
   function framePainting(x:number,top:number,w:number){
     const depth=334*950/w;return{x:-(x-center.x)*depth/focal,y:-(top+w*aspect/2-center.y)*depth/focal,z:950-depth};
@@ -72,10 +76,10 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
     return result;
   }
   function paint(name:Painting,r:Rect,alpha=1){
-    if(!imgs||alpha<=0)return;
+    const img=imgs[name];if(!img||alpha<=0)return;
     ctx.save();ctx.globalAlpha=alpha;
     if(name==='today'||name==='reading'){ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.width*(name==='today'?670/460:410/400));ctx.clip();}
-    ctx.drawImage(imgs[name],r.x,r.y,r.width,r.height);ctx.restore();
+    ctx.drawImage(img,r.x,r.y,r.width,r.height);ctx.restore();
   }
   function draw(){
     if(!alive||!bases.length)return;
@@ -131,6 +135,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
     renderState.progress=p;if(p===0||p===1)root.dataset.motionProgress=p.toFixed(5);
   }
   function measure(){
+    if(!root.clientWidth||!root.clientHeight)return;
     width=root.clientWidth;height=root.clientHeight;sx=width/412;ky=height/sx/915;dpr=Math.min(devicePixelRatio||1,2);
     root.style.setProperty('--scene-unit',`${sx}px`);
     recordsExtra=focus==='records'&&panel?(panel.querySelector<HTMLElement>('.stats-calendar-expand')?.offsetHeight??0):0;
@@ -186,8 +191,9 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
     frame=requestAnimationFrame(tick);
   }
   return {
-    async open(name:ScenePanel,element:HTMLElement){const token=++serial;focus=name;panel=element;observer.observe(element);measure();await ready;if(!alive||token!==serial)return;animate(1,()=>element.focus({preventScroll:true}));},
+    async open(name:ScenePanel,element:HTMLElement){const token=++serial;focus=name;panel=element;observer.observe(element);measure();await prepare(name==='records'?'rest':name==='resume'?'reading':name);if(!alive||token!==serial)return;animate(1,()=>element.focus({preventScroll:true}));},
     close(done:()=>void){serial++;animate(0,()=>{if(panel)observer.unobserve(panel);panel=null;measure();done();});},
+    reset(){serial++;cancelAnimationFrame(frame);for(const a of animations)a.cancel();animations=[];compositing=false;if(panel)observer.unobserve(panel);panel=null;progress=0;root.dataset.motion='false';},
     refresh:measure,
     destroy(){alive=false;cancelAnimationFrame(frame);for(const a of animations)a.cancel();observer.disconnect();},
   };

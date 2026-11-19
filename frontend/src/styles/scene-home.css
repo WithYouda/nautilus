@@ -130,3 +130,17 @@ html{background:#fff;background-image:none}
 .teacher-suggestions{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .teacher-reading .background-coach{padding:8px 0 0}
 .teacher-primary-actions{flex:none;padding-top:14px}
+
+.home-surface[hidden]{display:none!important}
+.formal-content:has(.home-surface:not([hidden]))>.home-surface{height:100%;min-height:0}
+.workspace-page.my-page{width:min(580px,100%);margin:auto;padding:24px 18px;color:#1e2c37}
+.my-identity{display:flex;align-items:center;gap:13px;margin:20px 0 22px;font-size:17px}
+.my-identity>svg{box-sizing:content-box;width:25px;height:25px;padding:12px;border-radius:50%;color:#42627b;background:#eaf1f6}
+.my-settings-entry{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:50px;width:100%;border:1px solid #dce4eb;border-radius:14px;color:#243b4c;background:white;text-align:left}
+.my-settings-entry svg{color:#416789}.my-settings-entry svg:last-child{margin-left:auto}
+.my-logout{margin:20px 0 0;color:#627382}
+.workspace-route-loading{width:24px;height:24px;margin:40px auto;border:2px solid #e6ecf0;border-top-color:#46729c;border-radius:50%;animation:workspace-busy .85s linear infinite}
+@keyframes workspace-busy{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.workspace-route-loading{animation:none}}
+
+@keyframes settings-enter {from{opacity:.35;transform:translateX(8px)}to{opacity:1;transform:none}}

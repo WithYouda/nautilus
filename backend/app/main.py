@@ -11,11 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from httpx import AsyncBaseTransport
 
 from .diagnostics import DiagnosticService, RuntimeDiagnosticHandler
-from .routers import diagnostics, initial_import
 from . import __version__
 from .agent_runtime import AgentRuntime
 from .python_execution import PythonExecution
-from .routers import python_execution
 from .ai_runtime import AiRunManager
 from .plan_organization import PlanOrganization
 from .learning_paths import LearningPaths
@@ -24,28 +22,17 @@ from .background_coach import BackgroundCoach
 from .coach_conversation import CoachConversationService
 from .coach_conversation_purge import CoachConversationPurge
 from .coach_reminders import CoachReminders
-from .routers import coach_conversation
-from .routers import background_coach
-from .routers import commitments
-from .routers import learning_paths
-from .routers import plan_organization
 from .outcome_graph import OutcomeGraph
-from .routers import outcome_graph
 from .auth import AuthService
 from .config import Settings
 from .conversations import ConversationService
 from .credentials import CredentialStore
 from .search_service import SearchService
 from .outbound import OutboundApprovals
-from .routers import outbound
 from .preferences import PreferencesService
 from .adaptive_preferences import AdaptivePreferencesService
 from .branch_comparisons import BranchComparisons
-from .routers import branch_comparisons
 from .personas import PersonaService
-from .routers import personas
-from .routers import adaptive_preferences
-from .routers import preferences
 from .evidence import EvidenceService, ProviderSemanticAnalyzer
 from .evidence_provider import EvidenceProviderService
 from .evidence_events import EvidenceEventService
@@ -54,7 +41,6 @@ from .layouts import LayoutService
 from .learning_service import LearningService
 from .completion import CompletionService
 from .practice import PracticeService
-from .routers import practice, delayed_follow_up, home
 from .study_clock import StudyClock
 from .learning_setup import LearningSetupService
 from .measurements import MeasurementService
@@ -66,19 +52,13 @@ from .question_discussion import QuestionDiscussionService
 from .model_discovery import ModelDiscoveryService
 from .materials import MaterialService
 from .generative_ui import GenerativeUIService
-from .routers import generative_ui
 from .material_ocr import MaterialOCR
 from .obsidian import ObsidianService
 from .conversation_state import CurrentConversationState
 from .model_control import ModelControlService
-from .routers import model_control
-from .routers import materials
-from .routers import material_ocr
-from .routers import obsidian
 from .network import wsl_ip
 from .plan_editor import PlanEditorService
 from .plans import PlanService
-from .routers import ai, auth, layouts, learning, plans, system, search, conversation_state
 
 logger = logging.getLogger("nautilus")
 
@@ -93,6 +73,7 @@ def create_app(
     obsidian_service_factory=ObsidianService,
     python_executor=None,
     harness_runtime=None,
+    defer_http_routes=False,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -329,7 +310,9 @@ def create_app(
         app.state.model_discovery = model_discovery
         logger.info("Nautilus identity ready: %s", identity["device_id"])
         logger.info("Nautilus access token generated for this process.")
-        logger.info("API access: http://%s:%s", wsl_ip(), app_settings.port)
+        if logger.isEnabledFor(logging.INFO):
+            address = wsl_ip() if app_settings.host == "0.0.0.0" else app_settings.host
+            logger.info("API access: http://%s:%s", address, app_settings.port)
         try:
             workspace_gate.ready=True
             if ai_run_manager.harness is not None:
@@ -424,42 +407,15 @@ def create_app(
         return JSONResponse(status_code=409 if code in {'sync_purge_preview_changed','sync_conflict_preview_changed'} else 503,
                             content={'detail':code})
 
-    app.include_router(diagnostics.router)
-    app.include_router(initial_import.router)
-    app.include_router(system.router)
-    from .routers import sync
-    app.include_router(sync.router)
-    app.include_router(auth.router)
-    app.include_router(plans.router)
-    app.include_router(layouts.router)
-    app.include_router(learning.router)
-    app.include_router(home.router)
-    app.include_router(background_coach.router)
-    app.include_router(coach_conversation.router)
-    app.include_router(outcome_graph.router)
-    app.include_router(plan_organization.router)
-    app.include_router(learning_paths.router)
-    app.include_router(commitments.router)
-    app.include_router(commitments.feedback_router)
-    app.include_router(practice.router)
-    app.include_router(delayed_follow_up.router)
-    app.include_router(ai.router)
-    app.include_router(conversation_state.router)
-    app.include_router(model_control.router)
-    app.include_router(search.router)
-    app.include_router(outbound.router)
-    app.include_router(materials.router)
-    app.include_router(material_ocr.router)
-    app.include_router(obsidian.router)
-    from .routers import next_suggestion
-    app.include_router(next_suggestion.router)
-    app.include_router(preferences.router)
-    app.include_router(generative_ui.router)
-    app.include_router(adaptive_preferences.router)
-    app.include_router(personas.router)
-    app.include_router(python_execution.router)
-    app.include_router(branch_comparisons.router)
+    from .http_routes import install_routes
+    install_routes(app, defer=defer_http_routes)
     return app
 
 
-app = create_app()
+def __getattr__(name):
+    # The ASGI entrypoint still creates one default application. Embedded hosts
+    # import only the factory and provide their own settings and services.
+    if name == 'app':
+        from .default_asgi import app
+        return app
+    raise AttributeError(name)

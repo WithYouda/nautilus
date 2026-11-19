@@ -11,6 +11,8 @@ type Props = {
   id: string;
   disabled?: boolean;
   revision?: string;
+  visible?: boolean;
+  onVisibleChange?: (value:boolean)=>void;
   onNavigate: (id: string, sourceId?: string) => Promise<void> | void;
   onRenamed?: () => Promise<void> | void;
 };
@@ -104,12 +106,13 @@ function message(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export default function BranchMap({ kind, id, disabled = false, revision, onNavigate, onRenamed }: Props) {
+export default function BranchMap({ kind, id, disabled = false, revision, onNavigate, onRenamed, visible, onVisibleChange }: Props) {
   const [data, setData] = useState<BranchMapData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [localOpen,setLocalOpen]=useState(false);
+  const open=visible??localOpen, setOpen=onVisibleChange??setLocalOpen;
   const [comparing, setComparing] = useState(false);
   const [mergePicking, setMergePicking] = useState(false);
   const [mergeIds, setMergeIds] = useState<string[]>([]);
@@ -137,7 +140,7 @@ export default function BranchMap({ kind, id, disabled = false, revision, onNavi
       setBusy(false);
       setOpen(false);
     }
-    if (!open) return;
+    if (!open) {setComparing(false);setMergePicking(false);setMergeIds([]);return;}
     const request = ++requestRef.current;
     setData(null);
     setLoading(true);
@@ -286,7 +289,7 @@ export default function BranchMap({ kind, id, disabled = false, revision, onNavi
   }
 
   return <aside className="branch-map-sidebar" aria-label="分支图">
-    <button className="branch-map-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setData(null); setSelectedId(null); setLoading(true); setComparing(false); setMergePicking(false); setMergeIds([]); setOpen(true); }}><GitBranch size={15} />分支图</button>
+    {visible===undefined&&<button className="branch-map-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setData(null); setSelectedId(null); setLoading(true); setComparing(false); setMergePicking(false); setMergeIds([]); setOpen(true); }}><GitBranch size={15} />分支图</button>}
     {open && <DialogPortal><div className="branch-map-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}><section ref={dialogRef} className="branch-map-dialog" role="dialog" aria-modal="true" aria-label="分支图"><header className="branch-map-dialog-header"><div><strong>分支图</strong><span>滚轮缩放 · 拖动画布</span></div>{!comparing && <button className="branch-map-compare" type="button" disabled={disabled || busy || (data?.nodes.filter(node => node.available).length ?? 0) < 2} onClick={() => { setMergePicking(value => !value); setMergeIds([]); setEditingId(null); setActionError(''); }}><GitMerge size={14} />{mergePicking ? '取消合并' : '合并'}</button>}<button ref={closeRef} className="branch-map-icon" type="button" aria-label="关闭分支图" disabled={busy} onClick={() => setOpen(false)}><X size={18} /></button></header>
       {mergePicking && !comparing && <div className="branch-map-pickbar" role="group" aria-label="图中合并选择"><span role="status">在图中点选两个对话 · 已选 {mergeIds.length}/2</span><button type="button" disabled={mergeIds.length !== 2 || disabled || busy} onClick={() => { setMergePicking(false); setComparing(true); }}>整理合并内容</button></div>}
       {comparing && data ? <BranchComparison kind={kind} left={mergeIds[0]} right={mergeIds[1]} nodes={data.nodes} onBack={() => { setComparing(false); setMergePicking(true); }} onSaved={async target => { await navigate(target); }} onBusy={value => { busyRef.current = value; setBusy(value); }} /> : <div className="branch-map-dialog-body"><div className="branch-map-visual">{loading ? <p className="branch-map-visual-state">正在加载分支图…</p> : error ? <div className="branch-map-visual-state" role="alert"><p>{error}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>重试</button></div> : !layout.placed.length ? <p className="branch-map-visual-state">暂无可打开的对话。</p> : <><div className="branch-map-toolbar"><button type="button" aria-label="缩小" onClick={() => zoom(1 / 1.25)}><Minus size={15} /></button><span>{Math.round(view.scale * 100)}%</span><button type="button" aria-label="放大" onClick={() => zoom(1.25)}><Plus size={15} /></button><button type="button" onClick={fit}>适应画布</button></div><div ref={viewportRef} className="branch-map-viewport" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}><div className="branch-map-canvas" style={{ width: layout.width, height: layout.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}><svg className="branch-map-lines" width={layout.width} height={layout.height} aria-hidden="true"><defs><marker id={`merge-arrow-${kind}-${id}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><polygon points="0,0 10,5 0,10" className="branch-map-merge-arrow" /></marker></defs>{layout.placed.flatMap(child => inputNodes(child.node, new Map(layout.placed.map(item => [item.node.id, item.node]))).map(source => { const parent = layout.placed.find(item => item.node.id === source.id)!; const merged = Boolean(child.node.merge_sources?.length); return <path key={`${source.id}:${child.node.id}`} data-source-id={source.id} data-target-id={child.node.id} className={merged ? 'branch-map-merge-line' : undefined} markerEnd={merged ? `url(#merge-arrow-${kind}-${id})` : undefined} strokeDasharray={!merged && child.node.missingSource ? '6 4' : undefined} d={connectionPath(parent, child)} />; }))}</svg>{layout.placed.map(({ node, x, y }) => <button key={node.id} className={`branch-map-node${node.id === currentId ? ' is-current' : ''}${(!mergePicking && node.id === selectedId) ? ' is-selected' : ''}${mergePicking && mergeIds.includes(node.id) ? ' is-merge-selected' : ''}${!node.available ? ' is-unavailable' : ''}${node.merge_sources?.length ? ' is-merged' : ''}`} type="button" style={{ left: x, top: y, width: NODE_WIDTH, height: NODE_HEIGHT }} disabled={mergePicking && mergeIds.length === 2 && !mergeIds.includes(node.id)} onClick={() => selectNode(node.id)} aria-pressed={mergePicking ? mergeIds.includes(node.id) : node.id === selectedId} data-node-id={node.id}><strong>{node.title}</strong>{mergePicking && mergeIds.includes(node.id) && <span className="branch-map-pick-badge" aria-label={`已选来源${mergeIds.indexOf(node.id) + 1}`}>{mergeIds.indexOf(node.id) + 1}</span>}<small>{node.merge_sources?.length ? '合并对话 · ' : ''}{node.id === currentId ? '当前' : '可打开'}{node.missingSource && ` · ${node.merge_sources?.length ? '部分来源不可用' : node.displayParentId ? '中间对话已删除' : '来源对话已删除'}`}</small></button>)}</div></div></>}</div>

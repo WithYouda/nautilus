@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { getModelConfig, listAiProviders, previewModelConfig, putModelConfig, type AiProvider, type ModelConfig, type ModelOverride, type ModelRunConfig, type ModelSource, type ModelScopeKind, type ReasoningChoice } from './api';
@@ -153,11 +154,11 @@ export function ModelControlEditor({ control, allowOnce = false, disabled = fals
     </div>}
     {config && <ModelSummary value={{ ...config.effective, sources: config.sources }} />}
     {control.busy && !config && <p role="status">正在读取模型配置…</p>}
-    <label><span>提供方 / 模型</span><select aria-label="模型配置选择" value={model} onChange={event => { setModel(event.target.value); setMessage(''); }} disabled={blocked}>
+    <label><span>提供方 / 模型</span><InlineChoices label="模型配置选择" value={model} onChange={chosen => { setModel(chosen); setMessage(''); }} disabled={blocked}>
       <option value="">继承上级</option>
       {model && !providers.some(provider => provider.models?.some(item => `${provider.id}::${item.id}` === model)) && <option value={model}>当前模型（不可用）</option>}
       {providers.flatMap(provider => (provider.models ?? []).map(item => <option key={item.id} value={`${provider.id}::${item.id}`} disabled={!provider.enabled || !item.enabled || item.discovery_status === 'unavailable'}>{provider.display_name} · {item.display_name}</option>))}
-    </select></label>
+    </InlineChoices></label>
     {((once && defaultTimeout < 600) || global) && <label><span>{once ? '仅本次延长（秒）' : '提供方总等待时间（秒）'}</span><input aria-label="模型配置超时" type="number" min={once ? defaultTimeout : 5} max={600} step={1} placeholder={`提供方默认（${defaultTimeout} 秒）`} value={timeout} onChange={event => { setTimeout(event.target.value); setMessage(''); }} disabled={blocked} /></label>}
     <div className="model-control__actions">
       <button type="button" className="button button--quiet" disabled={blocked} onClick={() => void apply()}>{once ? '用于本次' : '保存配置'}</button>

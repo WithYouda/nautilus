@@ -13,3 +13,9 @@
 
 .formal-workspace:not(.has-room) .diagnostic-launcher { bottom: calc(84px + env(safe-area-inset-bottom)); }
 @media (min-width: 700px) { .formal-workspace:not(.has-room) .diagnostic-launcher { bottom: calc(92px + env(safe-area-inset-bottom)); } }
+
+.launch-screen {min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:12px;background:white;color:#20303b;font:18px/1.5 system-ui,sans-serif}
+.launch-mark {width:42px;height:42px;border-radius:50%;background:conic-gradient(from 115deg,#345d80 0deg 194deg,transparent 194deg 213deg,#d73520 213deg 269deg,transparent 269deg);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),black 0);animation:workspace-busy .78s ease-out}
+@media(prefers-reduced-motion:reduce){.launch-mark{animation:none}}
+
+.launch-screen small{margin-top:-6px;color:#596e7c;font-size:13px}

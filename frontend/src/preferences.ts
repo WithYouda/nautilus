@@ -23,7 +23,14 @@ async function preferencesRequest(init?: RequestInit): Promise<UserPreferences> 
   return { ...value, teaching_mode: value.teaching_mode ?? 'stepwise' };
 }
 
-export const getPreferences = () => preferencesRequest();
+let reading:Promise<UserPreferences>|undefined;
+export function getPreferences(){
+  if(!reading){
+    const request=preferencesRequest().finally(()=>{if(reading===request)reading=undefined;});
+    reading=request;
+  }
+  return reading;
+}
 export async function savePreferences(value: UserPreferences): Promise<UserPreferences> {
   const saved = await preferencesRequest({ method: 'PUT', body: JSON.stringify(value) });
   window.dispatchEvent(new CustomEvent<UserPreferences>('nautilus:preferences-changed', { detail: saved }));

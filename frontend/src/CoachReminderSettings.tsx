@@ -10,7 +10,7 @@ type Save = Draft & { expected_revision: number; request_key: string };
 const localTimezone = () => deviceTimeZone();
 const days = ['一', '二', '三', '四', '五', '六', '日'];
 
-export default function CoachReminderSettings() {
+export default function CoachReminderSettings({onDirtyChange}:{onDirtyChange?:(changed:boolean)=>void}={}) {
   const [settings, setSettings] = useState<CoachReminderSettings | null>(null), [draft, setDraft] = useState<Draft | null>(null), [busy, setBusy] = useState(false), [conflict, setConflict] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [permission, setPermission] = useState(browserNotificationState), [permissionBusy, setPermissionBusy] = useState(false);
   const [history, setHistory] = useState<CoachReminder[] | null>(null), [historyError, setHistoryError] = useState(''), [openingHistory, setOpeningHistory] = useState<string | null>(null);
@@ -27,6 +27,7 @@ export default function CoachReminderSettings() {
   useEffect(() => { alive.current = true; void load(); const refresh = () => setPermission(browserNotificationState()); window.addEventListener('focus', refresh); return () => { alive.current = false; historyGeneration.current++; window.removeEventListener('focus', refresh); }; }, []);
   const locked = busy || Boolean(attempt.current) || conflict;
   const dirty = Boolean(settings && draft && Object.entries(draft).some(([key, value]) => JSON.stringify(settings[key as keyof Draft]) !== JSON.stringify(value)));
+  useEffect(()=>{onDirtyChange?.(dirty);return()=>onDirtyChange?.(false)},[dirty,onDirtyChange]);
   function edit(next: Partial<Draft>) { setDraft(previous => previous ? { ...previous, ...next } : previous); setNotice(''); }
   async function save() {
     if (!settings || !draft || locked && !attempt.current) return;

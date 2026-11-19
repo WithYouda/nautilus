@@ -19,3 +19,39 @@
 .obsidian-settings-path{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:4px}
 .obsidian-settings-path .button{margin-top:8px}
 .obsidian-settings p{overflow-wrap:anywhere}
+
+.app-settings-layer {z-index:92;align-items:center}
+.composer-drawer.app-settings-page {width:min(560px,100%);height:min(82dvh,790px);max-height:100dvh;display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:22px;background:#f7f9fb;color:#1e2c37}
+.app-settings-page>.composer-drawer-handle {display:none}
+.settings-route-head {display:flex;align-items:center;gap:8px;flex:none;padding:10px 15px;background:white;border-bottom:1px solid #e2e8ed}
+.settings-route-head h2 {margin:0;font-size:20px;line-height:1.4;font-weight:600;outline:none}
+.settings-route-head>button {display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:none;color:#345d80}
+.settings-directory,.settings-detail {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;animation:settings-enter 180ms ease-out}
+.settings-directory {padding:14px 18px 28px}
+.settings-directory>section+section {margin-top:21px}
+.settings-directory h3 {margin:0 0 7px 4px;font-size:13px;font-weight:500;color:#4b657b}
+.settings-directory section>div {overflow:hidden;border:1px solid #dce4eb;border-radius:14px;background:white}
+.settings-directory button {display:flex;width:100%;gap:12px;align-items:center;min-height:48px;background:none;border:0;color:#223443;padding:9px 14px;text-align:left;font:inherit}
+.settings-directory button+button {border-top:1px solid #edf0f3}
+.settings-directory button>span {flex:1}.settings-directory button>svg {color:#416789}.settings-directory button>svg:last-child {color:#8596a3}
+.settings-directory button:is(:hover,:focus-visible),.settings-route-head button:hover {background:#edf3f7}
+.settings-detail {padding:18px 20px 28px;background:white}
+.settings-detail>section {padding:0;border:0}.settings-detail>section>h3:first-child,.settings-detail>.adaptive-learning-settings>summary,.settings-detail>.teaching-record-settings>summary,.settings-detail .diagnostic-settings>summary {display:none}
+.settings-detail .field {width:100%;max-width:none;margin-bottom:14px;min-width:0}
+.settings-detail :is(input:not([type=checkbox]):not([type=radio]),textarea,select){max-width:100%;box-sizing:border-box;border:1px solid #d7e1e8;border-radius:10px;background:#fff;color:#233442;font:400 14px/1.5 system-ui,sans-serif;padding:9px 11px}
+.settings-detail input:not([type=checkbox]):not([type=radio]){min-height:42px}
+.settings-detail .button{border-radius:11px;min-height:40px}
+.settings-detail :is(p,.field) {font-size:14px;line-height:1.55}
+.settings-detail summary {display:flex;align-items:center;gap:5px;min-height:40px;list-style:none;color:#345d80;cursor:pointer}
+.settings-detail summary::-webkit-details-marker {display:none}
+.settings-detail summary:after {content:'';flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(45deg)}
+.settings-detail details[open]>summary:after {transform:rotate(135deg)}
+.settings-device-actions {display:grid;gap:8px}.settings-device-actions>button {display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px;padding:9px 12px;border:1px solid #dce4eb;background:white;border-radius:10px;text-align:left}
+.settings-device-actions>button span {color:#60727f;font-size:12px}
+.settings-save {padding:10px 18px max(12px,env(safe-area-inset-bottom));border-top:1px solid #e2e8ed;text-align:right;background:white}
+.settings-save button,.settings-discard button {border:0;border-radius:20px;padding:9px 18px;min-height:40px;background:#345d80;color:white}
+.settings-discard>div {display:flex;justify-content:flex-end;gap:8px}.settings-discard button:last-child {background:#f7e9e6;color:#983c34}
+.search-inline-options [aria-disabled=true] {color:#81909c}
+
+@media(max-width:700px){.composer-drawer.app-settings-page {width:100%;height:100dvh;border-radius:0}.settings-route-head {padding-inline:7px}.settings-directory {padding-inline:14px}}
+@media(prefers-reduced-motion:reduce){.settings-directory,.settings-detail,.room-action-content{animation:none}}

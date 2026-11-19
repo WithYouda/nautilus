@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import { getPersonaScope, putPersonaScope, type PersonaScope } from './persona-api';
 
@@ -34,10 +35,10 @@ export default function PersonaScopeControl({ kind, id, disabled = false }: { ki
     finally { if (current === epoch.current) setBusy(false); }
   }
   return <section className="model-control" aria-label="当前范围人格">
-    <label><span>人格</span><select aria-label="人格选择" value={selection} disabled={disabled || busy || !saved} onChange={event => { setSelection(event.target.value); setMessage(''); }}>
+    <label><span>人格</span><InlineChoices label="人格选择" value={selection} disabled={disabled || busy || !saved} onChange={chosen => { setSelection(chosen); setMessage(''); }}>
       <option value="inherit">沿用上级</option><option value="none">不用人格</option>
       {saved?.profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-    </select></label>
+    </InlineChoices></label>
     {saved && <p className="model-control__summary">当前：{saved.effective?.name ?? '不用人格'} · 来自{sources[saved.source]}</p>}
     <button type="button" className="button button--quiet" disabled={disabled || busy || !saved} onClick={() => void save()}>保存人格</button>
     {error ? <p role="alert">{error} <button type="button" className="text-button" disabled={busy} onClick={() => void load()}>刷新人格</button></p> : message && <p role="status">{message}</p>}

@@ -13,6 +13,9 @@ import android.os.*;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardCopyOption;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -37,27 +40,56 @@ public class LocalRuntimeService extends Service {
         worker.execute(() -> {
             Bundle data = new Bundle();
             data.putString("requestId", requestId);
+            String stage = "assets";
             try {
                 if (kind == 3) {
-                    File assets = new File(getCacheDir(), "shared-web");
+                    File assets = prepareBundledAssets(this);
+                    stage = "import-restart";
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
                         getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId).toString());
                 } else if (kind == 2) {
+                    stage = "reauthorize";
                     if (!Python.isStarted()) throw new IllegalStateException();
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
                 } else {
-                    File assets = new File(getCacheDir(), "shared-web"); copyAssets("web", assets);
-                    copyAssets("pyodide", new File(getFilesDir(), "pyodide-runtime"));
-                    copyAssets("search-runtime", new File(getFilesDir(), "search-runtime"));
+                    long started = SystemClock.elapsedRealtime();
+                    File assets = prepareBundledAssets(this);
+                    started = recordStartupTime("assets", started);
+                    notifyLaunchPhase(reply,1);
+                    stage = "python";
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                    data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+                    started = recordStartupTime("python-start", started);
+                    notifyLaunchPhase(reply,2);
+                    stage = "host";
+                    com.chaquo.python.PyObject host = Python.getInstance().getModule(hostModule());
+                    started = recordStartupTime("host-module", started);
+                    data.putString("launch", host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+                    recordStartupTime("host-start-total", started);
                 }
-            } catch (Throwable failure) { data.putString("error", "本机服务启动失败，请重新打开应用。"); }
+            } catch (Throwable failure) {
+                android.util.Log.w("NautilusRuntime", stage + " failed (" + failure.getClass().getSimpleName() + ")");
+                data.putString("error", "本机服务启动失败，请重新打开应用。");
+            }
             try { Message response = Message.obtain(null, kind); response.setData(data); reply.send(response); }
             catch (Exception ignored) { /* Closing the page does not publish a token elsewhere. */ }
         });
         return true;
     }));
+    private void notifyLaunchPhase(Messenger reply, int phase) {
+        try { reply.send(Message.obtain(null,4,phase,0)); }
+        catch (android.os.RemoteException ignored) { /* Activity closed during startup. */ }
+    }
+    private long recordStartupTime(String stage, long started) {
+        long now = SystemClock.elapsedRealtime();
+        recordHostTime(stage, now - started);
+        return now;
+    }
+    public static void recordHostTime(String stage, long milliseconds) {
+        if (application != null && ((application.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                || android.util.Log.isLoggable("NautilusRuntime", android.util.Log.DEBUG))) {
+            android.util.Log.i("NautilusRuntime", "startup " + stage + " " + milliseconds + "ms");
+        }
+    }
     private String hostModule() { return getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime"; }
     @Override public void onCreate() {
         super.onCreate(); application = getApplicationContext(); instance = this;
@@ -169,13 +201,54 @@ public class LocalRuntimeService extends Service {
         if (application == null || !target.toPath().startsWith(application.getFilesDir().getCanonicalFile().toPath())) throw new SecurityException();
         return ProtectedCredentials.load(target);
     }
-    private void copyAssets(String source, File destination) throws IOException {
-        String[] children = getAssets().list(source);
+    // Android can evict individual cache files. Keep the tree private, outside
+    // both the cache and business workspace, and publish it only after a full copy.
+    private static synchronized File prepareBundledAssets(Context context) throws Exception {
+        File root = new File(context.getNoBackupFilesDir(), "bundled-runtime");
+        long installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        File current = new File(root, Long.toString(installed));
+        File web = new File(current, "web");
+        if (current.isDirectory()) return web;
+        Files.createDirectories(root.toPath());
+        File staging = new File(root, "staging");
+        deleteAssetTree(staging);
+        byte[] buffer = new byte[65536];
+        for (String name : new String[]{"web", "pyodide", "search-runtime"}) {
+            copyAssets(context, name, new File(staging, name), buffer);
+        }
+        Files.move(staging.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE);
+
+        // Older installations used these locations exclusively for APK assets.
+        // Obsolete copies are disposable and never block launch if cleanup fails.
+        File[] versions = root.listFiles();
+        if (versions != null) for (File version : versions) {
+            if (!version.equals(current)) deleteOldAssets(version);
+        }
+        deleteOldAssets(new File(context.getCacheDir(), "shared-web"));
+        deleteOldAssets(new File(context.getFilesDir(), "pyodide-runtime"));
+        deleteOldAssets(new File(context.getFilesDir(), "search-runtime"));
+        return web;
+    }
+    private static void deleteOldAssets(File path) {
+        try { deleteAssetTree(path); }
+        catch (IOException ignored) { /* The current assets are already installed. */ }
+    }
+    private static void deleteAssetTree(File path) throws IOException {
+        if (Files.isDirectory(path.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            File[] children = path.listFiles();
+            if (children == null) throw new IOException("Cannot list bundled assets");
+            for (File child : children) deleteAssetTree(child);
+        }
+        Files.deleteIfExists(path.toPath());
+    }
+    private static void copyAssets(Context context, String source, File destination, byte[] buffer) throws IOException {
+        String[] children = context.getAssets().list(source);
         if (children != null && children.length > 0) {
-            destination.mkdirs(); for (String child : children) copyAssets(source + "/" + child, new File(destination, child));
+            Files.createDirectories(destination.toPath());
+            for (String child : children) copyAssets(context, source + "/" + child, new File(destination, child), buffer);
         } else {
-            try (InputStream input = getAssets().open(source); OutputStream output = new FileOutputStream(destination)) {
-                byte[] buffer = new byte[65536]; int count;
+            try (InputStream input = context.getAssets().open(source); OutputStream output = new FileOutputStream(destination)) {
+                int count;
                 while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
             }
         }

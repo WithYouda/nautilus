@@ -12,7 +12,6 @@ import {
   type Health,
 } from "./api";
 import Workspace from "./Workspace";
-import { useForegroundBalances } from "./ProviderBalance";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -23,11 +22,10 @@ function App() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([getHealth(), getAuthStatus()])
-      .then(([healthResult, authResult]) => {
-        setHealth(healthResult);
-        setAuth(authResult);
-        setLoadState("ready");
+    getAuthStatus()
+      .then(authResult => {
+        setAuth(authResult);setLoadState("ready");
+        if(!authResult.authenticated)void getHealth().then(setHealth).catch(()=>{});
       })
       .catch((reason: unknown) => {
         setError(reason instanceof Error ? reason.message : "无法连接本地服务");
@@ -35,7 +33,6 @@ function App() {
       });
   }, []);
 
-  useForegroundBalances(auth?.authenticated === true);
   if (loadState === "loading") return <LoadingScreen />;
   if (loadState === "error") return <ErrorScreen message={error} />;
 
@@ -67,11 +64,7 @@ function App() {
 
 function LoadingScreen() {
   return (
-    <main className={`shell shell--center${isAndroidClient ? " shell--android" : ""}`}>
-      <div className="signal-loader" aria-label="正在连接本地服务" />
-      <p className="eyebrow">NAUTILUS / LOCAL SERVICE</p>
-      <h1>正在连接学海无涯</h1>
-    </main>
+    <main className="launch-screen" role="status" aria-label="正在打开学海无涯"><span className="launch-mark" aria-hidden="true"/><span>学海无涯</span><small>打开学习首页</small></main>
   );
 }
 

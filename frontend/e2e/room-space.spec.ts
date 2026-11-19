@@ -14,14 +14,15 @@ test('log floating visibility is device-local and independent from recording', a
   const nav = page.getByRole('navigation', { name: '主导航' });
   async function logSettings() {
     await nav.getByRole('button', { name: '我的', exact: true }).click();
-    await page.getByRole('button', { name: /^诊断/ }).click();
-    return page.getByRole('dialog', { name: '设置', exact: true });
+    await page.getByRole('button',{name:'设置',exact:true}).click();
+    await page.getByRole('button', { name:'诊断',exact:true }).click();
+    return page.getByRole('dialog', { name: '诊断', exact: true });
   }
   let settings = await logSettings();
   await expect(settings.getByLabel('开启诊断日志')).toBeChecked();
   await expect(settings.getByLabel('显示日志悬浮窗')).not.toBeChecked();
   await settings.getByLabel('显示日志悬浮窗').check();
-  await settings.getByRole('button', { name: '关闭设置', exact: true }).click();
+  await settings.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
   await expect(launcher).toBeVisible();
   await page.reload(); await expect(launcher).toBeVisible();
   const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
@@ -71,13 +72,14 @@ test('compact room preserves readable titles and accessible clock controls', asy
   await page.reload();
   await expect.poll(() => page.locator('.room-conversation-title > span').evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
   await page.getByLabel('对话更多操作', { exact: true }).click();
-  const menu = page.locator('.room-more-panel'); await expect(menu.getByText(longTitle, { exact: true })).toBeVisible();
-  await expect(menu.getByText('独立对话', { exact: true })).toBeVisible();
-  await menu.getByRole('button', { name: '当前对话信息' }).click();
-  await expect(page.locator('#ai-conversation-context-panel')).toBeVisible();
-  await page.getByRole('button', { name: '关闭当前对话信息' }).click();
-  await expect(menu.getByRole('button', { name: '进入沉浸', exact: true })).toHaveCount(0);
-  await page.getByLabel('对话更多操作', { exact: true }).click();
+  const menu=page.getByRole('dialog',{name:'对话操作',exact:true});
+  await expect(menu.getByText(longTitle,{exact:true})).toHaveCount(0);
+  await menu.getByRole('button',{name:'对话信息',exact:true}).click();
+  const info=page.getByRole('dialog',{name:'对话信息',exact:true});
+  await expect(info.getByText(longTitle,{exact:true})).toBeVisible();
+  await expect(info.getByText('独立对话',{exact:true})).toBeVisible();
+  await info.getByRole('button',{name:'返回对话操作'}).click();
+  await page.keyboard.press('Escape');
   const clock = page.locator('.scene-composer .room-clock');
   await clock.getByLabel('学习计时', { exact: true }).click();
   await page.getByRole('button', { name: '计时', exact: true }).click();

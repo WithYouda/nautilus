@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import {
   ApiError, correctAiTeachingAttempt, correctDiscussionTeachingAttempt, correctAiLearningObservation, correctDiscussionLearningObservation,
@@ -177,10 +178,10 @@ export default function TeachingState({ kind, scopeId, pathKey, entries, disable
     if (!attempt) return null;
     return <>
       {attempt.is_attempt && <label className="teaching-attempt__progress">尝试进展
-        <select aria-label="尝试进展" value={attempt.needs_help === true ? 'stuck' : attempt.needs_help === false ? 'progressed' : 'unknown'} disabled={disabled || Boolean(busyId) || needsRefresh || !excerpt}
-          onChange={event => void correct(entry, { is_attempt: true, needs_help: event.target.value === 'stuck' ? true : event.target.value === 'progressed' ? false : null })}>
+        <InlineChoices label="尝试进展" value={attempt.needs_help === true ? 'stuck' : attempt.needs_help === false ? 'progressed' : 'unknown'} disabled={disabled || Boolean(busyId) || needsRefresh || !excerpt}
+          onChange={chosen => void correct(entry, { is_attempt: true, needs_help: chosen === 'stuck' ? true : chosen === 'progressed' ? false : null })}>
           <option value="unknown">未判断</option><option value="stuck">仍需帮助</option><option value="progressed">已推进</option>
-        </select>
+        </InlineChoices>
       </label>}
       <button type="button" className="button button--quiet button--compact" disabled={disabled || Boolean(busyId) || needsRefresh || !excerpt} onClick={() => void correct(entry, { is_attempt: !attempt.is_attempt })}>
         {busyId === entry.id ? '正在保存…' : attempt.is_attempt ? '这不是一次尝试' : '恢复为尝试'}
@@ -271,13 +272,13 @@ export default function TeachingState({ kind, scopeId, pathKey, entries, disable
   const body = <div className="teaching-state" aria-label="当前教学安排">
     {recordingUnavailable && <p className="form-hint" role="status">{recordingNotice}</p>}
     <label className="teaching-state__choice">讲解方式
-      <select aria-label="讲解方式" value={method} disabled={disabled || Boolean(busyId)} onChange={event => onModeChange(event.target.value as TeachingSelection)}>
+      <InlineChoices label="讲解方式" value={method} disabled={disabled || Boolean(busyId)} onChange={chosen => onModeChange(chosen as TeachingSelection)}>
         {!method && <option value="" disabled>选择方式</option>}
         <option value="default">沿用设置（{modeLabels[defaultMode]}）</option>
         <option value="stepwise">分步讲解</option><option value="socratic">提问引导</option>
         <option value="feynman">费曼复述</option><option value="practice_first">练习优先</option>
         <option value="project">项目实践</option><option value="adaptive">个人自适应</option>
-      </select>
+      </InlineChoices>
     </label>
     {selectedMode && <p className="form-hint" role="status">下次发送时使用{modeLabels[selectedMode === 'default' ? defaultMode : selectedMode]}。</p>}
     {!selectedMode && followsDefault && last && currentMode !== nextMode && <p className="teaching-state__mode">当前方式 · {modeLabels[currentMode]}{nextMode !== 'adaptive' && <> · 下次使用{modeLabels[defaultMode]}</>}</p>}

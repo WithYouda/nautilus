@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import {
   ApiError, changeAdaptiveLearning, getAdaptiveLearning,
@@ -48,12 +49,12 @@ function RuleEditor({ rule, disabled, onSave }: {
   const unavailable = !rule.source && !rule.enabled;
   return <details className="adaptive-learning__editor"><summary>编辑偏好</summary>
     <div className="adaptive-learning__fields">{fields.map(field => <label className="field" key={field.key}><span>{field.label}</span>
-      <select value={configuration[field.key]} disabled={disabled} onChange={event => setConfiguration(current => {
-        const next = { ...current, [field.key]: event.target.value } as AdaptiveLearningConfiguration;
+      <InlineChoices label={field.label} value={configuration[field.key]} disabled={disabled} onChange={chosen => setConfiguration(current => {
+        const next = { ...current, [field.key]: chosen } as AdaptiveLearningConfiguration;
         return allowedStart(next.method, next.start) ? next : { ...next, start: 'auto' };
       })}>
         {Object.entries(field.options).filter(([value]) => field.key !== 'start' || allowedStart(configuration.method, value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      </InlineChoices>
     </label>)}</div>
     <label className="adaptive-learning__enabled"><input type="checkbox" checked={enabled} disabled={disabled || unavailable} onChange={event => setEnabled(event.target.checked)} />启用这条偏好</label>
     {unavailable && <p className="form-hint">来源原话已不可用，这条偏好保持停用。</p>}
@@ -136,7 +137,7 @@ export default function AdaptiveLearningSettings() {
   }
 
   const disabled = busy || Boolean(retryPayload) || needsRefresh;
-  return <details className="adaptive-learning-settings">
+  return <details className="adaptive-learning-settings" open>
     <summary>个人学习偏好{Boolean(profile?.drafts.length) && <span> · {profile!.drafts.length} 条待确认</span>}</summary>
     {!profile && !error && <p role="status">正在读取偏好…</p>}
     {profile && <>

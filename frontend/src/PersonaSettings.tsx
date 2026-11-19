@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import { changePersona, exportPersona, getPersonas, personaKey, previewPersona, type PersonaPreview, type PersonaState, type PersonaStyle, type PersonaVersion } from './persona-api';
 import './PersonaSettings.css';
@@ -7,7 +8,7 @@ function PersonaSummary({ style }: { style: PersonaStyle }) {
   return <div className="persona-style">{style.character_name && <p>角色自称：{style.character_name}</p>}{style.identity && <p>{style.identity}</p>}<p>称呼用户：{style.address || '不特别称呼'} · 语气：{labels[style.tone]}</p><p>措辞：{labels[style.phrasing]} · 详略：{labels[style.detail]} · 提醒：{labels[style.reminders]}</p>{style.traits.length > 0 && <ul>{style.traits.map((item, index) => <li key={index}>{item}</li>)}</ul>}{Boolean(style.scenario_rules?.length) && <><p>不同场景</p><ul>{style.scenario_rules!.map((item, index) => <li key={index}>{item}</li>)}</ul></>}</div>;
 }
 
-export default function PersonaSettings() {
+export default function PersonaSettings({onDirtyChange}:{onDirtyChange?:(changed:boolean)=>void}={}) {
   const [state, setState] = useState<PersonaState | null>(null), [selected, setSelected] = useState('');
   const [editing, setEditing] = useState(false), [editingId, setEditingId] = useState<string | undefined>(), [name, setName] = useState(''), [description, setDescription] = useState('');
   const [preview, setPreview] = useState<PersonaPreview | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -16,6 +17,8 @@ export default function PersonaSettings() {
   useEffect(() => { let active = true; live.current = true; void getPersonas().then(value => { if (active) { setState(value); setSelected(value.active_id ?? value.profiles[0]?.id ?? ''); } }).catch(reason => { if (active) setError(reason.message); }); return () => { active = false; live.current = false; }; }, []);
   const profile = state?.profiles.find(item => item.id === selected), current = profile?.versions.at(-1);
   const active = state?.profiles.find(item => item.id === state.active_id)?.versions.at(-1);
+  const personaDirty=editing && (preview!==null || name!==(editingId?current?.name??'':'') || description!==(editingId?current?.description??'':''));
+  useEffect(()=>{onDirtyChange?.(personaDirty);return()=>onDirtyChange?.(false)},[personaDirty,onDirtyChange]);
   function edit(version?: PersonaVersion) { setEditing(true); setEditingId(version ? selected : undefined); setName(version?.name ?? ''); setDescription(version?.description ?? ''); setPreview(null); setNotice(''); setError(''); }
   async function generate() {
     setBusy(true); setError(''); setPreview(null);
@@ -76,7 +79,7 @@ export default function PersonaSettings() {
     {!state && !error && <p role="status">正在读取人格…</p>}
     {state && <>
       <p className="persona-current">全局默认：<strong>{active?.name ?? '未启用人格'}</strong>{active && <button className="text-button" type="button" disabled={busy} onClick={() => void change('disable')}>停用</button>}</p>
-      {state.profiles.length > 0 && <div className="persona-choice"><label className="field"><span>已保存的人格</span><select aria-label="已保存的人格" value={selected} disabled={busy} onChange={event => { setSelected(event.target.value); setEditing(false); setPreview(null); setNotice(''); }}><option value="" disabled>选择人格</option>{state.profiles.map(item => <option key={item.id} value={item.id}>{item.versions.at(-1)?.name}</option>)}</select></label>{profile && state.active_id !== profile.id && <button className="button button--quiet button--compact" type="button" disabled={busy} onClick={() => void change('activate', { profile_id: profile.id })}>启用此人格</button>}</div>}
+      {state.profiles.length > 0 && <div className="persona-choice"><label className="field"><span>已保存的人格</span><InlineChoices label="已保存的人格" value={selected} disabled={busy} onChange={chosen => { setSelected(chosen); setEditing(false); setPreview(null); setNotice(''); }}><option value="" disabled>选择人格</option>{state.profiles.map(item => <option key={item.id} value={item.id}>{item.versions.at(-1)?.name}</option>)}</InlineChoices></label>{profile && state.active_id !== profile.id && <button className="button button--quiet button--compact" type="button" disabled={busy} onClick={() => void change('activate', { profile_id: profile.id })}>启用此人格</button>}</div>}
       <div className="persona-actions"><button className="button button--quiet button--compact" type="button" disabled={busy} onClick={() => edit()}>新建人格</button><button className="text-button" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>导入人格</button>{current && <button className="text-button" type="button" disabled={busy} onClick={() => edit(current)}>编辑</button>}</div>
       <input className="persona-file" ref={fileInput} type="file" accept=".json,application/json" aria-label="导入人格文件" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void importFile(file); }} />
       {editing && <div className="persona-editor">

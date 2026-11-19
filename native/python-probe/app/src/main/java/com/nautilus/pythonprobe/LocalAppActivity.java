@@ -18,6 +18,13 @@ import java.io.*;
 import android.widget.EditText;
 import android.widget.Toast;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
+import android.widget.Button;
+import android.view.Gravity;
+import android.graphics.drawable.AnimatedVectorDrawable;
+import android.widget.ImageView;
+import android.animation.ValueAnimator;
+
 import android.graphics.Color;
 import android.view.Display;
 import android.view.View;
@@ -31,7 +38,49 @@ public class LocalAppActivity extends Activity {
     private WebView web;
     private android.webkit.PermissionRequest pendingCamera;
     private String localOrigin;
-    private LinearLayout root;
+    private FrameLayout root;
+    private LinearLayout launchPanel;
+    private TextView launchText;
+    private Button retryLaunch;
+    private WebView preparedWeb;
+    private AnimatedVectorDrawable orbit;
+    private int contentDisplayMode;
+    private TextView launchPhase;
+    private int dp(float value) { return Math.round(getResources().getDisplayMetrics().density * value); }
+
+    private void showLaunch() {
+        launchPanel = new LinearLayout(this);
+        launchPanel.setOrientation(LinearLayout.VERTICAL); launchPanel.setGravity(Gravity.CENTER);
+        launchPanel.setBackgroundColor(Color.WHITE);
+        int resource = getResources().getIdentifier("nautilus_launch_orbit","drawable",getPackageName());
+        if (resource != 0) {
+            // AnimatedVectorDrawable advances on RenderThread, outside Python and UI initialization.
+            ImageView mark = new ImageView(this);
+            orbit = (AnimatedVectorDrawable)getDrawable(resource);
+            mark.setImageDrawable(orbit);launchPanel.addView(mark,new LinearLayout.LayoutParams(dp(42),dp(42)));
+            if (ValueAnimator.areAnimatorsEnabled()) orbit.start();
+        } else {
+            launchPanel.addView(new android.widget.ProgressBar(this),new LinearLayout.LayoutParams(dp(42),dp(42)));
+        }
+        launchText = new TextView(this); launchText.setText("学海无涯");
+        launchText.setTextSize(18); launchText.setTextColor(0xff20303b); launchText.setGravity(Gravity.CENTER);
+        launchText.setPadding(dp(16),dp(12),dp(16),0); launchPanel.addView(launchText);
+        launchPhase=new TextView(this);launchPhase.setGravity(Gravity.CENTER);launchPhase.setTextSize(13);launchPhase.setTextColor(0xff596e7c);
+        launchPhase.setPadding(0,dp(6),0,0);launchPhase.setText("打开本机服务");launchPanel.addView(launchPhase);
+        retryLaunch = new Button(this); retryLaunch.setText("重新打开");
+        retryLaunch.setVisibility(View.GONE); retryLaunch.setOnClickListener(v -> recreate()); launchPanel.addView(retryLaunch);
+        root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
+
+    }
+    private void advanceLaunch(String text) {
+        launchPhase.setText(text);
+        if(orbit!=null && ValueAnimator.areAnimatorsEnabled()){orbit.stop();orbit.start();}
+    }
+    private void launchError(String message) {
+        if(orbit!=null)orbit.stop();
+        if(launchPanel.getParent()==null)root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
+        launchPanel.bringToFront();launchPhase.setVisibility(View.GONE);launchText.setText(message);retryLaunch.setVisibility(View.VISIBLE);
+    }
     private ServiceConnection connection;
     private boolean bound;
     private LegacyBrowserState legacyState;
@@ -54,45 +103,50 @@ public class LocalAppActivity extends Activity {
             if (candidate.getPhysicalWidth() == active.getPhysicalWidth() && candidate.getPhysicalHeight() == active.getPhysicalHeight()
                     && candidate.getRefreshRate() <= 120.5f && candidate.getRefreshRate() > preferred.getRefreshRate()) preferred = candidate;
         }
-        WindowManager.LayoutParams parameters = getWindow().getAttributes();
-        parameters.preferredDisplayModeId = preferred.getModeId(); getWindow().setAttributes(parameters);
+        contentDisplayMode=preferred.getModeId();
         getWindow().setStatusBarColor(Color.WHITE); getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
-        TextView loading = new TextView(this); loading.setText("正在启动…"); root.addView(loading); setContentView(root);
+        root = new FrameLayout(this); root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
+        showLaunch(); setContentView(root);
         replies = new Messenger(new Handler(Looper.getMainLooper(), message -> {
             if (isFinishing() || isDestroyed()) return true;
+            if (message.what == 4) { advanceLaunch(message.arg1==1?"启动运行环境":"加载学习服务");return true; }
             if (message.what == 2) { acceptSession(message.getData()); return true; }
             if (message.what == 3) { acceptImport(message.getData()); return true; }
             try {
-                if (message.getData().containsKey("error")) loading.setText(message.getData().getString("error"));
+                if (message.getData().containsKey("error")) launchError(message.getData().getString("error"));
                 else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show(); }
-            } catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
+            } catch (Exception error) { launchError("本机服务暂时无法打开。"); }
             return true;
         }));
         connection = new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName name, IBinder binder) {
                 runtime = new Messenger(binder);
                 try { Message request = Message.obtain(null, 1); request.replyTo = replies; runtime.send(request); }
-                catch (Exception error) { loading.setText("本机服务暂时无法打开。"); }
+                catch (Exception error) { launchError("本机服务暂时无法打开。"); }
             }
-            @Override public void onServiceDisconnected(ComponentName name) { runtime = null; loading.setText("本机服务已停止，请重新打开应用。"); if (!isFinishing()) { root.removeAllViews(); root.addView(loading); } }
+            @Override public void onServiceDisconnected(ComponentName name) { runtime = null; launchError("本机服务已停止，请重新打开应用。"); }
         };
         legacyState = new LegacyBrowserState(this);
         legacyState.preserve(savedState -> {
             if (isFinishing() || isDestroyed()) return;
-            if (!savedState) { loading.setText("旧草稿暂时无法保存，请重新打开应用重试。"); return; }
+            if (!savedState) { launchError("旧草稿暂时无法保存，请重新打开应用重试。"); return; }
             bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
+            if (!bound) { launchError("本机服务暂时无法打开。"); return; }
+            // Let the launch panel paint, then initialize Chromium while the service starts.
+            root.postOnAnimation(() -> root.postOnAnimation(() -> {
+                if (!isDestroyed() && !isFinishing() && web==null && preparedWeb==null) preparedWeb=new WebView(this);
+            }));
         });
     }
 
     private void open(String origin, String cookie) {
-        localOrigin = origin;
-        if (web != null) web.destroy();
+        localOrigin = origin;advanceLaunch("打开学习首页");
+        if (web != null) {root.removeView(web);web.destroy();}
         if (exports != null) exports.close();
         exports = new FileExport(this, origin);
-        web = new WebView(this);
+        web = preparedWeb!=null ? preparedWeb : new WebView(this);
+        preparedWeb=null;
         web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
@@ -130,11 +184,34 @@ public class LocalAppActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 Uri uri = Uri.parse(url);
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
+                view.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) {
+                        if (view==web && launchPanel.getParent()==root && retryLaunch.getVisibility()!=View.VISIBLE) {
+                            if(orbit!=null)orbit.stop();root.removeView(launchPanel);
+                            WindowManager.LayoutParams params=getWindow().getAttributes();
+                            params.preferredDisplayModeId=contentDisplayMode;getWindow().setAttributes(params);
+                        }
+                    }
+                });
                 try {
                     view.evaluateJavascript(SyncPlatform.inventoryScript(LocalAppActivity.this), snapshot -> {
                         if (!isFinishing() && !isDestroyed()) inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory(snapshot));
                     });
                 } catch (IOException error) { inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory("null")); }
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri=request.getUrl();
+                if(request.isForMainFrame() || !"GET".equals(request.getMethod()) ||
+                    !origin.equals(uri.getScheme()+"://"+uri.getAuthority()))return null;
+                String path=uri.getEncodedPath();
+                if(path==null || !path.matches("/(?:assets/[A-Za-z0-9_-]+\\.(?:js|css|woff2?|ttf)|home/[A-Za-z0-9_-]+\\.(?:png|woff2))"))return null;
+                String ext=path.substring(path.lastIndexOf('.')+1);
+                String mime=ext.equals("js")?"application/javascript":ext.equals("css")?"text/css":ext.equals("png")?"image/png":"font/"+ext;
+                try {
+                    return new WebResourceResponse(mime,null,200,"OK",
+                        Collections.singletonMap("Cache-Control",path.startsWith("/assets/")?"public, max-age=31536000, immutable":"no-cache"),
+                        getAssets().open("web"+path));
+                } catch(IOException unavailable){return null;}
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return true;
@@ -193,7 +270,7 @@ public class LocalAppActivity extends Activity {
                 return true;
             }
         });
-        root.removeAllViews(); root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(web,0,new FrameLayout.LayoutParams(-1,-1));
         CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(entryUrl(origin)); });
     }
     private String entryUrl(String origin) {
@@ -407,10 +484,12 @@ public class LocalAppActivity extends Activity {
         if (legacyState != null) legacyState.close();
         if (current.get() == this) current.clear();
         if (files != null) files.onReceiveValue(null);
-        if (web != null) web.destroy();
+        if (web != null) {root.removeView(web);web.destroy();}
         if (exports != null) exports.close();
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
+        if(orbit!=null)orbit.stop();
+        if (preparedWeb!=null) preparedWeb.destroy();
         super.onDestroy();
     }
     public static boolean requestInventory(String token) {

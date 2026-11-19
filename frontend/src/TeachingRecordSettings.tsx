@@ -1,3 +1,4 @@
+import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import {
   ApiError, checkTeachingSupport, getTeachingSupport, listAiProviders,
@@ -97,7 +98,7 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
     }
   }
 
-  return <details className="teaching-record-settings" onToggle={event => {
+  return <details open className="teaching-record-settings" onToggle={event => {
     const next = event.currentTarget.open;
     if (!next) { ++generation.current; pending.current?.abort(); }
     setExpanded(next);
@@ -105,9 +106,9 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
     <summary>教学记录</summary>
     {expanded && <>
       {loadingModels ? <p role="status">正在读取模型…</p> : models.length ? <>
-        <label className="field"><span>检查模型</span><select aria-label="检查模型" value={modelKey} onChange={event => {
-          ++generation.current; pending.current?.abort(); setModelKey(event.target.value); setError('');
-        }}>{models.map(item => <option key={item.key} value={item.key}>{item.provider.display_name} · {item.model.display_name}</option>)}</select></label>
+        <label className="field"><span>检查模型</span><InlineChoices label="检查模型" value={modelKey} onChange={chosen => {
+          ++generation.current; pending.current?.abort(); setModelKey(chosen); setError('');
+        }}>{models.map(item => <option key={item.key} value={item.key}>{item.provider.display_name} · {item.model.display_name}</option>)}</InlineChoices></label>
         {loadingSupport ? <p role="status">正在读取支持状态…</p> : support && <>
           <p>普通对话：{supportLabels[support.plain]}<br />外部搜索和知识库：{supportLabels[support.tools]}</p>
         </>}

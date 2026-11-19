@@ -8,7 +8,7 @@ const localTimezone = () => deviceTimeZone();
 type Draft = Omit<CoachSettings, 'revision'>;
 type Save = Draft & { expected_revision: number; request_key: string };
 
-export default function BackgroundCoachSettings() {
+export default function BackgroundCoachSettings({onDirtyChange}:{onDirtyChange?:(changed:boolean)=>void}={}) {
   const [settings, setSettings] = useState<CoachSettings | null>(null), [draft, setDraft] = useState<Draft | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [conflict, setConflict] = useState(false);
   const attempt = useRef<Save | null>(null), alive = useRef(true);
   function accept(value: CoachSettings) { const { revision: _revision, ...fields } = value; setSettings(value); setDraft(fields); attempt.current = null; setConflict(false); }
@@ -35,6 +35,7 @@ export default function BackgroundCoachSettings() {
     } finally { if (alive.current) setBusy(false); }
   }
   const changed = Boolean(settings && draft && Object.entries(draft).some(([key, value]) => settings[key as keyof Draft] !== value));
+  useEffect(()=>{onDirtyChange?.(changed);return()=>onDirtyChange?.(false)},[changed,onDirtyChange]);
   return <section className="background-coach-settings" id="background-coach-settings" aria-label="后台教练设置">
     <h3>后台教练</h3><p>在停顿或返回时复盘有效记录，建议会出现在首页和对应计划。</p>
     {!draft && !error && <p role="status">正在读取教练设置…</p>}

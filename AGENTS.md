@@ -27,7 +27,7 @@ Collaboration and engineering judgment:
 Development agent delegation (confirmed 2026-09-25; quota controls adopted 2026-09-26; worker model updated 2026-11-19):
 
 - **UI/UX exception (owner confirmed 2026-10-09):** All UI/UX-related tasks must be completed by the lead alone. Do not spawn, resume, or delegate work to subagents for UI/UX research, planning, design, implementation, visual review, or validation. This explicit prohibition overrides the delegation preferences below for UI/UX-related work.
-- **子代理配置（作者 2026-11-19 明确指定）：** 仅允许使用 `model="gpt-6.2-astra"`、`reasoning_effort="high"`。每次创建时显式传入两项和 `fork_turns="none"`；配置无法指定时由主代理继续。已发现配置不符的子代理立即停止，后续获准继续时按正确配置新建。
+- **子代理配置（作者 2026-11-19 明确指定）：** 仅允许使用 `model="gpt-6.2-astra"`、`reasoning_effort="high"`。每次创建时显式传入两项和 `fork_turns="none"`；配置无法指定时由主代理继续。发现配置不符，立即停止该子代理，按上述配置重新创建或由主代理接手，继续已授权的工作。作者纠正某一步时就地修正；只有明确要求暂停整个任务时才暂停目标。
 - The lead owns requirement interpretation, product semantics, architecture, cross-module contracts, acceptance criteria, final review and integration. Workers may implement agreed components, investigate bounded issues and run focused checks.
 - Delegate only when the task has clear boundaries and the expected benefit exceeds handoff/review overhead. Small fixes, short documentation changes, and tightly coupled or still-ambiguous work stay with the lead. Do not force every task into a multi-agent workflow.
 - Start with one worker; use at most two concurrently by default. A third requires a concrete third independent workstream whose benefit exceeds coordination cost; do not fill slots merely because they are available. Parallelize independent work only. Assign disjoint file ownership, settle shared interfaces first, and serialize overlapping edits. Workers do not recursively delegate unless the lead explicitly assigns that responsibility.
@@ -48,6 +48,7 @@ Product design discussion continuity:
 - New chats receive a compact handoff with the current commit, confirmed decisions, actual validation and trial state, unresolved questions and the exact next task. Create a new chat only when the owner asks; naming/model preferences do not themselves authorize automatic creation. Compaction counts may be checked from available local session metadata; report the observed scope and keep missing records unknown. A suggested count threshold is not an adopted automatic handoff rule.
 
 - **同页控件与视觉核对（2026-11-19）：** 主次入口都沿用同页控件的图标、位置、字号和点击范围。正式实现须显式处理 WebView 默认标记，并在目标宽度核对本次变更控件的收起和展开外观。用留白与分组表达层级，加粗和强调色留给当前重点；余额页红色用于金额。
+- **入口、刷新与启动验收（2026-11-19）：** 对话菜单只展示当前对话相关操作；设置入口逐项打开对应内容并能逐层返回。首页刷新保留当前有效内容，显式清除时作废缓存。启动优化用同条件到实际可用内容的时间验收，并检查动效、减少动态效果和失败恢复。
 - **UI配色原则（作者2026-11-06明确要求）：** 颜色设计是UI设计的重要一环。以红色和蓝色为主色，需要补充颜色时，从两者之间选择并调和合适的颜色。具体色号、比例和分配通过设计稿审阅，不将Agent试稿值当作已确认规范；本次联网搜索先交网页预览，再由作者决定是否实施。
 
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.
