@@ -13,10 +13,6 @@ GoalStatus = Literal["draft", "active", "completed", "archived"]
 ConversationScope = Literal["independent", "global", "plan", "task"]
 
 
-class AuthorizationRequest(BaseModel):
-    access_token: str = Field(min_length=1, max_length=512)
-
-
 class ManualPlanRequest(BaseModel):
     goal_title: str = Field(min_length=1, max_length=120)
     description: str = Field(default="")

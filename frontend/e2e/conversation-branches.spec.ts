@@ -50,7 +50,7 @@ test('branches an earlier learning answer into an independent conversation with 
 
   await composer.fill('这段未发送草稿要保留');
   const branchResponse = page.waitForResponse(response => response.url().endsWith(`/api/ai/conversations/${sourceId}/branches`) && response.request().method() === 'POST');
-  await page.locator('.ai-message--assistant').first().getByRole('button', { name: '从这里创建独立对话' }).click();
+  await page.locator('.ai-message--assistant').first().getByRole('button', { name: '从这里创建分支' }).click();
   const created = await branchResponse;
   expect(created.status()).toBe(201);
   const branchId = (await created.json()).conversation.id as string;

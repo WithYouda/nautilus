@@ -165,7 +165,7 @@ test('ordinary current path keeps corrigible sourced knowledge points, frozen us
   const { first, repeated } = await journey(page, read, send, '/tmp/nautilus-learning-observations-ordinary-390.png');
   const sourceId = id; const original = await detail();
   const branched = page.waitForResponse(response => response.url().endsWith(`/api/ai/conversations/${id}/branches`) && response.request().method() === 'POST');
-  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建独立对话', exact: true }).click();
+  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建分支', exact: true }).click();
   const branch = await branched; expect(branch.ok()).toBeTruthy(); id = (await branch.json()).conversation.id;
   await expect(page.getByRole('button', { name: '返回原对话', exact: true })).toBeVisible();
   const copied = (await read()).at(-1)!.teaching!.learning_observations![0];

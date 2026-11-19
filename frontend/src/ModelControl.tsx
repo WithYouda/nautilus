@@ -109,7 +109,7 @@ export function ModelConfigHistory({ config }: { config?: ModelRunConfig | null 
     {config.reasoning_parameters && Object.keys(config.reasoning_parameters).length > 0 && <details className="reasoning-parameters"><summary>思考请求参数</summary><pre>{JSON.stringify(config.reasoning_parameters, null, 2)}</pre></details>}
   </details>;
 }
-export function ModelControlEditor({ control, allowOnce = false, disabled = false }: { control: ModelControlState; allowOnce?: boolean; disabled?: boolean }) {
+export function ModelControlEditor({ control, allowOnce = false, disabled = false, compact = false }: { control: ModelControlState; allowOnce?: boolean; disabled?: boolean; compact?: boolean }) {
   const [providers, setProviders] = useState<AiProvider[]>([]);
   const [once, setOnce] = useState(false);
   const [model, setModel] = useState('');
@@ -147,26 +147,31 @@ export function ModelControlEditor({ control, allowOnce = false, disabled = fals
     } catch { /* The hook keeps the server error visible and the draft intact. */ }
   }
   const blocked = disabled || control.busy || !config;
+  const timeoutField = <label><span>{once ? '仅本次延长（秒）' : '提供方总等待时间（秒）'}</span><input aria-label="模型配置超时" type="number" min={once ? defaultTimeout : 5} max={600} step={1} placeholder={`提供方默认（${defaultTimeout} 秒）`} value={timeout} onChange={event => { setTimeout(event.target.value); setMessage(''); }} disabled={blocked} /></label>;
+  const originalModel=override?.model ? `${override.model.provider_profile_id}::${override.model.provider_model_id}` : '';
+  const originalTimeout=(once||global)&&override?.timeout_seconds!=null ? String(override.timeout_seconds) : '';
+  const changed=model!==originalModel || timeout.trim()!==originalTimeout;
+  const canReset=once?Boolean(control.runOverride):Boolean(control.saved?.override?.model||control.saved?.override?.timeout_seconds!=null);
   return <><section className="model-control" aria-label="模型配置">
     {allowOnce && <div className="model-control__scope" role="group" aria-label="模型覆盖范围">
       <button type="button" aria-pressed={!once} onClick={() => setOnce(false)} disabled={disabled}>当前对话</button>
       <button type="button" aria-pressed={once} onClick={() => setOnce(true)} disabled={disabled}>仅本次</button>
     </div>}
-    {config && <ModelSummary value={{ ...config.effective, sources: config.sources }} />}
+    {config && !compact && <ModelSummary value={{ ...config.effective, sources: config.sources }} />}
     {control.busy && !config && <p role="status">正在读取模型配置…</p>}
-    <label><span>提供方 / 模型</span><InlineChoices label="模型配置选择" value={model} onChange={chosen => { setModel(chosen); setMessage(''); }} disabled={blocked}>
-      <option value="">继承上级</option>
+    <label><span>{compact?'回答模型':'提供方 / 模型'}</span><InlineChoices label="模型配置选择" value={model} onChange={chosen => { setModel(chosen); setMessage(''); }} disabled={blocked}>
+      <option value="">{compact?(override?.model?'使用默认模型':`默认 · ${config?.effective.model_display_name??config?.effective.model_id??'尚未设置'}`):'继承上级'}</option>
       {model && !providers.some(provider => provider.models?.some(item => `${provider.id}::${item.id}` === model)) && <option value={model}>当前模型（不可用）</option>}
       {providers.flatMap(provider => (provider.models ?? []).map(item => <option key={item.id} value={`${provider.id}::${item.id}`} disabled={!provider.enabled || !item.enabled || item.discovery_status === 'unavailable'}>{provider.display_name} · {item.display_name}</option>))}
     </InlineChoices></label>
-    {((once && defaultTimeout < 600) || global) && <label><span>{once ? '仅本次延长（秒）' : '提供方总等待时间（秒）'}</span><input aria-label="模型配置超时" type="number" min={once ? defaultTimeout : 5} max={600} step={1} placeholder={`提供方默认（${defaultTimeout} 秒）`} value={timeout} onChange={event => { setTimeout(event.target.value); setMessage(''); }} disabled={blocked} /></label>}
+    {((once && defaultTimeout < 600) || global) && (compact ? <details className="room-optional-setting"><summary>请求超时</summary>{timeoutField}</details> : timeoutField)}
     <div className="model-control__actions">
-      <button type="button" className="button button--quiet" disabled={blocked} onClick={() => void apply()}>{once ? '用于本次' : '保存配置'}</button>
-      <button type="button" className="text-button" disabled={blocked} onClick={() => { if (once) { control.clearOnce(); setMessage(''); } else void apply(true); }}>{once ? '取消本次覆盖' : '恢复继承'}</button>
+      {(!compact||changed)&&<button type="button" className="button button--quiet" disabled={blocked} onClick={() => void apply()}>{once ? '用于本次' : '保存配置'}</button>}
+      {(!compact||canReset)&&<button type="button" className="text-button" disabled={blocked} onClick={() => { if (once) { control.clearOnce(); setMessage(''); } else void apply(true); }}>{once ? '取消本次覆盖' : '恢复继承'}</button>}
     </div>
     {control.runOverride && <p className="model-control__once" role="status">仅本次覆盖已准备</p>}
     {(control.error || config?.issues.length) ? <p role="alert">{control.error || config?.issues.join('；')} <button type="button" className="text-button" disabled={control.busy} onClick={() => void control.reload().catch(() => {})}>刷新配置</button></p> : message && <p role="status">{message}</p>}
-  </section>{config && !global && <PersonaScopeControl key={scope} kind={config.scope_kind} id={config.scope_id} disabled={disabled} />}</>;
+  </section>{config && !global && (compact ? !once && <details className="room-optional-setting"><summary>老师人格</summary><PersonaScopeControl key={scope} kind={config.scope_kind} id={config.scope_id} disabled={disabled}/></details> : <PersonaScopeControl key={scope} kind={config.scope_kind} id={config.scope_id} disabled={disabled} />)}</>;
 }
 function ScopedModelPanel({ kind, id }: { kind: 'plan' | 'task'; id: string }) {
   const control = useModelControl(kind, id);

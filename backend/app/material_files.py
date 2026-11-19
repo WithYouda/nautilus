@@ -5,10 +5,6 @@ from contextlib import closing, contextmanager
 from io import BytesIO
 from pathlib import PurePath
 from threading import Lock
-from zipfile import BadZipFile, ZipFile
-from xml.etree import ElementTree
-
-from PIL import Image, ImageOps
 
 from .learning_domain import DomainError
 
@@ -74,6 +70,7 @@ def render_material_page(raw: bytes, media_type: str, page_number: int = 1) -> t
         raise DomainError('material_file_page_invalid', 422)
     image_formats = {value[1]: value[0] for value in IMAGE_EXTENSIONS.values()}
     if media_type in image_formats:
+        from PIL import Image, ImageOps
         if page_number != 1:
             raise DomainError('material_file_page_not_found', 404)
         with _validated_image(raw, image_formats[media_type]) as original:
@@ -116,6 +113,7 @@ def render_material_page(raw: bytes, media_type: str, page_number: int = 1) -> t
 @contextmanager
 def _validated_image(raw: bytes, image_format: str):
     """Verify the file structure and decode pixels, retaining Pillow safeguards."""
+    from PIL import Image
     try:
         with Image.open(BytesIO(raw)) as image:
             if image.format != image_format:
@@ -182,6 +180,8 @@ def extract_material_text(filename: str, raw: bytes) -> str:
 
 
 def _docx_text(raw: bytes) -> str:
+    from zipfile import BadZipFile, ZipFile
+    from xml.etree import ElementTree
     try:
         with ZipFile(BytesIO(raw)) as archive:
             xml = archive.read('word/document.xml')

@@ -135,7 +135,7 @@ export function LearningReplyActions({ content, onRetry, retryDisabled, onBranch
     <MessageVersions version={version} label="回答" />
     <CopyMessageButton content={content} />
     <button className="icon-button" type="button" aria-label="重新生成" disabled={retryDisabled || !onRetry} onClick={onRetry} title="重新生成"><RefreshCw size={15} /></button>
-    {!hideBranch && <button className="icon-button" type="button" aria-label={onBranch ? '从这里创建独立对话' : '分支（尚未实现）'} disabled={branchDisabled || !onBranch} title={onBranch ? '从这里创建独立对话' : '分支（尚未实现）'} onClick={onBranch}><GitBranch size={15} /></button>}
+    {!hideBranch && <button className="icon-button" type="button" aria-label={onBranch ? '从这里创建分支' : '分支（尚未实现）'} disabled={branchDisabled || !onBranch} title={onBranch ? '从这里创建分支' : '分支（尚未实现）'} onClick={onBranch}><GitBranch size={15} /></button>}
     {info}{more}
   </div>;
 }

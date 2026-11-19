@@ -17,8 +17,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 65
-        versionName = "2026.11.19.65"
+        versionCode = 66
+        versionName = "2026.11.19.66"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -95,9 +95,17 @@ val copyHarnessNotices by tasks.registering(Sync::class) {
     from(layout.buildDirectory.dir("harness-notices"))
     into(layout.buildDirectory.dir("harness-license-assets/licenses/harness"))
 }
-val copyBusiness by tasks.registering(Sync::class) {
+// Node's dependency tree is installed once per APK update, outside Python's
+// import path. Chaquopy otherwise walks these files on every process launch.
+val packageHarness by tasks.registering(Zip::class) {
     dependsOn(prepareHarness)
-    from(layout.buildDirectory.dir("harness-code")) { into("app/harness-core") }
+    from(layout.buildDirectory.dir("harness-code"))
+    destinationDirectory.set(layout.buildDirectory.dir("harness-assets"))
+    archiveFileName.set("harness-core.zip")
+}
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("harness-assets").get().asFile)
+tasks.named("preBuild") { dependsOn(packageHarness) }
+val copyBusiness by tasks.registering(Sync::class) {
     from("../../backend/app") { into("app"); include("**/*.py", "**/*.sql", "**/*.json", "pyodide_assets/*.html", "pyodide_assets/*.js", "search_wasm_assets/*.html", "search_wasm_assets/*.js") }
     from("../../contracts/sync-v3/registry.json") { into("app"); rename { "sync-registry.json" } }
     from("../python-probe/app/src/main/python/local_runtime.py")

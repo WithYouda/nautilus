@@ -39,7 +39,7 @@ test('today conversation is continuous, resumes on refresh and navigates without
   await openCoach(page, '今天只有20分钟，有点累，想恢复学习。');
   const id = await currentId(page);
   await expect(page.locator('.ai-message--assistant:not(.ai-message--streaming)')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '从这里创建独立对话', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '从这里创建分支', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '分支（尚未实现）', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '当前对话帮助记录' })).toHaveCount(0);
   await page.getByLabel('和教练说说今天', { exact: true }).fill('如果今天没开始，明天怎样接着做？'); await page.getByRole('button', { name: '发送', exact: true }).click();

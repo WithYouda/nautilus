@@ -186,7 +186,7 @@ test('first selection survives unknown acceptance, regeneration uses its origina
   await expect(view.getByLabel('讲解方式', { exact: true })).toHaveValue('socratic');
 
   const branchAccepted = page.waitForResponse(response => response.url().endsWith(`/api/ai/conversations/${id}/branches`) && response.request().method() === 'POST');
-  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建独立对话', exact: true }).click();
+  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建分支', exact: true }).click();
   const branchResponse = await branchAccepted;
   expect(branchResponse.ok()).toBeTruthy();
   const branchId = (await branchResponse.json()).conversation.id;

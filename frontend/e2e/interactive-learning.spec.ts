@@ -88,7 +88,7 @@ test('generated exercise keeps predictions, controls and composer drafts; commit
   const records = detail.messages.filter((m: { role: string; interactive_attempt?: unknown }) => m.role === 'user' && m.interactive_attempt);
   expect(records).toHaveLength(1);
   expect(records[0].interactive_attempt).toMatchObject({ prediction: '温度降低，概率会更集中。', skipped_prediction: false, parameters: { temperature: .2 }, selections: { ranking: 1 } });
-  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建独立对话' }).click();
+  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建分支' }).click();
   await expect(card(page).getByText('这次尝试已记录', { exact: true })).toBeVisible();
   await card(page).getByRole('button', { name: '再试一次', exact: true }).click();
   await expect(card(page).getByRole('textbox', { name: '我的预测' })).toBeEmpty();

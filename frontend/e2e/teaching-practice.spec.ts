@@ -174,7 +174,7 @@ test('ordinary optional practice preserves drafts, referenced feedback and corre
   await expect(groups.last()).toContainText(secondQuestion.content.trim());
   await expect(groups.last()).not.toContainText(replacement.content.trim());
   const branched = page.waitForResponse(response => response.url().endsWith(`/api/ai/conversations/${id}/branches`) && response.request().method() === 'POST');
-  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建独立对话', exact: true }).click();
+  await page.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建分支', exact: true }).click();
   const branch = await branched; expect(branch.ok()).toBeTruthy();
   const branchId = (await branch.json()).conversation.id;
   await expect(page.getByRole('button', { name: '返回原对话', exact: true })).toBeVisible();
@@ -302,7 +302,7 @@ test('question discussion keeps separate turn sources and original verification 
   await room.locator('.ai-message--assistant').last().getByRole('button', { name: '上一个回答', exact: true }).click();
   await expect(groups.last()).toContainText(secondQuestion.assistant_content!.trim());
   const branched = page.waitForResponse(response => response.url().endsWith(`/api/learning/discussions/${id}/branches`) && response.request().method() === 'POST');
-  await room.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建独立对话', exact: true }).click();
+  await room.locator('.ai-message--assistant').last().getByRole('button', { name: '从这里创建分支', exact: true }).click();
   const branch = await branched; expect(branch.ok()).toBeTruthy();
   id = (await branch.json()).id;
   await expect(room.getByRole('button', { name: '返回原讨论', exact: true })).toBeVisible();

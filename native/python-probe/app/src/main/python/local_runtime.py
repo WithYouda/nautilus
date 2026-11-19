@@ -248,7 +248,7 @@ async def _serve(directory, web_root, state, configure):
     search_executor = AndroidSearchExecutor(web_root.parent / "search-runtime")
     from app.harness_stream import HarnessRuntime
     executable = jclass('com.nautilus.pythonprobe.LocalRuntimeService').harnessExecutable()
-    bridge = migrations.parent / 'harness-core/bridge.mjs'
+    bridge = web_root.parent / 'harness-core/bridge.mjs'
     if bool(executable) != bridge.is_file():
         raise RuntimeError('本机对话运行组件不完整')
     harness = None

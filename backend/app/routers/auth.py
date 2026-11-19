@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
 
 from ..dependencies import auth_service, current_identity
-from ..schemas import AuthorizationRequest
 
 router = APIRouter(prefix="/api")
+
+
+class AuthorizationRequest(BaseModel):
+    access_token: str = Field(min_length=1, max_length=512)
 
 
 @router.get("/auth/status")

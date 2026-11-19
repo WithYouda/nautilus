@@ -278,7 +278,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
       branchKeys.current.delete(branchKey);
       onNavigate(created.id);
     } catch (reason) {
-      if (generation.current === currentGeneration) setError(reason instanceof Error ? reason.message : '创建独立对话失败，请重试。');
+      if (generation.current === currentGeneration) setError(reason instanceof Error ? reason.message : '创建分支失败，请重试。');
     } finally {
       if (generation.current === currentGeneration) { branching.current = false; setBranchBusy(false); }
     }

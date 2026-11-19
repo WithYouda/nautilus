@@ -33,7 +33,7 @@ import OutboundApproval from './OutboundApproval';
 import type { SearchTrace } from "./SearchResults";
 import AssistantResponse, { type GenerationTrace } from "./AssistantResponse";
 import HelpControls from "./HelpControls";
-import HelpRecord, { HelpRecordFacts } from "./HelpRecord";
+import HelpRecord, { HelpRecordFacts, helpRequestLabels } from "./HelpRecord";
 import ComposerAttachments from './ComposerAttachments';
 import MessageAttachments from './MessageAttachments';
 import { attachmentError } from './AttachmentSupport';
@@ -316,7 +316,7 @@ function scopeLabel(item: AiConversation, entryScope: AiContextScope, entryTarge
   if (item.context_scope === "task") return current ? "当前任务" : "任务对话";
   if (item.context_scope === "plan") return current ? "当前计划" : "计划对话";
   if (item.context_scope === "global") return "全局 AI";
-  return "独立对话";
+  return "";
 }
 
 export default function AiLearningRoom({
@@ -1286,7 +1286,7 @@ export default function AiLearningRoom({
       await activateConversation(nextId);
       delete branchKeysRef.current[key];
     } catch (reason) {
-      if (mountedRef.current) setError(reason instanceof Error ? reason.message : '创建独立对话失败，请重试。');
+      if (mountedRef.current) setError(reason instanceof Error ? reason.message : '创建分支失败，请重试。');
     } finally {
       branchBusyRef.current = false; if (mountedRef.current) setBranchBusy(false);
     }
@@ -1441,7 +1441,7 @@ export default function AiLearningRoom({
                       <button className="icon-button" type="button" aria-label="取消修改标题" title="取消" disabled={busy} onClick={handleCancelRename}><X size={14} /></button>
                     </form> : <>
                       <button className="ai-history-select" type="button" disabled={branchBusy} aria-current={item.id === conversationId ? "true" : undefined} onClick={() => void handleConversationSwitch(item.id)}>
-                        <span><strong>{item.title}</strong><small>{scope}</small></span>
+                        <span><strong>{item.title}</strong>{scope&&<small>{scope}</small>}</span>
                         {item.id === conversationId && <span className="ai-history-current">当前</span>}
                       </button>
                       <div className="ai-history-item-actions">
@@ -1461,8 +1461,8 @@ export default function AiLearningRoom({
               </div>
   </>);
   const roomActions = (<div className="ai-room-actions">
-          {!coachMode && <button ref={helpHistoryTriggerRef} className="ai-room-tool-trigger" type="button" aria-label="当前对话帮助记录" title="帮助记录" aria-haspopup="dialog" onClick={() => { setOpenLayer(null); setHelpHistoryOpen(true); }}>
-            <ListChecks size={14} /><span>帮助记录</span>
+          {!coachMode && <button ref={helpHistoryTriggerRef} className="ai-room-tool-trigger" type="button" aria-label="当前对话提示与回答记录" title="提示与回答记录" aria-haspopup="dialog" onClick={() => { setOpenLayer(null); setHelpHistoryOpen(true); }}>
+            <ListChecks size={14} /><span>提示与回答记录</span>
           </button>}
           <div className="ai-room-layer-anchor" ref={historyLayerRef}>
             <button
@@ -1543,8 +1543,8 @@ export default function AiLearningRoom({
   const lastPage=useRef<NonNullable<typeof sheetPage>>('menu');
   if(sheetPage)lastPage.current=sheetPage;
   const presented=sheetPage??lastPage.current;
-  const titles={menu:'对话操作',help:'帮助记录',history:'对话历史',learning:'学习方式与安排',context:'对话信息',config:'对话配置'};
-  function backSheet(){if(sheetPage==='menu'){setRoomPage(null);}else if(sheetPage==='config'){showLayer('context');}else{setOpenLayer(null);setRoomPage('menu');}}
+  const titles={menu:'对话操作',help:'提示与回答记录',history:'对话历史',learning:'学习方式与安排',context:'对话信息',config:'对话配置'};
+  function backSheet(){if(sheetPage==='menu'){setRoomPage(null);}else if(sheetPage==='config'||sheetPage==='help'){showLayer('context');}else{setOpenLayer(null);setRoomPage('menu');}}
   function showLayer(value:'history'|'context'|'config'){setRoomPage(null);setOpenLayer(value);}
   const sheetAction=(name:string,Icon:typeof Plus,action:()=>void,disabled=false)=>(
     <button type="button" disabled={disabled} onClick={action}><Icon size={19}/><span>{name}</span><ChevronRight size={15}/></button>);
@@ -1659,27 +1659,27 @@ export default function AiLearningRoom({
             )}
       </LearningChatPanel>
       </div>
-      {scene&&<>{branchMap}<InlineChoicesContext.Provider value><ComposerDrawer open={!!sheetPage} suspended={!!deleteTarget} title={titles[presented]} onClose={backSheet} className="room-actions-sheet" layerClassName="room-actions-layer">
-        <header>{presented!=='menu'&&<button type="button" aria-label={presented==='config'?'返回对话信息':'返回对话操作'} onClick={backSheet}><ArrowLeft size={19}/></button>}<h2>{titles[presented]}</h2></header>
+      {scene&&<>{branchMap}<InlineChoicesContext.Provider value><ComposerDrawer open={!!sheetPage} suspended={!!deleteTarget} anchor={menuTrigger} title={titles[presented]} onClose={backSheet} className="room-actions-sheet" layerClassName="room-actions-layer">
+        {presented!=='menu'&&<header><button type="button" aria-label={presented==='config'||presented==='help'?'返回对话信息':'返回对话操作'} onClick={backSheet}><ArrowLeft size={19}/></button><h2>{titles[presented]}</h2></header>}
         <div className="room-action-content" key={presented}>
         {presented==='menu'&&<div className="room-action-list">
           {sheetAction('新建对话',Plus,handleNewConversation,!entryReady||branchBusy)}
           {sheetAction('对话历史',History,()=>showLayer('history'))}
           {conversationId&&sheetAction('分支图',GitBranch,()=>{setRoomPage(null);setSceneMap(true)})}
           {sheetAction('学习方式与安排',BookOpen,()=>setRoomPage('learning'))}
-          {detail?.messages.some(m=>m.help_record)&&sheetAction('帮助记录',ListChecks,()=>setRoomPage('help'))}
           {sheetAction('对话信息',SlidersHorizontal,()=>showLayer('context'))}
         </div>}
         {presented==='help'&&helpView(true)}
         {presented==='history'&&historyList}
         {presented==='learning'&&<>{learningControls}{learningBrief?.action_id && learningBrief.delegation_id&&
           <button type="button" className="room-action-link" onClick={()=>setVerificationOpen(true)} disabled={branchBusy}>{verificationCompleted?'查看验证结果':'进入验证'}<ChevronRight size={15}/></button>}</>}
-        {presented==='context'&&<div className="room-info-content"><strong>{conversationTitle}</strong><p>{contextTitle}</p>
+        {presented==='context'&&<div className="room-info-content"><strong>{conversationTitle}</strong>{displayScope!=='independent'&&<p>{contextTitle}</p>}
           {displayContext?<ContextFacts context={displayContext}/>:learningBrief?<LearningRoomBriefDetails brief={learningBrief}/>:null}
           <div className="room-action-list">{sheetAction('对话配置',SlidersHorizontal,()=>{setRoomPage(null);openModelConfig()})}
+          {detail?.messages.some(m=>m.help_record)&&sheetAction('提示与回答记录',ListChecks,()=>{setOpenLayer(null);setRoomPage('help')})}
           {conversationId&&detail?.messages.some(m=>m.status==='complete')&&sheetAction(titleBusy?'标题生成中…':'重新生成标题',Sparkles,()=>void handleRegenerateTitle(),titleBusy)}</div>
           {detail?.conversation.title_generation_status==='failed'&&<p role="status">上次标题生成失败，可重新生成。</p>}</div>}
-        {presented==='config'&&<><ModelControlEditor control={modelControl} allowOnce disabled={!conversationId||Boolean(pendingSubmissionRef.current)||status==='submitting'}/>
+        {presented==='config'&&<><ModelControlEditor compact control={modelControl} allowOnce disabled={!conversationId||Boolean(pendingSubmissionRef.current)||status==='submitting'}/>
           {!modelEffective?.has_api_key&&<button className="room-action-link" onClick={()=>{setOpenLayer(null);onProviderOpen()}}>配置提供方<ChevronRight size={15}/></button>}</>}
         </div>
       </ComposerDrawer></InlineChoicesContext.Provider></>}
@@ -1726,17 +1726,21 @@ function ConversationHelpDialog({ inline, messages, title, failedDisplays, trigg
   }, [inline,onClose,triggerRef]);
 
   const content=<div className="ai-help-dialog-body">
-        {entries.length === 0 ? <p>当前对话还没有帮助记录。</p> : entries.map(message => {
+        {entries.length === 0 ? <p>当前对话还没有回答记录。</p> : entries.map(message => {
           const question = messages.find(item => item.id === message.parent_message_id);
           const questionVersions = question ? messages.filter(item => item.role === 'user' && (item.question_version_id ?? item.id) === (question.question_version_id ?? question.id)) : [];
           const questionIndex = questionVersions.findIndex(item => item.id === question?.id) + 1;
           const answerVersions = messages.filter(item => item.role === 'assistant' && item.parent_message_id === message.parent_message_id);
           const answerIndex = answerVersions.findIndex(item => item.id === message.id) + 1;
           return <article key={message.id} className="ai-help-dialog-entry">
-            <h3>问题版本 {questionIndex || '?'} / {questionVersions.length || '?'} · 回答版本 {answerIndex} / {answerVersions.length}</h3>
+            <h3>{questionVersions.length===1&&answerVersions.length===1 ? (question?.content ?? '原问题不可用') : <>问题版本 {questionIndex || '?'} / {questionVersions.length || '?'} · 回答版本 {answerIndex} / {answerVersions.length}</>}</h3>
             {message.inherited_from && <p>原对话记录</p>}
-            <p className="ai-help-dialog-question">{question?.content ?? '原问题不可用'}</p>
-            <HelpRecordFacts record={message.help_record!} />
+            {(questionVersions.length!==1||answerVersions.length!==1)&&<p className="ai-help-dialog-question">{question?.content ?? '原问题不可用'}</p>}
+            {inline ? <>
+              {message.help_record?.request && <p>{helpRequestLabels[message.help_record.request.kind]}</p>}
+              {message.content && <p className="room-help-answer">{message.content}</p>}
+              <details className="room-help-details"><summary>查看记录详情</summary><HelpRecordFacts record={message.help_record!}/></details>
+            </> : <HelpRecordFacts record={message.help_record!} />}
             {!message.inherited_from && failedDisplays[message.id] && !message.help_record?.display && <p role="alert">页面呈现记录未保存。
               <button className="text-button" type="button" disabled={retryingId === message.id} onClick={async () => {
                 setRetryingId(message.id); setRetryErrorId(null);
@@ -1751,7 +1755,7 @@ function ConversationHelpDialog({ inline, messages, title, failedDisplays, trigg
   if(inline)return content;
   return <DialogPortal><div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} tabIndex={-1} className="ai-help-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-help-dialog-title">
-      <header className="dialog-header"><div><h2 id="ai-help-dialog-title">帮助记录</h2><p className="ai-help-dialog-title">{title}</p></div><button className="icon-button" type="button" aria-label="关闭帮助记录" onClick={onClose}><X size={18} /></button></header>
+      <header className="dialog-header"><div><h2 id="ai-help-dialog-title">提示与回答记录</h2><p className="ai-help-dialog-title">{title}</p></div><button className="icon-button" type="button" aria-label="关闭提示与回答记录" onClick={onClose}><X size={18} /></button></header>
       {content}
     </section>
   </div></DialogPortal>;
@@ -1761,7 +1765,7 @@ function learningContextTitle(context: AiLearningContext | null, scope: AiContex
   if (context?.scope_kind === "task") return context.task_title;
   if (context?.scope_kind === "plan") return context.goal_title;
   if (context?.scope_kind === "global") return "全局学习工作区";
-  return scope === "global" ? "全局学习工作区" : scope === "plan" ? "当前计划" : scope === "task" ? "当前任务" : "独立对话";
+  return scope === "global" ? "全局学习工作区" : scope === "plan" ? "当前计划" : scope === "task" ? "当前任务" : "对话信息";
 }
 
 function learningContextRoute(context: AiLearningContext | null, scope: AiContextScope) {

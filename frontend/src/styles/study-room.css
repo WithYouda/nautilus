@@ -217,3 +217,29 @@
 @media(prefers-reduced-motion:reduce){.room-action-content{animation:none}}
 .room-action-content .ai-help-dialog-body {padding:6px 4px 12px;color:#253744;font-size:14px}
 .room-action-content .ai-help-dialog-entry h3 {font-size:15px;font-weight:500}
+
+/* Keep the overflow menu attached to the header button across viewport sizes. */
+.composer-drawer-layer.room-actions-layer,
+.composer-drawer-layer.room-actions-layer.is-closing {
+  display:block; padding:0; background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; animation:none;
+}
+.room-actions-layer>.composer-drawer.room-actions-sheet {
+  position:absolute; top:var(--anchor-top); right:var(--anchor-right);
+  width:min(320px,calc(100vw - 32px)); max-height:calc(100dvh - var(--anchor-top) - 16px);
+  padding:8px; border:1px solid #cddae2; border-radius:12px; box-shadow:0 8px 26px #253c5224;
+  transform-origin:top right; animation:room-popup-in 150ms ease-out;
+}
+.room-actions-layer.is-closing>.composer-drawer.room-actions-sheet {animation:room-popup-out 145ms ease-in forwards}
+.room-actions-layer>.composer-drawer.room-actions-sheet:not(:has(>header)){width:min(220px,calc(100vw - 32px))}
+.room-actions-sheet>header {border-bottom:1px solid #e4ebef;margin:0 0 6px}
+.room-actions-sheet .room-action-list>button {min-height:44px;font-size:14px}
+.room-actions-sheet .room-action-list>button>svg:last-child {width:13px}
+.room-actions-sheet .room-info-content,.room-actions-sheet .model-control {padding:8px}
+.room-actions-sheet .room-optional-setting {margin:6px 0 0;border-top:1px solid #e5ebef}
+.room-actions-sheet .room-optional-setting>summary {padding:10px 6px;cursor:pointer;color:#345d80}
+@keyframes room-popup-in {from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes room-popup-out {from{opacity:1;transform:none}to{opacity:0;transform:translateY(-3px) scale(.98)}}
+
+.room-actions-sheet .model-control__actions:empty {display:none}
+.room-help-answer {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line;color:#546774}
+.room-help-details summary {width:fit-content;cursor:pointer;color:#355e7b;font-size:13px}

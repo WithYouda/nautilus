@@ -26,7 +26,7 @@ public final class LegacyBrowserState {
     private boolean reading;
     public LegacyBrowserState(Context context) { this.context = context; }
 
-    public void preserve(Completion completion) {
+    public void preserve(java.util.function.Consumer<Runnable> whenRendererReady, Completion completion) {
         this.completion = completion;
         String source = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).getString("service", "");
         if (source.isEmpty()) { finish(true); return; }
@@ -49,6 +49,13 @@ public final class LegacyBrowserState {
                     finish(true); return;
                 }
             }
+            whenRendererReady.accept(this::readLegacyStorage);
+        } catch (Exception error) { finish(false); }
+    }
+
+    private void readLegacyStorage() {
+        if (completion == null) return;
+        try {
             web = new WebView(context);
             web.getSettings().setJavaScriptEnabled(true);
             web.getSettings().setDomStorageEnabled(true);

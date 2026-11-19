@@ -216,6 +216,23 @@ public class LocalRuntimeService extends Service {
         for (String name : new String[]{"web", "pyodide", "search-runtime"}) {
             copyAssets(context, name, new File(staging, name), buffer);
         }
+        if (harnessExecutable() != null) {
+            File destination = new File(staging, "harness-core");
+            Files.createDirectories(destination.toPath());
+            try (java.util.zip.ZipInputStream archive = new java.util.zip.ZipInputStream(
+                    new BufferedInputStream(context.getAssets().open("harness-core.zip")))) {
+                java.util.zip.ZipEntry entry;
+                while ((entry = archive.getNextEntry()) != null) {
+                    java.nio.file.Path file = destination.toPath().resolve(entry.getName()).normalize();
+                    if (!file.startsWith(destination.toPath())) throw new IOException("Invalid bundled harness path");
+                    if (!entry.isDirectory()) {
+                        Files.createDirectories(file.getParent());
+                        Files.copy(archive, file);
+                    }
+                }
+            }
+            if (!new File(destination, "bridge.mjs").isFile()) throw new IOException("Missing bundled harness");
+        }
         Files.move(staging.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE);
 
         // Older installations used these locations exclusively for APK assets.

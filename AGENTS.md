@@ -48,7 +48,7 @@ Product design discussion continuity:
 - New chats receive a compact handoff with the current commit, confirmed decisions, actual validation and trial state, unresolved questions and the exact next task. Create a new chat only when the owner asks; naming/model preferences do not themselves authorize automatic creation. Compaction counts may be checked from available local session metadata; report the observed scope and keep missing records unknown. A suggested count threshold is not an adopted automatic handoff rule.
 
 - **同页控件与视觉核对（2026-11-19）：** 主次入口都沿用同页控件的图标、位置、字号和点击范围。正式实现须显式处理 WebView 默认标记，并在目标宽度核对本次变更控件的收起和展开外观。用留白与分组表达层级，加粗和强调色留给当前重点；余额页红色用于金额。
-- **入口、刷新与启动验收（2026-11-19）：** 对话菜单只展示当前对话相关操作；设置入口逐项打开对应内容并能逐层返回。首页刷新保留当前有效内容，显式清除时作废缓存。启动优化用同条件到实际可用内容的时间验收，并检查动效、减少动态效果和失败恢复。
+- **入口、刷新与启动验收（2026-11-19）：** 精简已有菜单时保留触发位置和弹出形式。学习室三点使用右上角锚定浮层，隐藏默认对话类型和重复配置摘要，记录入口以实际内容命名。对话菜单只展示当前对话相关操作；设置入口逐项打开对应内容并能逐层返回。首页刷新保留当前有效内容，显式清除时作废缓存。启动优化用同条件到实际可用内容的时间验收，并检查动效、减少动态效果和失败恢复。
 - **UI配色原则（作者2026-11-06明确要求）：** 颜色设计是UI设计的重要一环。以红色和蓝色为主色，需要补充颜色时，从两者之间选择并调和合适的颜色。具体色号、比例和分配通过设计稿审阅，不将Agent试稿值当作已确认规范；本次联网搜索先交网页预览，再由作者决定是否实施。
 
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.

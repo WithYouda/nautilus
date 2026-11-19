@@ -9,7 +9,6 @@ import base64
 from io import BytesIO
 from tempfile import SpooledTemporaryFile
 import warnings
-from PIL import Image
 from uuid import uuid4
 from .agent_runtime import utc_timestamp
 from .learning_domain import DomainError
@@ -57,6 +56,7 @@ async def exchange(process, payload):
 
 
 def validate_figures(figures):
+    from PIL import Image
     for encoded in figures:
         raw=base64.b64decode(encoded,validate=True)
         ensure_capacity(len(raw))

@@ -11,7 +11,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   await page.reload();
   if (kind === 'conversation') {
     await page.getByRole('button', { name: '学习室', exact: true }).click();
-    await page.getByRole('button', { name: '新建对话', exact: true }).click();
+    await page.getByRole('button', { name: /新的学习/ }).click();
   } else {
     await page.getByRole('button', { name: '学习首页', exact: true }).first().click();
     if (await (await page.request.get('/api/learning/return-review')).json()) await page.getByRole('button', { name: '创建', exact: true }).click();
@@ -44,7 +44,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   const original = await (await page.request.get(`${base}/${rootId}`)).json();
   const answerId = kind === 'conversation' ? original.messages.find((item: { role: string }) => item.role === 'assistant').id : original.turns[0].id;
   const branchResponse = page.waitForResponse(response => response.url().endsWith('/branches') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: '从这里创建独立对话' }).first().click();
+  await page.getByRole('button', { name: '从这里创建分支' }).first().click();
   expect((await branchResponse).ok()).toBeTruthy();
   const leftId = await send('合成分支甲：先检查边界。');
   const renamePath = (id: string) => `${base}/${id}${kind === 'discussion' ? '/title' : ''}`;
@@ -53,6 +53,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   expect(added.ok()).toBeTruthy(); const branch = await added.json();
   const rightId = kind === 'conversation' ? branch.conversation.id : branch.id;
   expect((await page.request.patch(renamePath(rightId), { data: { title: '合成分支乙' } })).ok()).toBeTruthy();
+  if(kind==='conversation') await page.getByRole('button',{name:'对话更多操作'}).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   const graph = page.getByRole('dialog', { name: '分支图', exact: true });
   await graph.locator('.branch-map-node').filter({ hasText: '合成分支乙' }).click();
@@ -84,6 +85,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
     await expect(preview.locator('select')).toHaveCount(0);
     return preview;
   }
+  if(kind==='conversation') await page.getByRole('button',{name:'对话更多操作'}).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   const emptyComparison = await pickInGraph(rootId, rightId);
   await expect(emptyComparison.getByRole('status')).toContainText('内容相同，没有新增内容可合并');
@@ -94,6 +96,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   await expect(graph.locator('.branch-map-pick-badge')).toHaveCount(0);
   await graph.getByRole('button', { name: '关闭分支图', exact: true }).click();
   await send('合成分支乙：换一个例子理解。');
+  if(kind==='conversation') await page.getByRole('button',{name:'对话更多操作'}).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   const compare = await pickInGraph(leftId, rightId);
   await compare.getByLabel('采用：方法的互补', { exact: true }).check();
@@ -124,6 +127,7 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   await expect(context.locator('.merged-context__content')).not.toHaveAttribute('open', '');
   await context.getByText('这次合并保留的内容', { exact: true }).click();
   await expect(context.getByText('本人整理：理解问题后，补充边界例子。', { exact: true })).toBeVisible();
+  if(kind==='conversation') await page.getByRole('button',{name:'对话更多操作'}).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   await expect(graph.locator('.branch-map-node')).toHaveCount(4);
   await expect(graph.locator('.branch-map-lines path')).toHaveCount(4);

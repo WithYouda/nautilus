@@ -12,6 +12,7 @@ import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONObject;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+import androidx.webkit.WebViewStartUpConfig;
 import java.util.Collections;
 import java.util.UUID;
 import java.io.*;
@@ -42,7 +43,9 @@ public class LocalAppActivity extends Activity {
     private LinearLayout launchPanel;
     private TextView launchText;
     private Button retryLaunch;
-    private WebView preparedWeb;
+    private boolean rendererStarting;
+    private boolean rendererReady;
+    private Runnable waitingForRenderer;
     private AnimatedVectorDrawable orbit;
     private int contentDisplayMode;
     private TextView launchPhase;
@@ -77,6 +80,7 @@ public class LocalAppActivity extends Activity {
         if(orbit!=null && ValueAnimator.areAnimatorsEnabled()){orbit.stop();orbit.start();}
     }
     private void launchError(String message) {
+        waitingForRenderer = null;
         if(orbit!=null)orbit.stop();
         if(launchPanel.getParent()==null)root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
         launchPanel.bringToFront();launchPhase.setVisibility(View.GONE);launchText.setText(message);retryLaunch.setVisibility(View.VISIBLE);
@@ -115,7 +119,15 @@ public class LocalAppActivity extends Activity {
             if (message.what == 3) { acceptImport(message.getData()); return true; }
             try {
                 if (message.getData().containsKey("error")) launchError(message.getData().getString("error"));
-                else { JSONObject launch = new JSONObject(message.getData().getString("launch")); open(launch.getString("origin"), launch.getString("cookie")); if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show(); }
+                else {
+                    JSONObject launch = new JSONObject(message.getData().getString("launch"));
+                    String origin = launch.getString("origin"), cookie = launch.getString("cookie");
+                    whenRendererReady(() -> {
+                        try { open(origin, cookie); }
+                        catch (RuntimeException | LinkageError failure) { launchError("本机页面暂时无法打开。"); return; }
+                        if (!launch.isNull("notice")) Toast.makeText(this, launch.optString("notice"), Toast.LENGTH_LONG).show();
+                    });
+                }
             } catch (Exception error) { launchError("本机服务暂时无法打开。"); }
             return true;
         }));
@@ -128,15 +140,44 @@ public class LocalAppActivity extends Activity {
             @Override public void onServiceDisconnected(ComponentName name) { runtime = null; launchError("本机服务已停止，请重新打开应用。"); }
         };
         legacyState = new LegacyBrowserState(this);
-        legacyState.preserve(savedState -> {
+        legacyState.preserve(this::whenRendererReady, savedState -> {
             if (isFinishing() || isDestroyed()) return;
             if (!savedState) { launchError("旧草稿暂时无法保存，请重新打开应用重试。"); return; }
             bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
             if (!bound) { launchError("本机服务暂时无法打开。"); return; }
-            // Let the launch panel paint, then initialize Chromium while the service starts.
-            root.postOnAnimation(() -> root.postOnAnimation(() -> {
-                if (!isDestroyed() && !isFinishing() && web==null && preparedWeb==null) preparedWeb=new WebView(this);
-            }));
+        });
+    }
+
+    // The migration WebView and the authorized host never need to wait at the
+    // same time: successful legacy preservation is what starts the service.
+    private void whenRendererReady(Runnable action) {
+        if (isFinishing() || isDestroyed() || retryLaunch.getVisibility() == View.VISIBLE) return;
+        if (rendererReady) action.run();
+        else waitingForRenderer = action;
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused || rendererStarting || root == null) return;
+        rendererStarting = true;
+        // Deliver the first focus event before asking Chromium to initialize.
+        root.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            java.util.concurrent.Executor executor = task -> inventoryWorker.execute(() -> {
+                try { task.run(); }
+                catch (RuntimeException | LinkageError failure) {
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isDestroyed()) launchError("本机页面暂时无法打开。");
+                    });
+                }
+            });
+            WebViewCompat.startUpWebView(getApplicationContext(), new WebViewStartUpConfig.Builder(executor).build(), result -> {
+                if (isFinishing() || isDestroyed() || retryLaunch.getVisibility() == View.VISIBLE) return;
+                rendererReady = true;
+                Runnable action = waitingForRenderer;
+                waitingForRenderer = null;
+                if (action != null) action.run();
+            });
         });
     }
 
@@ -145,8 +186,7 @@ public class LocalAppActivity extends Activity {
         if (web != null) {root.removeView(web);web.destroy();}
         if (exports != null) exports.close();
         exports = new FileExport(this, origin);
-        web = preparedWeb!=null ? preparedWeb : new WebView(this);
-        preparedWeb=null;
+        web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
@@ -271,7 +311,12 @@ public class LocalAppActivity extends Activity {
             }
         });
         root.addView(web,0,new FrameLayout.LayoutParams(-1,-1));
-        CookieManager.getInstance().setCookie(origin, cookie, accepted -> { CookieManager.getInstance().flush(); web.loadUrl(entryUrl(origin)); });
+        CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (!accepted) { launchError("本机服务暂时无法授权。"); return; }
+            // Chromium already accepted the session. Disk persistence can wait for onPause.
+            web.loadUrl(entryUrl(origin));
+        });
     }
     private String entryUrl(String origin) {
         // The port and device storage survive upgrades. Give each installed UI
@@ -489,7 +534,7 @@ public class LocalAppActivity extends Activity {
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         if(orbit!=null)orbit.stop();
-        if (preparedWeb!=null) preparedWeb.destroy();
+        waitingForRenderer = null;
         super.onDestroy();
     }
     public static boolean requestInventory(String token) {
@@ -547,8 +592,11 @@ public class LocalAppActivity extends Activity {
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
         web.evaluateJavascript("(()=>{if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}if(document.querySelector('.clock-veil')){window.dispatchEvent(new Event('nautilus:clock-back'));return true;}const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
-            if (!"true".equals(handled)) { if (web.canGoBack()) web.goBack(); else finish(); }
+            if (!"true".equals(handled)) {
+                if (web.canGoBack()) web.goBack();
+                else if (!isTaskRoot() || !moveTaskToBack(false)) finish();
+            }
         });
     }
-    @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
+    @Override protected void onPause() { if (web != null) CookieManager.getInstance().flush(); super.onPause(); }
 }

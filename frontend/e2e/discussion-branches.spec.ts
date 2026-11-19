@@ -67,7 +67,7 @@ test('branches an earlier question answer while preserving the verification and 
 
   await input.fill('合成未发送草稿');
   const branchResponse = page.waitForResponse(value => value.url().endsWith(`/api/learning/discussions/${sourceId}/branches`) && value.request().method() === 'POST');
-  await discussion.locator('.discussion-turn').first().getByRole('button', { name: '从这里创建独立对话' }).click();
+  await discussion.locator('.discussion-turn').first().getByRole('button', { name: '从这里创建分支' }).click();
   const response = await branchResponse;
   expect(response.status()).toBe(201);
   const branch = await response.json();

@@ -103,7 +103,7 @@ test('compact pending attachments, persistent reference, clean composer and uplo
   const more = answer.getByRole('button', { name: '更多回答操作', exact: true });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(answer).not.toContainText('本回答资料范围');
-  const branchBox = (await answer.getByRole('button', { name: '从这里创建独立对话' }).boundingBox())!;
+  const branchBox = (await answer.getByRole('button', { name: '从这里创建分支' }).boundingBox())!;
   const moreBox = (await more.boundingBox())!;
   expect(moreBox.x).toBeGreaterThanOrEqual(branchBox.x + branchBox.width);
   await more.click(); await expect(page.getByRole('menuitem', { name: '回答资料范围' })).toBeFocused();

@@ -91,7 +91,7 @@ test('returning home preserves summaries, artwork and type through revalidation'
 test('conversation actions preserve history editing, subpages, branches and fresh chat',async({page})=>{
   test.setTimeout(65000);
   await page.setViewportSize({width:390,height:844});await authorize(page);
-  const created=await page.request.put('/api/ai/provider',{data:{display_name:'交互核对',base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,model:'mock-success',api_key:'synthetic',enabled:true}});
+  const created=await page.request.put('/api/ai/provider',{data:{display_name:'交互核对',request_timeout_seconds:15,base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,model:'mock-success',api_key:'synthetic',enabled:true}});
   expect(created.ok()).toBe(true);
   await page.reload();await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'学习室',exact:true}).click();
   await page.getByRole('button',{name:/新的学习/}).click();
@@ -99,6 +99,10 @@ test('conversation actions preserve history editing, subpages, branches and fres
   const dialog=(name:string)=>page.getByRole('dialog',{name,exact:true});
   await more.click();const menu=dialog('对话操作');
   await settled(menu);await capture(page,'room-new');
+  const triggerBox=(await more.boundingBox())!, popupBox=(await menu.boundingBox())!;
+  expect(Math.abs(popupBox.x+popupBox.width-triggerBox.x-triggerBox.width)).toBeLessThan(2);
+  expect(popupBox.y-triggerBox.y-triggerBox.height).toBeCloseTo(4,0);
+  await expect(menu.locator('.composer-drawer-handle')).toHaveCount(0);
   await expect(menu.getByRole('button',{name:'分支图',exact:true})).toHaveCount(0);
   await expect(menu.getByRole('button',{name:'AI 提供方设置'})).toHaveCount(0);
   await page.mouse.click(10,20);await expect(menu).toHaveCount(0);await expect(more).toBeFocused();
@@ -107,15 +111,24 @@ test('conversation actions preserve history editing, subpages, branches and fres
   await more.click();
   await menu.getByRole('button',{name:'对话历史',exact:true}).click();
   const history=dialog('对话历史'),row=history.locator('.ai-history-item.is-current');
+  await expect(history.getByText('独立对话',{exact:true})).toHaveCount(0);
   await row.getByRole('button',{name:/编辑对话标题/}).click();await row.getByRole('textbox').fill('菜单验收对话');await row.getByRole('button',{name:'保存对话标题'}).click();
   await expect(row).toContainText('菜单验收对话');await row.getByRole('button',{name:/删除对话/}).click();
   await page.getByRole('button',{name:'取消',exact:true}).click();await expect(history).toBeVisible();
   await settled(history);await capture(page,'room-history');await row.locator('.ai-history-select').click();
   await expect(history).toHaveCount(0);
   await more.click();await settled(menu);await capture(page,'room-menu');
-  await menu.getByRole('button',{name:'帮助记录',exact:true}).click();
-  const help=dialog('帮助记录');await expect(help).toBeVisible();await capture(page,'room-help');
-  await help.getByRole('button',{name:'返回对话操作'}).click();
+  await expect(menu.getByRole('button',{name:'提示与回答记录',exact:true})).toHaveCount(0);
+  await menu.getByRole('button',{name:'对话信息',exact:true}).click();
+  await dialog('对话信息').getByRole('button',{name:'提示与回答记录',exact:true}).click();
+  const help=dialog('提示与回答记录');await expect(help).toBeVisible();await settled(help);
+  await expect(help.getByText('已生成正文：',{exact:false})).toBeHidden();
+  await help.getByText('查看记录详情',{exact:true}).first().click();
+  await expect(help.getByText('已生成正文：',{exact:false}).first()).toBeVisible();
+  await help.getByText('查看记录详情',{exact:true}).first().click();
+  await capture(page,'room-help');
+  await help.getByRole('button',{name:'返回对话信息'}).click();
+  await dialog('对话信息').getByRole('button',{name:'返回对话操作'}).click();
   await menu.getByRole('button',{name:'学习方式与安排'}).click();const learning=dialog('学习方式与安排');
   await settled(learning);await capture(page,'room-learning');
   await learning.getByRole('combobox',{name:'讲解方式'}).click();await page.getByRole('option',{name:'提问引导'}).click();
@@ -127,7 +140,20 @@ test('conversation actions preserve history editing, subpages, branches and fres
   expect((await regenerated).ok()).toBe(true);
   await expect(info.getByText('菜单验收对话',{exact:true})).toHaveCount(0);
   await info.getByRole('button',{name:'对话配置',exact:true}).click();await expect(dialog('对话配置')).toBeVisible();await settled(dialog('对话配置'));await capture(page,'room-config');
-  const config=dialog('对话配置');await config.getByRole('button',{name:'仅本次',exact:true}).click();
+  const config=dialog('对话配置');
+  await expect(config.getByRole('button',{name:'保存配置'})).toHaveCount(0);
+  await config.getByRole('combobox',{name:'模型配置选择'}).click();
+  await page.getByRole('option',{name:'交互核对 · mock-success',exact:true}).click();
+  await config.getByRole('button',{name:'保存配置'}).click();
+  await expect(config.getByRole('button',{name:'恢复继承'})).toBeVisible();
+  await config.getByRole('button',{name:'恢复继承'}).click();
+  await expect(config.getByRole('button',{name:'恢复继承'})).toHaveCount(0);
+  await config.getByText('老师人格',{exact:true}).click();
+  await expect(config.getByRole('combobox',{name:'人格选择'})).toBeEnabled();
+  await config.getByRole('button',{name:'仅本次',exact:true}).click();
+  await expect(config.getByRole('combobox',{name:'人格选择'})).toHaveCount(0);
+  await config.getByText('请求超时',{exact:true}).click();
+  await expect(config.getByLabel('模型配置超时')).toBeVisible();
   await config.getByRole('combobox',{name:'模型配置选择'}).click();await page.keyboard.press('Escape');await expect(config).toBeVisible();
   await page.keyboard.press('Escape');await expect(info).toBeVisible();await page.keyboard.press('Escape');await expect(menu).toBeVisible();
   await menu.getByRole('button',{name:'分支图',exact:true}).click();await expect(dialog('分支图')).toBeVisible();await page.keyboard.press('Escape');await expect(dialog('分支图')).toHaveCount(0);
@@ -192,7 +218,7 @@ test('menu and settings motion reaches its destination and respects reduced moti
   await page.keyboard.press('Escape');await expect(page.locator('.room-actions-sheet')).toHaveCount(0);
   const samples=await page.evaluate(()=>(window as any).motionSamples as {name:string;start:string;mid:string;end:string}[]);
   if(process.env.NAUTILUS_REVIEW_DIR)writeFileSync(join(process.env.NAUTILUS_REVIEW_DIR,'motion.json'),JSON.stringify(samples,null,2));
-  for(const name of ['settings-enter','composer-sheet-in','composer-sheet-out']){
+  for(const name of ['settings-enter','room-popup-in','room-popup-out']){
     expect(samples.some(s=>s.name===name&&s.mid&&s.start!==s.mid),name).toBe(true)
   }
   if(output&&recorder){await recorder.send('Page.stopScreencast');writeFileSync(join(output,'frames.json'),JSON.stringify(frames));await recorder.detach()}
