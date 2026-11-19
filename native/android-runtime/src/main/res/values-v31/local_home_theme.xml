@@ -1,0 +1,11 @@
+<resources>
+    <style name="LocalHomeLaunch" parent="LocalHomeBase">
+        <!-- Retain the launcher until the first data-backed frame; the content itself is opaque. -->
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
+        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>

@@ -135,6 +135,43 @@ def _credential_type():
     from cryptography.fernet import Fernet
     from java import jclass
     class AndroidCredentials(CredentialStore):
+        # The native reader needs only two presentation preferences. Never give
+        # it the credential key or the decrypted credential store.
+        def enable_home_read(self, owner):
+            with self._lock:
+                self._home_owner = owner
+                self._publish_home_preferences()
+
+        def _persist(self, data):
+            super()._persist(data)
+            if getattr(self, '_home_owner', None):
+                self._publish_home_preferences()
+
+        def _publish_home_preferences(self):
+            import hashlib
+            from app.purge_storage import write_json
+            try:
+                if self.sync_settings is not None:
+                    return
+                data = self._load()
+                if 'sync-v3-host-binding' in data:
+                    return
+                owner = self._home_owner
+                saved = json.loads(data.get('learning-preferences:' + owner, '{}'))
+                digest = hashlib.sha256(self.store_path.read_bytes() if self.store_path.exists() else b'').hexdigest()
+                teacher = saved.get('teacher_display_name', '老师').strip() or '老师'
+                zone = saved.get('statistics_timezone')
+                value = {'owner': owner, 'digest': digest, 'teacher': teacher,
+                         'zone': zone.strip() if zone is not None else None}
+                path = self.credentials_dir.parent / 'home-preferences.json'
+                encoded = json.dumps(value, ensure_ascii=False, sort_keys=True).encode()
+                if not path.exists() or path.read_bytes() != encoded:
+                    write_json(path, value)
+            except Exception:
+                # A stale digest disables the optional native path. Its failure
+                # must never roll back a saved preference or block authorization.
+                pass
+
         def _load_fernet(self):
             if self._fernet is None:
                 self._ensure_dir()
@@ -314,6 +351,7 @@ async def _serve(directory, web_root, state, configure):
         lambda value:jclass('com.nautilus.pythonprobe.LocalRuntimeService').generationState(value)))
     clock = application.state.study_clock
     clock_owner = application.state.auth.ensure_local_identity()['id']
+    application.state.credentials.enable_home_read(clock_owner)
     def clock_changed():
         # Read and deliver under one DB lock so concurrent pause/start cannot reorder alarms.
         clock.native_state(clock_owner, lambda snapshot:

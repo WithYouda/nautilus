@@ -46,6 +46,13 @@ public class LocalAppActivity extends Activity {
     private boolean rendererStarting;
     private boolean rendererReady;
     private Runnable waitingForRenderer;
+    private NativeLearningHome localHome, preparedHome;
+    private String homeDestination, hostProblem;
+    private static long handoffId;
+    private static java.lang.ref.WeakReference<LocalAppActivity> priorWindow = new java.lang.ref.WeakReference<>(null);
+    private boolean workspaceWindow, transferring;
+    private boolean homeCheckPending, homeChecked, firstFocus, revalidateHome;
+    private final java.util.concurrent.ExecutorService homeReader = Executors.newSingleThreadExecutor();
     private AnimatedVectorDrawable orbit;
     private int contentDisplayMode;
     private TextView launchPhase;
@@ -76,11 +83,14 @@ public class LocalAppActivity extends Activity {
 
     }
     private void advanceLaunch(String text) {
+        if(launchPanel==null)return;
         launchPhase.setText(text);
-        if(orbit!=null && ValueAnimator.areAnimatorsEnabled()){orbit.stop();orbit.start();}
+        if(localHome==null && orbit!=null && ValueAnimator.areAnimatorsEnabled()){orbit.stop();orbit.start();}
     }
     private void launchError(String message) {
-        waitingForRenderer = null;
+        waitingForRenderer = null;hostProblem=message;
+        if(localHome!=null && homeDestination==null)return;
+        if(launchPanel==null)showLaunch();
         if(orbit!=null)orbit.stop();
         if(launchPanel.getParent()==null)root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
         launchPanel.bringToFront();launchPhase.setVisibility(View.GONE);launchText.setText(message);retryLaunch.setVisibility(View.VISIBLE);
@@ -99,21 +109,84 @@ public class LocalAppActivity extends Activity {
     private static final int PICK_FILES = 41;
     private static final int PICK_VAULT = 42;
     @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved);
-        current = new java.lang.ref.WeakReference<>(this);
-        Display display = getWindowManager().getDefaultDisplay();
-        Display.Mode active = display.getMode(), preferred = active;
-        for (Display.Mode candidate : display.getSupportedModes()) {
-            if (candidate.getPhysicalWidth() == active.getPhysicalWidth() && candidate.getPhysicalHeight() == active.getPhysicalHeight()
-                    && candidate.getRefreshRate() <= 120.5f && candidate.getRefreshRate() > preferred.getRefreshRate()) preferred = candidate;
+        // Only an internal handoff in this live process selects the GPU window.
+        // If Android restores its intent after process death, take the native cold path again.
+        workspaceWindow=handoffId!=0 && getIntent().getLongExtra("workspace-handoff",0)==handoffId;
+        if(workspaceWindow){
+            int theme=getResources().getIdentifier("LocalWorkspace","style",getPackageName());
+            setTheme(theme!=0?theme:android.R.style.Theme_Material_Light_NoActionBar);
         }
-        contentDisplayMode=preferred.getModeId();
+        super.onCreate(saved);
+        if(workspaceWindow){
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+            homeDestination=getIntent().getStringExtra("home-destination");
+        }else readLaunchData();
+        if(Build.VERSION.SDK_INT>=34)overrideActivityTransition(OVERRIDE_TRANSITION_OPEN,0,0);
+        else overridePendingTransition(0,0);
+        current = new java.lang.ref.WeakReference<>(this);
         getWindow().setStatusBarColor(Color.WHITE); getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root = new FrameLayout(this); root.setBackgroundColor(Color.WHITE); root.setFitsSystemWindows(true);
-        showLaunch(); setContentView(root);
+        root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+            public boolean onPreDraw(){
+                if(!homeChecked)return false;
+                root.getViewTreeObserver().removeOnPreDrawListener(this);return true;
+            }
+        });
+        setContentView(root);
+        // Prepare only static controls while the worker verifies the live data and the grant.
+        // The view stays detached until its real labels and artwork have been bound.
+        if(workspaceWindow){
+            homeChecked=true;showLaunch();startLocalRuntime();maybeStartRenderer();
+        }else preparedHome=new NativeLearningHome(this,homeReader,this::openHomeDestination,this::startHostAfterHome);
+
+    }
+
+    private void readLaunchData(){
+        java.util.concurrent.Future<android.graphics.Bitmap> artwork=inventoryWorker.submit(()->readHomeImage("standing"));
+        homeReader.execute(() -> {
+            HomeReadModel model=null;
+            android.graphics.Bitmap image=null;
+            try {
+                model=HomeReadModel.read(this);
+                if(model!=null)image=artwork.get();else artwork.cancel(false);
+            }catch(Exception ignored){model=null;artwork.cancel(false);}
+            final HomeReadModel data=model;
+            final android.graphics.Bitmap art=image;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                homeChecked=true;
+                if(data!=null){
+                    if(orbit!=null)orbit.stop();
+                    localHome=preparedHome;preparedHome=null;localHome.bind(data,art);
+                    root.addView(localHome,new FrameLayout.LayoutParams(-1,-1));
+                }else{
+                    preparedHome=null;showLaunch();startWorkspaceWindow(null);
+                }
+            });
+            if(data!=null){
+                try{
+                    android.graphics.Bitmap rest=readHomeImage("rest-complete");
+                    runOnUiThread(()->{if(localHome!=null&&!isDestroyed())localHome.setResting(rest);});
+                }catch(IOException ignored){/* The chart remains usable. */}
+            }
+        });
+    }
+
+    private void startHostAfterHome(){
+        if(transferring||isFinishing()||isDestroyed())return;
+        startLocalRuntime();
+    }
+    private android.graphics.Bitmap readHomeImage(String name) throws IOException {
+        try(InputStream stream=getAssets().open("local-home/"+name+".webp")){
+            android.graphics.Bitmap result=android.graphics.BitmapFactory.decodeStream(stream);
+            if(result==null)throw new IOException("启动插画无法读取");
+            result.prepareToDraw();return result;
+        }
+    }
+    private void startLocalRuntime(){
         replies = new Messenger(new Handler(Looper.getMainLooper(), message -> {
-            if (isFinishing() || isDestroyed()) return true;
+            if (transferring || isFinishing() || isDestroyed()) return true;
             if (message.what == 4) { advanceLaunch(message.arg1==1?"启动运行环境":"加载学习服务");return true; }
             if (message.what == 2) { acceptSession(message.getData()); return true; }
             if (message.what == 3) { acceptImport(message.getData()); return true; }
@@ -134,11 +207,16 @@ public class LocalAppActivity extends Activity {
         connection = new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName name, IBinder binder) {
                 runtime = new Messenger(binder);
+                if(workspaceWindow){
+                    LocalAppActivity old=priorWindow.get();priorWindow.clear();
+                    if(old!=null&&old!=LocalAppActivity.this&&!old.isFinishing())old.finish();
+                }
                 try { Message request = Message.obtain(null, 1); request.replyTo = replies; runtime.send(request); }
                 catch (Exception error) { launchError("本机服务暂时无法打开。"); }
             }
             @Override public void onServiceDisconnected(ComponentName name) { runtime = null; launchError("本机服务已停止，请重新打开应用。"); }
         };
+
         legacyState = new LegacyBrowserState(this);
         legacyState.preserve(this::whenRendererReady, savedState -> {
             if (isFinishing() || isDestroyed()) return;
@@ -151,14 +229,20 @@ public class LocalAppActivity extends Activity {
     // The migration WebView and the authorized host never need to wait at the
     // same time: successful legacy preservation is what starts the service.
     private void whenRendererReady(Runnable action) {
-        if (isFinishing() || isDestroyed() || retryLaunch.getVisibility() == View.VISIBLE) return;
+        if (isFinishing() || isDestroyed() || hostProblem!=null) return;
         if (rendererReady) action.run();
-        else waitingForRenderer = action;
+        else {waitingForRenderer = action;maybeStartRenderer();}
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused || rendererStarting || root == null) return;
+        firstFocus=focused;
+        if(focused&&!workspaceWindow)android.util.Log.i("NautilusHome","input ready "+SystemClock.elapsedRealtime());
+        maybeStartRenderer();
+    }
+    private void maybeStartRenderer(){
+        if (!firstFocus || !homeChecked || rendererStarting || root == null) return;
+        if(localHome!=null && waitingForRenderer==null && homeDestination==null)return;
         rendererStarting = true;
         // Deliver the first focus event before asking Chromium to initialize.
         root.post(() -> {
@@ -172,7 +256,7 @@ public class LocalAppActivity extends Activity {
                 }
             });
             WebViewCompat.startUpWebView(getApplicationContext(), new WebViewStartUpConfig.Builder(executor).build(), result -> {
-                if (isFinishing() || isDestroyed() || retryLaunch.getVisibility() == View.VISIBLE) return;
+                if (isFinishing() || isDestroyed() || hostProblem!=null) return;
                 rendererReady = true;
                 Runnable action = waitingForRenderer;
                 waitingForRenderer = null;
@@ -182,11 +266,24 @@ public class LocalAppActivity extends Activity {
     }
 
     private void open(String origin, String cookie) {
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode active = display.getMode(), preferred = active;
+        for (Display.Mode candidate : display.getSupportedModes()) {
+            if (candidate.getPhysicalWidth() == active.getPhysicalWidth() && candidate.getPhysicalHeight() == active.getPhysicalHeight()
+                    && candidate.getRefreshRate() <= 120.5f && candidate.getRefreshRate() > preferred.getRefreshRate()) preferred = candidate;
+        }
+        contentDisplayMode=preferred.getModeId();
         localOrigin = origin;advanceLaunch("打开学习首页");
         if (web != null) {root.removeView(web);web.destroy();}
         if (exports != null) exports.close();
         exports = new FileExport(this, origin);
         web = new WebView(this);
+        // On the native home this instance only runs the foreground workspace services.
+        // The visible workspace gets its own hardware-accelerated window on navigation.
+        if(!workspaceWindow){
+            web.setAlpha(0f);web.setFocusable(false);
+            web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
         web.setBackgroundColor(Color.WHITE);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
@@ -226,8 +323,9 @@ public class LocalAppActivity extends Activity {
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
                 view.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                     @Override public void onComplete(long id) {
-                        if (view==web && launchPanel.getParent()==root && retryLaunch.getVisibility()!=View.VISIBLE) {
-                            if(orbit!=null)orbit.stop();root.removeView(launchPanel);
+                        if (view==web && (retryLaunch==null||retryLaunch.getVisibility()!=View.VISIBLE)) {
+                            if(orbit!=null)orbit.stop();if(homeDestination==null&&launchPanel!=null)root.removeView(launchPanel);
+                            checkHomeDestination();
                             WindowManager.LayoutParams params=getWindow().getAttributes();
                             params.preferredDisplayModeId=contentDisplayMode;getWindow().setAttributes(params);
                         }
@@ -314,8 +412,53 @@ public class LocalAppActivity extends Activity {
         CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
             if (isFinishing() || isDestroyed()) return;
             if (!accepted) { launchError("本机服务暂时无法授权。"); return; }
+            rememberHomeSession(cookie);
             // Chromium already accepted the session. Disk persistence can wait for onPause.
             web.loadUrl(entryUrl(origin));
+        });
+    }
+    private void rememberHomeSession(String cookie) {
+        int split=cookie.indexOf('='), end=cookie.indexOf(';',split+1);
+        if(split<1||end<=split+1)return;
+        try{
+            byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(cookie.substring(split+1,end).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex=new StringBuilder(64);
+            for(byte b:digest)hex.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
+            getSharedPreferences("home-access",MODE_PRIVATE).edit().putString("sessionHash",hex.toString()).apply();
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+    }
+
+    private void startWorkspaceWindow(String route){
+        if(transferring||isDestroyed()||isFinishing())return;
+        transferring=true;
+        handoffId=SystemClock.elapsedRealtimeNanos();
+        priorWindow=new java.lang.ref.WeakReference<>(this);
+        Intent intent=new Intent(this,LocalAppActivity.class).putExtra("workspace-handoff",handoffId);
+        if(route!=null)intent.putExtra("home-destination",route);
+        startActivity(intent);
+    }
+    private void openHomeDestination(String route){
+        if(!workspaceWindow){startWorkspaceWindow(route);return;}
+        homeDestination=route;
+        if(hostProblem!=null){launchError(hostProblem);return;}
+        if(launchPanel==null)showLaunch();
+        if(launchPanel.getParent()!=root)root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
+        launchPanel.bringToFront();maybeStartRenderer();checkHomeDestination();
+    }
+    private void checkHomeDestination(){
+        if(web==null||hostProblem!=null||homeCheckPending||isDestroyed()||isFinishing())return;
+        String route=homeDestination;
+        if(route==null)return;
+        String js="!!document.querySelector('.shell--center,.shell--auth') || !window.dispatchEvent(new CustomEvent('nautilus:home-destination',{cancelable:true,detail:"+JSONObject.quote(route)+"}))";
+        homeCheckPending=true;
+        web.evaluateJavascript(js,ready->{
+            homeCheckPending=false;
+            if(isFinishing()||isDestroyed())return;
+            if(!java.util.Objects.equals(route,homeDestination)){checkHomeDestination();return;}
+            if("true".equals(ready)){
+                if(localHome!=null){localHome.dispose();root.removeView(localHome);localHome=null;}homeDestination=null;
+                if(launchPanel!=null&&launchPanel.getParent()==root)root.removeView(launchPanel);
+            }else root.postDelayed(this::checkHomeDestination,120);
         });
     }
     private String entryUrl(String origin) {
@@ -436,6 +579,7 @@ public class LocalAppActivity extends Activity {
             JSONObject launch = new JSONObject(data.getString("launch"));
             if (!localOrigin.equals(launch.getString("origin"))) throw new SecurityException();
             CookieManager.getInstance().setCookie(localOrigin, launch.getString("cookie"), accepted -> {
+                if(accepted)rememberHomeSession(launch.optString("cookie"));
                 CookieManager.getInstance().flush(); finishSessionEntry(token, accepted);
             });
         } catch (Exception failure) { finishSessionEntry(token, false); }
@@ -531,7 +675,8 @@ public class LocalAppActivity extends Activity {
         if (files != null) files.onReceiveValue(null);
         if (web != null) {root.removeView(web);web.destroy();}
         if (exports != null) exports.close();
-        inventoryWorker.shutdown();
+        if(localHome!=null)localHome.dispose();
+        homeReader.shutdown();inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         if(orbit!=null)orbit.stop();
         waitingForRenderer = null;
@@ -587,9 +732,30 @@ public class LocalAppActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        if(transferring&&!workspaceWindow)transferring=false;
+        if(revalidateHome&&localHome!=null){
+            revalidateHome=false;
+            NativeLearningHome previous=localHome;
+            homeReader.execute(()->{
+                HomeReadModel latest=null;try{latest=HomeReadModel.read(this);}catch(Exception ignored){}
+                HomeReadModel data=latest;
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing()||localHome!=previous)return;
+                    if(data!=null){localHome.refresh(data);localHome.setVisibility(View.VISIBLE);}
+                    else{localHome.dispose();root.removeView(localHome);localHome=null;
+                        if(launchPanel==null)showLaunch();else if(launchPanel.getParent()==null)root.addView(launchPanel,new FrameLayout.LayoutParams(-1,-1));
+                        if(!workspaceWindow)startWorkspaceWindow(null);else if(web!=null)web.reload();else maybeStartRenderer();}
+                });
+            });
+        }
         if (LocalRuntimeService.generating()) getWindow().getDecorView().post(LocalAppActivity::requestGenerationNotifications);
     }
     @Override public void onBackPressed() {
+        if(localHome!=null){
+            if(homeDestination!=null){homeDestination=null;if(launchPanel!=null)root.removeView(launchPanel);localHome.bringToFront();return;}
+            if(localHome.back()){checkHomeDestination();return;}
+            if(isTaskRoot()&&moveTaskToBack(false))return;
+        }
         if (web == null) { super.onBackPressed(); return; }
         web.evaluateJavascript("(()=>{if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}if(document.querySelector('.clock-veil')){window.dispatchEvent(new Event('nautilus:clock-back'));return true;}const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()", handled -> {
             if (!"true".equals(handled)) {
@@ -598,5 +764,7 @@ public class LocalAppActivity extends Activity {
             }
         });
     }
-    @Override protected void onPause() { if (web != null) CookieManager.getInstance().flush(); super.onPause(); }
+    @Override protected void onPause() {
+        if(localHome!=null){revalidateHome=true;localHome.setVisibility(View.INVISIBLE);}
+        if (web != null) CookieManager.getInstance().flush(); super.onPause(); }
 }

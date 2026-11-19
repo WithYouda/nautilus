@@ -1,0 +1,17 @@
+<resources>
+    <style name="LocalHomeBase" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="LocalWorkspace" parent="LocalHomeBase">
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
+    <style name="LocalHomeLaunch" parent="LocalHomeBase">
+        <!-- Retain the launcher until the first data-backed frame; the content itself is opaque. -->
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

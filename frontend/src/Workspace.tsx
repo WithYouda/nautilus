@@ -135,13 +135,27 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   function openConversation(item:HubConversation){if(item.kind==='coach')void openCoach(undefined,item.id);else if(item.kind==='discussion')choose('records',{discussion:item.id});else void resume({conversation_id:item.id});}
   function learning(initialDraft:string,learningBrief?:LearningRoomBrief){openRoom({scope:'independent',targetId:null,initialDraft,learningBrief});}
   const newLearning=()=>openRoom({scope:'independent',targetId:null,newConversation:true});
+  const [nativeSection,setNativeSection]=useState<{name:'today'|'resume'|'teacher'|'records'|'resume-action'}|null>(null);
+  useEffect(()=>{
+    const navigate=(ev:Event)=>{
+      const target=(ev as CustomEvent<string>).detail;
+      if(target==='coach'){ev.preventDefault();void openCoach();}
+      else if(target==='plans'||target==='room'||target==='my'||target==='library'){
+        ev.preventDefault();choose(target==='library'?'records':target);
+      }else if(target==='today'||target==='resume'||target==='teacher'||target==='records-panel'||target==='resume-action'){
+        ev.preventDefault();choose('home');setNativeSection({name:target==='records-panel'?'records':target});
+      }
+    };
+    window.addEventListener('nautilus:home-destination',navigate);
+    return ()=>window.removeEventListener('nautilus:home-destination',navigate);
+  });
   function openSettings(section:SettingsSection){setSettingsSection(section);setSettingsOpen(true);}
   return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}`}>
     {error&&<div className="workspace-alert" role="alert">{error}<button onClick={()=>setError('')}>关闭提示</button></div>}
     {room?.coach&&<header className="formal-room-header"><span>{teacher}</span><StudyClock compact allowStart/></header>}
     {!room&&view!=='home'&&view!=='my'&&<StudyClock compact allowStart={view==='room'}/>}
     <div className="formal-content">
-      {(showHome||visitedHome)&&<div className="home-surface" hidden={!showHome}><SceneHome active={showHome} onHomeRead={setHomeRead} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></div>}
+      {(showHome||visitedHome)&&<div className="home-surface" hidden={!showHome}><SceneHome nativeSection={nativeSection} active={showHome} onHomeRead={setHomeRead} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></div>}
       <Suspense fallback={<div className="workspace-route-loading" role="status" aria-label="正在打开"/>}>
       {room?<AiLearningRoom draftOwnerId={identity?.id ?? null} key={pageKey} sceneClock={!room.coach && <StudyClock popover/>} task={null} teacherName={teacher} coachMode={room.coach} initialConversationId={room.conversationId} initialAnchor={room.anchor} newConversation={room.newConversation} contextScope={room.scope} targetId={room.targetId} initialDraft={room.initialDraft} learningBrief={room.learningBrief} provider={provider} onBack={()=>{epoch.current++;closeStoredRoom();setRoom(null);setPageKey(k=>k+1);}} onProviderOpen={()=>setProviderOpen(true)}/>
       :view==='home'?(legacyHome?<><button className="legacy-back" onClick={()=>choose('home')}>← 返回首页</button><CoachSourceBar key={`source-${pageKey}`}/><DelayedHomePanel key={`delayed-${pageKey}`}/><FactWorkspace key={pageKey} creation={creation} onOpenPlans={id=>choose('plans',id?{plan:id}:{})} onOpenRecord={(id,verification)=>choose('records',{record:id,...(verification?{verification}:{})})} onOpenLearningRoom={learning} onOpenCoach={draft=>void openCoach(draft)} coachOpening={opening}/></>:null)

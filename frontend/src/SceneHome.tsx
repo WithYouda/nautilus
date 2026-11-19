@@ -28,8 +28,8 @@ function SceneTitle({label, onClick}: {label:string; onClick:()=>void}) {
     </svg>
   </button>;
 }
-export default function SceneHome({ active=true, onHomeRead, onResume, onPlans, onReview, onCoach, onNew, opening }: {
-  active?:boolean; onHomeRead:(ready:boolean)=>void; onResume: (entry: ResumeEntry) => void; onPlans: (id?: string) => void; onReview: (id: string) => void; onCoach: () => void; onNew: () => void; opening: boolean;
+export default function SceneHome({ nativeSection, active=true, onHomeRead, onResume, onPlans, onReview, onCoach, onNew, opening }: {
+  nativeSection?:{name:Panel|'resume-action'}|null; active?:boolean; onHomeRead:(ready:boolean)=>void; onResume: (entry: ResumeEntry) => void; onPlans: (id?: string) => void; onReview: (id: string) => void; onCoach: () => void; onNew: () => void; opening: boolean;
 }) {
   const [panel,setPanel] = useState<Panel | null>(null), [zone,setZone] = useState(deviceZone), [overview,setOverview] = useState<HomeOverview | null>(null), [stats,setStats] = useState<Statistics | null>(null), [coach,setCoach] = useState<CoachView | null>(null);
   const [name,setName] = useState('老师'), [errors,setErrors] = useState<Record<string,string>>({}), [reload,setReload] = useState(0);
@@ -75,6 +75,15 @@ export default function SceneHome({ active=true, onHomeRead, onResume, onPlans, 
   },[]);
   function open(value:Panel){ if(panel)return;trigger.current=document.activeElement as HTMLElement;if(value==='today')setTodayHistory({completed:false,overdue:false});setPanel(value); }
   function close(){motion.current?.close(()=>{setPanel(null);requestAnimationFrame(()=>trigger.current?.focus());});}
+  const handledSection=useRef<typeof nativeSection>(null);
+  useEffect(()=>{
+    if(!active||!nativeSection||handledSection.current===nativeSection)return;
+    if(nativeSection.name==='resume-action'&&!overview&&!errors.overview)return;
+    handledSection.current=nativeSection;
+    if(nativeSection.name==='resume-action'){
+      if(overview?.resume)onResume(overview.resume);else if(errors.overview)open('resume');else onNew();
+    }else open(nativeSection.name);
+  },[nativeSection,active,overview,errors.overview]);
   const latest = overview?.resume;
   const pending = overview?.items.filter(i=>i.status!=='completed') ?? [], completed = overview?.items.filter(i=>i.status==='completed') ?? [];
   const historyOpen=(completed.length>0&&todayHistory.completed)||((overview?.overdue.length??0)>0&&todayHistory.overdue);

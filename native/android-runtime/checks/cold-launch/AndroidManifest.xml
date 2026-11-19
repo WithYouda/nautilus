@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.nautilus.coldcheck">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
+  <queries><package android:name="com.nautilus.homepreview"/></queries>
+  <application android:label="Nautilus start check"/>
+  <instrumentation android:name=".ColdCheck" android:targetPackage="dev.nautilus.coldcheck"/>
+</manifest>

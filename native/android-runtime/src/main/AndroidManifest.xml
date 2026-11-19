@@ -6,7 +6,7 @@
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <application android:label="学海无涯" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="true" android:extractNativeLibs="true">
-    <activity android:name="com.nautilus.pythonprobe.LocalAppActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+    <activity android:name="com.nautilus.pythonprobe.LocalAppActivity" android:theme="@style/LocalHomeLaunch" android:hardwareAccelerated="false" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
     <activity-alias android:name="com.nautilus.homepreview.MainActivity" android:targetActivity="com.nautilus.pythonprobe.LocalAppActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity-alias>
