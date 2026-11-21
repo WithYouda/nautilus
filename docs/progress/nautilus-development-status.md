@@ -9,7 +9,7 @@
 - 模拟器实跑与逐帧核对：60fps 冷开录屏逐帧目视确认 C4 三环 + 锁频波纹零裁剪、三环实时反相旋转且无任何空白/加载圈闪帧；无录屏日常冷开 `gateway-ready` 8 ms、`Displayed` 608 ms、`webview-startup` 567 ms、`home-data-ready` 1,601 ms、`home-visual-ready` 1,918 ms、`first-reveal` **1,941 ms**、`python-attached` 9,323 ms、`home-refresh-ready` **10,245 ms**（无触摸自动刷新正常）。
 - **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v70-独立运行.apk`（`109,908,391` 字节，SHA-256 `de8e0247…a1ef`），旧 Android 包 `学海无涯-20261121-v69-独立运行.apk` 已移除，Windows 包及预览 HTML 保留。
 
-**未验收项与精确下一项：** 小米 13 真机上 C4 动画实际观感/流畅度、真机日常冷开/`harness-ready` 分段耗时及真实双设备 Sync V3 后台刷新仍待实机确认。精确下一项：待作者在小米 13 覆盖安装 v70 实机体验 C4 启动动画后按反馈继续调整。
+**未验收项与精确下一项：** 小米 13 真机上 C4 动画实际观感/流畅度、真机日常冷开/`harness-ready` 分段耗时及真实双设备 Sync V3 后台刷新仍待实机确认。UI 优化现从「我的」页面启动：已产出 4 版严格 `20:9` 真机比例交互预览（[「我的」页面 UI 优化预览](../superpowers/prototypes/my-page-20261121/index.html)，副本同步至 `Downloads/Nautilus/学海无涯-我的页面UI优化预览-20261121.html`），按小米 13 `412 × 915` 与窄屏 `360 × 800` 等比还原真实切角底部导航、内嵌 `SceneGeometry` 字体、真实 DeepSeek 图标、C4 三环徽章及 4 组 18 项真实设置目录，涵盖方案 A「星轨档案」、B「红蓝双卡」、C「斜切锋芒」、D「静谧画廊」并支持 1:1 真机尺寸与 v70 原版对照；经 Playwright 实测零横向溢出并完成主 Agent 目视核对（本次无 App 代码、迁移或新 APK 变更）。精确下一项：待作者审阅「我的」页面 4 版预览选定方向（或提出细调意见）后再实装进入正式前端。
 
 ## 此前交付记录
 
@@ -2387,3 +2387,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-21：作者选定方案 C（双弧日晷）为底稿并要求进一步增强酷感与层次。新增 C1–C6 六款进阶变体网页预览（`docs/superpowers/prototypes/launch-animation-c-20261121/index.html` 及 `Downloads/Nautilus/学海无涯-启动加载动画C系进阶预览-20261121.html`），经 1280px/390px 截图目视核对并修正 C1 弧端光珠坐标，待作者选定后转原生 AVD 实现。
 
 - 2026-11-21：作者选定 C4「三环共振」，将其实现为 Android 原生 `AnimatedVectorDrawable`（`nautilus_splash_c4.xml` + `c4_ease_out.xml`）接入 v70，完成 60fps 模拟器实录核对、同签名/16 KB 对齐校验并交付 `Downloads/Nautilus/学海无涯-20261121-v70-独立运行.apk`（清理旧包 v69），待小米 13 实机体验。
+
+- 2026-11-21：按作者要求启动 App UI 优化，先就「我的」页面产出 4 套严格 `20:9`（`412 × 915` / `360 × 800`）真机比例交互网页预览（`docs/superpowers/prototypes/my-page-20261121/index.html` 与 `Downloads/Nautilus/学海无涯-我的页面UI优化预览-20261121.html`），还原真实切角底栏、内嵌 `SceneGeometry` 字体与 4 组 18 项真实设置抽屉，完成 Playwright 比例/无溢出校验与主 Agent 截图目视核对（修正细线箭头、设置图标及 360px 窄屏排布）；无 App 代码、迁移或新包变更，待作者选定后实装。
