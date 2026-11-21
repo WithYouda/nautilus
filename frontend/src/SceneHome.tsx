@@ -1,4 +1,5 @@
 import { useSyncRefresh } from './SyncUpdates';
+import { initialBoot, markStartupStage, markVisualReady } from './boot';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { getCoach, type CoachView } from './background-coach-api';
@@ -31,8 +32,24 @@ function SceneTitle({label, onClick}: {label:string; onClick:()=>void}) {
 export default function SceneHome({ nativeSection, active=true, onHomeRead, onResume, onPlans, onReview, onCoach, onNew, opening }: {
   nativeSection?:{name:Panel|'resume-action'}|null; active?:boolean; onHomeRead:(ready:boolean)=>void; onResume: (entry: ResumeEntry) => void; onPlans: (id?: string) => void; onReview: (id: string) => void; onCoach: () => void; onNew: () => void; opening: boolean;
 }) {
-  const [panel,setPanel] = useState<Panel | null>(null), [zone,setZone] = useState(deviceZone), [overview,setOverview] = useState<HomeOverview | null>(null), [stats,setStats] = useState<Statistics | null>(null), [coach,setCoach] = useState<CoachView | null>(null);
-  const [name,setName] = useState('老师'), [errors,setErrors] = useState<Record<string,string>>({}), [reload,setReload] = useState(0);
+  const boot = (() => {
+    if (!initialBoot?.overview || !initialBoot?.stats) return null;
+    const currentDeviceZone = deviceZone();
+    if (initialBoot.device_zone && initialBoot.device_zone !== currentDeviceZone) return null;
+    const statsZone = initialBoot.stats_zone || initialBoot.preferences?.statistics_timezone || currentDeviceZone;
+    if (initialBoot.anchor && initialBoot.anchor !== localDate(statsZone)) return null;
+    return {
+      zone: statsZone,
+      name: initialBoot.preferences?.teacher_display_name || '老师',
+      overview: initialBoot.overview,
+      stats: initialBoot.stats,
+      coach: initialBoot.coach ?? null,
+    };
+  })();
+  const [panel,setPanel] = useState<Panel | null>(null), [zone,setZone] = useState(boot?.zone ?? deviceZone), [overview,setOverview] = useState<HomeOverview | null>(boot?.overview ?? null), [stats,setStats] = useState<Statistics | null>(boot?.stats ?? null), [coach,setCoach] = useState<CoachView | null>(boot?.coach ?? null);
+  const [name,setName] = useState(boot?.name ?? '老师'), [errors,setErrors] = useState<Record<string,string>>({}), [reload,setReload] = useState(0);
+  const [artworkReady,setArtworkReady] = useState(false);
+  const usedInitialBoot = useRef(Boolean(boot));
   const [todayHistory,setTodayHistory] = useState({completed:false,overdue:false});
   const todayScrollRef=useRef<HTMLDivElement>(null);
   const rootRef=useRef<HTMLElement>(null),canvasRef=useRef<HTMLCanvasElement>(null),motion=useRef<ReturnType<typeof createSceneMotion>|null>(null);
@@ -41,6 +58,15 @@ export default function SceneHome({ nativeSection, active=true, onHomeRead, onRe
   useEffect(()=>{
     let alive = true;
     if(!active)return;
+    if(reload===0&&usedInitialBoot.current){
+      usedInitialBoot.current=false;
+      onHomeRead(true);
+      markStartupStage('home-data-ready');
+      if(!coach){
+        void getCoach('global').then(v=>{if(alive)setCoach(v)}).catch(e=>{if(alive)setErrors(old=>({...old,coach:e instanceof Error?e.message:'读取失败，请重试。'}))});
+      }
+      return ()=>{alive=false;};
+    }
     setErrors({});
     const failed = (key:string,cause:unknown) => {if(alive)setErrors(old=>({...old,[key]:cause instanceof Error?cause.message:'读取失败，请重试。'}));};
     const homeRead=homeOverview(deviceZone()).then(v=>{if(alive)setOverview(v);}).catch(e=>failed('overview',e));
@@ -48,18 +74,24 @@ export default function SceneHome({ nativeSection, active=true, onHomeRead, onRe
     void Promise.all([homeRead,statsRead]).then(()=>{
       if(!alive)return;
       onHomeRead(true);
-      try{(window as Window & {NautilusStartup?:{mark:(s:string)=>void}}).NautilusStartup?.mark(reload===0?'home-data-ready':'home-refresh-ready');}catch{/* optional native telemetry */}
+      markStartupStage(reload===0?'home-data-ready':'home-refresh-ready');
       return getCoach('global').then(v=>{if(alive)setCoach(v)}).catch(e=>failed('coach',e));
     });
     void getPreferences().then(v=>{if(alive){setName(v.teacher_display_name||'老师');setZone(v.statistics_timezone||deviceZone());}}).catch(e=>failed('name',e));
     return ()=>{alive=false;};
   },[active,zone,reload]);
   useEffect(()=>{
+    const dataSettled = Boolean((overview || errors.overview) && (stats || errors.stats));
+    if(active && dataSettled && artworkReady){
+      markVisualReady('home-visual-ready');
+    }
+  },[active,overview,stats,errors.overview,errors.stats,artworkReady]);
+  useEffect(()=>{
     const refresh = ()=>setReload(n=>n+1), preference = (e:Event)=>{const value=(e as CustomEvent<UserPreferences>).detail;setName(value.teacher_display_name||'老师');setZone(value.statistics_timezone||deviceZone());};
     window.addEventListener('focus',refresh);window.addEventListener('nautilus:clock-changed',refresh);window.addEventListener('nautilus:preferences-changed',preference);
     return ()=>{window.removeEventListener('focus',refresh);window.removeEventListener('nautilus:clock-changed',refresh);window.removeEventListener('nautilus:preferences-changed',preference);};
   },[]);
-  useLayoutEffect(()=>{motion.current=createSceneMotion(rootRef.current!,canvasRef.current!);return()=>{motion.current?.destroy();motion.current=null;};},[]);
+  useLayoutEffect(()=>{motion.current=createSceneMotion(rootRef.current!,canvasRef.current!,()=>setArtworkReady(true));return()=>{motion.current?.destroy();motion.current=null;};},[]);
   useLayoutEffect(()=>{if(!active){motion.current?.reset();setPanel(null)}else motion.current?.refresh()},[active]);
   useLayoutEffect(()=>{if(panel&&active&&panelRef.current)void motion.current?.open(panel,panelRef.current);},[panel]);
   useLayoutEffect(()=>{motion.current?.refresh();},[overview,stats,coach,name]);

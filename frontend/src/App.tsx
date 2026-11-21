@@ -1,6 +1,7 @@
 import './styles/native-client.css';
 import { isAndroidClient, isLocalAndroid, openServiceConnection } from './native-client';
 import { enterAndroidSession } from './android-session';
+import { initialBoot, markVisualReady } from './boot';
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Compass } from "lucide-react";
 import {
@@ -15,17 +16,21 @@ import Workspace from "./Workspace";
 
 type LoadState = "loading" | "ready" | "error";
 
+const bootAuth: AuthStatus | null =
+  initialBoot?.auth?.authenticated ? initialBoot.auth : null;
+
 let initialAuthRequest: Promise<AuthStatus> | null =
-  typeof window !== "undefined" && isLocalAndroid ? getAuthStatus() : null;
+  typeof window !== "undefined" && isLocalAndroid && !bootAuth ? getAuthStatus() : null;
 initialAuthRequest?.catch(() => {});
 
 function App() {
   const [health, setHealth] = useState<Health | null>(null);
-  const [auth, setAuth] = useState<AuthStatus | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [auth, setAuth] = useState<AuthStatus | null>(bootAuth);
+  const [loadState, setLoadState] = useState<LoadState>(bootAuth ? "ready" : "loading");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (bootAuth) return;
     const req = initialAuthRequest ?? getAuthStatus();
     initialAuthRequest = null;
     req
@@ -75,6 +80,7 @@ function LoadingScreen() {
 }
 
 function ErrorScreen({ message }: { message: string }) {
+  useEffect(() => { markVisualReady('app-visual-ready'); }, []);
   return (
     <main className={`shell shell--center${isAndroidClient ? " shell--android" : ""}`}>
       <p className="eyebrow">NAUTILUS / CONNECTION</p>
@@ -102,6 +108,7 @@ function AuthorizationScreen({
   const [accessToken, setAccessToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const nativeEntry = useRef<AbortController | null>(null);
+  useEffect(() => { markVisualReady('app-visual-ready'); }, []);
   useEffect(() => () => nativeEntry.current?.abort(), []);
 
   async function handleNativeEntry() {

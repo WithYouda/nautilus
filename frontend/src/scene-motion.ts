@@ -29,10 +29,11 @@ function loadPicture(name:Painting){
   })().catch(error=>{pictures.delete(name);throw error});
   pictures.set(name,decoded);return decoded;
 }
-export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
+if(typeof window!=='undefined'){void loadPicture('home').catch(()=>{});}
+export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement, onArtworkReady?:()=>void) {
   const renderState={progress:0,radius:0,band:0};
   Object.assign(root,{sceneMotionState:renderState});
-  const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true})!;
+  const ctx=canvas.getContext('2d',{alpha:false})!;
   const modules=Array.from(root.querySelectorAll<HTMLElement>('.scene-module'));
   const headings=modules.map(m=>m.querySelector<HTMLElement>('.scene-title')!);
   const bodies=modules.map(m=>Array.from(m.children).filter(e=>!e.classList.contains('scene-title')) as HTMLElement[]);
@@ -43,7 +44,7 @@ export function createSceneMotion(root:HTMLElement, canvas:HTMLCanvasElement) {
   let frame=0, progress=0, focus:ScenePanel='records', alive=true;
   let width=412,height=915,recordsExtra=0,sx=1,ky=1,dpr=1,panel:HTMLElement|null=null;
   let bases:Point[]=[],dest={x:32,y:32},readingLift=0;
-  async function prepare(name:Painting){try{const bitmap=await loadPicture(name);if(alive){imgs[name]=bitmap;draw();if(name==='home')root.dataset.artworkReady='true'}}catch{/* Keep the controls usable when an illustration cannot be decoded. */}}
+  async function prepare(name:Painting){try{const bitmap=await loadPicture(name);if(alive){imgs[name]=bitmap;draw();if(name==='home'){root.dataset.artworkReady='true';onArtworkReady?.();}}}catch{if(alive&&name==='home')onArtworkReady?.();/* Keep the controls usable when an illustration cannot be decoded. */}}
   void prepare('home');
   const center={x:206,y:457.5},focal=740,aspect=742.64/334;
   function framePainting(x:number,top:number,w:number){

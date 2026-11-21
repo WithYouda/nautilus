@@ -417,6 +417,92 @@ final class NativeFastApi {
         }
     }
 
+    /**
+     * Build a strictly non-secret initial home bootstrap JSON payload for direct
+     * inline injection into index.html during cold boot, eliminating sequential
+     * auth -> overview/statistics/preferences/coach roundtrips and loading flashes.
+     */
+    String buildBootPayload(Map<String, String> headers) {
+        try {
+            File base = context.getFilesDir().getCanonicalFile();
+            File root = resolveWorkspace(base);
+            if (root == null) return null;
+            File mainFile = child(root, "nautilus.sqlite3");
+            File learningFile = child(root, "learning.sqlite3");
+            if (!mainFile.isFile() || !learningFile.isFile()) return null;
+            if (!dbReady(root, mainFile) || !dbReady(root, learningFile)) return null;
+
+            String cookieHeader = headers == null ? null : headers.get("cookie");
+            if (cookieHeader == null || !cookieHeader.contains("nautilus_session=")) return null;
+
+            try (SQLiteDatabase main = openReadOnly(mainFile)) {
+                JSONObject identity = authenticate(main, cookieHeader);
+                if (identity == null) return null;
+                String owner = identity.getString("id");
+                File credDir = child(root, "runtime/credentials");
+
+                JSONObject prefObj = null;
+                ApiResponse prefWarm = readWarmCache(root, mainFile, learningFile, owner, "/api/preferences", "");
+                if (prefWarm != null && prefWarm.status == 200 && prefWarm.body != null) {
+                    prefObj = new JSONObject(new String(prefWarm.body, StandardCharsets.UTF_8));
+                } else {
+                    prefObj = readPreferencesLive(credDir, owner);
+                }
+
+                String deviceTz = ZoneId.systemDefault().getId();
+                String prefTz = prefObj.isNull("statistics_timezone") ? "" : prefObj.optString("statistics_timezone", "");
+                String statsTz = !prefTz.isEmpty() ? prefTz : deviceTz;
+                ZoneId statsZone;
+                try { statsZone = ZoneId.of(statsTz); } catch (Exception e) { statsZone = ZoneId.systemDefault(); statsTz = statsZone.getId(); }
+                String anchor = LocalDate.now(statsZone).toString();
+
+                JSONObject overviewObj = null;
+                ApiResponse overviewWarm = readWarmCache(root, mainFile, learningFile, owner,
+                    "/api/learning/home/overview", "timezone=" + queryEncode(deviceTz));
+                if (overviewWarm != null && overviewWarm.status == 200 && overviewWarm.body != null) {
+                    overviewObj = new JSONObject(new String(overviewWarm.body, StandardCharsets.UTF_8));
+                }
+
+                JSONObject coachObj = null;
+                ApiResponse coachWarm = readWarmCache(root, mainFile, learningFile, owner,
+                    "/api/learning/coach", "scope=global");
+                if (coachWarm != null && coachWarm.status == 200 && coachWarm.body != null) {
+                    coachObj = new JSONObject(new String(coachWarm.body, StandardCharsets.UTF_8));
+                }
+
+                JSONObject statsObj;
+                try (SQLiteDatabase learning = openReadOnly(learningFile)) {
+                    if (overviewObj == null) {
+                        overviewObj = readHomeOverviewLive(main, learning, owner, deviceTz);
+                    }
+                    if (coachObj == null) {
+                        coachObj = readCoachViewMinimal(learning, owner);
+                    }
+                    Map<String, String> statsParams = new HashMap<>();
+                    statsParams.put("kind", "week");
+                    statsParams.put("anchor", anchor);
+                    statsParams.put("timezone", statsTz);
+                    ApiResponse statsRes = handleStatistics(learning, owner, statsParams);
+                    if (statsRes == null || statsRes.status != 200 || statsRes.body == null) return null;
+                    statsObj = new JSONObject(new String(statsRes.body, StandardCharsets.UTF_8));
+                }
+
+                JSONObject boot = new JSONObject()
+                    .put("device_zone", deviceTz)
+                    .put("stats_zone", statsTz)
+                    .put("anchor", anchor)
+                    .put("auth", new JSONObject().put("authenticated", true).put("identity", identity))
+                    .put("preferences", prefObj)
+                    .put("overview", overviewObj)
+                    .put("stats", statsObj);
+                if (coachObj != null) boot.put("coach", coachObj);
+                return boot.toString();
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     ApiResponse handle(String method, String path, String query, Map<String, String> headers, byte[] body) {
         if ("/api/health".equals(path) && ("GET".equals(method) || "HEAD".equals(method))) {
             return ApiResponse.json(200, "{\"status\":\"ok\",\"version\":\"0.1.0\",\"service\":\"nautilus-backend\",\"mode\":\"native-fast-path\"}");

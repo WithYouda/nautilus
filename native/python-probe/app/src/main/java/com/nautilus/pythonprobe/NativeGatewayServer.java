@@ -256,6 +256,9 @@ final class NativeGatewayServer {
             writeSimpleResponse(404, "Not Found", "text/plain", "Not Found".getBytes(StandardCharsets.UTF_8), null, out, "HEAD".equals(req.method));
             return;
         }
+        if (isHtml && "/index.html".equals(path) && backendPort == 0 && !"HEAD".equals(req.method)) {
+            bytes = injectColdBootPayload(bytes, req.headers);
+        }
         String mime = mimeType(path);
         Map<String, String> extra = new LinkedHashMap<>();
         if (isHtml) {
@@ -267,6 +270,27 @@ final class NativeGatewayServer {
             extra.put("Cache-Control", "no-cache");
         }
         writeSimpleResponse(200, "OK", mime, bytes, extra, out, "HEAD".equals(req.method));
+    }
+
+    private byte[] injectColdBootPayload(byte[] htmlBytes, Map<String, String> headers) {
+        try {
+            String bootJson = fastApi.buildBootPayload(headers);
+            if (bootJson == null || bootJson.isEmpty()) return htmlBytes;
+            String safeJson = bootJson
+                .replace("</", "<\\/")
+                .replace("<!--", "<\\!--")
+                .replace("\u2028", "\\u2028")
+                .replace("\u2029", "\\u2029");
+            String html = new String(htmlBytes, StandardCharsets.UTF_8);
+            int idx = html.indexOf("</head>");
+            if (idx < 0) return htmlBytes;
+            String injected = html.substring(0, idx)
+                + "<script>window.__NAUTILUS_BOOT__=" + safeJson + ";</script>"
+                + html.substring(idx);
+            return injected.getBytes(StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {
+            return htmlBytes;
+        }
     }
 
     private byte[] readAssetBytes(String assetPath) {

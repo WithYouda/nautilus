@@ -70,12 +70,16 @@ public class LocalAppActivity extends Activity {
     private long launchStartedMs;
 
     private FrameLayout root;
+    private View whiteMask;
+    private Object heldSplashView;
+    private boolean firstContentRevealed;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable revealWatchdog;
     private LinearLayout launchPanel;
     private TextView launchText;
     private TextView launchPhase;
     private Button retryLaunch;
     private AnimatedVectorDrawable orbit;
-    private int contentDisplayMode;
 
     private ServiceConnection connection;
     private boolean bound;
@@ -98,6 +102,8 @@ public class LocalAppActivity extends Activity {
 
     private void showLaunch() {
         if (launchPanel != null) return;
+        dismissSplashOverlay(true);
+        if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
         launchPanel = new LinearLayout(this);
         launchPanel.setOrientation(LinearLayout.VERTICAL);
         launchPanel.setGravity(Gravity.CENTER);
@@ -158,17 +164,33 @@ public class LocalAppActivity extends Activity {
         setTheme(theme != 0 ? theme : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
-        if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
-        else overridePendingTransition(0, 0);
+        // Set preferred high-refresh display mode ONCE before first frame so 120Hz OLED
+        // devices never switch scanout modes mid-launch (which causes a visible screen flash).
+        applyPreferredDisplayModeOnce();
         current = new java.lang.ref.WeakReference<>(this);
         getWindow().setStatusBarColor(Color.WHITE);
         getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSplashScreen().setOnExitAnimationListener(splashView -> {
+                if (isFinishing() || isDestroyed() || firstContentRevealed || launchPanel != null) {
+                    splashView.remove();
+                    return;
+                }
+                heldSplashView = splashView;
+            });
+        }
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.WHITE);
         root.setFitsSystemWindows(true);
+        // Keep an opaque white mask over the WebView until the first pixel-final home frame
+        // (real data + decoded artwork on canvas) has been uploaded to the GPU compositor.
+        whiteMask = new View(this);
+        whiteMask.setBackgroundColor(Color.WHITE);
+        root.addView(whiteMask, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        scheduleRevealWatchdog(3000);
 
         // Route B parallel startup at t=0ms:
         // 1. Bind native loopback gateway & check daily fast-boot readiness
@@ -204,6 +226,83 @@ public class LocalAppActivity extends Activity {
         startLocalRuntime();
     }
 
+    private void applyPreferredDisplayModeOnce() {
+        try {
+            Display display = getWindowManager().getDefaultDisplay();
+            if (display == null) return;
+            Display.Mode active = display.getMode(), preferred = active;
+            for (Display.Mode candidate : display.getSupportedModes()) {
+                if (candidate.getPhysicalWidth() == active.getPhysicalWidth()
+                        && candidate.getPhysicalHeight() == active.getPhysicalHeight()
+                        && candidate.getRefreshRate() <= 120.5f
+                        && candidate.getRefreshRate() > preferred.getRefreshRate()) {
+                    preferred = candidate;
+                }
+            }
+            if (preferred.getModeId() != active.getModeId()) {
+                WindowManager.LayoutParams params = getWindow().getAttributes();
+                params.preferredDisplayModeId = preferred.getModeId();
+                getWindow().setAttributes(params);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void scheduleRevealWatchdog(long delayMs) {
+        if (revealWatchdog != null) mainHandler.removeCallbacks(revealWatchdog);
+        revealWatchdog = () -> {
+            revealWatchdog = null;
+            if (!firstContentRevealed && web != null && (retryLaunch == null || retryLaunch.getVisibility() != View.VISIBLE)) {
+                revealFirstContent();
+            }
+        };
+        mainHandler.postDelayed(revealWatchdog, delayMs);
+    }
+
+    private void dismissSplashOverlay(boolean instant) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        Object raw = heldSplashView;
+        heldSplashView = null;
+        if (!(raw instanceof android.window.SplashScreenView)) return;
+        android.window.SplashScreenView splash = (android.window.SplashScreenView) raw;
+        if (instant || !ValueAnimator.areAnimatorsEnabled()) {
+            try { splash.remove(); } catch (Throwable ignored) {}
+            return;
+        }
+        splash.animate().alpha(0f).setDuration(90L).withEndAction(() -> {
+            try { splash.remove(); } catch (Throwable ignored) {}
+        }).start();
+    }
+
+    private void onWebVisualReady(String stage) {
+        if (isFinishing() || isDestroyed() || firstContentRevealed || web == null) return;
+        LocalRuntimeService.recordHostTime(stage, SystemClock.elapsedRealtime() - launchStartedMs);
+        scheduleRevealWatchdog(250);
+        final WebView target = web;
+        target.postVisualStateCallback(2, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) {
+                if (target == web && !isFinishing() && !isDestroyed()) {
+                    revealFirstContent();
+                }
+            }
+        });
+    }
+
+    private void revealFirstContent() {
+        if (firstContentRevealed || isFinishing() || isDestroyed()) return;
+        firstContentRevealed = true;
+        if (revealWatchdog != null) {
+            mainHandler.removeCallbacks(revealWatchdog);
+            revealWatchdog = null;
+        }
+        if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
+        if (retryLaunch == null || retryLaunch.getVisibility() != View.VISIBLE) {
+            if (orbit != null) orbit.stop();
+            if (launchPanel != null && launchPanel.getParent() == root) root.removeView(launchPanel);
+        }
+        dismissSplashOverlay(false);
+        LocalRuntimeService.recordHostTime("first-reveal", SystemClock.elapsedRealtime() - launchStartedMs);
+    }
+
     private void startRenderer() {
         if (rendererStarting || isFinishing() || isDestroyed()) return;
         rendererStarting = true;
@@ -229,6 +328,13 @@ public class LocalAppActivity extends Activity {
     private void maybeOpenFastWebView() {
         if (isFinishing() || isDestroyed() || hostProblem != null) return;
         if (web != null || !gatewayChecked || !rendererReady || !canFastBoot || gatewayOrigin == null) return;
+        String existing = CookieManager.getInstance().getCookie(gatewayOrigin);
+        if (existing == null || !existing.contains("nautilus_session=")) {
+            // Without a persisted session cookie (e.g. first open before Python issues one),
+            // wait cleanly for Python instead of flashing an unauthenticated screen and reloading.
+            showLaunch();
+            return;
+        }
         try {
             open(gatewayOrigin, null);
         } catch (RuntimeException | LinkageError failure) {
@@ -333,17 +439,6 @@ public class LocalAppActivity extends Activity {
     }
 
     private void open(String origin, String cookie) {
-        Display display = getWindowManager().getDefaultDisplay();
-        Display.Mode active = display.getMode(), preferred = active;
-        for (Display.Mode candidate : display.getSupportedModes()) {
-            if (candidate.getPhysicalWidth() == active.getPhysicalWidth()
-                    && candidate.getPhysicalHeight() == active.getPhysicalHeight()
-                    && candidate.getRefreshRate() <= 120.5f
-                    && candidate.getRefreshRate() > preferred.getRefreshRate()) {
-                preferred = candidate;
-            }
-        }
-        contentDisplayMode = preferred.getModeId();
         localOrigin = origin;
         advanceLaunch("打开学习首页");
         if (web != null) { root.removeView(web); web.destroy(); }
@@ -385,17 +480,9 @@ public class LocalAppActivity extends Activity {
                 Uri uri = Uri.parse(url);
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
                 LocalRuntimeService.recordHostTime("page-finished", SystemClock.elapsedRealtime() - launchStartedMs);
-                view.postVisualStateCallback(1, new WebView.VisualStateCallback() {
-                    @Override public void onComplete(long id) {
-                        if (view == web && (retryLaunch == null || retryLaunch.getVisibility() != View.VISIBLE)) {
-                            if (orbit != null) orbit.stop();
-                            if (launchPanel != null && launchPanel.getParent() == root) root.removeView(launchPanel);
-                            WindowManager.LayoutParams params = getWindow().getAttributes();
-                            params.preferredDisplayModeId = contentDisplayMode;
-                            getWindow().setAttributes(params);
-                        }
-                    }
-                });
+                // Keep splash/white mask up until JS reports home-visual-ready / app-visual-ready;
+                // tighten fallback timer so non-home or error pages always reveal promptly.
+                if (!firstContentRevealed) scheduleRevealWatchdog(750);
                 if (pythonAttached) deliverClientInventory();
             }
 
@@ -564,8 +651,11 @@ public class LocalAppActivity extends Activity {
         @JavascriptInterface public void tick(String token) { if (allowed(token)) clock.tick(); }
         @JavascriptInterface public void notifications(String token) { if (allowed(token)) clock.notifications(); }
         @JavascriptInterface public void startupMark(String token, String stage) {
-            if (allowed(token) && ("home-data-ready".equals(stage) || "home-refresh-ready".equals(stage))) {
+            if (!allowed(token) || stage == null) return;
+            if ("home-data-ready".equals(stage) || "home-refresh-ready".equals(stage)) {
                 LocalRuntimeService.recordHostTime(stage, SystemClock.elapsedRealtime() - launchStartedMs);
+            } else if ("home-visual-ready".equals(stage) || "app-visual-ready".equals(stage)) {
+                runOnUiThread(() -> onWebVisualReady(stage));
             }
         }
         @JavascriptInterface public synchronized void armFilePicker(String token) { if (allowed(token)) fileGesture = SystemClock.elapsedRealtime(); }
@@ -765,6 +855,11 @@ public class LocalAppActivity extends Activity {
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         if (orbit != null) orbit.stop();
+        if (revealWatchdog != null) {
+            mainHandler.removeCallbacks(revealWatchdog);
+            revealWatchdog = null;
+        }
+        dismissSplashOverlay(true);
         waitingForRenderer = null;
         super.onDestroy();
     }

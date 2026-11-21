@@ -1,4 +1,10 @@
 <resources>
+    <style name="LocalWorkspace" parent="LocalHomeBase">
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
     <style name="LocalHomeLaunch" parent="LocalHomeBase">
         <!-- Retain the launcher until the first data-backed frame; the content itself is opaque. -->
         <item name="android:windowIsTranslucent">true</item>

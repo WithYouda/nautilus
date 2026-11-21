@@ -1,5 +1,6 @@
 import { useInteractiveDraftMaintenance } from "./interactive-drafts";
 import { isAndroidClient } from './native-client';
+import { initialBoot, markVisualReady } from './boot';
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { SyncUpdates } from './SyncUpdates';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -79,7 +80,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   const interactiveDraftError = useInteractiveDraftMaintenance(identity?.id ?? null);
   const [view,setView]=useState<View>(restoredView),[room,setRoom]=useState<RoomEntry|null>(restoredRoom),[pageKey,setPageKey]=useState(0);
   const [provider,setProvider]=useState<AiProvider|null>(null),[providerOpen,setProviderOpen]=useState(false),[searchOpen,setSearchOpen]=useState(false),[settingsOpen,setSettingsOpen]=useState(false),[settingsSection,setSettingsSection]=useState<SettingsSection>('general');
-  const [opening,setOpening]=useState(false),[error,setError]=useState(''),[teacher,setTeacher]=useState('老师'),[creation,setCreation]=useState<{planId?:string}|null>(null);
+  const [opening,setOpening]=useState(false),[error,setError]=useState(''),[teacher,setTeacher]=useState(initialBoot?.preferences?.teacher_display_name||'老师'),[creation,setCreation]=useState<{planId?:string}|null>(null);
   const epoch=useRef(0), lock=useRef(false), coachRequest=useRef<string|null>(null);
   const active=room?'room':view;
   const params=new URLSearchParams(window.location.search);
@@ -107,8 +108,9 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   },[auxReady]);
   useForegroundBalances(auxReady);
   const needsProvider=!!room||settingsOpen||providerOpen||searchOpen;
+  useEffect(()=>{if(!showHome)markVisualReady('app-visual-ready');},[showHome]);
   useEffect(()=>{if(!needsProvider)return;let live=true;getAiProvider().then(v=>{if(live)setProvider(v.provider)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[needsProvider]);
-  useEffect(()=>{void getPreferences().then(v=>setTeacher(v.teacher_display_name||'老师')).catch(e=>setError(e.message));},[]);
+  useEffect(()=>{if(initialBoot?.preferences)return;void getPreferences().then(v=>setTeacher(v.teacher_display_name||'老师')).catch(e=>setError(e.message));},[]);
   useEffect(()=>{
     const preference=(e:Event)=>setTeacher((e as CustomEvent<UserPreferences>).detail.teacher_display_name||'老师');
     const settings=(section:SettingsSection)=>()=>{setSettingsSection(section);setSettingsOpen(true);};
