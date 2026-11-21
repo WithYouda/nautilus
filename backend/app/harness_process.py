@@ -19,18 +19,73 @@ from .learning_domain import DomainError
 from .providers import ProviderError
 
 
+class _NullStderr:
+    async def read(self, _n: int = -1) -> bytes:
+        return b""
+
+
+class _WarmHarnessHandle:
+    """Loopback relay handle presenting the subprocess surface for a pre-warmed child."""
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.stdout = reader
+        self.stdin = writer
+        self.stderr = _NullStderr()
+        self._closed = False
+
+    async def wait(self) -> int:
+        if not self._closed:
+            self._closed = True
+            try:
+                self.stdin.close()
+                await self.stdin.wait_closed()
+            except Exception:
+                pass
+        return 0
+
+    def terminate(self) -> None:
+        try:
+            self.stdin.close()
+        except Exception:
+            pass
+
+    def kill(self) -> None:
+        self.terminate()
+
+
+async def _claim_warm_harness():
+    if os.environ.get("NAUTILUS_ANDROID_WARM_HARNESS") != "1":
+        return None
+    try:
+        from java import jclass
+        raw = jclass("com.nautilus.pythonprobe.LocalRuntimeService").claimWarmHarness()
+        if not raw:
+            return None
+        info = json.loads(str(raw))
+        port = int(info["port"])
+        token = str(info["token"])
+        reader, writer = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", port), timeout=2.0)
+        writer.write((token + "\n").encode("ascii"))
+        await writer.drain()
+        return _WarmHarnessHandle(reader, writer)
+    except Exception:
+        return None
+
+
 async def run_harness(session: HarnessModelSession, *, executable: Path, script: Path,
                       cancel: asyncio.Event | None = None, on_chunk: Callable[[dict], None] | None = None,
                       on_activity: Callable[[dict], None] | None = None,
                       timeout: float | None = None) -> dict:
     """Run one original-core child; drain active provider/tools before returning."""
     try:
-        process = await asyncio.create_subprocess_exec(
-            str(executable), str(script), stdin=asyncio.subprocess.PIPE,
-            env={name: os.environ[name] for name in (
-                'PATH', 'SystemRoot', 'WINDIR', 'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL',
-                'LD_LIBRARY_PATH', 'ANDROID_ROOT', 'ANDROID_DATA') if name in os.environ},
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        process = await _claim_warm_harness()
+        if process is None:
+            process = await asyncio.create_subprocess_exec(
+                str(executable), str(script), stdin=asyncio.subprocess.PIPE,
+                env={name: os.environ[name] for name in (
+                    'PATH', 'SystemRoot', 'WINDIR', 'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL',
+                    'LD_LIBRARY_PATH', 'ANDROID_ROOT', 'ANDROID_DATA', 'NODE_COMPILE_CACHE') if name in os.environ},
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except BaseException as error:
         session.close()
         if session.journal:

@@ -1,28 +1,50 @@
 package com.nautilus.pythonprobe;
 
-import android.app.Service;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.pm.ServiceInfo;
-import org.json.JSONArray;
-import android.content.Intent;
+import android.app.Service;
 import android.content.Context;
-import android.os.*;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.SystemClock;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
-import java.io.*;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.StandardCopyOption;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Private application host; foreground only while accepted answers are running. */
 public class LocalRuntimeService extends Service {
-    private static Context application;
+    private static volatile Context application;
     private static volatile LocalRuntimeService instance;
+    private static volatile NativeGatewayServer gateway;
+    private static final Object GATEWAY_LOCK = new Object();
+    private static final Object PYODIDE_LOCK = new Object();
+    private static final ExecutorService FAST_COMMIT_WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "nautilus-fast-commit");
+        t.setDaemon(true);
+        return t;
+    });
+
     private static final String HOLD = "com.nautilus.KEEP_GENERATING";
     private static final String STOP = "com.nautilus.STOP_GENERATING";
     private static final String CHANNEL = "learning-generation";
@@ -30,6 +52,7 @@ public class LocalRuntimeService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String generations = "[]";
     private boolean foreground;
+    private volatile boolean pythonServing;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
@@ -37,70 +60,206 @@ public class LocalRuntimeService extends Service {
         int kind = message.what;
         if (kind != 1 && kind != 2 && kind != 3) return true;
         String requestId = message.getData().getString("requestId");
+        long launchEpoch = message.getData().getLong("launchEpoch", SystemClock.elapsedRealtime());
         worker.execute(() -> {
             Bundle data = new Bundle();
             data.putString("requestId", requestId);
             String stage = "assets";
             try {
+                boolean useGateway = !getPackageName().equals("com.nautilus.pythonprobe");
+                NativeGatewayServer gw = useGateway ? ensureGatewayInstance(this) : null;
                 if (kind == 3) {
+                    if (gw != null) gw.detachBackend();
+                    pythonServing = false;
                     File assets = prepareBundledAssets(this);
                     stage = "import-restart";
-                    data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
-                        getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId).toString());
+                    String launchJson = gw != null
+                        ? Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
+                            getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId, gw.origin()).toString()
+                        : Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
+                            getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId).toString();
+                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    data.putString("launch", launchJson);
                 } else if (kind == 2) {
                     stage = "reauthorize";
                     if (!Python.isStarted()) throw new IllegalStateException();
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
                 } else {
+                    // Keep Python startup at background priority during cold boot so Chromium UI,
+                    // NativeGatewayServer, and libharness_runner.so get uncontended foreground CPU.
+                    try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
+                    catch (Throwable ignored) {}
                     long started = SystemClock.elapsedRealtime();
                     File assets = prepareBundledAssets(this);
                     started = recordStartupTime("assets", started);
-                    notifyLaunchPhase(reply,1);
+                    notifyLaunchPhase(reply, 1);
                     stage = "python";
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
                     started = recordStartupTime("python-start", started);
-                    notifyLaunchPhase(reply,2);
+                    notifyLaunchPhase(reply, 2);
+                    try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT); }
+                    catch (Throwable ignored) {}
                     stage = "host";
                     com.chaquo.python.PyObject host = Python.getInstance().getModule(hostModule());
                     started = recordStartupTime("host-module", started);
-                    data.putString("launch", host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString());
+                    String launchJson = gw != null
+                        ? host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), null, gw.origin()).toString()
+                        : host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString();
                     recordStartupTime("host-start-total", started);
+                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    data.putString("launch", launchJson);
                 }
             } catch (Throwable failure) {
                 android.util.Log.w("NautilusRuntime", stage + " failed (" + failure.getClass().getSimpleName() + ")");
+                NativeGatewayServer gw = gateway;
+                if (gw != null && !gw.isBackendAttached()) {
+                    gw.markBackendFailed("本机服务启动失败，请重新打开应用。");
+                }
                 data.putString("error", "本机服务启动失败，请重新打开应用。");
             }
-            try { Message response = Message.obtain(null, kind); response.setData(data); reply.send(response); }
-            catch (Exception ignored) { /* Closing the page does not publish a token elsewhere. */ }
+            try {
+                Message response = Message.obtain(null, kind);
+                response.setData(data);
+                reply.send(response);
+            } catch (Exception ignored) { /* Closing the page does not publish a token elsewhere. */ }
         });
         return true;
     }));
+
+    private void attachPythonBackend(NativeGatewayServer gw, String launchJson, long launchEpoch) throws Exception {
+        pythonServing = true;
+        flushPendingNativeData();
+        if (gw != null) {
+            JSONObject obj = new JSONObject(launchJson);
+            int backendPort = obj.optInt("backend_port", 0);
+            if (backendPort > 0) {
+                gw.attachBackend(backendPort);
+                recordHostTime("python-attached", SystemClock.elapsedRealtime() - launchEpoch);
+            }
+        }
+    }
+
+    private static void flushPendingNativeData() {
+        if (!Python.isStarted()) return;
+        try {
+            com.chaquo.python.PyObject mod = Python.getInstance().getModule("local_runtime");
+            for (NativeFastApi.PendingBalance b : NativeFastApi.pendingBalances()) {
+                try {
+                    mod.callAttr("record_native_balance", b.providerId, b.binding, b.snapshotJson);
+                } catch (Throwable ignored) {}
+            }
+            for (NativeFastApi.FastRun run : NativeFastApi.completedUncommittedRuns()) {
+                try {
+                    boolean ok = mod.callAttr("commit_native_run", run.commitPayloadJson().toString()).toBoolean();
+                    if (ok) NativeFastApi.markRunCommitted(run.runId);
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    static void notifyFastRunFinished(NativeFastApi.FastRun run) {
+        LocalRuntimeService svc = instance;
+        if (svc == null || !svc.pythonServing || !Python.isStarted()) return;
+        FAST_COMMIT_WORKER.execute(() -> {
+            try {
+                com.chaquo.python.PyObject mod = Python.getInstance().getModule("local_runtime");
+                boolean ok = mod.callAttr("commit_native_run", run.commitPayloadJson().toString()).toBoolean();
+                if (ok) NativeFastApi.markRunCommitted(run.runId);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    public static String ensureGateway(Context context) throws IOException {
+        if (application == null && context != null) application = context.getApplicationContext();
+        return ensureGatewayInstance(context.getApplicationContext()).origin();
+    }
+
+    private static NativeGatewayServer ensureGatewayInstance(Context context) throws IOException {
+        NativeGatewayServer current = gateway;
+        if (current != null) return current;
+        synchronized (GATEWAY_LOCK) {
+            if (gateway == null) gateway = new NativeGatewayServer(context);
+            return gateway;
+        }
+    }
+
+    public static void warmupHarness(Context context, long launchEpochMs) {
+        if (application == null && context != null) application = context.getApplicationContext();
+        try {
+            File assetsWeb = prepareBundledAssets(context.getApplicationContext());
+            File bridge = new File(assetsWeb.getParentFile(), "harness-core/bridge.mjs");
+            if (bridge.isFile()) {
+                WarmHarnessPool.warmup(context.getApplicationContext(), bridge, launchEpochMs);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static String claimWarmHarness() {
+        return WarmHarnessPool.claimRelay();
+    }
+
+    public static boolean isHarnessReady() {
+        return WarmHarnessPool.isReady();
+    }
+
+    public static String nodeCompileCacheDir() {
+        if (application == null) return "";
+        return WarmHarnessPool.ensureCompileCache(application).getAbsolutePath();
+    }
+
+    public static void ensurePyodideAssets() throws Exception {
+        Context ctx = application;
+        if (ctx == null) throw new IllegalStateException("Runtime context unavailable");
+        File current = currentBundledDir(ctx);
+        File pyodide = new File(current, "pyodide");
+        File marker = new File(pyodide, ".complete");
+        if (marker.isFile()) return;
+        synchronized (PYODIDE_LOCK) {
+            if (marker.isFile()) return;
+            File staging = new File(current, "pyodide-staging");
+            deleteAssetTree(staging);
+            byte[] buffer = new byte[65536];
+            copyAssets(ctx, "pyodide", staging, buffer);
+            Files.write(new File(staging, ".complete").toPath(), new byte[]{'1'});
+            deleteAssetTree(pyodide);
+            Files.move(staging.toPath(), pyodide.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        }
+    }
+
     private void notifyLaunchPhase(Messenger reply, int phase) {
-        try { reply.send(Message.obtain(null,4,phase,0)); }
+        try { reply.send(Message.obtain(null, 4, phase, 0)); }
         catch (android.os.RemoteException ignored) { /* Activity closed during startup. */ }
     }
+
     private long recordStartupTime(String stage, long started) {
         long now = SystemClock.elapsedRealtime();
         recordHostTime(stage, now - started);
         return now;
     }
+
     public static void recordHostTime(String stage, long milliseconds) {
         if (application != null && ((application.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 || android.util.Log.isLoggable("NautilusRuntime", android.util.Log.DEBUG))) {
             android.util.Log.i("NautilusRuntime", "startup " + stage + " " + milliseconds + "ms");
         }
     }
+
     private String hostModule() { return getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime"; }
+
     @Override public void onCreate() {
-        super.onCreate(); application = getApplicationContext(); instance = this;
+        super.onCreate();
+        application = getApplicationContext();
+        instance = this;
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "回答生成", NotificationManager.IMPORTANCE_LOW));
     }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && STOP.equals(intent.getAction())) stopAnswers(intent.getStringExtra("runs"));
         else if (!foreground) stopSelf(startId);
         return START_NOT_STICKY;
     }
+
     private void stopAnswers(String snapshot) {
         if (snapshot == null) return;
         worker.execute(() -> {
@@ -110,14 +269,18 @@ public class LocalRuntimeService extends Service {
             }
         });
     }
+
     public static void generationState(String value) {
         LocalRuntimeService service = instance;
         if (service != null) service.main.post(() -> { if (instance == service) service.showGeneration(value); });
     }
+
     public static void clockState(String value) {
         if (application != null) StudyClockAlarm.update(application, value);
     }
+
     public static boolean generating() { return instance != null && !"[]".equals(instance.generations); }
+
     private void showGeneration(String value) {
         if (generations.equals(value)) return;
         generations = value;
@@ -125,7 +288,9 @@ public class LocalRuntimeService extends Service {
         try { count = new JSONArray(value).length(); } catch (Exception error) { return; }
         if (count == 0) {
             if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
-            foreground = false; stopSelf(); return;
+            foreground = false;
+            stopSelf();
+            return;
         }
         LocalAppActivity.requestGenerationNotifications();
         Intent open = new Intent(this, LocalAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -145,18 +310,26 @@ public class LocalRuntimeService extends Service {
             android.widget.Toast.makeText(this, "暂时无法继续后台生成，请重新打开后重试", android.widget.Toast.LENGTH_LONG).show();
         }
     }
+
     @Override public void onTimeout(int startId, int foregroundServiceType) {
         stopAnswers(generations);
-        stopForeground(STOP_FOREGROUND_REMOVE); foreground = false; stopSelf();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        foreground = false;
+        stopSelf();
     }
+
     @Override public IBinder onBind(Intent intent) { return requests.getBinder(); }
+
     public static void acceptInventory(String browser) {
         if (application == null || !Python.isStarted()) return;
         String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
         Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
     }
+
     public static Context runtimeContext() { return application; }
+
     public static String harnessExecutable() throws IOException {
+        if (application == null) return null;
         File directory = new File(application.getApplicationInfo().nativeLibraryDir).getCanonicalFile();
         File runner = new File(directory, "libharness_runner.so").getCanonicalFile();
         if (!runner.exists()) return null; // Standalone Python probes omit the core.
@@ -164,27 +337,34 @@ public class LocalRuntimeService extends Service {
                 || !runner.canExecute() || runner.canWrite()) throw new SecurityException("Invalid installed harness runner");
         return runner.getAbsolutePath();
     }
+
     public static PyodideExecutor pythonExecutor() {
         if (application == null) throw new IllegalStateException();
         return new PyodideExecutor(application);
     }
+
     public static SearchScriptExecutor searchExecutor() {
         if (application == null) throw new IllegalStateException();
         return new SearchScriptExecutor(application);
     }
+
     public static boolean requestInventory(String token) { return LocalAppActivity.requestInventory(token); }
+
     public static SafVaultAccess vaultPlatform() {
         if (application == null) throw new IllegalStateException();
         return new SafVaultAccess(application);
     }
+
     public static void deliverInventory(String token, String browser) {
         if (application == null || !Python.isStarted()) return;
         Python.getInstance().getModule("local_runtime").callAttr("deliver_inventory", token, browser, SyncPlatform.draftValues(application));
     }
+
     public static String syncLaunchMetadata() throws Exception {
         if (application == null) throw new IllegalStateException();
         return SyncPlatform.launchMetadata(application);
     }
+
     public static boolean hasImportDrafts(String owner) {
         if (application == null) return true;
         for (java.util.Map.Entry<String, ?> entry : application.getSharedPreferences("device-drafts", MODE_PRIVATE).getAll().entrySet()) {
@@ -196,26 +376,37 @@ public class LocalRuntimeService extends Service {
         }
         return false;
     }
+
     public static byte[] credentialsKey(String directory) throws Exception {
         File target = new File(directory).getCanonicalFile();
         if (application == null || !target.toPath().startsWith(application.getFilesDir().getCanonicalFile().toPath())) throw new SecurityException();
         return ProtectedCredentials.load(target);
     }
-    // Android can evict individual cache files. Keep the tree private, outside
-    // both the cache and business workspace, and publish it only after a full copy.
-    private static synchronized File prepareBundledAssets(Context context) throws Exception {
+
+    private static File currentBundledDir(Context context) throws Exception {
         File root = new File(context.getNoBackupFilesDir(), "bundled-runtime");
         long installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
-        File current = new File(root, Long.toString(installed));
+        return new File(root, Long.toString(installed));
+    }
+
+    // Android can evict individual cache files. Keep the tree private, outside
+    // both the cache and business workspace, and publish it only after a full copy.
+    // Route B serves web/ directly from APK AssetManager and extracts pyodide/ lazily on first Python execution.
+    private static synchronized File prepareBundledAssets(Context context) throws Exception {
+        if (application == null && context != null) application = context.getApplicationContext();
+        File root = new File(context.getNoBackupFilesDir(), "bundled-runtime");
+        File current = currentBundledDir(context);
         File web = new File(current, "web");
         if (current.isDirectory()) return web;
         Files.createDirectories(root.toPath());
         File staging = new File(root, "staging");
         deleteAssetTree(staging);
         byte[] buffer = new byte[65536];
-        for (String name : new String[]{"web", "pyodide", "search-runtime"}) {
-            copyAssets(context, name, new File(staging, name), buffer);
+        // Standalone pythonprobe still serves web/ via Python StaticFiles; Android runtime uses AssetManager directly.
+        if (context.getPackageName().equals("com.nautilus.pythonprobe")) {
+            copyAssets(context, "web", new File(staging, "web"), buffer);
         }
+        copyAssets(context, "search-runtime", new File(staging, "search-runtime"), buffer);
         if (harnessExecutable() != null) {
             File destination = new File(staging, "harness-core");
             Files.createDirectories(destination.toPath());
@@ -235,8 +426,6 @@ public class LocalRuntimeService extends Service {
         }
         Files.move(staging.toPath(), current.toPath(), StandardCopyOption.ATOMIC_MOVE);
 
-        // Older installations used these locations exclusively for APK assets.
-        // Obsolete copies are disposable and never block launch if cleanup fails.
         File[] versions = root.listFiles();
         if (versions != null) for (File version : versions) {
             if (!version.equals(current)) deleteOldAssets(version);
@@ -246,10 +435,12 @@ public class LocalRuntimeService extends Service {
         deleteOldAssets(new File(context.getFilesDir(), "search-runtime"));
         return web;
     }
+
     private static void deleteOldAssets(File path) {
         try { deleteAssetTree(path); }
         catch (IOException ignored) { /* The current assets are already installed. */ }
     }
+
     private static void deleteAssetTree(File path) throws IOException {
         if (Files.isDirectory(path.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             File[] children = path.listFiles();
@@ -258,6 +449,7 @@ public class LocalRuntimeService extends Service {
         }
         Files.deleteIfExists(path.toPath());
     }
+
     private static void copyAssets(Context context, String source, File destination, byte[] buffer) throws IOException {
         String[] children = context.getAssets().list(source);
         if (children != null && children.length > 0) {
@@ -270,10 +462,22 @@ public class LocalRuntimeService extends Service {
             }
         }
     }
+
     @Override public void onDestroy() {
         if (instance == this) instance = null;
+        pythonServing = false;
         main.removeCallbacksAndMessages(null);
-        worker.execute(() -> { if (Python.isStarted()) try { Python.getInstance().getModule(hostModule()).callAttr("stop"); } catch (Exception ignored) {} });
-        worker.shutdown(); super.onDestroy();
+        WarmHarnessPool.shutdown();
+        NativeGatewayServer gw;
+        synchronized (GATEWAY_LOCK) { gw = gateway; gateway = null; }
+        if (gw != null) gw.close();
+        worker.execute(() -> {
+            if (Python.isStarted()) {
+                try { Python.getInstance().getModule(hostModule()).callAttr("stop"); }
+                catch (Exception ignored) {}
+            }
+        });
+        worker.shutdown();
+        super.onDestroy();
     }
 }

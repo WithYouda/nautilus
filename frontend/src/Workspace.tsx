@@ -90,6 +90,21 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   const [homeRead,setHomeRead]=useState(false);
   const [auxReady,setAuxReady]=useState(!showHome);
   useEffect(()=>{if(homeRead||!showHome)setAuxReady(true)},[homeRead,showHome]);
+  useEffect(()=>{
+    if(!auxReady)return;
+    const warm=()=>{
+      void import('./LearningPlans');
+      void import('./ConversationHub');
+      void import('./LearningLibrary');
+      void import('./Settings');
+      void import('./AiLearningRoom');
+      void import('./AiProviderDialog');
+      void import('./HomeStatistics');
+    };
+    const w=window as Window & {requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
+    if(w.requestIdleCallback){const id=w.requestIdleCallback(warm,{timeout:600});return()=>w.cancelIdleCallback?.(id);}
+    const id=window.setTimeout(warm,150);return()=>window.clearTimeout(id);
+  },[auxReady]);
   useForegroundBalances(auxReady);
   const needsProvider=!!room||settingsOpen||providerOpen||searchOpen;
   useEffect(()=>{if(!needsProvider)return;let live=true;getAiProvider().then(v=>{if(live)setProvider(v.provider)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[needsProvider]);

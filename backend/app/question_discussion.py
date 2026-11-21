@@ -43,6 +43,8 @@ class QuestionDiscussionService:
         self.outbound = getattr(self.chats, "outbound", None) or OutboundApprovals()
 
     def recover(self):
+        if not self.db.fetchone("SELECT 1 FROM learning_discussion_turn WHERE status='running' LIMIT 1"):
+            return
         with self.db.transaction(immediate=True) as c:
             for row in c.execute("SELECT id,provider_snapshot_json FROM learning_discussion_turn WHERE status='running'").fetchall():
                 snapshot = json.loads(row["provider_snapshot_json"])

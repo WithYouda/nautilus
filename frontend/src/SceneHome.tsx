@@ -48,6 +48,7 @@ export default function SceneHome({ nativeSection, active=true, onHomeRead, onRe
     void Promise.all([homeRead,statsRead]).then(()=>{
       if(!alive)return;
       onHomeRead(true);
+      try{(window as Window & {NautilusStartup?:{mark:(s:string)=>void}}).NautilusStartup?.mark(reload===0?'home-data-ready':'home-refresh-ready');}catch{/* optional native telemetry */}
       return getCoach('global').then(v=>{if(alive)setCoach(v)}).catch(e=>failed('coach',e));
     });
     void getPreferences().then(v=>{if(alive){setName(v.teacher_display_name||'老师');setZone(v.statistics_timezone||deviceZone());}}).catch(e=>failed('name',e));
@@ -93,7 +94,7 @@ export default function SceneHome({ nativeSection, active=true, onHomeRead, onRe
     const same = row.kind==='task' && latest?.brief?.action_id===row.action_id;
     return <li key={row.id}><div><strong>{row.title}</strong><small>{row.plan_title}{row.plan_title?' · ':''}{new Intl.DateTimeFormat('zh-CN',{timeZone:zone,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(row.due_at))}{row.estimate_min!==null?` · 预计${row.estimate_min}${row.estimate_max!==row.estimate_min?`–${row.estimate_max}`:''}分钟`:''}</small></div><button disabled={opening} onClick={()=>same&&latest?onResume(latest):row.kind==='review'?onReview(row.id):onPlans(row.plan_id??undefined)}>{row.status==='completed'?'回看':same?'继续学习':row.kind==='review'?'查看回访':'查看安排'} <ArrowRight size={14}/></button></li>;
   }
-  return <section ref={rootRef} className={`scene-home${panel?' is-expanded':''}`} data-panel={panel??'home'} aria-label="学习首页">
+  return <section ref={rootRef} className={`scene-home${panel?' is-expanded':''}`} data-panel={panel??'home'} data-home-ready={overview&&stats?'true':'false'} aria-label="学习首页">
     <canvas ref={canvasRef} className="scene-artwork" aria-hidden="true"/>
     <div className="scene-node-hits" aria-hidden={!!panel}>{(['records','today','resume','teacher'] as Panel[]).map((p,i)=><button key={p} data-motion-node={p} aria-label={['展开学习记录','展开今日学习','展开继续学习','展开老师'][i]} tabIndex={panel?-1:0} onClick={()=>open(p)}/>)}</div>
     <div className="scene-modules" aria-hidden={!!panel} inert={!!panel}>

@@ -2878,6 +2878,10 @@ class ConversationService:
             return final_status
 
     def recover_interrupted_title_runs(self) -> int:
+        if not self.database.fetchone(
+            "SELECT 1 FROM conversation_title_run WHERE status IN ('queued', 'running') LIMIT 1"
+        ):
+            return 0
         now = _now()
         with self.database.transaction() as connection:
             rows = connection.execute(

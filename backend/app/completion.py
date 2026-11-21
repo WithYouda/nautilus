@@ -87,6 +87,8 @@ class CompletionService:
         self.db = self.learning.database
 
     def recover(self):
+        if not self.db.fetchone("SELECT 1 FROM learning_completion_review WHERE status='running' LIMIT 1"):
+            return
         with self.db.transaction(immediate=True) as connection:
             connection.execute("UPDATE learning_completion_review SET status='failed',reason='interrupted',finished_at=? WHERE status='running'", (utc_timestamp(),))
 

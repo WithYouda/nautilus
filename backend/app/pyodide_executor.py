@@ -72,11 +72,14 @@ def payload(code, stdin):
 
 
 class AndroidPyodideExecutor:
-    def __init__(self, runtime):
+    def __init__(self, runtime, prepare=None):
         self.assets = PyodideAssets(runtime)
+        self._prepare = prepare
 
     def _runner_url(self):
         if self.assets.server is None:
+            if self._prepare is not None:
+                self._prepare()
             self.assets.start()
         return self.assets.url
 

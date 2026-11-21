@@ -15,6 +15,10 @@ import Workspace from "./Workspace";
 
 type LoadState = "loading" | "ready" | "error";
 
+let initialAuthRequest: Promise<AuthStatus> | null =
+  typeof window !== "undefined" && isLocalAndroid ? getAuthStatus() : null;
+initialAuthRequest?.catch(() => {});
+
 function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [auth, setAuth] = useState<AuthStatus | null>(null);
@@ -22,7 +26,9 @@ function App() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getAuthStatus()
+    const req = initialAuthRequest ?? getAuthStatus();
+    initialAuthRequest = null;
+    req
       .then(authResult => {
         setAuth(authResult);setLoadState("ready");
         if(!authResult.authenticated)void getHealth().then(setHealth).catch(()=>{});

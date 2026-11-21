@@ -1,10 +1,17 @@
-## 当前试用 · 11-19 v67
+## 当前试用 · 11-21 v68（路线 B 冷启动 · 模拟器实验通过，真机待测）
 
-Android 已授权本机工作区的进程冷开：首页和学习记录先直接读本地数据库，再启完整运行时。快速只读窗口使用轻量二维绘制；进入计划、学习室等原有功能时交接到硬件加速的共享工作区。首次授权、导入/恢复或需要验证同步绑定时走原启动流程。
+Android 路线 B 实施已完成并在 `Xiaomi_13_UI` 模拟器完成冷启动、五模块预接管交互与隔离 10 步端到端实验。单硬件加速 `LocalAppActivity` + 单持久 `WebView` 复用共享 React 界面，去除 v67 双首页与 Activity 切换；原生轻量回环网关 `NativeGatewayServer`（`127.0.0.1:<saved_port>`）直接从 APK `AssetManager` 提供前端静态资源（零磁盘解压 `web/`、`pyodide/` 延迟到首次 Python 执行）、由 `NativeFastApi` + `FernetStore` 承接 Python 就绪前的全五模块读取/实时统计/提供方余额实查/快速聊天 SSE 流式直连与崩溃安全暂存（支持已配对 `sync_identity` 只读冷开），同时 `t = 0` 启动 `WarmHarnessPool` 预热单文件 `bridge.mjs`（`551 KB` + `NODE_COMPILE_CACHE`）与后台低优先级拉起 Python；Python 就绪后先落盘待提交的原生对话/余额再由网关无缝反代接管，并通过 `nautilus:runtime-ready` 触发无触摸增量刷新。无数据库迁移。
 
-主要修改为 Android LocalAppActivity、原生首页和只读查询、应用窗口与打包配置、local_runtime 的非密钥偏好投影，以及 Workspace/SceneHome 的目的地交接。无数据库迁移。原生统计与后端五种范围对照通过，验证了撤销会话、身份不匹配、导入、清理和同步绑定的保护。实际模拟器检查包括非零学习记录、时段明细、日期范围、到正式工作区的导航和真正的进程冷开；电脑试用已更新。最终模拟器后台杀进程五次：首页真实数据帧中位 0.436 秒，实际点开并看到正确记录中位 1.143 秒，一秒端到端未达标。精确终点、逐次结果与下一项真机测量见[冷启动验收](2026-11-19-android-cold-home.md)。
+**主要改动：** 后端 `backend/app/{http_routes,warm_projection,harness_process,pyodide_executor,material_ocr,question_discussion,completion,practice,conversations,python_execution}.py`、`backend/tests/test_route_b_startup.py`、`native/python-probe/app/src/main/python/local_runtime.py`、`experiments/harness-headless/android/prepare.py`；Android `native/python-probe/app/src/main/java/com/nautilus/pythonprobe/{FernetStore,WarmHarnessPool,NativeFastApi,NativeGatewayServer,LocalRuntimeService,LocalAppActivity}.java`、`native/android-runtime/{AndroidManifest.xml,build.gradle.kts}`（v68 / `2026.11.21.68`）；前端 `frontend/{index.html,src/{App,SyncUpdates,Workspace,SceneHome}.tsx}`。v67 根因分析见[加载流程文档](../superpowers/specs/2026-11-21-android-cold-launch-flow.md)。
 
-**静置首页诊断与全链路加载流程分析（11-21）。** 已交付的 v67 在保留数据的模拟器上强停后启动，全程没有输入触摸。日志确认原生首帧和完整宿主均已就绪，静置读屏可见本周统计与今日安排。代码中原生首页初读会隐藏延后解析的摘要，隐藏的网页工作区取得结果后没有回填原生摘要的路径；同时 `LocalAppActivity` 存在延迟 300ms 启后端、串行启动 WebView、点其他模块时另起 Activity 并销毁隐藏 WebView、以及后端 `main.py` 顶层同步导入 49 个模块（传递 112 个 `app.*` / 共 693 个模块）、每次冷启全库 `PRAGMA integrity_check`/`foreign_key_check`、`lifespan` 同步跑 12 项恢复与 `http_routes.py` 非首页路由连坐导入等 7 处根因（模拟器单次无触摸日志总计 18.56 秒，含 `python-start` 4.018 秒、`business-imports` 8.901 秒、`lifespan` 2.472 秒）。已按作者要求形成[Android 冷启动加载流程文档](../superpowers/specs/2026-11-21-android-cold-launch-flow.md)并同步产品决定记录；本轮仅变更文档（`docs/superpowers/specs/2026-11-21-android-cold-launch-flow.md`、`docs/progress/nautilus-product-design-decisions.md`、`docs/progress/nautilus-development-status.md`），无代码、数据库迁移、服务重启或 APK 改动。已知缺口：尚无小米 13 真机及非旗舰机型逐段耗时、五模块/二级操作独立耗时、已配对 Sync V3 冷开耗时及 `libharness_runner.so` 首次拉起耗时。精确下一项：待作者审阅加载流程文档并确认 5 项边界（优化路线、首次安装口径、重型能力异步边界、Harness 子进程边界、同步冷开口径）后，再实施真机分段打点与相应架构改动。
+**检查与模拟器实验（`emulator-5642`，x86_64 翻译 ARM64，不代替小米 13 真机验收）：**
+- 构建与单测：`frontend` 生产构建通过；`pytest` 路由延迟加载/暖缓存 100% HTTP 合同对照/`local_runtime` 4 项、回归 44 项、单文件 `bridge.mjs` 桥接 20/20 项（排除 1 项原有 `eof` 文案差异）全部通过；Gradle `:runtime:assembleDebug`、`:runtime:assembleRelease`、`:runtime:lintVitalRelease` 均通过。
+- 无触摸日常进程冷开（`com.nautilus.homepreview` v68 release 覆盖保留既有数据，`am force-stop` 确认旧 PID 消失）：`gateway-ready` 4–15 ms、`Displayed` 457–620 ms、`page-finished` 853–1,123 ms、真实首页数据就绪 `home-data-ready` **1,180–1,499 ms**（较 v67 完整 React 18,560 ms 提速约 13–15 倍）；`python-attached` 降至 **7,990–9,551 ms**（`database` 921 ms→68–73 ms、`lifespan` 2,472 ms→759–880 ms），并在 **8,811–10,474 ms** 无触摸自动触发 `home-refresh-ready`。
+- `libharness_runner.so`：单文件 `bridge.mjs` + `NODE_COMPILE_CACHE` 在模拟器独立实测 1,943 ms（其中 1 行空脚本 `noop.mjs` 在翻译层下限已占 1,548 ms，JS 加载增量仅 +395 ms）；冷启四核并发争抢下 `harness-ready` 为 3,490–3,883 ms，真实原生 ARM64 耗时须在真机测量。
+- Python 就绪前五模块与二级画面目视核对：在 `python-start` 完成前逐一打开首页+学习记录柱状/周图、计划、学习室+已有对话（历史/分支/模型图标）、学习库、我的→设置→AI 提供方，全部可见且无启动等待。
+- 隔离 10 步端到端（临时 `.independentcheck` debug 包，测毕卸载且不污染正式数据）：641 ms `native-fast-path` 就绪 → 813 ms AndroidKeyStore `FernetStore` 解密验通（`****7890`）→ 906 ms 余额实查边界 → 938 ms 快速建会话 → 1,047 ms 发消息（109 ms 返回 `202`）→ 1,219 ms 真 SSE 流（含推理+正文）完结（早于 Python 接管 8.7 秒）→ 9,938 ms Python 接管并经 `commit_native_run` 持久化入库 → 第二轮经 Python + `WarmHarnessPool` 回环中继真实调用 `libharness_runner.so` 成功（2,703 ms）。
+
+**已知未验收项与精确下一项：** 尚未在小米 13 真机及其他 Android 机型上实测日常冷开 `home-data-ready`、`harness-ready` 与已配对双设备 Sync V3 后台增量刷新；v68 release APK 已本地构建但按 11-01 规则暂未外发到 `Downloads/Nautilus`。精确下一项：向作者汇报 v68 模拟器实验结果，待确认是否交付 v68 APK 到 `Downloads/Nautilus` 进行小米 13 真机分段实测，或先继续在模拟器收窄冷启与同步验证。
 
 ## 此前交付记录
 
@@ -2370,3 +2377,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-19：核查 v67 强停启动后的无触摸读取，记录原生摘要回填缺口；真机首次触摸与刷新之间的具体因果仍待设备证据。
 
 - 2026-11-21：接续 `学海无涯UI/UX开发9` 中断任务，完成 Android v67 冷启动全链路代码剖析与[加载流程分析文档](../superpowers/specs/2026-11-21-android-cold-launch-flow.md)，补录作者 11-19 确认的全模块 1 秒冷开验收口径与待决边界；仅文档变更，无代码、迁移或新包。
+
+- 2026-11-21：按作者确认的 5 项路线 B 边界完成 v68 代码实施与 `Xiaomi_13_UI` 模拟器实验（单 WebView + 原生回环网关/只读暖缓存/Fernet 直连流式/余额实查 + 单文件 `bridge.mjs` 预热池 + Python 快速 DB 检查与无缝接管无触摸刷新）；前后端单测、构建、预接管五模块目视及隔离 10 步端到端全部通过，真机实测与外发 APK 待作者确认。

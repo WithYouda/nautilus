@@ -6,10 +6,15 @@ The check APK supplies its synthetic fixture through a private setup callback.
 import asyncio
 import json
 import logging
+import os
 import socket
+import sqlite3
 import threading
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic
+from uuid import uuid4
 
 _state = None
 _lock = threading.Lock()
@@ -59,12 +64,16 @@ def accept_inventory(browser, android_drafts):
         return json.dumps({'ready': True, 'keys': {key: len(items) for key, items in inventory.items()}})
 
 
-def start(directory, web_root, configure=None):
+def start(directory, web_root, configure=None, gateway_origin=None):
     global _state
     with _lock:
         if _state is None or not _state['thread'].is_alive():
             _state = {'ready': threading.Event(), 'stage': 'imports'}
-            _state['thread'] = threading.Thread(target=_run, args=(Path(directory).resolve(), Path(web_root).resolve(), _state, configure), daemon=True)
+            _state['thread'] = threading.Thread(
+                target=_run,
+                args=(Path(directory).resolve(), Path(web_root).resolve(), _state, configure, gateway_origin),
+                daemon=True,
+            )
             _state['thread'].start()
         state = _state
         if state.get('stopping'):
@@ -99,7 +108,225 @@ def _authorize_active(state):
             raise RuntimeError('本机服务暂时无法授权。')
         session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
         cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
-        return json.dumps({'origin': state['origin'], 'cookie': cookie, 'notice': state.pop('notice', None)})
+        return json.dumps({
+            'origin': state['origin'],
+            'backend_port': state.get('backend_port', 0),
+            'cookie': cookie,
+            'notice': state.pop('notice', None),
+        })
+
+
+def record_native_balance(provider_id, binding, snapshot_json):
+    """Persist a fast-path balance snapshot after Python takes over."""
+    with _lock:
+        state = _state
+        if state is None or state.get('stopping') or 'application' not in state:
+            return False
+        application = state['application']
+    try:
+        chats = application.state.conversations
+        owner = application.state.auth.ensure_local_identity()['id']
+        snapshot = json.loads(str(snapshot_json))
+        from app.model_extras import get_balance_settings
+        with chats._provider_lock:
+            profile = chats._provider_by_id(owner, str(provider_id))
+            settings = get_balance_settings(chats.credentials, profile)
+            if chats.balances._binding(profile, settings) != str(binding):
+                return False
+            existing = chats.balances.last(profile, settings)
+            if existing and float(existing.get('updated_at', 0)) >= float(snapshot.get('updated_at', 0)):
+                return True
+            chats.credentials.set(
+                'balance-last:' + str(provider_id),
+                json.dumps({'binding': str(binding), 'result': snapshot}),
+            )
+        return True
+    except Exception:
+        return False
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+def _commit_native_run_on_app(application, payload):
+    chats = application.state.conversations
+    owner = application.state.auth.ensure_local_identity()['id']
+    conv_id = str(payload['conversation_id'])
+    client_msg_id = str(payload['client_message_id'])
+    user_msg_id = str(payload['user_message_id'])
+    assistant_msg_id = str(payload['assistant_message_id'])
+    run_id = str(payload['run_id'])
+    user_text = str(payload.get('user_content') or '')
+    assistant_text = str(payload.get('assistant_content') or '')
+    reasoning_text = str(payload.get('reasoning_content') or '')
+    run_status = str(payload.get('status') or 'failed')
+    if run_status not in {'succeeded', 'failed', 'canceled'}:
+        run_status = 'failed'
+    msg_status = 'complete' if run_status == 'succeeded' else run_status
+    error_kind = payload.get('error_kind')
+    error_message = payload.get('error_message')
+    created_at = str(payload.get('created_at') or _utc_now())
+    finished_at = str(payload.get('finished_at') or _utc_now())
+    provider_id = str(payload.get('provider_profile_id') or '')
+    provider_model_id = payload.get('provider_model_id')
+    provider_kind = str(payload.get('provider_kind') or 'openai_compatible')
+    model_name = str(payload.get('model') or '')
+    parent_id = payload.get('parent_message_id')
+    new_conv = bool(payload.get('new_conversation'))
+    title_text = str(payload.get('conversation_title') or '').strip()
+    if not title_text:
+        flat = ' '.join(user_text.split())
+        title_text = (flat[:59] + '…') if len(flat) > 60 else (flat or '新的讨论')
+
+    with chats.database.transaction() as connection:
+        existing_conv = connection.execute(
+            'SELECT id, title_source FROM conversation WHERE id = ? AND identity_id = ? AND deleted_at IS NULL',
+            (conv_id, owner),
+        ).fetchone()
+        if existing_conv is None:
+            if not new_conv:
+                return False
+            connection.execute(
+                """
+                INSERT INTO conversation
+                    (id, identity_id, title, conversation_kind, status, context_scope,
+                     title_source, title_generation_status, title_revision, last_message_at, created_at, updated_at)
+                VALUES (?, ?, ?, 'linear', 'active', 'independent', 'fallback', 'pending', 1, ?, ?, ?)
+                """,
+                (conv_id, owner, title_text, finished_at, created_at, finished_at),
+            )
+        dup = connection.execute(
+            'SELECT id FROM message WHERE conversation_id = ? AND client_message_id = ?',
+            (conv_id, client_msg_id),
+        ).fetchone()
+        if dup is not None:
+            return True
+        if existing_conv is not None and existing_conv['title_source'] == 'placeholder':
+            connection.execute(
+                """
+                UPDATE conversation
+                SET title = ?, title_source = 'fallback', title_revision = title_revision + 1, updated_at = ?
+                WHERE id = ?
+                """,
+                (title_text, finished_at, conv_id),
+            )
+        profile = connection.execute(
+            'SELECT id, display_name, config_version, credential_version FROM provider_profile WHERE id = ? AND identity_id = ?',
+            (provider_id, owner),
+        ).fetchone()
+        config_version = int(profile['config_version']) if profile else 1
+        cred_version = int(profile['credential_version']) if profile else 1
+        provider_display = profile['display_name'] if profile else ''
+        seq_row = connection.execute(
+            'SELECT COALESCE(MAX(sequence), -1) + 1 AS next FROM message WHERE conversation_id = ?',
+            (conv_id,),
+        ).fetchone()
+        next_seq = int(seq_row['next'])
+        snapshot_id = str(uuid4())
+        connection.execute(
+            """
+            INSERT INTO context_snapshot
+                (id, conversation_id, source_kind, task_id, goal_id, summary, payload, scope_kind, created_at)
+            VALUES (?, ?, 'none', NULL, NULL, ?, '{}', 'independent', ?)
+            """,
+            (snapshot_id, conv_id, '本次请求没有关联学习上下文。', created_at),
+        )
+        connection.execute(
+            """
+            INSERT INTO message
+                (id, conversation_id, role, content, sequence, status, client_message_id, created_at, updated_at)
+            VALUES (?, ?, 'user', ?, ?, 'complete', ?, ?, ?)
+            """,
+            (user_msg_id, conv_id, user_text, next_seq, client_msg_id, created_at, created_at),
+        )
+        connection.execute(
+            """
+            INSERT INTO message
+                (id, conversation_id, role, content, reasoning_content, sequence, status, client_message_id, created_at, updated_at)
+            VALUES (?, ?, 'assistant', ?, ?, ?, ?, NULL, ?, ?)
+            """,
+            (assistant_msg_id, conv_id, assistant_text, reasoning_text, next_seq + 1, msg_status, created_at, finished_at),
+        )
+        config_snapshot = {
+            'provider': {'id': provider_id, 'display_name': provider_display, 'kind': provider_kind},
+            'model': {'id': provider_model_id, 'model_id': model_name, 'display_name': model_name},
+            'credential': {'version': cred_version},
+            'search_trace': {'mode': 'off', 'status': 'off', 'items': []},
+            'reply': {
+                'schema_version': 1,
+                'question_id': user_msg_id,
+                'question_version_id': user_msg_id,
+                'parent_answer_id': parent_id,
+                'retry_of': None,
+                'requested_parent': parent_id,
+                'edit_of': None,
+            },
+            'executor': {'kind': 'native_fast_path', 'adapter_version': 1},
+        }
+        connection.execute(
+            """
+            INSERT INTO ai_run
+                (id, identity_id, conversation_id, workflow, status, provider_profile_id,
+                 provider_kind, model, config_version, context_snapshot_id,
+                 request_message_id, response_message_id, provider_model_id,
+                 snapshot_schema_version, config_snapshot_json, credential_version,
+                 error_kind, error_message, started_at, finished_at, created_at, updated_at)
+            VALUES (?, ?, ?, 'tutor_chat', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id, owner, conv_id, run_status, provider_id or None,
+                provider_kind, model_name, config_version, snapshot_id,
+                user_msg_id, assistant_msg_id, provider_model_id,
+                json.dumps(config_snapshot, ensure_ascii=False), cred_version,
+                error_kind, error_message, created_at, finished_at, created_at, finished_at,
+            ),
+        )
+        connection.execute(
+            'UPDATE conversation SET last_message_at = ?, updated_at = ? WHERE id = ?',
+            (finished_at, finished_at, conv_id),
+        )
+    warm = getattr(application.state, 'warm_projection', None)
+    if warm is not None:
+        warm.schedule_refresh(application, delay=0.4)
+    return True
+
+
+def commit_native_run(payload_json):
+    """Durably commit a fast-path native AI run through Python's transaction/Sync V3 gate."""
+    with _lock:
+        state = _state
+        if state is None or state.get('stopping') or 'application' not in state:
+            return False
+        application = state['application']
+        root = state.get('root')
+    try:
+        payload = json.loads(str(payload_json))
+        ok = _commit_native_run_on_app(application, payload)
+        if ok and root is not None:
+            journal = Path(root) / 'runtime' / 'pending-native-runs' / (str(payload['run_id']) + '.json')
+            if journal.is_file():
+                try:
+                    journal.unlink()
+                except OSError:
+                    pass
+        return ok
+    except Exception:
+        logging.getLogger(__name__).warning('Failed to commit native fast run', exc_info=True)
+        return False
+
+
+def _drain_pending_native_runs(application, root):
+    pending_dir = Path(root) / 'runtime' / 'pending-native-runs'
+    if not pending_dir.is_dir():
+        return
+    for item in sorted(pending_dir.glob('*.json')):
+        try:
+            payload = json.loads(item.read_text(encoding='utf-8'))
+            if _commit_native_run_on_app(application, payload):
+                item.unlink(missing_ok=True)
+        except Exception:
+            logging.getLogger(__name__).warning('Deferred pending native run %s', item.name)
 
 
 def stop_generations(snapshot):
@@ -189,16 +416,18 @@ def _has_import_drafts(owner):
     return bool(jclass('com.nautilus.pythonprobe.LocalRuntimeService').hasImportDrafts(owner))
 
 
-def restart_for_import(directory, web_root, token):
+def restart_for_import(directory, web_root, token, gateway_origin=None):
     from app.initial_import_control import PENDING
     marker = Path(directory).resolve() / PENDING
     if not marker.is_file() or json.loads(marker.read_text()).get('token') != str(token):
         raise RuntimeError('导入确认已失效。')
     stop()
-    return start(directory, web_root)
+    return start(directory, web_root, gateway_origin=gateway_origin)
 
 
 def _mount_shared_interface(application, web_root):
+    if not (Path(web_root) / 'index.html').is_file():
+        return
     from fastapi.staticfiles import StaticFiles
     from starlette.routing import Route
 
@@ -212,10 +441,75 @@ def _mount_shared_interface(application, web_root):
     application.mount('/', static, name='shared-interface')
 
 
-def _run(directory, web_root, state, configure):
+def _expected_migrations(migrations_dir):
+    files = sorted(migrations_dir.glob('*.sql'))
+    main = [p.stem for p in files if 1 <= int(p.name.split('_', 1)[0]) <= 10]
+    learning = [p.stem for p in files if int(p.name.split('_', 1)[0]) >= 11]
+    return main, learning
+
+
+def _purge_or_restore_pending(root, db_name):
+    purge_dir = root / 'runtime' / ('purge-' + db_name)
+    if (purge_dir / 'sync-v3-restore' / 'intent.json').exists():
+        return True
+    if not purge_dir.is_dir():
+        return False
+    for receipt in purge_dir.glob('*.json'):
+        if receipt.name == 'backups.json':
+            continue
+        try:
+            if json.loads(receipt.read_text(encoding='utf-8')).get('status') != 'complete':
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def _can_skip_full_db_upgrade(root, migrations_dir, imported):
+    if imported:
+        return False
+    main_path = root / 'nautilus.sqlite3'
+    learning_path = root / 'learning.sqlite3'
+    marker_path = root / 'runtime' / 'startup-verified.json'
+    if not (main_path.is_file() and learning_path.is_file() and marker_path.is_file()):
+        return False
+    if _purge_or_restore_pending(root, 'nautilus.sqlite3') or _purge_or_restore_pending(root, 'learning.sqlite3'):
+        return False
+    try:
+        marker = json.loads(marker_path.read_text(encoding='utf-8'))
+        expected_main, expected_learning = _expected_migrations(migrations_dir)
+        if marker.get('main') != expected_main or marker.get('learning') != expected_learning:
+            return False
+        for db_path, expected in ((main_path, expected_main), (learning_path, expected_learning)):
+            conn = sqlite3.connect(db_path.as_uri() + '?mode=ro', uri=True)
+            try:
+                applied = [row[0] for row in conn.execute('SELECT version FROM schema_migrations ORDER BY version')]
+            finally:
+                conn.close()
+            if applied != expected:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _write_startup_verified(root, migrations_dir):
+    try:
+        expected_main, expected_learning = _expected_migrations(migrations_dir)
+        marker_path = root / 'runtime' / 'startup-verified.json'
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        marker_path.write_text(
+            json.dumps({'main': expected_main, 'learning': expected_learning}, ensure_ascii=False),
+            encoding='utf-8',
+        )
+    except Exception:
+        pass
+
+
+def _run(directory, web_root, state, configure, gateway_origin=None):
     try:
         try:
-            asyncio.run(_serve(directory, web_root, state, configure))
+            asyncio.run(_serve(directory, web_root, state, configure, gateway_origin))
         except BaseException:
             failed_stage = state['stage']
             state['stage'] = 'import rollback'
@@ -224,14 +518,14 @@ def _run(directory, web_root, state, configure):
                 state['stage'] = failed_stage
                 raise
             state['notice'] = '导入未完成，原内容已保留。'
-            asyncio.run(_serve(directory, web_root, state, configure))
+            asyncio.run(_serve(directory, web_root, state, configure, gateway_origin))
     except BaseException as error:
         logging.getLogger(__name__).warning('Android host failed at %s (%s)', state['stage'], type(error).__name__)
         state['error'] = '本机业务启动失败。'
         state['ready'].set()
 
 
-async def _serve(directory, web_root, state, configure):
+async def _serve(directory, web_root, state, configure, gateway_origin=None):
     from java import jclass
     record_time = jclass('com.nautilus.pythonprobe.LocalRuntimeService').recordHostTime
     state['record_time'] = record_time
@@ -259,14 +553,18 @@ async def _serve(directory, web_root, state, configure):
     except Exception:
         rollback_initial_import_startup(directory)
         state['notice'] = '导入未完成，原内容已保留。'
+        imported = False
     cleanup_import_staging(directory)
     root = active_workspace(directory)
     root.mkdir(exist_ok=True)
+    state['root'] = root
     advance('database')
     migrations = Path(app.__file__).parent / 'migrations'
-    Database(root/'nautilus.sqlite3', migrations).close()
-    from app.learning_production import upgrade_learning_database
-    upgrade_learning_database(root/'learning.sqlite3', root/'backups/schema', authorized=True)
+    if not _can_skip_full_db_upgrade(root, migrations, imported):
+        Database(root/'nautilus.sqlite3', migrations).close()
+        from app.learning_production import upgrade_learning_database
+        upgrade_learning_database(root/'learning.sqlite3', root/'backups/schema', authorized=True)
+        _write_startup_verified(root, migrations)
     settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
                         runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
                         session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
@@ -281,7 +579,10 @@ async def _serve(directory, web_root, state, configure):
     from android_vault import AndroidObsidianService
     from app.pyodide_executor import AndroidPyodideExecutor
     from app.search_wasm_executor import AndroidSearchExecutor
-    python_executor = AndroidPyodideExecutor(web_root.parent / "pyodide")
+    python_executor = AndroidPyodideExecutor(
+        web_root.parent / "pyodide",
+        prepare=lambda: jclass('com.nautilus.pythonprobe.LocalRuntimeService').ensurePyodideAssets(),
+    )
     search_executor = AndroidSearchExecutor(web_root.parent / "search-runtime")
     from app.harness_stream import HarnessRuntime
     executable = jclass('com.nautilus.pythonprobe.LocalRuntimeService').harnessExecutable()
@@ -290,6 +591,10 @@ async def _serve(directory, web_root, state, configure):
         raise RuntimeError('本机对话运行组件不完整')
     harness = None
     if executable:
+        os.environ['NAUTILUS_ANDROID_WARM_HARNESS'] = '1'
+        compile_cache = jclass('com.nautilus.pythonprobe.LocalRuntimeService').nodeCompileCacheDir()
+        if compile_cache:
+            os.environ['NODE_COMPILE_CACHE'] = str(compile_cache)
         from app.android_artifact_checker import AndroidArtifactChecker
         context = jclass('com.nautilus.pythonprobe.LocalRuntimeService').runtimeContext()
         harness = HarnessRuntime(Path(str(executable)), bridge, AndroidArtifactChecker(context))
@@ -298,6 +603,10 @@ async def _serve(directory, web_root, state, configure):
                              harness_runtime=harness,
                              defer_http_routes=True,
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
+    from app.warm_projection import WarmProjection, canonical_cache_key, is_cacheable_path
+    warm = WarmProjection(root, root/'nautilus.sqlite3', root/'learning.sqlite3', root/'runtime/credentials/secrets.enc')
+    application.state.warm_projection = warm
+    last_sync_gen = [None]
     # The native draft interface is limited to this local UI. Same-origin srcdoc
     # search suggestions keep their existing script-disabled sandbox.
     @application.middleware('http')
@@ -307,18 +616,49 @@ async def _serve(directory, web_root, state, configure):
             if request.url.path in ('/', '/index.html'):
                 response.headers['Cache-Control'] = 'no-store'
             response.headers.append('Content-Security-Policy', "frame-src 'self'; object-src 'none'; frame-ancestors 'none'")
+        path = request.url.path
+        method = request.method
+        if method == 'POST' and (path == '/api/auth/logout' or '/purge' in path or path == '/api/initial-import/confirm'):
+            if response.status_code < 400:
+                warm.clear()
+        elif method in ('POST', 'PUT', 'PATCH', 'DELETE') and path.startswith('/api/') and response.status_code < 400:
+            if path != '/api/ai/balance-tick' and not path.endswith('/display-timing'):
+                warm.schedule_refresh(application, delay=1.2)
+        elif method == 'GET' and path == '/api/sync/revision' and response.status_code == 200:
+            runtime = getattr(application.state, 'sync_capture', None)
+            if runtime is not None:
+                try:
+                    with runtime.access():
+                        gens = tuple(
+                            (name, store.db.fetchone('SELECT generation FROM sync_transport_notify WHERE singleton=1')[0])
+                            for name, store in sorted(runtime.stores.items())
+                        )
+                    if last_sync_gen[0] is not None and gens != last_sync_gen[0]:
+                        warm.schedule_refresh(application, delay=0.5)
+                    last_sync_gen[0] = gens
+                except Exception:
+                    pass
         return response
     _mount_shared_interface(application, web_root)
     advance('listen')
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    endpoint = root / 'runtime/local-port'
-    saved_port = int(endpoint.read_text()) if endpoint.exists() else 0
-    listener.bind(('127.0.0.1', saved_port))
-    listener.listen()
-    port = listener.getsockname()[1]
-    endpoint.parent.mkdir(parents=True, exist_ok=True)
-    endpoint.write_text(str(port))
+    if gateway_origin:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        origin = str(gateway_origin)
+        state['backend_port'] = port
+    else:
+        endpoint = root / 'runtime/local-port'
+        saved_port = int(endpoint.read_text()) if endpoint.exists() else 0
+        listener.bind(('127.0.0.1', saved_port))
+        listener.listen()
+        port = listener.getsockname()[1]
+        endpoint.parent.mkdir(parents=True, exist_ok=True)
+        endpoint.write_text(str(port))
+        origin = f'http://127.0.0.1:{port}'
+        state['backend_port'] = port
     server = uvicorn.Server(uvicorn.Config(application, host='127.0.0.1', port=port,
         loop='asyncio', http='h11', ws='websockets-sansio', lifespan='on', access_log=False, log_level='warning'))
     state.update(server=server, loop=asyncio.get_running_loop(), application=application, settings=settings)
@@ -343,7 +683,6 @@ async def _serve(directory, web_root, state, configure):
     from app.initial_import_control import InitialImportControl
     application.state.initial_import = InitialImportControl(application, directory,
         credential_store_factory=AndroidCredentials, has_drafts=_has_import_drafts)
-    origin = f'http://127.0.0.1:{port}'
     cleanup = await configure(application, settings, root, origin) if configure else None
     state.update(origin=origin)
     from app.generation_activity import watch as watch_answers
@@ -360,11 +699,16 @@ async def _serve(directory, web_root, state, configure):
     clock.expire()
     clock.notify_change()
     finish_initial_import_startup(directory)
+    if imported:
+        warm.clear()
+    _drain_pending_native_runs(application, root)
     advance('serving')
     state['ready'].set()
+    warm.schedule_refresh(application, delay=0.2)
     try:
         await task
     finally:
+        warm.close()
         activity.cancel()
         await asyncio.gather(activity, return_exceptions=True)
         state['inventory_requests'].close()

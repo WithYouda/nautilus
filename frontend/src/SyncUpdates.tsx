@@ -16,6 +16,10 @@ export function SyncUpdates({ children }: { children: ReactNode }) {
       try {
         const value = await learningRequest<{revision: string | null}>('/api/sync/revision', {cache:'no-store'});
         if (!active) return;
+        if (previous === undefined && value.revision === 'native-fast-path') {
+          previous = value.revision;
+          return;
+        }
         if (previous !== value.revision && (previous !== undefined || value.revision !== null)) {
           setRevision(n => n + 1);
           void getPreferences().then(preferences => {
@@ -26,10 +30,22 @@ export function SyncUpdates({ children }: { children: ReactNode }) {
       } catch { /* A failed poll never acknowledges a revision; retry on return. */ }
       finally { pending = false; }
     };
+    const onRuntimeReady = () => {
+      void poll();
+      window.dispatchEvent(new Event('nautilus:balance-updated'));
+    };
     void poll();
     const timer = window.setInterval(() => void poll(), 3000);
-    window.addEventListener('focus', poll); document.addEventListener('visibilitychange', poll);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', poll); document.removeEventListener('visibilitychange', poll); };
+    window.addEventListener('focus', poll);
+    window.addEventListener('nautilus:runtime-ready', onRuntimeReady);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', poll);
+      window.removeEventListener('nautilus:runtime-ready', onRuntimeReady);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, []);
   return <Revision.Provider value={revision}>{children}</Revision.Provider>;
 }

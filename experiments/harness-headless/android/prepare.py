@@ -105,12 +105,44 @@ if args.app:
     dest = app_build / 'harness-code'
     if dest.exists():
         shutil.rmtree(dest)
-    for name, path in files.items():
-        output = dest / name
-        output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, output)
+    dest.mkdir(parents=True, exist_ok=True)
+    # Bundle bridge.mjs + pinned production closure into a single ESM file so
+    # Android cold-starts libharness_runner.so without walking 400+ node_modules files.
+    shutil.copyfile(core / 'bridge.mjs', dependency_root / 'bridge.mjs')
+    shutil.copyfile(core / 'persistence.mjs', dependency_root / 'persistence.mjs')
+    dsh_pkg = json.loads((dependency_root / 'node_modules/@deepseek-ai/dsh-llm/package.json').read_text())
+    dsh_ver = dsh_pkg['version']
+    esbuild_mjs = repo / 'frontend/node_modules/esbuild/lib/main.js'
+    bundle_script = (
+        f"import * as esbuild from {json.dumps(str(esbuild_mjs))};\n"
+        f"import fs from 'node:fs';\n"
+        f"await esbuild.build({{\n"
+        f"  entryPoints: [{json.dumps(str(dependency_root / 'bridge.mjs'))}],\n"
+        f"  outfile: {json.dumps(str(dest / 'bridge.mjs'))},\n"
+        f"  bundle: true, platform: 'node', format: 'esm', target: 'node24', minify: true,\n"
+        f"  banner: {{ js: \"import {{ createRequire as __nautilusCreateRequire }} from 'node:module'; const require = __nautilusCreateRequire(import.meta.url);\" }},\n"
+        f"  plugins: [{{\n"
+        f"    name: 'inline-dsh-llm-version',\n"
+        f"    setup(build) {{\n"
+        f"      build.onLoad({{ filter: /@deepseek-ai[/\\\\]dsh-llm[/\\\\]lib[/\\\\](index|types[/\\\\]attribution)\\.js$/ }}, async (a) => {{\n"
+        f"        let contents = await fs.promises.readFile(a.path, 'utf8');\n"
+        f"        contents = contents.replace(/createRequire\\(import\\.meta\\.url\\)\\(['\"]\\.\\.\\/package\\.json['\"]\\)/g, '({{ version: {json.dumps(dsh_ver)} }})');\n"
+        f"        return {{ contents, loader: 'js' }};\n"
+        f"      }});\n"
+        f"    }},\n"
+        f"  }}],\n"
+        f"}});\n"
+    )
+    subprocess.run(['node', '--input-type=module', '-e', bundle_script], check=True)
     notices = app_build / 'harness-notices'
+    if notices.exists():
+        shutil.rmtree(notices)
     notices.mkdir(parents=True, exist_ok=True)
+    for rel, path in files.items():
+        if rel.startswith('node_modules/') and path.name.upper().startswith(('LICENSE', 'NOTICE')):
+            target_notice = notices / rel
+            target_notice.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target_notice)
     for filename, commit, original, sha in (
         ('node-LICENSE', source, 'LICENSE', 'c373dabed995013e091b1908996a69a1647ef19d400e6c1fd4b7fb06d8bc0f66'),
         ('mobile-LICENSE', recipe, 'LICENSE', '66233b87054d6bca9b0c2f23b027bb2caf1ebd961a6f981616d098dade33af34'),

@@ -99,6 +99,9 @@ class PracticeService:
         self.records = LearningRecords(verification)
 
     def recover(self):
+        if (not self.db.fetchone("SELECT 1 FROM learning_practice WHERE status='running' LIMIT 1")
+                and not self.db.fetchone("SELECT 1 FROM learning_practice_run WHERE status='running' LIMIT 1")):
+            return
         with self.db.transaction(immediate=True) as c:
             for table in ('learning_practice', 'learning_practice_run'):
                 c.execute(f"UPDATE {table} SET status='failed',reason='interrupted',finished_at=? WHERE status='running'", (utc_timestamp(),))

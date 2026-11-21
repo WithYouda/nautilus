@@ -65,6 +65,8 @@ class MaterialOCR:
         return profile, config, model_id
 
     def recover(self):
+        if not self.db.fetchone("SELECT 1 FROM learning_material_ocr WHERE status='running' LIMIT 1"):
+            return
         with self.db.transaction(immediate=True) as c:
             c.execute("UPDATE learning_material_ocr SET status='failed',error_code='ocr_interrupted',updated_at=? WHERE status='running'",
                       (utc_timestamp(),))

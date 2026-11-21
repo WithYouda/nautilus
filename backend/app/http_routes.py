@@ -17,8 +17,7 @@ ROUTERS = (
     'adaptive_preferences', 'personas', 'python_execution', 'branch_comparisons',
 )
 
-# Exact startup calls have a known owner. Other requests walk the same route
-# order as the desktop application, including method, parameter and WS matching.
+# Startup home endpoints remain explicitly exported for compatibility checks.
 HOME_REQUESTS = {
     ('GET', '/api/health'): 'system',
     ('GET', '/api/auth/status'): 'auth',
@@ -34,6 +33,95 @@ HOME_REQUESTS = {
     ('GET', '/api/ai/provider'): 'provider_status',
     ('POST', '/api/ai/balance-tick'): 'provider_status',
 }
+
+# Prefix-based route owners keep deferred Android routing O(1) across all 5
+# modules without cascading imports of unrelated routers. Paths outside this
+# map fall back to the exact desktop route order.
+EXACT_OWNERS = {
+    **{key: frozenset((owner,)) for key, owner in HOME_REQUESTS.items()},
+    ('HEAD', '/api/health'): frozenset(('system',)),
+}
+
+SIMPLE_PREFIX_OWNERS = (
+    ('/api/diagnostics', frozenset(('diagnostics',))),
+    ('/api/initial-import', frozenset(('initial_import',))),
+    ('/api/sync', frozenset(('sync',))),
+    ('/api/auth', frozenset(('auth',))),
+    ('/api/me', frozenset(('auth',))),
+    ('/api/plans', frozenset(('plans',))),
+    ('/api/tasks', frozenset(('plans',))),
+    ('/api/subjects', frozenset(('plans',))),
+    ('/api/topics', frozenset(('plans',))),
+    ('/api/dashboard', frozenset(('plans',))),
+    ('/api/ws/timers', frozenset(('plans',))),
+    ('/api/layout', frozenset(('layouts',))),
+    ('/api/conversation-state', frozenset(('conversation_state',))),
+    ('/api/model-config', frozenset(('model_control',))),
+    ('/api/search', frozenset(('search',))),
+    ('/api/outbound', frozenset(('outbound',))),
+    ('/api/materials', frozenset(('materials',))),
+    ('/api/material-ocr', frozenset(('material_ocr',))),
+    ('/api/obsidian', frozenset(('obsidian',))),
+    ('/api/next-suggestion', frozenset(('next_suggestion',))),
+    ('/api/preferences', frozenset(('preferences',))),
+    ('/api/generative-ui', frozenset(('generative_ui',))),
+    ('/api/adaptive-learning', frozenset(('adaptive_preferences',))),
+    ('/api/personas', frozenset(('personas',))),
+    ('/api/plugins/python', frozenset(('python_execution',))),
+    ('/api/branch-comparisons', frozenset(('branch_comparisons',))),
+)
+
+
+def _matches_prefix(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + '/')
+
+
+def _owners_for_scope(scope) -> frozenset[str] | None:
+    path = scope.get('path') or ''
+    if path != '/api' and not path.startswith('/api/'):
+        return frozenset()
+    method = scope.get('method')
+    exact = EXACT_OWNERS.get((method, path))
+    if exact is not None:
+        return exact
+    if path == '/api/health':
+        return frozenset(('system',))
+    if _matches_prefix(path, '/api/ai'):
+        if path in ('/api/ai/provider', '/api/ai/balance-tick'):
+            return frozenset(('provider_status', 'ai'))
+        return frozenset(('ai',))
+    if _matches_prefix(path, '/api/learning'):
+        if _matches_prefix(path, '/api/learning/home'):
+            return frozenset(('home',))
+        if _matches_prefix(path, '/api/learning/coach/conversations') or _matches_prefix(path, '/api/learning/coach/reminders'):
+            return frozenset(('coach_conversation',))
+        if _matches_prefix(path, '/api/learning/coach'):
+            return frozenset(('background_coach', 'coach_conversation'))
+        if _matches_prefix(path, '/api/learning/outcome-graph'):
+            return frozenset(('outcome_graph',))
+        if _matches_prefix(path, '/api/learning/plans'):
+            if '/commitments' in path:
+                return frozenset(('commitments',))
+            if '/path' in path:
+                return frozenset(('learning_paths',))
+            return frozenset(('plan_organization', 'learning_paths', 'commitments'))
+        if _matches_prefix(path, '/api/learning/sessions'):
+            if '/feedback' in path:
+                return frozenset(('commitments.feedback_router',))
+            return frozenset(('learning',))
+        if _matches_prefix(path, '/api/learning/practices') or (
+            _matches_prefix(path, '/api/learning/verifications') and '/practices' in path
+        ):
+            return frozenset(('practice',))
+        if _matches_prefix(path, '/api/learning/delayed-follow-ups') or (
+            _matches_prefix(path, '/api/learning/outcomes') and '/delayed-follow-ups' in path
+        ):
+            return frozenset(('delayed_follow_up',))
+        return frozenset(('learning',))
+    for prefix, owners in SIMPLE_PREFIX_OWNERS:
+        if _matches_prefix(path, prefix):
+            return owners
+    return None
 
 
 def _router(name):
@@ -58,8 +146,8 @@ class _EmbeddedRouter(APIRouter):
 
     def matches(self, scope):
         if not self.loaded:
-            owner = HOME_REQUESTS.get((scope.get('method'), scope['path']))
-            if owner is not None and owner != self.group:
+            owners = _owners_for_scope(scope)
+            if owners is not None and self.group not in owners:
                 return Match.NONE, {}
             self.load()
         return super().matches(scope)

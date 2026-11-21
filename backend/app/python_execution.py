@@ -281,6 +281,8 @@ class PythonExecution:
                     for identifier in raw.decode().split():await docker('rm','-f',identifier)
             except (OSError,asyncio.TimeoutError):pass
         for db,table,field in ((self.chats.database,'ai_run','config_snapshot_json'),(self.agent.database,'learning_discussion_turn','provider_snapshot_json')):
+            if not db.fetchone(f"SELECT 1 FROM {table} WHERE json_type({field}, '$.python_runs')='array' LIMIT 1"):
+                continue
             with db.transaction() as c:
                 for row in c.execute(f"SELECT id,{field} FROM {table} WHERE json_type({field}, '$.python_runs')='array'").fetchall():
                     snapshot=json.loads(row[field]);changed=False
