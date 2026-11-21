@@ -71,6 +71,7 @@ public class LocalAppActivity extends Activity {
 
     private FrameLayout root;
     private View whiteMask;
+    private AnimatedVectorDrawable maskOrbit;
     private Object heldSplashView;
     private boolean firstContentRevealed;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -103,17 +104,20 @@ public class LocalAppActivity extends Activity {
     private void showLaunch() {
         if (launchPanel != null) return;
         dismissSplashOverlay(true);
+        if (maskOrbit != null) { maskOrbit.stop(); maskOrbit = null; }
         if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
         launchPanel = new LinearLayout(this);
         launchPanel.setOrientation(LinearLayout.VERTICAL);
         launchPanel.setGravity(Gravity.CENTER);
         launchPanel.setBackgroundColor(Color.WHITE);
-        int resource = getResources().getIdentifier("nautilus_launch_orbit", "drawable", getPackageName());
+        int c4 = getResources().getIdentifier("nautilus_splash_c4", "drawable", getPackageName());
+        int resource = c4 != 0 ? c4 : getResources().getIdentifier("nautilus_launch_orbit", "drawable", getPackageName());
         if (resource != 0) {
             ImageView mark = new ImageView(this);
             orbit = (AnimatedVectorDrawable) getDrawable(resource);
             mark.setImageDrawable(orbit);
-            launchPanel.addView(mark, new LinearLayout.LayoutParams(dp(42), dp(42)));
+            int size = c4 != 0 ? dp(148) : dp(42);
+            launchPanel.addView(mark, new LinearLayout.LayoutParams(size, size));
             if (ValueAnimator.areAnimatorsEnabled()) orbit.start();
         } else {
             launchPanel.addView(new android.widget.ProgressBar(this), new LinearLayout.LayoutParams(dp(42), dp(42)));
@@ -123,7 +127,7 @@ public class LocalAppActivity extends Activity {
         launchText.setTextSize(18);
         launchText.setTextColor(0xff20303b);
         launchText.setGravity(Gravity.CENTER);
-        launchText.setPadding(dp(16), dp(12), dp(16), 0);
+        launchText.setPadding(dp(16), dp(c4 != 0 ? 4 : 12), dp(16), 0);
         launchPanel.addView(launchText);
         launchPhase = new TextView(this);
         launchPhase.setGravity(Gravity.CENTER);
@@ -143,7 +147,7 @@ public class LocalAppActivity extends Activity {
     private void advanceLaunch(String text) {
         if (launchPanel == null || web != null) return;
         launchPhase.setText(text);
-        if (orbit != null && ValueAnimator.areAnimatorsEnabled()) { orbit.stop(); orbit.start(); }
+        if (orbit != null && ValueAnimator.areAnimatorsEnabled() && !orbit.isRunning()) orbit.start();
     }
 
     private void launchError(String message) {
@@ -179,6 +183,21 @@ public class LocalAppActivity extends Activity {
                     return;
                 }
                 heldSplashView = splashView;
+                View iconView = splashView.getIconView();
+                if (iconView != null && ValueAnimator.areAnimatorsEnabled()) {
+                    android.graphics.drawable.Drawable bg = iconView.getBackground();
+                    if (bg instanceof android.graphics.drawable.Animatable
+                            && !((android.graphics.drawable.Animatable) bg).isRunning()) {
+                        ((android.graphics.drawable.Animatable) bg).start();
+                    }
+                    if (iconView instanceof ImageView) {
+                        android.graphics.drawable.Drawable img = ((ImageView) iconView).getDrawable();
+                        if (img instanceof android.graphics.drawable.Animatable
+                                && !((android.graphics.drawable.Animatable) img).isRunning()) {
+                            ((android.graphics.drawable.Animatable) img).start();
+                        }
+                    }
+                }
             });
         }
         root = new FrameLayout(this);
@@ -186,8 +205,24 @@ public class LocalAppActivity extends Activity {
         root.setFitsSystemWindows(true);
         // Keep an opaque white mask over the WebView until the first pixel-final home frame
         // (real data + decoded artwork on canvas) has been uploaded to the GPU compositor.
-        whiteMask = new View(this);
-        whiteMask.setBackgroundColor(Color.WHITE);
+        // On Android 8-11 (API < 31, without system SplashScreen AVD), display C4 directly on the mask.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            FrameLayout maskBox = new FrameLayout(this);
+            maskBox.setBackgroundColor(Color.WHITE);
+            int c4 = getResources().getIdentifier("nautilus_splash_c4", "drawable", getPackageName());
+            if (c4 != 0) {
+                ImageView mark = new ImageView(this);
+                maskOrbit = (AnimatedVectorDrawable) getDrawable(c4);
+                mark.setImageDrawable(maskOrbit);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(240), dp(240), Gravity.CENTER);
+                maskBox.addView(mark, lp);
+                if (ValueAnimator.areAnimatorsEnabled()) maskOrbit.start();
+            }
+            whiteMask = maskBox;
+        } else {
+            whiteMask = new View(this);
+            whiteMask.setBackgroundColor(Color.WHITE);
+        }
         root.addView(whiteMask, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         scheduleRevealWatchdog(3000);
@@ -294,6 +329,7 @@ public class LocalAppActivity extends Activity {
             mainHandler.removeCallbacks(revealWatchdog);
             revealWatchdog = null;
         }
+        if (maskOrbit != null) { maskOrbit.stop(); maskOrbit = null; }
         if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
         if (retryLaunch == null || retryLaunch.getVisibility() != View.VISIBLE) {
             if (orbit != null) orbit.stop();
@@ -855,6 +891,7 @@ public class LocalAppActivity extends Activity {
         inventoryWorker.shutdown();
         if (bound) unbindService(connection);
         if (orbit != null) orbit.stop();
+        if (maskOrbit != null) { maskOrbit.stop(); maskOrbit = null; }
         if (revealWatchdog != null) {
             mainHandler.removeCallbacks(revealWatchdog);
             revealWatchdog = null;

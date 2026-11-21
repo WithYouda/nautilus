@@ -1,17 +1,15 @@
-## 当前试用 · 11-21 v69（路线 B 冷启动无闪屏修复 · 已交付）
+## 当前试用 · 11-21 v70（路线 B 无闪屏 + C4「三环共振」原生启动动画 · 已交付）
 
-针对作者在小米 13 试用 v68 反馈“速度明显变快，但启动时屏幕会闪一下”，通过 60fps 录屏逐帧分析与代码核查定位 5 处叠加原因并在 v69 一次性修复：① 去除 `LocalAppActivity` 中单 Activity 已多余的 `overrideActivityTransition(0, 0)`，并将 `preferredDisplayModeId` 提前到 `onCreate()` 首帧前一次性设定（消除 120Hz OLED 页面加载中途切刷新率闪屏）；② 补齐 `values-v27` `windowLightNavigationBar=true`、`values-v31` `LocalWorkspace` 系统启动页配置与 `theme-color=#ffffff`；③ 在 `NativeGatewayServer` + `NativeFastApi` 鉴权通过后的冷启 `index.html` 中安全内联非密钥首页启动数据 `window.__NAUTILUS_BOOT__`（`auth`、`preferences`、`overview`、`stats`、`coach`），React 首帧同步直出真实数据（彻底消除 `<LoadingScreen />` 与“正在读取…”占位闪帧）；④ `scene-motion.ts` 去除导致画布与 DOM 错帧的 `desynchronized: true` 并模块级预解码 `standing.png`；⑤ 通过 Android 12+ `SplashScreen.setOnExitAnimationListener` 保持系统启动图标 + 不透明白遮罩，直到真实数据、字体、`standing.png` 与同步 Canvas 绘制完毕并经 `postVisualStateCallback` 确认 GPU 上屏后再单次 90 ms 柔和淡出揭示（减弱动态效果时直接切换），无 Cookie 首开回退正常启动页避免迟到整页重载。无数据库迁移。
+按作者在两轮网页预览后最终选定的 **C4「三环共振」**（[C 系进阶预览](../superpowers/prototypes/launch-animation-c-20261121/index.html)），将原 Android 12+ 启动页被圆形蒙版裁剪的静态位图图标替换为 100% 原生矢量 `AnimatedVectorDrawable`（`nautilus_splash_c4.xml` + `interpolator/c4_ease_out.xml`）。画布 `288dp × 288dp`，深蓝（`#26547C`）、调和靛紫（`#584C7C`）、朱红（`#D73520`）三层错相位同心弧、微偏心淡灰共振细轨、墨黑轴点与锁频波纹（最大半径 `67.3dp < 80dp`）全部严格落在 Android 12+ `160dp` 安全圆内零裁剪；`values-v31` `windowSplashScreenAnimationDuration` 设为 `1000` 毫秒以覆盖日常冷开全程，Android 8–11（API 26–30）遮罩层与慢速首开 `launchPanel` 统一复用同一 C4 矢量动画，减弱动态效果时直接呈现平衡静态三环。延续 v69 全部无闪屏机制（首帧前锁刷新率、内联 `__NAUTILUS_BOOT__`、同步 Canvas、`SplashScreenView` 持屏到 `postVisualStateCallback` 后 90 ms 淡出）。无数据库迁移。
 
-**本轮主要改动：** Android `native/android-runtime/src/main/res/{values-v27,values-v31}/local_home_theme.xml`、`native/android-runtime/build.gradle.kts`（v69 / `2026.11.21.69`）、`native/python-probe/app/src/main/java/com/nautilus/pythonprobe/{LocalAppActivity,NativeFastApi,NativeGatewayServer}.java`；前端 `frontend/{index.html,src/{boot.ts,App.tsx,Workspace.tsx,SceneHome.tsx,scene-motion.ts}}`；经验与规则 `docs/progress/nautilus-development-lessons.md`、`AGENTS.md`。路线 B 底座改动及 10 步端到端证据沿用 commit `8127b41`（后端与打包脚本未变）。
+**本轮主要改动：** Android `native/android-runtime/src/main/res/drawable/nautilus_splash_c4.xml`、`native/android-runtime/src/main/res/interpolator/c4_ease_out.xml`、`native/android-runtime/src/main/res/values-v31/local_home_theme.xml`、`native/android-runtime/build.gradle.kts`（v70 / `2026.11.21.70`）、`native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LocalAppActivity.java`；决策与状态文档 `docs/progress/{nautilus-product-design-decisions,nautilus-development-status}.md`。前端与后端未变（沿用 v69 校验结果）。
 
-**检查、逐帧对比与模拟器实测（`emulator-5642`，x86_64 翻译 ARM64，不代替小米 13 真机验收）：**
-- 构建与包内核验：`frontend` 生产构建（`tsc -b && vite build`）通过；Gradle `:runtime:assembleRelease`、`:runtime:lintVitalRelease` 零错误通过；v69 release APK 同签名证书（与 v68 一致）、非调试、16 KB 对齐、144 份 `assets/web/` 与 `dist` 逐字节一致、`assets/harness-core.zip`（133 KB）完整。
-- 60fps 冷开逐帧对比（`am force-stop` 确认旧 PID 消失，保留既有用户数据）：
-  - **v68（修复前）**：`f_0031` 系统图标 → `f_0055` 空纯白（`white=0.995`）→ `f_0111` React 加载圈闪现 → `f_0134` 无轨道无立绘占位文案帧 → `f_0138` 轨道与立绘整块突现 → `f_0141` 真实数据替换。
-  - **v69（修复后）**：`f_0043` 系统启动图标全程保持（无空纯白帧、`white` 稳定 `0.912`）→ `f_0185`/`f_0186` 单次 90 ms 交叉淡出 → `f_0191` 完整终态首页（立绘、轨道、红点、周统计、今日/继续/老师全部一次到位，无任何占位或闪帧）。
-- 无录屏常规冷开分段（模拟器）：`gateway-ready` 5 ms、`Displayed` 624 ms、`webview-startup` 509 ms、`page-finished` 975 ms、`home-data-ready` 1,189 ms、`home-visual-ready` 1,432 ms、`first-reveal` **1,444 ms**（`postVisualStateCallback` 仅 12 ms）、`harness-ready` 3,108 ms、`python-attached` 8,509 ms、`home-refresh-ready` **9,340 ms**（无触摸自动增量刷新正常）；点开“查看记录”周图与坐姿立绘显示正常。
+**检查、实录与交付（`emulator-5642`，不代替小米 13 真机观感验收）：**
+- 构建与包内核验：Gradle `:runtime:assembleRelease`、`:runtime:lintVitalRelease` 零错误通过；v70 ARM64 release APK 与 v69 同签名证书、非调试、16 KB 对齐（`zipalign` 0）、包内 144 份 `assets/web/` 与 `dist` 逐字节一致、`assets/harness-core.zip`（133 KB）完整。
+- 模拟器实跑与逐帧核对：60fps 冷开录屏逐帧目视确认 C4 三环 + 锁频波纹零裁剪、三环实时反相旋转且无任何空白/加载圈闪帧；无录屏日常冷开 `gateway-ready` 8 ms、`Displayed` 608 ms、`webview-startup` 567 ms、`home-data-ready` 1,601 ms、`home-visual-ready` 1,918 ms、`first-reveal` **1,941 ms**、`python-attached` 9,323 ms、`home-refresh-ready` **10,245 ms**（无触摸自动刷新正常）。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v70-独立运行.apk`（`109,908,391` 字节，SHA-256 `de8e0247…a1ef`），旧 Android 包 `学海无涯-20261121-v69-独立运行.apk` 已移除，Windows 包及预览 HTML 保留。
 
-**交付与精确下一项：** v69 已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v69-独立运行.apk`（`109,902,123` 字节，SHA-256 `e79836e7…ebdf`），旧 Android 包 `学海无涯-20261121-v68-独立运行.apk` 已移除，Windows 包与其余下载保留。作者已在小米 13 确认 v69 冷启动不再闪屏，并在首轮四方案预览中选定**方案 C（双弧日晷）**为底稿、要求做得更炫酷一些并提供多款变体对比。本轮新增 C 系 6 款进阶变体（C1 双轨彗尾、C2 游标星仪、C3 日晷棱针、C4 三环共振、C5 极速刻度、C6 双弧破界）交互预览页 [方案 C 进阶变体预览](../superpowers/prototypes/launch-animation-c-20261121/index.html)（同步复制至 Windows `Downloads/Nautilus/学海无涯-启动加载动画C系进阶预览-20261121.html`），并完成 1280px / 390px 浏览器截图目视核对（含 C1 彗尾端点坐标修正）；无 App 代码、迁移或新 APK 改动。未验收项仍为真机冷开/`harness-ready` 分段耗时与双设备 Sync V3 后台刷新。精确下一项：待作者从 C1–C6 选定最终方案（或提出进一步组合微调）后，移植为 Android 原生 120fps `AnimatedVectorDrawable` 并构建交付新包。
+**未验收项与精确下一项：** 小米 13 真机上 C4 动画实际观感/流畅度、真机日常冷开/`harness-ready` 分段耗时及真实双设备 Sync V3 后台刷新仍待实机确认。精确下一项：待作者在小米 13 覆盖安装 v70 实机体验 C4 启动动画后按反馈继续调整。
 
 ## 此前交付记录
 
@@ -2387,3 +2385,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-21：作者确认 v69 在小米 13 上已无闪烁，并要求替换被系统裁剪的静态启动图标。新增 4 套纯矢量启动加载动画交互预览页（`docs/superpowers/prototypes/launch-animation-20261121/index.html` 及 `Downloads/Nautilus/学海无涯-启动加载动画预览-20261121.html`），完成 1280px/390px 视觉核对，待作者审阅选定后再实施 Android 原生动画。
 
 - 2026-11-21：作者选定方案 C（双弧日晷）为底稿并要求进一步增强酷感与层次。新增 C1–C6 六款进阶变体网页预览（`docs/superpowers/prototypes/launch-animation-c-20261121/index.html` 及 `Downloads/Nautilus/学海无涯-启动加载动画C系进阶预览-20261121.html`），经 1280px/390px 截图目视核对并修正 C1 弧端光珠坐标，待作者选定后转原生 AVD 实现。
+
+- 2026-11-21：作者选定 C4「三环共振」，将其实现为 Android 原生 `AnimatedVectorDrawable`（`nautilus_splash_c4.xml` + `c4_ease_out.xml`）接入 v70，完成 60fps 模拟器实录核对、同签名/16 KB 对齐校验并交付 `Downloads/Nautilus/学海无涯-20261121-v70-独立运行.apk`（清理旧包 v69），待小米 13 实机体验。

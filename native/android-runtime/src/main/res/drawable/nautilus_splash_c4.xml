@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Option C4: Harmonic Rings (三环共振)
+     288dp x 288dp viewport; all strokes and ripple expansion stay strictly inside
+     Android 12+'s 160dp circular safe mask (r <= 67.3dp < 80dp) with zero clipping. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group
+                android:name="c4_root"
+                android:pivotX="144"
+                android:pivotY="144"
+                android:scaleX="1"
+                android:scaleY="1">
+                <!-- Subtle off-center harmonic hairline -->
+                <path
+                    android:pathData="M 146,90 A 52,52 0 1,1 145.99,90 Z"
+                    android:strokeColor="#E5E9F0"
+                    android:strokeWidth="1.0" />
+                <!-- Outer lock-in ripple ring (hidden at rest / reduced motion) -->
+                <group
+                    android:name="c4_ripple_group"
+                    android:pivotX="144"
+                    android:pivotY="144"
+                    android:scaleX="0.92"
+                    android:scaleY="0.92">
+                    <path
+                        android:name="c4_ripple_path"
+                        android:pathData="M 144,86 A 58,58 0 1,1 143.99,86 Z"
+                        android:strokeColor="#26547C"
+                        android:strokeAlpha="0"
+                        android:strokeWidth="1.1" />
+                </group>
+                <!-- Ring 1: Outer scholarly deep blue -->
+                <group
+                    android:name="c4_r1"
+                    android:pivotX="144"
+                    android:pivotY="144"
+                    android:rotation="0">
+                    <path
+                        android:pathData="M 120.33,93.25 A 56,56 0 0,1 190.97,174.50"
+                        android:strokeColor="#26547C"
+                        android:strokeWidth="2.6"
+                        android:strokeLineCap="round" />
+                    <path
+                        android:pathData="M 147.91,199.86 A 56,56 0 0,1 123.02,195.92"
+                        android:strokeColor="#26547C"
+                        android:strokeAlpha="0.28"
+                        android:strokeWidth="1.3"
+                        android:strokeLineCap="round" />
+                </group>
+                <!-- Ring 2: Harmonized red-blue indigo middle arc -->
+                <group
+                    android:name="c4_r2"
+                    android:pivotX="144"
+                    android:pivotY="144"
+                    android:rotation="0">
+                    <path
+                        android:pathData="M 181.97,164.19 A 43,43 0 0,1 101.79,152.20"
+                        android:strokeColor="#584C7C"
+                        android:strokeWidth="2.0"
+                        android:strokeLineCap="round" />
+                    <path
+                        android:pathData="M 111.06,116.36 A 43,43 0 0,1 128.59,103.86"
+                        android:strokeColor="#584C7C"
+                        android:strokeAlpha="0.30"
+                        android:strokeWidth="1.2"
+                        android:strokeLineCap="round" />
+                </group>
+                <!-- Ring 3: Inner vermilion energy arc -->
+                <group
+                    android:name="c4_r3"
+                    android:pivotX="144"
+                    android:pivotY="144"
+                    android:rotation="0">
+                    <path
+                        android:pathData="M 167.64,125.53 A 30,30 0 0,1 134.73,172.53"
+                        android:strokeColor="#D73520"
+                        android:strokeWidth="2.4"
+                        android:strokeLineCap="round" />
+                </group>
+                <!-- Precision ink anchor center -->
+                <path
+                    android:pathData="M 144,141.2 A 2.8,2.8 0 1,1 143.99,141.2 Z"
+                    android:fillColor="#161B1F" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- Gentle convergence scale on launch -->
+    <target android:name="c4_root">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueType="floatType"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.0"
+                    android:duration="540"
+                    android:interpolator="@interpolator/c4_ease_out" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueType="floatType"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.0"
+                    android:duration="540"
+                    android:interpolator="@interpolator/c4_ease_out" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Ring 1: snap in (-85 -> 0) then calm CW orbital cruise -->
+    <target android:name="c4_r1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="-85"
+                    android:valueTo="0"
+                    android:duration="620"
+                    android:interpolator="@interpolator/c4_ease_out" />
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="0"
+                    android:valueTo="360"
+                    android:duration="5200"
+                    android:repeatCount="infinite"
+                    android:interpolator="@android:interpolator/linear" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Ring 2: counter-snap (+105 -> 0) then calm CCW orbital cruise -->
+    <target android:name="c4_r2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="105"
+                    android:valueTo="0"
+                    android:startOffset="40"
+                    android:duration="650"
+                    android:interpolator="@interpolator/c4_ease_out" />
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="0"
+                    android:valueTo="-360"
+                    android:duration="4400"
+                    android:repeatCount="infinite"
+                    android:interpolator="@android:interpolator/linear" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Ring 3: snap in (-120 -> 0) then calm CW orbital cruise -->
+    <target android:name="c4_r3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="-120"
+                    android:valueTo="0"
+                    android:startOffset="75"
+                    android:duration="680"
+                    android:interpolator="@interpolator/c4_ease_out" />
+                <objectAnimator
+                    android:propertyName="rotation"
+                    android:valueType="floatType"
+                    android:valueFrom="0"
+                    android:valueTo="360"
+                    android:duration="3600"
+                    android:repeatCount="infinite"
+                    android:interpolator="@android:interpolator/linear" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Subtle lock-in ripple ring expanding at t = 340ms -->
+    <target android:name="c4_ripple_group">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueType="floatType"
+                    android:valueFrom="0.92"
+                    android:valueTo="1.16"
+                    android:startOffset="340"
+                    android:duration="680"
+                    android:interpolator="@interpolator/c4_ease_out" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueType="floatType"
+                    android:valueFrom="0.92"
+                    android:valueTo="1.16"
+                    android:startOffset="340"
+                    android:duration="680"
+                    android:interpolator="@interpolator/c4_ease_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="c4_ripple_path">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="strokeAlpha"
+                android:valueType="floatType"
+                android:valueFrom="0.45"
+                android:valueTo="0.0"
+                android:startOffset="340"
+                android:duration="680"
+                android:interpolator="@interpolator/c4_ease_out" />
+        </aapt:attr>
+    </target>
+</animated-vector>

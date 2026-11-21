@@ -1,3 +1,5 @@
+**11-21 Android 启动加载动画选定 C4「三环共振」（作者确认并已实装 v70）。** 作者在小米 13 验证 v69 无闪屏后，否定直接将静态位图图标交给 Android 12+ 系统圆形蒙版裁剪的做法，并在两轮网页预览（[初版四方案](../superpowers/prototypes/launch-animation-20261121/index.html) → [方案 C 六款进阶变体](../superpowers/prototypes/launch-animation-c-20261121/index.html)）中选定 **C4「三环共振」**（纯白底色，深蓝 `#26547C`、调和靛紫 `#584C7C`、朱红 `#D73520` 三层错相位同心弧配微偏心淡灰共振轨、墨黑轴点与外圈淡蓝锁频波纹），以 Android 原生 `AnimatedVectorDrawable` 实装到 `windowSplashScreenAnimatedIcon`（图形与波纹扩张严格收束在 `160dp / 288dp` 安全圆内、零裁剪，减弱动态效果时直接呈现平衡静态三环）；实机观感与流畅度待小米 13 验收。
+
 **11-21 Android 全模块一秒冷开路线 B 确认（作者已选定全部 5 项边界，v68 已在模拟器完成实验，真机待测）。** 作者在 11-19 明确将一秒进程冷开口径扩展为：五个一级模块首屏（首页、计划、学习室、学习库、我的）及常用二级操作（打开已有对话、进入计划详情、打开库条目和设置）在冷开一秒后均可直接使用、无启动等待；发消息与查提供方余额在一秒时本地服务已可执行并立即发出真实请求，远端返回耗时单列；面向项目支持的全部 Android 用户（当前 `minSdk 26`、`targetSdk 35`，覆盖不同系统版本与同步状态），以小米 13 为真机参考。在审阅[冷启动加载流程文档](../superpowers/specs/2026-11-21-android-cold-launch-flow.md)后，作者于 11-21 确认 5 项实施边界并批准先在模拟器做实验：① 采用**路线 B**（单一硬件加速 `LocalAppActivity` + 单持久 `WebView` 复用共享 React 界面 + 轻量原生 Java 同合同冷启网关 `NativeGatewayServer`/`NativeFastApi`/`FernetStore`，后台异步拉起 Python 并无缝反代接管，替代 v67 双套首页与 Activity 交接）；② 1 秒口径针对**日常进程冷开**（旧 PID 消失，覆盖安装/首装另列，30 MB `pyodide/` 延迟到首次运行 Python 解压）；③ 重型能力（Pyodide、OCR、Obsidian 扫描、作品检查器、学习教练后台复盘）允许 1 秒后异步就绪；④ `libharness_runner.so` 同样按 **1 秒内就绪**目标优化（`t = 0` 预热池 `WarmHarnessPool` + 单文件打包 `bridge.mjs` + `NODE_COMPILE_CACHE`）；⑤ 已配对 Sync V3 设备在 **1 秒内本地数据可读、界面可用**（只读冷开允许存在 `sync_identity`），跨设备同步连接后台异步建立并在就绪后增量无感刷新当前页面，所有持久写入仍由 Python 经事务与 `WorkspaceGate`/`CaptureRuntime` 落盘。v68 代码实施与模拟器实验结果见[开发状态](nautilus-development-status.md)；小米 13 真机与其他机型实测仍待验收。
 
 **11-19 Android 一秒冷开的验收终点（已被上方 11-21 全模块口径扩展）。** 作者明确要求系统回收后的进程冷开，到真实首页出现且能实际打开学习记录。Android 在已授权的本机工作区直接只读当前数据库，其他功能继续使用既有完整工作区。[实现边界与实测](2026-11-19-android-cold-home.md)
@@ -3450,3 +3452,5 @@ PRD 同时描述终局方向和首个纵切片，后续规格必须把两个维�
 - 2026-11-21：补录作者 11-19 确认的五模块首屏、常用二级操作、外部请求本地可执行及面向全体支持 Android 用户的 1 秒冷开口径，新增加载流程与瓶颈分析文档；优化路线及剩余边界待作者确认。
 
 - 2026-11-21：作者确认 5 项实施边界——选定路线 B、日常进程冷开、重型能力 1 秒后异步就绪、`libharness_runner.so` 同步纳入 1 秒内就绪目标、Sync V3 本地先读可用且后台建连增量刷新，并批准先在模拟器完成 v68 实验。
+
+- 2026-11-21：作者确认 v69 无闪屏并从 C 系六款网页预览中选定 **C4「三环共振」**作为 Android 启动加载动画，已按原生 `AnimatedVectorDrawable` 实装至 v70 并交付真机体验。
