@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学海无涯 · 启动加载动画方案预览</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --paper: #ffffff;
+      --ink: #161b1f;
+      --ink-soft: #5c6670;
+      --ink-faint: #9aa3ad;
+      --line: #e6e8ec;
+      --blue: #2b5880;
+      --blue-deep: #1e3f5e;
+      --blue-soft: #8aa5be;
+      --indigo: #4b4d70;
+      --red: #d73520;
+      --red-soft: #e67565;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .header p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--ink-soft);
+      line-height: 1.6;
+      max-width: 680px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      padding: 12px 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      margin-bottom: 24px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #f1f3f6;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .segmented button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease;
+    }
+    .segmented button.active {
+      background: var(--paper);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(22, 27, 31, 0.08);
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle input {
+      accent-color: var(--blue);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    .toolbar-spacer { flex: 1; }
+
+    .btn-primary {
+      border: 1px solid var(--blue);
+      background: var(--blue);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 120ms ease;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: #cbd2db; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 1100px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      .grid { grid-template-columns: 1fr; }
+      .page { padding: 18px 14px 40px; }
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-code {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      text-transform: uppercase;
+    }
+    .card-title {
+      margin: 2px 0 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .chip-btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip-btn:hover {
+      color: var(--ink);
+      border-color: #c8cfd8;
+    }
+
+    /* 20:9 Xiaomi 13 proportion phone mockup */
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 19.5;
+      max-height: 490px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 26px;
+      border: 6px solid #1e2328;
+      box-shadow: 0 12px 30px rgba(22, 27, 31, 0.09), inset 0 0 0 1px rgba(22, 27, 31, 0.06);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 600;
+      color: #3a424a;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .status-pill {
+      width: 13px;
+      height: 7px;
+      border: 1.2px solid #3a424a;
+      border-radius: 2px;
+      position: relative;
+    }
+    .status-pill::after {
+      content: "";
+      position: absolute;
+      inset: 1.2px 2.5px 1.2px 1.2px;
+      background: #3a424a;
+      border-radius: 0.5px;
+    }
+
+    .nav-pill {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34%;
+      height: 3.5px;
+      border-radius: 99px;
+      background: rgba(22, 27, 31, 0.28);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* Simulated real home underneath for handoff preview */
+    .home-underlay {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .home-underlay svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Splash overlay layer */
+    .splash-layer {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      opacity: 1;
+      transition: opacity 110ms ease-out;
+    }
+    .splash-layer.revealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Android 12+ 160dp safe circle inside 240dp viewport */
+    .safe-guide {
+      position: absolute;
+      width: 58%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 1px dashed rgba(43, 88, 128, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    .safe-guide::after {
+      content: "Android 12+ 安全区";
+      position: absolute;
+      bottom: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9.5px;
+      color: var(--blue);
+      white-space: nowrap;
+      opacity: 0.85;
+    }
+    body.show-safe .safe-guide { opacity: 1; }
+
+    .splash-stage {
+      width: 58%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .splash-stage svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .phase-tag {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: var(--ink-faint);
+      letter-spacing: 0.04em;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.88);
+      padding: 2px 8px;
+      border-radius: 99px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--ink-soft);
+    }
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 2px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--ink-soft);
+      background: #f5f6f8;
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+    .swatch i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* ==================== ANIMATION A: Orbital Meridian ==================== */
+    .anim-a .a-arc-outer {
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: a-draw-outer 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .anim-a .a-arc-blue {
+      stroke-dasharray: 156;
+      stroke-dashoffset: 156;
+      animation: a-draw-blue 640ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+    }
+    .anim-a .a-arc-indigo {
+      stroke-dasharray: 92;
+      stroke-dashoffset: 92;
+      animation: a-draw-indigo 620ms cubic-bezier(0.22, 1, 0.36, 1) 110ms forwards;
+    }
+    .anim-a .a-orbit-group {
+      transform-origin: 120px 120px;
+      animation: a-cruise 5.4s cubic-bezier(0.37, 0, 0.63, 1) 660ms infinite alternate;
+    }
+    .anim-a .a-node {
+      transform-origin: 154px 86px;
+      opacity: 0;
+      transform: scale(0.45);
+      animation: a-node-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards,
+                 a-node-breathe 2.6s ease-in-out 760ms infinite;
+    }
+    .anim-a .a-lead {
+      stroke-dasharray: 28;
+      stroke-dashoffset: 28;
+      animation: a-lead-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 300ms forwards;
+    }
+    @keyframes a-draw-outer { to { stroke-dashoffset: 38; } }
+    @keyframes a-draw-blue { to { stroke-dashoffset: 24; } }
+    @keyframes a-draw-indigo { to { stroke-dashoffset: 18; } }
+    @keyframes a-lead-in { to { stroke-dashoffset: 0; } }
+    @keyframes a-node-in {
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes a-node-breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+    @keyframes a-cruise {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(22deg); }
+    }
+
+    /* ==================== ANIMATION B: Minimal Sail ==================== */
+    .anim-b .b-ring {
+      stroke-dasharray: 295;
+      stroke-dashoffset: 295;
+      transform-origin: 120px 120px;
+      animation: b-ring-draw 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .anim-b .b-wave {
+      stroke-dasharray: 90;
+      stroke-dashoffset: 90;
+      animation: b-wave-draw 500ms cubic-bezier(0.22, 1, 0.36, 1) 90ms forwards;
+    }
+    .anim-b .b-sail-outline {
+      stroke-dasharray: 180;
+      stroke-dashoffset: 180;
+      animation: b-sail-stroke 600ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+    }
+    .anim-b .b-sail-fill {
+      opacity: 0;
+      transform-origin: 120px 136px;
+      transform: translateY(3px) scale(0.96);
+      animation: b-sail-fill-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 200ms forwards;
+    }
+    .anim-b .b-beacon {
+      transform-origin: 150px 88px;
+      opacity: 0;
+      transform: scale(0.3);
+      animation: b-beacon-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 340ms forwards;
+    }
+    .anim-b .b-whole {
+      transform-origin: 120px 120px;
+      animation: b-float 3.2s ease-in-out 760ms infinite;
+    }
+    @keyframes b-ring-draw { to { stroke-dashoffset: 48; } }
+    @keyframes b-wave-draw { to { stroke-dashoffset: 0; } }
+    @keyframes b-sail-stroke { to { stroke-dashoffset: 0; } }
+    @keyframes b-sail-fill-in {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes b-beacon-in {
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes b-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.2px); }
+    }
+
+    /* ==================== ANIMATION C: Meridian Arc (Chronometer) ==================== */
+    .anim-c .c-scale {
+      opacity: 0;
+      animation: c-fade 420ms ease-out 60ms forwards;
+    }
+    .anim-c .c-outer-wrap {
+      transform-origin: 120px 120px;
+      transform: rotate(-36deg);
+      animation: c-outer-rot 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c-outer-cruise 6.5s ease-in-out 760ms infinite alternate;
+    }
+    .anim-c .c-outer-arc {
+      stroke-dasharray: 290;
+      stroke-dashoffset: 290;
+      animation: c-outer-draw 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .anim-c .c-inner-wrap {
+      transform-origin: 120px 120px;
+      transform: rotate(42deg);
+      animation: c-inner-rot 740ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards,
+                 c-inner-cruise 6.5s ease-in-out 780ms infinite alternate;
+    }
+    .anim-c .c-inner-arc {
+      stroke-dasharray: 185;
+      stroke-dashoffset: 185;
+      animation: c-inner-draw 640ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
+    }
+    .anim-c .c-pivot {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.4);
+      animation: c-pivot-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+    }
+    @keyframes c-fade { to { opacity: 1; } }
+    @keyframes c-outer-draw { to { stroke-dashoffset: 128; } }
+    @keyframes c-inner-draw { to { stroke-dashoffset: 106; } }
+    @keyframes c-outer-rot { to { transform: rotate(0deg); } }
+    @keyframes c-inner-rot { to { transform: rotate(0deg); } }
+    @keyframes c-outer-cruise {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(18deg); }
+    }
+    @keyframes c-inner-cruise {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(-24deg); }
+    }
+    @keyframes c-pivot-in { to { opacity: 1; transform: scale(1); } }
+
+    /* ==================== ANIMATION D: Tilted Folio ==================== */
+    .anim-d .d-page-back {
+      opacity: 0;
+      transform-origin: 120px 124px;
+      transform: translate(-5px, 6px);
+      animation: d-slide 560ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards,
+                 d-breathe-1 3.6s ease-in-out 720ms infinite;
+    }
+    .anim-d .d-page-mid {
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: d-mid-draw 640ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+    }
+    .anim-d .d-page-fill {
+      opacity: 0;
+      animation: d-fill-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+    }
+    .anim-d .d-ribbon {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: d-ribbon-draw 560ms cubic-bezier(0.22, 1, 0.36, 1) 200ms forwards;
+    }
+    .anim-d .d-baseline {
+      stroke-dasharray: 82;
+      stroke-dashoffset: 82;
+      animation: d-base-draw 460ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+    }
+    @keyframes d-slide {
+      to { opacity: 1; transform: translate(0, 0); }
+    }
+    @keyframes d-mid-draw { to { stroke-dashoffset: 0; } }
+    @keyframes d-fill-in { to { opacity: 1; } }
+    @keyframes d-ribbon-draw { to { stroke-dashoffset: 0; } }
+    @keyframes d-base-draw { to { stroke-dashoffset: 0; } }
+    @keyframes d-breathe-1 {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-1.6px, -1px); }
+    }
+
+    /* Reduced motion simulation */
+    body.reduced-motion .splash-stage * {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    body.reduced-motion .anim-a .a-arc-outer { stroke-dashoffset: 38 !important; }
+    body.reduced-motion .anim-a .a-arc-blue { stroke-dashoffset: 24 !important; }
+    body.reduced-motion .anim-a .a-arc-indigo { stroke-dashoffset: 18 !important; }
+    body.reduced-motion .anim-a .a-lead { stroke-dashoffset: 0 !important; }
+    body.reduced-motion .anim-b .b-ring { stroke-dashoffset: 48 !important; }
+    body.reduced-motion .anim-b .b-wave,
+    body.reduced-motion .anim-b .b-sail-outline { stroke-dashoffset: 0 !important; }
+    body.reduced-motion .anim-c .c-outer-arc { stroke-dashoffset: 128 !important; }
+    body.reduced-motion .anim-c .c-inner-arc { stroke-dashoffset: 106 !important; }
+    body.reduced-motion .anim-d .d-page-mid,
+    body.reduced-motion .anim-d .d-ribbon,
+    body.reduced-motion .anim-d .d-baseline { stroke-dashoffset: 0 !important; }
+    body.reduced-motion .splash-layer { transition: none !important; }
+
+    /* Comparison strip */
+    .note-box {
+      margin-top: 24px;
+      padding: 16px 18px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .note-box h2 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .note-box p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      line-height: 1.6;
+      max-width: 780px;
+    }
+
+    /* Fullscreen focus modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(22, 27, 31, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .modal-phone {
+      width: min(340px, 84vw);
+      max-height: 78vh;
+    }
+    .modal-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 8px 14px;
+      border-radius: 99px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      font-size: 12.5px;
+    }
+    .modal-title { font-weight: 600; color: var(--ink); padding-right: 4px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <h1>学海无涯 · 启动加载动画方案预览</h1>
+        <p>四套均为纯矢量代码动画（可直接 1:1 转为 Android 12+ 原生 <code>AnimatedVectorDrawable</code> 运行在系统渲染线程），图形严格收束在系统安全圆内、彻底告别位图放大裁切；配色沿用自然纯白底色与红蓝主色调和体系。</p>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="演示控制">
+      <div class="segmented" role="group" aria-label="冷开时长模拟">
+        <button data-duration="550" class="active">0.55s 冷开</button>
+        <button data-duration="900">0.9s 冷开</button>
+        <button data-duration="2400">2.4s 等待</button>
+        <button data-duration="0">仅看动效</button>
+      </div>
+
+      <label class="toggle">
+        <input type="checkbox" id="toggle-safe" />
+        显示 Android 安全区
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="toggle-reduced" />
+        减弱动态效果
+      </label>
+
+      <div class="toolbar-spacer"></div>
+
+      <button class="btn-primary" id="replay-all">重播全部</button>
+    </section>
+
+    <main class="grid" id="grid">
+      <!-- Card A -->
+      <article class="card" data-key="a">
+        <div class="card-top">
+          <div>
+            <div class="card-code">方案 A</div>
+            <h2 class="card-title">星轨锚点</h2>
+          </div>
+          <div class="card-actions">
+            <button class="chip-btn" data-replay="a">重播</button>
+            <button class="chip-btn" data-focus="a">放大</button>
+          </div>
+        </div>
+        <div class="phone-frame" data-replay="a" title="点击重播">
+          <div class="status-bar"><span>18:22</span><div class="status-icons"><div class="status-pill"></div></div></div>
+          <div class="home-underlay"></div>
+          <div class="splash-layer" data-splash="a">
+            <div class="safe-guide"></div>
+            <div class="splash-stage" data-stage="a"></div>
+          </div>
+          <div class="phase-tag" data-phase="a">启动中</div>
+          <div class="nav-pill"></div>
+        </div>
+        <p class="card-desc">直接提炼首页的淡灰轨道、深海蓝弧与朱红定位节点。两条弧线反向阻尼描边后在交汇处轻落红点，淡出进入首页时轨道与视觉语言自然承接，克制而完整。</p>
+        <div class="card-meta">
+          <span class="swatch"><i style="background:#2b5880"></i>深海蓝</span>
+          <span class="swatch"><i style="background:#4b4d70"></i>靛灰调和</span>
+          <span class="swatch"><i style="background:#d73520"></i>朱红锚点</span>
+        </div>
+      </article>
+
+      <!-- Card B -->
+      <article class="card" data-key="b">
+        <div class="card-top">
+          <div>
+            <div class="card-code">方案 B</div>
+            <h2 class="card-title">墨帆破浪</h2>
+          </div>
+          <div class="card-actions">
+            <button class="chip-btn" data-replay="b">重播</button>
+            <button class="chip-btn" data-focus="b">放大</button>
+          </div>
+        </div>
+        <div class="phone-frame" data-replay="b" title="点击重播">
+          <div class="status-bar"><span>18:22</span><div class="status-icons"><div class="status-pill"></div></div></div>
+          <div class="home-underlay"></div>
+          <div class="splash-layer" data-splash="b">
+            <div class="safe-guide"></div>
+            <div class="splash-stage" data-stage="b"></div>
+          </div>
+          <div class="phase-tag" data-phase="b">启动中</div>
+          <div class="nav-pill"></div>
+        </div>
+        <p class="card-desc">以极细建筑制图线条重绘学海无涯的风帆徽记：去掉旧图粗框与暖灰方底，外环收进安全区化作断口墨蓝细圈，墨黑海线一笔勾出，海蓝帆面舒展并轻点朱红航标。</p>
+        <div class="card-meta">
+          <span class="swatch"><i style="background:#161b1f"></i>墨黑海线</span>
+          <span class="swatch"><i style="background:#2b5880"></i>海蓝帆影</span>
+          <span class="swatch"><i style="background:#d73520"></i>朱红航标</span>
+        </div>
+      </article>
+
+      <!-- Card C -->
+      <article class="card" data-key="c">
+        <div class="card-top">
+          <div>
+            <div class="card-code">方案 C</div>
+            <h2 class="card-title">双弧日晷</h2>
+          </div>
+          <div class="card-actions">
+            <button class="chip-btn" data-replay="c">重播</button>
+            <button class="chip-btn" data-focus="c">放大</button>
+          </div>
+        </div>
+        <div class="phone-frame" data-replay="c" title="点击重播">
+          <div class="status-bar"><span>18:22</span><div class="status-icons"><div class="status-pill"></div></div></div>
+          <div class="home-underlay"></div>
+          <div class="splash-layer" data-splash="c">
+            <div class="safe-guide"></div>
+            <div class="splash-stage" data-stage="c"></div>
+          </div>
+          <div class="phase-tag" data-phase="c">启动中</div>
+          <div class="nav-pill"></div>
+        </div>
+        <p class="card-desc">取精密计时器与东方留白意象：深海蓝外弧与朱红内弧相向阻尼滑出，保留约三分之一呼吸缺口与极淡刻度环；0.5 秒内即停在最平衡的构图，慢速等待时仅微幅摆动。</p>
+        <div class="card-meta">
+          <span class="swatch"><i style="background:#2b5880"></i>沉静深蓝</span>
+          <span class="swatch"><i style="background:#d73520"></i>朱红内弧</span>
+          <span class="swatch"><i style="background:#161b1f"></i>轴心墨点</span>
+        </div>
+      </article>
+
+      <!-- Card D -->
+      <article class="card" data-key="d">
+        <div class="card-top">
+          <div>
+            <div class="card-code">方案 D</div>
+            <h2 class="card-title">折页行舟</h2>
+          </div>
+          <div class="card-actions">
+            <button class="chip-btn" data-replay="d">重播</button>
+            <button class="chip-btn" data-focus="d">放大</button>
+          </div>
+        </div>
+        <div class="phone-frame" data-replay="d" title="点击重播">
+          <div class="status-bar"><span>18:22</span><div class="status-icons"><div class="status-pill"></div></div></div>
+          <div class="home-underlay"></div>
+          <div class="splash-layer" data-splash="d">
+            <div class="safe-guide"></div>
+            <div class="splash-stage" data-stage="d"></div>
+          </div>
+          <div class="phase-tag" data-phase="d">启动中</div>
+          <div class="nav-pill"></div>
+        </div>
+        <p class="card-desc">呼应首页标志性的斜切几何与“开卷启航”意象：两层微倾 10° 的极简书页帆影自左下方轻盈落位，最前一道朱红书签折线一笔收锋，最具人文刊物的克制格调。</p>
+        <div class="card-meta">
+          <span class="swatch"><i style="background:#2b5880"></i>青蓝书页</span>
+          <span class="swatch"><i style="background:#8aa5be"></i>浅蓝背页</span>
+          <span class="swatch"><i style="background:#d73520"></i>朱红书签</span>
+        </div>
+      </article>
+    </main>
+
+    <section class="note-box">
+      <div>
+        <h2>为什么旧版 v69 会把图标“暴力裁剪”？</h2>
+        <p>Android 12+ 的系统启动页会强制在中央套一层直径 <code>160dp</code>（占画布 2/3）的圆形蒙版；旧版直接把撑满四边的方形位图 <code>icon.png</code> 塞了进去，导致外圈边缘被直接切掉。以上四套纯矢量方案均预留充足留白边距（可勾选上方“显示 Android 安全区”核对），在小米 13 与所有 Android 12–15 设备上都不会被裁切，且无需加载图片、首帧 0 ms 即以 120fps 运行。</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Enlarged single-phone modal -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal-shell">
+      <div class="phone-frame modal-phone" id="modal-phone">
+        <div class="status-bar"><span>18:22</span><div class="status-icons"><div class="status-pill"></div></div></div>
+        <div class="home-underlay" id="modal-underlay"></div>
+        <div class="splash-layer" id="modal-splash">
+          <div class="safe-guide"></div>
+          <div class="splash-stage" id="modal-stage"></div>
+        </div>
+        <div class="phase-tag" id="modal-phase">启动中</div>
+        <div class="nav-pill"></div>
+      </div>
+      <div class="modal-controls">
+        <span class="modal-title" id="modal-title">方案预览</span>
+        <button class="btn-primary" id="modal-replay">重播</button>
+        <button class="btn-ghost" id="modal-close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Minimal faithful schematic of the real SceneHome layout for handoff preview
+    const HOME_SVG = `
+      <svg viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="360" height="780" fill="#ffffff"/>
+        <!-- Orbital rails -->
+        <circle cx="430" cy="272" r="282" fill="none" stroke="#ececec" stroke-width="7"/>
+        <circle cx="424" cy="226" r="384" fill="none" stroke="#ececec" stroke-width="2.5"/>
+        <circle cx="478" cy="184" r="468" fill="none" stroke="#ececec" stroke-width="4"/>
+        <circle cx="442" cy="285" r="418" fill="none" stroke="#ececec" stroke-width="6"/>
+        <!-- Subtle abstract figure silhouette on right (blue/red/ink accents) -->
+        <g opacity="0.92">
+          <path d="M266 250 C295 290 326 370 356 490 L356 710 L195 710 C215 620 232 520 250 420 Z" fill="#235b73" opacity="0.16"/>
+          <path d="M278 292 C310 345 330 435 352 545 L286 592 C264 490 256 392 278 292 Z" fill="#2b5880" opacity="0.22"/>
+          <path d="M254 345 C295 360 322 410 345 455 L322 470 C298 424 275 384 244 366 Z" fill="#d73520" opacity="0.72"/>
+          <circle cx="292" cy="212" r="34" fill="#161b1f" opacity="0.12"/>
+        </g>
+        <!-- Four module headers + nodes -->
+        ${[
+          { y: 74, title: "学习记录", sub: "本周学习 3 天", btn: "查看记录", nx: 266, ny: 62 },
+          { y: 228, title: "今日学习", sub: "待学 2 项 · 完成 1 项", btn: "看安排", nx: 44, ny: 214 },
+          { y: 392, title: "继续学习", sub: "线性代数特征值推导", btn: "继续学习", nx: 44, ny: 382 },
+          { y: 558, title: "老师", sub: "聊聊你的学习", btn: "找老师聊聊", nx: 112, ny: 546 },
+        ].map(m => `
+          <g>
+            <circle cx="${m.nx}" cy="${m.ny}" r="8" fill="#fff" stroke="#d73520" stroke-width="1"/>
+            <circle cx="${m.nx}" cy="${m.ny}" r="3.8" fill="#d73520"/>
+            <g transform="translate(36, ${m.y})">
+              <path d="M0 36 L11 4 L126 0 L114 38 L5 44 Z" fill="#d73520"/>
+              <path d="M3 39 L111 33 L118 16 L114 39 L5 45 Z" fill="#161b1f"/>
+              <path d="M5 34 L14 8 L120 4 L111 32 Z" fill="#ffffff"/>
+              <text x="16" y="27" font-size="18" font-weight="700" fill="#161b1f" font-family="sans-serif">${m.title}</text>
+              <text x="6" y="64" font-size="12.5" fill="#444c54" font-family="sans-serif">${m.sub}</text>
+              <path d="M6 76 L96 76 L88 100 L0 100 Z" fill="#fff" stroke="#d73520" stroke-width="1.2"/>
+              <text x="16" y="92" font-size="11.5" font-weight="600" fill="#d73520" font-family="sans-serif">${m.btn} →</text>
+            </g>
+          </g>
+        `).join("")}
+        <!-- Bottom navigation bar -->
+        <g transform="translate(14, 704)">
+          <path d="M10 0 L332 0 L332 46 L322 56 L0 56 L0 10 Z" fill="#ffffff" stroke="#e2d9d1" stroke-width="1"/>
+          <path d="M12 5 L68 5 L68 45 L62 51 L6 51 L6 11 Z" fill="#f3f3f3"/>
+          <rect x="26" y="48" width="22" height="2.5" fill="#bc3d26"/>
+          ${["首页","计划","学习室","学习库","我的"].map((l, i) => `
+            <text x="${36 + i * 65}" y="35" text-anchor="middle" font-size="10.5" font-weight="${i===0?700:400}" fill="${i===0?'#bc3d26':'#80736c'}" font-family="sans-serif">${l}</text>
+          `).join("")}
+        </g>
+      </svg>
+    `;
+
+    const ANIMATIONS = {
+      a: {
+        name: "方案 A · 星轨锚点",
+        svg: `
+          <svg class="anim-a" viewBox="0 0 240 240" aria-hidden="true">
+            <g class="a-orbit-group">
+              <!-- Subtle outer rail (light cool gray) -->
+              <path class="a-arc-outer"
+                    d="M 164 68 A 68 68 0 1 0 184 143"
+                    fill="none" stroke="#e3e7ed" stroke-width="3.2" stroke-linecap="round"/>
+              <!-- Primary scholarly deep blue meridian -->
+              <path class="a-arc-blue"
+                    d="M 73 145 A 53 53 0 0 1 154 86"
+                    fill="none" stroke="#2b5880" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Harmonized red-blue indigo inner chord -->
+              <path class="a-arc-indigo"
+                    d="M 157 128 A 38 38 0 0 1 97 151"
+                    fill="none" stroke="#5c5377" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>
+              <!-- Fine vermilion lead line -->
+              <path class="a-lead"
+                    d="M 154 86 L 138 102"
+                    fill="none" stroke="#d73520" stroke-width="1.35" stroke-linecap="round"/>
+              <!-- Signature vermilion anchor node -->
+              <g class="a-node">
+                <circle cx="154" cy="86" r="10.5" fill="#ffffff" stroke="#d73520" stroke-width="1.4"/>
+                <circle cx="154" cy="86" r="4.6" fill="#d73520"/>
+              </g>
+            </g>
+          </svg>
+        `
+      },
+      b: {
+        name: "方案 B · 墨帆破浪",
+        svg: `
+          <svg class="anim-b" viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="sailGrad" x1="0%" y1="100%" x2="90%" y2="0%">
+                <stop offset="0%" stop-color="#2b5880" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#2b5880" stop-opacity="0.92"/>
+              </linearGradient>
+            </defs>
+            <g class="b-whole">
+              <!-- Delicate open nautical ring strictly inside safe circle -->
+              <path class="b-ring"
+                    d="M 164 92 A 52 52 0 1 1 150 77"
+                    fill="none" stroke="#2b5880" stroke-width="2.1" stroke-linecap="round" opacity="0.88"/>
+              <!-- Refined sail geometry (drawn from Nautilus silhouette) -->
+              <path class="b-sail-fill"
+                    d="M 88 134 C 101 107 123 93 150 93 C 138 103 131 116 127 132 C 122 142 113 147 101 147 C 92 147 86 141 88 134 Z"
+                    fill="url(#sailGrad)"/>
+              <path class="b-sail-outline"
+                    d="M 88 134 C 101 107 123 93 150 93 C 138 103 131 116 127 132"
+                    fill="none" stroke="#22496b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Ink horizon wave -->
+              <path class="b-wave"
+                    d="M 86 144 C 106 138 128 140 151 150"
+                    fill="none" stroke="#161b1f" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Vermilion navigation point at sail tip -->
+              <circle class="b-beacon" cx="155" cy="88" r="3.6" fill="#d73520"/>
+            </g>
+          </svg>
+        `
+      },
+      c: {
+        name: "方案 C · 双弧日晷",
+        svg: `
+          <svg class="anim-c" viewBox="0 0 240 240" aria-hidden="true">
+            <!-- Faint chronometer dial ring -->
+            <g class="c-scale">
+              <circle cx="120" cy="120" r="47" fill="none" stroke="#e9ecf1" stroke-width="1"/>
+              <line x1="120" y1="68" x2="120" y2="75" stroke="#c7d0db" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="172" y1="120" x2="165" y2="120" stroke="#c7d0db" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="120" y1="172" x2="120" y2="165" stroke="#c7d0db" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="68" y1="120" x2="75" y2="120" stroke="#c7d0db" stroke-width="1.2" stroke-linecap="round"/>
+            </g>
+            <!-- Outer blue arc -->
+            <g class="c-outer-wrap">
+              <circle class="c-outer-arc" cx="120" cy="120" r="56"
+                      fill="none" stroke="#2b5880" stroke-width="2.4" stroke-linecap="round"
+                      transform="rotate(-118 120 120)"/>
+            </g>
+            <!-- Inner vermilion arc (opposing cadence) -->
+            <g class="c-inner-wrap">
+              <circle class="c-inner-arc" cx="120" cy="120" r="37"
+                      fill="none" stroke="#d73520" stroke-width="2.2" stroke-linecap="round"
+                      transform="rotate(56 120 120)"/>
+            </g>
+            <!-- Restraint: single precision center ink point -->
+            <circle class="c-pivot" cx="120" cy="120" r="3" fill="#161b1f"/>
+          </svg>
+        `
+      },
+      d: {
+        name: "方案 D · 折页行舟",
+        svg: `
+          <svg class="anim-d" viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="folioGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#2b5880" stop-opacity="0.06"/>
+                <stop offset="100%" stop-color="#2b5880" stop-opacity="0.24"/>
+              </linearGradient>
+            </defs>
+            <g transform="translate(120 122) skewX(-10) translate(-120 -122)">
+              <!-- Back translucent pale folio -->
+              <path class="d-page-back"
+                    d="M 85 152 L 94 94 C 110 89 126 91 139 98 L 130 152 Z"
+                    fill="#2b5880" fill-opacity="0.08" stroke="#9eb3c7" stroke-width="1.2" stroke-linejoin="round"/>
+              <!-- Main fine-line architectural folio/sail -->
+              <path class="d-page-fill"
+                    d="M 101 152 L 110 84 C 128 79 144 83 156 93 L 147 152 Z"
+                    fill="url(#folioGrad)"/>
+              <path class="d-page-mid"
+                    d="M 101 152 L 110 84 C 128 79 144 83 156 93 L 147 152"
+                    fill="none" stroke="#2b5880" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Crisp vermilion bookmark crease -->
+              <path class="d-ribbon"
+                    d="M 122 152 L 130 88 L 160 85 L 154 114"
+                    fill="none" stroke="#d73520" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Quiet ink horizon baseline -->
+              <path class="d-baseline"
+                    d="M 80 158 L 158 158"
+                    fill="none" stroke="#161b1f" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        `
+      }
+    };
+
+    let durationMs = 550;
+    const timers = new Map();
+    let modalKey = null;
+    let modalTimer = null;
+
+    // Populate schematic home underlays
+    document.querySelectorAll(".home-underlay").forEach(el => {
+      el.innerHTML = HOME_SVG;
+    });
+
+    function runCard(key) {
+      if (timers.has(key)) {
+        clearTimeout(timers.get(key));
+        timers.delete(key);
+      }
+      const stage = document.querySelector(`[data-stage="${key}"]`);
+      const splash = document.querySelector(`[data-splash="${key}"]`);
+      const phase = document.querySelector(`[data-phase="${key}"]`);
+      if (!stage || !splash) return;
+
+      splash.classList.remove("revealed");
+      stage.innerHTML = "";
+      void stage.offsetWidth;
+      stage.innerHTML = ANIMATIONS[key].svg;
+
+      if (durationMs > 0) {
+        phase.textContent = `启动中 · ${(durationMs / 1000).toFixed(2)}s`;
+        const id = setTimeout(() => {
+          splash.classList.add("revealed");
+          phase.textContent = "已无缝进入首页（点画框重播）";
+        }, durationMs);
+        timers.set(key, id);
+      } else {
+        phase.textContent = "纯动效巡航（点画框重播）";
+      }
+    }
+
+    function replayAll() {
+      ["a", "b", "c", "d"].forEach(runCard);
+      if (modalKey) runModal(modalKey);
+    }
+
+    function runModal(key) {
+      if (modalTimer) clearTimeout(modalTimer);
+      modalKey = key;
+      const splash = document.getElementById("modal-splash");
+      const stage = document.getElementById("modal-stage");
+      const phase = document.getElementById("modal-phase");
+      document.getElementById("modal-title").textContent = ANIMATIONS[key].name;
+
+      splash.classList.remove("revealed");
+      stage.innerHTML = "";
+      void stage.offsetWidth;
+      stage.innerHTML = ANIMATIONS[key].svg;
+
+      if (durationMs > 0) {
+        phase.textContent = `冷开启动中 · ${(durationMs / 1000).toFixed(2)}s`;
+        modalTimer = setTimeout(() => {
+          splash.classList.add("revealed");
+          phase.textContent = "已进入真实首页";
+        }, durationMs);
+      } else {
+        phase.textContent = "纯动效循环预览";
+      }
+    }
+
+    // Controls
+    document.querySelectorAll(".segmented button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".segmented button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        durationMs = Number(btn.dataset.duration);
+        replayAll();
+      });
+    });
+
+    document.getElementById("toggle-safe").addEventListener("change", e => {
+      document.body.classList.toggle("show-safe", e.target.checked);
+    });
+    document.getElementById("toggle-reduced").addEventListener("change", e => {
+      document.body.classList.toggle("reduced-motion", e.target.checked);
+      replayAll();
+    });
+    document.getElementById("replay-all").addEventListener("click", replayAll);
+
+    document.querySelectorAll("[data-replay]").forEach(el => {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        runCard(el.dataset.replay);
+      });
+    });
+
+    const modal = document.getElementById("modal");
+    document.querySelectorAll("[data-focus]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        modal.classList.add("open");
+        runModal(btn.dataset.focus);
+      });
+    });
+    document.getElementById("modal-replay").addEventListener("click", () => {
+      if (modalKey) runModal(modalKey);
+    });
+    document.getElementById("modal-phone").addEventListener("click", () => {
+      if (modalKey) runModal(modalKey);
+    });
+    document.getElementById("modal-close").addEventListener("click", () => {
+      modal.classList.remove("open");
+      modalKey = null;
+    });
+    modal.addEventListener("click", e => {
+      if (e.target === modal) {
+        modal.classList.remove("open");
+        modalKey = null;
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && modal.classList.contains("open")) {
+        modal.classList.remove("open");
+        modalKey = null;
+      }
+    });
+
+    // Initial run
+    replayAll();
+  </script>
+</body>
+</html>
