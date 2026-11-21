@@ -11,7 +11,7 @@ Android 路线 B 实施已完成并在 `Xiaomi_13_UI` 模拟器完成冷启动�
 - Python 就绪前五模块与二级画面目视核对：在 `python-start` 完成前逐一打开首页+学习记录柱状/周图、计划、学习室+已有对话（历史/分支/模型图标）、学习库、我的→设置→AI 提供方，全部可见且无启动等待。
 - 隔离 10 步端到端（临时 `.independentcheck` debug 包，测毕卸载且不污染正式数据）：641 ms `native-fast-path` 就绪 → 813 ms AndroidKeyStore `FernetStore` 解密验通（`****7890`）→ 906 ms 余额实查边界 → 938 ms 快速建会话 → 1,047 ms 发消息（109 ms 返回 `202`）→ 1,219 ms 真 SSE 流（含推理+正文）完结（早于 Python 接管 8.7 秒）→ 9,938 ms Python 接管并经 `commit_native_run` 持久化入库 → 第二轮经 Python + `WarmHarnessPool` 回环中继真实调用 `libharness_runner.so` 成功（2,703 ms）。
 
-**已知未验收项与精确下一项：** 尚未在小米 13 真机及其他 Android 机型上实测日常冷开 `home-data-ready`、`harness-ready` 与已配对双设备 Sync V3 后台增量刷新；v68 release APK 已本地构建但按 11-01 规则暂未外发到 `Downloads/Nautilus`。精确下一项：向作者汇报 v68 模拟器实验结果，待确认是否交付 v68 APK 到 `Downloads/Nautilus` 进行小米 13 真机分段实测，或先继续在模拟器收窄冷启与同步验证。
+**已知未验收项与精确下一项：** 尚未在小米 13 真机及其他 Android 机型上实测日常冷开 `home-data-ready`、`harness-ready` 与已配对双设备 Sync V3 后台增量刷新。v68 ARM64 release 安装包已核验同签名（SHA-256 `c3f9b4…0ba93` 与 v67 一致）、非调试、16 KB 对齐、144 份 `assets/web/` 与当前 `dist` 逐字节一致及 `assets/harness-core.zip`（133 KB），已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v68-独立运行.apk`（SHA-256 `913033d7…8874`），旧 Android 包 `学海无涯-20261119-v67-独立运行.apk` 已清理，Windows 包及无关下载保留。精确下一项：作者在小米 13 覆盖安装 v68 并实测日常冷开体感、无触摸刷新、五模块/二级进入、发送/余额及（如方便抓 logcat）真机分段耗时后按实测反馈迭代。
 
 ## 此前交付记录
 
@@ -2379,3 +2379,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-21：接续 `学海无涯UI/UX开发9` 中断任务，完成 Android v67 冷启动全链路代码剖析与[加载流程分析文档](../superpowers/specs/2026-11-21-android-cold-launch-flow.md)，补录作者 11-19 确认的全模块 1 秒冷开验收口径与待决边界；仅文档变更，无代码、迁移或新包。
 
 - 2026-11-21：按作者确认的 5 项路线 B 边界完成 v68 代码实施与 `Xiaomi_13_UI` 模拟器实验（单 WebView + 原生回环网关/只读暖缓存/Fernet 直连流式/余额实查 + 单文件 `bridge.mjs` 预热池 + Python 快速 DB 检查与无缝接管无触摸刷新）；前后端单测、构建、预接管五模块目视及隔离 10 步端到端全部通过，真机实测与外发 APK 待作者确认。
+
+- 2026-11-21：按作者要求核验同签名/16 KB 对齐/包内 144 份网页资源与 `harness-core.zip` 后，将 `学海无涯-20261121-v68-独立运行.apk` 交付至 Windows `Downloads/Nautilus` 并清理旧包 v67；真机冷开实测待作者反馈。
