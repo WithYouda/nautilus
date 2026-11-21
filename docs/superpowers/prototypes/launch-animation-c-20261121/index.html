@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>学海无涯 · 方案 C（双弧日晷）进阶变体预览</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --paper: #ffffff;
+      --ink: #161b1f;
+      --ink-soft: #59636d;
+      --ink-faint: #98a2ac;
+      --line: #e5e8ed;
+      --blue: #26547c;
+      --blue-mid: #3a6a94;
+      --indigo: #584c7c;
+      --red: #d73520;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 26px 20px 56px;
+    }
+
+    .header {
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .header p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--ink-soft);
+      line-height: 1.6;
+      max-width: 780px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      padding: 12px 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      margin-bottom: 22px;
+      position: sticky;
+      top: 10px;
+      z-index: 30;
+      box-shadow: 0 4px 16px rgba(22, 27, 31, 0.04);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #f1f3f6;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .segmented button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 12.5px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 160ms ease, color 160ms ease;
+    }
+    .segmented button.active {
+      background: var(--paper);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(22, 27, 31, 0.08);
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .toggle input {
+      accent-color: var(--blue);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    .toolbar-spacer { flex: 1; }
+
+    .btn-primary {
+      border: 1px solid var(--blue);
+      background: var(--blue);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      .grid { grid-template-columns: 1fr; }
+      .page { padding: 16px 14px 40px; }
+      .toolbar { position: static; }
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-code {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+    }
+    .card-title {
+      margin: 2px 0 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .chip-btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip-btn:hover { color: var(--ink); border-color: #c5cdd6; }
+
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 17.8;
+      max-height: 455px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 26px;
+      border: 6px solid #1c2126;
+      box-shadow: 0 12px 28px rgba(22, 27, 31, 0.085), inset 0 0 0 1px rgba(22, 27, 31, 0.06);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 600;
+      color: #3a424a;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .status-pill {
+      width: 13px;
+      height: 7px;
+      border: 1.2px solid #3a424a;
+      border-radius: 2px;
+      position: relative;
+    }
+    .status-pill::after {
+      content: "";
+      position: absolute;
+      inset: 1.2px 2.5px 1.2px 1.2px;
+      background: #3a424a;
+      border-radius: 0.5px;
+    }
+
+    .nav-pill {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 34%;
+      height: 3.5px;
+      border-radius: 99px;
+      background: rgba(22, 27, 31, 0.26);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .home-underlay {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .home-underlay svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .splash-layer {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      opacity: 1;
+      transition: opacity 110ms ease-out;
+    }
+    .splash-layer.revealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .safe-guide {
+      position: absolute;
+      width: 58%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 1px dashed rgba(38, 84, 124, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    .safe-guide::after {
+      content: "Android 12+ 安全区";
+      position: absolute;
+      bottom: -19px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9.5px;
+      color: var(--blue);
+      white-space: nowrap;
+      opacity: 0.85;
+    }
+    body.show-safe .safe-guide { opacity: 1; }
+
+    .splash-stage {
+      width: 58%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .splash-stage svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .phase-tag {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: var(--ink-faint);
+      letter-spacing: 0.04em;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.88);
+      padding: 2px 8px;
+      border-radius: 99px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--ink-soft);
+    }
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--ink-soft);
+      background: #f5f6f8;
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+    .tag i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* ======================== C1: Kinetic Comet ======================== */
+    .c1 .c1-pulse {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.55);
+      animation: c1-pulse 720ms cubic-bezier(0.16, 1, 0.3, 1) 260ms forwards;
+    }
+    .c1 .c1-outer-spin {
+      transform-origin: 120px 120px;
+      transform: rotate(-110deg);
+      animation: c1-spin-cw 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c1-cruise-cw 4.2s linear 620ms infinite;
+    }
+    .c1 .c1-outer-arc {
+      stroke-dasharray: 377;
+      stroke-dashoffset: 377;
+      animation: c1-draw-outer 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .c1 .c1-outer-tail {
+      stroke-dasharray: 377;
+      stroke-dashoffset: 377;
+      animation: c1-draw-outer-tail 620ms cubic-bezier(0.16, 1, 0.3, 1) 30ms forwards;
+    }
+    .c1 .c1-inner-spin {
+      transform-origin: 120px 120px;
+      transform: rotate(135deg);
+      animation: c1-spin-ccw 640ms cubic-bezier(0.16, 1, 0.3, 1) 30ms forwards,
+                 c1-cruise-ccw 3.4s linear 670ms infinite;
+    }
+    .c1 .c1-inner-arc {
+      stroke-dasharray: 245;
+      stroke-dashoffset: 245;
+      animation: c1-draw-inner 560ms cubic-bezier(0.16, 1, 0.3, 1) 50ms forwards;
+    }
+    .c1 .c1-inner-tail {
+      stroke-dasharray: 245;
+      stroke-dashoffset: 245;
+      animation: c1-draw-inner-tail 600ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards;
+    }
+    .c1 .c1-head {
+      opacity: 0;
+      animation: fade-in 260ms ease-out 260ms forwards;
+    }
+    .c1 .c1-core {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.3);
+      animation: pop-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 220ms forwards;
+    }
+    @keyframes c1-pulse {
+      0% { opacity: 0.55; transform: scale(0.55); }
+      100% { opacity: 0; transform: scale(1.22); }
+    }
+    @keyframes c1-spin-cw { to { transform: rotate(0deg); } }
+    @keyframes c1-spin-ccw { to { transform: rotate(0deg); } }
+    @keyframes c1-cruise-cw { to { transform: rotate(360deg); } }
+    @keyframes c1-cruise-ccw { to { transform: rotate(-360deg); } }
+    @keyframes c1-draw-outer { to { stroke-dashoffset: 215; } }
+    @keyframes c1-draw-outer-tail { to { stroke-dashoffset: 168; } }
+    @keyframes c1-draw-inner { to { stroke-dashoffset: 148; } }
+    @keyframes c1-draw-inner-tail { to { stroke-dashoffset: 110; } }
+
+    /* ======================== C2: Vernier Astrolabe ======================== */
+    .c2 .c2-vernier {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: rotate(-40deg) scale(0.92);
+      animation: c2-vernier-in 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c2-vernier-drift 12s linear 640ms infinite;
+    }
+    .c2 .c2-blue-ring {
+      transform-origin: 120px 120px;
+      transform: rotate(-75deg);
+      animation: c2-rot-zero 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c2-blue-drift 5.6s ease-in-out 640ms infinite alternate;
+    }
+    .c2 .c2-blue-main {
+      stroke-dasharray: 377;
+      stroke-dashoffset: 377;
+      animation: c2-blue-draw 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .c2 .c2-red-ring {
+      transform-origin: 120px 120px;
+      transform: rotate(95deg);
+      animation: c2-rot-zero 660ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards,
+                 c2-red-drift 4.8s ease-in-out 700ms infinite alternate;
+    }
+    .c2 .c2-red-main {
+      stroke-dasharray: 226;
+      stroke-dashoffset: 226;
+      animation: c2-red-draw 580ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
+    }
+    .c2 .c2-cross {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.6);
+      animation: pop-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
+    }
+    @keyframes c2-vernier-in { to { opacity: 1; transform: rotate(0deg) scale(1); } }
+    @keyframes c2-vernier-drift { to { transform: rotate(360deg); } }
+    @keyframes c2-rot-zero { to { transform: rotate(0deg); } }
+    @keyframes c2-blue-draw { to { stroke-dashoffset: 175; } }
+    @keyframes c2-red-draw { to { stroke-dashoffset: 132; } }
+    @keyframes c2-blue-drift { from { transform: rotate(0deg); } to { transform: rotate(28deg); } }
+    @keyframes c2-red-drift { from { transform: rotate(0deg); } to { transform: rotate(-42deg); } }
+
+    /* ======================== C3: Sundial Needle ======================== */
+    .c3 .c3-ticks {
+      opacity: 0;
+      animation: fade-in 420ms ease-out 40ms forwards;
+    }
+    .c3 .c3-outer-arc {
+      stroke-dasharray: 364;
+      stroke-dashoffset: 364;
+      animation: c3-outer 580ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+    }
+    .c3 .c3-inner-arc {
+      stroke-dasharray: 245;
+      stroke-dashoffset: 245;
+      animation: c3-inner 560ms cubic-bezier(0.16, 1, 0.3, 1) 90ms forwards;
+    }
+    .c3 .c3-needle {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: rotate(-72deg) scale(0.84);
+      animation: c3-needle-lock 640ms cubic-bezier(0.18, 1.12, 0.3, 1) 80ms forwards,
+                 c3-needle-poise 3.8s ease-in-out 760ms infinite alternate;
+    }
+    @keyframes c3-outer { to { stroke-dashoffset: 162; } }
+    @keyframes c3-inner { to { stroke-dashoffset: 150; } }
+    @keyframes c3-needle-lock {
+      0% { opacity: 0; transform: rotate(-72deg) scale(0.84); }
+      35% { opacity: 1; }
+      100% { opacity: 1; transform: rotate(32deg) scale(1); }
+    }
+    @keyframes c3-needle-poise {
+      from { transform: rotate(32deg); }
+      to { transform: rotate(41deg); }
+    }
+
+    /* ======================== C4: Harmonic Rings ======================== */
+    .c4 .c4-group {
+      transform-origin: 120px 120px;
+      transform: scale(0.86);
+      opacity: 0;
+      animation: c4-enter 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .c4 .c4-r1 {
+      transform-origin: 120px 120px;
+      transform: rotate(-85deg);
+      animation: c4-snap 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c4-drift-1 5.2s linear 620ms infinite;
+    }
+    .c4 .c4-r2 {
+      transform-origin: 120px 120px;
+      transform: rotate(105deg);
+      animation: c4-snap 650ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards,
+                 c4-drift-2 4.4s linear 690ms infinite;
+    }
+    .c4 .c4-r3 {
+      transform-origin: 120px 120px;
+      transform: rotate(-120deg);
+      animation: c4-snap 680ms cubic-bezier(0.16, 1, 0.3, 1) 75ms forwards,
+                 c4-drift-3 3.6s linear 755ms infinite;
+    }
+    .c4 .c4-ripple {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.86);
+      animation: c4-ripple 680ms cubic-bezier(0.16, 1, 0.3, 1) 340ms forwards;
+    }
+    @keyframes c4-enter { to { opacity: 1; transform: scale(1); } }
+    @keyframes c4-snap { to { transform: rotate(0deg); } }
+    @keyframes c4-drift-1 { to { transform: rotate(360deg); } }
+    @keyframes c4-drift-2 { to { transform: rotate(-360deg); } }
+    @keyframes c4-drift-3 { to { transform: rotate(360deg); } }
+    @keyframes c4-ripple {
+      0% { opacity: 0.45; transform: scale(0.92); }
+      100% { opacity: 0; transform: scale(1.16); }
+    }
+
+    /* ======================== C5: Tachymeter Lock ======================== */
+    .c5 .c5-dial {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: rotate(-20deg);
+      animation: c5-dial-in 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .c5 .c5-blue-wrap {
+      transform-origin: 120px 120px;
+      transform: rotate(-110deg);
+      animation: c5-clamp 600ms cubic-bezier(0.2, 1.08, 0.32, 1) forwards,
+                 c5-blue-run 4.6s ease-in-out 660ms infinite alternate;
+    }
+    .c5 .c5-blue-arc {
+      stroke-dasharray: 358;
+      stroke-dashoffset: 358;
+      animation: c5-blue-draw 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .c5 .c5-red-wrap {
+      transform-origin: 120px 120px;
+      transform: rotate(120deg);
+      animation: c5-clamp 620ms cubic-bezier(0.2, 1.08, 0.32, 1) 40ms forwards,
+                 c5-red-run 4.6s ease-in-out 660ms infinite alternate;
+    }
+    .c5 .c5-red-arc {
+      stroke-dasharray: 245;
+      stroke-dashoffset: 245;
+      animation: c5-red-draw 540ms cubic-bezier(0.16, 1, 0.3, 1) 50ms forwards;
+    }
+    .c5 .c5-reticle {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(1.45) rotate(45deg);
+      animation: c5-reticle-lock 440ms cubic-bezier(0.16, 1, 0.3, 1) 200ms forwards;
+    }
+    @keyframes c5-dial-in { to { opacity: 1; transform: rotate(0deg); } }
+    @keyframes c5-clamp { to { transform: rotate(0deg); } }
+    @keyframes c5-blue-draw { to { stroke-dashoffset: 184; } }
+    @keyframes c5-red-draw { to { stroke-dashoffset: 152; } }
+    @keyframes c5-blue-run { from { transform: rotate(0deg); } to { transform: rotate(22deg); } }
+    @keyframes c5-red-run { from { transform: rotate(0deg); } to { transform: rotate(-32deg); } }
+    @keyframes c5-reticle-lock {
+      to { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    /* ======================== C6: Split Horizon ======================== */
+    .c6 .c6-slash {
+      stroke-dasharray: 150;
+      stroke-dashoffset: 150;
+      animation: c6-slash-draw 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 c6-slash-trim 420ms cubic-bezier(0.22, 1, 0.36, 1) 360ms forwards;
+    }
+    .c6 .c6-top-half {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: translate(-5px, -5px) rotate(-18deg);
+      animation: c6-split-in 620ms cubic-bezier(0.16, 1, 0.3, 1) 90ms forwards,
+                 c6-top-breathe 3.6s ease-in-out 760ms infinite alternate;
+    }
+    .c6 .c6-bot-half {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: translate(5px, 5px) rotate(18deg);
+      animation: c6-split-in 620ms cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards,
+                 c6-bot-breathe 3.6s ease-in-out 760ms infinite alternate;
+    }
+    .c6 .c6-diamond {
+      transform-origin: 120px 120px;
+      opacity: 0;
+      transform: scale(0.3) rotate(45deg);
+      animation: c6-diamond-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+    }
+    @keyframes c6-slash-draw { to { stroke-dashoffset: 0; } }
+    @keyframes c6-slash-trim { to { stroke-dasharray: 44 120; stroke-dashoffset: -53; } }
+    @keyframes c6-split-in { to { opacity: 1; transform: translate(0, 0) rotate(0deg); } }
+    @keyframes c6-top-breathe { from { transform: translate(0, 0); } to { transform: translate(-2px, -2px); } }
+    @keyframes c6-bot-breathe { from { transform: translate(0, 0); } to { transform: translate(2px, 2px); } }
+    @keyframes c6-diamond-in { to { opacity: 1; transform: scale(1) rotate(45deg); } }
+
+    @keyframes pop-in { to { opacity: 1; transform: scale(1); } }
+    @keyframes fade-in { to { opacity: 1; } }
+
+    /* Reduced motion */
+    body.reduced-motion .splash-stage * {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    body.reduced-motion .c1 .c1-pulse,
+    body.reduced-motion .c4 .c4-ripple { opacity: 0 !important; }
+    body.reduced-motion .c1 .c1-outer-arc { stroke-dashoffset: 215 !important; }
+    body.reduced-motion .c1 .c1-outer-tail { stroke-dashoffset: 168 !important; }
+    body.reduced-motion .c1 .c1-inner-arc { stroke-dashoffset: 148 !important; }
+    body.reduced-motion .c1 .c1-inner-tail { stroke-dashoffset: 110 !important; }
+    body.reduced-motion .c2 .c2-blue-main { stroke-dashoffset: 175 !important; }
+    body.reduced-motion .c2 .c2-red-main { stroke-dashoffset: 132 !important; }
+    body.reduced-motion .c3 .c3-outer-arc { stroke-dashoffset: 162 !important; }
+    body.reduced-motion .c3 .c3-inner-arc { stroke-dashoffset: 150 !important; }
+    body.reduced-motion .c3 .c3-needle { transform: rotate(32deg) !important; }
+    body.reduced-motion .c5 .c5-blue-arc { stroke-dashoffset: 184 !important; }
+    body.reduced-motion .c5 .c5-red-arc { stroke-dashoffset: 152 !important; }
+    body.reduced-motion .c6 .c6-slash { stroke-dasharray: 44 120 !important; stroke-dashoffset: -53 !important; }
+    body.reduced-motion .c6 .c6-diamond { transform: rotate(45deg) !important; }
+    body.reduced-motion .splash-layer { transition: none !important; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(22, 27, 31, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .modal-phone {
+      width: min(340px, 84vw);
+      max-height: 78vh;
+    }
+    .modal-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 8px 14px;
+      border-radius: 99px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      font-size: 12.5px;
+    }
+    .modal-title { font-weight: 600; color: var(--ink); padding-right: 4px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <h1>方案 C（双弧日晷）· 六款进阶炫酷变体</h1>
+      <p>全部以 C 的红蓝双弧日晷为底稿，在保持“高级 · 优雅 · 克制”和 Android 12+ 安全区零裁剪的前提下，分别从<strong>彗尾拖影、天文游标、日晷棱针、三环共振、码表锁止、斜轴破界</strong>六个方向提升动效层次与视觉张力。全部为纯矢量动画，可直接 1:1 写成原生 120fps <code>AnimatedVectorDrawable</code>。</p>
+    </header>
+
+    <section class="toolbar" aria-label="演示控制">
+      <div class="segmented" role="group" aria-label="冷开时长模拟">
+        <button data-duration="550" class="active">0.55s 冷开</button>
+        <button data-duration="900">0.9s 冷开</button>
+        <button data-duration="2400">2.4s 等待</button>
+        <button data-duration="0">仅看动效</button>
+      </div>
+
+      <label class="toggle">
+        <input type="checkbox" id="toggle-safe" />
+        显示 Android 安全区
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="toggle-reduced" />
+        减弱动态效果
+      </label>
+
+      <div class="toolbar-spacer"></div>
+
+      <button class="btn-primary" id="replay-all">重播全部</button>
+    </section>
+
+    <main class="grid" id="grid"></main>
+  </div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal-shell">
+      <div class="phone-frame modal-phone" id="modal-phone">
+        <div class="status-bar"><span>18:35</span><div class="status-pill"></div></div>
+        <div class="home-underlay" id="modal-underlay"></div>
+        <div class="splash-layer" id="modal-splash">
+          <div class="safe-guide"></div>
+          <div class="splash-stage" id="modal-stage"></div>
+        </div>
+        <div class="phase-tag" id="modal-phase">启动中</div>
+        <div class="nav-pill"></div>
+      </div>
+      <div class="modal-controls">
+        <span class="modal-title" id="modal-title">方案预览</span>
+        <button class="btn-primary" id="modal-replay">重播</button>
+        <button class="btn-ghost" id="modal-close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HOME_SVG = `
+      <svg viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="360" height="780" fill="#ffffff"/>
+        <circle cx="430" cy="272" r="282" fill="none" stroke="#ececec" stroke-width="7"/>
+        <circle cx="424" cy="226" r="384" fill="none" stroke="#ececec" stroke-width="2.5"/>
+        <circle cx="478" cy="184" r="468" fill="none" stroke="#ececec" stroke-width="4"/>
+        <circle cx="442" cy="285" r="418" fill="none" stroke="#ececec" stroke-width="6"/>
+        <g opacity="0.92">
+          <path d="M266 250 C295 290 326 370 356 490 L356 710 L195 710 C215 620 232 520 250 420 Z" fill="#235b73" opacity="0.16"/>
+          <path d="M278 292 C310 345 330 435 352 545 L286 592 C264 490 256 392 278 292 Z" fill="#2b5880" opacity="0.22"/>
+          <path d="M254 345 C295 360 322 410 345 455 L322 470 C298 424 275 384 244 366 Z" fill="#d73520" opacity="0.72"/>
+          <circle cx="292" cy="212" r="34" fill="#161b1f" opacity="0.12"/>
+        </g>
+        ${[
+          { y: 74, title: "学习记录", sub: "本周学习 3 天", btn: "查看记录", nx: 266, ny: 62 },
+          { y: 228, title: "今日学习", sub: "待学 2 项 · 完成 1 项", btn: "看安排", nx: 44, ny: 214 },
+          { y: 392, title: "继续学习", sub: "线性代数特征值推导", btn: "继续学习", nx: 44, ny: 382 },
+          { y: 558, title: "老师", sub: "聊聊你的学习", btn: "找老师聊聊", nx: 112, ny: 546 },
+        ].map(m => `
+          <g>
+            <circle cx="${m.nx}" cy="${m.ny}" r="8" fill="#fff" stroke="#d73520" stroke-width="1"/>
+            <circle cx="${m.nx}" cy="${m.ny}" r="3.8" fill="#d73520"/>
+            <g transform="translate(36, ${m.y})">
+              <path d="M0 36 L11 4 L126 0 L114 38 L5 44 Z" fill="#d73520"/>
+              <path d="M3 39 L111 33 L118 16 L114 39 L5 45 Z" fill="#161b1f"/>
+              <path d="M5 34 L14 8 L120 4 L111 32 Z" fill="#ffffff"/>
+              <text x="16" y="27" font-size="18" font-weight="700" fill="#161b1f" font-family="sans-serif">${m.title}</text>
+              <text x="6" y="64" font-size="12.5" fill="#444c54" font-family="sans-serif">${m.sub}</text>
+              <path d="M6 76 L96 76 L88 100 L0 100 Z" fill="#fff" stroke="#d73520" stroke-width="1.2"/>
+              <text x="16" y="92" font-size="11.5" font-weight="600" fill="#d73520" font-family="sans-serif">${m.btn} →</text>
+            </g>
+          </g>
+        `).join("")}
+        <g transform="translate(14, 704)">
+          <path d="M10 0 L332 0 L332 46 L322 56 L0 56 L0 10 Z" fill="#ffffff" stroke="#e2d9d1" stroke-width="1"/>
+          <path d="M12 5 L68 5 L68 45 L62 51 L6 51 L6 11 Z" fill="#f3f3f3"/>
+          <rect x="26" y="48" width="22" height="2.5" fill="#bc3d26"/>
+          ${["首页","计划","学习室","学习库","我的"].map((l, i) => `
+            <text x="${36 + i * 65}" y="35" text-anchor="middle" font-size="10.5" font-weight="${i===0?700:400}" fill="${i===0?'#bc3d26':'#80736c'}" font-family="sans-serif">${l}</text>
+          `).join("")}
+        </g>
+      </svg>
+    `;
+
+    function radialTicks(count, rIn, rOut, majorEvery, majorExtra, stroke, majorStroke) {
+      let out = "";
+      for (let i = 0; i < count; i++) {
+        const a = (i * 360 / count) * Math.PI / 180;
+        const major = majorEvery && (i % majorEvery === 0);
+        const r1 = rIn - (major ? majorExtra : 0);
+        const r2 = rOut;
+        const x1 = (120 + r1 * Math.cos(a)).toFixed(2);
+        const y1 = (120 + r1 * Math.sin(a)).toFixed(2);
+        const x2 = (120 + r2 * Math.cos(a)).toFixed(2);
+        const y2 = (120 + r2 * Math.sin(a)).toFixed(2);
+        out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? majorStroke : stroke}" stroke-width="${major ? 1.5 : 0.9}" stroke-linecap="round"/>`;
+      }
+      return out;
+    }
+
+    const VARIANTS = [
+      {
+        key: "c1",
+        code: "C1 · 速度流光",
+        title: "双轨彗尾",
+        desc: "保留 C 的极简骨架，外蓝内红升级为带渐淡拖尾与弧首光珠的双轨彗弧：入场高速反相甩出、0.5s 精准定格，圆心同步绽开一圈极淡靛紫冲击涟漪。",
+        tags: [
+          { color: "#26547c", label: "深蓝主彗" },
+          { color: "#584c7c", label: "靛紫脉冲" },
+          { color: "#d73520", label: "朱红光珠" },
+        ],
+        svg: `
+          <svg class="c1" viewBox="0 0 240 240" aria-hidden="true">
+            <circle cx="120" cy="120" r="60" fill="none" stroke="#eef1f5" stroke-width="1"/>
+            <circle cx="120" cy="120" r="39" fill="none" stroke="#f2f0f4" stroke-width="0.9"/>
+            <circle class="c1-pulse" cx="120" cy="120" r="52" fill="none" stroke="#584c7c" stroke-width="1.3"/>
+            <g class="c1-outer-spin">
+              <circle class="c1-outer-tail" cx="120" cy="120" r="60" fill="none" stroke="#26547c" stroke-opacity="0.2" stroke-width="3.4" stroke-linecap="round" transform="rotate(-162.88 120 120)"/>
+              <circle class="c1-outer-arc" cx="120" cy="120" r="60" fill="none" stroke="#26547c" stroke-width="2.6" stroke-linecap="round" transform="rotate(-118 120 120)"/>
+              <g class="c1-head">
+                <circle cx="168.11" cy="155.86" r="7" fill="#26547c" fill-opacity="0.16"/>
+                <circle cx="168.11" cy="155.86" r="3.4" fill="#26547c"/>
+              </g>
+            </g>
+            <g class="c1-inner-spin">
+              <circle class="c1-inner-tail" cx="120" cy="120" r="39" fill="none" stroke="#d73520" stroke-opacity="0.2" stroke-width="3.2" stroke-linecap="round" transform="rotate(64 120 120)"/>
+              <circle class="c1-inner-arc" cx="120" cy="120" r="39" fill="none" stroke="#d73520" stroke-width="2.4" stroke-linecap="round" transform="rotate(64 120 120)"/>
+              <g class="c1-head">
+                <circle cx="137.10" cy="155.05" r="6.2" fill="#d73520" fill-opacity="0.16"/>
+                <circle cx="137.10" cy="155.05" r="3.1" fill="#d73520"/>
+              </g>
+            </g>
+            <g class="c1-core">
+              <circle cx="120" cy="120" r="6.5" fill="none" stroke="#161b1f" stroke-width="1" opacity="0.25"/>
+              <circle cx="120" cy="120" r="2.8" fill="#161b1f"/>
+            </g>
+          </svg>
+        `
+      },
+      {
+        key: "c2",
+        code: "C2 · 精密天文",
+        title: "游标星仪",
+        desc: "在蓝红双弧之间嵌入一层 12 刻度游标星盘与极细双轨，三层同心结构反相旋入并对齐十字基准，弧端配首页同款空心红环节点，极具高级机械表机芯质感。",
+        tags: [
+          { color: "#26547c", label: "双轨深蓝" },
+          { color: "#584c7c", label: "游标星盘" },
+          { color: "#d73520", label: "锚点红环" },
+        ],
+        svg: `
+          <svg class="c2" viewBox="0 0 240 240" aria-hidden="true">
+            <g class="c2-vernier">
+              <circle cx="120" cy="120" r="49" fill="none" stroke="#dfe4ec" stroke-width="1"/>
+              ${radialTicks(24, 46, 51, 6, 3.5, "#cfd6e0", "#584c7c")}
+            </g>
+            <g class="c2-blue-ring">
+              <circle cx="120" cy="120" r="63" fill="none" stroke="#26547c" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="60 28 18 28"/>
+              <circle class="c2-blue-main" cx="120" cy="120" r="59" fill="none" stroke="#26547c" stroke-width="2.6" stroke-linecap="round" transform="rotate(-118 120 120)"/>
+            </g>
+            <g class="c2-red-ring">
+              <circle class="c2-red-main" cx="120" cy="120" r="36" fill="none" stroke="#d73520" stroke-width="2.3" stroke-linecap="round" transform="rotate(42 120 120)"/>
+              <circle cx="146.7" cy="144.1" r="6.2" fill="#ffffff" stroke="#d73520" stroke-width="1.3"/>
+              <circle cx="146.7" cy="144.1" r="2.7" fill="#d73520"/>
+            </g>
+            <g class="c2-cross">
+              <line x1="120" y1="109" x2="120" y2="115" stroke="#161b1f" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="120" y1="125" x2="120" y2="131" stroke="#161b1f" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="109" y1="120" x2="115" y2="120" stroke="#161b1f" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="125" y1="120" x2="131" y2="120" stroke="#161b1f" stroke-width="1.2" stroke-linecap="round"/>
+              <circle cx="120" cy="120" r="2.6" fill="#161b1f"/>
+            </g>
+          </svg>
+        `
+      },
+      {
+        key: "c3",
+        code: "C3 · 罗盘定锋",
+        title: "日晷棱针",
+        desc: "在 C 的双弧中枢加入一枚双色菱形罗盘棱针（朱红前锋 + 深蓝配重尾），启动瞬间带极轻回弹利落划停至东北航向，同时切开蓝红双弧，契合学海启航气质。",
+        tags: [
+          { color: "#d73520", label: "朱红航锋" },
+          { color: "#26547c", label: "深蓝尾针" },
+          { color: "#161b1f", label: "24 刻度盘" },
+        ],
+        svg: `
+          <svg class="c3" viewBox="0 0 240 240" aria-hidden="true">
+            <g class="c3-ticks">
+              <circle cx="120" cy="120" r="58" fill="none" stroke="#eceff3" stroke-width="1"/>
+              ${radialTicks(24, 54, 58, 6, 3, "#d5dce5", "#8a98a8")}
+            </g>
+            <circle class="c3-outer-arc" cx="120" cy="120" r="58" fill="none" stroke="#26547c" stroke-width="2.7" stroke-linecap="round" transform="rotate(-128 120 120)"/>
+            <circle class="c3-inner-arc" cx="120" cy="120" r="39" fill="none" stroke="#d73520" stroke-width="2.1" stroke-linecap="round" transform="rotate(52 120 120)"/>
+            <g class="c3-needle">
+              <!-- Vermilion sharp north needle -->
+              <polygon points="120,66 124.2,118 120,121 115.8,118" fill="#d73520"/>
+              <!-- Deep blue counterweight south needle -->
+              <polygon points="120,156 123.6,122 120,119 116.4,122" fill="#26547c"/>
+              <!-- Center jeweled bearing -->
+              <circle cx="120" cy="120" r="6" fill="#ffffff" stroke="#161b1f" stroke-width="1.5"/>
+              <circle cx="120" cy="120" r="2.2" fill="#161b1f"/>
+            </g>
+          </svg>
+        `
+      },
+      {
+        key: "c4",
+        code: "C4 · 红蓝调和",
+        title: "三环共振",
+        desc: "在蓝、红之间增设一条调和靛紫中弧与微偏心共振细轨，三弧以不同角速度反相旋入并在 0.45s 完成同心锁频，外圈泛起一道 1px 淡蓝细环波纹，灵动而有纵深。",
+        tags: [
+          { color: "#26547c", label: "深蓝外环" },
+          { color: "#584c7c", label: "靛紫中环" },
+          { color: "#d73520", label: "朱红内环" },
+        ],
+        svg: `
+          <svg class="c4" viewBox="0 0 240 240" aria-hidden="true">
+            <g class="c4-group">
+              <!-- Subtle off-center harmonic hairline -->
+              <circle cx="122" cy="118" r="57" fill="none" stroke="#e5e9f0" stroke-width="1"/>
+              <circle class="c4-ripple" cx="120" cy="120" r="64" fill="none" stroke="#26547c" stroke-width="1.1"/>
+              <g class="c4-r1">
+                <circle cx="120" cy="120" r="61" fill="none" stroke="#26547c" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="158 230" transform="rotate(-115 120 120)"/>
+                <circle cx="120" cy="120" r="61" fill="none" stroke="#26547c" stroke-opacity="0.28" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="28 360" transform="rotate(86 120 120)"/>
+              </g>
+              <g class="c4-r2">
+                <circle cx="120" cy="120" r="47" fill="none" stroke="#584c7c" stroke-width="2" stroke-linecap="round" stroke-dasharray="116 190" transform="rotate(28 120 120)"/>
+                <circle cx="120" cy="120" r="47" fill="none" stroke="#584c7c" stroke-opacity="0.3" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="24 280" transform="rotate(-140 120 120)"/>
+              </g>
+              <g class="c4-r3">
+                <circle cx="120" cy="120" r="33" fill="none" stroke="#d73520" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="84 140" transform="rotate(-38 120 120)"/>
+              </g>
+              <circle cx="120" cy="120" r="3" fill="#161b1f"/>
+            </g>
+          </svg>
+        `
+      },
+      {
+        key: "c5",
+        code: "C5 · 性能码表",
+        title: "极速刻度",
+        desc: "借鉴高级计时码表测速圈：外圈 36 道密刻度配红蓝双色加粗主弧，入场带极克制的阻尼回弹强势夹合，圆心朱红微芯外罩墨黑精密准星，速度与科技感最强。",
+        tags: [
+          { color: "#26547c", label: "3.2px 深蓝弧" },
+          { color: "#d73520", label: "朱红核心" },
+          { color: "#161b1f", label: "精密准星" },
+        ],
+        svg: `
+          <svg class="c5" viewBox="0 0 240 240" aria-hidden="true">
+            <g class="c5-dial">
+              ${radialTicks(36, 61, 66, 3, 2, "#dde2ea", "#9ba7b8")}
+            </g>
+            <g class="c5-blue-wrap">
+              <circle class="c5-blue-arc" cx="120" cy="120" r="57" fill="none" stroke="#26547c" stroke-width="3.2" stroke-linecap="butt" transform="rotate(-122 120 120)"/>
+              <circle cx="120" cy="120" r="51.5" fill="none" stroke="#584c7c" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="88 260" transform="rotate(-122 120 120)"/>
+            </g>
+            <g class="c5-red-wrap">
+              <circle class="c5-red-arc" cx="120" cy="120" r="39" fill="none" stroke="#d73520" stroke-width="2.6" stroke-linecap="butt" transform="rotate(52 120 120)"/>
+            </g>
+            <g class="c5-reticle">
+              <path d="M 107 113 L 107 107 L 113 107 M 127 107 L 133 107 L 133 113 M 133 127 L 133 133 L 127 133 M 113 133 L 107 133 L 107 127"
+                    fill="none" stroke="#161b1f" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="120" cy="120" r="3.4" fill="#d73520"/>
+            </g>
+          </svg>
+        `
+      },
+      {
+        key: "c6",
+        code: "C6 · 先锋斜切",
+        title: "双弧破界",
+        desc: "用一道锋利的 45° 斜切光束将双弧一分为二：光束瞬间贯穿圆心并收锋成坐标轴标，深蓝上半弧与朱红下半弧沿斜轴错位滑开，与首页锐利斜切风格浑然一体。",
+        tags: [
+          { color: "#26547c", label: "深蓝上弧" },
+          { color: "#d73520", label: "朱红下弧" },
+          { color: "#161b1f", label: "斜切锋轴" },
+        ],
+        svg: `
+          <svg class="c6" viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="c6SlashGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#26547c"/>
+                <stop offset="50%" stop-color="#584c7c"/>
+                <stop offset="100%" stop-color="#d73520"/>
+              </linearGradient>
+            </defs>
+            <!-- Top-left blue half arcs -->
+            <g class="c6-top-half">
+              <path d="M 76 158 A 58 58 0 0 1 158 76" fill="none" stroke="#26547c" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M 86 144 A 42 42 0 0 1 144 86" fill="none" stroke="#26547c" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="158" cy="76" r="3" fill="#26547c"/>
+            </g>
+            <!-- Bottom-right vermilion half arcs -->
+            <g class="c6-bot-half">
+              <path d="M 164 82 A 58 58 0 0 1 82 164" fill="none" stroke="#d73520" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M 154 96 A 42 42 0 0 1 96 154" fill="none" stroke="#584c7c" stroke-opacity="0.38" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="82" cy="164" r="3" fill="#d73520"/>
+            </g>
+            <!-- Diagonal sharp meridian slash -->
+            <line class="c6-slash" x1="68" y1="172" x2="172" y2="68" stroke="url(#c6SlashGrad)" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- Precision diamond center -->
+            <rect class="c6-diamond" x="115.5" y="115.5" width="9" height="9" fill="#ffffff" stroke="#161b1f" stroke-width="1.6"/>
+            <circle cx="120" cy="120" r="2" fill="#d73520"/>
+          </svg>
+        `
+      }
+    ];
+
+    // Build grid cards
+    const grid = document.getElementById("grid");
+    grid.innerHTML = VARIANTS.map(v => `
+      <article class="card" data-key="${v.key}">
+        <div class="card-top">
+          <div>
+            <div class="card-code">${v.code}</div>
+            <h2 class="card-title">${v.title}</h2>
+          </div>
+          <div class="card-actions">
+            <button class="chip-btn" data-replay="${v.key}">重播</button>
+            <button class="chip-btn" data-focus="${v.key}">放大</button>
+          </div>
+        </div>
+        <div class="phone-frame" data-replay="${v.key}" title="点击重播">
+          <div class="status-bar"><span>18:35</span><div class="status-pill"></div></div>
+          <div class="home-underlay">${HOME_SVG}</div>
+          <div class="splash-layer" data-splash="${v.key}">
+            <div class="safe-guide"></div>
+            <div class="splash-stage" data-stage="${v.key}"></div>
+          </div>
+          <div class="phase-tag" data-phase="${v.key}">启动中</div>
+          <div class="nav-pill"></div>
+        </div>
+        <p class="card-desc">${v.desc}</p>
+        <div class="card-meta">
+          ${v.tags.map(t => `<span class="tag"><i style="background:${t.color}"></i>${t.label}</span>`).join("")}
+        </div>
+      </article>
+    `).join("");
+
+    document.getElementById("modal-underlay").innerHTML = HOME_SVG;
+
+    const byKey = Object.fromEntries(VARIANTS.map(v => [v.key, v]));
+    let durationMs = 550;
+    const timers = new Map();
+    let modalKey = null;
+    let modalTimer = null;
+
+    function runCard(key) {
+      if (timers.has(key)) {
+        clearTimeout(timers.get(key));
+        timers.delete(key);
+      }
+      const stage = document.querySelector(`[data-stage="${key}"]`);
+      const splash = document.querySelector(`[data-splash="${key}"]`);
+      const phase = document.querySelector(`[data-phase="${key}"]`);
+      if (!stage || !splash) return;
+
+      splash.classList.remove("revealed");
+      stage.innerHTML = "";
+      void stage.offsetWidth;
+      stage.innerHTML = byKey[key].svg;
+
+      if (durationMs > 0) {
+        phase.textContent = `启动中 · ${(durationMs / 1000).toFixed(2)}s`;
+        const id = setTimeout(() => {
+          splash.classList.add("revealed");
+          phase.textContent = "已无缝进入首页（点画框重播）";
+        }, durationMs);
+        timers.set(key, id);
+      } else {
+        phase.textContent = "纯动效巡航（点画框重播）";
+      }
+    }
+
+    function replayAll() {
+      VARIANTS.forEach(v => runCard(v.key));
+      if (modalKey) runModal(modalKey);
+    }
+
+    function runModal(key) {
+      if (modalTimer) clearTimeout(modalTimer);
+      modalKey = key;
+      const splash = document.getElementById("modal-splash");
+      const stage = document.getElementById("modal-stage");
+      const phase = document.getElementById("modal-phase");
+      document.getElementById("modal-title").textContent = `${byKey[key].code} · ${byKey[key].title}`;
+
+      splash.classList.remove("revealed");
+      stage.innerHTML = "";
+      void stage.offsetWidth;
+      stage.innerHTML = byKey[key].svg;
+
+      if (durationMs > 0) {
+        phase.textContent = `冷开启动中 · ${(durationMs / 1000).toFixed(2)}s`;
+        modalTimer = setTimeout(() => {
+          splash.classList.add("revealed");
+          phase.textContent = "已进入真实首页";
+        }, durationMs);
+      } else {
+        phase.textContent = "纯动效循环预览";
+      }
+    }
+
+    document.querySelectorAll(".segmented button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".segmented button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        durationMs = Number(btn.dataset.duration);
+        replayAll();
+      });
+    });
+    document.getElementById("toggle-safe").addEventListener("change", e => {
+      document.body.classList.toggle("show-safe", e.target.checked);
+    });
+    document.getElementById("toggle-reduced").addEventListener("change", e => {
+      document.body.classList.toggle("reduced-motion", e.target.checked);
+      replayAll();
+    });
+    document.getElementById("replay-all").addEventListener("click", replayAll);
+
+    document.querySelectorAll("[data-replay]").forEach(el => {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        runCard(el.dataset.replay);
+      });
+    });
+
+    const modal = document.getElementById("modal");
+    document.querySelectorAll("[data-focus]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        modal.classList.add("open");
+        runModal(btn.dataset.focus);
+      });
+    });
+    document.getElementById("modal-replay").addEventListener("click", () => { if (modalKey) runModal(modalKey); });
+    document.getElementById("modal-phone").addEventListener("click", () => { if (modalKey) runModal(modalKey); });
+    document.getElementById("modal-close").addEventListener("click", () => { modal.classList.remove("open"); modalKey = null; });
+    modal.addEventListener("click", e => { if (e.target === modal) { modal.classList.remove("open"); modalKey = null; } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("open")) { modal.classList.remove("open"); modalKey = null; } });
+
+    replayAll();
+  </script>
+</body>
+</html>

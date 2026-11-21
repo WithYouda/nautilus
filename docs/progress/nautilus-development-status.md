@@ -11,7 +11,7 @@
   - **v69（修复后）**：`f_0043` 系统启动图标全程保持（无空纯白帧、`white` 稳定 `0.912`）→ `f_0185`/`f_0186` 单次 90 ms 交叉淡出 → `f_0191` 完整终态首页（立绘、轨道、红点、周统计、今日/继续/老师全部一次到位，无任何占位或闪帧）。
 - 无录屏常规冷开分段（模拟器）：`gateway-ready` 5 ms、`Displayed` 624 ms、`webview-startup` 509 ms、`page-finished` 975 ms、`home-data-ready` 1,189 ms、`home-visual-ready` 1,432 ms、`first-reveal` **1,444 ms**（`postVisualStateCallback` 仅 12 ms）、`harness-ready` 3,108 ms、`python-attached` 8,509 ms、`home-refresh-ready` **9,340 ms**（无触摸自动增量刷新正常）；点开“查看记录”周图与坐姿立绘显示正常。
 
-**交付与精确下一项：** v69 已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v69-独立运行.apk`（`109,902,123` 字节，SHA-256 `e79836e7…ebdf`），旧 Android 包 `学海无涯-20261121-v68-独立运行.apk` 已移除，Windows 包与其余下载保留。作者已在小米 13 确认 v69 冷启动不再闪屏，并要求把被系统圆形蒙版裁剪的静态图标改为契合软件气质、高级优雅克制的纯代码加载动画，先出网页预览供挑选。本轮新增 4 套可直接转 Android 12+ 原生 `AnimatedVectorDrawable`（严格收束在安全圆内、零裁剪、红蓝主色调和）的交互预览页 [启动加载动画预览](../superpowers/prototypes/launch-animation-20261121/index.html)（同步复制至 Windows `Downloads/Nautilus/学海无涯-启动加载动画预览-20261121.html`），并经 1280px / 390px 本地浏览器截图目视核对；无 App 代码、迁移或新 APK 改动。未验收项仍为真机冷开/`harness-ready` 分段耗时与双设备 Sync V3 后台刷新。精确下一项：待作者在浏览器审阅四套启动动画预览并选定方案（或提出微调）后，再移植为 Android 原生 `AnimatedVectorDrawable` 并出新包。
+**交付与精确下一项：** v69 已交付至 Windows `Downloads/Nautilus/学海无涯-20261121-v69-独立运行.apk`（`109,902,123` 字节，SHA-256 `e79836e7…ebdf`），旧 Android 包 `学海无涯-20261121-v68-独立运行.apk` 已移除，Windows 包与其余下载保留。作者已在小米 13 确认 v69 冷启动不再闪屏，并在首轮四方案预览中选定**方案 C（双弧日晷）**为底稿、要求做得更炫酷一些并提供多款变体对比。本轮新增 C 系 6 款进阶变体（C1 双轨彗尾、C2 游标星仪、C3 日晷棱针、C4 三环共振、C5 极速刻度、C6 双弧破界）交互预览页 [方案 C 进阶变体预览](../superpowers/prototypes/launch-animation-c-20261121/index.html)（同步复制至 Windows `Downloads/Nautilus/学海无涯-启动加载动画C系进阶预览-20261121.html`），并完成 1280px / 390px 浏览器截图目视核对（含 C1 彗尾端点坐标修正）；无 App 代码、迁移或新 APK 改动。未验收项仍为真机冷开/`harness-ready` 分段耗时与双设备 Sync V3 后台刷新。精确下一项：待作者从 C1–C6 选定最终方案（或提出进一步组合微调）后，移植为 Android 原生 120fps `AnimatedVectorDrawable` 并构建交付新包。
 
 ## 此前交付记录
 
@@ -2385,3 +2385,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-21：排查并修复作者在小米 13 实测 v68 时发现的启动闪屏（5 处叠加原因，60fps 逐帧实证消除），产出 v69 并同步记录经验与 `AGENTS.md` 规则；已交付 `学海无涯-20261121-v69-独立运行.apk` 至 `Downloads/Nautilus` 并清理 v68，待小米 13 复测。
 
 - 2026-11-21：作者确认 v69 在小米 13 上已无闪烁，并要求替换被系统裁剪的静态启动图标。新增 4 套纯矢量启动加载动画交互预览页（`docs/superpowers/prototypes/launch-animation-20261121/index.html` 及 `Downloads/Nautilus/学海无涯-启动加载动画预览-20261121.html`），完成 1280px/390px 视觉核对，待作者审阅选定后再实施 Android 原生动画。
+
+- 2026-11-21：作者选定方案 C（双弧日晷）为底稿并要求进一步增强酷感与层次。新增 C1–C6 六款进阶变体网页预览（`docs/superpowers/prototypes/launch-animation-c-20261121/index.html` 及 `Downloads/Nautilus/学海无涯-启动加载动画C系进阶预览-20261121.html`），经 1280px/390px 截图目视核对并修正 C1 弧端光珠坐标，待作者选定后转原生 AVD 实现。
