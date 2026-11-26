@@ -24,10 +24,8 @@ Collaboration and engineering judgment:
 - After the user has seen the trade-offs and made an informed decision within the safe project scope, execute that decision faithfully unless it conflicts with a higher-priority instruction or repository safety rule.
 - Optimize for the smallest coherent product slice: correctness, understandable workflows, usable interface, maintainability, and verification must advance together. Avoid both backend-complete but unusable features and expensive visual polish on an unvalidated workflow.
 
-Development agent delegation (confirmed 2026-09-25; quota controls adopted 2026-09-26; worker model updated 2026-11-19):
+Development agent delegation (confirmed 2026-09-25; quota controls adopted 2026-09-26; UI/UX solo exception and fixed worker model restriction removed 2026-11-27):
 
-- **UI/UX exception (owner confirmed 2026-10-09):** All UI/UX-related tasks must be completed by the lead alone. Do not spawn, resume, or delegate work to subagents for UI/UX research, planning, design, implementation, visual review, or validation. This explicit prohibition overrides the delegation preferences below for UI/UX-related work.
-- **子代理配置（作者 2026-11-19 明确指定）：** 仅允许使用 `model="gpt-6.2-astra"`、`reasoning_effort="high"`。每次创建时显式传入两项和 `fork_turns="none"`；配置无法指定时由主代理继续。发现配置不符，立即停止该子代理，按上述配置重新创建或由主代理接手，继续已授权的工作。作者纠正某一步时就地修正；只有明确要求暂停整个任务时才暂停目标。
 - The lead owns requirement interpretation, product semantics, architecture, cross-module contracts, acceptance criteria, final review and integration. Workers may implement agreed components, investigate bounded issues and run focused checks.
 - Delegate only when the task has clear boundaries and the expected benefit exceeds handoff/review overhead. Small fixes, short documentation changes, and tightly coupled or still-ambiguous work stay with the lead. Do not force every task into a multi-agent workflow.
 - Start with one worker; use at most two concurrently by default. A third requires a concrete third independent workstream whose benefit exceeds coordination cost; do not fill slots merely because they are available. Parallelize independent work only. Assign disjoint file ownership, settle shared interfaces first, and serialize overlapping edits. Workers do not recursively delegate unless the lead explicitly assigns that responsibility.
