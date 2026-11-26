@@ -52,7 +52,7 @@ Product design discussion continuity:
 - **UI配色原则（作者2026-11-06明确要求）：** 颜色设计是UI设计的重要一环。以红色和蓝色为主色，需要补充颜色时，从两者之间选择并调和合适的颜色。具体色号、比例和分配通过设计稿审阅，不将Agent试稿值当作已确认规范；本次联网搜索先交网页预览，再由作者决定是否实施。
 
 - Keep the user interface concise and elegant (owner reiterated 2026-10-03). Show useful content and necessary actions by default; put supporting details behind an explicit entry. Do not expose internal version/status terminology, duplicate explanations, or generic disclaimers that do not help the user act. For answer sources, use the requested ellipsis menu after the reply actions and simplify the source view. When the owner asks to review wording first, show the concrete copy/layout before implementing that proposed wording.
-- **手机与桌面关闭交互（作者2026-10-25明确要求）：** 手机端不应频繁出现关闭叉号，不能照搬桌面鼠标界面。轻浮层和下拉选择优先点击外部收起；本次回答信息下拉不得撑开布局。 手机输入栏入口不展示桌面式下拉箭头；学习室附件/模型/思考/搜索/资料/发送同排（工具入口按作者后续要求暂时移除），模型入口只显示所选模型品牌图标。保留明确、可达的退出路径，取消生成/移除内容等实质操作不能只因图标类似而删除。
+- **手机与桌面关闭交互（作者2026-10-25明确要求；2026-11-27补充手机端禁用桌面滚动条）：** 手机端不应频繁出现关闭叉号，不能照搬桌面鼠标界面；手机视图及全部内嵌滚动容器（页面、抽屉、弹窗、列表、文本域）严禁显示桌面式原生滑动条或轨道箭头，必须全局隐藏滚动条（`scrollbar-width: none` + `::-webkit-scrollbar { display: none; width: 0; height: 0; }`）并保留顺滑触摸/滚轮滚动。轻浮层和下拉选择优先点击外部收起；本次回答信息下拉不得撑开布局。 手机输入栏入口不展示桌面式下拉箭头；学习室附件/模型/思考/搜索/资料/发送同排（工具入口按作者后续要求暂时移除），模型入口只显示所选模型品牌图标。保留明确、可达的退出路径，取消生成/移除内容等实质操作不能只因图标类似而删除。
 
 - **联网与选项控件（作者 2026-11-17 确认）：** 输入栏思考强度旁不显示联网状态，模式在联网面板切换。外部搜索的检索词由模型拟定，不设手填入口。选项使用朴素的页内下拉菜单，不唤起手机系统选择弹窗。
 

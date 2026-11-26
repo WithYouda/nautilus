@@ -82,3 +82,10 @@
 - **避免**　不要凭印象裁剪正式页面控件；不要把产品界面当成开发者控制台，往 UI 里写内部协议版本号、运行引擎名、路由/管线术语或长段防御性说明；控件本身已经自明时不要画蛇添足加副文案。
 - **应做**　① 视觉重设计前逐一通读对应 `.tsx` 正式组件，列出控件清单确保零遗漏（如模型编辑完整三页签、11-18 锁定的纯图标类型/输入输出模态/能力与 `128K/200K/1M/自定义`）；② 面向所有普通用户做文案减法：多数控件不加说明文字，必要提示缩至一句话以内；彻底清除内部代号（`Sync V3`、`Pyodide`、`T1–T5` 编号等）、开发术语（`ROUTER`、`HTTP 200`、`分桶`、`探测`）与重复废话。
 - **验收**　① Playwright 逐项校验模型编辑三页签（类型 3 / 输入模态 4 / 输出模态 2 / 能力 2 / 4 档上下文 + 教学状态支持 / 提供商重写·Headers·Body / 内置工具）、余额字段、连接测试 3 行 + 选模抽屉、星期选择与 360px 窄屏零溢出；② 自动化扫描全部设置页与弹窗，断言禁用开发术语清单命中为 0，并目视核对白天/黑夜 1:1 截图。
+
+## 2026-11-27 · 手机视图严禁出现桌面原生滑动条
+
+- **发生了什么**　设置页 V4 仅给 `.home-body` 与 `.ak-set-body` 隐藏了滚动条，`.ak-set-subscroll` 仍保留 3px 滑块，而 `.ak-set-dialog-body`（如「编辑模型」弹窗）、`.user-list` 与 `.subtab-page` 未隐藏滚动条；作者在 Windows 浏览器打开手机预览时，弹窗右侧出现 17px 宽、带上下箭头的灰色桌面滑动条，视觉非常突兀且挤占内容宽度（Linux 无头 Playwright 默认采用覆盖式细条而漏检）。
+- **避免**　不要逐个容器零散手写滚动条隐藏而漏掉弹窗/抽屉/列表；不要因为 Linux 无头浏览器默认叠加滚动条看不明显就忽略 Windows/Android 滚动条样式。
+- **应做**　在手机根容器及全部后代统一声明 `scrollbar-width: none !important; -ms-overflow-style: none !important;` 与 `::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }`，彻底消除任意子页、弹窗、列表与文本域的原生滚动条，同时保留正常触控/滚轮滚动。
+- **验收**　Playwright 遍历可滚动容器（含已滚动到底部的「编辑模型」弹窗 `.ak-set-dialog-body`、`.ak-set-subscroll`、`.ak-set-body`），断言滚动条占位宽 `offsetWidth - clientWidth - border === 0` 且 `getComputedStyle(el).scrollbarWidth === 'none'`，并实测滚动后导出截图目视确认右侧边缘零滑动条。

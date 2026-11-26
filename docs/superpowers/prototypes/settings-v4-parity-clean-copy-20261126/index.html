@@ -275,6 +275,17 @@
       font-family: var(--sans-zh);
     }
     .app-screen.narrow { --sx: 0.873786; width: 360px; height: 800px; }
+    /* Mobile screens NEVER show desktop scrollbars or arrow tracks (Windows/Chromium/Firefox/WebView) */
+    .app-screen, .app-screen * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    .app-screen::-webkit-scrollbar,
+    .app-screen *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
 
     /* Activate Locked DN2 Night Mode Tokens */
     .app-screen.theme-night {
@@ -2563,8 +2574,6 @@
       padding: calc(14 * var(--sx) * 1px) calc(16 * var(--sx) * 1px) calc(28 * var(--sx) * 1px);
       display: flex; flex-direction: column; gap: calc(14 * var(--sx) * 1px);
     }
-    .ak-set-subscroll::-webkit-scrollbar { width: 3px; }
-    .ak-set-subscroll::-webkit-scrollbar-thumb { background: rgba(128, 146, 164, 0.35); }
 
     /* Sub-page section blocks */
     .sp-sec { display: flex; flex-direction: column; gap: calc(7 * var(--sx) * 1px); }
@@ -2924,7 +2933,7 @@
     .ak-set-dialog-head i { width: 4px; height: 15px; background: var(--red-bright); transform: skewX(-18deg); flex: none; }
     .ak-set-dialog-head h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--sc-ink); flex: 1; }
     .ak-set-dialog-head small { font-size: 11px; color: var(--sc-muted); font-family: var(--num-font); }
-    .ak-set-dialog-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .ak-set-dialog-body { padding: 14px 16px; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
     .ak-set-dialog-foot {
       padding: 10px 16px 13px; border-top: 1px solid var(--sc-set-row-div);
       display: flex; align-items: center; justify-content: flex-end; gap: 8px;
