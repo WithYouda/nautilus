@@ -26,7 +26,7 @@ Collaboration and engineering judgment:
 
 Development agent delegation (confirmed 2026-09-25; quota controls adopted 2026-09-26; UI/UX solo exception removed 2026-11-27; Codex worker model locked to `codex/gpt-6.2-astra` `xhigh` 2026-11-27):
 
-- **Codex Worker 模型硬约束（作者 2026-11-27 明确要求）：** 以后任何派发的 Codex worker 模型**只能**使用 `codex/gpt-6.2-astra` 且思考强度为 `xhigh`，**严禁使用 `gpt-6.2-sol`**，除非作者当轮特意指明。给 worker 的提示词必须消除一切语义模糊点（明确禁止改动未经授权的视觉效果/动画形态，写死允许与禁止边界），防止模型偷懒或擅自替换既有设计。
+- **Codex Worker 模型与主从分工硬约束（作者 2026-11-27 锁定模型；2026-11-28 重申主从职责）：** 以后任何派发的 Codex worker 模型**只能**使用 `codex/gpt-6.2-astra` 且思考强度为 `xhigh`，**严禁使用 `gpt-6.2-sol`**，除非作者当轮特意指明。**主 Agent（Lead）负责需求拆解、方案设计、明确边界的交接与验收把关，主要编码实现与构建/验证任务必须下发给 `codex/gpt-6.2-astra`（`xhigh`）worker 执行，不要包揽全部编码自己做。** 给 worker 的提示词必须消除一切语义模糊点（明确禁止改动未经授权的视觉效果/动画形态，写死允许与禁止边界），防止模型偷懒或擅自替换既有设计。
 
 - The lead owns requirement interpretation, product semantics, architecture, cross-module contracts, acceptance criteria, final review and integration. Workers may implement agreed components, investigate bounded issues and run focused checks.
 - Delegate only when the task has clear boundaries and the expected benefit exceeds handoff/review overhead. Small fixes, short documentation changes, and tightly coupled or still-ambiguous work stay with the lead. Do not force every task into a multi-agent workflow.

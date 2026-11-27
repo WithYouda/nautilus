@@ -122,3 +122,8 @@
   - **避免**　不要凭记忆重写同体系 3D 全息卡片样式，避免遗漏首页卡片已经验证过的悬浮零重排展开、静止感应垫、全息开机/悬浮/故障/扫描帘动效与移动端性能优化。
   - **应做**　跨页复用同体系 3D 全息卡片（首页三卡 ↔ 设置顶卡）时，必须对照 `scene-home.css`、`SceneHome.tsx` 与 `holo-card-physics.ts` 逐项同步：固定槽高 + `grid-template-rows: 0fr -> 1fr` 悬浮展开（零列表重排）、模糊遮罩与兄弟区块纯 GPU `transform/opacity` 退景、静止感应垫（`.expanded-hit-pad` / `.set-expanded-hit-pad` + `touch-action: none`）、全套全息开机与常驻微动效（光束上射/电压呼吸/悬浮微动/红青故障/上升扫描帘及昼夜色号一致）、零折叠后台动画、零逐字 `box-shadow` 与 `width` 布局重排过渡。
   - **验收**　Playwright 断言展开前后下方首个 `<section>` 纵向偏移 `=== 0px`、收起态运行动画 `=== 0`、展开态 `.set-expanded-hit-pad` 生效且 `prof-float-hum` / `prof-glitch-cyan` / `prof-glitch-red` / `prof-veil-up` / `prof-cone-voltage-hum` 均处于 `running`、点击遮罩平滑收起且运行动画归零，并目视复核昼夜收起/展开截图。
+- **补充（2026-11-28 · 主从分工纠正：主要编码任务必须派发给 `codex/gpt-6.2-astra xhigh`）**
+  - **发生了什么**　在方案 D 落地与设置顶卡优化同步中，Lead 自行直接完成了全部前端代码修改与校验脚本，仅在最后的 APK 构建才派发 Codex worker，违背了“Lead 负责设计与把关、主要编码任务下发给 Codex worker”的既定分工。
+  - **避免**　不要在方案已经明确、边界清晰的功能编码中由 Lead 自己包揽全部代码编写，把 worker 仅当作最后的打包工具。
+  - **应做**　凡需求与设计方案已定稿的编码实现、构建与专项验证任务，Lead 写清精确规格、允许/禁止编辑边界与验收指标后，统一下发给 `codex/gpt-6.2-astra`（`thinkingOptionId: "xhigh"`）worker 执行；Lead 专注方案设计、diff 审查、截图/实录目视把关、集成交付与进度记录。
+  - **验收**　后续每项明确方案的编码实施均由 `codex/gpt-6.2-astra`（`xhigh`）worker 产出实现与验证证据，Lead 审核 diff 与视觉截图后再推进打包交付。

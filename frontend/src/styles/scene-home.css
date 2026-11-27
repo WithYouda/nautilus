@@ -37,7 +37,12 @@ html{background:#fff;background-image:none}
 .scene-home {height:100dvh; width:min(100%,600px); margin:auto; isolation:isolate; color:var(--sc-ink); font-family:var(--sans-zh); padding-top:max(env(safe-area-inset-top,0px),var(--nautilus-safe-top,0px)); --ms:1}
 .scene-home :where(button) {border:0;background:none;padding:0;color:inherit;cursor:pointer}
 /* ===== Home Shell & H1 Brand Header + LOCKED DN1 Unified Dual-Zone Blade ===== */
-.scene-home { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; background: var(--sc-bg); overflow: hidden; }
+.scene-home {
+  --home-card-h: 120px;
+  --home-rec-viz-h: 202px;
+  --home-rec-pad-v: 13px;
+  flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; background: var(--sc-bg); overflow: hidden;
+}
 .scene-home .home-bg-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .scene-home .home-grid-path { stroke: var(--sc-grid-stroke); opacity: var(--sc-grid-op); }
 .scene-home .home-wedge-poly { fill: var(--sc-wedge-fill); opacity: var(--sc-wedge-op); }
@@ -118,9 +123,9 @@ html{background:#fff;background-image:none}
 /* ===== Balanced Vertical Home Stage ===== */
 .scene-home .home-body {
   position: relative; z-index: 16; flex: 1; min-height: 0;
-  padding: calc(14 * var(--sx) * 1px) calc(16 * var(--sx) * 1px) calc(92 * var(--sx) * 1px);
-  display: flex; flex-direction: column; justify-content: flex-start;
-  gap: calc(22 * var(--sx) * 1px);
+  padding: 14px 16px calc(102px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; justify-content: space-between;
+  gap: 14px;
   overflow-y: auto; overflow-x: clip; scrollbar-width: none;
   isolation: isolate;
 }
@@ -516,7 +521,7 @@ html{background:#fff;background-image:none}
    ====================================================================== */
 .scene-home .rec-panel {
   position: relative;
-  padding: calc(13 * var(--sx) * 1px) calc(13 * var(--sx) * 1px) calc(14 * var(--sx) * 1px) calc(22 * var(--sx) * 1px);
+  padding: var(--home-rec-pad-v) calc(13 * var(--sx) * 1px) var(--home-rec-pad-v) 22px;
   background: var(--sc-rest-bg); cursor: pointer; user-select: none;
   transition: background calc(200ms * var(--ms)) ease;
 }
@@ -556,7 +561,7 @@ html{background:#fff;background-image:none}
 .scene-home .ak-periods button { padding: calc(4 * var(--sx) * 1px) calc(9 * var(--sx) * 1px); font-size: calc(11 * var(--sx) * 1px); font-weight: 600; color: #54606c; transition: all 140ms var(--snap); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .scene-home .ak-periods button.active { background: #23282f; color: #ffffff; }
 
-.scene-home .rec-viz-stage { position: relative; min-height: calc(214 * var(--sx) * 1px); display: flex; flex-direction: column; justify-content: center; }
+.scene-home .rec-viz-stage { position: relative; min-height: var(--home-rec-viz-h); display: flex; flex-direction: column; justify-content: center; }
 
 .scene-home .stat-dial { position: relative; width: 100%; margin: -2px auto 0; max-width: calc(348 * var(--sx) * 1px); }
 .scene-home .stat-dial > svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -609,7 +614,7 @@ html{background:#fff;background-image:none}
 .scene-home .viz-heat-wrap {
   padding: calc(4 * var(--sx) * 1px) 0 calc(4 * var(--sx) * 1px);
   display: flex; flex-direction: column; justify-content: center;
-  flex: 1; min-height: calc(210 * var(--sx) * 1px);
+  flex: 1; min-height: var(--home-rec-viz-h);
   gap: calc(16 * var(--sx) * 1px);
 }
 
@@ -1016,8 +1021,8 @@ html{background:#fff;background-image:none}
 /* ======================================================================
    UNIFIED R5 CARDS (LOCKED DN2 DAY TITANIUM & NIGHT TACTICAL STEEL-BLUE)
    ====================================================================== */
-.scene-home .cards-stack { display: flex; flex-direction: column; gap: calc(20 * var(--sx) * 1px); }
-.scene-home .ref-card-slot { height: calc(110 * var(--sx) * 1px); }
+.scene-home .cards-stack { display: contents; }
+.scene-home .ref-card-slot { height: var(--home-card-h); }
 .scene-home .expanded-hit-pad { position: absolute; left: 0; right: 0; top: 0; height: calc(194 * var(--sx) * 1px); z-index: 0; pointer-events: none; cursor: default; }
 .scene-home .ref-card-slot.is-active .expanded-hit-pad { pointer-events: auto; }
 .scene-home .ref-card { position: relative; z-index: 2; cursor: pointer; user-select: none; }
@@ -1127,7 +1132,7 @@ html{background:#fff;background-image:none}
 
 .scene-home .ref-card-inner { position: relative; z-index: 12; min-width: 0; width: 100%; }
 .scene-home .ref-card-head {
-  min-height: calc(110 * var(--sx) * 1px);
+  min-height: var(--home-card-h);
   padding: calc(14 * var(--sx) * 1px) calc(144 * var(--sx) * 1px) calc(14 * var(--sx) * 1px) calc(22 * var(--sx) * 1px);
   display: flex; align-items: center; justify-content: space-between;
   transition: padding calc(var(--dur) * 1.02 * var(--ms)) var(--snap), min-height calc(var(--dur) * 1.02 * var(--ms)) var(--snap);
@@ -1201,8 +1206,30 @@ html{background:#fff;background-image:none}
 .scene-home .ref-card-slot:not(.is-active) .phys-card {transform:none}
 .scene-home .exp-meta b {color:var(--red);font:800 22px/1 var(--num-font)}
 .scene-home .dial-slot:focus-visible .dial-track {stroke:var(--red);stroke-width:2}
-@media(max-width:399px) {.home-surface .scene-home {--sx:.873786}}
-@media(max-width:349px) {.home-surface .scene-home {--sx:.78}}
+@media (max-width: 399px) {
+  .home-surface .scene-home {
+    --sx: 0.96;
+    --home-card-h: 114px;
+    --home-rec-viz-h: 190px;
+    --home-rec-pad-v: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .home-surface .scene-home {
+    --sx: 0.89;
+    --home-card-h: 100px;
+    --home-rec-viz-h: 170px;
+    --home-rec-pad-v: 10px;
+  }
+}
+@media (max-width: 349px) {
+  .home-surface .scene-home {
+    --sx: 0.80;
+    --home-card-h: 92px;
+    --home-rec-viz-h: 158px;
+    --home-rec-pad-v: 9px;
+  }
+}
 @media(prefers-reduced-motion:reduce) {
   .scene-home *, .scene-home *::before, .scene-home *::after {animation:none!important;transition:none!important}
   .scene-home .phys-card {transform:none!important}
@@ -1212,10 +1239,7 @@ html{background:#fff;background-image:none}
 .scene-home .hma-focus-val em small {display:inline-block}
 .scene-home .r5-jump-btn {width:34.74%;right:1.58%}
 .scene-home .ref-card-head {padding-right:37.9%}
-.scene-home .home-body {padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-
-.scene-home .home-body {padding-inline:16px}
-.scene-home .rec-panel,.scene-home .ref-card:not(.is-selected) .ref-card-head {padding-left:22px}
+.scene-home .ref-card:not(.is-selected) .ref-card-head {padding-left:22px}
 .scene-home .rec-title-block small {white-space:nowrap}
 
 @media(max-width:700px) {
