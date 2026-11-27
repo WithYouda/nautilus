@@ -1,7 +1,7 @@
 import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { listAiProviders, getAdaptiveLearning, getMaterialOcrSettings, getObsidianConnection, type Identity, type AiProvider, type TeachingMethod } from './api';
 import ComposerDrawer from './ComposerDrawer';
 import SearchSelect,{InlineChoicesContext} from './SearchSelect';
@@ -81,21 +81,137 @@ function Appearance() {
   </>;
 }
 
-function ProfileFrame({expanded}: {expanded: boolean}) {
-  return expanded ? <svg className="profile-frame" width="380" height="238" viewBox="0 0 380 238" preserveAspectRatio="none" aria-hidden="true">
-    <polygon className="profile-wing" points="0,0 218,0 232,14 380,14 380,224 366,238 0,238"/>
-    <g className="profile-ribs"><polygon points="312,68 326,68 302,238 288,238"/><polygon points="338,68 378,68 354,238 314,238"/></g>
-    <polyline points="0,0.6 218,0.6 232,14.5 379.5,14.5" fill="none" stroke="var(--v4-wing-outline)"/>
-    <g stroke="var(--sc-rest-tab)">{Array.from({length:6}, (_, i) => <line key={i} x1={238+i*6.8} x2={243.6+i*6.8} y1="32" y2="20"/>)}</g>
-  </svg> : <svg className="profile-frame" width="380" height="86" viewBox="0 0 380 86" preserveAspectRatio="none" aria-hidden="true">
-    <rect fill="var(--sc-rest-bg)" x="1" y="2" width="378" height="83"/>
-    <polygon fill="var(--sc-rest-tab)" points="0,3 10.5,3 10.5,38 0,49"/>
-    <polyline stroke="var(--sc-rest-line)" points="0.6,49 0.6,85.2 379.4,85.2" fill="none" strokeWidth="1.1" vectorEffect="non-scaling-stroke"/>
-    <polygon fill="var(--sc-r5-under)" points="282,12 380,12 380,78 264,78"/>
-    <polygon fill="var(--sc-r5-plate)" stroke="var(--sc-r5-plate-line)" points="272,18 352,18 358,24 374,24 374,84.6 254,84.6" vectorEffect="non-scaling-stroke"/>
-    <rect fill="var(--red-bright)" x="364" y="15" width="10" height="3.2"/>
-    <line stroke="var(--sc-r5-rule)" x1="262" y1="78" x2="366" y2="78"/>
-  </svg>;
+const PROFILE_WING_POLY = '0,0 212,0 226,15 376,15 355,238 0,238';
+
+function ProfileProjection() {
+  const gid = useId();
+  return (
+    <div className="holo-proj-stage" data-proj-stage="e3" aria-hidden="true">
+      <svg className="holo-proj-svg" data-proj-svg viewBox="0 0 380 238" preserveAspectRatio="none">
+        <defs>
+          <filter id={`pp-blur-${gid}`} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+          <filter id={`pp-glow-${gid}`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.0" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <linearGradient id={`pp-cone-g-${gid}`} x1="0" y1="1" x2="0" y2="0">
+            <stop className="cone-stop-base" offset="0%" stopColor="#38b8f5" stopOpacity="0.58" />
+            <stop className="cone-stop-mid" offset="32%" stopColor="#ff4c32" stopOpacity="0.34" />
+            <stop offset="74%" stopColor="#ff4c32" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#ff4c32" stopOpacity="0.02" />
+          </linearGradient>
+          <linearGradient id={`pp-core-g-${gid}`} x1="0" y1="1" x2="0" y2="0">
+            <stop className="cone-stop-base" offset="0%" stopColor="#64d4ff" stopOpacity="0.64" />
+            <stop className="cone-stop-mid" offset="44%" stopColor="#ff563c" stopOpacity="0.36" />
+            <stop offset="100%" stopColor="#ff563c" stopOpacity="0.06" />
+          </linearGradient>
+          <radialGradient id={`pp-spill-g-${gid}`} cx="50%" cy="50%" r="50%">
+            <stop className="spill-stop-0" offset="0%" stopColor="#4cc8ff" stopOpacity="0.38" />
+            <stop offset="46%" stopColor="#ff4d34" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#ff4d34" stopOpacity="0" />
+          </radialGradient>
+          <clipPath id={`pp-cone-clip-${gid}`}>
+            <polygon data-role="cone-clip-poly" points="264,236 322,236 344,212 246,212" />
+          </clipPath>
+        </defs>
+        <ellipse data-role="card-spill" cx="294" cy="230" rx="48" ry="18" fill={`url(#pp-spill-g-${gid})`} filter={`url(#pp-blur-${gid})`} />
+        <g className="proj-beam-group" data-role="beam-group">
+          <g className="proj-cone-live">
+            <polygon data-role="cone-soft" points="264,236 322,236 344,212 246,212" fill={`url(#pp-cone-g-${gid})`} filter={`url(#pp-blur-${gid})`} />
+            <polygon data-role="cone-core" points="264,236 322,236 344,212 246,212" fill={`url(#pp-core-g-${gid})`} />
+            <line data-role="ray-tl" x1="264" y1="236" x2="256" y2="178" stroke="rgba(255,112,88,0.36)" strokeWidth="0.95" />
+            <line data-role="ray-tr" x1="322" y1="236" x2="354" y2="178" stroke="rgba(110,224,255,0.40)" strokeWidth="0.95" />
+            <line data-role="ray-s1" x1="278" y1="236" x2="270" y2="212" stroke="rgba(255,112,88,0.40)" strokeWidth="0.95" />
+            <line data-role="ray-s2" x1="293" y1="236" x2="295" y2="212" stroke="rgba(110,224,255,0.52)" strokeWidth="0.95" />
+            <line data-role="ray-s3" x1="308" y1="236" x2="320" y2="212" stroke="rgba(255,112,88,0.40)" strokeWidth="0.95" />
+            <line data-role="ray-left" x1="264" y1="236" x2="246" y2="212" stroke="rgba(255,96,70,0.90)" strokeWidth="1.3" filter={`url(#pp-glow-${gid})`} />
+            <line data-role="ray-right" x1="322" y1="236" x2="344" y2="212" stroke="rgba(104,222,255,0.92)" strokeWidth="1.3" filter={`url(#pp-glow-${gid})`} />
+            <g clipPath={`url(#pp-cone-clip-${gid})`}>
+              <line className="proj-wave-1" data-role="wave-1" x1="238" y1="234" x2="356" y2="234" stroke="rgba(130,232,255,0.86)" strokeWidth="1.4" />
+              <line className="proj-wave-2" data-role="wave-2" x1="238" y1="234" x2="356" y2="234" stroke="rgba(255,126,104,0.78)" strokeWidth="1.2" />
+              <line className="proj-wave-3" data-role="wave-3" x1="238" y1="234" x2="356" y2="234" stroke="rgba(255,255,255,0.72)" strokeWidth="0.95" />
+              <circle className="proj-photon-1" data-role="photon-1" cx="293" cy="234" r="1.35" fill="#ffffff" />
+              <circle className="proj-photon-2" data-role="photon-2" cx="310" cy="234" r="1.2" fill="#82e2ff" />
+              <circle className="proj-photon-3" data-role="photon-3" cx="276" cy="234" r="1.15" fill="#ff9480" />
+            </g>
+          </g>
+        </g>
+        <g className="proj-emitter-group">
+          <line data-role="e3-groove" x1="262" y1="236" x2="324" y2="236" stroke="#151b22" strokeWidth="3.6" strokeLinecap="butt" />
+          <line className="proj-lens-flare" data-role="emitter-lens-l" x1="264" y1="235.6" x2="293" y2="235.6" stroke="#ff5e44" strokeWidth="1.85" filter={`url(#pp-glow-${gid})`} />
+          <line className="proj-lens-flare" data-role="emitter-lens-r" x1="293" y1="235.6" x2="322" y2="235.6" stroke="#62daff" strokeWidth="1.85" filter={`url(#pp-glow-${gid})`} />
+          <line className="proj-lens-flare" data-role="e3-core" x1="274" y1="235.6" x2="312" y2="235.6" stroke="#ffffff" strokeWidth="0.95" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function ProfileFrame() {
+  return <>
+    <div className="thick-stack" aria-hidden="true">
+      {['shadow-umbra', 'thick-layer thick-l3', 'thick-layer thick-l2', 'thick-layer thick-l1'].map(layer => (
+        <svg key={layer} className={layer} viewBox="0 0 380 238" preserveAspectRatio="none">
+          <polygon points={PROFILE_WING_POLY} />
+        </svg>
+      ))}
+    </div>
+    <svg className="profile-frame prof-rest-svg" width="380" height="86" viewBox="0 0 380 86" preserveAspectRatio="none" aria-hidden="true">
+      <rect fill="var(--sc-rest-bg)" x="1" y="2" width="378" height="83"/>
+      <polygon fill="var(--sc-rest-tab)" points="0,3 10.5,3 10.5,38 0,49"/>
+      <polyline stroke="var(--sc-rest-line)" points="0.6,49 0.6,85.2 379.4,85.2" fill="none" strokeWidth="1.1" vectorEffect="non-scaling-stroke"/>
+      <polygon fill="var(--sc-r5-under)" points="282,12 380,12 380,78 264,78"/>
+      <polygon fill="var(--sc-r5-plate)" stroke="var(--sc-r5-plate-line)" points="272,18 352,18 358,24 374,24 374,84.6 254,84.6" vectorEffect="non-scaling-stroke"/>
+      <rect fill="var(--red-bright)" x="364" y="15" width="10" height="3.2"/>
+      <line stroke="var(--sc-r5-rule)" x1="262" y1="78" x2="366" y2="78"/>
+    </svg>
+    <svg className="profile-frame prof-exp-svg" width="380" height="238" viewBox="0 0 380 238" preserveAspectRatio="none" aria-hidden="true">
+      <polygon className="profile-wing" points={PROFILE_WING_POLY}/>
+      <g className="profile-ribs">
+        <polygon points="292,58 310,58 286,238 268,238"/>
+        <polygon points="322,58 370,58 348,238 300,238"/>
+      </g>
+      <polygon className="profile-wing-outline" points={PROFILE_WING_POLY}/>
+      <polyline className="profile-top-line" points="0,0.6 212,0.6 226,15.4 375.5,15.4" fill="none"/>
+      <g className="profile-hatches">
+        {Array.from({length: 9}, (_, i) => (
+          <line
+            key={i}
+            x1={296 + i * 7}
+            y1="36"
+            x2={302.8 + i * 7}
+            y2="22"
+            strokeWidth="1.2"
+            style={{ '--h-delay': Math.round(310 * (0.38 + (i / 8) * 0.34)) + 'ms' } as CSSProperties}
+          />
+        ))}
+      </g>
+    </svg>
+    <div aria-hidden="true" className="vfx-layer">
+      {Array.from({length: 12}, (_, i) => (
+        <i
+          key={i}
+          className={'blade' + (i % 2 ? ' alt' : '')}
+          style={{
+            left: -6 + (i * 112) / 12 + '%',
+            width: (112 / 12) * 1.32 + '%',
+            '--p': i / 11,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+    <div className="mat-fx" aria-hidden="true">
+      {['texture', 'glare', 'sheen', 'rim'].map(part => (
+        <i key={part} className={'mat-layer mat-' + part} />
+      ))}
+    </div>
+    <ProfileProjection />
+  </>;
 }
 
 function duration(minutes: number) {
@@ -135,6 +251,7 @@ function ProfileCard({identity}: {identity: Identity | null}) {
   const [read, setRead] = useState(0);
   const sensor = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLElement>(null);
+  const origin = useRef(28);
   const current = directory?.profiles.find(p => p.id === directory.active_profile_id);
 
   useEffect(() => {
@@ -145,7 +262,16 @@ function ProfileCard({identity}: {identity: Identity | null}) {
     return () => { live = false; };
   }, [read]);
   useLayoutEffect(() => {
-    if (expanded && sensor.current && frame.current) return createHoloCardPhysics(sensor.current, frame.current, 48);
+    if (!expanded || !sensor.current || !frame.current) return;
+    const el = frame.current;
+    el.classList.add('anim-run');
+    const stop = createHoloCardPhysics(sensor.current, el, origin.current);
+    const timer = window.setTimeout(() => el.classList.remove('anim-run'), 620);
+    return () => {
+      clearTimeout(timer);
+      el.classList.remove('anim-run');
+      stop();
+    };
   }, [expanded]);
   function startEdit(target: typeof edit) {
     setEdit(target); setName(target && target !== 'create' ? target.name : ''); setSwitchNow(true); setError('');
@@ -180,25 +306,88 @@ function ProfileCard({identity}: {identity: Identity | null}) {
     });
   }
   const retry = <p role="alert">{readError} <button type="button" onClick={() => setRead(n => n+1)}>重试</button></p>;
+  const toggleProfile = (clientX?: number) => {
+    if (typeof clientX === 'number' && sensor.current) {
+      const rect = sensor.current.getBoundingClientRect();
+      if (rect.width > 0) origin.current = ((clientX - rect.left) / rect.width) * 100;
+    }
+    setExpanded(v => !v);
+  };
+  const holoCorners = '12,0.8 115.2,0.8 103,35.2 0.8,35.2';
   return <>
     <div ref={sensor} className={'profile-slot' + (expanded ? ' is-active' : '')}>
-      <article onClick={e => {
-        if (e.target instanceof Element && !e.target.closest('button')) setExpanded(!expanded);
-      }} className={'settings-profile' + (expanded ? ' is-selected' : '')} ref={frame}>
-        <ProfileFrame expanded={expanded}/>
-        <div className="profile-head">
-          <div className="profile-identity">
-            <div className="profile-name-row">
-              <button className="profile-dossier-trigger" type="button" aria-expanded={expanded} aria-label="学习档案" onClick={() => setExpanded(!expanded)}>
-                <strong>{current?.name || identity?.display_name || '学习档案'}</strong>
-              </button>
-              {current && <button className="profile-rename" type="button" aria-label="修改用户名" onClick={() => open(current)}><Pencil size={14}/></button>}
+      <article
+        data-phys="profile"
+        onClick={e => {
+          if (e.target instanceof Element && !e.target.closest('button')) toggleProfile(e.clientX);
+        }}
+        className={'settings-profile' + (expanded ? ' is-selected' : '')}
+        ref={frame}
+      >
+        <ProfileFrame />
+        <div className="profile-inner profile-content-wake">
+          <div className="profile-head">
+            <div className="prof-head-left">
+              <span className="prof-red-slash" aria-hidden="true" />
+              <div className="profile-identity">
+                <div className="profile-name-row">
+                  <button
+                    className="profile-dossier-trigger"
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label="学习档案"
+                    onClick={e => toggleProfile(e.clientX)}
+                  >
+                    <strong>{current?.name || identity?.display_name || '学习档案'}</strong>
+                  </button>
+                  {current && <button className="profile-rename" type="button" aria-label="修改用户名" onClick={() => open(current)}><Pencil size={14}/></button>}
+                </div>
+                <small className="profile-sub-label">NAUTILUS PROFILE</small>
+              </div>
             </div>
-            <small className="profile-sub-label">NAUTILUS PROFILE</small>
+            <button
+              className="profile-switch"
+              type="button"
+              tabIndex={expanded ? -1 : 0}
+              aria-hidden={expanded || undefined}
+              aria-label="切换用户"
+              onClick={() => open()}
+            >
+              <ArrowLeftRight size={15}/>切换
+            </button>
           </div>
-          <button className="profile-switch" type="button" aria-label="切换用户" onClick={() => open()}><ArrowLeftRight size={15}/>切换</button>
+          {expanded && <div className="prof-rule" aria-hidden="true" />}
+          {expanded && (
+            <div className="prof-dossier-wrap">
+              {current && <Dossier profile={current}/>}
+              <div className="profile-holo-footer">
+                <div className="exp-cta-portal">
+                  <div className="holo-boot-wrap">
+                    <div className="holo-parallax-wrap">
+                      <div className="holo-unit">
+                        {(['cyan', 'red'] as const).map(color => (
+                          <div key={color} aria-hidden="true" className={`holo-ghost holo-ghost-${color}`}>
+                            <span className="holo-ghost-txt"><ArrowLeftRight size={14}/>切换用户</span>
+                          </div>
+                        ))}
+                        <button className="exp-cta profile-exp-cta" type="button" aria-label="切换用户" onClick={() => open()}>
+                          <span className="holo-plasma-bg" />
+                          <span className="exp-cta-txt"><ArrowLeftRight size={14}/>切换用户</span>
+                          <span className="holo-optical-sweep" />
+                          <span className="holo-scan-veil" />
+                        </button>
+                        <svg className="holo-laser-rim" viewBox="0 0 116 36" preserveAspectRatio="none" aria-hidden="true">
+                          <polygon className="rim-glow" points={holoCorners} />
+                          <polygon className="rim-core" points={holoCorners} />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-        {expanded && current && <Dossier profile={current}/>}
       </article>
     </div>
     {expanded && <button type="button" className="profile-scrim" aria-label="收起学习档案" onClick={() => setExpanded(false)}/>}

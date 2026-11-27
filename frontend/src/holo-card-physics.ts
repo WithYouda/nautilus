@@ -493,12 +493,12 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   const syncOnce = () => {
     projectionFrame = 0;
     if (svg && rim && !signal.aborted) {
-      syncFrustumProjection(
-        host,
-        svg,
-        rim,
-        isRecords ? host.offsetWidth - 14 : (host.offsetWidth * 339) / 380,
-      );
+      const maxEdgeX = isRecords
+        ? host.offsetWidth - 14
+        : kind === 'profile'
+          ? (host.offsetWidth * 355) / 380
+          : (host.offsetWidth * 339) / 380;
+      syncFrustumProjection(host, svg, rim, maxEdgeX);
     }
   };
   function scheduleProjectionSync() {

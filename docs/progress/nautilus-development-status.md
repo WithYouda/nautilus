@@ -1,26 +1,24 @@
-## 当前试用 · 11-27 v76（100% 还原原版 9ab9121 16 密刃斜切翻幕 + 纯 GPU 合成线程锁频零闪 · 已交付）
+## 当前试用 · 11-27 v77（修复设置图标左滑粘滞高亮 + 正式落地设置顶卡「学习档案」方案 D · 已交付）
 
-按作者明确纠正，**100% 还原原版 `9ab9121` 的「16 密刃斜切翻幕」视觉动画**（全屏 16 道宽幅依次翻幕斜刃，不改刃宽、斜角、渐变、发光刃缘、阴影与关键帧），同时彻底根治**动画启动前闪屏**与**动画中段刃后旧页回露**（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
-1. **100% 还原原版 `9ab9121` 16 道宽幅依次翻幕斜刃**：
-   - 撤回 v75 误改的 80px 窄带细线 SVG，完整恢复 [workspace.css](../../frontend/src/styles/workspace.css) 与 [theme-engine.ts](../../frontend/src/theme-engine.ts) 的 `.t2-blades-stage` 16 道宽幅斜刃（`width: 7.75%`、`skewX(-14deg)`、`opacity: 0→0.98→0.90→0`、`230ms cubic-bezier(.04,.98,.14,1) calc(var(--p)*350ms)`、原版红蓝/冰白渐变与 `box-shadow`）。
-2. **保留全部动画前零闪机制，并解决主线程 `clip-path` 与合成线程斜刃脱节导致的刃后回露**：
-   - 保留 `oldClone` 宿主不透明旧底色 + Shadow DOM 滚动扁平化（`overflow: hidden` 保留 `scrollTop`）+ 切活 DOM 前后各双 `rAF` 瓦片屏障 + **延迟至 `startReveal()` 才挂载 `.t2-blades-stage`**（避免 `attach()` 阶段抢占瓦片光栅化预算）+ 连点排队 + 按钮去高亮。
-   - **关键根治（v76b → v76c）**：由 `codex/gpt-6.2-astra (xhigh)` 在 Android 15 真 WebView 实录中抓到主线程 `clip-path` 动画与合成线程 16 道斜刃脱节导致 12%–20% 旧列表在刃后回露；改用**纯 GPU 合成线程反向矩阵变换裁剪**（外层 `.t2-wipe-clip` `overflow: hidden` 动画 `translateX(0%→-100%) skewX(-14deg)`，内层 `.t2-wipe-counter` 同曲线同步 `skewX(14deg) translateX(0%→100%)` 精确抵消，使 `oldClone` 静止不动而 `-14deg` 右斜边在 GPU 合成线程与 16 道斜刃硬件同频锁死）。
+在完整保留 v76 原版 `9ab9121`「16 密刃斜切翻幕」纯 GPU 合成线程零闪与全部既有业务的前提下，落地作者拍板的**设置页顶卡方案 D** 并修复**首页设置图标经系统左滑返回粘滞高亮**（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
+1. **首页右上角设置图标系统左滑返回去粘滞高亮**（已在前序提交 `a226f2c` 落地，随 v77 打包验证）：
+   - [scene-home.css](../../frontend/src/styles/scene-home.css) 将 `.ak-blade-theme:hover` / `.ak-blade-set:hover` 收窄至 `@media (hover: hover) and (pointer: fine)` 并加 `-webkit-tap-highlight-color: transparent` 与 `:active` 按压反馈；[ComposerDrawer.tsx](../../frontend/src/ComposerDrawer.tsx) 仅在打开前目标已处于 `:focus-visible` 时才在抽屉关闭后恢复焦点。
+2. **正式版设置顶卡「学习档案」落地作者确认的方案 D（与首页三卡 1:1 统一动效、材质与投影）**：
+   - [Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)、[holo-card-physics.ts](../../frontend/src/holo-card-physics.ts) 接入与首页「今日学习 / 继续学习 / 老师」一致的 `310ms` 12 道光刃扫开（`anim-run` + `.vfx-layer` + `wipe-out/in` + 红斜杠 `slash-shear` + 右上 9 斜纹 `hatch-strike` + 肋条/分隔线展开）、C1 `2.1px` 金属朱红三层 3D 挤压底边（`.thick-stack`）、L3 昼钛金属/夜钢蓝战术覆膜（`.mat-fx`）及连续触控 3D 倾斜防误收起；收起态严格 `0` 后台常驻动画。
+   - **左上角红斜杠齐平**：`.prof-head-left` 改用与首页一致的左对齐基线结构，红斜杠与用户名及编辑铅笔图标中线偏差 `0–1px`，长用户名自动省略号防撞右上 9 斜纹。
+   - **右下角 3D 悬浮全息「⇄ 切换用户」按钮**：右上保持清爽 9 斜纹；右下部署底部发射缝 + `syncFrustumProjection` 按 `355/380` 实心底边实时焊牢四棱台光束至按钮 `.rim-core` 四角，与 `04 最常学习` 零遮挡，点击正常打开切换用户弹窗。
 
-**本轮规范更新与模型分工：**
-- 已在 `AGENTS.md` 与 `docs/progress/nautilus-development-lessons.md` 固化两条硬规则：① 今后派发的所有 Codex worker **仅允许使用 `codex/gpt-6.2-astra`（`xhigh`）**，严禁使用 `gpt-6.2-sol`；② 修前导闪屏严禁擅自更改已确认动画视觉。
-- 本轮分工：Lead（`antigravity/gemini-4-neon`）完成 `9ab9121` 原版 `T2` 还原、纯合成线程反向矩阵裁剪改造、逐帧目视终审、交付与提交；独立审计 Worker（`codex/gpt-6.2-astra`, `xhigh`, Agent `e5201364`）负责 `v76` 版本构建校验与三轮 Android 15 真 WebView 录屏逐帧黑盒像素审计（在 v76/v76b 如实拦截 12%–20% 刃后回露，在 v76c 验证归零）。
+**本轮模型分工（严守 `AGENTS.md` 硬约束）：**
+- Lead（`antigravity/gemini-4-neon`）完成方案 D 正式前端实施、Playwright 昼夜全项断言与 4 组截图目视核对、Android 15 实机截图终审、v77 APK 交付、电脑试用核验及本地提交；
+- Worker（`codex/gpt-6.2-astra`, `xhigh`, Agent `9b6e9d7e`，严禁改动 `frontend/` 与设计）完成 `native/android-runtime/build.gradle.kts` 升版至 `v77`、`:runtime:assembleRelease` / `:runtime:lintVitalRelease`、16 KB 对齐、v2 签名、137 项 Web 资源逐字节比对与 Android 15 模拟器冒烟抓图。
 
 **检查、启用与交付（不代替小米 13 真机观感验收）：**
-- 前端与桌面校验：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；桌面实帧校验 `sync`–`raf3` 期间 `bladesMounted === 0`，未裁左区漂移 `MAD = 1.68`，中段 16 道原版宽幅斜刃后直接露出目标新主题。
-- Android v76 构建与 `Nautilus_S5_Check`（Android 15 真 WebView）黑盒录屏复验：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、APK v2 签名、16 KB `zipalign` 与包内 `137` 个 `assets/web` 文件逐字节比对通过，`runtime-release.apk`（`109,961,203` 字节，SHA-256 `542107c1…f974d27`）；4 段录屏、15 次实际双向切换、243 个编码帧中：
-  - v74 前导水平漏底与中部浅灰空块均为 **`0` 次**（文字边缘保留率原分辨率最低 `96.67%`、低分辨率最低 `98.33%`）；
-  - v76b 四项刃后旧列表回露（`19.253%` / `14.959%` / `16.119%` / `20.549%`）在 v76c 全部降至 **`0%`**（原分辨率干净 5 连切换与全部低分辨率样本均为 `0%`，原分辨率首录 3 个 `0.107%` 噪点已标注确认为系统文本选择手柄/菜单）；
-  - 双向均拍到原版 16 道宽幅斜刃，Lead 已逐张目视复核对比图；logcat 零崩溃，已恢复默认 `t5` 与原显示参数并关闭模拟器。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 与 API `8018` 返回 `200`，`index.html` SHA-256 `afa9d110…0b57372` 与 v76 构建一致）；无数据库迁移。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v76-独立运行.apk`（`109,961,203` 字节，SHA-256 `542107c1…f974d27` 逐字节一致），旧包 `学海无涯-20261127-v75-独立运行.apk` 已移除，保留 Windows 包与预览文件。
+- 前端与 Playwright 校验：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；`412×915` 白天与 `360×800` 黑夜实测均通过（收起态 `0` 动画、12 光刃 / 9 斜纹、斜杠与用户名/铅笔中线差 `0–1px`、四棱台射线动态焊牢、拖拽倾斜 `ry -8.5°→+8.9°` 松手不误收起、`overflowX: false`、点击「切换用户」打开弹窗、点设置图标后 `Escape` 返回首页 `bg === rgba(0,0,0,0)` 且 `isFocused === false`、零控制台报错），4 张高清截图已逐张目视核对。
+- Android v77 构建与 `Nautilus_S5_Check`（Android 15 模拟器）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、APK v2 签名、16 KB `zipalign -c -P 16 4`、包内 `137/137` 个 `assets/web` 文件与 `frontend/dist` 逐字节 SHA-256 一致；`runtime-release.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0`）。覆盖安装读回 `versionCode=77` / `versionName=2026.11.27.77` 且 `base.apk` SHA-256 吻合；保留既有用户学习档案数据（`2026.10.31 · 64 小时 53 分`），实点顶卡展开方案 D 视觉与动态投影射线完整，按 Android 系统返回键（`keyevent 4`）退回首页后右上角设置图标零红底残留；`FATAL`/`AndroidRuntime`/`chromium Uncaught` 均为 `0`，4 张实机截图已由 Lead 逐张目视复核，模拟器已正常关闭。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 与 API `8018` 返回 `200`，`index.html` SHA-256 `2be1bf27…80f453f` 与 v77 `frontend/dist` 一致）；无数据库迁移。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v77-独立运行.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0` 逐字节一致），旧包 `学海无涯-20261127-v76-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**未验收项与精确下一项：** 小米 13 真机 120Hz 下设置页原版 `16 密刃斜切翻幕`（昼↔夜）零闪与流畅观感仍待实机确认；精确下一项：由作者在小米 13 覆盖安装 v76 实测反馈。
+**未验收项与精确下一项：** 小米 13 真机 120Hz 下设置图标手势左滑返回、设置顶卡方案 D 310ms 光刃展开与连续 3D 触控倾斜、以及 v76 原版 `16 密刃斜切翻幕` 昼夜切换实机观感仍待确认；精确下一项：由作者在小米 13 覆盖安装 v77 实测反馈。
 
 ## 此前交付记录
 
@@ -2478,3 +2476,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-27（v76：100% 还原原版 9ab9121 16 密刃斜切翻幕 + 纯 GPU 合成线程反向矩阵锁频零闪）：按作者纠正锁定今后所有 Codex worker 仅用 `codex/gpt-6.2-astra (xhigh)` 并禁用 `sol`、且修前导闪屏严禁改动已确认动画视觉（同步更新 `AGENTS.md` 与 `nautilus-development-lessons.md`）；完整还原 `9ab9121` 全屏 16 道宽幅依次翻幕斜刃造型与曲线，保留前导零闪屏障与延迟至 `startReveal()` 挂载刃片；针对 `codex/gpt-6.2-astra (xhigh)` 独立审计在 v76/v76b 拦截到的主线程 `clip-path` 与合成线程斜刃脱节导致的 12%–20% 刃后旧列表回露，改用纯 GPU 合成线程反向矩阵变换裁剪（`.t2-wipe-clip` `translateX(0%→-100%) skewX(-14deg)` + `.t2-wipe-counter` `skewX(14deg) translateX(0%→100%)`），使斜切裁剪与 16 道斜刃在合成线程硬件锁死；经 Android 15 真 WebView 4 段录屏、15 次双向切换、243 帧复验（前导漏底 `0`、中部空块 `0`、刃后回露由 `19.25%/14.96%/16.12%/20.55%` 全降至 `0%`）与 Lead 目视复核后，交付 `Downloads/Nautilus/学海无涯-20261127-v76-独立运行.apk`（SHA-256 `542107c1…f974d27`）并移除旧包 v75，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
 
 - 2026-11-27（修复设置图标左滑退回粘滞高亮 + 交付设置页档案卡片优化 4 方案交互 HTML 预览）：① 修复在首页点右上角设置图标进入设置后经系统左滑返回时按钮仍留红底/焦点框的问题——在 `frontend/src/styles/scene-home.css` 将 `.ak-blade-theme:hover` / `.ak-blade-set:hover` 收窄至 `@media (hover: hover) and (pointer: fine)` 并加 `-webkit-tap-highlight-color: transparent` 与 `:active` 按压反馈，同时在 `frontend/src/ComposerDrawer.tsx` 仅当进入抽屉前原元素已处于键盘 `:focus-visible` 时才在关闭抽屉后恢复焦点（经 Playwright 移动触控 tap → `Escape` 验证 `bg === rgba(0,0,0,0)`、`isFocused === false`，并已更新电脑试用 `5188`）；② 按作者要求未改动正式 App 设置档案卡，先交付可交互 4 方案预览（`docs/superpowers/prototypes/settings-profile-card-20261127/index.html` 与 Windows `Downloads/Nautilus/学海无涯-设置档案卡片优化预览-20261127.html`，SHA-256 `048f715e…0861a0`），统一首页三卡 310ms 12 光刃扫描、C1 2.1px 金属朱红底边、L3 金属光泽与连续 3D 倾斜，修正左上角红斜杠与用户名齐平（中线偏差 1px），并提供方案 A（右上全息投影键）/ B（双色钢蓝朱红切刃键）/ C（右上阶梯嵌翼铭牌键）/ D（右下全息投影键 + 右上 9 斜纹）及旧版 v76 实时对照，均已目视复核白天/黑夜截图；无迁移，未另打 APK，待作者定稿后再一并落地实施。
+
+- 2026-11-27（v77：正式落地设置页档案卡方案 D + 交付含左滑返回去高亮的 v77 APK）：按作者选定「方案 D」，在 `frontend/src/Settings.tsx`、`frontend/src/styles/settings.css` 与 `frontend/src/holo-card-physics.ts` 为设置顶卡「学习档案」完整落地与首页三卡一致的 `310ms` 12 道光刃扫描、C1 `2.1px` 金属朱红三层 3D 挤压底边、L3 昼夜金属覆膜与连续触控 3D 倾斜（收起态 `0` 后台动效），左上角红斜杠与用户名/编辑图标中线对齐（偏差 `0–1px`），右上保留 9 斜纹，右下部署底部发射缝 + `syncFrustumProjection`（`355/380` 实心底边）实时焊牢的 3D 全息「⇄ 切换用户」按钮；经 `tsc`/`build`、Playwright `412×915` 白天与 `360×800` 黑夜断言及 4 组截图目视核对后，由 `codex/gpt-6.2-astra (xhigh)` 完成 `v77` 构建、16 KB `zipalign`、v2 签名、`137/137` Web 资源逐字节比对及 Android 15 模拟器覆盖安装冒烟（确认实点展开方案 D、系统返回键退回首页设置图标零红底残留、保留既有档案数据且零崩溃），Lead 逐张目视复核 4 张实机截图后交付 `Downloads/Nautilus/学海无涯-20261127-v77-独立运行.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0`）并移除旧包 v76，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
