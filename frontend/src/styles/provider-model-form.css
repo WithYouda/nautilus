@@ -88,3 +88,6 @@
 .sp-surface.pm-form .teaching-record-settings summary::-webkit-details-marker {display:none}
 .sp-surface.pm-form .teaching-record-settings summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(-45deg)}
 .sp-surface.pm-form .teaching-record-settings[open] summary::after {transform:rotate(45deg)}
+@media(max-width:700px) {
+  .sp-surface.pm-form header {min-height:calc(52px + var(--safe-top));padding:calc(var(--safe-top) + 4px) 10px 4px}
+}

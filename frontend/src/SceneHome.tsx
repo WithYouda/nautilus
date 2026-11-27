@@ -678,6 +678,15 @@ export default function SceneHome({
   ) : (
     '正在读取安排…'
   );
+  const cleanPreview = (text?: string | null) =>
+    text
+      ? text
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+          .replace(/[`*_~#>]+/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : undefined;
   const resumeAction = () => (latest ? onResume(latest) : errors.overview ? setPanel('resume') : onNew());
   const cards = [
     {
@@ -715,7 +724,7 @@ export default function SceneHome({
       summary: latest?.title ?? (overview ? '从一个问题开始' : '正在读取上次学习…'),
       meta: latest?.brief?.plan_title ?? '上次进度',
       detail: latest?.title ?? '还没有可继续的学习对话',
-      sub: latest?.preview?.content,
+      sub: cleanPreview(latest?.preview?.content),
       action: resumeAction,
       disabled: opening || !overview,
       error: errors.overview,
@@ -728,7 +737,7 @@ export default function SceneHome({
       summary: candidate?.title ?? '聊聊你的学习',
       meta: '学习建议',
       detail: candidate?.title ?? '聊聊你的学习',
-      sub: candidate?.explanation,
+      sub: cleanPreview(candidate?.explanation),
       action: onCoach,
       disabled: opening,
       error: errors.coach || errors.name,

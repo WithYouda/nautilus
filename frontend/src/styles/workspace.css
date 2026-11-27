@@ -318,15 +318,23 @@
 
 .formal-navigation button {border:0;padding:0;background:transparent}
 @media (max-width: 375px) {.formal-navigation .dock-c {height:48px}}
-.formal-workspace:has(.scene-home.has-expanded) .formal-navigation {opacity:.48; filter:blur(2.8px); transform:translateX(-50%) scale(.93)}
+.formal-workspace:has(.scene-home.has-expanded) .formal-navigation {opacity:.42; transform:translateX(-50%) scale(.93); transition:opacity 180ms ease, transform 200ms var(--float-ease)}
 .theme-trans-layer {
-  position: absolute; inset: 0; pointer-events: none; z-index: 90; overflow: hidden;
+  position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; overflow: hidden;
+  --ms: 1; --razor: cubic-bezier(.04, .98, .14, 1);
+}
+.theme-trans-layer.is-staged,
+.theme-trans-layer.is-staged * {
+  animation-play-state: paused !important;
 }
 .theme-snap-clone {
-  position: absolute !important; inset: 0 !important; pointer-events: none !important;
-  margin: 0 !important; will-change: clip-path, transform, opacity;
+  position: absolute !important; inset: 0 !important; width: 100%; height: 100%;
+  pointer-events: none !important; margin: 0 !important; overflow: clip;
+  isolation: isolate; transform: translateZ(0); will-change: clip-path, transform, opacity;
 }
 .theme-snap-clone * { pointer-events: none !important; }
+.t1-old-mask, .t5-old-mask { z-index: 2; }
+.t1-prism-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
 
 /* T1: Origin-Locked Prism Ripple (Triple concentric clip-path: razor-sharp vermilion + ice-cyan prism wavefront!) */
 .t1-rim-red {
@@ -452,9 +460,4 @@
 }
 
 .theme-trans-layer.trans-t5 { overflow: hidden; }
-.t5-clip-defs { position: absolute; width: 0; height: 0; pointer-events: none; overflow: hidden; }
-.t5-new-reveal { position: absolute; inset: 0; z-index: 3; will-change: clip-path; }
 .t5-specular-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
-
-.theme-trans-layer {position:fixed; z-index:2147483646; --ms:1; --razor:cubic-bezier(.04,.98,.14,1)}
-.theme-snap-clone {width:100%;height:100%;overflow:clip;isolation:isolate;transform:translateZ(0)}

@@ -23,8 +23,20 @@ const RECORDS_PHYSICS = {
   activeO: 0.72,
 };
 
+type RoleMap = Map<string, SVGElement | null>;
+const roleCache = new WeakMap<SVGSVGElement, RoleMap>();
+function getRole(svg: SVGSVGElement, role: string): SVGElement | null {
+  let map = roleCache.get(svg);
+  if (!map) {
+    map = new Map();
+    roleCache.set(svg, map);
+  }
+  if (!map.has(role)) map.set(role, svg.querySelector<SVGElement>(`[data-role="${role}"]`));
+  return map.get(role) ?? null;
+}
+
 // The laser rim and projector share the card plane. Measure its four live SVG
-// vertices in projector coordinates, including materialisation and idle float.
+// vertices in projector coordinates ONLY when geometry actually changes.
 function syncFrustumProjection(
   hostEl: HTMLElement,
   svg: SVGSVGElement,
@@ -52,7 +64,7 @@ function syncFrustumProjection(
   const xEM = (xEL + xER) * 0.5;
 
   const f = (n: number) => n.toFixed(1);
-  const q = (role: string) => svg.querySelector<SVGElement>(`[data-role="${role}"]`);
+  const q = (role: string) => getRole(svg, role);
   const setLine = (role: string, x1: number, y1: number, x2: number, y2: number) => {
     const el = q(role);
     if (!el) return;
@@ -224,14 +236,15 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   }
 
   function tick() {
-    const k = isPressed ? Math.min(0.22, cfg.stiffness * 2.1) : cfg.stiffness;
-    const d = isPressed ? 0.4 : cfg.damping;
+    const k = isPressed ? Math.min(0.24, cfg.stiffness * 2.2) : Math.min(0.14, cfg.stiffness * 1.45);
+    const d = isPressed ? 0.44 : Math.min(0.32, cfg.damping * 1.25);
     let moving = false;
     for (const key of ['rx', 'ry', 'px', 'py', 'bx', 'by', 'o', 'ps', 'shk']) {
       const vk = 'v' + key;
       state[vk] = (state[vk] + (target[key] - state[key]) * k) * (1 - d);
       state[key] += state[vk];
-      if (Math.abs(target[key] - state[key]) > 0.004 || Math.abs(state[vk]) > 0.004) moving = true;
+      const eps = key === 'o' || key === 'ps' || key === 'shk' ? 0.01 : 0.08;
+      if (Math.abs(target[key] - state[key]) > eps || Math.abs(state[vk]) > eps) moving = true;
       else {
         state[key] = target[key];
         state[vk] = 0;
@@ -239,7 +252,10 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     }
     applyVars();
     if (moving) rafId = requestAnimationFrame(tick);
-    else rafId = null;
+    else {
+      rafId = null;
+      scheduleProjectionSync();
+    }
   }
 
   const wake = () => {
@@ -391,26 +407,35 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   const svg = host.querySelector<SVGSVGElement>('[data-proj-svg]');
   const rim = host.querySelector<SVGPolygonElement>('.rim-core');
   let projectionFrame = 0;
-  const project = () => {
-    if (svg && rim)
+  let projectionTimers: number[] = [];
+  const syncOnce = () => {
+    projectionFrame = 0;
+    if (svg && rim && !signal.aborted) {
       syncFrustumProjection(
         host,
         svg,
         rim,
         isRecords ? host.offsetWidth - 14 : (host.offsetWidth * 339) / 380,
       );
-    if (!reducedMotion) projectionFrame = requestAnimationFrame(project);
+    }
   };
+  function scheduleProjectionSync() {
+    if (!svg || !rim || signal.aborted || projectionFrame) return;
+    projectionFrame = requestAnimationFrame(syncOnce);
+  }
   const observer = new ResizeObserver(() => {
-    if (reducedMotion) project();
+    scheduleProjectionSync();
   });
   observer.observe(host);
   triggerLaunchSweep(originPctX);
-  project();
+  // Sync on expand and once layout/expand animation finishes — ZERO infinite rAF loop!
+  scheduleProjectionSync();
+  projectionTimers = [110, 260, 420].map((ms) => window.setTimeout(scheduleProjectionSync, ms));
   return () => {
     controller.abort();
     observer.disconnect();
     cancelAnimationFrame(projectionFrame);
+    for (const t of projectionTimers) clearTimeout(t);
     resetImmediate();
   };
 }

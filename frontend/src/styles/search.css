@@ -301,3 +301,7 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .sp-surface .search-config-section {padding:12px}
 .sp-surface .search-switch {background:var(--sc-rest-line)}
 .sp-surface .search-switch[aria-checked=true] {background:var(--slate-deep)}
+@media(max-width:700px) {
+  .sp-surface.search-settings-dialog .search-settings-header {min-height:calc(52px + var(--safe-top));padding:calc(var(--safe-top) + 5px) 10px 5px}
+  .composer-drawer.search-add-dialog {max-height:calc(100dvh - var(--safe-top) - 12px)}
+}

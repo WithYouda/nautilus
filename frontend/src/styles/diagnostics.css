@@ -67,3 +67,6 @@
 .diagnostic-settings .diagnostic-log-meta time { margin-left: auto; }
 .diagnostic-settings .diagnostic-level { font-weight: 700; color: var(--sp-link); }
 .diagnostic-settings .diagnostic-level.is-error,.diagnostic-settings .diagnostic-level.is-warning { color: var(--sp-danger); }
+@media (max-width: 700px) {
+  .diagnostic-panel.is-maximized .diagnostic-titlebar { padding-top: calc(var(--safe-top) + 8px); }
+}

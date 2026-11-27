@@ -656,16 +656,16 @@ export default function HomeStatistics({
           <div className="rec-drawer-bg" />
           {projection}
           <div className="rec-drawer-content">
-            <div className="drawer-top-bar">
-              <span className="rec-sessions-head">
-                <b>//</b> 近期计时明细
-              </span>
-              <StatisticsCalendar
-                value={range ?? { start: data?.first ?? anchor, end: data ? dateAt(data.last, -1) : anchor }}
-                today={today}
-                onChange={(value) => choosePeriod('range', value)}
-              />
-            </div>
+            <StatisticsCalendar
+              heading={
+                <span className="rec-sessions-head">
+                  <b>//</b> 近期计时明细
+                </span>
+              }
+              value={range ?? { start: data?.first ?? anchor, end: data ? dateAt(data.last, -1) : anchor }}
+              today={today}
+              onChange={(value) => choosePeriod('range', value)}
+            />
             {segments.length ? (
               <ul className="rec-session-list">
                 {segments.slice(0, 3).map((s) => (

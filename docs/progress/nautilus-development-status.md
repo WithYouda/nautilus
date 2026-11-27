@@ -1,20 +1,27 @@
-## 当前试用 · 11-27 v71（V4 首页与设置页全量落地 + 2B 多用户独立工作区 + 3A 挖孔全沉浸与液体倾泻 · 已交付）
+## 当前试用 · 11-27 v72（小米 13 真机 9 项问题全量根治：60/120fps 卡片与零闪单克隆昼夜转场、内嵌日历、挖孔起点、省略号安全区、设置布局与全屏模型选单 · 已交付）
 
-按作者最终确认的 4 项实施边界与 V4 预览基线，已完成正式代码全量落地（严格零数据库迁移、严格未改动「计划」「学习室」「学习库」三页，DN2 黑夜模式仅覆盖首页、C-2 底部 4 Tab 导航与设置/提供方/搜索/同步/诊断浮层）：① **2B 多用户独立本地工作区隔离**：新增 `profiles.json` 注册表与 `/api/profiles` 全套认证接口（默认原位保留既有双库与 Sync V3 配对，新建用户落于 `profiles/<id>/` 并独立持库/凭据/同步身份；非活动用户改名仅写注册表并在切入时通过 `runtime/profile-name.json` 防止覆盖配对端同步新名；桌面 ASGI 切换支持原位 lifespan 换库并签发新 Cookie，忙碌时 409 拦截；Android 通过 `local_runtime.switch_profile` 双阶段重挂并在失败回滚时恢复原用户会话与 `notice`）；② **锁定首页与主题/转场引擎**：落地 `theme-engine.ts`、`liquid-audio.ts`、`holo-card-physics.ts`、`SceneHome`、`HomeStatistics` 与 C-2 4-Tab 导航，默认启用 `液体倾泻`（Web Audio 水声音效默认关闭，四款转场均可在设置切换），同步在 `index.html` 与 `base.css` 落地防夜间白闪预置与手机端全局隐藏原生滚动条；③ **设置页 V4 全功能对齐与精简文案**：落地 S1 顶卡打字机学习档案、无叉号多用户切换/创建弹窗、19 项一级目录、`显示外观` / `昼夜切换动画` 折叠与全部设置子页 DN2 昼夜视觉及面向普通用户极简文案（原版 AI 提供方与联网搜索 UX 100% 保留，模型编辑三页签/输入输出模态/教学状态支持齐全）；④ **3A Android 宿主挖孔全沉浸与零白闪（v71）**：启用 `SHORT_EDGES`、透明状态栏、`DisplayCutout.getBoundingRectTop()` 注入 `window.__NAUTILUS_DISPLAY_CUTOUT__` 与 `--nautilus-safe-top`、Android 12+ `setSplashScreenTheme(LocalWorkspaceNight)` 与 `NautilusTheme`/`NautilusSession.restartForProfile` 桥接，并在 `contracts/sync-v3/registry.json` 将 `nautilus.ui.{theme,transition,liquidAudio}` 登记为 `device_local` 以确保 Sync V3 清点通过。
+针对作者小米 13 实测 v71 反馈的全部 9 项问题，由主代理直接落地精修并完成 Playwright 9 项自动化断言 + 全量截图目视复核 + Android 15 模拟器（打孔屏）覆盖安装实测（严格零数据库迁移、严格未改动「计划」「学习室」「学习库」业务）：
+1. **首页卡片点击与展开卡顿根治**：移除 `holo-card-physics.ts` 展开态常驻无限 `requestAnimationFrame` + `getScreenCTM()` 布局抖动（改由展开定时、尺寸观测与弹簧收敛一次同步，静止态 `SVG` 变更降至 `0`），移除 `scene-home.css` 与 `workspace.css` 中兄弟卡片/顶栏/底栏动画 `filter: blur(...)` 与 4 重动态 `drop-shadow`（改用纯 GPU `transform`/`opacity` 与轻量 `box-shadow`）。
+2. **学习记录内嵌卡片日历恢复**：还原 `StatisticsCalendar` + `HomeStatistics` 与 `scene-home.css` 的文档流内嵌展开（`position: static` + `grid-template-rows: 0fr -> 1fr`），点击日期区间自然将卡片撑长（`+286px`）而不再用绝对定位浮层遮挡底部。
+3. **前置挖孔液体倾泻起点对齐镜头内部**：`theme-engine.ts` `T5` 起点由 `cutout.bottom` 修正为物理挖孔中心 `cutout.top + (cutout.bottom - cutout.top) * 0.52`（实测 `y = 19.8px`），液柱从前置摄像头圆孔内直接流出。
+4. **展开卡片长文本安全区与 Markdown 精简省略**：`SceneHome.tsx` 清理 `resume`/`teacher` 预览中的 `**`/`#`/链接等原始 Markdown 标记，`scene-home.css` 为 `.ref-expand-inner` / `.exp-detail` 补齐 `minmax(0, 1fr)` 与右侧斜边安全留白，长文本在红键左侧清晰截断省略（`detailRight 257.5 < ctaLeft 267.7 < cardRight 404.2`），绝不溢出斜边或挤飞按钮。
+5. **设置顶卡编辑图标紧贴用户名右侧**：`Settings.tsx` 与 `settings.css` 将 `.profile-name-row` 与下方 `NAUTILUS PROFILE` 拆行，铅笔按钮固定紧贴用户名右侧（实测横向间距 `4px`、纵向偏差 `0px`）。
+6. **设置页昼夜切换卡顿与闪烁根治**：重写 `theme-engine.ts` 为单克隆零闪架构——只克隆旧主题最顶层可见面（全屏设置页直接跳过背后隐藏首页，DOM 克隆量骤降 >10 倍）、在 Shadow DOM 注入冻结样式表阻断 `settings-enter` 重播、先挂载不透明旧快照等待 1 帧合成再在底层切换活 DOM 主题、并通过独立三路径 SVG `<mask>`（`stream`/`drops`/`pool` 分离杜绝反向绕向白缝）直接透出底层新主题（`T1`/`T5` 均彻底取消 `newClone`）。
+7. **移除设置目录独立「教学记录」入口**：`Settings.tsx` 删除一级目录中的独立 `教学记录`，仅保留在模型编辑页内的「教学状态支持」。
+8. **全屏二级/三级页顶部安全区**：在 `base.css` 统一定义 `--safe-top: max(env(safe-area-inset-top, 0px), var(--nautilus-safe-top, 0px))`，补齐设置页、AI 提供方列表/编辑页、模型编辑/内置工具页、可用模型目录、连接测试选模、联网搜索设置与最大化诊断窗顶部安全区（`40px` 模拟安全区下全页头实测 `top = 44.5–47.5px`，Android 15 打孔模拟器 `136px` 状态栏下零重叠）。
+9. **模型选择全屏化**：手机端（`≤700px`）将「可用模型」（`provider-catalog-sheet`，含左上返回键）与连接测试「选择测试模型」（`probe-picker`）均调整为满屏 `100dvh`（`412 × 915` 实测满高 `915px`）。
 
 **本轮主要改动：**
-- 后端与同步契约：`backend/app/{profile_workspaces.py,routers/profiles.py,config.py,default_asgi.py,http_routes.py,main.py}`、`backend/tests/{test_profile_workspaces.py,test_sync_registry.py}`、`contracts/sync-v3/registry.json`。
-- 前端首页与设置 V4：`frontend/index.html`、`frontend/src/{theme-engine.ts,liquid-audio.ts,holo-card-physics.ts,profiles-api.ts,Workspace.tsx,SceneHome.tsx,HomeStatistics.tsx,Settings.tsx,AiProviderDialog.tsx,ProviderEditor.tsx,ProviderModelForm.tsx,ProviderExtras.tsx,ConnectionTestDialog.tsx,TeachingRecordSettings.tsx,SearchSettings.tsx,PersonaSettings.tsx,AdaptiveLearningSettings.tsx,ImageModelSettings.tsx,GenerativeSettings.tsx,PythonCode.tsx,ObsidianSettings.tsx,CoachReminderSettings.tsx,BackgroundCoachSettings.tsx,SyncConflicts.tsx,DeviceSync.tsx,InitialImport.tsx,Diagnostics.tsx}` 及对应样式（含新增 `frontend/src/styles/settings-subpages.css`）。
-- Android 宿主（v71 / `2026.11.27.71`）：`native/python-probe/app/src/main/python/local_runtime.py`、`native/python-probe/app/src/main/java/com/nautilus/pythonprobe/{LocalAppActivity,LocalRuntimeService,NativeFastApi,NativeGatewayServer,HomeReadModel,DeviceDraftStore}.java`、`native/android-runtime/build.gradle.kts`、`native/android-runtime/src/main/res/values{,-v27,-v28,-v31}/local_home_theme.xml`。
+- 前端性能、主题与界面：`frontend/src/{holo-card-physics.ts,theme-engine.ts,StatisticsCalendar.tsx,HomeStatistics.tsx,SceneHome.tsx,Settings.tsx,ProviderEditor.tsx}`、`frontend/src/styles/{base.css,scene-home.css,workspace.css,settings.css,provider-settings.css,provider-model-form.css,search.css,diagnostics.css}`。
+- Android 版本与文档规则：`native/android-runtime/build.gradle.kts`（`versionCode = 72` / `2026.11.27.72`）、`AGENTS.md`、`docs/progress/nautilus-development-lessons.md`、`docs/progress/nautilus-development-status.md`。
 
-**检查、启用与实测（不代替小米 13 真机观感验收）：**
-- 后端与同步：`test_profile_workspaces.py` `8/8` 通过（含桌面 A→B→A 隔离、忙碌 409、Android 桥与回滚），既有核心回归 `64/64` 通过；`validate_settings_coverage` 验证 3 个新 `localStorage` 键全部 `device_local` 通过且已打入 APK `assets/chaquopy/app.imy`。
-- 前端与 Lead 视觉验收：`tsc -b && vite build` 通过；22 个设置 TSX 文件开发术语禁词零命中；Lead 隔离后端 Playwright 实测零报错、零水平溢出、全滚动容器 `barW = 0`、页内展开菜单行高 `38px`/对勾 `15×15px`、真实创建并切换 `测试用户B` 隔离生效，且逐图核对首页昼夜/360px/液体中帧/3D 投影与设置页/S1 打字机/多用户弹窗/提供方/搜索/未动计划页。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 已启用当前构建，绑定 `0.0.0.0`，本机与 WSL2（`172.17.253.105`）API `8018` 与 Web `5188` 均返回 `200`；无数据库迁移。
-- Android v71 构建与 `Nautilus_S5_Check`（Android 15 / `emulator-5720`）实测：首测拦截并修复 `LocalAppActivity.onCreate()` 在 `setContentView` 前调 `getInsetsController()` 导致的 Android 15 启动 NPE；重编后 `:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 零错通过，`runtime-release.apk`（`109,959,839` 字节，SHA-256 `840aa84e…2a32f68`）包内 `assets/web/index.html` 与 `frontend/dist/index.html`（`8eb335fc…8af8005`）逐字节一致；覆盖安装保留原 v45 数据，冷启实测 `gateway-ready` 15–33 ms、`Displayed` 1,286–1,743 ms、`first-reveal` 3,153–3,159 ms、`python-attached` 16,614 ms、`home-refresh-ready` 19,982 ms（无触屏自动刷新）；实测透明状态栏+挖孔安全区无遮挡、系统返回键收起设置、切夜间后杀进程冷启第 0 帧即呈现 `#0F1722` 深夜底色与 C4 矢量动画（零白闪）。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v71-独立运行.apk`（`109,959,839` 字节，SHA-256 `840aa84e…2a32f68` 与本地构建逐字节一致），旧安卓包 `学海无涯-20261121-v70-独立运行.apk` 已移除，Windows 包及预览 HTML 保留。
+**检查、启用与交付（不代替小米 13 真机观感验收）：**
+- 前端构建与 Playwright 全项回归：`npx tsc --noEmit && npm run build` 与 `git diff --check` 通过；隔离后端 `412×915`（模拟小米 13 挖孔 + `40px` 安全区）验证 9 项核心指标全过并逐张目视复核 11 组截图（同步拦截修复 `T5` 液柱与液面交界白缝及 `settings.css` 头部安全区级联顺序）。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 持续在线（绑定 `0.0.0.0`，WSL2 IP `172.17.253.105`，API `8018` 与 Web `5188` 均返回 `200`）；无数据库迁移。
+- Android v72 构建与 `Nautilus_S5_Check`（Android 15 / `emulator-5720` 打孔屏）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 零错通过，`runtime-release.apk`（`109,960,323` 字节，SHA-256 `e17d1a34…352037af`）内 137 个 `assets/web` 文件与 `frontend/dist`（`index.html` SHA-256 `d7681d2f…25c9a0b`）逐字节一致；覆盖安装无崩溃，实屏核验打孔屏首页、设置顶卡铅笔贴名与无「教学记录」、设置页黑夜→白天单克隆液体切换、以及 AI 提供方编辑页在 `136px` 状态栏下的顶部安全区；模拟器已正常关闭。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v72-独立运行.apk`（`109,960,323` 字节，SHA-256 `e17d1a34…352037af` 逐字节一致），旧包 `学海无涯-20261127-v71-独立运行.apk` 已移除，Windows 包与预览 HTML 保留。
 
-**未验收项与精确下一项：** 小米 13 真机物理挖孔液体倾泻对齐、真机 120Hz/60fps 流畅度与扬声器水声音效听感、Android 真机多用户切换重启与跨设备 Sync V3 真实同步仍待实机确认；精确下一项：由作者在小米 13 真机安装 v71 实测并反馈。
+**未验收项与精确下一项：** 小米 13 真机 120Hz 卡片触控流畅度、前置摄像头物理挖孔对齐微距、真机设置页昼夜零闪流畅度与真机顶部安全区/满屏选模观感仍待实机确认；精确下一项：由作者在小米 13 真机覆盖安装 v72 复测这 9 项修复并反馈。
 
 ## 此前交付记录
 
@@ -2460,3 +2467,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-27（Wave 1–4 正式实施完成 · v71 电脑试用与 Android 15 模拟器实测通过）：由 Lead（`gemini-4-neon`）拆解派发与逐图验收、5 个 `codex/gpt-6.2-astra (high)` 并发互斥子代理分三波实施（禁用 Claude），完整落地 2B 多用户独立本地工作区、主题/液体倾泻转场/音效引擎、锁定首页 + C-2 4-Tab 底栏、设置页 V4 及 Android 3A 挖孔全沉浸与夜间冷启零白闪（v71）；补齐 `contracts/sync-v3/registry.json` 新 UI 偏好 `device_local` 登记并修复 Android 15 `onCreate` 调 `getInsetsController()` 空指针，提交 `9ab9121`。
 
 - 2026-11-27（交付 v71 APK 供小米 13 真机实测）：应作者要求将已通过构建、16KB 对齐、Sync V3 登记与 Android 15 模拟器验收的 v71 ARM64 release 复制至 `Downloads/Nautilus/学海无涯-20261127-v71-独立运行.apk`（SHA-256 `840aa84e…2a32f68` 逐字节一致），移除旧包 `学海无涯-20261121-v70-独立运行.apk`，保留 Windows 包与预览文件；无新代码或迁移变更，待作者真机实测反馈。
+
+- 2026-11-27（小米 13 真机 9 项反馈全量根治与 v72 交付）：针对作者实测 v71 反馈的卡片点击卡顿、学习记录悬浮日历误改、挖孔液体起点偏下、展开卡片长 Markdown 文本溢出斜边、设置顶卡编辑图标远离用户名、设置页昼夜切换卡顿闪烁、目录残余独立「教学记录」、模型提供方及各级全屏页缺少顶部安全区、以及模型选单过小等 9 项问题，完成同轮经验复盘与规范更新（`nautilus-development-lessons.md`、`AGENTS.md`）并由主代理直接精修前端与 Android v72 发布包；经 Playwright 9 项指标全过与 11 组截图目视核验（拦截修复 `T5` 液柱液面交界绕向白缝与设置头安全区级联顺序）、`:runtime:assembleRelease` / `lintVitalRelease` / 16KB 对齐、137 个 `assets/web` 文件逐字节核对与 Android 15 打孔模拟器实测后，交付 `Downloads/Nautilus/学海无涯-20261127-v72-独立运行.apk`（SHA-256 `e17d1a34…352037af`）并清理旧包 v71，电脑试用 `8018`/`5188`（`172.17.253.105`）在线且无迁移。

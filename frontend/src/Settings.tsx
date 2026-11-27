@@ -18,14 +18,13 @@ import { getTheme, subscribeTheme, getTransitionMode, setTransitionMode, toggleT
 import { getLiquidAudioPrefs, setLiquidAudioPrefs, playLiquidTestSound } from './liquid-audio';
 import InitialImport from './InitialImport';
 import {isAndroidClient,isLocalAndroid,openServiceConnection} from './native-client';
-import {ArrowLeftRight, Check, Layers, Moon, Pencil, Plus, Sun, Volume2, ArrowLeft, BookOpen, Boxes, Brain, CalendarClock, ChartColumn, ChevronRight, Code, Compass, Database, FileText, Globe, Image, MessagesSquare, Network, NotebookPen, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react';
+import {ArrowLeftRight, Check, Layers, Moon, Pencil, Plus, Sun, Volume2, ArrowLeft, BookOpen, Boxes, Brain, CalendarClock, ChartColumn, ChevronRight, Code, Compass, Database, FileText, Globe, Image, MessagesSquare, Network, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react';
 import SearchControls from './SearchControls';
 import { getPreferences, savePreferences, type ConflictPolicy, type UserPreferences } from './preferences';
 import './styles/settings.css';
 import { DiagnosticSettings } from './Diagnostics';
 import ObsidianSettings from './ObsidianSettings';
 import ImageModelSettings from './ImageModelSettings';
-import TeachingRecordSettings from './TeachingRecordSettings';
 import AdaptiveLearningSettings from './AdaptiveLearningSettings';
 import BackgroundCoachSettings from './BackgroundCoachSettings';
 import CoachReminderSettings from './CoachReminderSettings';
@@ -33,7 +32,7 @@ import GenerativeSettings, { generativeDraft, getGenerativeSettings, saveGenerat
 
 const groups = [
   {title:'外观与学习',items:[['appearance','显示外观',Sun],
-    ['general','学习方式',BookOpen],['persona','老师人格',UserRound],['adaptive','自适应偏好',Brain],['teaching','教学记录',NotebookPen],
+    ['general','学习方式',BookOpen],['persona','老师人格',UserRound],['adaptive','自适应偏好',Brain],
     ['display','回答显示',MessagesSquare],['materials','资料与回答',FileText],['statistics','学习统计',ChartColumn]]},
   {title:'模型与工具',items:[
     ['provider','AI 提供方',Boxes],['models','功能模型',Network],['search','联网搜索',Globe],['images','图片与 OCR',Image],
@@ -188,10 +187,15 @@ function ProfileCard({identity}: {identity: Identity | null}) {
       }} className={'settings-profile' + (expanded ? ' is-selected' : '')} ref={frame}>
         <ProfileFrame expanded={expanded}/>
         <div className="profile-head">
-          <button className="profile-dossier-trigger" type="button" aria-expanded={expanded} aria-label="学习档案" onClick={() => setExpanded(!expanded)}>
-            <strong>{current?.name || identity?.display_name || '学习档案'}</strong><small>NAUTILUS PROFILE</small>
-          </button>
-          {current && <button className="profile-rename" type="button" aria-label="修改用户名" onClick={() => open(current)}><Pencil size={14}/></button>}
+          <div className="profile-identity">
+            <div className="profile-name-row">
+              <button className="profile-dossier-trigger" type="button" aria-expanded={expanded} aria-label="学习档案" onClick={() => setExpanded(!expanded)}>
+                <strong>{current?.name || identity?.display_name || '学习档案'}</strong>
+              </button>
+              {current && <button className="profile-rename" type="button" aria-label="修改用户名" onClick={() => open(current)}><Pencil size={14}/></button>}
+            </div>
+            <small className="profile-sub-label">NAUTILUS PROFILE</small>
+          </div>
           <button className="profile-switch" type="button" aria-label="切换用户" onClick={() => open()}><ArrowLeftRight size={15}/>切换</button>
         </div>
         {expanded && current && <Dossier profile={current}/>}
@@ -380,7 +384,6 @@ export default function Settings({ identity, onLogout, open, section, provider, 
           {page==='images'&&<ImageModelSettings />}
           {page==='obsidian'&&<ObsidianSettings />}
           {page==='adaptive'&&<AdaptiveLearningSettings/>}
-          {page==='teaching'&&<TeachingRecordSettings provider={provider}/>}
           {page==='sync'&&<div className="settings-device-actions"><SyncConflicts/>{isLocalAndroid&&<InitialImport/>}{isAndroidClient&&!isLocalAndroid&&<button onClick={openServiceConnection}>连接服务</button>}</div>}
           {usesForm&&error&&<p className="form-error" role="alert">{error}</p>}
         </>}</div>}

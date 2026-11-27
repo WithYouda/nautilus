@@ -63,6 +63,15 @@ function applyTheme(theme: Theme) {
   });
 }
 
+let freezeSheet: CSSStyleSheet | null = null;
+function getFreezeSheet() {
+  if (!freezeSheet) {
+    freezeSheet = new CSSStyleSheet();
+    freezeSheet.replaceSync('*,*::before,*::after{animation:none!important;transition:none!important;}');
+  }
+  return freezeSheet;
+}
+
 // Keep the old theme's tokens, SVG IDs, portals and scroll positions isolated from the live document.
 function snapshot(theme: Theme, sheets: CSSStyleSheet[]) {
   const host = document.createElement('div');
@@ -70,7 +79,7 @@ function snapshot(theme: Theme, sheets: CSSStyleSheet[]) {
   host.inert = true;
   host.setAttribute('aria-hidden', 'true');
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.adoptedStyleSheets = sheets;
+  shadow.adoptedStyleSheets = [...sheets, getFreezeSheet()];
   const html = root.cloneNode(false) as HTMLElement;
   html.dataset.nautilusTheme = theme;
   const inherited = getComputedStyle(root);
@@ -81,8 +90,28 @@ function snapshot(theme: Theme, sheets: CSSStyleSheet[]) {
   html.append(body);
   shadow.append(html);
   const scrollers: [Element, number, number][] = [];
-  for (const source of document.body.children) {
-    if (!(source instanceof HTMLElement) || source.matches('script,style,link,.theme-trans-layer')) continue;
+  const children = Array.from(document.body.children).filter(
+    (node): node is HTMLElement =>
+      node instanceof HTMLElement && !node.matches('script,style,link,.theme-trans-layer'),
+  );
+  // Skip cloning hidden layers underneath an opaque full-screen overlay (e.g. mobile Settings).
+  const vw = root.clientWidth;
+  const vh = window.innerHeight;
+  let startIndex = 0;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (child.classList.contains('is-closing')) continue;
+    if (child.matches('.app-settings-layer,.provider-page-layer,.search-management-layer')) {
+      const panel = child.querySelector<HTMLElement>('.composer-drawer');
+      const rect = panel?.getBoundingClientRect();
+      if (rect && rect.width >= vw - 2 && rect.height >= vh - 2) {
+        startIndex = i;
+        break;
+      }
+    }
+  }
+  for (let idx = startIndex; idx < children.length; idx++) {
+    const source = children[idx];
     const copy = source.cloneNode(true) as HTMLElement;
     const originals = [source, ...source.querySelectorAll('*')];
     const copies = [copy, ...copy.querySelectorAll('*')];
@@ -140,6 +169,7 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
   const origin = rect?.width
     ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, bottom: rect.bottom }
     : { x: W - 64, y: 58, bottom: 70 };
+  const revealRadius = Math.hypot(W, H);
   const dirCls = targetTheme === 'night' ? 'to-night' : 'to-day';
   const snapshots: ReturnType<typeof snapshot>[] = [];
   const clone = (theme: Theme) => {
@@ -147,19 +177,21 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     snapshots.push(result);
     return result.host;
   };
+  // Single-clone architecture: snapshot ONLY the old theme and reveal the live new-theme DOM underneath.
   const oldClone = clone(previous);
   const secondPlate = mode === 't4' ? clone(previous) : null;
-  applyTheme(targetTheme);
   const layer = document.createElement('div');
-  layer.className = `theme-trans-layer trans-${mode}`;
+  layer.className = `theme-trans-layer trans-${mode} is-staged`;
   layer.setAttribute('aria-hidden', 'true');
   layer.inert = true;
   layer.style.setProperty('--ox', origin.x + 'px');
   layer.style.setProperty('--oy', origin.y + 'px');
-  layer.style.setProperty('--reveal-radius', Math.hypot(W, H) + 'px');
+  layer.style.setProperty('--reveal-radius', revealRadius + 'px');
   let raf = 0,
-    timer = 0;
+    timer = 0,
+    cancelled = false;
   const finish = () => {
+    cancelled = true;
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     layer.remove();
@@ -174,18 +206,51 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     document.body.append(layer);
     snapshots.forEach((item) => item.syncScroll());
   };
+  const applyMask = (el: HTMLElement, uid: string) => {
+    const ref = `url(#${uid})`;
+    el.style.maskImage = ref;
+    (el.style as CSSStyleDeclaration & { webkitMaskImage?: string }).webkitMaskImage = ref;
+  };
+
+  let startReveal: () => void = () => {};
+
   if (mode === 't1') {
-    // T1: Origin-Locked Prism Ripple (Triple concentric clip-path: razor-sharp red + cyan prism ring!)
-    const newClone = clone(targetTheme);
-    oldClone.style.zIndex = '1';
-    const rimRed = document.createElement('div');
-    rimRed.className = `t1-rim-red ${dirCls}`;
-    const rimCyan = document.createElement('div');
-    rimCyan.className = `t1-rim-cyan ${dirCls}`;
-    newClone.classList.add('t1-new-reveal');
+    // T1: Single-clone Origin-Locked Prism Ripple (expanding SVG mask hole + vermilion/cyan wavefront)
+    const maskUid = `t1-mask-${++sequence}`;
+    oldClone.classList.add('t1-old-mask');
+    const prismSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    prismSvg.setAttribute('class', 't1-prism-svg');
+    prismSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    prismSvg.setAttribute('preserveAspectRatio', 'none');
+    const cyanStroke = targetTheme === 'night' ? '#66d6ff' : '#d6f4ff';
+    prismSvg.innerHTML = `<defs><mask id="${maskUid}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="white"/><circle data-t1-hole cx="${origin.x.toFixed(1)}" cy="${origin.y.toFixed(1)}" r="0" fill="black"/></mask></defs><circle data-t1-red cx="${origin.x.toFixed(1)}" cy="${origin.y.toFixed(1)}" r="0" fill="none" stroke="#ef442d" stroke-width="5" opacity="0"/><circle data-t1-cyan cx="${origin.x.toFixed(1)}" cy="${origin.y.toFixed(1)}" r="0" fill="none" stroke="${cyanStroke}" stroke-width="3.5" opacity="0"/>`;
+    const holeEl = prismSvg.querySelector('[data-t1-hole]')!;
+    const redEl = prismSvg.querySelector('[data-t1-red]')!;
+    const cyanEl = prismSvg.querySelector('[data-t1-cyan]')!;
     const flash = document.createElement('div');
     flash.className = `t1-origin-flash ${dirCls}`;
-    layer.append(oldClone, rimRed, rimCyan, newClone, flash);
+    layer.append(oldClone, prismSvg, flash);
+    startReveal = () => {
+      applyMask(oldClone, maskUid);
+      layer.classList.remove('is-staged');
+      const durMs = 560;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        if (cancelled) return;
+        const p = Math.min(1, (now - t0) / durMs);
+        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2.2) / 2;
+        const r = ease * revealRadius;
+        const fade = p > 0.8 ? Math.max(0, 1 - (p - 0.8) / 0.2) : 1;
+        holeEl.setAttribute('r', r.toFixed(1));
+        redEl.setAttribute('r', (r + 5).toFixed(1));
+        cyanEl.setAttribute('r', (r + 2).toFixed(1));
+        redEl.setAttribute('opacity', fade.toFixed(2));
+        cyanEl.setAttribute('opacity', fade.toFixed(2));
+        if (p < 1) raf = requestAnimationFrame(step);
+        else finish();
+      };
+      raf = requestAnimationFrame(step);
+    };
   } else if (mode === 't2') {
     // T2: 16-Blade Diagonal Shutter Wipe (right-top -> left-bottom, exposing live new theme!)
     oldClone.classList.add('t2-old-wipe');
@@ -194,12 +259,15 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     const n = 16;
     const step = 100 / n;
     bladesStage.innerHTML = Array.from({ length: n }, (_, i) => {
-      // Sweep from right (i=0) to left (i=n-1)
       const leftPct = 100 - (i + 1) * step;
       const p = (i / (n - 1)).toFixed(3);
       return `<div class="t2-blade${i % 2 === 1 ? ' alt' : ''}" style="left:${leftPct.toFixed(2)}%;width:${(step * 1.24).toFixed(2)}%;--p:${p}"></div>`;
     }).join('');
     layer.append(oldClone, bladesStage);
+    startReveal = () => {
+      layer.classList.remove('is-staged');
+      timer = window.setTimeout(finish, 640);
+    };
   } else if (mode === 't4') {
     // T4: Diagonal Split-Aperture Shear (-18deg crease slash + dual old plates shearing apart)
     const plateA = oldClone;
@@ -217,48 +285,45 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
       <line class="t4-seam-line" x1="355" y1="0" x2="57" y2="915" stroke="${seamStroke}" stroke-width="2.4"/>
       <line class="t4-seam-line" x1="355" y1="0" x2="57" y2="915" stroke="#ffffff" stroke-width="1"/>
     `;
-    document.getElementById('root')?.classList.add('t4-under-settle');
     layer.append(plateA, plateB, seamSvg);
-  }
-
-  if (mode === 't5') {
-    // T5: Liquid Theme Reveal — Dual-layer dynamic SVG clipPath driven by ONE rAF loop!
-    // Original theme stays as bottom layer (oldClone); New theme (newClone) is clipped by the liquid union contour!
-    const newClone = clone(targetTheme);
-    oldClone.style.zIndex = '1';
-    newClone.classList.add('t5-new-reveal');
-    const clipUid = `liq-clip-${++sequence}`;
-    const svgDefs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgDefs.setAttribute('class', 't5-clip-defs');
-    svgDefs.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svgDefs.innerHTML = `<defs><clipPath id="${clipUid}" clipPathUnits="userSpaceOnUse"><path data-liq-path d=""/></clipPath></defs>`;
-    const clipPathEl = svgDefs.querySelector('[data-liq-path]')!;
-
-    // Subtle liquid surface specular meniscus highlight (thin shimmering wave edge)
+    startReveal = () => {
+      document.getElementById('root')?.classList.add('t4-under-settle');
+      layer.classList.remove('is-staged');
+      timer = window.setTimeout(finish, 660);
+    };
+  } else {
+    // T5: Single-clone Liquid Theme Reveal — SVG <mask> punches a clean boolean-union liquid hole in oldClone!
+    oldClone.classList.add('t5-old-mask');
+    const maskUid = `liq-mask-${++sequence}`;
     const specSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     specSvg.setAttribute('class', 't5-specular-svg');
     specSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     specSvg.setAttribute('preserveAspectRatio', 'none');
     const meniscusStroke =
       targetTheme === 'night' ? 'rgba(116, 206, 255, 0.58)' : 'rgba(255, 255, 255, 0.85)';
-    specSvg.innerHTML = `<path data-liq-meniscus fill="none" stroke="${meniscusStroke}" stroke-width="2" stroke-linecap="round" d=""/>`;
+    specSvg.innerHTML = `<defs><mask id="${maskUid}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="white"/><path data-liq-stream fill="black" d=""/><path data-liq-drops fill="black" d=""/><path data-liq-pool fill="black" d=""/></mask></defs><path data-liq-meniscus fill="none" stroke="${meniscusStroke}" stroke-width="2" stroke-linecap="round" d=""/>`;
+    const maskStreamEl = specSvg.querySelector('[data-liq-stream]')!;
+    const maskDropsEl = specSvg.querySelector('[data-liq-drops]')!;
+    const maskPoolEl = specSvg.querySelector('[data-liq-pool]')!;
     const meniscusEl = specSvg.querySelector('[data-liq-meniscus]')!;
 
-    newClone.style.clipPath = `url(#${clipUid})`;
-
-    layer.append(oldClone, svgDefs, newClone, specSvg);
-    attach();
+    layer.append(oldClone, specSvg);
 
     const cutout = native.__NAUTILUS_DISPLAY_CUTOUT__;
     const spout =
       cutout?.present && Number.isFinite(cutout.cx) && Number.isFinite(cutout.bottom)
-        ? { x: cutout.cx, y: cutout.bottom, r: cutout.radius || 6.5, fromCutout: true }
+        ? {
+            x: cutout.cx,
+            y: Number.isFinite(cutout.top)
+              ? cutout.top + (cutout.bottom - cutout.top) * 0.52
+              : Math.max(0, cutout.bottom - (cutout.radius || 9)),
+            r: Math.max(6.5, Math.min(11, cutout.radius || 8.5)),
+            fromCutout: true,
+          }
         : { x: origin.x, y: origin.bottom, r: 7.2, fromCutout: false };
     const ox = spout.x,
       oy = spout.y,
-      durMs = 1180;
-    const startTime = performance.now();
-    const soundSess = playLiquidSound(dirCls);
+      durMs = 1120;
     const droplets = [
       { off: -5, lag: 0.03, r: 4.2 },
       { off: 4, lag: 0.08, r: 3.3 },
@@ -279,22 +344,20 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     };
 
     function buildLiquidFrame(p: number) {
-      const parts = [];
+      let streamD = '';
+      const dropParts: string[] = [];
+      let poolD = '';
       let meniscusD = '';
 
-      // Phase 1 & 3: Pool surface level rises after bottom impact (p >= 0.24)
       const hitP = 0.25;
       const hitBottom = p >= hitP;
       const fillT = Math.max(0, Math.min(1, (p - hitP) / (1 - hitP)));
-      // Smooth S-curve rise from bottom H+16 up to -32 (past top edge)
       const fillEase = fillT < 0.5 ? 2 * fillT * fillT : 1 - Math.pow(-2 * fillT + 2, 2.15) / 2;
       const baseY = hitBottom ? H + 14 - fillEase * (H + 56) : H + 20;
 
-      // 1. Pouring slender stream from (ox, oy) down to min(tipY, baseY + 12)
       const streamDropT = Math.min(1, p / hitP);
-      const streamDropEase = streamDropT * streamDropT; // gravity acceleration!
+      const streamDropEase = streamDropT * streamDropT;
       const tipY = oy + streamDropEase * (H - oy + 8);
-      // Stream fades/thins cleanly as pool approaches origin oy
       const streamFade = p < 0.72 ? 1 : Math.max(0, 1 - (p - 0.72) / 0.14);
       const streamEndY = hitBottom ? Math.max(oy + 4, baseY + 14) : tipY;
 
@@ -306,7 +369,6 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
           const u = i / segs;
           const y = oy + u * (streamEndY - oy);
           const sway = Math.sin(u * 6.5 - p * 16.0) * u * (3.2 + u * 5.0) * streamFade;
-          // Natural thickness: matches camera cutout radius at spout, pinches into slender swaying ribbon mid-air
           const topHalfW = spout.fromCutout ? spout.r * 0.94 : 7.2;
           const baseHalfW = (topHalfW * (1 - u * 0.54) + Math.sin(u * 10 - p * 22) * 1.35) * streamFade;
           const tipTaper = !hitBottom && u > 0.82 ? (1 - (u - 0.82) / 0.18) * 0.65 + 0.35 : 1;
@@ -321,24 +383,21 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
         for (let i = rightPts.length - 1; i >= 0; i--)
           d += `L ${rightPts[i][0].toFixed(1)} ${rightPts[i][1].toFixed(1)} `;
         d += 'Z ';
-        parts.push(d);
-        // Rounded spout bead at origin
-        parts.push(circlePath(ox, oy, (spout.fromCutout ? spout.r * 1.04 : 7.5) * streamFade));
+        streamD = d;
+        dropParts.push(circlePath(ox, oy, (spout.fromCutout ? spout.r * 1.04 : 7.5) * streamFade));
 
-        // Detaching falling droplets along the pour
         if (!hitBottom || p < 0.42) {
           droplets.forEach((dr) => {
             const dp = Math.max(0, p - dr.lag);
             const dy = oy + Math.pow(Math.min(1.1, dp / hitP), 1.85) * (H - oy + 12);
             if (dy > oy + 20 && dy < baseY - 6) {
               const dx = ox + dr.off + Math.sin(dp * 28 + dr.off) * 4;
-              parts.push(circlePath(dx, dy, dr.r * streamFade));
+              dropParts.push(circlePath(dx, dy, dr.r * streamFade));
             }
           });
         }
       }
 
-      // 2. Bottom impact splash droplets + local ripple bulge (0.24 -> 0.56)
       if (hitBottom && p < 0.6) {
         const st = (p - hitP) / 0.34;
         splashes.forEach((sp) => {
@@ -347,59 +406,75 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
             const sx = ox + sp.vx * tLoc;
             const sy = Math.min(H - 2, baseY + sp.vy * tLoc + 320 * tLoc * tLoc);
             const sr = sp.r * (1 - tLoc * 0.85);
-            if (sy < baseY + 6) parts.push(circlePath(sx, sy, sr));
+            if (sy < baseY + 6) dropParts.push(circlePath(sx, sy, sr));
           }
         });
       }
 
-      // 3. Rising continuous multi-harmonic wave pool covering viewport
       if (hitBottom) {
         const waveAmp =
           (1 - Math.pow(Math.max(0, (fillT - 0.78) / 0.22), 1.6)) * (13 + Math.sin(p * 12) * 3.5);
         const rippleAmp = p < 0.62 ? (1 - (p - hitP) / 0.38) * 14 : 0;
         const steps = 28;
-        let poolD = `M -8 ${(H + 24).toFixed(1)} L -8 `;
-        let mPts = [];
+        let pd = `M -8 ${(H + 24).toFixed(1)} L -8 `;
+        const mPts = [];
         for (let i = 0; i <= steps; i++) {
           const x = -8 + (i / steps) * (W + 16);
           const nx = x / W;
           const w1 = Math.sin(nx * Math.PI * 2.4 - p * 15.0) * waveAmp;
           const w2 = Math.sin(nx * Math.PI * 5.2 + p * 19.5) * (waveAmp * 0.42);
-          // Local impact ripple radiating outward from ox
           const dist = Math.abs(x - ox);
           const impactWave =
             rippleAmp > 0.2
               ? Math.cos(dist * 0.085 - (p - hitP) * 34) * Math.exp(-dist * 0.011) * rippleAmp
               : 0;
           const y = baseY + w1 + w2 + impactWave;
-          if (i === 0) poolD += `${y.toFixed(1)} `;
-          else poolD += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
+          if (i === 0) pd += `${y.toFixed(1)} `;
+          else pd += `L ${x.toFixed(1)} ${y.toFixed(1)} `;
           mPts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
         }
-        poolD += `L ${(W + 8).toFixed(1)} ${(H + 24).toFixed(1)} Z `;
-        parts.push(poolD);
+        pd += `L ${(W + 8).toFixed(1)} ${(H + 24).toFixed(1)} Z `;
+        poolD = pd;
         if (baseY > -6 && baseY < H + 6) meniscusD = 'M ' + mPts.join(' L ');
       }
 
-      clipPathEl.setAttribute('d', parts.join(''));
+      maskStreamEl.setAttribute('d', streamD);
+      maskDropsEl.setAttribute('d', dropParts.join(''));
+      maskPoolEl.setAttribute('d', poolD);
       meniscusEl.setAttribute('d', meniscusD);
       return hitBottom;
     }
 
-    function tick(now: number) {
-      const p = Math.min(1, (now - startTime) / durMs);
-      const hitBottom = buildLiquidFrame(p);
-      soundSess?.onProgress(p, hitBottom);
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        soundSess?.finish();
-        finish();
-      }
-    }
-    raf = requestAnimationFrame(tick);
-    return;
+    startReveal = () => {
+      applyMask(oldClone, maskUid);
+      layer.classList.remove('is-staged');
+      const startTime = performance.now();
+      const soundSess = playLiquidSound(dirCls);
+      const tick = (now: number) => {
+        if (cancelled) return;
+        const p = Math.min(1, (now - startTime) / durMs);
+        const hitBottom = buildLiquidFrame(p);
+        soundSess?.onProgress(p, hitBottom);
+        if (p < 1) {
+          raf = requestAnimationFrame(tick);
+        } else {
+          soundSess?.finish();
+          finish();
+        }
+      };
+      raf = requestAnimationFrame(tick);
+    };
   }
+
+  // Zero-flash staging: mount opaque oldClone FIRST, wait 1 frame for composite,
+  // apply new theme underneath, wait 1 frame for live repaint, then start the reveal.
   attach();
-  timer = window.setTimeout(finish, { t1: 650, t2: 640, t4: 660 }[mode]);
+  raf = requestAnimationFrame(() => {
+    if (cancelled) return;
+    applyTheme(targetTheme);
+    raf = requestAnimationFrame(() => {
+      if (cancelled) return;
+      startReveal();
+    });
+  });
 }

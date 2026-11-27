@@ -23,6 +23,7 @@
   --danger: #9d3f35;
   --danger-soft: #efd5cf;
   --shadow: 7px 8px 0 rgba(48, 45, 40, 0.12);
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--nautilus-safe-top, 0px));
 }
 
 * { box-sizing: border-box; }

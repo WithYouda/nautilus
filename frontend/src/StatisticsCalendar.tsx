@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 export type DateRange = { start: string; end: string };
@@ -9,8 +9,8 @@ const dateAt = (first: string, days: number) => {
 };
 const display = (value: string) => value.replaceAll('-', '.');
 
-export default function StatisticsCalendar({ value, today, onChange }: {
-  value: DateRange; today: string; onChange: (range: DateRange) => void;
+export default function StatisticsCalendar({ value, today, onChange, heading }: {
+  value: DateRange; today: string; onChange: (range: DateRange) => void; heading?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(value.start.slice(0, 7));
@@ -49,9 +49,12 @@ export default function StatisticsCalendar({ value, today, onChange }: {
   const first = `${month}-01`, offset = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7;
   const days = Array.from({ length: 42 }, (_, i) => dateAt(first, i - offset));
   return <div className="statistics-calendar" ref={root} data-open={open}>
-    <button ref={trigger} className="stats-calendar-trigger" aria-label="选择统计日期范围" aria-expanded={open} onClick={toggle}>
-      <span>{display(value.start)}{value.start !== value.end && ` — ${display(value.end)}`}</span><ChevronDown size={16}/>
-    </button>
+    <div className={heading ? 'drawer-top-bar' : undefined}>
+      {heading}
+      <button ref={trigger} className="stats-calendar-trigger" aria-label="选择统计日期范围" aria-expanded={open} onClick={toggle}>
+        <span>{display(value.start)}{value.start !== value.end && ` — ${display(value.end)}`}</span><ChevronDown size={15}/>
+      </button>
+    </div>
     <div className="stats-calendar-expand" inert={!open} aria-hidden={!open}>
       <div className="stats-calendar-clip"><section className="stats-calendar-panel" aria-label="统计日期范围">
         <header className="stats-calendar-heading">
