@@ -1,0 +1,118 @@
+/* Settings controls also appear in portalled import, conflict and log panels. */
+.sp-surface.sp-subpage {
+  --sp-link: var(--slate-deep);
+  --sp-selected: var(--slate-deep);
+  --sp-input-bg: #fafcfd;
+  --sp-input-line: var(--sc-set-box-border);
+  --sp-input-bottom: var(--sc-set-box-bot);
+  --sp-off: #d5dee7;
+  --sp-danger: #ae3426;
+  --ink: var(--sc-ink);
+  --muted: var(--sc-muted);
+  --line: var(--sc-set-box-border);
+  --paper: var(--sc-set-box-bg);
+  min-width: 0;
+  color: var(--sc-ink);
+  overflow-wrap: anywhere;
+}
+[data-nautilus-theme="night"] .sp-surface.sp-subpage {
+  --sp-link: #7ac4f5;
+  --sp-selected: #2d6a98;
+  --sp-input-bg: #111b27;
+  --sp-input-line: rgba(132,174,214,.24);
+  --sp-input-bottom: rgba(132,174,214,.42);
+  --sp-off: #223246;
+  --sp-danger: #ff806a;
+  color-scheme: dark;
+}
+.sp-subpage.sp-stack, .sp-subpage .sp-stack { display: grid; align-content: start; gap: 16px; }
+.sp-subpage .sp-sec, .sp-subpage .sp-card { min-width: 0; }
+.sp-subpage .sp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sp-surface.sp-subpage .field { display: grid; gap: 6px; min-width: 0; margin: 0; max-width: none; }
+.sp-surface.sp-subpage .field > span:first-child, .sp-subpage .sp-field-label {
+  color: var(--sc-ink-2); font-size: 12px; font-weight: 600;
+}
+.sp-surface.sp-subpage :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select,.search-inline-select) {
+  box-sizing: border-box; min-width: 0; width: 100%; max-width: 100%; min-height: 38px; margin: 0;
+  padding: 7px 11px; border: 1px solid var(--sp-input-line); border-bottom: 1.5px solid var(--sp-input-bottom);
+  border-radius: 0; box-shadow: none; background: var(--sp-input-bg); color: var(--sc-ink);
+  font: 400 13.5px/1.45 var(--sans-zh); overflow-wrap: anywhere;
+}
+.sp-subpage textarea { resize: vertical; }
+.sp-subpage .search-inline-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; }
+.sp-subpage svg { width: 16px; height: 16px; flex-shrink: 0; }
+.sp-subpage button, .sp-subpage summary { cursor: pointer; }
+.sp-subpage button:disabled, .sp-subpage input:disabled { cursor: default; opacity: .55; }
+.sp-surface.sp-subpage :is(.button,.sp-btn) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 13px;
+  border: 1px solid var(--sc-set-box-border); border-radius: 0; background: var(--sc-set-box-bg);
+  color: var(--sc-ink); font-size: 12.5px; line-height: 1.4; font-weight: 650; box-shadow: none;
+}
+.sp-surface.sp-subpage :is(.button--dark,.sp-primary) {
+  background: var(--sp-selected); color: white; border-color: var(--sp-selected);
+  clip-path: polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+}
+.sp-surface.sp-subpage :is(.text-button,.sp-head-act) { border: 0; border-radius: 0; background: transparent; color: var(--sp-link); font-size: 12px; }
+.sp-surface.sp-subpage .sp-danger { color: var(--sp-danger); }
+.sp-subpage .sp-badge {
+  display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--sc-set-box-border);
+  background: var(--sc-set-row-hover); font: 700 10.5px/1.4 var(--num-font); color: var(--sc-ink-2); letter-spacing: 0;
+}
+.sp-subpage .sp-badge.is-on { color: var(--sp-link); background: color-mix(in srgb,var(--sp-link) 9%,transparent); border-color: color-mix(in srgb,var(--sp-link) 32%,transparent); }
+.sp-surface.sp-subpage :is(.sp-hint,.form-hint,.sp-row-sub) { color: var(--sc-muted); font-size: 11.5px; line-height: 1.5; margin: 0; }
+.sp-subpage :is([role=status],[role=alert]) { margin: 0; font-size: 13px; }
+.sp-surface.sp-subpage [role=alert] { color: var(--sp-danger); }
+.sp-surface.sp-subpage summary {
+  display: flex; gap: 8px; align-items: center; min-height: 38px; list-style: none; color: var(--sp-link);
+  font: 500 13px/1.45 var(--sans-zh);
+}
+.sp-subpage summary::-webkit-details-marker { display: none; }
+.sp-surface.sp-subpage summary::after {
+  content: ''; flex: none; width: 6px; height: 6px; border-right: 1.5px solid; border-top: 1.5px solid; transform: rotate(45deg);
+}
+.sp-surface.sp-subpage details[open] > summary::after { transform: rotate(135deg); }
+.sp-subpage details.sp-fold { padding: 3px 14px; }
+.sp-subpage details.sp-fold[open] { padding-bottom: 12px; }
+.sp-subpage .sp-switch {
+  appearance: none; display: inline-block; position: relative; flex: 0 0 40px; width: 40px; height: 22px;
+  margin: 0; padding: 0; border: 1px solid var(--sp-input-bottom); border-radius: 0; background: var(--sp-off);
+  clip-path: polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%); cursor: pointer;
+}
+.sp-subpage .sp-switch::after {
+  content: ''; position: absolute; left: 3px; top: 2px; width: 16px; height: 16px; background: white;
+  clip-path: polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%); transition: transform 170ms var(--snap);
+}
+.sp-subpage .sp-switch:checked { background: var(--sp-selected); border-color: var(--sp-link); }
+.sp-subpage .sp-switch:checked::after { transform: translateX(17px); }
+.sp-subpage :is(label,.sp-row):has(> .sp-switch:focus-visible) { outline: 2px solid var(--sp-link); outline-offset: -2px; }
+.sp-subpage :is(button,summary,input,textarea,select):focus-visible { outline: 2px solid var(--sp-link); outline-offset: -2px; }
+.sp-subpage .sp-grid-two { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.sp-subpage .image-capability-item + .image-capability-item { border-top: 1px solid var(--sc-set-row-div); }
+.sp-subpage button.sp-row { border: 0; border-radius: 0; background: transparent; }
+.sp-subpage .image-capability-editor { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; }
+.sp-subpage .image-capability-editor .button { flex-shrink: 0; }
+
+.app-settings-page .coach-limits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.app-settings-page .reminder-toggle { flex-direction: row-reverse; }
+.app-settings-page .reminder-channel { border-top: 1px solid var(--sc-set-row-div); }
+.app-settings-page .reminder-channel .form-hint { padding: 0 14px 8px; }
+.app-settings-page .reminder-channel > button { margin: 0 14px 10px; }
+.app-settings-page .coach-reminder-settings .coach-reminder-settings__times { display: grid; gap: 10px; margin: 0; }
+.app-settings-page .coach-reminder-settings__times:empty { display: none; }
+.app-settings-page .coach-reminder-settings__times .coach-reminder-settings__time {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px;
+  padding: 10px 11px; border: 1px solid var(--sc-set-row-div); background: var(--sc-set-row-hover);
+}
+.app-settings-page .coach-reminder-settings__time .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-settings-page .coach-reminder-settings__times input[type=time] { width: 128px; max-width: 100%; min-height: 32px; }
+.app-settings-page .coach-reminder-settings__time > .text-button { grid-area: 1 / 2; color: var(--sp-danger); }
+.app-settings-page .coach-reminder-settings__days { grid-column: 1/-1; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.app-settings-page .coach-reminder-settings__days button { padding: 0; min-width: 0; height: 28px; border: 1px solid var(--sc-set-box-border); background: var(--sc-set-box-bg); color: var(--sc-ink-2); font: 650 11.5px var(--sans-zh); }
+.app-settings-page .coach-reminder-settings__days button[aria-pressed=true] { background: var(--sp-selected); color: white; border-color: var(--sp-link); }
+.app-settings-page .reminder-frequency > .reminder-toggle, .app-settings-page .reminder-frequency .coach-reminder-settings__time { grid-column: 1 / -1; }
+.app-settings-page .reminder-frequency .coach-reminder-settings__time { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.app-settings-page .reminder-frequency .reminder-toggle { padding-inline: 0; }
+.app-settings-page .sp-subpage.coach-reminder-settings details { margin: 0; }
+.app-settings-page .coach-reminder-settings__history { display: grid; gap: 6px; padding-block: 10px; border-top: 1px solid var(--sc-set-row-div); }
+.app-settings-page .sp-subpage .sp-row > .sp-badge,
+.settings-device-actions .sync-settings-link > span:last-child { flex: none; }

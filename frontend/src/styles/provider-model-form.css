@@ -57,3 +57,34 @@
 .ai-markdown img[src^="/api/materials/"] {max-width:100%;height:auto;border-radius:12px}
 
 .pm-abilities button[data-unknown=true] {border-style:dashed}
+
+.sp-surface.pm-form {background:var(--sc-set-bg);color:var(--sc-ink);font-family:var(--sans-zh)}
+.sp-surface.pm-form header,.sp-surface.pm-form nav {background:var(--sc-set-head-bg);border-color:var(--sc-set-box-border)}
+.sp-surface.pm-form header {min-height:52px;border-bottom:1.5px solid var(--sc-set-head-line);padding:4px 10px}
+.sp-surface.pm-form header h2 {font-size:18.5px}
+.sp-surface.pm-form :is(h2,h3) {color:var(--sc-ink)}
+.sp-surface.pm-form header button,.sp-surface.pm-form .pm-section button {color:var(--v4-link)}
+.sp-surface.pm-form nav {gap:0;padding:0 8px}
+.sp-surface.pm-form nav button {flex:1;min-height:38px;color:var(--sc-muted)}
+.sp-surface.pm-form nav button[aria-pressed=true] {border-color:var(--red-bright);color:var(--v4-link)}
+.sp-surface.pm-form .pm-scroll p {color:var(--sc-muted)}
+.sp-surface.pm-form .pm-scroll :is(input:not([type=checkbox]),textarea),.sp-surface.pm-route input {border-radius:0;background:var(--v4-input);border-color:var(--sc-set-box-bot);color:var(--sc-ink)}
+.sp-surface.pm-form .pm-choices {gap:8px;flex-wrap:wrap}
+.sp-surface.pm-form .pm-choices button {width:44px;min-height:38px;border-radius:0;border-color:var(--sc-set-box-border);border-bottom:1.5px solid var(--sc-set-box-bot);background:var(--sc-set-box-bg);color:var(--sc-muted)}
+.sp-surface.pm-form .pm-choices button[aria-pressed=true] {background:color-mix(in srgb,var(--v4-link) 11%,var(--sc-set-box-bg));border-color:var(--v4-link);color:var(--v4-link)}
+.sp-surface.pm-form .pm-abilities button[aria-pressed=true] {background:color-mix(in srgb,var(--red) 9%,var(--sc-set-box-bg));border-color:var(--red-bright);color:var(--red-bright)}
+.sp-surface.pm-form .pm-choices button::after {display:none}
+.sp-surface.pm-form .pm-choices svg {width:18px;height:18px}
+.sp-surface :is(.pm-pair,.pm-brand,.pm-tools,.pm-tags span,.pm-card,.pm-presets button,.pm-wide,.pm-form footer button) {border-radius:0}
+.sp-surface .pm-pair,.sp-surface .pm-brand,.sp-surface .pm-presets button {background:var(--sc-r5-under);color:var(--sc-ink)}
+.sp-surface .pm-presets button[aria-pressed=true] {background:var(--v4-link);color:var(--sc-set-head-bg);box-shadow:none}
+.sp-surface .pm-card {border-color:var(--sc-set-box-border);background:var(--sc-set-box-bg)}
+.sp-surface .pm-tags span,.sp-surface .pm-tools button {background:var(--sc-r5-under);color:var(--v4-link)}
+.sp-surface .pm-tags .pm-type,.sp-surface .pm-tags .pm-outputs svg:first-child {color:var(--red-bright)}
+.sp-surface.pm-form footer button,.sp-surface.pm-form .pm-wide {border-radius:0;background:var(--sc-r5-under);color:var(--v4-link)}
+.sp-surface.pm-form footer .pm-primary,.sp-surface .pm-tools .pm-primary {background:var(--slate-deep);color:white;clip-path:var(--v4-cut)}
+.sp-surface.pm-form .teaching-record-settings {margin-top:16px;padding:10px 12px;background:var(--sc-set-box-bg);border:1px solid var(--sc-set-box-border)}
+.sp-surface.pm-form .teaching-record-settings summary {display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}
+.sp-surface.pm-form .teaching-record-settings summary::-webkit-details-marker {display:none}
+.sp-surface.pm-form .teaching-record-settings summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(-45deg)}
+.sp-surface.pm-form .teaching-record-settings[open] summary::after {transform:rotate(45deg)}

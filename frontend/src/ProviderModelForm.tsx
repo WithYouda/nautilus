@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, AudioLines, Brain, Check, FileBox, Image, Layers, MessageCircle, Pencil, Plus, SlidersHorizontal, Trash2, Type, Video, Wrench } from 'lucide-react';
-import type { AbilityFlags, AiApiProtocol, AiProviderModel, ModelOptions } from './api';
+import type { AbilityFlags, AiApiProtocol, AiProvider, AiProviderModel, ModelOptions } from './api';
 import ComposerDrawer from './ComposerDrawer';
+import TeachingRecordSettings from './TeachingRecordSettings';
 import {ModelToolStatus} from './ProviderExtras';
 import SearchSelect from './SearchSelect';
 import { modelBrand } from './modelBrand';
@@ -46,7 +47,7 @@ function Pairs({kind,rows,onChange}:{kind:'Headers'|'Body';rows:DraftPair[];onCh
     <label>{kind==='Body'?'值（JSON）':'值'}{kind==='Body'?<textarea rows={3} value={row.value??''} onChange={e=>patch(i,{value:e.target.value})}/>:<input type="password" autoComplete="off" placeholder={row.value===null?'已保存':''} value={row.value??''} onChange={e=>patch(i,{value:e.target.value})}/>}</label></div>
     <button aria-label={'删除 '+kind} onClick={()=>onChange(rows.filter((_,j)=>j!==i))}><Trash2/></button></div>)}</section>;
 }
-type Props={facts:(id:string,route:ModelOptions['route'])=>AbilityFlags;id:string;existing:boolean;initial:ModelOptions;url:string;protocol:AiApiProtocol;onClose:()=>void;onSave:(id:string,opts:ModelOptions)=>void;ids:string[]};
+type Props={profile?:AiProvider;recordId?:string;facts:(id:string,route:ModelOptions['route'])=>AbilityFlags;id:string;existing:boolean;initial:ModelOptions;url:string;protocol:AiApiProtocol;onClose:()=>void;onSave:(id:string,opts:ModelOptions)=>void;ids:string[]};
 export default function ProviderModelForm(props:Props) {
   const [id,setId]=useState(props.id),[opt,setOpt]=useState(props.initial),[tab,setTab]=useState(0),[error,setError]=useState('');
   const facts=props.facts(id.trim(),opt.route);
@@ -91,18 +92,18 @@ export default function ProviderModelForm(props:Props) {
       props.onSave(trimmed,{...opt,abilities,ability_overrides:overrides,name:opt.name.trim(),context:custom?Number(length):opt.context,headers:collect(headers,false),body:collect(body,true)});
     }catch(e){setError(e instanceof SyntaxError?'请检查 Body 的 JSON 值':(e as Error).message)}
   }
-  return <ComposerDrawer open onClose={props.onClose} title={props.existing?'编辑模型':'添加模型'} className="pm-form" layerClassName="provider-sheet-layer">
+  return <ComposerDrawer open onClose={props.onClose} title={props.existing?'编辑模型':'添加模型'} className="pm-form sp-surface" layerClassName="provider-sheet-layer sp-surface">
     <header><button aria-label="返回模型列表" onClick={props.onClose}><ArrowLeft/></button><h2>{props.existing?'编辑模型':'添加模型'}</h2></header>
     <nav>{['基本设置','高级设置','内置工具'].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)}>{t}</button>)}</nav>
     <div className="pm-scroll">{tab===0?<><label>模型 ID<input readOnly={props.existing} maxLength={120} value={id} onChange={e=>{if(!opt.name||opt.name===id)change('name',e.target.value);setId(e.target.value)}}/></label>
     <label>显示名称<input value={opt.name} maxLength={120} onChange={e=>change('name',e.target.value)}/></label>
     {choices('模型类型','type',['chat','embedding','image'])}{choices('输入模态','inputs',['text','image','video','audio'])}{choices('输出模态','outputs',['text','image'])}
     {opt.type==='chat'&&<>{choices('能力','abilities',['tools','reasoning'])}<section><h3>上下文长度</h3><div className="pm-presets">{presets.map((v,i)=><button key={v} aria-pressed={!custom&&opt.context===v} onClick={()=>{setCustom(false);setLength(String(v));change('context',v)}}>{['128K','200K','1M'][i]}</button>)}<button aria-pressed={custom} onClick={()=>setCustom(true)}>自定义</button></div>
-    {custom&&<label>自定义长度（tokens）<input type="number" min="1" value={length} onChange={e=>setLength(e.target.value)}/></label>}</section></>}</>:tab===1?<><section><h3>提供商重写</h3><p>为当前模型单独设置连接地址、密钥和接口类型。</p>
+    {custom&&<label>自定义长度（tokens）<input type="number" min="1" value={length} onChange={e=>setLength(e.target.value)}/></label>}</section><TeachingRecordSettings provider={props.profile??null} fixedModel={props.recordId??''}/></>}</>:tab===1?<><section><h3>提供商重写</h3><p>为当前模型单独设置连接地址、密钥和接口类型。</p>
     {opt.route?<div className="pm-section"><span>{protocolNames[opt.route.protocol]}</span><button aria-label="编辑重写配置" onClick={()=>setRoute({...opt.route!})}><Pencil/></button><button aria-label="移除重写配置" onClick={()=>change('route',null)}><Trash2/></button></div>:<button className="pm-wide" onClick={()=>setRoute({url:props.url,protocol:props.protocol,key:''})}>添加重写配置</button>}</section>
     <Pairs kind="Headers" rows={headers} onChange={setHeaders}/><Pairs kind="Body" rows={body} onChange={setBody}/></>:<ModelToolStatus id={id} protocol={opt.route?.protocol??props.protocol}/>}</div>
     <footer>{error&&<p role="alert">{error}</p>}<button onClick={props.onClose}>取消</button><button className="pm-primary" onClick={save}>{props.existing?'保存':'添加'}</button></footer>
-    {route&&<ComposerDrawer open onClose={()=>setRoute(null)} title="配置提供商重写" className="provider-sheet pm-route" layerClassName="provider-sheet-layer"><h2>配置提供商重写</h2>
+    {route&&<ComposerDrawer open onClose={()=>setRoute(null)} title="配置提供商重写" className="provider-sheet sp-surface pm-route" layerClassName="provider-sheet-layer sp-surface"><h2>配置提供商重写</h2>
     <label>接口类型<SearchSelect label="接口类型" value={route.protocol} options={Object.entries(protocolNames).map(([value,label])=>({value,label}))} onChange={v=>setRoute({...route,protocol:v as AiApiProtocol})}/></label>
     <label>API 地址<input type="url" value={route.url} onChange={e=>setRoute({...route,url:e.target.value})}/></label><label>API 密钥<input type="password" autoComplete="off" value={route.key??''} placeholder={route.key===null?'已保存':'沿用提供方密钥'} onChange={e=>setRoute({...route,key:e.target.value})}/></label>
     <button className="provider-primary" disabled={!route.url.trim()} onClick={()=>{change('route',route);setRoute(null)}}><Check/>保存</button></ComposerDrawer>}

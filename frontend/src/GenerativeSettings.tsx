@@ -1,3 +1,6 @@
+import './styles/settings-subpages.css';
+import { Cpu, Eye, EyeOff, KeyRound, Layers } from 'lucide-react';
+import { useState } from 'react';
 import './styles/generative-settings.css';
 
 export type GenerativeSettingsValue = { mode: 'model' | 'jev'; key_configured: boolean; revision: number };
@@ -18,16 +21,33 @@ async function request(payload?: Record<string, unknown>): Promise<GenerativeSet
 export default function GenerativeSettings({ value, disabled, onChange }: {
   value: GenerativeSettingsDraft; disabled?: boolean; onChange: (value: GenerativeSettingsDraft) => void;
 }) {
-  return <section id="generative-ui-settings" className="generative-settings">
-    <h3>交互演示</h3>
-    <fieldset disabled={disabled}><legend>此设备的判断方式</legend>
-      <label className={value.mode === 'model' ? 'is-selected' : ''}><input type="radio" name="generative-decision" value="model" checked={value.mode === 'model'} onChange={() => onChange({ ...value, mode: 'model' })} /><span><strong>当前对话模型</strong><small>由回答问题的模型判断是否需要交互，以及怎样呈现。</small></span></label>
-      <label className={value.mode === 'jev' ? 'is-selected' : ''}><input type="radio" name="generative-decision" value="jev" checked={value.mode === 'jev'} onChange={() => onChange({ ...value, mode: 'jev', clear_api_key: false })} /><span><strong>Jev 决策服务</strong><small>先由 Jev 选择呈现方式，再由当前模型生成内容。</small></span></label>
-    </fieldset>
-    {value.mode === 'jev' && <div className="generative-key">
-      <p>Jev 会接收本轮问题和最近对话，用于选择呈现方式。</p>
-      <label className="field"><span>Jev API 密钥{value.key_configured ? ' · 已保存' : ''}</span><input type="password" autoComplete="new-password" maxLength={4096} required={!value.key_configured} value={value.api_key} disabled={disabled} onChange={event => onChange({ ...value, api_key: event.target.value })} placeholder={value.key_configured ? '填写新密钥以替换' : '填写后启用 Jev'} /></label>
+  const [showKey, setShowKey] = useState(false);
+  return <section id="generative-ui-settings" className="generative-settings sp-surface sp-subpage sp-stack">
+    <div className="sp-sec"><div className="sp-sec-head" id="generative-mode"><span><b>01</b> // 呈现方式</span></div>
+      <fieldset disabled={disabled} aria-labelledby="generative-mode">
+        {(['model', 'jev'] as const).map(mode => <label key={mode} className={value.mode === mode ? 'is-selected' : ''}>
+          <input type="radio" name="generative-decision" value={mode} checked={value.mode === mode}
+            onChange={() => onChange({ ...value, mode, ...(mode === 'jev' ? { clear_api_key: false } : {}) })} />
+          <span className="generative-icon">{mode === 'model' ? <Cpu size={17} /> : <Layers size={17} />}</span>
+          <span className="sp-row-main"><strong>{mode === 'model' ? '当前对话模型' : 'Jev 决策服务'}</strong>
+            <small className="sp-row-sub">{mode === 'model' ? '由当前模型直接生成互动内容' : '由 Jev 选择呈现方式，再由模型生成'}</small></span>
+        </label>)}
+      </fieldset>
+    </div>
+    {value.mode === 'jev' && <div className="sp-sec"><div className="sp-sec-head"><span><b>02</b> // Jev 密钥</span></div>
+      <div className="sp-card is-pad">
+        <label className="sp-field-label" htmlFor="generative-key-input">Jev API 密钥{value.key_configured && ' · 已保存'}</label>
+        <div className="generative-key-input"><KeyRound size={16} />
+          <input id="generative-key-input" type={showKey ? 'text' : 'password'} autoComplete="new-password" maxLength={4096}
+            required={!value.key_configured} value={value.api_key} disabled={disabled} onChange={event => onChange({ ...value, api_key: event.target.value })}
+            placeholder={value.key_configured ? '填写新密钥以替换' : '输入密钥'} />
+          <button type="button" disabled={disabled} className="text-button" aria-label={showKey ? '隐藏密钥' : '显示密钥'} onClick={() => setShowKey(!showKey)}>{showKey ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+        </div>
+        <p className="sp-hint">Jev 会读取本轮问题和最近对话。</p>
+      </div>
     </div>}
-    {value.mode === 'model' && value.key_configured && <details><summary>Jev 密钥</summary><button type="button" className="button button--quiet button--compact" disabled={disabled} onClick={() => onChange({ ...value, clear_api_key: !value.clear_api_key, api_key: '' })}>{value.clear_api_key ? '撤销移除' : '移除已保存的密钥'}</button></details>}
+    {value.mode === 'model' && value.key_configured && <details className="sp-card sp-fold"><summary>Jev 密钥</summary>
+      <button type="button" className="button sp-danger" disabled={disabled} onClick={() => onChange({ ...value, clear_api_key: !value.clear_api_key, api_key: '' })}>{value.clear_api_key ? '撤销移除' : '移除已保存密钥'}</button>
+    </details>}
   </section>;
 }

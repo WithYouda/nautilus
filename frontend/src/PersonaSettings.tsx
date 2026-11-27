@@ -1,3 +1,4 @@
+import './styles/settings-subpages.css';
 import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import { changePersona, exportPersona, getPersonas, personaKey, previewPersona, type PersonaPreview, type PersonaState, type PersonaStyle, type PersonaVersion } from './persona-api';
@@ -14,7 +15,7 @@ export default function PersonaSettings({onDirtyChange}:{onDirtyChange?:(changed
   const [preview, setPreview] = useState<PersonaPreview | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const live = useRef(false), fileInput = useRef<HTMLInputElement>(null);
   const pending = useRef<Parameters<typeof changePersona>[0] | null>(null);
-  useEffect(() => { let active = true; live.current = true; void getPersonas().then(value => { if (active) { setState(value); setSelected(value.active_id ?? value.profiles[0]?.id ?? ''); } }).catch(reason => { if (active) setError(reason.message); }); return () => { active = false; live.current = false; }; }, []);
+  useEffect(() => { let active = true; live.current = true; void getPersonas().then(value => { if (active) setState(value); }).catch(reason => { if (active) setError(reason.message); }); return () => { active = false; live.current = false; }; }, []);
   const profile = state?.profiles.find(item => item.id === selected), current = profile?.versions.at(-1);
   const active = state?.profiles.find(item => item.id === state.active_id)?.versions.at(-1);
   const personaDirty=editing && (preview!==null || name!==(editingId?current?.name??'':'') || description!==(editingId?current?.description??'':''));
@@ -45,7 +46,7 @@ export default function PersonaSettings({onDirtyChange}:{onDirtyChange?:(changed
     try {
       const result = await changePersona(pending.current);
       if (!live.current) return;
-      setState(result); setSelected(result.active_id ?? selected); pending.current = null;
+      setState(result); setSelected(action === 'confirm' ? result.active_id ?? '' : selected); pending.current = null;
       setEditing(false); setPreview(null);
       setNotice(action === 'disable' ? '人格已停用。' : '人格已启用，作为全局默认。');
       window.dispatchEvent(new Event('nautilus:learning-state-changed'));
@@ -74,23 +75,55 @@ export default function PersonaSettings({onDirtyChange}:{onDirtyChange?:(changed
     catch (reason) { if (live.current) setError(reason instanceof Error ? reason.message : '导出失败。'); }
     finally { if (live.current) setBusy(false); }
   }
-  return <section className="persona-settings" id="persona-settings" aria-label="人格设置">
-    <h3>人格</h3><p>在这里设置全局默认人格，计划、任务和对话可单独选择。</p>
+  return <section className="persona-settings sp-surface sp-subpage sp-stack" id="persona-settings" aria-label="老师人格">
     {!state && !error && <p role="status">正在读取人格…</p>}
     {state && <>
-      <p className="persona-current">全局默认：<strong>{active?.name ?? '未启用人格'}</strong>{active && <button className="text-button" type="button" disabled={busy} onClick={() => void change('disable')}>停用</button>}</p>
-      {state.profiles.length > 0 && <div className="persona-choice"><label className="field"><span>已保存的人格</span><InlineChoices label="已保存的人格" value={selected} disabled={busy} onChange={chosen => { setSelected(chosen); setEditing(false); setPreview(null); setNotice(''); }}><option value="" disabled>选择人格</option>{state.profiles.map(item => <option key={item.id} value={item.id}>{item.versions.at(-1)?.name}</option>)}</InlineChoices></label>{profile && state.active_id !== profile.id && <button className="button button--quiet button--compact" type="button" disabled={busy} onClick={() => void change('activate', { profile_id: profile.id })}>启用此人格</button>}</div>}
-      <div className="persona-actions"><button className="button button--quiet button--compact" type="button" disabled={busy} onClick={() => edit()}>新建人格</button><button className="text-button" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>导入人格</button>{current && <button className="text-button" type="button" disabled={busy} onClick={() => edit(current)}>编辑</button>}</div>
+      {!editing && <>
+      <div className="sp-sec">
+        <div className="sp-sec-head"><span><b>01</b> // 默认人格</span>
+          {active && <button className="sp-head-act" type="button" disabled={busy} onClick={() => void change('disable')}>停用</button>}
+        </div>
+        <div className="sp-card is-pad"><label className="field"><span>默认老师人格</span>
+          <InlineChoices label="默认老师人格" value={state.active_id ?? ''} disabled={busy}
+            onChange={id => { if (id !== (state.active_id ?? '')) void (id ? change('activate', { profile_id: id }) : change('disable')); }}>
+            <option value="">未启用</option>
+            {state.profiles.map(item => <option key={item.id} value={item.id}>{item.versions.at(-1)?.name}</option>)}
+          </InlineChoices>
+        </label></div>
+      </div>
+      <div className="sp-sec">
+        <div className="sp-sec-head"><span><b>02</b> // 已保存人格（{state.profiles.length}）</span>
+          <div className="sp-actions"><button className="sp-head-act" type="button" disabled={busy} onClick={() => edit()}>新建人格</button>
+            <button className="sp-head-act" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>导入</button></div>
+        </div>
+        <div className="sp-card">
+          {!state.profiles.length && <div className="sp-row"><span className="sp-row-sub">暂无已保存人格</span></div>}
+          {state.profiles.map(item => {
+            const version = item.versions.at(-1);
+            const enabled = state.active_id === item.id;
+            return <div key={item.id} className="sp-row">
+              <button className="persona-item sp-row-main" disabled={busy} type="button" aria-expanded={selected === item.id && !editing}
+                onClick={() => { setSelected(selected === item.id && !editing ? '' : item.id); setEditing(false); setPreview(null); setNotice(''); }}>
+                <span className="sp-row-title is-strong">{version?.name} {enabled && <span className="sp-badge is-on">默认</span>}</span>
+                <span className="sp-row-sub">{version && labels[version.style.tone]} · {version && labels[version.style.detail]}</span>
+              </button>
+              <input className="sp-switch" type="checkbox" checked={enabled} disabled={busy} aria-label={`启用 ${version?.name}`}
+                onChange={() => void (enabled ? change('disable') : change('activate', { profile_id: item.id }))} />
+            </div>;
+          })}
+        </div>
+      </div>
+      </>}
       <input className="persona-file" ref={fileInput} type="file" accept=".json,application/json" aria-label="导入人格文件" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void importFile(file); }} />
-      {editing && <div className="persona-editor">
-        <label className="field"><span>人格名称</span><small className="form-hint" id="persona-name-hint">用于保存和选择，可以与角色自称不同。</small><input aria-label="人格名称" aria-describedby="persona-name-hint" value={name} maxLength={60} disabled={busy} onChange={event => { setName(event.target.value); setPreview(null); }} /></label>
-        <label className="field"><span>人格描述</span><textarea rows={4} value={description} disabled={busy} placeholder="严格而不羞辱人，讲话直接，发现拖延时指出问题，再给一个能开始的小步骤。" onChange={event => { setDescription(event.target.value); setPreview(null); }} /></label>
-        <div className="persona-actions"><button className="button button--quiet button--compact" type="button" disabled={busy || !name.trim() || !description.trim()} onClick={() => void generate()}>{busy ? '处理中…' : '生成人格预览'}</button><button className="text-button" type="button" disabled={busy} onClick={() => { setEditing(false); setPreview(null); }}>取消编辑</button></div>
+      {editing && <div className="persona-editor sp-card is-pad">
+        <label className="field"><span>人格名称</span><input aria-label="人格名称" value={name} maxLength={60} disabled={busy} onChange={event => { setName(event.target.value); setPreview(null); }} /></label>
+        <label className="field"><span>人格描述</span><textarea rows={4} value={description} disabled={busy} placeholder="描述语气、节奏与提醒风格" onChange={event => { setDescription(event.target.value); setPreview(null); }} /></label>
+        <div className="sp-actions"><button className="button button--quiet button--compact" type="button" disabled={busy || !name.trim() || !description.trim()} onClick={() => void generate()}>{busy ? '处理中…' : '生成人格预览'}</button><button className="text-button" type="button" disabled={busy} onClick={() => { setEditing(false); setPreview(null); }}>取消编辑</button></div>
         {preview && <div className="persona-preview" aria-label="人格预览"><h4>{preview.package.name}</h4><PersonaSummary style={preview.package.style} />{preview.sample_reply && <blockquote><span>说话示例</span><p>{preview.sample_reply}</p></blockquote>}{preview.issues.length > 0 && <div role="alert"><p>请先修改这些要求：</p><ul>{preview.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>}<button className="button button--dark button--compact" type="button" disabled={busy || !preview.can_confirm} onClick={() => void change('confirm', { preview_id: preview.preview_id })}>确认并启用</button></div>}
       </div>}
-      {current && !editing && <details><summary>人格详情与历史</summary><PersonaSummary style={current.style} /><details><summary>原始描述</summary><p className="persona-description">{current.description}</p></details><button className="text-button" type="button" disabled={busy} onClick={() => void download()}>导出当前人格</button>
+      {current && !editing && <div className="sp-card is-pad"><div className="sp-sec-head"><span>{current.name}</span><button className="sp-head-act" type="button" disabled={busy} onClick={() => edit(current)}>编辑</button></div><details><summary>人格详情与历史</summary><PersonaSummary style={current.style} /><details><summary>原始描述</summary><p className="persona-description">{current.description}</p></details><button className="text-button" type="button" disabled={busy} onClick={() => void download()}>导出当前人格</button>
         {[...profile!.versions].reverse().map(version => <details key={version.version} className="persona-version"><summary>第{version.version}版 · {new Date(version.created_at).toLocaleString()}</summary><p>{version.name}</p><PersonaSummary style={version.style} />{version.version !== current.version && <button className="text-button" type="button" disabled={busy} onClick={() => void change('restore', { profile_id: profile!.id, version: version.version })}>恢复并启用此版</button>}</details>)}
-      </details>}
+      </details></div>}
     </>}
     {notice && <p role="status">{notice}</p>}{error && <p className="form-error" role="alert">{error}<button className="text-button" type="button" disabled={busy} onClick={() => void reload()}>读取最新人格</button></p>}
   </section>;

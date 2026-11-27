@@ -503,10 +503,6 @@ final class NativeGatewayServer {
     }
 
     private static File locatePortFile(Context context) {
-        try {
-            File ws = NativeFastApi.resolveActiveWorkspace(context);
-            if (ws != null) return new File(ws, "runtime/local-port");
-        } catch (Throwable ignored) {}
         return new File(new File(context.getFilesDir(), "business-workspace"), "runtime/local-port");
     }
 

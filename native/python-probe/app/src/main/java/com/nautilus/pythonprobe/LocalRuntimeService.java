@@ -39,12 +39,6 @@ public class LocalRuntimeService extends Service {
     private static volatile NativeGatewayServer gateway;
     private static final Object GATEWAY_LOCK = new Object();
     private static final Object PYODIDE_LOCK = new Object();
-    private static final ExecutorService FAST_COMMIT_WORKER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "nautilus-fast-commit");
-        t.setDaemon(true);
-        return t;
-    });
-
     private static final String HOLD = "com.nautilus.KEEP_GENERATING";
     private static final String STOP = "com.nautilus.STOP_GENERATING";
     private static final String CHANNEL = "learning-generation";
@@ -58,8 +52,9 @@ public class LocalRuntimeService extends Service {
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         Messenger reply = message.replyTo;
         int kind = message.what;
-        if (kind != 1 && kind != 2 && kind != 3) return true;
+        if (kind != 1 && kind != 2 && kind != 3 && kind != 5) return true;
         String requestId = message.getData().getString("requestId");
+        String profileId = message.getData().getString("profileId");
         long launchEpoch = message.getData().getLong("launchEpoch", SystemClock.elapsedRealtime());
         worker.execute(() -> {
             Bundle data = new Bundle();
@@ -68,7 +63,29 @@ public class LocalRuntimeService extends Service {
             try {
                 boolean useGateway = !getPackageName().equals("com.nautilus.pythonprobe");
                 NativeGatewayServer gw = useGateway ? ensureGatewayInstance(this) : null;
-                if (kind == 3) {
+                if (kind == 5) {
+                    stage = "profile-switch";
+                    File assets = prepareBundledAssets(this);
+                    // A kill between changing the registry and installing the new cookie must wait for Python.
+                    if (!getSharedPreferences("home-access", MODE_PRIVATE).edit().remove("sessionHash").commit()) {
+                        throw new IOException("Could not invalidate fast boot session");
+                    }
+                    if (gw != null) gw.detachBackend();
+                    pythonServing = false;
+                    NativeFastApi.resetForProfileSwitch();
+                    com.chaquo.python.PyObject host = Python.getInstance().getModule("local_runtime");
+                    String launchJson;
+                    try {
+                        launchJson = host.callAttr("switch_profile", getFilesDir().getAbsolutePath(),
+                            assets.getAbsolutePath(), profileId, gw != null ? gw.origin() : null).toString();
+                    } catch (Exception rejected) {
+                        // A stale request may fail before Python stops the original workspace.
+                        JSONObject restored = new JSONObject(host.callAttr("reauthorize").toString());
+                        launchJson = restored.put("notice", "用户切换失败，已重新打开当前用户。").toString();
+                    }
+                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    data.putString("launch", launchJson);
+                } else if (kind == 3) {
                     if (gw != null) gw.detachBackend();
                     pythonServing = false;
                     File assets = prepareBundledAssets(this);
@@ -127,6 +144,7 @@ public class LocalRuntimeService extends Service {
     }));
 
     private void attachPythonBackend(NativeGatewayServer gw, String launchJson, long launchEpoch) throws Exception {
+        NativeFastApi.backendAttached();
         pythonServing = true;
         flushPendingNativeData();
         if (gw != null) {
@@ -160,7 +178,8 @@ public class LocalRuntimeService extends Service {
     static void notifyFastRunFinished(NativeFastApi.FastRun run) {
         LocalRuntimeService svc = instance;
         if (svc == null || !svc.pythonServing || !Python.isStarted()) return;
-        FAST_COMMIT_WORKER.execute(() -> {
+        svc.worker.execute(() -> {
+            if (!svc.pythonServing || !NativeFastApi.ownsRun(run) || run.committed) return;
             try {
                 com.chaquo.python.PyObject mod = Python.getInstance().getModule("local_runtime");
                 boolean ok = mod.callAttr("commit_native_run", run.commitPayloadJson().toString()).toBoolean();
@@ -323,7 +342,7 @@ public class LocalRuntimeService extends Service {
     public static void acceptInventory(String browser) {
         if (application == null || !Python.isStarted()) return;
         String module = application.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
-        Python.getInstance().getModule(module).callAttr("accept_inventory", browser, SyncPlatform.draftValues(application));
+        Python.getInstance().getModule(module).callAttr("accept_inventory", browser, new DeviceDraftStore(application).inventory());
     }
 
     public static Context runtimeContext() { return application; }
@@ -357,7 +376,7 @@ public class LocalRuntimeService extends Service {
 
     public static void deliverInventory(String token, String browser) {
         if (application == null || !Python.isStarted()) return;
-        Python.getInstance().getModule("local_runtime").callAttr("deliver_inventory", token, browser, SyncPlatform.draftValues(application));
+        Python.getInstance().getModule("local_runtime").callAttr("deliver_inventory", token, browser, new DeviceDraftStore(application).inventory());
     }
 
     public static String syncLaunchMetadata() throws Exception {

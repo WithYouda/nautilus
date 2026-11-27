@@ -2,6 +2,8 @@
     <style name="LocalWorkspace" parent="LocalHomeBase">
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowDisablePreview">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/nautilus_splash_c4</item>
         <item name="android:windowSplashScreenAnimationDuration">1000</item>
     </style>
@@ -10,8 +12,17 @@
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/nautilus_splash_c4</item>
         <item name="android:windowSplashScreenBackground">@android:color/white</item>
         <item name="android:windowSplashScreenAnimationDuration">1000</item>
+    </style>
+    <style name="LocalWorkspaceNight" parent="LocalWorkspace">
+        <item name="android:windowBackground">#0F1722</item>
+        <item name="android:windowSplashScreenBackground">#0F1722</item>
+        <item name="android:navigationBarColor">#0F1722</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

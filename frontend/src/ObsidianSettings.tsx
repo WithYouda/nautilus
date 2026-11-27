@@ -1,8 +1,8 @@
+import './styles/settings-subpages.css';
 import { useEffect, useRef, useState } from 'react';
 import { disconnectObsidianConnection, getObsidianConnection, saveObsidianConnection, type ObsidianConnection } from './api';
 import { obsidianError } from './ObsidianMaterials';
 import { chooseAndroidVault } from './android-vault';
-import './styles/settings.css';
 
 /** Connection settings for one local Obsidian vault. Never nested in the outer settings form. */
 export default function ObsidianSettings() {
@@ -34,7 +34,7 @@ export default function ObsidianSettings() {
       const data = await saveObsidianConnection(rootPath.trim(), connection?.revision ?? null);
       if (!alive.current) return;
       setConnection(data.connection); setRootPath(data.connection.root_path); setEditing(false);
-      setNotice(`已连接 Vault「${data.connection.vault_name}」。`);
+      setNotice(`已连接笔记库「${data.connection.vault_name}」。`);
     } catch (reason) {
       if (alive.current) setError(obsidianError(reason, '连接失败，请检查路径后重试。'));
     } finally { if (alive.current) setBusy(false); }
@@ -62,43 +62,49 @@ export default function ObsidianSettings() {
       const data = await disconnectObsidianConnection(connection.revision);
       if (!alive.current) return;
       setConnection(data.connection);
-      setNotice('已断开连接：不会再有新的 Vault 读取；已保存的快照仍然保留。');
+      setNotice('已断开，历史引用仍保留。');
     } catch (reason) {
       if (alive.current) setError(obsidianError(reason, '断开失败，请重新读取设置后重试。'));
     } finally { if (alive.current) setBusy(false); }
   }
   const canConnect = Boolean(rootPath.trim()) && !busy;
-  return <section className="obsidian-settings" aria-label="本地 Obsidian Vault">
-    <h3>知识库：本地 Obsidian Vault</h3>
-    {android ? <p>选择手机上的 Obsidian 文件夹。Nautilus 只读其中的 .md 笔记；在对话中选用后，相关内容会提供给本轮模型。</p>
-      : <p>选择运行学海无涯服务的电脑上的 Vault 文件夹。连接后只读 Markdown 笔记；在对话中选用后，相关片段会发给本轮模型。</p>}
+  return <section className="obsidian-settings sp-surface sp-subpage sp-stack" aria-label="Obsidian 笔记库">
+    <div className="sp-sec">
+      <div className="sp-sec-head"><span><b>01</b> // Obsidian 笔记库</span>
+        {loaded && <span className={`sp-badge${connection?.enabled ? ' is-on' : ''}`}>{connection?.enabled ? '已连接' : '已断开'}</span>}
+      </div>
+      <div className="sp-card is-pad">
     {!loaded && !error && <p role="status">正在读取连接设置…</p>}
     {loaded && !connection && android && <button type="button" className="button button--quiet" disabled={busy} onClick={() => void chooseFolder()}>{busy ? '正在选择…' : '选择手机文件夹'}</button>}
     {loaded && !connection && !android && <>
-      <label className="field"><span>Vault 路径（后端主机上的绝对路径）</span>
+      <label className="field"><span>电脑上的笔记库完整路径</span>
         <input value={rootPath} disabled={busy} placeholder="/home/用户名/我的Vault" onChange={event => setRootPath(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (canConnect) void connect(); } }} />
       </label>
-      <button type="button" className="button button--quiet" disabled={!canConnect} onClick={() => void connect()}>{busy ? '连接中…' : '连接本地 Vault'}</button>
+      <button type="button" className="button button--quiet" disabled={!canConnect} onClick={() => void connect()}>{busy ? '连接中…' : '连接笔记库'}</button>
     </>}
     {connection && <>
-      <p>当前 Vault：<strong>{connection.vault_name}</strong>{!android && <>（{connection.root_path}）· 配置修订 {connection.revision}</>} · {!android && '状态'}{connection.enabled ? '已连接' : '已断开'}</p>
-      <div className="obsidian-settings-actions">
+      <div className="sp-row-main"><strong className="sp-row-title">{connection.vault_name}</strong>
+        {!android && <span className="sp-row-sub">{connection.root_path}</span>}
+      </div>
+      <div className="sp-actions">
         {connection.enabled
           ? <button type="button" className="button button--quiet" disabled={busy} onClick={() => void disconnect()}>断开连接</button>
           : <button type="button" className="button button--quiet" disabled={busy} onClick={() => void (android ? chooseFolder() : connect())}>{busy ? '连接中…' : '重新连接'}</button>}
         {android
           ? connection.enabled && <button type="button" className="button button--quiet" disabled={busy} onClick={() => void chooseFolder()}>更换文件夹</button>
-          : <button type="button" className="button button--quiet" disabled={busy} onClick={() => { setEditing(value => !value); setRootPath(connection.root_path); setError(''); }}>{editing ? '取消更改路径' : '更改 Vault 路径'}</button>}
+          : <button type="button" className="button button--quiet" disabled={busy} onClick={() => { setEditing(value => !value); setRootPath(connection.root_path); setError(''); }}>{editing ? '取消' : '更换文件夹'}</button>}
       </div>
-      {editing && !android && <div className="obsidian-settings-path">
-        <label className="field"><span>Vault 路径（后端主机上的绝对路径）</span>
+      {editing && !android && <div className="sp-stack">
+        <label className="field"><span>电脑上的笔记库完整路径</span>
           <input value={rootPath} disabled={busy} onChange={event => setRootPath(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (canConnect) void connect(); } }} />
         </label>
         <button type="button" className="button button--dark" disabled={!canConnect} onClick={() => void connect()}>{busy ? '保存中…' : '保存新路径'}</button>
-        <small className="form-hint">换成另一个根目录会建立新的连接；已保存的快照仍属于原连接，不会自动改绑。</small>
+        <small className="form-hint">更换文件夹后，已保存的引用仍指向原笔记库。</small>
       </div>}
-      <small className="form-hint">{android ? '断开后，已保存的快照仍保留。' : '断开只停止新的读取并保留已保存的快照。清除 Nautilus 保存的资料不会删除 Obsidian 原文或其云端备份。'}</small>
     </>}
+    <p className="sp-hint">只读访问笔记，选入对话的内容会发给当前模型。</p>
+      </div>
+    </div>
     {notice && <p role="status">{notice}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
   </section>;

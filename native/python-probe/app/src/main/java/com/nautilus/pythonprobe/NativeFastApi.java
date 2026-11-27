@@ -346,6 +346,28 @@ final class NativeFastApi {
     private static final ConcurrentHashMap<String, FastRun> FAST_RUNS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, String> CLIENT_MSG_TO_RUN = new ConcurrentHashMap<>();
 
+    private static final java.util.concurrent.locks.ReentrantReadWriteLock profileLock =
+        new java.util.concurrent.locks.ReentrantReadWriteLock();
+    private static volatile boolean switchingProfile;
+
+    static void resetForProfileSwitch() {
+        profileLock.writeLock().lock();
+        try {
+            switchingProfile = true;
+            for (FastRun run : FAST_RUNS.values()) if (!run.finished) cancelFastRun(run);
+            FAST_RUNS.clear();
+            CLIENT_MSG_TO_RUN.clear();
+            PENDING_CONVERSATIONS.clear();
+            BALANCE_CACHE.clear();
+            synchronized (SHA_CACHE_LOCK) { shaCachedPath = null; shaCachedHex = null; }
+        } finally {
+            profileLock.writeLock().unlock();
+        }
+    }
+
+    static void backendAttached() { switchingProfile = false; }
+    static boolean ownsRun(FastRun run) { return FAST_RUNS.get(run.runId) == run; }
+
     private final Context context;
 
     NativeFastApi(Context context) {
@@ -354,7 +376,7 @@ final class NativeFastApi {
 
     static boolean canFastBoot(Context context) {
         try {
-            File root = resolveWorkspace(context.getFilesDir().getCanonicalFile());
+            File root = HomeReadModel.resolveWorkspace(context.getFilesDir().getCanonicalFile());
             if (root == null) return false;
             File mainFile = child(root, "nautilus.sqlite3");
             File learningFile = child(root, "learning.sqlite3");
@@ -364,10 +386,6 @@ final class NativeFastApi {
         } catch (Throwable ignored) {
             return false;
         }
-    }
-
-    static File resolveActiveWorkspace(Context context) throws Exception {
-        return resolveWorkspace(context.getFilesDir().getCanonicalFile());
     }
 
     static boolean ownsFastRunRoute(String method, String path) {
@@ -425,7 +443,7 @@ final class NativeFastApi {
     String buildBootPayload(Map<String, String> headers) {
         try {
             File base = context.getFilesDir().getCanonicalFile();
-            File root = resolveWorkspace(base);
+            File root = HomeReadModel.resolveWorkspace(base);
             if (root == null) return null;
             File mainFile = child(root, "nautilus.sqlite3");
             File learningFile = child(root, "learning.sqlite3");
@@ -504,12 +522,21 @@ final class NativeFastApi {
     }
 
     ApiResponse handle(String method, String path, String query, Map<String, String> headers, byte[] body) {
+        profileLock.readLock().lock();
+        try {
+            return switchingProfile ? null : handleActive(method, path, query, headers, body);
+        } finally {
+            profileLock.readLock().unlock();
+        }
+    }
+
+    private ApiResponse handleActive(String method, String path, String query, Map<String, String> headers, byte[] body) {
         if ("/api/health".equals(path) && ("GET".equals(method) || "HEAD".equals(method))) {
             return ApiResponse.json(200, "{\"status\":\"ok\",\"version\":\"0.1.0\",\"service\":\"nautilus-backend\",\"mode\":\"native-fast-path\"}");
         }
         try {
             File base = context.getFilesDir().getCanonicalFile();
-            File root = resolveWorkspace(base);
+            File root = HomeReadModel.resolveWorkspace(base);
             if (root == null) return null;
             File mainFile = child(root, "nautilus.sqlite3");
             File learningFile = child(root, "learning.sqlite3");
@@ -2085,7 +2112,7 @@ final class NativeFastApi {
         }
     }
 
-    private void cancelFastRun(FastRun run) {
+    private static void cancelFastRun(FastRun run) {
         run.cancelRequested = true;
         HttpURLConnection conn = run.activeConnection;
         if (conn != null) {
@@ -2191,21 +2218,6 @@ final class NativeFastApi {
                 .put("created_at", c.getString(4))
                 .put("updated_at", c.getString(5));
         }
-    }
-
-    private static File resolveWorkspace(File base) throws Exception {
-        if (child(base, "initial-import-pending.json").exists()) return null;
-        File pointer = child(base, "active-workspace.json");
-        String name = "business-workspace";
-        if (pointer.exists()) {
-            JSONObject item = new JSONObject(new String(Files.readAllBytes(pointer.toPath()), StandardCharsets.UTF_8));
-            String fmt = "business-workspace|imported-workspaces/[a-f0-9]{32}";
-            if (item.length() != 4 || !Integer.valueOf(1).equals(item.opt("version"))
-                    || !"active".equals(item.opt("phase")) || !item.optString("previous").matches(fmt)) return null;
-            name = item.optString("workspace");
-            if (!name.matches(fmt)) return null;
-        }
-        return child(base, name);
     }
 
     private static File child(File root, String relative) throws IOException {

@@ -207,7 +207,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         {model&&<div className="provider-group"><ReasoningSettings draft={{...reasoning,changeDefault:v=>{touch();reasoning.changeDefault(v);},changeProfile:v=>{touch();reasoning.changeProfile(v);}}} disabled={busy}/></div>}</>}
     </fieldset></div>
 
-    {editing!==null&&<ProviderModelForm id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
+    {editing!==null&&<ProviderModelForm profile={profile} recordId={records.find(record=>record.model_id===editing)?.id} id={editing} existing={!!editing} initial={properties(editing)} facts={abilityFacts} url={url} protocol={protocol} ids={models}
       onClose={()=>setEditing(null)} onSave={(id,opts)=>{touch();setOptions(old=>({...old,[id]:opts}));if(!models.includes(id))chooseModels([...models,id]);setEditing(null);}}/>}
     <div className="provider-foot">
       {error&&!sheet&&<p className="form-error" role="alert">{error}{!loaded&&<button onClick={()=>setLoadTry(n=>n+1)}>重试</button>}</p>}
@@ -227,7 +227,7 @@ export default function ProviderEditor({target,first,back,onBack,onSaved,onDelet
         return type==='chat'?[{id,type,name,inputs,outputs,abilities,hasRoute:!!route}]:[];
       })} initial={model} runtime={()=>({...runtime(),provider_id:profile?.id})}
       onProvider={()=>{setTestOpen(false);selectTab('配置')}} onClose={()=>setTestOpen(false)}/>}
-    {sheet&&<ComposerDrawer open centered={['removeModel','delete','discard'].includes(sheet)} title={sheet==='models'?'可用模型':sheet==='removeModel'?'删除模型确认':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className={'provider-sheet '+(sheet==='models'?'provider-catalog-sheet':['removeModel','delete','discard'].includes(sheet)?'provider-alert':'')} layerClassName="provider-sheet-layer">
+    {sheet&&<ComposerDrawer open centered={['removeModel','delete','discard'].includes(sheet)} title={sheet==='models'?'可用模型':sheet==='removeModel'?'删除模型确认':sheet==='share'?'分享提供方':sheet==='discard'?'放弃修改':sheet==='delete'?'移除提供方':'提供方操作'} onClose={closeSheet} className={'provider-sheet sp-surface '+(sheet==='models'?'provider-catalog-sheet':['removeModel','delete','discard'].includes(sheet)?'provider-alert':'')} layerClassName="provider-sheet-layer sp-surface">
       {sheet==='models'&&<><div className="catalog-heading"><h2>可用模型</h2><button aria-label="刷新模型列表" disabled={fetching} onClick={()=>void loadCatalog(true)}><RefreshCw size={17}/></button>
         <button disabled={busy||!shown.length} onClick={()=>{const add=shown.filter(m=>!models.includes(m));if(add.length)chooseModels([...models,...add]);else chooseModels(models.filter(id=>!shown.includes(id)))}}>{shown.some(id=>!models.includes(id))?'全选':'取消选择'}</button></div>
         <div className="provider-pick-list pm-catalog">{shown.map(id=><div className="pm-card" key={id}>

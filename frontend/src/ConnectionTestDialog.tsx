@@ -32,13 +32,13 @@ export default function ConnectionTestDialog({choices,initial,runtime,onClose,on
       }));
     }catch(e){setError((e as Error).message)}finally{active.current=null;if(!controller.signal.aborted)setRunning(false)}
   }
-  return <ComposerDrawer open centered onClose={onClose} title="连接测试" className="provider-sheet provider-alert" layerClassName="provider-sheet-layer">
+  return <ComposerDrawer open centered onClose={onClose} title="连接测试" className="provider-sheet sp-surface provider-alert" layerClassName="provider-sheet-layer sp-surface">
     <h2>连接测试</h2>{current?<button type="button" className="probe-model-trigger" aria-label={'测试模型：'+current.name} aria-haspopup="dialog" aria-expanded={selecting} disabled={running} onClick={()=>setSelecting(true)}>
       <ProbeBrand name={current.id} fallback={modelBrand(current.name) || picker.providerIcon}/><span>{current.name}</span>
     </button>:<p>请先添加对话模型</p>}
     <div className="probe-results">{rows.map(([key,name])=><div key={key}><span>{name}</span><div>{results[key]?<>{results[key].ok?<Check aria-label="成功"/>:<CircleAlert aria-label="失败"/>}<small>{results[key].text}</small></>:running?<progress aria-label={name}/>:<span>—</span>}</div></div>)}</div>
     {error&&<p role="alert">{error}</p>}<footer><button onClick={onClose}>关闭</button><button disabled={running||!model} onClick={()=>void test()}>测试</button></footer>
-    <ComposerDrawer open={selecting} onClose={()=>setSelecting(false)} title="选择测试模型" className="provider-sheet probe-picker" layerClassName="provider-sheet-layer">
+    <ComposerDrawer open={selecting} onClose={()=>setSelecting(false)} title="选择测试模型" className="provider-sheet sp-surface probe-picker" layerClassName="provider-sheet-layer sp-surface">
       <ProbeModelPicker {...picker} choices={choices} current={model} onProvider={onProvider}
       onSelect={id=>{
         if(model!==id){setModel(id);setResults({});setError('')}

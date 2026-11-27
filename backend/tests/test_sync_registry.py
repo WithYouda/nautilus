@@ -279,7 +279,8 @@ def test_setting_patterns_classify_known_families_and_refuse_unknowns(registry):
                              "persona-profiles:o", "material-ocr:o", "python-plugin:o", "obsidian-local:o"],
         "local_storage": ["nautilus.reply-selection.v1:q", "nautilus.reply-selection.v1:discussion:q:paths",
                           "nautilus.material-selection:o:conversation:q", "nautilus.search-selection:o:conversation:q",
-                          "nautilus.diagnostics.floating", "nautilus.v6.timer-position"],
+                          "nautilus.diagnostics.floating", "nautilus.ui.theme", "nautilus.ui.transition",
+                          "nautilus.ui.liquidAudio", "nautilus.v6.timer-position"],
         "session_storage": ["nautilus.ai.learning-room", "nautilus.ai.coach-room", "nautilus.plan-workspace.last-tab",
                             "nautilus.plan-structure.expansion", "nautilus.fact.outcome"],
     }

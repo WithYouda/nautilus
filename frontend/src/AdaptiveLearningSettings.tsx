@@ -1,3 +1,4 @@
+import './styles/settings-subpages.css';
 import {InlineChoices} from './SearchSelect';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -31,10 +32,10 @@ function allowedStart(method: AdaptiveLearningConfiguration['method'], start: st
   return true;
 }
 
-function SourceDetails({ source, original, reason }: { source: AdaptiveLearningSource | null; original: string | null; reason?: string }) {
-  return <details className="adaptive-learning__source"><summary>原话与依据</summary>
+function SourceDetails({ source, original, reason, showQuote = true }: { source: AdaptiveLearningSource | null; original: string | null; reason?: string; showQuote?: boolean }) {
+  return <details className="adaptive-learning__source"><summary>{showQuote ? '原话与依据' : '建议依据'}</summary>
     {source && <p>来源：{source.kind === 'conversation' ? '学习对话' : '题目讨论'}中的反馈</p>}
-    {original ? <blockquote>{original}</blockquote> : <p className="form-hint">来源原话已不可用。</p>}
+    {showQuote && (original ? <blockquote>{original}</blockquote> : <p className="form-hint">来源原话已不可用。</p>)}
     {reason && <p>{reason}</p>}
   </details>;
 }
@@ -56,7 +57,7 @@ function RuleEditor({ rule, disabled, onSave }: {
         {Object.entries(field.options).filter(([value]) => field.key !== 'start' || allowedStart(configuration.method, value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </InlineChoices>
     </label>)}</div>
-    <label className="adaptive-learning__enabled"><input type="checkbox" checked={enabled} disabled={disabled || unavailable} onChange={event => setEnabled(event.target.checked)} />启用这条偏好</label>
+    <label className="adaptive-learning__enabled"><input className="sp-switch" type="checkbox" checked={enabled} disabled={disabled || unavailable} onChange={event => setEnabled(event.target.checked)} />启用这条偏好</label>
     {unavailable && <p className="form-hint">来源原话已不可用，这条偏好保持停用。</p>}
     <button className="button button--quiet button--compact" type="button" disabled={disabled || !changed} onClick={() => onSave(configuration, enabled)}>保存偏好</button>
   </details>;
@@ -105,7 +106,7 @@ export default function AdaptiveLearningSettings() {
       const value = await changeAdaptiveLearning(payload, controller.signal);
       if (!alive.current || controller.signal.aborted) return;
       setProfile(value); setRetryPayload(null);
-      setNotice(payload.action === 'accept' ? '已采纳，之后的自适应学习会参考这条偏好。'
+      setNotice(payload.action === 'accept' ? '已采纳这条偏好。'
         : payload.action === 'dismiss' ? '已忽略这条建议。'
           : payload.action === 'reconsider' ? '这条建议已回到待确认。'
           : payload.action === 'restore' ? '已恢复所选历史偏好。' : '个人学习偏好已保存。');
@@ -137,38 +138,40 @@ export default function AdaptiveLearningSettings() {
   }
 
   const disabled = busy || Boolean(retryPayload) || needsRefresh;
-  return <details className="adaptive-learning-settings" open>
-    <summary>个人学习偏好{Boolean(profile?.drafts.length) && <span> · {profile!.drafts.length} 条待确认</span>}</summary>
+  return <section className="adaptive-learning-settings sp-surface sp-subpage sp-stack" aria-label="自适应偏好">
     {!profile && !error && <p role="status">正在读取偏好…</p>}
     {profile && <>
-      <div className="adaptive-learning__rules">
-        {profile.rules.length === 0 && <p className="form-hint">还没有已确认偏好。</p>}
+      <div className="sp-sec"><div className="sp-sec-head"><span><b>01</b> // 待确认建议</span><span className="sp-badge">{profile.drafts.length} 条</span></div>
+        {!profile.drafts.length && <div className="sp-card is-pad"><p className="sp-hint">暂无待确认建议</p></div>}
+        {profile.drafts.map(draft => <article className="adaptive-learning__draft sp-card is-pad" aria-label="待确认偏好" key={draft.id}>
+          <span className="sp-badge is-on">{scenarios[draft.configuration.scenario]}</span>
+          <p className="adaptive-learning__summary">{summary(draft.configuration)}</p>
+          {draft.original_text && <blockquote>{draft.original_text}</blockquote>}
+          <SourceDetails showQuote={!draft.original_text} source={draft.source} original={draft.original_text} reason={draft.reason} />
+          {profile.rules.some(rule => rule.configuration.scenario === draft.configuration.scenario) && <p className="form-hint">采纳后会替换这个情境的现有偏好。</p>}
+          <div className="adaptive-learning__actions">
+            <button className="button button--dark button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'accept', candidate_id: draft.id })}>采纳</button>
+            <button className="button button--quiet button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'dismiss', candidate_id: draft.id })}>忽略</button>
+          </div>
+        </article>)}
+      </div>
+      <div className="sp-sec"><div className="sp-sec-head"><span><b>02</b> // 已确认偏好（{profile.rules.length}）</span></div><div className="sp-card">
+        {profile.rules.length === 0 && <div className="sp-row"><span className="sp-row-sub">暂无已确认偏好</span></div>}
         {profile.rules.map(rule => <article className="adaptive-learning__rule" aria-label="已确认偏好" key={`${profile.revision}:${rule.id}`}>
           <p className="adaptive-learning__summary">{summary(rule.configuration)}{!rule.enabled && <span> · 已停用</span>}</p>
           <SourceDetails source={rule.source} original={rule.original_text} />
           <RuleEditor rule={rule} disabled={disabled} onSave={(configuration, enabled) => void save({ action: 'edit', rule_id: rule.id, configuration, enabled })} />
           <button className="button button--quiet button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'remove', rule_id: rule.id })}>删除偏好</button>
         </article>)}
-      </div>
-      {profile.drafts.length > 0 && <div className="adaptive-learning__drafts"><h4>待确认建议</h4>
-        {profile.drafts.map(draft => <article className="adaptive-learning__draft" aria-label="待确认偏好" key={draft.id}>
-          <p className="adaptive-learning__summary">{summary(draft.configuration)}</p>
-          <SourceDetails source={draft.source} original={draft.original_text} reason={draft.reason} />
-          {profile.rules.some(rule => rule.configuration.scenario === draft.configuration.scenario) && <p className="form-hint">采纳后会替换这个情境的现有偏好。</p>}
-          <div className="adaptive-learning__actions">
-            <button className="button button--quiet button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'accept', candidate_id: draft.id })}>采纳</button>
-            <button className="button button--quiet button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'dismiss', candidate_id: draft.id })}>忽略</button>
-          </div>
-        </article>)}
-      </div>}
-      {profile.ignored?.length > 0 && <details className="adaptive-learning__ignored"><summary>已忽略建议</summary>
+      </div></div>
+      {profile.ignored?.length > 0 && <details className="adaptive-learning__ignored sp-card sp-fold"><summary>已忽略建议（{profile.ignored.length}）</summary>
         {profile.ignored.map(draft => <article className="adaptive-learning__draft" aria-label="已忽略偏好" key={draft.id}>
           <p className="adaptive-learning__summary">{summary(draft.configuration)}</p>
           <SourceDetails source={draft.source} original={draft.original_text} reason={draft.reason} />
           <button className="button button--quiet button--compact" type="button" disabled={disabled} onClick={() => void save({ action: 'reconsider', candidate_id: draft.id })}>重新考虑</button>
         </article>)}
       </details>}
-      {profile.history.length > 0 && <details className="adaptive-learning__history"><summary>偏好历史</summary>
+      {profile.history.length > 0 && <details className="adaptive-learning__history sp-card sp-fold"><summary>偏好历史（{profile.history.length}）</summary>
         {profile.history.map(version => <article key={version.revision}>
           <p>{version.revision === 0 ? '初始状态' : <time dateTime={version.created_at}>{new Date(version.created_at).toLocaleString('zh-CN')}</time>}</p>
           {version.rules.length ? <ul>{version.rules.map(rule => <li key={rule.id}>{summary(rule.configuration)}{!rule.enabled && ' · 已停用'}</li>)}</ul> : <p>尚无个人偏好</p>}
@@ -182,5 +185,5 @@ export default function AdaptiveLearningSettings() {
       {retryPayload && <button type="button" className="button button--quiet button--compact" disabled={busy} onClick={() => void save(null)}>重试保存</button>}
       <button type="button" className="button button--quiet button--compact" disabled={busy} onClick={() => void refresh()}>重新读取偏好</button>
     </div>}
-  </details>;
+  </section>;
 }

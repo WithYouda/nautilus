@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -21,6 +23,8 @@ import android.os.SystemClock;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -70,7 +74,10 @@ public class LocalAppActivity extends Activity {
     private long launchStartedMs;
 
     private FrameLayout root;
-    private View whiteMask;
+    private View launchMask;
+    private boolean night;
+    private static final int NIGHT_CANVAS = 0xff0f1722;
+    private String displayScript = displayScript(null, 0, 1f, 0);
     private AnimatedVectorDrawable maskOrbit;
     private Object heldSplashView;
     private boolean firstContentRevealed;
@@ -90,6 +97,7 @@ public class LocalAppActivity extends Activity {
     private String vaultRequest;
     private String sessionRequest;
     private String importRequest;
+    private String profileRequest;
     private Messenger runtime;
     private Messenger replies;
 
@@ -105,11 +113,11 @@ public class LocalAppActivity extends Activity {
         if (launchPanel != null) return;
         dismissSplashOverlay(true);
         if (maskOrbit != null) { maskOrbit.stop(); maskOrbit = null; }
-        if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
+        if (launchMask != null && launchMask.getParent() == root) root.removeView(launchMask);
         launchPanel = new LinearLayout(this);
         launchPanel.setOrientation(LinearLayout.VERTICAL);
         launchPanel.setGravity(Gravity.CENTER);
-        launchPanel.setBackgroundColor(Color.WHITE);
+        launchPanel.setBackgroundColor(canvasColor());
         int c4 = getResources().getIdentifier("nautilus_splash_c4", "drawable", getPackageName());
         int resource = c4 != 0 ? c4 : getResources().getIdentifier("nautilus_launch_orbit", "drawable", getPackageName());
         if (resource != 0) {
@@ -125,14 +133,14 @@ public class LocalAppActivity extends Activity {
         launchText = new TextView(this);
         launchText.setText("学海无涯");
         launchText.setTextSize(18);
-        launchText.setTextColor(0xff20303b);
+        launchText.setTextColor(night ? Color.WHITE : 0xff20303b);
         launchText.setGravity(Gravity.CENTER);
         launchText.setPadding(dp(16), dp(c4 != 0 ? 4 : 12), dp(16), 0);
         launchPanel.addView(launchText);
         launchPhase = new TextView(this);
         launchPhase.setGravity(Gravity.CENTER);
         launchPhase.setTextSize(13);
-        launchPhase.setTextColor(0xff596e7c);
+        launchPhase.setTextColor(night ? 0xffb6c9d6 : 0xff596e7c);
         launchPhase.setPadding(0, dp(6), 0, 0);
         launchPhase.setText("打开本机服务");
         launchPanel.addView(launchPhase);
@@ -164,6 +172,7 @@ public class LocalAppActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         launchStartedMs = SystemClock.elapsedRealtime();
+        night = "night".equals(getSharedPreferences("nautilus-ui", MODE_PRIVATE).getString("theme", "day"));
         int theme = getResources().getIdentifier("LocalWorkspace", "style", getPackageName());
         setTheme(theme != 0 ? theme : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(saved);
@@ -172,10 +181,16 @@ public class LocalAppActivity extends Activity {
         // devices never switch scanout modes mid-launch (which causes a visible screen flash).
         applyPreferredDisplayModeOnce();
         current = new java.lang.ref.WeakReference<>(this);
-        getWindow().setStatusBarColor(Color.WHITE);
-        getWindow().setNavigationBarColor(Color.WHITE);
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams params = getWindow().getAttributes();
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(params);
+        }
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSplashScreen().setOnExitAnimationListener(splashView -> {
                 if (isFinishing() || isDestroyed() || firstContentRevealed || launchPanel != null) {
@@ -201,14 +216,14 @@ public class LocalAppActivity extends Activity {
             });
         }
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
-        root.setFitsSystemWindows(true);
-        // Keep an opaque white mask over the WebView until the first pixel-final home frame
+        root.setBackgroundColor(canvasColor());
+        root.setOnApplyWindowInsetsListener(this::applyInsets);
+        // Keep an opaque themed mask over the WebView until the first pixel-final home frame
         // (real data + decoded artwork on canvas) has been uploaded to the GPU compositor.
         // On Android 8-11 (API < 31, without system SplashScreen AVD), display C4 directly on the mask.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             FrameLayout maskBox = new FrameLayout(this);
-            maskBox.setBackgroundColor(Color.WHITE);
+            maskBox.setBackgroundColor(canvasColor());
             int c4 = getResources().getIdentifier("nautilus_splash_c4", "drawable", getPackageName());
             if (c4 != 0) {
                 ImageView mark = new ImageView(this);
@@ -218,13 +233,14 @@ public class LocalAppActivity extends Activity {
                 maskBox.addView(mark, lp);
                 if (ValueAnimator.areAnimatorsEnabled()) maskOrbit.start();
             }
-            whiteMask = maskBox;
+            launchMask = maskBox;
         } else {
-            whiteMask = new View(this);
-            whiteMask.setBackgroundColor(Color.WHITE);
+            launchMask = new View(this);
+            launchMask.setBackgroundColor(canvasColor());
         }
-        root.addView(whiteMask, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(launchMask, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        applyHostTheme();
         scheduleRevealWatchdog(3000);
 
         // Route B parallel startup at t=0ms:
@@ -259,6 +275,101 @@ public class LocalAppActivity extends Activity {
         }
         startRenderer();
         startLocalRuntime();
+    }
+
+    private int canvasColor() { return night ? NIGHT_CANVAS : Color.WHITE; }
+
+    private void applyHostTheme() {
+        int color = canvasColor();
+        getWindow().setBackgroundDrawable(new ColorDrawable(color));
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(color);
+        View decor = getWindow().getDecorView();
+        WindowInsetsController controller = Build.VERSION.SDK_INT >= 30 && decor != null ? getWindow().getInsetsController() : null;
+        if (Build.VERSION.SDK_INT >= 30 && controller != null) {
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(night ? 0 : mask, mask);
+        } else if (decor != null) {
+            int layout = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            int icons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(night ? layout : layout | icons);
+        }
+        if (root != null) root.setBackgroundColor(color);
+        if (launchMask != null) launchMask.setBackgroundColor(color);
+        if (launchPanel != null) launchPanel.setBackgroundColor(color);
+        if (web != null) web.setBackgroundColor(color);
+    }
+
+    private final class ThemeEntry {
+        @JavascriptInterface public void setTheme(String mode) {
+            if (!"night".equals(mode) && !"day".equals(mode)) return;
+            runOnUiThread(() -> {
+                if (!onLocalPage() || isDestroyed()) return;
+                night = "night".equals(mode);
+                getSharedPreferences("nautilus-ui", MODE_PRIVATE).edit().putString("theme", mode).apply();
+                if (Build.VERSION.SDK_INT >= 31) {
+                    int splash = night ? getResources().getIdentifier("LocalWorkspaceNight", "style", getPackageName()) : 0;
+                    getSplashScreen().setSplashScreenTheme(splash);
+                }
+                applyHostTheme();
+            });
+        }
+    }
+
+    private WindowInsets applyInsets(View view, WindowInsets insets) {
+        int top = insets.getSystemWindowInsetTop();
+        int bottom = insets.getSystemWindowInsetBottom();
+        int left = insets.getSystemWindowInsetLeft();
+        int right = insets.getSystemWindowInsetRight();
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime());
+            left = bars.left;
+            right = bars.right;
+            bottom = bars.bottom;
+            top = insets.getInsets(WindowInsets.Type.statusBars()).top;
+        }
+        Rect cutout = null;
+        if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
+            android.view.DisplayCutout display = insets.getDisplayCutout();
+            top = Math.max(top, display.getSafeInsetTop());
+            if (Build.VERSION.SDK_INT >= 29) {
+                Rect topRect = display.getBoundingRectTop();
+                if (!topRect.isEmpty()) cutout = topRect;
+            }
+            if (cutout == null && display.getSafeInsetTop() > 0) {
+                for (Rect rect : display.getBoundingRects()) {
+                    if (!rect.isEmpty() && rect.top <= Math.max(top, 24) && rect.bottom <= top + 4) {
+                        cutout = rect;
+                        break;
+                    }
+                }
+            }
+        }
+        view.setPadding(left, 0, right, bottom);
+        String script = displayScript(cutout, top, getResources().getDisplayMetrics().density, left);
+        if (!script.equals(displayScript)) {
+            displayScript = script;
+            if (onLocalPage()) web.evaluateJavascript(script, null);
+        }
+        // The root already reserves navigation and keyboard space. Leave the top available to WebView.
+        if (Build.VERSION.SDK_INT >= 30) {
+            return new WindowInsets.Builder(insets)
+                .setInsets(WindowInsets.Type.ime() | WindowInsets.Type.navigationBars(), android.graphics.Insets.NONE)
+                .build();
+        }
+        return insets.replaceSystemWindowInsets(0, top, 0, 0);
+    }
+
+    private static String displayScript(Rect rect, int topInset, float density, int left) {
+        return "window.__NAUTILUS_DISPLAY_CUTOUT__={present:" + (rect != null)
+            + ",cx:" + (rect == null ? 0 : (rect.exactCenterX() - left) / density)
+            + ",top:" + (rect == null ? 0 : rect.top / density)
+            + ",bottom:" + (rect == null ? 0 : rect.bottom / density)
+            + ",radius:" + (rect == null ? 0 : Math.min(rect.width(), rect.height()) / (2 * density)) + "};"
+            + "(function(){function apply(){document.documentElement.style.setProperty('--nautilus-safe-top','"
+            + (topInset / density) + "px')}if(document.documentElement)apply();"
+            + "else document.addEventListener('DOMContentLoaded',apply,{once:true})})();";
     }
 
     private void applyPreferredDisplayModeOnce() {
@@ -330,7 +441,7 @@ public class LocalAppActivity extends Activity {
             revealWatchdog = null;
         }
         if (maskOrbit != null) { maskOrbit.stop(); maskOrbit = null; }
-        if (whiteMask != null && whiteMask.getParent() == root) root.removeView(whiteMask);
+        if (launchMask != null && launchMask.getParent() == root) root.removeView(launchMask);
         if (retryLaunch == null || retryLaunch.getVisibility() != View.VISIBLE) {
             if (orbit != null) orbit.stop();
             if (launchPanel != null && launchPanel.getParent() == root) root.removeView(launchPanel);
@@ -365,7 +476,8 @@ public class LocalAppActivity extends Activity {
         if (isFinishing() || isDestroyed() || hostProblem != null) return;
         if (web != null || !gatewayChecked || !rendererReady || !canFastBoot || gatewayOrigin == null) return;
         String existing = CookieManager.getInstance().getCookie(gatewayOrigin);
-        if (existing == null || !existing.contains("nautilus_session=")) {
+        String remembered = getSharedPreferences("home-access", MODE_PRIVATE).getString("sessionHash", "");
+        if (remembered.isEmpty() || !remembered.equals(homeSessionHash(existing))) {
             // Without a persisted session cookie (e.g. first open before Python issues one),
             // wait cleanly for Python instead of flashing an unauthenticated screen and reloading.
             showLaunch();
@@ -389,6 +501,7 @@ public class LocalAppActivity extends Activity {
             if (isFinishing() || isDestroyed()) return true;
             if (message.what == 4) { advanceLaunch(message.arg1 == 1 ? "启动运行环境" : "加载学习服务"); return true; }
             if (message.what == 2) { acceptSession(message.getData()); return true; }
+            if (message.what == 5) { acceptProfileSwitch(message.getData()); return true; }
             if (message.what == 3) { acceptImport(message.getData()); return true; }
             try {
                 if (message.getData().containsKey("error")) {
@@ -431,6 +544,10 @@ public class LocalAppActivity extends Activity {
             @Override public void onServiceDisconnected(ComponentName name) {
                 runtime = null;
                 pythonAttached = false;
+                if (profileRequest != null) {
+                    profileRequest = null;
+                    profileSwitchFailed();
+                }
                 if (web == null) launchError("本机服务已停止，请重新打开应用。");
             }
         };
@@ -464,10 +581,11 @@ public class LocalAppActivity extends Activity {
     }
 
     private void deliverClientInventory() {
-        if (web == null || !pythonAttached || isFinishing() || isDestroyed()) return;
+        if (web == null || profileRequest != null || !pythonAttached || isFinishing() || isDestroyed()) return;
         try {
-            web.evaluateJavascript(SyncPlatform.inventoryScript(LocalAppActivity.this), snapshot -> {
-                if (!isFinishing() && !isDestroyed()) inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory(snapshot));
+            WebView source = web;
+            source.evaluateJavascript(SyncPlatform.inventoryScript(LocalAppActivity.this), snapshot -> {
+                if (source == web && profileRequest == null && !isFinishing() && !isDestroyed()) inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory(snapshot));
             });
         } catch (IOException error) {
             inventoryWorker.execute(() -> LocalRuntimeService.acceptInventory("null"));
@@ -481,7 +599,7 @@ public class LocalAppActivity extends Activity {
         if (exports != null) exports.close();
         exports = new FileExport(this, origin);
         web = new WebView(this);
-        web.setBackgroundColor(Color.WHITE);
+        web.setBackgroundColor(canvasColor());
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -497,6 +615,7 @@ public class LocalAppActivity extends Activity {
             web.addJavascriptInterface(new DeviceDraftStore(getApplicationContext()), "NautilusDrafts");
             web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
             web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
+            web.addJavascriptInterface(new ThemeEntry(), "NautilusTheme");
             web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
             web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
         }
@@ -515,8 +634,10 @@ public class LocalAppActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 Uri uri = Uri.parse(url);
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
+                if (view != web) return;
+                view.evaluateJavascript(displayScript, null);
                 LocalRuntimeService.recordHostTime("page-finished", SystemClock.elapsedRealtime() - launchStartedMs);
-                // Keep splash/white mask up until JS reports home-visual-ready / app-visual-ready;
+                // Keep splash/launch mask up until JS reports home-visual-ready / app-visual-ready;
                 // tighten fallback timer so non-home or error pages always reveal promptly.
                 if (!firstContentRevealed) scheduleRevealWatchdog(750);
                 if (pythonAttached) deliverClientInventory();
@@ -621,6 +742,7 @@ public class LocalAppActivity extends Activity {
             CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (!accepted) { launchError("本机服务暂时无法授权。"); return; }
+                CookieManager.getInstance().flush();
                 rememberHomeSession(cookie);
                 web.loadUrl(entryUrl(origin));
             });
@@ -632,15 +754,26 @@ public class LocalAppActivity extends Activity {
     }
 
     private void rememberHomeSession(String cookie) {
-        int split = cookie.indexOf('='), end = cookie.indexOf(';', split + 1);
-        if (split < 1 || end <= split + 1) return;
-        try {
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(cookie.substring(split + 1, end).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(64);
-            for (byte b : digest) hex.append(Character.forDigit((b >>> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
-            getSharedPreferences("home-access", MODE_PRIVATE).edit().putString("sessionHash", hex.toString()).apply();
-        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        String hash = homeSessionHash(cookie);
+        if (!hash.isEmpty()) getSharedPreferences("home-access", MODE_PRIVATE).edit().putString("sessionHash", hash).apply();
+    }
+
+    private static String homeSessionHash(String cookies) {
+        if (cookies == null) return "";
+        for (String item : cookies.split(";")) {
+            String pair = item.trim();
+            if (!pair.startsWith("nautilus_session=")) continue;
+            String value = pair.substring("nautilus_session=".length());
+            if (value.isEmpty()) return "";
+            try {
+                byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                StringBuilder hex = new StringBuilder(64);
+                for (byte b : digest) hex.append(Character.forDigit((b >>> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
+                return hex.toString();
+            } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        }
+        return "";
     }
 
     private String entryUrl(String origin) {
@@ -666,6 +799,7 @@ public class LocalAppActivity extends Activity {
         private final SessionEntry session = new SessionEntry();
         private final ExportEntry exporter = new ExportEntry();
         private final ClockEntry clock = new ClockEntry();
+        private final ThemeEntry theme = new ThemeEntry();
         private long fileGesture;
 
         TrustedHostBridge(WebView view) { boundView = view; }
@@ -675,6 +809,8 @@ public class LocalAppActivity extends Activity {
         @JavascriptInterface public boolean chooseVault(String token, String request) { return allowed(token) && vault.choose(request); }
         @JavascriptInterface public boolean enterSession(String token, String request) { return allowed(token) && session.enter(request); }
         @JavascriptInterface public boolean restartForImport(String token, String request) { return allowed(token) && session.restartForImport(request); }
+        @JavascriptInterface public void setTheme(String token, String mode) { if (allowed(token)) theme.setTheme(mode); }
+        @JavascriptInterface public void restartForProfile(String token, String id) { if (allowed(token)) session.restartForProfile(id); }
         @JavascriptInterface public void saveJson(String token, String name, String content) { if (allowed(token)) exporter.saveJson(name, content); }
         @JavascriptInterface public void shareProvider(String token, String content) {
             if (!allowed(token) || content == null || !content.startsWith("ai-provider:v1:") || content.length() > 250000) return;
@@ -702,10 +838,12 @@ public class LocalAppActivity extends Activity {
         }
         String bootstrap() {
             return "(function(){if(window.top!==window)return;var native=window.NautilusHost,cap=" + JSONObject.quote(capability) + ";"
+                + displayScript
                 + "function expose(name,value){Object.defineProperty(window,name,{value:Object.freeze(value),configurable:false});}"
                 + "expose('NautilusDrafts',{read:function(k){return native.readDraft(cap,k)},write:function(k,v){return native.writeDraft(cap,k,v)}});"
                 + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
-                + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)}});"
+                + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)},restartForProfile:function(id){native.restartForProfile(cap,id)}});"
+                + "expose('NautilusTheme',{setTheme:function(m){native.setTheme(cap,m)}});"
                 + "expose('NautilusProviderShare',{send:function(c){if(navigator.userActivation.isActive)native.shareProvider(cap,c)}});"
                 + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)}});"
                 + "expose('NautilusClock',{tick:function(){native.tick(cap)},notifications:function(){native.notifications(cap)}});"
@@ -807,7 +945,49 @@ public class LocalAppActivity extends Activity {
         }
     }
 
+    private void acceptProfileSwitch(Bundle data) {
+        if (profileRequest == null || !profileRequest.equals(data.getString("requestId"))) return;
+        profileRequest = null;
+        try {
+            if (data.containsKey("error")) throw new IllegalStateException();
+            JSONObject launch = new JSONObject(data.getString("launch"));
+            pythonAttached = true;
+            // open installs the returned cookie and remembers its hash before loading the new page.
+            open(launch.getString("origin"), launch.getString("cookie"));
+            if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show();
+        } catch (Exception error) { profileSwitchFailed(); }
+    }
+
+    private void profileSwitchFailed() {
+        if (onLocalPage()) web.evaluateJavascript("window.dispatchEvent(new Event('nautilus-profile-restart-failed'))", null);
+        Toast.makeText(this, "无法切换用户，请重新打开应用后重试。", Toast.LENGTH_LONG).show();
+    }
+
     private final class SessionEntry {
+        @JavascriptInterface public void restartForProfile(String id) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !onLocalPage()) return;
+                if (profileRequest != null) return;
+                if (runtime == null || id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) {
+                    profileSwitchFailed();
+                    return;
+                }
+                profileRequest = UUID.randomUUID().toString();
+                try {
+                    Message request = Message.obtain(null, 5);
+                    request.replyTo = replies;
+                    Bundle data = new Bundle();
+                    data.putString("requestId", profileRequest);
+                    data.putString("profileId", id);
+                    request.setData(data);
+                    runtime.send(request);
+                } catch (Exception failed) {
+                    profileRequest = null;
+                    profileSwitchFailed();
+                }
+            });
+        }
+
         @JavascriptInterface public boolean restartForImport(String token) {
             synchronized (LocalAppActivity.this) {
                 if (token == null || !token.matches("[a-f0-9]{32}") || importRequest != null || isFinishing() || isDestroyed()) return false;

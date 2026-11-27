@@ -1,7 +1,9 @@
+import './styles/settings-subpages.css';
 import { useEffect, useRef, useState, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { Bug, Minus, Maximize2, Minimize2, Grip, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
 import { getFloatingLog, setFloatingLog, floatingLogEvent, clearDiagnostics, getDiagnosticEntries, getDiagnosticStatus, setDiagnosticEnabled, type DiagnosticEntry, type DiagnosticStatus } from './diagnostics';
 import DialogPortal from './DialogPortal';
+import SearchSelect from './SearchSelect';
 import './styles/diagnostics.css';
 
 function useFloatingLog() {
@@ -31,16 +33,22 @@ export function DiagnosticSettings({ onOpen, expanded = false }: { onOpen: () =>
     catch (cause) { setError(cause instanceof Error ? cause.message : '日志设置未保存。'); }
     finally { setBusy(false); }
   }
-  return <details className="diagnostic-settings" open={expanded || undefined}><summary>高级设置</summary>
-    <label className="diagnostic-toggle"><input type="checkbox" checked={status?.enabled ?? false} disabled={!status || busy} onChange={event => void toggle(event.target.checked)} />开启诊断日志</label>
-    <p>关闭日志记录后停止新增，已有内容保留。</p>
-    <label className="diagnostic-toggle"><input type="checkbox" checked={floating} onChange={event => { try { setFloatingLog(event.target.checked); setError(''); } catch { setError('无法保存当前设备的悬浮窗设置。'); } }} />显示日志悬浮窗</label>
-    <p>仅在当前设备保存，隐藏悬浮窗不影响日志记录。</p>
-    <p>仅记录操作结果、错误类别与关联编号，不记录资料、对话正文或凭据。本机自动轮转保留最近约 4 MiB，窗口显示最近 500 条；服务重启后仍可查看。</p>
+  const content = <div className="sp-stack">
+    <div className="sp-sec"><div className="sp-sec-head"><span><b>01</b> // 诊断日志</span></div>
+      <div className="sp-card">
+        <label className="sp-row"><span className="sp-row-main"><span className="sp-row-title is-strong">开启诊断日志</span><span className="sp-row-sub">不记录对话内容与密钥</span></span>
+          <input className="sp-switch" type="checkbox" aria-label="开启诊断日志" checked={status?.enabled ?? false} disabled={!status || busy} onChange={event => void toggle(event.target.checked)} />
+        </label>
+        <label className="sp-row"><span className="sp-row-title">显示悬浮日志入口</span><input className="sp-switch" type="checkbox" checked={floating} onChange={event => { try { setFloatingLog(event.target.checked); setError(''); } catch { setError('无法保存悬浮日志设置。'); } }} /></label>
+      </div>
+    </div>
+    {status && <RecentLogs enabled={status.enabled} onOpen={onOpen} />}
     {status?.storage_error && <p role="alert">日志文件暂时无法读写，请检查本机存储。</p>}
-    {status?.enabled && <button type="button" className="button button--quiet" onClick={onOpen}>打开日志窗口</button>}
     {error && <p role="alert">{error} <button type="button" className="text-button" onClick={() => void load()}>重试</button></p>}
-  </details>;
+  </div>;
+  return expanded ? <div className="diagnostic-settings sp-surface sp-subpage">{content}</div>
+    : <details className="diagnostic-settings sp-surface sp-subpage"><summary>诊断日志</summary>{content}</details>;
+
 }
 
 const levels = { info: '信息', warning: '警告', error: '错误' };
@@ -72,10 +80,54 @@ const errorCodes: Record<string, string> = {
   output_truncated: '模型输出未完整结束', content_filtered: '模型服务未提供可用内容', reasoning_only: '模型仅返回思考内容，没有正文',
 };
 
+function RecentLogs({ enabled, onOpen }: { enabled: boolean; onOpen: () => void }) {
+  const [entries, setEntries] = useState<DiagnosticEntry[]>([]);
+  const [filter, setFilter] = useState('all');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError('');
+    void getDiagnosticEntries().then(page => { if (active) setEntries(page.entries); })
+      .catch(() => { if (active) setError('暂时无法读取日志。'); });
+    return () => { active = false; };
+  }, [enabled, refresh]);
+  async function clear() {
+    if (!window.confirm('清空本机诊断日志？这不会删除学习资料或对话。')) return;
+    setBusy(true);
+    try { await clearDiagnostics(); setEntries([]); setRefresh(n => n + 1); }
+    catch { setError('日志未清空，请重试。'); }
+    finally { setBusy(false); }
+  }
+  const visible = entries.filter(entry => filter === 'all' || (filter === 'info' ? entry.level === 'info' : entry.level !== 'info'));
+  return <div className="sp-sec"><div className="sp-sec-head"><span><b>02</b> // 最近记录（{visible.length}）</span>
+    <button className="sp-head-act" type="button" disabled={busy || !entries.length} onClick={() => void clear()}>清空</button></div>
+    <div className="sp-card is-pad">
+      <div className="sp-actions">{[['all','全部'],['info','信息'],['error','异常']].map(([key,label]) =>
+        <button type="button" key={key} className="diagnostic-pill" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}</div>
+      {visible.length ? <div className="diagnostic-recent-list">{[...visible].reverse().map(entry =>
+        <div key={entry.id}><div className="diagnostic-log-meta"><span className={`diagnostic-level is-${entry.level}`}>{levels[entry.level]}</span>
+          <span>{modules[entry.module] ?? '其他'}</span><time>{new Date(entry.at).toLocaleTimeString()}</time></div>
+          <span className="sp-row-title">{events[entry.event] ?? '操作记录'}</span></div>)}</div> : <p className="sp-hint">暂无符合条件的日志</p>}
+      {error && <p role="alert">{error} <button type="button" className="text-button" onClick={() => setRefresh(n => n + 1)}>重试</button></p>}
+      {enabled && <button className="button button--quiet" type="button" onClick={onOpen}>打开日志窗口</button>}
+    </div>
+  </div>;
+}
+
 function EntryContent({ entry }: { entry: DiagnosticEntry }) {
   const technicalDetails = entry.error_type || entry.cause_type || entry.errno !== undefined;
+  const hasDetails = !(entry.event in events) || Object.keys(entry).some(key => !['id', 'at', 'level', 'module', 'event', 'result'].includes(key))
+    || Boolean(entry.result && !results[entry.result]);
   return <>
-    <span className="diagnostic-entry-summary">{events[entry.event] ?? entry.event}{entry.method ? ` · ${entry.method} ${entry.route}` : ''}{entry.status !== undefined ? ` · ${entry.status}` : ''}{entry.duration_ms !== undefined ? ` · ${entry.duration_ms} ms` : ''}{entry.result ? ` · ${results[entry.result] ?? entry.result}` : ''}</span>
+    <span className="diagnostic-entry-summary">{events[entry.event] ?? '操作记录'}{entry.result && results[entry.result] && ` · ${results[entry.result]}`}{entry.code && errorCodes[entry.code] && ` · ${errorCodes[entry.code]}`}</span>
+    {hasDetails && <details className="diagnostic-error-details"><summary>详细信息</summary><div>
+    {!(entry.event in events) && <span>{entry.event}</span>}
+    {entry.result && !results[entry.result] && <span>{entry.result}</span>}
+    {entry.method && <span>{entry.method} {entry.route}</span>}
+    {entry.status !== undefined && <span>响应状态 {entry.status}</span>}
+    {entry.duration_ms !== undefined && <span>用时 {entry.duration_ms} 毫秒</span>}
     {(entry.scope_kind || entry.phase || entry.request_seq !== undefined) && <span className="diagnostic-entry-context">
       {entry.scope_kind && <span>{scopes[entry.scope_kind]}</span>}
       {entry.phase && <span>阶段：{phases[entry.phase] ?? entry.phase}</span>}
@@ -91,15 +143,16 @@ function EntryContent({ entry }: { entry: DiagnosticEntry }) {
     </span>}
     {entry.code && <span>{errorCodes[entry.code] && `${errorCodes[entry.code]} · `}<code>{entry.code}</code></span>}
     {entry.error_stage && <span>失败阶段：{errorStages[entry.error_stage] ?? entry.error_stage}</span>}
-    {technicalDetails && <details className="diagnostic-error-details"><summary>技术详情</summary><div>
+    {technicalDetails && <>
       {entry.error_type && <span>异常类型：<code>{entry.error_type}</code></span>}
       {entry.cause_type && <span>底层异常：<code>{entry.cause_type}</code></span>}
-      {entry.errno !== undefined && <span>系统错误号 errno：<code>{entry.errno}</code></span>}
-    </div></details>}
+      {entry.errno !== undefined && <span>系统错误号：<code>{entry.errno}</code></span>}
+    </>}
     {entry.source && <code>{entry.source}:{entry.line}</code>}
     {entry.failed_count !== undefined && <span>完成 {entry.cleared_count} 项，失败 {entry.failed_count} 项</span>}
     {entry.run_id && <small>AI 运行编号：{entry.run_id}</small>}
-    {entry.request_id && <small>HTTP 请求编号：{entry.request_id}</small>}
+    {entry.request_id && <small>请求编号：{entry.request_id}</small>}
+    </div></details>}
   </>;
 }
 
@@ -123,7 +176,7 @@ function LogLauncher({ open, onOpen, buttonRef }: { open: boolean; onOpen: () =>
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-  return <button ref={buttonRef} type="button" className="diagnostic-launcher button button--quiet" title="点击打开日志；拖动移动按钮，方向键微调" aria-expanded={open}
+  return <button ref={buttonRef} type="button" className="diagnostic-launcher sp-surface sp-subpage button button--quiet" title="点击打开日志；拖动移动按钮，方向键微调" aria-expanded={open}
     style={position ? { left: position.x, top: position.y, right: 'auto', bottom: 'auto' } : undefined}
     onPointerDown={event => {
       if (event.button !== 0 || !event.isPrimary) return;
@@ -228,22 +281,24 @@ export default function Diagnostics() {
   const visible = entries.filter(entry => (level === 'all' || entry.level === level) && (module === 'all' || entry.module === module));
   return <>
     {floating && <LogLauncher buttonRef={trigger} open={open} onOpen={() => setOpen(true)} />}
-    {open && <DialogPortal><section ref={panel} tabIndex={-1} role="dialog" aria-modal="false" className={`diagnostic-panel${maximized ? ' is-maximized' : ''}`} style={maximized ? { left: 0, top: 0, width: '100vw', height: '100dvh' } : { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }} aria-label="诊断日志" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); } }}>
+    {open && <DialogPortal><section ref={panel} tabIndex={-1} role="dialog" aria-modal="false" className={`diagnostic-panel sp-surface sp-subpage${maximized ? ' is-maximized' : ''}`} style={maximized ? { left: 0, top: 0, width: '100vw', height: '100dvh' } : { left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }} aria-label="诊断日志" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); } }}>
       <header className="diagnostic-titlebar" onPointerDown={event => startGesture(event, false)} onPointerMove={moveGesture} onPointerUp={stopGesture} onPointerCancel={stopGesture} onLostPointerCapture={stopGesture}>
         <strong tabIndex={0} title="拖动标题栏移动窗口；方向键微调位置" onKeyDown={event => { if (!maximized && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); setBounds(value => fitWindow({ ...value, x: value.x + (event.key === 'ArrowRight' ? 10 : event.key === 'ArrowLeft' ? -10 : 0), y: value.y + (event.key === 'ArrowDown' ? 10 : event.key === 'ArrowUp' ? -10 : 0) })); } }}>诊断日志</strong>
         <button type="button" className="icon-button" title={maximized ? '还原窗口' : '最大化日志'} aria-label={maximized ? '还原窗口' : '最大化日志'} onClick={() => setMaximized(value => !value)}>{maximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
         <button type="button" className="icon-button" title="最小化日志" aria-label="最小化日志" onClick={() => { setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); }}><Minus size={18} /></button>
       </header>
       <div className="diagnostic-toolbar"><span>{paused ? '已暂停刷新，记录继续' : '实时刷新'} · {visible.length} 条</span>
-        <label>级别<select aria-label="级别" value={level} onChange={event => setLevel(event.target.value)}><option value="all">全部</option><option value="info">信息</option><option value="warning">警告</option><option value="error">错误</option></select></label>
-        <label>模块<select aria-label="模块" value={module} onChange={event => setModule(event.target.value)}><option value="all">全部</option>{Array.from(new Set(entries.map(entry => entry.module))).sort().map(value => <option key={value} value={value}>{modules[value] ?? value}</option>)}</select></label>
+        <div className="diagnostic-filter"><span>级别</span><SearchSelect label="级别" value={level} onChange={setLevel}
+          options={[{ value: 'all', label: '全部' }, ...Object.entries(levels).map(([value,label]) => ({ value,label }))]} /></div>
+        <div className="diagnostic-filter"><span>模块</span><SearchSelect label="模块" value={module} onChange={setModule}
+          options={[{ value: 'all', label: '全部' }, ...Array.from(new Set(entries.map(entry => entry.module))).sort().map(value => ({ value, label: modules[value] ?? value }))]} /></div>
         <button type="button" className="icon-button" title={paused ? '继续刷新' : '暂停刷新'} aria-label={paused ? '继续刷新' : '暂停刷新'} onClick={() => setPaused(value => !value)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>
         <button type="button" className="icon-button" title="刷新日志" aria-label="刷新日志" onClick={() => void refresh()}><RefreshCw size={15} /></button>
         <button type="button" className="icon-button" title="清空日志" aria-label="清空日志" disabled={busy} onClick={() => void clear()}><Trash2 size={15} /></button>
       </div>
       {error && <p role="alert">{error}</p>}
       <div ref={list} className="diagnostic-entries" onScroll={event => { const node = event.currentTarget; following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 40; }}>
-        {!visible.length && <p>暂无符合条件的日志。操作应用后可在这里查看。</p>}
+        {!visible.length && <p>暂无符合条件的日志。</p>}
         {visible.map(entry => <article key={entry.id} className={`diagnostic-entry diagnostic-entry--${entry.level}`}><time>{new Date(entry.at).toLocaleTimeString()}</time><strong>{levels[entry.level]}</strong><span>{modules[entry.module] ?? entry.module}</span><div>
           <EntryContent entry={entry} />
         </div></article>)}

@@ -1,4 +1,8 @@
-.initial-import-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); overflow: auto; box-sizing: border-box; padding: 1.5rem; border-radius: 1rem; background: #fff; color: var(--text, #203038); box-shadow: 0 1rem 3rem #0002; }
-.initial-import-dialog h2 { margin-top: 0; }
-.initial-import-dialog p { line-height: 1.65; }
-.initial-import-actions { margin-top: 1.25rem; display: flex; justify-content: flex-end; }
+.initial-import-dialog.sp-surface {
+  width: min(30rem,calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); overflow: auto; box-sizing: border-box;
+  padding: 18px; border: 1px solid var(--sc-set-box-bot); border-top: 3px solid var(--red);
+  background: var(--sc-set-box-bg); color: var(--sc-ink); box-shadow: 0 1rem 3rem #09132138;
+}
+.initial-import-dialog h2 { font-size: 18px; margin: 0 0 12px; }
+.initial-import-dialog p { color: var(--sc-ink-2); font-size: 13px; line-height: 1.6; }
+.initial-import-dialog .initial-import-actions { margin-top: 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--sc-set-row-div); padding-top: 10px; }

@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import './styles/settings-subpages.css';
 import { useEffect, useRef, useState } from 'react';
 import DialogPortal from './DialogPortal';
 import './styles/initial-import.css';
@@ -55,13 +57,13 @@ export default function InitialImport() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : '导入未完成。'); setBusy(false); setConfirming(false); }
   }
   if (!availability?.available) return null;
-  return <><button ref={trigger} disabled={busy} onClick={() => { setOpen(true); setError(''); }}><strong>导入学习数据</strong><span>从电脑导入已有记录与资料</span></button>
+  return <><button className="sync-settings-link sp-row" ref={trigger} disabled={busy} onClick={() => { setOpen(true); setError(''); }}><span className="sp-row-title">从电脑导入数据</span><ChevronRight size={16} aria-hidden="true" /></button>
     {open && <DialogPortal><div className="dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) void close(); }}>
-      <section className="initial-import-dialog" role="dialog" aria-modal="true" aria-labelledby="initial-import-title">
+      <section className="initial-import-dialog sp-surface sp-subpage" role="dialog" aria-modal="true" aria-labelledby="initial-import-title">
         <h2 id="initial-import-title">导入学习数据</h2>
         {availability.can_import ? <>
           {review ? <><p>{review.conversations} 个对话 · {review.messages} 条消息<br />{review.originals} 份原件 · {review.material_versions} 个资料版本<br />{review.plans} 个计划 · {review.settings} 组设置</p>
-            <p>保留历史、资料及非密钥配置。模型和搜索密钥、文件目录授权需在本机重新配置。</p>
+            <p>导入后，请在本机重新填写密钥并授权文件夹。</p>
             <button className="button button--dark" disabled={busy} onClick={() => void confirm()}>{confirming ? '正在导入…' : '确认导入'}</button></>
             : <><p>选择从电脑导出的学海无涯数据文件。</p><button className="button button--quiet" disabled={busy} onClick={() => file.current?.click()}>{busy ? '正在检查文件…' : '选择文件'}</button></>}
           <input ref={file} type="file" accept=".nautilus,.zip" hidden aria-label="选择学习数据文件" onChange={event => void choose(event.target.files?.[0])} />

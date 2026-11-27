@@ -8,7 +8,7 @@ export function HostedToolSettings({onClose,onSaved}:{onClose:()=>void;onSaved?:
   const [prefs,setPrefs]=useState<HostedTools|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{let live=true;getHostedTools().then(v=>{if(live)setPrefs(v)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[]);
   async function update(v:HostedTools){setBusy(true);setError('');try{const saved=await saveHostedTools(v);setPrefs(saved);onSaved?.(saved)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  return <ComposerDrawer open title="统一内置工具" onClose={onClose} className="pm-form" layerClassName="provider-sheet-layer"><header><button aria-label="返回" onClick={onClose}><ArrowLeft/></button><h2>内置工具</h2></header>
+  return <ComposerDrawer open title="统一内置工具" onClose={onClose} className="pm-form sp-surface" layerClassName="provider-sheet-layer sp-surface"><header><button aria-label="返回" onClick={onClose}><ArrowLeft/></button><h2>内置工具</h2></header>
     <div className="pm-scroll">{prefs&&<fieldset className="provider-fields" disabled={busy}>
     <label className="provider-switch-row">图像生成<input type="checkbox" role="switch" checked={prefs.image_generation} onChange={e=>void update({...prefs,image_generation:e.target.checked})}/></label>
     {prefs.image_generation&&<label>图像模型<SearchSelect label="图像模型" value={prefs.image_model} options={['gpt-image-2.5-sunburst','gpt-image-2.5-flare'].map(value=>({value,label:value}))} onChange={v=>void update({...prefs,image_model:v})}/></label>}

@@ -1,10 +1,20 @@
-.generative-settings fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
-.generative-settings legend { padding: 0 0 8px; color: #7d7d85; font-size: 13px; }
-.generative-settings fieldset > label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #e0e7eb; border-radius: 12px; background: #fff; cursor: pointer; }
-.generative-settings fieldset > label.is-selected { border-color: #b9c9e3; background: linear-gradient(110deg,#fff8f6,#f6f8ff); }
-.generative-settings input[type=radio] { flex: none; margin: 3px 0 0; accent-color: #397cb7; }
-.generative-settings fieldset span { display: grid; gap: 4px; }
-.generative-settings fieldset strong { color: #19191d; font-size: 14px; }
-.generative-settings fieldset small, .generative-key > p { color: #7d7d85; font-size: 12px; line-height: 1.55; }
-.generative-key { margin-top: 14px; }
-.generative-settings details { margin-top: 10px; font-size: 12px; }
+.generative-settings fieldset { display: grid; min-width: 0; gap: 10px; padding: 0; margin: 0; border: 0; }
+.generative-settings fieldset label {
+  display: flex; align-items: flex-start; gap: 12px; position: relative; padding: 13px 14px;
+  border: 1px solid var(--sc-set-box-border); border-left-width: 3px; color: var(--sc-ink); background: var(--sc-set-box-bg); cursor: pointer;
+}
+.generative-settings fieldset label.is-selected {
+  border-color: var(--sp-link); border-left-color: var(--red-bright);
+  background: linear-gradient(90deg,color-mix(in srgb,var(--red) 5%,var(--sc-set-box-bg)),color-mix(in srgb,var(--sp-link) 7%,var(--sc-set-box-bg)));
+}
+.generative-settings fieldset label:has(:focus-visible) { outline: 2px solid var(--sp-link); }
+.generative-settings fieldset input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.generative-settings .generative-icon {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; background: var(--sc-set-row-hover); color: var(--sp-link);
+  border: 1px solid var(--sc-set-box-border); clip-path: polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px));
+}
+.generative-settings .is-selected .generative-icon { color: white; background: var(--sp-selected); }
+.generative-settings .generative-icon svg { width: 17px; height: 17px; }
+.generative-settings fieldset strong { font-size: 14px; }
+.generative-settings .generative-key-input { display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--sp-link); background: var(--sp-input-bg); border: 1px solid var(--sp-input-line); }
+.sp-subpage.generative-settings .generative-key-input input { flex: 1; border: 0; }

@@ -29,12 +29,6 @@
 .settings-directory,.settings-detail {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;animation:settings-enter 180ms ease-out}
 .settings-directory {padding:14px 18px 28px}
 .settings-directory>section+section {margin-top:21px}
-.settings-directory h3 {margin:0 0 7px 4px;font-size:13px;font-weight:500;color:#4b657b}
-.settings-directory section>div {overflow:hidden;border:1px solid #dce4eb;border-radius:14px;background:white}
-.settings-directory button {display:flex;width:100%;gap:12px;align-items:center;min-height:48px;background:none;border:0;color:#223443;padding:9px 14px;text-align:left;font:inherit}
-.settings-directory button+button {border-top:1px solid #edf0f3}
-.settings-directory button>span {flex:1}.settings-directory button>svg {color:#416789}.settings-directory button>svg:last-child {color:#8596a3}
-.settings-directory button:is(:hover,:focus-visible),.settings-route-head button:hover {background:#edf3f7}
 .settings-detail {padding:18px 20px 28px;background:white}
 .settings-detail>section {padding:0;border:0}.settings-detail>section>h3:first-child,.settings-detail>.adaptive-learning-settings>summary,.settings-detail>.teaching-record-settings>summary,.settings-detail .diagnostic-settings>summary {display:none}
 .settings-detail .field {width:100%;max-width:none;margin-bottom:14px;min-width:0}
@@ -55,3 +49,111 @@
 
 @media(max-width:700px){.composer-drawer.app-settings-page {width:100%;height:100dvh;border-radius:0}.settings-route-head {padding-inline:7px}.settings-directory {padding-inline:14px}}
 @media(prefers-reduced-motion:reduce){.settings-directory,.settings-detail,.room-action-content{animation:none}}
+
+.app-settings-page.sp-surface {background:var(--sc-set-bg);color:var(--sc-ink);font-family:var(--sans-zh)}
+.app-settings-page .settings-route-head {height:52px;padding:0 10px;background:var(--sc-set-head-bg);border-bottom:1.5px solid var(--sc-set-head-line)}
+.app-settings-page .settings-route-head>button {width:36px;height:36px;color:var(--sc-ink)}
+.app-settings-page .settings-route-head h2 {color:var(--sc-ink);font:750 18.5px/1 var(--sans-zh);letter-spacing:.06em}
+.app-settings-page .settings-route-head i,.profile-dialog.sp-surface h2::before {content:"";display:inline-block;width:5px;height:18px;background:var(--red-bright);transform:skewX(-18deg)}
+.app-settings-page .settings-route-head small,.profile-dialog.sp-surface h2 small {font:600 10px var(--num-font);letter-spacing:.2em;color:var(--sc-muted)}
+.app-settings-page .settings-directory {padding:12px 14px max(26px,env(safe-area-inset-bottom))}
+.app-settings-page .settings-directory section+section {margin-top:14px}
+.app-settings-page .settings-directory h3 {margin:0 0 6px 2px;font-size:11.5px;letter-spacing:.08em;color:var(--sc-muted)}
+.app-settings-page .settings-directory h3 b {color:var(--red-bright)}
+.app-settings-page .sp-row {min-height:45px;padding:8px 14px;gap:11px;border:0;border-radius:0;background:transparent;color:var(--sc-ink);font:500 14px/1.4 var(--sans-zh)}
+.app-settings-page .sp-row+.sp-row,.app-settings-page .appearance-options+.sp-row {border-top:1px solid var(--sc-set-row-div)}
+.app-settings-page .sp-row>span {flex:1}
+.app-settings-page .sp-row>svg {color:var(--v4-link)}
+.app-settings-page .sp-row>svg:last-child {color:var(--sc-muted)}
+.app-settings-page .sp-row em {max-width:44%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:600 11.5px/1.4 var(--sans-zh);color:var(--sc-muted)}
+.app-settings-page .sp-row .settings-theme-value {display:flex;align-items:center;gap:5px;color:var(--red-bright)}
+.app-settings-page .sp-row[aria-expanded=true]>svg:last-child {transform:rotate(90deg);color:var(--red-bright)}
+.app-settings-page .sp-row:hover {background:var(--sc-set-row-hover)}
+.app-settings-page .appearance-options {padding:7px 12px 10px;background:var(--sc-set-bg);border-top:1px dashed var(--sc-set-box-bot)}
+.app-settings-page .appearance-options [role=group] {display:grid;gap:5px}
+.app-settings-page .appearance-options button {border:1px solid var(--sc-set-box-border);background:var(--sc-set-box-bg);color:var(--sc-ink);border-radius:0;font:600 13px var(--sans-zh)}
+.app-settings-page .appearance-options [role=group]>button {display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:6px 10px;border-left:3px solid var(--sc-rest-tab)}
+.app-settings-page .appearance-options button[aria-pressed=true] {border-color:var(--red-bright);background:color-mix(in srgb,var(--red) 8%,var(--sc-set-box-bg))}
+.app-settings-page .settings-audio {margin-top:6px;padding-top:6px;border-top:1px solid var(--sc-set-box-border);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:12px}
+.app-settings-page .settings-audio label {display:flex;align-items:center;gap:8px;min-width:0}
+.app-settings-page .settings-audio label:first-child {grid-column:1/-1}
+.app-settings-page .settings-audio [role=switch] {appearance:none;margin-left:auto;width:34px;height:18px;background:var(--sc-r5-under);border:1px solid var(--sc-set-box-bot);cursor:pointer}
+.app-settings-page .settings-audio [role=switch]::before {content:"";display:block;margin:2px;width:12px;height:12px;background:var(--sc-rest-tab)}
+.app-settings-page .settings-audio [role=switch]:checked {background:var(--slate-deep)}
+.app-settings-page .settings-audio [role=switch]:checked::before {background:white;transform:translateX(15px)}
+.app-settings-page .settings-audio input[type=range] {flex:1;min-width:0;accent-color:var(--v4-link)}
+.app-settings-page .settings-audio output {width:3ch;font-variant-numeric:tabular-nums}
+.app-settings-page .settings-audio button {padding:5px 9px}
+.app-settings-page .profile-slot {position:relative;isolation:isolate;margin-bottom:14px}
+.app-settings-page .settings-profile {position:relative;min-height:86px;user-select:none}
+.app-settings-page .profile-frame {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.app-settings-page .profile-head {position:relative;display:flex;align-items:center;gap:2px;min-height:86px;padding:9px 35% 9px 22px}
+.app-settings-page .profile-head button {background:none;border:0;color:var(--sc-ink)}
+.app-settings-page .profile-head .profile-dossier-trigger {min-width:0;text-align:left;padding:6px 0}
+.app-settings-page .profile-dossier-trigger strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 21px/1.1 var(--sans-zh)}
+.app-settings-page .profile-dossier-trigger small {display:block;margin-top:4px;font:600 9.5px var(--num-font);letter-spacing:.26em;color:var(--sc-muted)}
+.app-settings-page .profile-head .profile-rename {flex:none;padding:8px;color:var(--sc-muted)}
+.app-settings-page .profile-switch {position:absolute;right:1.6%;top:23%;bottom:4%;width:30%;display:flex;align-items:center;justify-content:center;gap:6px;font:650 13.5px var(--sans-zh)}
+.app-settings-page .settings-profile.is-selected {transform:perspective(850px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--press-s,1));filter:drop-shadow(var(--sh-x,0px) 4px 4px var(--sc-veil))}
+.app-settings-page .settings-profile.is-selected::after {content:"";pointer-events:none;position:absolute;inset:0;clip-path:polygon(0 0,57.4% 0,61.1% 6%,100% 6%,100% 94.1%,96.3% 100%,0 100%);background:radial-gradient(ellipse at var(--px,50%) var(--py,50%),transparent 12%,color-mix(in srgb,var(--sc-rest-tab) 17%,transparent));opacity:var(--po,0)}
+.app-settings-page .is-selected .profile-head {padding:15px 32% 7px 25px;min-height:66px}
+.app-settings-page .is-selected .profile-head::before {content:"";position:absolute;left:14px;width:5px;height:22px;background:var(--red-bright);transform:skewX(-18deg)}
+.app-settings-page .is-selected .profile-switch {top:22px;right:14px;bottom:auto;width:auto;padding:7px 12px;border-bottom:2px solid var(--red);background:var(--sc-r5-under)}
+.app-settings-page .profile-dossier {position:relative;margin:0 16px;padding:8px 0 18px;border-top:1px solid var(--sc-r5-rule);display:grid;gap:7px}
+.app-settings-page .profile-dossier>div {display:flex;align-items:baseline;gap:10px;min-height:23px}
+.app-settings-page .profile-dossier dt {font-size:12px;color:var(--sc-muted);white-space:nowrap}
+.app-settings-page .profile-dossier dt i {font:700 10px var(--num-font);margin-right:5px;color:var(--red)}
+.app-settings-page .profile-dossier dd {margin:0;min-width:0;font:600 13px/1.6 var(--sans-zh);overflow-wrap:anywhere;}
+.app-settings-page .profile-dossier>div:last-child dd {color:var(--v4-link)}
+@keyframes profile-letter {0%{opacity:0}1%{opacity:1;box-shadow:2px 0 var(--red-bright)}100%{opacity:1;box-shadow:none}}
+.app-settings-page .profile-dossier dd span {white-space:pre;animation:profile-letter 11ms linear both}
+.app-settings-page .profile-dossier dt {width:84px;flex:none}
+.app-settings-page .profile-dossier .dossier-number {font:750 14.5px var(--num-font);color:var(--red-bright)}
+.app-settings-page .profile-scrim {border:0;position:absolute;inset:0;z-index:2;background:var(--sc-veil);backdrop-filter:blur(2px)}
+.app-settings-page .profile-slot.is-active {z-index:3}
+.app-settings-page .settings-profile {cursor:pointer}
+.app-settings-page .settings-logout {margin-top:16px;border:0;padding:8px;background:none;color:var(--sc-muted)}
+.sp-surface.is-centered>.profile-dialog,.sp-surface.is-centered>.settings-discard {width:min(348px,100%);max-height:85dvh;padding:15px;border:1.5px solid var(--sc-set-head-line);border-top:3.5px solid var(--red);border-radius:0;background:var(--sc-set-box-bg);color:var(--sc-ink);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.profile-dialog.sp-surface h2 {display:flex;align-items:center;gap:7px;padding-bottom:10px;margin:0 0 10px;border-bottom:1px solid var(--sc-set-row-div);font:750 16px var(--sans-zh)}
+.profile-dialog.sp-surface fieldset {min-width:0;padding:0;margin:0;border:0}
+.profile-dialog.sp-surface button {color:var(--sc-ink);background:transparent;border:0}
+.profile-dialog.sp-surface .profile-list {display:grid;gap:6px;max-height:220px;overflow:auto}
+.profile-dialog.sp-surface .profile-list>div {display:flex;align-items:center;padding-right:5px;background:var(--sc-set-bg);border-left:3px solid var(--sc-rest-tab)}
+.profile-dialog.sp-surface .profile-list>div.is-current {border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--sc-set-box-bg))}
+.profile-dialog.sp-surface .profile-list button:first-child {flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;padding:10px;gap:8px;text-align:left}
+.profile-dialog.sp-surface .profile-list button:first-child span {min-width:0}
+.profile-dialog.sp-surface .profile-list strong {display:block;overflow-wrap:anywhere}
+.profile-dialog.sp-surface .profile-list small {display:block;color:var(--sc-muted);font-size:11px}
+.profile-dialog.sp-surface .profile-list em {color:var(--v4-link);font:600 11px var(--sans-zh);white-space:nowrap}
+.profile-dialog.sp-surface .is-current em {background:var(--red);color:white;padding:3px 7px;clip-path:var(--v4-cut)}
+.profile-dialog.sp-surface .profile-list button:last-child {min-height:38px;min-width:36px}
+.profile-dialog.sp-surface :is(footer,form) {display:flex;align-items:center;gap:8px;margin-top:10px}
+.profile-dialog.sp-surface form {align-items:stretch;flex-direction:column}
+.profile-dialog.sp-surface form>input {width:100%;min-height:38px;padding:6px 10px;background:var(--v4-input);color:var(--sc-ink);border:1px solid var(--v4-link)}
+.profile-dialog.sp-surface label {display:flex;gap:8px;font-size:13px}
+.profile-dialog.sp-surface footer {justify-content:flex-end}
+.profile-dialog.sp-surface footer button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:4px 12px;background:var(--sc-set-bg)}
+.profile-dialog.sp-surface footer .profile-create {flex:1;background:var(--sc-dock-frame);color:white;clip-path:var(--v4-cut)}
+.profile-dialog.sp-surface footer .profile-submit {background:var(--red);color:white;clip-path:var(--v4-cut)}
+.sp-surface.profile-dialog [role=alert] {margin-bottom:0;color:var(--v4-error)}
+.app-settings-page .settings-detail {background:var(--sc-set-bg);color:var(--sc-ink)}
+.app-settings-page .settings-pref-page>section {padding:13px 14px;background:var(--sc-set-box-bg);border:1px solid var(--sc-set-box-border);border-bottom-color:var(--sc-set-box-bot)}
+.app-settings-page .settings-pref-page>section>h3:first-child {display:block;font-size:13px;color:var(--sc-ink);margin-bottom:12px}
+.app-settings-page .settings-pref-page :is(.button,input:not([type=checkbox]),textarea,.search-inline-select) {background:var(--v4-input);color:var(--sc-ink);border:1px solid var(--sc-set-box-border);border-bottom-color:var(--sc-set-box-bot);border-radius:0}
+.app-settings-page .settings-detail :is(summary,.button--quiet) {color:var(--v4-link)}
+.app-settings-page .settings-save {background:var(--sc-set-head-bg);border-color:var(--sc-set-box-border)}
+.app-settings-page .settings-save button {border-radius:0;clip-path:var(--v4-cut);background:var(--slate-deep)}
+@media(prefers-reduced-motion:reduce) {.app-settings-page .profile-dossier dd span {animation:none}.app-settings-page .settings-profile.is-selected {transform:none}}
+.app-settings-page .settings-pref-page>section.sp-sec {padding:0;background:transparent;border:0;margin-bottom:16px}
+.app-settings-page .settings-pref-page>.sp-sec>.sp-sec-head {margin:0;display:flex;color:var(--sc-muted);font-size:10.5px}
+.app-settings-page .settings-pref-page .sp-card.is-pad {padding:13px 14px}
+.app-settings-page .settings-pref-page .sp-card :is(.field,p) {margin:0}
+.app-settings-page .settings-pref-page .answer-metrics-setting {display:flex;align-items:center;justify-content:space-between}
+.app-settings-page .profile-frame {--v4-wing-outline:var(--slate-deep)}
+.app-settings-page .profile-wing {fill:#edf2f7;stroke:var(--v4-wing-outline);stroke-width:1.35}
+.app-settings-page .profile-ribs {fill:var(--slate-deep)}
+.app-settings-page .profile-ribs polygon:first-child {opacity:.068}
+.app-settings-page .profile-ribs polygon:last-child {opacity:.112}
+[data-nautilus-theme=night] .app-settings-page .profile-frame {--v4-wing-outline:rgba(132,198,246,.24)}
+[data-nautilus-theme=night] .app-settings-page .profile-wing {fill:var(--nt-exp-bg)}
+[data-nautilus-theme=night] .app-settings-page .profile-ribs {fill:white}

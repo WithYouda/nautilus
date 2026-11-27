@@ -139,7 +139,7 @@ export default function SearchSettings({ open, onClose }: { open: boolean; onClo
       {field.description && <small id={helpId} className="form-hint">{field.description}</small>}</label>;
   };
   return <>
-    <ComposerDrawer open={open} onClose={back} title="联网搜索设置" className="search-settings-dialog search-surface" layerClassName="search-management-layer">
+    <ComposerDrawer open={open} onClose={back} title="联网搜索设置" className="search-settings-dialog sp-surface search-surface" layerClassName="search-management-layer sp-surface">
       <header className="search-settings-header"><button type="button" className="search-icon-button" aria-label={selected ? '返回搜索服务列表' : '返回上一级'} onClick={back} disabled={busy}><ArrowLeft size={23} /></button><h2 ref={heading} tabIndex={-1}>{selected?.name || (selected ? definition?.label : '联网搜索')}</h2>{selected ? <button className="search-icon-button" type="button" aria-label="移除搜索服务" disabled={busy} onClick={() => remove(selected.id)}><Trash2 size={20} /></button> : <button className="search-icon-button" type="button" aria-label="添加搜索服务" disabled={busy || loading} onClick={() => setAddOpen(true)}><Plus size={23} /></button>}</header>
       {loading ? <p className="search-settings-loading" role="status">正在加载搜索服务…</p> : <form onSubmit={event => void save(event)} noValidate>
         <div ref={body} className="search-settings-body"><fieldset className="search-settings-fields" disabled={busy}><div key={selectedId ?? 'services'} className={`search-settings-view is-${direction}`}>
@@ -153,7 +153,7 @@ export default function SearchSettings({ open, onClose }: { open: boolean; onClo
               </div>;
             })}</div>
             {!draft.services.length && <div className="search-empty"><Globe2 size={32} /><p>添加一个搜索服务</p><button type="button" className="search-primary-button" onClick={() => setAddOpen(true)}><Plus size={17} />添加服务</button></div>}
-            <SearchDisclosure title="通用设置"><div className="search-parameter-grid">{limitFields.map(field => <label className="field" key={field.key}><span>{field.label}</span><input type="number" min={field.min} max={field.max} value={draft[field.key]} onChange={event => setDraft(current => ({ ...current, [field.key]: Number(event.target.value) }))} /></label>)}</div><p className="form-hint">次数分别用于外部检索和本地知识库；达到本轮额度后可调整再继续。</p></SearchDisclosure>
+            <SearchDisclosure title="通用设置"><div className="search-parameter-grid">{limitFields.map(field => <label className="field" key={field.key}><span>{field.label}</span><input type="number" min={field.min} max={field.max} value={draft[field.key]} onChange={event => setDraft(current => ({ ...current, [field.key]: Number(event.target.value) }))} /></label>)}</div></SearchDisclosure>
           </> : <>
             <div className="search-service-intro"><ServiceMark kind={selected.kind} label={definition?.label ?? selected.kind} /><div><strong>{definition?.label ?? selected.kind}</strong></div>{definition?.homepage && /^https:\/\//.test(definition.homepage) && <a href={definition.homepage} className="search-icon-button" target="_blank" rel="noopener noreferrer" aria-label="服务官网与密钥入口"><ExternalLink size={18} /></a>}</div>
             <section className="search-config-section"><h3>服务配置</h3><label className="field"><span>显示名称</span><input value={selected.name} maxLength={80} onChange={event => update(selected.id, current => ({ ...current, name: event.target.value }))} /></label>
@@ -170,7 +170,7 @@ export default function SearchSettings({ open, onClose }: { open: boolean; onClo
       </form>}
       {loading && error && <p role="alert" className="form-error">{error}</p>}
     </ComposerDrawer>
-    <ComposerDrawer open={open && addOpen} onClose={() => setAddOpen(false)} title="添加搜索服务" className="search-add-dialog search-surface" layerClassName="search-add-layer">
+    <ComposerDrawer open={open && addOpen} onClose={() => setAddOpen(false)} title="添加搜索服务" className="search-add-dialog sp-surface search-surface" layerClassName="search-add-layer sp-surface">
       <header className="search-settings-header"><button type="button" className="search-icon-button" aria-label="返回搜索服务列表" onClick={() => setAddOpen(false)}><ArrowLeft size={22} /></button><h2>添加搜索服务</h2></header>
       <div className="search-catalog" role="radiogroup" aria-label="搜索服务类型">{catalog.map(item => <button key={item.kind} type="button" role="radio" aria-checked={addKind === item.kind} onClick={() => setAddKind(item.kind)} className={`search-catalog-choice${addKind === item.kind ? ' is-selected' : ''}`}><ServiceMark kind={item.kind} label={item.label} /><span><strong>{item.label}</strong></span><span className="search-radio-dot">{addKind === item.kind && <Check size={14} />}</span></button>)}</div>
       <footer className="search-settings-actions"><button className="search-secondary-button" type="button" onClick={() => setAddOpen(false)}>取消</button><button className="search-primary-button" type="button" disabled={!addKind} onClick={add}>添加</button></footer>

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 
@@ -33,6 +33,16 @@ class Settings:
     def credentials_dir(self) -> Path:
         """本地加密凭据目录，始终跟随 NAUTILUS_DATA_DIR，测试自然落在临时目录。"""
         return self.data_dir / "runtime" / "credentials"
+
+    def for_workspace(self, path: Path) -> "Settings":
+        if path == self.data_dir:
+            return self
+        # Preserve an explicitly configured, host-owned launch token location.
+        token = self.runtime_token_path
+        if token == self.data_dir / 'runtime' / 'access-token':
+            token = path / 'runtime' / 'access-token'
+        return replace(self, data_dir=path, database_path=path / 'nautilus.sqlite3',
+                       learning_database_path=path / 'learning.sqlite3', runtime_token_path=token)
 
     @classmethod
     def from_env(cls) -> "Settings":

@@ -4,12 +4,25 @@
     <meta charset="UTF-8" />
     <!-- Inline srcdoc widgets remain available; frame navigation may not create a network channel. -->
     <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <style>html,body,#root{background:#fff;margin:0}</style>
+    <script>
+      (() => {
+        let theme = 'day';
+        try { if (localStorage.getItem('nautilus.ui.theme') === 'night') theme = 'night'; } catch {}
+        document.documentElement.dataset.nautilusTheme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'night' ? '#0f1722' : '#ffffff';
+      })();
+    </script>
+    <style>
+      html,body,#root { margin:0; background:#fff }
+      html[data-nautilus-theme="night"],
+      html[data-nautilus-theme="night"] body:has(#root:empty),
+      html[data-nautilus-theme="night"] #root:empty,
+      html[data-nautilus-theme="night"] #root > .launch-screen { background:#0f1722 }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" as="font" href="/home/geometry-bold.woff2" type="font/woff2" crossorigin />
-    <link rel="preload" as="image" href="/home/standing.png" />
     <title>学海无涯 · Nautilus</title>
   </head>
   <body>

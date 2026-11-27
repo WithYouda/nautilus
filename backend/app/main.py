@@ -74,6 +74,9 @@ def create_app(
     python_executor=None,
     harness_runtime=None,
     defer_http_routes=False,
+    profile_registry=None,
+    profile_id="default",
+    profile_host=None,
 ) -> FastAPI:
     """provider_transport 仅供测试注入 httpx.MockTransport，生产路径保持为 None。"""
     app_settings = settings or Settings.from_env()
@@ -315,6 +318,7 @@ def create_app(
             logger.info("API access: http://%s:%s", address, app_settings.port)
         try:
             workspace_gate.ready=True
+            app.state.profiles.apply_registered_name(app.state.profile_id, database)
             if ai_run_manager.harness is not None:
                 from .harness_conversation import recover_device_runs
                 recover_device_runs(conversation_service)
@@ -363,6 +367,14 @@ def create_app(
         version=__version__,
         lifespan=lifespan,
     )
+    from .profile_workspaces import ProfileWorkspaces, ProfileRequests
+    app.state.profiles = profile_registry or ProfileWorkspaces(app_settings)
+    app.state.profile_id = profile_id
+    app.state.profile_host = profile_host
+    app.state.profile_sockets = set()
+    app.state.profile_requests = 0
+    app.state.profile_changing = False
+    app.state.pending_profile_id = None
     app.add_middleware(
         CORSMiddleware,
         allow_origin_regex=r"https?://[^/]+:5173$",
@@ -397,6 +409,9 @@ def create_app(
                     level='error' if status >= 500 else 'warning' if status >= 400 else 'info',
                     request_id=request.state.diagnostic_id, method=request.method, route=route,
                     status=status, code=f'HTTP_{status}', duration_ms=round((monotonic() - started) * 1000))
+
+    if profile_host:
+        app.add_middleware(ProfileRequests, state=app.state)
 
     from .sync_storage import SyncStorageError
     from fastapi.responses import JSONResponse

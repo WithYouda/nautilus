@@ -259,3 +259,45 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
 .search-inline-options{position:fixed;z-index:1200;margin:0;padding:3px;overflow:auto;overscroll-behavior:contain;box-shadow:0 3px 12px #26394320;font:14px/1.5 system-ui,sans-serif}
 .search-inline-options [role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;padding:6px 10px;box-sizing:border-box;border-radius:6px;cursor:pointer}
 .search-inline-options [role=option]:hover,.search-inline-options .is-highlighted{background:#f1f5fa}
+
+/* SearchSelect portals its list into the owning drawer layer. */
+.sp-surface {
+  --v4-link:var(--slate-deep); --v4-input:#fafcfd; --v4-error:#ae3426;
+  --v4-cut:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+  --ink:var(--sc-ink); --muted:var(--sc-muted); --line:var(--sc-set-box-border);
+  --paper:var(--sc-set-box-bg); --paper-soft:var(--sc-set-bg); --accent-dark:var(--v4-link);
+}
+[data-nautilus-theme=night] .sp-surface {--v4-link:#80bfe9;--v4-input:#111b27;--v4-error:#ff806a;color-scheme:dark}
+.sp-surface svg {flex-shrink:0}
+.sp-surface svg:not([width]) {width:18px}
+.sp-surface svg:not([height]) {height:18px}
+.sp-surface .search-inline-select,.sp-surface .search-inline-options {background:var(--v4-input);border-color:var(--sc-set-box-bot);border-radius:0;color:var(--sc-ink)}
+.sp-surface .search-inline-options {padding:3px;background:var(--sc-set-box-bg);box-shadow:0 5px 16px #0002}
+.sp-surface .search-inline-options [role=option] {display:flex;align-items:center;justify-content:space-between;gap:8px;height:38px;min-height:38px;padding:4px 9px;font:500 13px/1.3 var(--sans-zh);color:var(--sc-ink)}
+.sp-surface .search-inline-options [role=option]:is(:hover,.is-highlighted) {background:var(--sc-set-bg)}
+.sp-surface .search-inline-options [aria-selected=true] {color:var(--v4-link)}
+.sp-surface .search-inline-options [aria-disabled=true] {color:var(--sc-muted)}
+.sp-surface .search-inline-options svg,.sp-surface .search-inline-select svg {width:15px;height:15px;flex:none}
+:is(.search-settings-dialog,.search-add-dialog).sp-surface {
+  --search-blue:var(--v4-link);--search-selected:color-mix(in srgb,var(--v4-link) 10%,var(--sc-set-box-bg));
+  --search-selected-border:var(--v4-link);color:var(--sc-ink);background:var(--sc-set-bg);font-family:var(--sans-zh)
+}
+.sp-surface .search-settings-header {min-height:52px;padding:5px 10px;background:var(--sc-set-head-bg);border-bottom:1.5px solid var(--sc-set-head-line)}
+.sp-surface .search-settings-header h2 {font-size:18.5px;color:var(--sc-ink)}
+.sp-surface .search-settings-header h2::before,.provider-page .provider-head h2::before,.sp-surface.pm-form header h2::before {content:"";display:inline-block;width:5px;height:16px;transform:skewX(-18deg);margin-right:9px;background:var(--red-bright)}
+.sp-surface .search-service-list {gap:0}
+.sp-surface :is(.search-service-card,.search-disclosure,.search-config-section,.search-catalog-choice) {border:1px solid var(--sc-set-box-border);border-bottom-color:var(--sc-set-box-bot);border-radius:0;background:var(--sc-set-box-bg)}
+.sp-surface .search-service-select {padding:9px 12px}
+.sp-surface :is(.search-service-mark,.search-capabilities>.is-default,.search-language) {border-radius:0;background:var(--sc-r5-under);color:var(--v4-link)}
+.sp-surface .search-service-mark {width:34px;height:34px;flex-basis:34px;font-size:19px}
+.sp-surface .search-catalog-choice.is-selected {border-color:var(--v4-link);background:var(--search-selected)}
+.sp-surface .search-icon-button {color:var(--v4-link)}
+.sp-surface .search-icon-button:hover {background:var(--sc-set-row-hover)}
+.sp-surface .search-settings-actions {background:var(--sc-set-head-bg);border-color:var(--sc-set-box-border);padding:10px 14px max(12px,env(safe-area-inset-bottom))}
+.sp-surface .search-primary-button,.sp-surface .search-secondary-button {border-radius:0;min-height:36px;padding:6px 13px}
+.sp-surface .search-primary-button {background:var(--slate-deep);color:white;clip-path:var(--v4-cut)}
+.sp-surface .search-secondary-button {border:1px solid var(--sc-set-box-border);background:var(--sc-set-box-bg);color:var(--sc-ink)}
+.sp-surface.search-settings-dialog :is(input:not([type=checkbox]),textarea,select,.search-secret-row) {background:var(--v4-input);color:var(--sc-ink);border-color:var(--sc-set-box-bot);border-radius:0}
+.sp-surface .search-config-section {padding:12px}
+.sp-surface .search-switch {background:var(--sc-rest-line)}
+.sp-surface .search-switch[aria-checked=true] {background:var(--slate-deep)}

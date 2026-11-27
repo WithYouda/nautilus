@@ -29,3 +29,41 @@
 @media (max-width: 600px) { .diagnostic-toolbar { gap: 6px; padding: 8px; } .diagnostic-entry { grid-template-columns: 74px 32px minmax(0,1fr); gap: 6px; } .diagnostic-entry > div { grid-column: 1 / -1; } }
 
 .diagnostic-launcher.button:hover:not(:disabled) { transform: none; }
+
+.diagnostic-panel.sp-surface {
+  border: 1px solid var(--sc-set-box-bot); border-radius: 0; background: var(--sc-set-bg); color: var(--sc-ink);
+}
+.diagnostic-panel .diagnostic-titlebar { background: var(--sc-set-head-bg); border-bottom: 2px solid var(--sc-set-head-line); }
+.diagnostic-panel .diagnostic-toolbar { background: var(--sc-set-box-bg); }
+.diagnostic-panel .diagnostic-filter { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.diagnostic-panel.sp-subpage .diagnostic-filter button { width: auto; min-height: 30px; padding: 3px 7px; font-size: 12px; }
+.diagnostic-panel .icon-button { color: var(--sp-link); background: transparent; }
+.diagnostic-panel .diagnostic-entries { background: var(--sc-set-box-bg); font-family: var(--num-font); }
+.diagnostic-panel .diagnostic-entry--error strong { color: var(--sp-danger); }
+.diagnostic-panel .diagnostic-entry--warning strong { color: var(--sp-link); }
+.diagnostic-panel .diagnostic-error-details summary { min-height: 26px; }
+.diagnostic-launcher.sp-surface { background: var(--sc-set-box-bg); color: var(--sp-link); border: 1px solid var(--sc-set-box-bot); }
+.diagnostic-settings .diagnostic-pill {
+  padding: 4px 11px; border: 1px solid var(--sc-set-box-border); background: var(--sc-set-box-bg); color: var(--sc-ink-2); font-size: 12px;
+}
+.diagnostic-settings .diagnostic-pill[aria-pressed=true] { background: var(--sp-selected); color: white; }
+.diagnostic-settings .diagnostic-recent-list { display: grid; gap: 6px; }
+.diagnostic-settings .diagnostic-recent-list > div { display: grid; gap: 4px; padding: 8px; border-left: 2px solid var(--sp-link); background: var(--sc-set-row-hover); }
+
+/* The non-modal log window's listbox is a portal immediately under the body. */
+.diagnostic-panel:has(.diagnostic-filter [aria-expanded=true]) ~ .search-inline-options {
+  border-radius: 0; padding: 3px; background: #fff; border-color: #c3ced9; color: #1a1e24;
+}
+.diagnostic-panel:has(.diagnostic-filter [aria-expanded=true]) ~ .search-inline-options [role=option] {
+  min-height: 38px; border-radius: 0; padding: 4px 9px; font-size: 13px;
+}
+.diagnostic-panel:has(.diagnostic-filter [aria-expanded=true]) ~ .search-inline-options svg { width: 15px; height: 15px; flex: none; }
+[data-nautilus-theme=night] .diagnostic-panel:has(.diagnostic-filter [aria-expanded=true]) ~ .search-inline-options {
+  background: #172333; border-color: #34465b; color: #eef3f8;
+}
+[data-nautilus-theme=night] .diagnostic-panel:has(.diagnostic-filter [aria-expanded=true]) ~ .search-inline-options [role=option]:is(:hover,.is-highlighted) { background: #223246; }
+.diagnostic-settings .diagnostic-recent-list { max-height: 320px; overflow-y: auto; }
+.diagnostic-settings .diagnostic-log-meta { display: flex; align-items: center; gap: 6px; color: var(--sc-muted); font: 500 11px var(--num-font); }
+.diagnostic-settings .diagnostic-log-meta time { margin-left: auto; }
+.diagnostic-settings .diagnostic-level { font-weight: 700; color: var(--sp-link); }
+.diagnostic-settings .diagnostic-level.is-error,.diagnostic-settings .diagnostic-level.is-warning { color: var(--sp-danger); }

@@ -1,0 +1,6 @@
+<resources>
+    <style name="LocalWorkspace" parent="LocalHomeBase">
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

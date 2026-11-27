@@ -97,7 +97,7 @@ final class HomeReadModel {
         String hash = context.getSharedPreferences("home-access", Context.MODE_PRIVATE).getString("sessionHash", "");
         if (hash == null || !hash.matches("[0-9a-f]{64}")) return null;
         File base = context.getFilesDir().getCanonicalFile();
-        File root = workspace(base);
+        File root = resolveWorkspace(base);
         if (root == null) return null;
         File mainFile = child(root, "nautilus.sqlite3"), learningFile = child(root, "learning.sqlite3");
         if (!mainFile.isFile() || !learningFile.isFile()) return null;
@@ -122,7 +122,7 @@ final class HomeReadModel {
             T result = reader.read(main, learning, owner, prefs);
             // data_version compares successive observations on these same read-only
             // connections, including external WAL commits. Inodes also detect file replacement.
-            if (!root.equals(workspace(base)) || !sameFile(mainFile, mainStat) || !sameFile(learningFile, learningStat)
+            if (!root.equals(resolveWorkspace(base)) || !sameFile(mainFile, mainStat) || !sameFile(learningFile, learningStat)
                     || !ready(root, mainFile) || !ready(root, learningFile) || !prefs.getString("digest").equals(digest(secrets))
                     || !hash.equals(context.getSharedPreferences("home-access", Context.MODE_PRIVATE).getString("sessionHash", ""))
                     || !owner.equals(scalar(main, session, hash)) || !mainVersion.equals(scalar(main, "PRAGMA data_version"))
@@ -147,17 +147,35 @@ final class HomeReadModel {
         return path;
     }
 
-    private static File workspace(File base) throws Exception {
+    static String activeProfileId(File base) throws Exception {
+        File index = child(base, "business-workspace/profiles.json");
+        if (!index.exists()) return "default";
+        JSONObject registry = json(index);
+        if (!Integer.valueOf(1).equals(registry.opt("version"))) throw new IOException("Invalid profile registry");
+        String id = registry.has("active_profile_id") ? registry.getString("active_profile_id") : "default";
+        if ("default".equals(id)) return id;
+        if (id.matches("[A-Za-z0-9_-]{1,64}")) {
+            JSONArray profiles = registry.getJSONArray("profiles");
+            for (int i = 0; i < profiles.length(); i++) {
+                if (id.equals(profiles.getJSONObject(i).opt("id"))) return id;
+            }
+        }
+        throw new IOException("Unknown active profile");
+    }
+
+    static File resolveWorkspace(File base) throws Exception {
+        String id = activeProfileId(base);
+        if (!"default".equals(id)) return child(base, "business-workspace/profiles/" + id);
         if (child(base, "initial-import-pending.json").exists()) return null;
         File pointer = child(base, "active-workspace.json");
         String name = "business-workspace";
         if (pointer.exists()) {
             JSONObject item = json(pointer);
-            String format = "business-workspace|imported-workspaces/[a-f0-9]{32}";
-            if (item.length() != 4 || !Integer.valueOf(1).equals(item.get("version"))
-                    || !"active".equals(item.get("phase")) || !item.getString("previous").matches(format)) return null;
-            name = item.getString("workspace");
-            if (!name.matches(format)) return null;
+            String fmt = "business-workspace|imported-workspaces/[a-f0-9]{32}";
+            if (item.length() != 4 || !Integer.valueOf(1).equals(item.opt("version"))
+                    || !"active".equals(item.opt("phase")) || !item.optString("previous").matches(fmt)) return null;
+            name = item.optString("workspace");
+            if (!name.matches(fmt)) return null;
         }
         return child(base, name);
     }

@@ -425,6 +425,37 @@ def restart_for_import(directory, web_root, token, gateway_origin=None):
     return start(directory, web_root, gateway_origin=gateway_origin)
 
 
+def switch_profile(directory, web_root, profile_id, gateway_origin=None):
+    """Trusted bridge consumes the target approved by the authenticated HTTP route."""
+    directory = Path(directory).resolve()
+    target = str(profile_id)
+    with _lock:
+        state = _state
+        if state is None or state.get('stopping') or 'application' not in state:
+            raise RuntimeError('用户切换已失效。')
+        app_state = state['application'].state
+        registry = app_state.profiles
+        if registry.root != directory / 'business-workspace' or app_state.pending_profile_id != target:
+            raise RuntimeError('用户切换已失效。')
+        previous = app_state.profile_id
+        app_state.pending_profile_id = None
+        state['stopping'] = True
+    stop()
+    try:
+        registry.select(target, previous=previous)
+        return start(directory, web_root, gateway_origin=gateway_origin)
+    except Exception:
+        from app.profile_workspaces import active_profile_id
+        stop()
+        if active_profile_id(registry.root) == target:
+            registry.select(previous, previous=target)
+        # The gateway must attach even after rollback: the restored server
+        # may have been assigned a different local port and session cookie.
+        launch = json.loads(start(directory, web_root, gateway_origin=gateway_origin))
+        launch['notice'] = '切换失败，已返回原用户。'
+        return json.dumps(launch, ensure_ascii=False)
+
+
 def _mount_shared_interface(application, web_root):
     if not (Path(web_root) / 'index.html').is_file():
         return
@@ -514,7 +545,7 @@ def _run(directory, web_root, state, configure, gateway_origin=None):
             failed_stage = state['stage']
             state['stage'] = 'import rollback'
             from app.initial_import_workspace import rollback_initial_import_startup
-            if not rollback_initial_import_startup(directory):
+            if state.get('profile_id') != 'default' or not rollback_initial_import_startup(directory):
                 state['stage'] = failed_stage
                 raise
             state['notice'] = '导入未完成，原内容已保留。'
@@ -546,16 +577,24 @@ async def _serve(directory, web_root, state, configure, gateway_origin=None):
 
     from app.initial_import_control import apply_pending_import, cleanup_import_staging
     from app.initial_import_workspace import active_workspace, finish_initial_import_startup, rollback_initial_import_startup
+    from app.profile_workspaces import ProfileWorkspaces, active_profile_id, resolve_active_data_dir
     advance('workspace')
+    registry_root = directory / 'business-workspace'
+    profile_id = active_profile_id(registry_root)
+    state['profile_id'] = profile_id
     try:
-        imported = apply_pending_import(directory, credential_store_factory=_credential_type(), has_drafts=_has_import_drafts)
+        imported = profile_id == 'default' and apply_pending_import(directory, credential_store_factory=_credential_type(), has_drafts=_has_import_drafts)
         if imported: state['notice'] = '学习数据已导入。'
     except Exception:
         rollback_initial_import_startup(directory)
         state['notice'] = '导入未完成，原内容已保留。'
         imported = False
-    cleanup_import_staging(directory)
-    root = active_workspace(directory)
+    if profile_id == 'default':
+        cleanup_import_staging(directory)
+    default_root = active_workspace(directory)
+    root = resolve_active_data_dir(registry_root, default_dir=default_root)
+    if profile_id != 'default' and not all((root / name).is_file() for name in ('nautilus.sqlite3', 'learning.sqlite3')):
+        raise RuntimeError('用户数据无法打开。')
     root.mkdir(exist_ok=True)
     state['root'] = root
     advance('database')
@@ -565,10 +604,12 @@ async def _serve(directory, web_root, state, configure, gateway_origin=None):
         from app.learning_production import upgrade_learning_database
         upgrade_learning_database(root/'learning.sqlite3', root/'backups/schema', authorized=True)
         _write_startup_verified(root, migrations)
-    settings = Settings(data_dir=root, database_path=root/'nautilus.sqlite3', migrations_dir=migrations,
-                        runtime_token_path=root/'runtime/access-token', host='127.0.0.1', port=0,
+    default_settings = Settings(data_dir=default_root, database_path=default_root/'nautilus.sqlite3', migrations_dir=migrations,
+                        runtime_token_path=default_root/'runtime/access-token', host='127.0.0.1', port=0,
                         session_ttl_seconds=28800, session_cookie_max_age_seconds=315360000,
-                        cookie_secure=False, learning_database_path=root/'learning.sqlite3')
+                        cookie_secure=False, learning_database_path=default_root/'learning.sqlite3')
+    registry = ProfileWorkspaces(default_settings, root=registry_root)
+    settings = registry.settings(profile_id)
     advance('application')
     AndroidCredentials = _credential_type()
     def resume_sync(materials, gate, identity):
@@ -601,7 +642,8 @@ async def _serve(directory, web_root, state, configure, gateway_origin=None):
     advance('create-app')
     application = create_app(settings, credential_store_factory=AndroidCredentials, python_executor=python_executor,
                              harness_runtime=harness,
-                             defer_http_routes=True,
+                             defer_http_routes=True, profile_registry=registry,
+                             profile_id=profile_id, profile_host='android',
                              sync_runtime_factory=resume_sync, obsidian_service_factory=AndroidObsidianService)
     from app.warm_projection import WarmProjection, canonical_cache_key, is_cacheable_path
     warm = WarmProjection(root, root/'nautilus.sqlite3', root/'learning.sqlite3', root/'runtime/credentials/secrets.enc')
@@ -681,8 +723,9 @@ async def _serve(directory, web_root, state, configure, gateway_origin=None):
         device_name=str(jclass('android.os.Build').MODEL), read_inventory=fresh_inventory,
         budget_bytes=lambda:shutil.disk_usage(directory).free // 2)
     from app.initial_import_control import InitialImportControl
-    application.state.initial_import = InitialImportControl(application, directory,
-        credential_store_factory=AndroidCredentials, has_drafts=_has_import_drafts)
+    if profile_id == 'default':
+        application.state.initial_import = InitialImportControl(application, directory,
+            credential_store_factory=AndroidCredentials, has_drafts=_has_import_drafts)
     cleanup = await configure(application, settings, root, origin) if configure else None
     state.update(origin=origin)
     from app.generation_activity import watch as watch_answers
@@ -698,7 +741,8 @@ async def _serve(directory, web_root, state, configure, gateway_origin=None):
     clock.on_change = clock_changed
     clock.expire()
     clock.notify_change()
-    finish_initial_import_startup(directory)
+    if profile_id == 'default':
+        finish_initial_import_startup(directory)
     if imported:
         warm.clear()
     _drain_pending_native_runs(application, root)

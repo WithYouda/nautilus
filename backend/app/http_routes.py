@@ -8,7 +8,7 @@ from starlette.routing import Match
 
 
 ROUTERS = (
-    'diagnostics', 'initial_import', 'system', 'sync', 'auth',
+    'diagnostics', 'initial_import', 'system', 'sync', 'auth', 'profiles',
     'plans', 'layouts', 'learning', 'home', 'background_coach', 'coach_conversation',
     'outcome_graph', 'plan_organization', 'learning_paths', 'commitments',
     'commitments.feedback_router', 'practice', 'delayed_follow_up', 'provider_status', 'ai',
@@ -46,6 +46,7 @@ SIMPLE_PREFIX_OWNERS = (
     ('/api/diagnostics', frozenset(('diagnostics',))),
     ('/api/initial-import', frozenset(('initial_import',))),
     ('/api/sync', frozenset(('sync',))),
+    ('/api/profiles', frozenset(('profiles',))),
     ('/api/auth', frozenset(('auth',))),
     ('/api/me', frozenset(('auth',))),
     ('/api/plans', frozenset(('plans',))),

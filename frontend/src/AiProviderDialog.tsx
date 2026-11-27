@@ -61,7 +61,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
     try{localStorage.setItem(orderKey,JSON.stringify(keys));}catch{setError('排序未能保存到本机');}
   }
   const exit=()=>{if(target)back.current?.();else if(sorting)setSorting(false);else onClose();};
-  return <><ComposerDrawer open onClose={exit} title="AI 提供方设置" className="provider-page" layerClassName="provider-page-layer">
+  return <><ComposerDrawer open onClose={exit} title="AI 提供方设置" className="provider-page sp-surface" layerClassName="provider-page-layer sp-surface">
     <div className="provider-list-page" hidden={!!target}>
       <header className="provider-head"><button type="button" aria-label="关闭 AI 提供方设置" onClick={onClose}><ArrowLeft/></button><h2>模型提供方</h2>
         <button type="button" aria-label="统一内置工具" onClick={()=>setToolsOpen(true)}><Wrench/></button>
@@ -85,7 +85,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
       onDeleted={()=>{changed(profiles.filter(p=>p.id!==target.profile?.id));setTarget(null);}}/>}
   </ComposerDrawer>
   {toolsOpen&&<HostedToolSettings onClose={()=>setToolsOpen(false)}/>}
-  <ComposerDrawer open={sheet!==null} onClose={()=>setSheet(null)} title={sheet==='import'?'导入提供方':'添加提供方'} className="provider-sheet" layerClassName="provider-sheet-layer">
+  <ComposerDrawer open={sheet!==null} onClose={()=>setSheet(null)} title={sheet==='import'?'导入提供方':'添加提供方'} className="provider-sheet sp-surface" layerClassName="provider-sheet-layer sp-surface">
     <h2>{sheet==='import'?'导入提供方':'添加提供方'}</h2>
     {sheet==='import'?<ProviderImportPanel onRead={imported=>{setSheet(null);setQuery('');setTarget({key:'import',imported});}}/>:
       <div className="provider-type-list">{customTypes.map(p=><button key={p.name} onClick={()=>{setSheet(null);setQuery('');setTarget({key:'new',preset:{...p,name:'',protocol:p.name==='OpenAI'?'openai_compatible':p.protocol}});}}><ProviderMark preset={p} name={p.name}/><strong>{p.name}</strong><ChevronRight size={17}/></button>)}</div>}

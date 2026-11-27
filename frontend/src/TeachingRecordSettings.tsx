@@ -17,8 +17,9 @@ function checkFailure(kinds: string[]): string {
   return '部分检查未完成，可稍后重试。';
 }
 
-export default function TeachingRecordSettings({ provider }: { provider: AiProvider | null }) {
-  const [expanded, setExpanded] = useState(false);
+export default function TeachingRecordSettings({ provider, fixedModel }: { provider: AiProvider | null; fixedModel?: string }) {
+  const embedded = fixedModel !== undefined;
+  const [expanded, setExpanded] = useState(!embedded);
   const [providers, setProviders] = useState<AiProvider[]>([]);
   const [modelKey, setModelKey] = useState('');
   const [support, setSupport] = useState<TeachingSupport | null>(null);
@@ -36,6 +37,11 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
 
   useEffect(() => {
     if (!expanded) return;
+    if (fixedModel !== undefined) {
+      setProviders(provider ? [provider] : []);
+      setModelKey(provider && fixedModel ? provider.id+'::'+fixedModel : '');
+      return;
+    }
     let active = true;
     setLoadingModels(true); setError('');
     void listAiProviders().then(profiles => {
@@ -51,13 +57,13 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : '无法读取模型。'); })
       .finally(() => { if (active) setLoadingModels(false); });
     return () => { active = false; };
-  }, [expanded, provider?.id, provider?.default_model_id]);
+  }, [expanded, provider, fixedModel]);
 
   useEffect(() => {
     const epoch = ++generation.current;
     pending.current?.abort(); pending.current = null;
     setSupport(null); setNotice(''); setBusy(false); setLoadingSupport(false);
-    if (!expanded || !modelKey) return;
+    if (!expanded || !modelKey || (embedded && !selected)) return;
     const [providerId, modelId] = modelKey.split('::');
     const controller = new AbortController();
     pending.current = controller;
@@ -72,7 +78,7 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
       if (pending.current === controller) pending.current = null;
     });
     return () => { ++generation.current; controller.abort(); };
-  }, [expanded, modelKey]);
+  }, [expanded, modelKey, embedded, selected?.key]);
 
   useEffect(() => () => { ++generation.current; pending.current?.abort(); }, []);
 
@@ -98,23 +104,23 @@ export default function TeachingRecordSettings({ provider }: { provider: AiProvi
     }
   }
 
-  return <details open className="teaching-record-settings" onToggle={event => {
+  return <details open={expanded} className="teaching-record-settings" onToggle={event => {
     const next = event.currentTarget.open;
     if (!next) { ++generation.current; pending.current?.abort(); }
     setExpanded(next);
   }}>
-    <summary>教学记录</summary>
+    <summary>{embedded ? '教学状态支持' : '教学记录'}</summary>
     {expanded && <>
-      {loadingModels ? <p role="status">正在读取模型…</p> : models.length ? <>
-        <label className="field"><span>检查模型</span><InlineChoices label="检查模型" value={modelKey} onChange={chosen => {
+      {loadingModels ? <p role="status">正在读取模型…</p> : (embedded ? selected : models.length) ? <>
+        {!embedded && <label className="field"><span>检查模型</span><InlineChoices label="检查模型" value={modelKey} onChange={chosen => {
           ++generation.current; pending.current?.abort(); setModelKey(chosen); setError('');
-        }}>{models.map(item => <option key={item.key} value={item.key}>{item.provider.display_name} · {item.model.display_name}</option>)}</InlineChoices></label>
+        }}>{models.map(item => <option key={item.key} value={item.key}>{item.provider.display_name} · {item.model.display_name}</option>)}</InlineChoices></label>}
         {loadingSupport ? <p role="status">正在读取支持状态…</p> : support && <>
           <p>普通对话：{supportLabels[support.plain]}<br />外部搜索和知识库：{supportLabels[support.tools]}</p>
         </>}
         <button className="button button--quiet" type="button" disabled={!selected || loadingSupport || busy} onClick={() => void check()}>{busy ? '正在检查…' : '检查支持'}</button>
         <small className="form-hint">发送两次简短检查，不使用对话内容。</small>
-      </> : <p>请先在提供方设置中添加可用模型。</p>}
+      </> : <p>{embedded ? '请先保存并启用这个模型。' : '请先添加可用模型。'}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </>}

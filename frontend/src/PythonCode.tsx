@@ -1,3 +1,4 @@
+import './styles/settings-subpages.css';
 import {InlineChoices} from './SearchSelect';
 import { Play } from 'lucide-react';
 import { CopyMessageButton } from './LearningRoomLayout';
@@ -15,7 +16,25 @@ export function PythonSettings(){
  const [value,setValue]=useState<PythonConfig|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{void getPython().then(setValue).catch(e=>setError(e.message));},[]);
  const save=async(next:PythonConfig)=>{setBusy(true);setError('');try{setValue(await configurePython(next));}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- return <section><h3>扩展能力</h3><label className="python-enable"><input type="checkbox" checked={value?.enabled??false} disabled={!value||busy} onChange={e=>value&&void save({...value,enabled:e.target.checked})}/>Python 代码</label><p className="form-hint">点击运行代码，查看输出与图表。支持 NumPy、pandas、Matplotlib。</p>{value&&!value.available&&<p role="status">运行环境尚未就绪。</p>}{value&&<details><summary>运行预算</summary><div className="python-budget"><label>等待时间（秒）<input aria-label="Python等待时间（秒）" type="number" min={1} max={300} value={value.timeout_seconds} onChange={e=>setValue({...value,timeout_seconds:Number(e.target.value)})}/></label>{value.memory_limit!==false&&<label>内存<InlineChoices label="内存" value={value.memory_mb} onChange={chosen =>setValue({...value,memory_mb:Number(chosen) as PythonConfig['memory_mb']})}>{[128,256,512,1024].map(m=><option key={m} value={m}>{m} MB</option>)}</InlineChoices></label>}<button type="button" className="button button--quiet" disabled={busy||value.timeout_seconds<1||value.timeout_seconds>300} onClick={()=>void save(value)}>保存运行预算</button></div><p className="form-hint">每次独立运行，不联网，不读取本机资料。停用会取消进行中的运行。</p></details>}{error&&<p role="alert">{error}</p>}</section>;
+ return <section className="python-settings sp-surface sp-subpage sp-stack">
+   <div className="sp-sec"><div className="sp-sec-head"><span><b>01</b> // Python 代码</span></div>
+     <div className="sp-card"><label className="sp-row">
+       <span className="sp-row-main"><span className="sp-row-title is-strong">允许运行 Python 代码</span><span className="sp-row-sub">支持 NumPy、pandas、Matplotlib</span></span>
+       <input className="sp-switch" aria-label="允许运行 Python 代码" type="checkbox" checked={value?.enabled ?? false} disabled={!value || busy} onChange={e => value && void save({...value, enabled:e.target.checked})} />
+     </label></div>
+   </div>
+   {value && !value.available && <p role="status">运行环境尚未就绪。</p>}
+   {value && <details className="sp-card sp-fold" open><summary>运行预算</summary>
+     <div className="python-settings-fields">
+       <label className="field"><span>等待时间（秒） · 1–300</span><input aria-label="Python等待时间（秒）" type="number" min={1} max={300} value={value.timeout_seconds} onChange={e=>setValue({...value,timeout_seconds:Number(e.target.value)})}/></label>
+       {value.memory_limit !== false && <label className="field"><span>内存</span><InlineChoices label="内存" value={value.memory_mb} onChange={chosen => setValue({...value, memory_mb:Number(chosen) as PythonConfig['memory_mb']})}>
+         {[128,256,512,1024].map(m => <option key={m} value={m}>{m} MB</option>)}</InlineChoices></label>}
+       <p className="sp-hint">离线独立运行，不读取本机资料。</p>
+       <button type="button" className="button button--quiet" disabled={busy || value.timeout_seconds < 1 || value.timeout_seconds > 300} onClick={() => void save(value)}>保存运行预算</button>
+     </div>
+   </details>}
+   {error && <p role="alert">{error}</p>}
+ </section>;
 }
 
 export function PythonCode({code}:{code:string}){
