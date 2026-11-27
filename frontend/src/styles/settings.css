@@ -95,13 +95,10 @@
 .app-settings-page .settings-profile {
   position:relative;z-index:2;min-height:86px;user-select:none;cursor:pointer;
   --dur:310ms;--ms:1;--snap:cubic-bezier(.22,.8,.34,1);
-  --rx:0deg;--ry:0deg;--px:50%;--py:50%;--bx:50%;--by:50%;
-  --po:0;--press-s:1;--ext-x:0px;--ext-y:2.1px;
-  --sh-x:0px;--sh-y:0px;--sh-k:1;--fx-btn:0px;--fy-btn:0px;
   will-change:transform;
 }
 .app-settings-page .settings-profile.is-selected {
-  transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--press-s));
+  transform:perspective(900px);
   cursor:default;
 }
 
@@ -110,13 +107,13 @@
 .app-settings-page .settings-profile.is-selected .thick-stack {display:block;opacity:1}
 .app-settings-page .settings-profile .thick-layer,
 .app-settings-page .settings-profile .shadow-umbra {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.app-settings-page .settings-profile .thick-l3 {transform:translate(calc(var(--ext-x) * 1.00),calc(var(--ext-y) * 1.00))}
-.app-settings-page .settings-profile .thick-l2 {transform:translate(calc(var(--ext-x) * 0.66),calc(var(--ext-y) * 0.66))}
-.app-settings-page .settings-profile .thick-l1 {transform:translate(calc(var(--ext-x) * 0.33),calc(var(--ext-y) * 0.33))}
+.app-settings-page .settings-profile .thick-l3 {transform:translateY(2.1px)}
+.app-settings-page .settings-profile .thick-l2 {transform:translateY(1.386px)}
+.app-settings-page .settings-profile .thick-l1 {transform:translateY(0.693px)}
 .app-settings-page .settings-profile .thick-l3 polygon {fill:#8c1b10}
 .app-settings-page .settings-profile .thick-l2 polygon {fill:#bd2818}
 .app-settings-page .settings-profile .thick-l1 polygon {fill:#e33d27}
-.app-settings-page .settings-profile .shadow-umbra {transform:translate(calc(var(--sh-x) * 0.62),calc(10px * var(--sh-k) + var(--sh-y) * 0.50));filter:blur(8px);will-change:transform}
+.app-settings-page .settings-profile .shadow-umbra {transform:translateY(10px);filter:blur(8px);will-change:transform}
 .app-settings-page .settings-profile .shadow-umbra polygon {fill:rgba(16,22,30,.36)}
 [data-nautilus-theme=night] .app-settings-page .settings-profile .shadow-umbra polygon {fill:rgba(0,0,0,.64)}
 
@@ -124,20 +121,22 @@
 .app-settings-page .profile-frame {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;--v4-wing-outline:var(--slate-deep)}
 .app-settings-page .prof-rest-svg {z-index:1;opacity:1}
 .app-settings-page .settings-profile.is-selected .prof-rest-svg {opacity:0}
-.app-settings-page .settings-profile.is-selected.anim-run .prof-rest-svg {opacity:1;animation:prof-wipe-out calc(var(--dur) * .96 * var(--ms)) var(--snap) both}
+.app-settings-page .settings-profile.is-selected.optics-run .prof-rest-svg {opacity:1;animation:prof-wipe-out calc(var(--dur) * .96 * var(--ms)) var(--snap) both}
+:root:not([data-nautilus-theme=night]) .app-settings-page .settings-profile.is-selected.optics-run .prof-rest-svg {--sc-rest-bg:var(--sc-bg)}
 .app-settings-page .prof-exp-svg {z-index:2;opacity:0}
 .app-settings-page .settings-profile.is-selected .prof-exp-svg {opacity:1}
-.app-settings-page .settings-profile.is-selected.anim-run .prof-exp-svg {animation:prof-wipe-in calc(var(--dur) * .96 * var(--ms)) var(--snap) both}
+.app-settings-page .settings-profile.is-selected.optics-run .thick-layer,
+.app-settings-page .settings-profile.is-selected.optics-run .prof-exp-svg {animation:prof-wipe-in calc(var(--dur) * .96 * var(--ms)) var(--snap) both}
 .app-settings-page .profile-wing {fill:#edf2f7}
 .app-settings-page .profile-wing-outline {fill:none;stroke:var(--v4-wing-outline);stroke-width:1.35}
 .app-settings-page .profile-top-line {stroke:var(--v4-wing-outline);stroke-width:1.2}
 .app-settings-page .profile-ribs {fill:var(--slate-deep)}
 .app-settings-page .profile-ribs polygon:first-child {opacity:.068}
 .app-settings-page .profile-ribs polygon:last-child {opacity:.112}
-.app-settings-page .settings-profile.is-selected.anim-run .profile-ribs {animation:prof-ribs-lock calc(var(--dur) * .68 * var(--ms)) var(--snap) calc(var(--dur) * .38 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .profile-ribs {animation:prof-ribs-lock calc(var(--dur) * .68 * var(--ms)) var(--snap) calc(var(--dur) * .38 * var(--ms)) both}
 .app-settings-page .profile-hatches line {stroke:rgba(37,85,122,.54);opacity:0}
 .app-settings-page .settings-profile.is-selected .profile-hatches line {opacity:1}
-.app-settings-page .settings-profile.is-selected.anim-run .profile-hatches line {animation:prof-hatch-strike calc(var(--dur) * .42 * var(--ms)) var(--snap) calc(var(--h-delay) * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .profile-hatches line {animation:prof-hatch-strike calc(var(--dur) * .42 * var(--ms)) var(--snap) calc(var(--h-delay) * var(--ms)) both}
 [data-nautilus-theme=night] .app-settings-page .profile-frame {--v4-wing-outline:rgba(132,198,246,.28)}
 [data-nautilus-theme=night] .app-settings-page .profile-wing {fill:var(--nt-exp-bg)}
 [data-nautilus-theme=night] .app-settings-page .profile-wing-outline {stroke-width:1.1}
@@ -145,34 +144,53 @@
 [data-nautilus-theme=night] .app-settings-page .profile-ribs {fill:white}
 [data-nautilus-theme=night] .app-settings-page .profile-hatches line {stroke:rgba(255,255,255,.50)}
 
-/* 12 Silky Optical Scan Blades (only active during anim-run) */
+/* 12 Silky Optical Scan Blades (only active during optical boot) */
 .app-settings-page .settings-profile .vfx-layer {display:none;position:absolute;inset:0;pointer-events:none;z-index:14;overflow:hidden;contain:layout style;clip-path:polygon(0 0,56% 0,60% 6.4%,99% 6.4%,93.4% 100%,0 100%)}
-.app-settings-page .settings-profile.is-selected.anim-run .vfx-layer {display:block}
+.app-settings-page .settings-profile.is-selected.optics-run .vfx-layer {display:block}
 .app-settings-page .settings-profile .blade {position:absolute;top:-14%;bottom:-14%;opacity:0;pointer-events:none;transform-origin:center;background:linear-gradient(90deg,rgba(220,229,239,.14) 0%,rgba(220,229,239,.88) 42%,rgba(255,255,255,.96) 100%);border-left:1.2px solid rgba(255,255,255,.92)}
 .app-settings-page .settings-profile .blade.alt {background:linear-gradient(90deg,rgba(100,145,180,.18) 0%,rgba(100,145,180,.78) 55%,rgba(224,238,250,.90) 100%);border-left-color:rgba(255,255,255,.85)}
 [data-nautilus-theme=night] .app-settings-page .settings-profile .blade {background:linear-gradient(90deg,rgba(23,35,51,.18) 0%,rgba(34,56,82,.82) 52%,rgba(132,206,252,.62) 100%);border-left-color:rgba(164,222,255,.56)}
 [data-nautilus-theme=night] .app-settings-page .settings-profile .blade.alt {background:linear-gradient(90deg,rgba(39,81,117,.22) 0%,rgba(58,118,168,.84) 52%,rgba(190,232,255,.78) 100%);border-left-color:rgba(186,230,255,.78)}
-.app-settings-page .settings-profile.is-selected.anim-run .blade {will-change:transform,opacity;animation:prof-blade-whip calc(var(--dur) * .62 * var(--ms)) cubic-bezier(.22,.78,.32,1) calc(var(--p) * var(--dur) * .56 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .blade {will-change:transform,opacity;animation:prof-blade-whip calc(var(--dur) * .62 * var(--ms)) cubic-bezier(.22,.78,.32,1) calc(var(--p) * var(--dur) * .56 * var(--ms)) both}
 
 /* L3 Metallic Optical Coating (DN2 Day Titanium & Night Tactical Steel-Blue) */
+/* Ordinary daylight coatings share a cutout. Night blends sample the slab behind each
+   coating independently, and the record panel sandwiches its content between planes. */
+:root:not([data-nautilus-theme=night]) .app-settings-page .settings-profile.is-selected .mat-fx {
+  display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  overflow: hidden; clip-path: polygon(0 0,56% 0,60% 6.4%,99% 6.4%,93.4% 100%,0 100%);
+}
+:root:not([data-nautilus-theme=night]) .app-settings-page .settings-profile.is-selected .mat-layer { clip-path: none; }
+/* Keep the polygon and blend on their original stacking plane; only the painted ink moves. */
+.app-settings-page .settings-profile .mat-ink {
+  position: absolute; top: 0; left: 0;
+  width: calc(100% * var(--mat-size, 1)); height: calc(100% * var(--mat-size, 1));
+  background-image: var(--mat-pigment); transform-origin: 0 0; opacity: 0;
+  will-change: transform, opacity;
+}
+.app-settings-page .settings-profile .mat-glare .mat-ink { height: auto; aspect-ratio: 1; }
 .app-settings-page .settings-profile .mat-fx {display:contents}
 .app-settings-page .settings-profile .mat-layer {display:none;position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0}
-.app-settings-page .settings-profile.is-selected .mat-layer {display:block;opacity:var(--po);clip-path:polygon(0 0,56% 0,60% 6.4%,99% 6.4%,93.4% 100%,0 100%)}
-.app-settings-page .settings-profile.is-selected .mat-texture {background-image:repeating-linear-gradient(124deg,rgba(52,126,192,.16) 0%,rgba(255,255,255,.42) 12%,rgba(215,53,32,.11) 24%,rgba(37,85,122,.13) 36%,rgba(52,126,192,.16) 48%);background-size:280% 280%;background-position:calc(var(--bx) * 1.8 - 40%) calc(var(--by) * 1.8 - 40%);opacity:calc(var(--po) * .72)}
-.app-settings-page .settings-profile.is-selected .mat-glare {background:radial-gradient(farthest-corner circle at var(--px) var(--py),rgba(255,255,255,.92) 4%,rgba(146,198,242,.26) 28%,rgba(215,53,32,.10) 52%,rgba(28,54,82,.08) 86%);opacity:calc(var(--po) * .78)}
-.app-settings-page .settings-profile.is-selected .mat-sheen {background:linear-gradient(118deg,transparent 24%,rgba(68,146,214,.20) 40%,rgba(255,255,255,.84) 50%,rgba(226,72,46,.17) 60%,transparent 74%);background-size:260% 260%;background-position:calc(var(--bx) * 2.0 - 50%) calc(var(--by) * 1.9 - 45%);opacity:calc(var(--po) * .86)}
+.app-settings-page .settings-profile.is-selected .mat-layer {display:block;opacity:1;clip-path:polygon(0 0,56% 0,60% 6.4%,99% 6.4%,93.4% 100%,0 100%)}
+.app-settings-page .settings-profile.is-selected.optics-run .mat-layer {animation:prof-mat-fade calc(var(--dur) * var(--ms)) ease-out}
+@keyframes prof-mat-fade {0%,35%{opacity:0}} /* The implicit endpoint uses each layer's themed opacity. */
+.app-settings-page .settings-profile.is-selected .mat-texture {--mat-pigment: repeating-linear-gradient(124deg,rgba(52,126,192,.16) 0%,rgba(255,255,255,.42) 12%,rgba(215,53,32,.11) 24%,rgba(37,85,122,.13) 36%,rgba(52,126,192,.16) 48%);--mat-size: 2.8;--mat-travel: 1.8 40 1.8 40;opacity: .72}
+.app-settings-page .settings-profile.is-selected .mat-glare {--mat-pigment: radial-gradient(closest-side circle at center,rgba(255,255,255,.92) 4%,rgba(146,198,242,.26) 28%,rgba(215,53,32,.10) 52%,rgba(28,54,82,.08) 86%);opacity: .78}
+.app-settings-page .settings-profile.is-selected .mat-sheen {--mat-pigment: linear-gradient(118deg,transparent 24%,rgba(68,146,214,.20) 40%,rgba(255,255,255,.84) 50%,rgba(226,72,46,.17) 60%,transparent 74%);--mat-size: 2.6;--mat-travel: 2.0 50 1.9 45;opacity: .86}
 .app-settings-page .settings-profile.is-selected .mat-rim {box-shadow:inset 0 1.6px 0 rgba(255,255,255,.96),inset 1.4px 0 0 rgba(255,255,255,.65),inset 0 -1.8px 0 rgba(215,53,32,.52);opacity:1}
-[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-texture {background-image:repeating-linear-gradient(124deg,rgba(82,148,208,.42) 0%,rgba(255,255,255,.20) 10%,rgba(224,62,38,.36) 20%,rgba(38,86,128,.34) 32%,rgba(82,148,208,.42) 42%);mix-blend-mode:color-dodge;opacity:calc(var(--po) * .62)}
-[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-glare {background:radial-gradient(farthest-corner circle at var(--px) var(--py),rgba(255,255,255,.78) 5%,rgba(170,212,248,.36) 22%,rgba(215,53,32,.18) 44%,rgba(8,12,18,.46) 90%);mix-blend-mode:overlay;opacity:var(--po)}
-[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-sheen {background:linear-gradient(118deg,transparent 24%,rgba(86,158,224,.40) 40%,rgba(255,255,255,.54) 49%,rgba(232,74,48,.36) 58%,transparent 72%);mix-blend-mode:color-dodge;opacity:calc(var(--po) * .66)}
+/* The polygon masks the ink visually. Clip its transformed scroll overflow with room for the antialiased edge. */
+[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-layer {overflow:clip;overflow-clip-margin:2px}
+[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-texture {--mat-pigment: repeating-linear-gradient(124deg,rgba(82,148,208,.42) 0%,rgba(255,255,255,.20) 10%,rgba(224,62,38,.36) 20%,rgba(38,86,128,.34) 32%,rgba(82,148,208,.42) 42%);mix-blend-mode:color-dodge;opacity: .62}
+[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-glare {--mat-pigment: radial-gradient(closest-side circle at center,rgba(255,255,255,.78) 5%,rgba(170,212,248,.36) 22%,rgba(215,53,32,.18) 44%,rgba(8,12,18,.46) 90%);mix-blend-mode:overlay;opacity: 1}
+[data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-sheen {--mat-size: 1;--mat-pigment: linear-gradient(118deg,transparent 24%,rgba(86,158,224,.40) 40%,rgba(255,255,255,.54) 49%,rgba(232,74,48,.36) 58%,transparent 72%);mix-blend-mode:color-dodge;opacity: .66}
 [data-nautilus-theme=night] .app-settings-page .settings-profile.is-selected .mat-rim {box-shadow:inset 0 1.6px 0 rgba(196,228,255,.78),inset 1.4px 0 0 rgba(255,255,255,.30),inset 0 -1.6px 0 rgba(255,86,62,.72);opacity:1}
 
 /* Bottom-Edge True 3D Frustum Hologram Projection (Scheme D — 100% synced with Home 3-card optics & boot timing!) */
 .app-settings-page .settings-profile .holo-proj-stage {display:none;position:absolute;inset:0;pointer-events:none;z-index:11;overflow:visible;opacity:0}
 .app-settings-page .settings-profile.is-selected .holo-proj-stage {display:block;opacity:1}
 .app-settings-page .settings-profile .holo-proj-svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.app-settings-page .settings-profile.is-selected.anim-run .proj-emitter-group {animation:prof-emitter-power-on calc(var(--dur) * .55 * var(--ms)) ease-out calc(var(--dur) * .34 * var(--ms)) both}
-.app-settings-page .settings-profile.is-selected.anim-run .proj-beam-group {animation:prof-beam-shoot-up calc(var(--dur) * .80 * var(--ms)) cubic-bezier(.2,.9,.3,1) calc(var(--dur) * .38 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .proj-emitter-group {animation:prof-emitter-power-on calc(var(--dur) * .55 * var(--ms)) ease-out calc(var(--dur) * .34 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .proj-beam-group {animation:prof-beam-shoot-up calc(var(--dur) * .80 * var(--ms)) cubic-bezier(.2,.9,.3,1) calc(var(--dur) * .36 * var(--ms)) both}
 .app-settings-page .settings-profile.is-selected .proj-cone-live {animation:prof-cone-voltage-hum 3.4s linear infinite}
 .app-settings-page .settings-profile.is-selected .proj-wave-1 {animation:prof-wave-rise 1.65s linear infinite}
 .app-settings-page .settings-profile.is-selected .proj-wave-2 {animation:prof-wave-rise 1.65s linear .55s infinite}
@@ -197,15 +215,15 @@
 :root:not([data-nautilus-theme=night]) .app-settings-page .holo-proj-svg [data-role=emitter-lens-l] {stroke:#df462e}
 :root:not([data-nautilus-theme=night]) .app-settings-page .holo-proj-svg [data-role=emitter-lens-r] {stroke:#d6e2ee}
 
-/* Card Inner, Smooth Grid-Rows Expansion & Top-Left Red Slash Alignment (100% synced with Home!) */
+/* The title and floating body take their final geometry before the cross-wipe. */
 .app-settings-page .profile-inner {position:relative;z-index:12;min-width:0;width:100%}
-.app-settings-page .settings-profile.is-selected.anim-run .profile-content-wake {animation:prof-wipe-in calc(var(--dur) * .94 * var(--ms)) var(--snap) calc(var(--dur) * .08 * var(--ms)) both}
-.app-settings-page .profile-head {position:relative;display:flex;align-items:center;gap:4px;min-height:86px;padding:9px 35% 9px 22px;transition:padding calc(var(--dur) * 1.02 * var(--ms)) var(--snap),min-height calc(var(--dur) * 1.02 * var(--ms)) var(--snap)}
+.app-settings-page .settings-profile.is-selected.optics-run .profile-content-wake {animation:prof-wipe-in calc(var(--dur) * .94 * var(--ms)) var(--snap) calc(var(--dur) * .08 * var(--ms)) both}
+.app-settings-page .profile-head {position:relative;display:flex;align-items:center;gap:4px;min-height:86px;padding:9px 35% 9px 22px}
 .app-settings-page .is-selected .profile-head {padding:16px 96px 8px 18px;min-height:68px;align-items:flex-start}
 .app-settings-page .prof-head-left {display:flex;align-items:flex-start;min-width:0;flex:1}
 .app-settings-page .prof-red-slash {width:0;height:24px;background:var(--red-bright);transform:skewX(-18deg);transform-origin:top center;margin-top:2px;margin-right:0;opacity:0;flex:none}
 .app-settings-page .is-selected .prof-red-slash {width:6px;margin-right:10px;opacity:1}
-.app-settings-page .is-selected.anim-run .prof-red-slash {animation:prof-slash-shear calc(var(--dur) * .56 * var(--ms)) cubic-bezier(.22,.86,.32,1) 0ms both}
+.app-settings-page .is-selected.optics-run .prof-red-slash {animation:prof-slash-shear calc(var(--dur) * .56 * var(--ms)) cubic-bezier(.22,.86,.32,1) 0ms both}
 .app-settings-page .profile-head button {background:none;border:0;color:var(--sc-ink);-webkit-tap-highlight-color:transparent}
 .app-settings-page .profile-identity {display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%;padding:0}
 .app-settings-page .profile-name-row {display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}
@@ -219,8 +237,8 @@
 .app-settings-page .profile-switch {position:absolute;right:1.6%;top:23%;bottom:4%;width:30%;display:flex;align-items:center;justify-content:center;gap:6px;font:650 13.5px var(--sans-zh);transition:opacity calc(var(--dur) * .28 * var(--ms)) ease,transform calc(var(--dur) * .55 * var(--ms)) var(--snap)}
 .app-settings-page .is-selected .profile-switch {opacity:0;transform:translateX(10px);pointer-events:none}
 
-/* Smooth Grid-Template-Rows Floating Expand (ZERO reflow on Settings sections below!) */
-.app-settings-page .profile-expand {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;opacity:0;transition:grid-template-rows calc(var(--dur) * 1.05 * var(--ms)) var(--snap),opacity calc(var(--dur) * .50 * var(--ms)) ease;min-width:0;width:100%}
+/* The 86px slot stays in the directory flow while this grid switches size once. */
+.app-settings-page .profile-expand {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;opacity:0;transition:opacity calc(var(--dur) * .50 * var(--ms)) ease;min-width:0;width:100%}
 .app-settings-page .settings-profile.is-selected .profile-expand {grid-template-rows:1fr;opacity:1}
 .app-settings-page .profile-expand-clip {overflow:visible;min-height:0;min-width:0;width:100%}
 .app-settings-page .settings-profile:not(.is-selected) .profile-expand-clip {overflow:hidden}
@@ -228,21 +246,21 @@
 /* Rule, Dossier & Bottom-Right Floating Hologram "切换用户" Button */
 .app-settings-page .prof-rule {height:1px;margin:2px 26px 0 18px;background:rgba(26,34,43,.15);transform-origin:left center}
 [data-nautilus-theme=night] .app-settings-page .prof-rule {background:rgba(255,255,255,.22)}
-.app-settings-page .is-selected.anim-run .prof-rule {animation:prof-rule-draw calc(var(--dur) * .68 * var(--ms)) var(--snap) calc(var(--dur) * .14 * var(--ms)) both}
+.app-settings-page .is-selected.optics-run .prof-rule {animation:prof-rule-draw calc(var(--dur) * .68 * var(--ms)) var(--snap) calc(var(--dur) * .14 * var(--ms)) both}
 .app-settings-page .prof-dossier-wrap {position:relative;padding:10px 26px 58px 18px}
 .app-settings-page .profile-dossier {position:relative;margin:0;padding:0;display:grid;gap:7px}
 .app-settings-page .profile-dossier>div {display:flex;align-items:baseline;gap:10px;min-height:22px}
 .app-settings-page .profile-dossier dt {width:82px;flex:none;font-size:12px;color:var(--sc-muted);white-space:nowrap}
 .app-settings-page .profile-dossier dt i {font:700 10px var(--num-font);margin-right:5px;color:var(--red);font-style:normal}
-.app-settings-page .profile-dossier dd {margin:0;min-width:0;font:600 13px/1.55 var(--sans-zh);overflow-wrap:anywhere}
+.app-settings-page .profile-dossier dd {margin:0;min-width:0;font:600 13px/1.55 var(--sans-zh);white-space:pre-wrap;overflow-wrap:anywhere}
 .app-settings-page .profile-dossier>div:last-child dd {color:var(--v4-link)}
-.app-settings-page .profile-dossier dd span {white-space:pre;animation:profile-letter 11ms linear both}
+.app-settings-page .settings-profile.is-selected.anim-run .profile-dossier dd {animation:profile-row-reveal calc(var(--chars) * 11ms) steps(var(--chars),end) var(--row-delay) backwards}
 .app-settings-page .profile-dossier .dossier-number {font:750 14.5px var(--num-font);color:var(--red-bright)}
 
 .app-settings-page .profile-holo-footer {position:absolute;right:24px;bottom:14px;z-index:16}
 .app-settings-page .profile-holo-footer .exp-cta-portal {position:relative;flex:none;overflow:visible}
 .app-settings-page .profile-holo-footer .holo-boot-wrap {position:relative;display:inline-block;overflow:visible}
-.app-settings-page .profile-holo-footer .holo-parallax-wrap {position:relative;display:inline-block;transform:translate(var(--fx-btn),var(--fy-btn));will-change:transform}
+.app-settings-page .profile-holo-footer .holo-parallax-wrap {position:relative;display:inline-block;will-change:transform}
 .app-settings-page .profile-holo-footer .holo-unit {position:relative;display:inline-block;overflow:visible;filter:drop-shadow(0 3px 9px rgba(215,53,32,.30))}
 [data-nautilus-theme=night] .app-settings-page .profile-holo-footer .holo-unit {filter:drop-shadow(0 0 10px rgba(255,62,36,.48))}
 .app-settings-page .profile-holo-footer .holo-ghost {position:absolute;inset:0;z-index:6;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;font:700 13.5px var(--sans-zh);letter-spacing:.04em;white-space:nowrap;pointer-events:none;opacity:0;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);-webkit-mask-image:repeating-linear-gradient(0deg,#000 0px,#000 2px,rgba(0,0,0,.65) 2px,rgba(0,0,0,.65) 3px);mask-image:repeating-linear-gradient(0deg,#000 0px,#000 2px,rgba(0,0,0,.65) 2px,rgba(0,0,0,.65) 3px)}
@@ -251,12 +269,12 @@
 .app-settings-page .profile-holo-footer .holo-ghost-cyan {background:rgba(226,236,246,.76);color:#1d2834;box-shadow:inset 0 0 8px rgba(255,255,255,.92)}
 [data-nautilus-theme=night] .app-settings-page .profile-holo-footer .holo-ghost-red {mix-blend-mode:screen;background:rgba(255,62,36,.48);color:#ffd4cc;box-shadow:inset 0 0 10px rgba(255,76,52,.90)}
 [data-nautilus-theme=night] .app-settings-page .profile-holo-footer .holo-ghost-cyan {mix-blend-mode:screen;background:rgba(54,212,255,.42);color:#c8f5ff;box-shadow:inset 0 0 10px rgba(72,224,255,.85)}
-.app-settings-page .settings-profile.is-selected.anim-run .holo-unit {transform-origin:40% 65%;animation:prof-holo-materialize calc(var(--dur) * .92 * var(--ms)) cubic-bezier(.18,.92,.28,1) calc(var(--dur) * .42 * var(--ms)) both}
-.app-settings-page .settings-profile.is-selected.anim-run .holo-ghost-cyan {animation:prof-holo-boot-cyan calc(var(--dur) * .96 * var(--ms)) ease-out calc(var(--dur) * .44 * var(--ms)) both}
-.app-settings-page .settings-profile.is-selected.anim-run .holo-ghost-red {animation:prof-holo-boot-red calc(var(--dur) * .96 * var(--ms)) ease-out calc(var(--dur) * .44 * var(--ms)) both}
-.app-settings-page .settings-profile.is-selected:not(.anim-run) .holo-unit {animation:prof-float-hum 3.6s ease-in-out infinite}
-.app-settings-page .settings-profile.is-selected:not(.anim-run) .holo-ghost-cyan {animation:prof-glitch-cyan 3.6s linear infinite}
-.app-settings-page .settings-profile.is-selected:not(.anim-run) .holo-ghost-red {animation:prof-glitch-red 3.6s linear infinite}
+.app-settings-page .settings-profile.is-selected.optics-run .holo-unit {transform-origin:40% 65%;animation:prof-holo-materialize calc(var(--dur) * .92 * var(--ms)) cubic-bezier(.18,.92,.28,1) calc(var(--dur) * .36 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .holo-ghost-cyan {animation:prof-holo-boot-cyan calc(var(--dur) * .96 * var(--ms)) ease-out calc(var(--dur) * .44 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected.optics-run .holo-ghost-red {animation:prof-holo-boot-red calc(var(--dur) * .96 * var(--ms)) ease-out calc(var(--dur) * .44 * var(--ms)) both}
+.app-settings-page .settings-profile.is-selected:not(.optics-run) .holo-unit {animation:prof-float-hum 3.6s ease-in-out infinite}
+.app-settings-page .settings-profile.is-selected:not(.optics-run) .holo-ghost-cyan {animation:prof-glitch-cyan 3.6s linear infinite}
+.app-settings-page .settings-profile.is-selected:not(.optics-run) .holo-ghost-red {animation:prof-glitch-red 3.6s linear infinite}
 .app-settings-page .profile-exp-cta {
   position:relative;z-index:5;border:0;height:36px;min-width:116px;padding:0 16px;
   display:inline-flex;align-items:center;justify-content:center;
@@ -288,7 +306,7 @@
 [data-nautilus-theme=night] .app-settings-page .profile-holo-footer .holo-laser-rim .rim-glow {stroke:rgba(255,92,66,.78);stroke-width:2.2}
 [data-nautilus-theme=night] .app-settings-page .profile-holo-footer .holo-laser-rim .rim-core {stroke:rgba(164,236,255,.95);stroke-width:1.15}
 
-@keyframes profile-letter {0%{opacity:0}100%{opacity:1}}
+@keyframes profile-row-reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0% 0 0)}}
 @keyframes prof-wipe-in {0%{clip-path:polygon(0 0,0% 0,-14% 100%,0 100%)}100%{clip-path:polygon(0 0,114% 0,100% 100%,0 100%)}}
 @keyframes prof-wipe-out {0%{clip-path:polygon(0% 0,100% 0,100% 100%,-14% 100%);opacity:1}96%{clip-path:polygon(114% 0,100% 0,100% 100%,100% 100%);opacity:1}100%{clip-path:polygon(114% 0,100% 0,100% 100%,100% 100%);opacity:0}}
 @keyframes prof-blade-whip {0%{opacity:0;transform:skewX(-14deg) scaleX(.14) translateX(-6px)}28%{opacity:.92;transform:skewX(-14deg) scaleX(1.06) translateX(0)}66%{opacity:.70;transform:skewX(-14deg) scaleX(1) translateX(2px)}100%{opacity:0;transform:skewX(-14deg) scaleX(.84) translateX(6px)}}
@@ -347,7 +365,7 @@
 .app-settings-page .settings-detail :is(summary,.button--quiet) {color:var(--v4-link)}
 .app-settings-page .settings-save {background:var(--sc-set-head-bg);border-color:var(--sc-set-box-border)}
 .app-settings-page .settings-save button {border-radius:0;clip-path:var(--v4-cut);background:var(--slate-deep)}
-@media(prefers-reduced-motion:reduce) {.app-settings-page .settings-profile *,.app-settings-page .settings-profile *::before,.app-settings-page .settings-profile *::after {animation:none!important;transition:none!important}.app-settings-page .settings-profile.is-selected {transform:none}}
+@media(prefers-reduced-motion:reduce) {.app-settings-page .settings-profile *,.app-settings-page .settings-profile *::before,.app-settings-page .settings-profile *::after {animation:none!important;transition:none!important}.app-settings-page .settings-profile.is-selected {transform:none!important}}
 .app-settings-page .settings-pref-page>section.sp-sec {padding:0;background:transparent;border:0;margin-bottom:16px}
 .app-settings-page .settings-pref-page>.sp-sec>.sp-sec-head {margin:0;display:flex;color:var(--sc-muted);font-size:10.5px}
 .app-settings-page .settings-pref-page .sp-card.is-pad {padding:13px 14px}

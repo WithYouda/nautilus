@@ -28,22 +28,39 @@ import { createHoloCardPhysics } from './holo-card-physics';
 
 type Panel = 'records' | 'today' | 'resume' | 'teacher';
 const WING_POLY = '0,0 198,0 212,15 372,15 339,185 0,185';
+
+type ProjectionFilterBounds = [role: string, left: number, top: number, right: number, bottom: number];
+
+export function ProjectionFilters({ gid, bounds }: { gid: string; bounds: ProjectionFilterBounds[] }) {
+  const mergeGlow = <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>;
+  return <>
+    {bounds.map(([role, left, top, right, bottom]) => {
+      const ray = role.startsWith('ray-');
+      // Three standard deviations, plus the stroke radius and a subpixel margin.
+      const pad = ray ? 7.5 : 10.5;
+      return <filter key={role} id={`${gid}-${role}`} data-role={`filter-${role}`} filterUnits="userSpaceOnUse"
+        x={left - pad} y={top - pad} width={right - left + 2 * pad} height={bottom - top + 2 * pad}>
+        <feGaussianBlur stdDeviation={ray ? 2 : 3.2} result="b" />
+        {ray && mergeGlow}
+      </filter>;
+    })}
+    {/* Horizontal emitter lines have a zero-height object box in the original artwork. */}
+    <filter id={`${gid}-lens`} x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2" result="b" />{mergeGlow}
+    </filter>
+  </>;
+}
+
 function Projection() {
   const gid = useId();
   return (
     <div className="holo-proj-stage" data-proj-stage="e3" aria-hidden="true">
       <svg className="holo-proj-svg" data-proj-svg viewBox="0 0 380 186" preserveAspectRatio="none">
         <defs>
-          <filter id={`p3-blur-${gid}`} x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.2" />
-          </filter>
-          <filter id={`p3-glow-${gid}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.0" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
+          <ProjectionFilters gid={gid} bounds={[
+            ['card-spill', 267, 160, 363, 196], ['cone-soft', 258, 162, 359, 184],
+            ['ray-left', 258, 162, 276, 184], ['ray-right', 335, 162, 359, 184],
+          ]} />
           <linearGradient id={`p3-cone-g-${gid}`} x1="0" y1="1" x2="0" y2="0">
             <stop className="cone-stop-base" offset="0%" stopColor="#38b8f5" stopOpacity="0.58" />
             <stop className="cone-stop-mid" offset="32%" stopColor="#ff4c32" stopOpacity="0.34" />
@@ -71,7 +88,7 @@ function Projection() {
           rx="48"
           ry="18"
           fill={`url(#p3-spill-g-${gid})`}
-          filter={`url(#p3-blur-${gid})`}
+          filter={`url(#${gid}-card-spill)`}
         />
         <g className="proj-beam-group" data-role="beam-group">
           <g className="proj-cone-live">
@@ -79,7 +96,7 @@ function Projection() {
               data-role="cone-soft"
               points="282,184 335,184 359,162 258,162"
               fill={`url(#p3-cone-g-${gid})`}
-              filter={`url(#p3-blur-${gid})`}
+              filter={`url(#${gid}-cone-soft)`}
             />
             <polygon
               data-role="cone-core"
@@ -139,7 +156,7 @@ function Projection() {
               y2="162"
               stroke="rgba(255,96,70,0.90)"
               strokeWidth="1.3"
-              filter={`url(#p3-glow-${gid})`}
+              filter={`url(#${gid}-ray-left)`}
             />
             <line
               data-role="ray-right"
@@ -149,7 +166,7 @@ function Projection() {
               y2="162"
               stroke="rgba(104,222,255,0.92)"
               strokeWidth="1.3"
-              filter={`url(#p3-glow-${gid})`}
+              filter={`url(#${gid}-ray-right)`}
             />
             <g clipPath={`url(#p3-cone-clip-${gid})`}>
               <line
@@ -229,7 +246,7 @@ function Projection() {
             y2="183.6"
             stroke="#ff5e44"
             strokeWidth="1.85"
-            filter={`url(#p3-glow-${gid})`}
+            filter={`url(#${gid}-lens)`}
           />
           <line
             className="proj-lens-flare"
@@ -240,7 +257,7 @@ function Projection() {
             y2="183.6"
             stroke="#62daff"
             strokeWidth="1.85"
-            filter={`url(#p3-glow-${gid})`}
+            filter={`url(#${gid}-lens)`}
           />
           <line
             className="proj-lens-flare"
@@ -369,7 +386,7 @@ function CardFinish({ records }: { records: boolean }) {
       </div>
       <div className="mat-fx" aria-hidden="true">
         {['texture', 'glare', 'sheen', 'rim'].map((part) => (
-          <i key={part} className={'mat-layer mat-' + part} />
+          <i key={part} className={'mat-layer mat-' + part}>{part !== 'rim' && <i className="mat-ink" />}</i>
         ))}
       </div>
     </>

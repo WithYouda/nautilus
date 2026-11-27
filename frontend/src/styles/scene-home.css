@@ -178,14 +178,11 @@ html{background:#fff;background-image:none}
    PHYSICAL CARD VARIABLES & C1 2.1PX VERMILION BASE
    ====================================================================== */
 .scene-home .phys-card {
-  --rx: 0deg; --ry: 0deg; --px: 50%; --py: 50%; --bx: 50%; --by: 50%;
-  --po: 0; --press-s: 1; --ext-x: 0px; --ext-y: 2.1px;
-  --sh-x: 0px; --sh-y: 0px; --sh-k: 1; --fx-btn: 0px; --fy-btn: 0px;
   will-change: transform;
 }
 .scene-home .ref-card.is-selected,
 .scene-home .rec-slot.is-active .rec-panel {
-  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--press-s));
+  transform: perspective(900px);
   cursor: default;
 }
 
@@ -199,15 +196,15 @@ html{background:#fff;background-image:none}
 .scene-home .thick-layer, .scene-home .shadow-umbra, .scene-home .shadow-penumbra {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
 }
-.scene-home .thick-l3 { transform: translate(calc(var(--ext-x) * 1.00), calc(var(--ext-y) * 1.00)); }
-.scene-home .thick-l2 { transform: translate(calc(var(--ext-x) * 0.66), calc(var(--ext-y) * 0.66)); }
-.scene-home .thick-l1 { transform: translate(calc(var(--ext-x) * 0.33), calc(var(--ext-y) * 0.33)); }
+.scene-home .thick-l3 { transform: translateY(2.1px); }
+.scene-home .thick-l2 { transform: translateY(1.386px); }
+.scene-home .thick-l1 { transform: translateY(0.693px); }
 .scene-home .thick-l3 polygon { fill: #8c1b10; }
 .scene-home .thick-l2 polygon { fill: #bd2818; }
 .scene-home .thick-l1 polygon { fill: #e33d27; }
 
 .scene-home .shadow-umbra {
-  transform: translate(calc(var(--sh-x) * 0.62), calc(10px * var(--sh-k) + var(--sh-y) * 0.50));
+  transform: translateY(10px);
   filter: blur(8px);
   will-change: transform;
 }
@@ -253,7 +250,7 @@ html{background:#fff;background-image:none}
 
 .scene-home .exp-cta-portal { position: relative; flex: none; z-index: 16; overflow: visible; }
 .scene-home .holo-boot-wrap { position: relative; display: inline-block; overflow: visible; }
-.scene-home .holo-parallax-wrap { position: relative; display: inline-block; transform: translate(var(--fx-btn), var(--fy-btn)); will-change: transform; }
+.scene-home .holo-parallax-wrap { position: relative; display: inline-block; will-change: transform; }
 .scene-home .holo-unit {
   position: relative; display: inline-block; overflow: visible;
   filter: drop-shadow(0 0 10px rgba(255, 62, 36, 0.48));
@@ -409,23 +406,42 @@ html{background:#fff;background-image:none}
 /* ======================================================================
    L3 TACTICAL OPTICAL COATING — UNIFIED ACROSS ALL 4 EXPANDED CARDS!
    ====================================================================== */
+/* Ordinary daylight coatings share a cutout. Night blends sample the slab behind each
+   coating independently, and the record panel sandwiches its content between planes. */
+.scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-fx {
+  display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  overflow: hidden; clip-path: polygon(0 0,52.1% 0,55.8% 8.1%,97.9% 8.1%,89.2% 100%,0 100%);
+}
+.scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-layer { clip-path: none; }
+/* Keep the polygon and blend on their original stacking plane; only the painted ink moves. */
+.scene-home .mat-ink {
+  position: absolute; top: 0; left: 0;
+  width: calc(100% * var(--mat-size, 1)); height: calc(100% * var(--mat-size, 1));
+  background-image: var(--mat-pigment); transform-origin: 0 0; opacity: 0;
+  will-change: transform, opacity;
+}
+.scene-home .mat-glare .mat-ink { height: auto; aspect-ratio: 1; }
 .scene-home .mat-fx { display: contents; }
 .scene-home .mat-layer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
 .scene-home .ref-card.is-selected .mat-layer {
   display: block;
-  opacity: var(--po);
+  opacity: 1;
   clip-path: polygon(0 0, 52.1% 0, 55.8% 8.1%, 97.9% 8.1%, 89.2% 100%, 0 100%);
 }
+.scene-home .ref-card.is-selected.anim-run .mat-layer {
+  animation: ref-mat-fade calc(var(--dur) * var(--ms)) ease-out;
+}
+@keyframes ref-mat-fade { 0%, 35% { opacity: 0; } }
 /* 学习记录 L3 layer stacking: texture & sheen behind chart (z=1), specular glare & rim cleanly over metallic slab! */
 .scene-home .rec-slot.is-active .rec-panel .mat-texture,
 .scene-home .rec-slot.is-active .rec-panel .mat-sheen {
   display: block;
-  z-index: 1; opacity: var(--po);
+  z-index: 1; opacity: 1;
   clip-path: polygon(0 3px, 100% 3px, 100% 100%, 0 100%);
 }
 .scene-home .rec-slot.is-active .rec-panel .mat-glare {
   display: block;
-  z-index: 1; opacity: var(--po);
+  z-index: 1; opacity: 1;
   clip-path: polygon(0 3px, 100% 3px, 100% 100%, 0 100%);
 }
 .scene-home .rec-slot.is-active .rec-panel .mat-rim {
@@ -436,18 +452,18 @@ html{background:#fff;background-image:none}
 
 /* Dark Card L3 Coating (Night Mode all cards) */
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .mat-texture {
-  background-image: repeating-linear-gradient(124deg, rgba(82,148,208,0.42) 0%, rgba(255,255,255,0.20) 10%, rgba(224,62,38,0.36) 20%, rgba(38,86,128,0.34) 32%, rgba(82,148,208,0.42) 42%);
-  background-size: 280% 280%; background-position: calc(var(--bx) * 1.8 - 40%) calc(var(--by) * 1.8 - 40%);
-  mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.62);
+  --mat-pigment: repeating-linear-gradient(124deg, rgba(82,148,208,0.42) 0%, rgba(255,255,255,0.20) 10%, rgba(224,62,38,0.36) 20%, rgba(38,86,128,0.34) 32%, rgba(82,148,208,0.42) 42%);
+  --mat-size: 2.8; --mat-travel: 1.8 40 1.8 40;
+  mix-blend-mode: color-dodge; opacity: 0.62;
 }
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .mat-glare {
-  background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255,255,255,0.78) 5%, rgba(170,212,248,0.36) 22%, rgba(215,53,32,0.18) 44%, rgba(8,12,18,0.46) 90%);
+  --mat-pigment: radial-gradient(closest-side circle at center, rgba(255,255,255,0.78) 5%, rgba(170,212,248,0.36) 22%, rgba(215,53,32,0.18) 44%, rgba(8,12,18,0.46) 90%);
   mix-blend-mode: overlay;
 }
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .mat-sheen {
-  background: linear-gradient(118deg, transparent 24%, rgba(86,158,224,0.40) 40%, rgba(255,255,255,0.54) 49%, rgba(232,74,48,0.36) 58%, transparent 72%);
-  background-size: 270% 270%; background-position: calc(var(--bx) * 2.1 - 55%) calc(var(--by) * 2.0 - 50%);
-  mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.66);
+  --mat-pigment: linear-gradient(118deg, transparent 24%, rgba(86,158,224,0.40) 40%, rgba(255,255,255,0.54) 49%, rgba(232,74,48,0.36) 58%, transparent 72%);
+  --mat-size: 2.7; --mat-travel: 2.1 55 2.0 50;
+  mix-blend-mode: color-dodge; opacity: 0.66;
 }
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .mat-rim {
   box-shadow: inset 0 1.6px 0 rgba(196,228,255,0.78), inset 1.4px 0 0 rgba(255,255,255,0.30), inset 0 -1.6px 0 rgba(255,86,62,0.72);
@@ -456,18 +472,18 @@ html{background:#fff;background-image:none}
 
 /* Daylight Pearlescent Brushed-Titanium L3 Coating (DN2 Day: 今日学习 + 学习记录 + 设置顶卡 100% Unified!) */
 .scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-texture {
-  background-image: repeating-linear-gradient(124deg, rgba(52,126,192,0.16) 0%, rgba(255,255,255,0.42) 12%, rgba(215,53,32,0.11) 24%, rgba(37,85,122,0.13) 36%, rgba(52,126,192,0.16) 48%);
-  background-size: 280% 280%; background-position: calc(var(--bx) * 1.8 - 40%) calc(var(--by) * 1.8 - 40%);
-  mix-blend-mode: normal; opacity: calc(var(--po) * 0.72);
+  --mat-pigment: repeating-linear-gradient(124deg, rgba(52,126,192,0.16) 0%, rgba(255,255,255,0.42) 12%, rgba(215,53,32,0.11) 24%, rgba(37,85,122,0.13) 36%, rgba(52,126,192,0.16) 48%);
+  --mat-size: 2.8; --mat-travel: 1.8 40 1.8 40;
+  mix-blend-mode: normal; opacity: 0.72;
 }
 .scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-glare {
-  background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255,255,255,0.92) 4%, rgba(146,198,242,0.26) 28%, rgba(215,53,32,0.10) 52%, rgba(28,54,82,0.08) 86%);
-  mix-blend-mode: normal; opacity: calc(var(--po) * 0.78);
+  --mat-pigment: radial-gradient(closest-side circle at center, rgba(255,255,255,0.92) 4%, rgba(146,198,242,0.26) 28%, rgba(215,53,32,0.10) 52%, rgba(28,54,82,0.08) 86%);
+  mix-blend-mode: normal; opacity: 0.78;
 }
 .scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-sheen {
-  background: linear-gradient(118deg, transparent 24%, rgba(68,146,214,0.20) 40%, rgba(255,255,255,0.84) 50%, rgba(226,72,46,0.17) 60%, transparent 74%);
-  background-size: 260% 260%; background-position: calc(var(--bx) * 2.0 - 50%) calc(var(--by) * 1.9 - 45%);
-  mix-blend-mode: normal; opacity: calc(var(--po) * 0.86);
+  --mat-pigment: linear-gradient(118deg, transparent 24%, rgba(68,146,214,0.20) 40%, rgba(255,255,255,0.84) 50%, rgba(226,72,46,0.17) 60%, transparent 74%);
+  --mat-size: 2.6; --mat-travel: 2.0 50 1.9 45;
+  mix-blend-mode: normal; opacity: 0.86;
 }
 .scene-home[data-nautilus-theme="day"] .ref-card.is-selected .mat-rim {
   box-shadow: inset 0 1.6px 0 rgba(255,255,255,0.96), inset 1.4px 0 0 rgba(255,255,255,0.65), inset 0 -1.8px 0 rgba(215,53,32,0.52);
@@ -476,37 +492,37 @@ html{background:#fff;background-image:none}
 
 /* CALMED DN2 Daytime L3 Optical Coating on Expanded "学习记录" (Crisp Readability + Restrained Titanium Sheen) */
 .scene-home[data-nautilus-theme="day"] .rec-slot.is-active .rec-panel .mat-texture {
-  background-image: repeating-linear-gradient(124deg,
+  --mat-pigment: repeating-linear-gradient(124deg,
     rgba(46, 122, 190, 0.13) 0%,
     rgba(255, 255, 255, 0.34) 12%,
     rgba(215, 53, 32, 0.05) 24%,
     rgba(37, 85, 122, 0.10) 36%,
     rgba(46, 122, 190, 0.13) 48%);
-  background-size: 280% 280%;
-  background-position: calc(var(--bx) * 1.9 - 42%) calc(var(--by) * 1.9 - 42%);
+  --mat-size: 2.8;
+  --mat-travel: 1.9 42 1.9 42;
   mix-blend-mode: normal;
-  opacity: calc(var(--po) * 0.52);
+  opacity: 0.52;
 }
 .scene-home[data-nautilus-theme="day"] .rec-slot.is-active .rec-panel .mat-sheen {
-  background: linear-gradient(118deg,
+  --mat-pigment: linear-gradient(118deg,
     transparent 22%,
     rgba(56, 144, 218, 0.14) 38%,
     rgba(255, 255, 255, 0.58) 50%,
     rgba(220, 68, 46, 0.07) 62%,
     transparent 76%);
-  background-size: 260% 260%;
-  background-position: calc(var(--bx) * 2.1 - 52%) calc(var(--by) * 2.0 - 48%);
+  --mat-size: 2.6;
+  --mat-travel: 2.1 52 2.0 48;
   mix-blend-mode: normal;
-  opacity: calc(var(--po) * 0.56);
+  opacity: 0.56;
 }
 .scene-home[data-nautilus-theme="day"] .rec-slot.is-active .rec-panel .mat-glare {
-  background: radial-gradient(farthest-corner circle at var(--px) var(--py),
+  --mat-pigment: radial-gradient(closest-side circle at center,
     rgba(255, 255, 255, 0.44) 4%,
     rgba(128, 194, 246, 0.13) 30%,
     rgba(215, 53, 32, 0.03) 54%,
     rgba(22, 46, 74, 0.05) 92%);
   mix-blend-mode: normal;
-  opacity: calc(var(--po) * 0.42);
+  opacity: 0.42;
 }
 .scene-home[data-nautilus-theme="day"] .rec-slot.is-active .rec-panel .mat-rim {
   box-shadow:
@@ -821,14 +837,16 @@ html{background:#fff;background-image:none}
   border-bottom: 2px solid var(--red);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
 }
-.scene-home .rec-drawer-bg::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-  background:
-    linear-gradient(118deg, transparent 24%, rgba(58, 144, 218, 0.12) 40%, rgba(255, 255, 255, 0.46) 50%, rgba(224, 68, 44, 0.08) 60%, transparent 74%),
-    radial-gradient(farthest-corner circle at var(--px, 30%) calc(var(--py, 30%) - 60%), rgba(255, 255, 255, 0.34) 0%, transparent 70%);
-  background-size: 260% 260%, 100% 100%;
-  background-position: calc(var(--bx, 50%) * 2.0 - 50%) calc(var(--by, 50%) * 1.8 - 40%), center;
-  opacity: calc(var(--po, 0) * 0.48);
+.scene-home .drawer-coating { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; opacity: 0; }
+.scene-home .drawer-coating > i { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+.scene-home .drawer-glare {
+  width: 100%; aspect-ratio: 1;
+  background: radial-gradient(closest-side circle at center, rgba(255, 255, 255, 0.34) 0%, transparent 70%);
+}
+.scene-home .drawer-sheen {
+  --mat-size: 2.6; --mat-travel: 2 50 1.8 40;
+  width: calc(100% * var(--mat-size)); height: calc(100% * var(--mat-size));
+  background: linear-gradient(118deg, transparent 24%, rgba(58, 144, 218, 0.12) 40%, rgba(255, 255, 255, 0.46) 50%, rgba(224, 68, 44, 0.08) 60%, transparent 74%);
 }
 .scene-home .rec-float-drawer .holo-proj-stage { z-index: 6; }
 .scene-home .rec-drawer-content { position: relative; z-index: 8; }
@@ -982,12 +1000,11 @@ html{background:#fff;background-image:none}
   border-right: 1.25px solid rgba(132, 198, 246, 0.28);
   border-bottom: 1.8px solid #ef442d;
 }
-.scene-home[data-nautilus-theme="night"] .rec-drawer-bg::before {
+.scene-home[data-nautilus-theme="night"] .drawer-coating { mix-blend-mode: color-dodge; }
+.scene-home[data-nautilus-theme="night"] .drawer-glare { display: none; }
+.scene-home[data-nautilus-theme="night"] .drawer-sheen {
+  --mat-size: 2.7; --mat-travel: 1.9 45 1.8 45;
   background: linear-gradient(118deg, transparent 24%, rgba(86, 158, 224, 0.22) 42%, rgba(255, 255, 255, 0.22) 50%, rgba(232, 74, 48, 0.18) 58%, transparent 74%);
-  background-size: 270% 270%;
-  background-position: calc(var(--bx, 50%) * 1.9 - 45%) calc(var(--by, 50%) * 1.8 - 45%);
-  mix-blend-mode: color-dodge;
-  opacity: calc(var(--po, 0) * 0.26);
 }
 .scene-home[data-nautilus-theme="night"] .rec-sessions-head { color: rgba(255,255,255,0.72); }
 .scene-home[data-nautilus-theme="night"] .rec-sessions-head b { color: #ff5b45; }
@@ -1001,18 +1018,18 @@ html{background:#fff;background-image:none}
 .scene-home[data-nautilus-theme="night"] .rec-drawer-foot small { color: rgba(255,255,255,0.58); }
 
 .scene-home[data-nautilus-theme="night"] .rec-slot.is-active .rec-panel .mat-texture {
-  background-image: repeating-linear-gradient(124deg, rgba(82,148,208,0.22) 0%, rgba(255,255,255,0.10) 10%, rgba(224,62,38,0.18) 20%, rgba(38,86,128,0.18) 32%, rgba(82,148,208,0.22) 42%);
-  background-size: 280% 280%; background-position: calc(var(--bx) * 1.7 - 38%) calc(var(--by) * 1.7 - 38%);
-  mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.28);
+  --mat-pigment: repeating-linear-gradient(124deg, rgba(82,148,208,0.22) 0%, rgba(255,255,255,0.10) 10%, rgba(224,62,38,0.18) 20%, rgba(38,86,128,0.18) 32%, rgba(82,148,208,0.22) 42%);
+  --mat-size: 2.8; --mat-travel: 1.7 38 1.7 38;
+  mix-blend-mode: color-dodge; opacity: 0.28;
 }
 .scene-home[data-nautilus-theme="night"] .rec-slot.is-active .rec-panel .mat-glare {
-  background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255,255,255,0.30) 5%, rgba(154,204,246,0.14) 24%, rgba(215,53,32,0.08) 48%, rgba(8,12,18,0.18) 90%);
-  mix-blend-mode: overlay; opacity: calc(var(--po) * 0.44);
+  --mat-pigment: radial-gradient(closest-side circle at center, rgba(255,255,255,0.30) 5%, rgba(154,204,246,0.14) 24%, rgba(215,53,32,0.08) 48%, rgba(8,12,18,0.18) 90%);
+  mix-blend-mode: overlay; opacity: 0.44;
 }
 .scene-home[data-nautilus-theme="night"] .rec-slot.is-active .rec-panel .mat-sheen {
-  background: linear-gradient(118deg, transparent 28%, rgba(92,166,232,0.20) 42%, rgba(255,255,255,0.24) 50%, rgba(232,74,48,0.16) 58%, transparent 72%);
-  background-size: 270% 270%; background-position: calc(var(--bx) * 2.0 - 48%) calc(var(--by) * 1.9 - 45%);
-  mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.34);
+  --mat-pigment: linear-gradient(118deg, transparent 28%, rgba(92,166,232,0.20) 42%, rgba(255,255,255,0.24) 50%, rgba(232,74,48,0.16) 58%, transparent 72%);
+  --mat-size: 2.7; --mat-travel: 2.0 48 1.9 45;
+  mix-blend-mode: color-dodge; opacity: 0.34;
 }
 .scene-home[data-nautilus-theme="night"] .rec-slot.is-active .rec-panel .mat-rim {
   box-shadow: inset 0 1.6px 0 rgba(186, 224, 255, 0.64), inset 1.2px 0 0 rgba(255, 255, 255, 0.24), inset 0 -1.6px 0 rgba(255, 86, 62, 0.62);
@@ -1028,7 +1045,7 @@ html{background:#fff;background-image:none}
 .scene-home .ref-card { position: relative; z-index: 2; cursor: pointer; user-select: none; }
 
 .scene-home .ref-rest-svg {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: 1;
+  position: absolute; inset: 0; width: 100%; height: var(--home-card-h); pointer-events: none; z-index: 1; opacity: 1;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
 }
 .scene-home .r5-bg    { fill: var(--sc-rest-bg); }
@@ -1046,6 +1063,7 @@ html{background:#fff;background-image:none}
 
 .scene-home .ref-dark-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 0; }
 .scene-home .ref-card.is-selected .ref-dark-svg { opacity: 1; }
+.scene-home .ref-card.is-selected.anim-run .thick-layer,
 .scene-home .ref-card.is-selected.anim-run .ref-dark-svg {
   animation: wipe-in-lr calc(var(--dur) * 0.96 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) both;
 }
@@ -1135,7 +1153,6 @@ html{background:#fff;background-image:none}
   min-height: var(--home-card-h);
   padding: calc(14 * var(--sx) * 1px) calc(144 * var(--sx) * 1px) calc(14 * var(--sx) * 1px) calc(22 * var(--sx) * 1px);
   display: flex; align-items: center; justify-content: space-between;
-  transition: padding calc(var(--dur) * 1.02 * var(--ms)) var(--snap), min-height calc(var(--dur) * 1.02 * var(--ms)) var(--snap);
 }
 .scene-home .ref-card.is-selected .ref-card-head {
   min-height: calc(74 * var(--sx) * 1px);
@@ -1157,11 +1174,11 @@ html{background:#fff;background-image:none}
 .scene-home .ref-en { display: block; margin-top: 3px; font-size: calc(9.5 * var(--sx) * 1px); letter-spacing: 0.28em; color: var(--sc-muted); font-weight: 600; }
 .scene-home .ref-card.is-selected .ref-en { color: #677686; }
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .ref-en { color: rgba(255, 255, 255, 0.58); }
-.scene-home .ref-rest-sub { margin-top: calc(12 * var(--sx) * 1px); font-size: calc(13.2 * var(--sx) * 1px); color: var(--sc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 24px; transition: opacity calc(var(--dur) * 0.30 * var(--ms)) ease, max-height calc(var(--dur) * 0.78 * var(--ms)) var(--snap), margin calc(var(--dur) * 0.78 * var(--ms)) var(--snap); }
+.scene-home .ref-rest-sub { margin-top: calc(12 * var(--sx) * 1px); font-size: calc(13.2 * var(--sx) * 1px); color: var(--sc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 24px; transition: opacity calc(var(--dur) * 0.30 * var(--ms)) ease; }
 .scene-home .ref-rest-sub b { color: var(--red-bright); font-weight: 700; font-family: var(--num-font); }
 .scene-home .ref-card.is-selected .ref-rest-sub { opacity: 0; max-height: 0; margin-top: 0; }
 
-.scene-home .ref-expand { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows calc(var(--dur) * 1.05 * var(--ms)) var(--snap), opacity calc(var(--dur) * 0.50 * var(--ms)) ease; min-width: 0; width: 100%; }
+.scene-home .ref-expand { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: opacity calc(var(--dur) * 0.50 * var(--ms)) ease; min-width: 0; width: 100%; }
 .scene-home .ref-card.is-selected .ref-expand { grid-template-rows: 1fr; opacity: 1; }
 .scene-home .ref-expand-clip { overflow: visible; min-height: 0; min-width: 0; width: 100%; }
 .scene-home .ref-card:not(.is-selected) .ref-expand-clip { overflow: hidden; }

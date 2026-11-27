@@ -23,107 +23,158 @@ const RECORDS_PHYSICS = {
   activeO: 0.72,
 };
 
-type RoleMap = Map<string, SVGElement | null>;
-const roleCache = new WeakMap<SVGSVGElement, RoleMap>();
-function getRole(svg: SVGSVGElement, role: string): SVGElement | null {
-  let map = roleCache.get(svg);
-  if (!map) {
-    map = new Map();
-    roleCache.set(svg, map);
+type StyledNode = HTMLElement | SVGElement;
+
+// These are the controller's own values, kept independently of CSSOM serialization.
+function springOutputs() {
+  const inline = new Map<StyledNode, Map<string, string>>();
+  const attrs = new Map<SVGElement, Map<string, { value: string; original: string | null }>>();
+  function style(el: StyledNode | null, name: 'transform' | 'opacity' | 'transform-origin', value: string) {
+    if (!el) return;
+    let props = inline.get(el);
+    if (!props) inline.set(el, (props = new Map()));
+    if (props.get(name) === value) return;
+    props.set(name, value);
+    el.style.setProperty(name, value);
   }
-  if (!map.has(role)) map.set(role, svg.querySelector<SVGElement>(`[data-role="${role}"]`));
-  return map.get(role) ?? null;
+  function attr(el: SVGElement | undefined, name: string, value: string) {
+    if (!el) return;
+    let props = attrs.get(el);
+    if (!props) attrs.set(el, (props = new Map()));
+    const prior = props.get(name);
+    if (prior?.value === value) return;
+    if (prior) prior.value = value;
+    else props.set(name, { original: el.getAttribute(name), value });
+    el.setAttribute(name, value);
+  }
+  function clear() {
+    for (const [el, props] of inline) for (const name of props.keys()) el.style.removeProperty(name);
+    for (const [el, props] of attrs) {
+      for (const [name, { original }] of props) {
+        if (original === null) el.removeAttribute(name);
+        else el.setAttribute(name, original);
+      }
+    }
+    inline.clear();
+    attrs.clear();
+  }
+  return { style, attr, clear };
 }
 
-// The laser rim and projector share the card plane. Measure its four live SVG
-// vertices in projector coordinates ONLY when geometry actually changes.
-function syncFrustumProjection(
-  hostEl: HTMLElement,
-  svg: SVGSVGElement,
-  rim: SVGPolygonElement,
-  maxEdgeX: number,
-) {
-  const hW = hostEl.offsetWidth,
-    hH = hostEl.offsetHeight;
-  if (!hW || !hH) return;
-  const viewBox = svg.viewBox.baseVal;
-  if (viewBox.width !== hW || viewBox.height !== hH) svg.setAttribute('viewBox', `0 0 ${hW} ${hH}`);
-  const world = rim.getScreenCTM(),
-    plane = svg.getScreenCTM();
-  if (!world || !plane) return;
-  const local = plane.inverse().multiply(world);
-  const [tl, tr, br, bl] = Array.from(rim.points, (point) => point.matrixTransform(local));
-  const [tlX, tlY, trX, trY, brX, brY, blX, blY] = [tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y];
-  const yE = hH - 1.6;
-  const botSpan = brX - blX;
-  const inset = Math.max(15, botSpan * 0.18);
-  let xER = Math.min(maxEdgeX - 3.5, brX - inset);
-  let xEL = Math.max(blX + inset, xER - Math.max(54, botSpan * 0.6));
-  // Guarantee strict diverging upward frustum: xEL > blX + 8 and xER < brX - 8
-  if (xEL > xER - 34) xEL = Math.max(blX + 8, xER - 44);
-  const xEM = (xEL + xER) * 0.5;
+type Outputs = ReturnType<typeof springOutputs>;
+type Point = { x: number; y: number };
 
-  const f = (n: number) => n.toFixed(1);
-  const q = (role: string) => getRole(svg, role);
-  const setLine = (role: string, x1: number, y1: number, x2: number, y2: number) => {
-    const el = q(role);
-    if (!el) return;
-    el.setAttribute('x1', f(x1));
-    el.setAttribute('y1', f(y1));
-    el.setAttribute('x2', f(x2));
-    el.setAttribute('y2', f(y2));
+function cacheProjector(host: HTMLElement) {
+  const svg = host.querySelector<SVGSVGElement>('[data-proj-svg]');
+  const rim = host.querySelector<SVGPolygonElement>('.rim-core');
+  const rimSvg = rim?.ownerSVGElement;
+  const unit = rim?.closest<HTMLElement>('.holo-unit');
+  if (!svg || !rim || !rimSvg || !unit) return null;
+  const roles = new Map(Array.from(svg.querySelectorAll<SVGElement>('[data-role]'), el => [el.dataset.role!, el]));
+  return { svg, rim, rimSvg, unit, roles };
+}
+type Projector = NonNullable<ReturnType<typeof cacheProjector>>;
+
+// Read the two live coordinate systems together, even if the previous viewport was a
+// different size. Undo the button's current launch/hover pose and spring translation
+// before caching the rim vertices. Both SVGs share the card perspective.
+function readProjection(p: Projector, btnX: number, btnY: number) {
+  const plane = p.svg.getScreenCTM(), world = p.rim.getScreenCTM();
+  if (!plane || !world || p.rim.points.length !== 4) return null;
+  const screen = getComputedStyle(p.svg), laser = getComputedStyle(p.rimSvg), unit = getComputedStyle(p.unit);
+  const width = parseFloat(screen.width), height = parseFloat(screen.height);
+  const rw = parseFloat(laser.width), rh = parseFloat(laser.height);
+  if (!(width > 0 && height > 0 && rw > 0 && rh > 0)) return null;
+  const view = p.svg.viewBox.baseVal, rimView = p.rimSvg.viewBox.baseVal;
+  const [ox, oy] = unit.transformOrigin.split(' ').map(parseFloat);
+  const motion = new DOMMatrix().translate(ox, oy)
+    .multiply(unit.transform === 'none' ? new DOMMatrix() : new DOMMatrix(unit.transform)).translate(-ox, -oy);
+  const rimScale = new DOMMatrix().scale(rw / rimView.width, rh / rimView.height).translate(-rimView.x, -rimView.y);
+  const base = new DOMMatrix().translate(-btnX, -btnY)
+    .scale(width / view.width, height / view.height).translate(-view.x, -view.y)
+    .multiply(plane.inverse().multiply(world)).multiply(rimScale.inverse()).multiply(motion.inverse());
+  const points = Array.from(p.rim.points, point => base.transformPoint(rimScale.transformPoint(point)));
+  const pivot = base.transformPoint(new DOMPoint(ox, oy));
+  const boot = p.unit.getAnimations().find(a => a instanceof CSSAnimation && a.animationName.includes('materialize'));
+  const timing = boot?.effect?.getComputedTiming();
+  const launch = timing && typeof timing.duration === 'number' && timing.duration > 0
+    ? { start: Number(document.timeline.currentTime) - Number(timing.localTime) + (timing.delay ?? 0), duration: timing.duration }
+    : null;
+  return { width, height, points, pivot, launch };
+}
+type ProjectionGeometry = NonNullable<ReturnType<typeof readProjection>>;
+
+// Same cubic-bezier(.18,.92,.28,1) used between the three materialization keys.
+function launchEase(x: number) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const t = (lo + hi) / 2, u = 1 - t;
+    if (3 * u * u * t * .18 + 3 * u * t * t * .28 + t * t * t < x) lo = t;
+    else hi = t;
+  }
+  const t = (lo + hi) / 2, u = 1 - t;
+  return 3 * u * u * t * .92 + 3 * u * t * t + t * t * t;
+}
+
+function projectedCorners(g: ProjectionGeometry, x: number, y: number, now: number): Point[] {
+  const phase = g.launch ? Math.max(0, (now - g.launch.start) / g.launch.duration) : 1;
+  if (phase >= 1) {
+    // At idle the independent 3.6s CSS float travels 0..-1.8px. Its midpoint
+    // keeps the live tips within 0.9px without waking JS just for that animation.
+    return g.points.map(p => ({ x: p.x + x, y: p.y + y - .9 }));
+  }
+  const early = phase < .48;
+  const progress = launchEase(early ? phase / .48 : (phase - .48) / .52);
+  const sx = early ? .84 + .18 * progress : 1.02 - .02 * progress;
+  const sy = early ? .24 + .80 * progress : 1.04 - .04 * progress;
+  const lift = early ? 12 - 14 * progress : -2 + 2 * progress;
+  return g.points.map(p => ({
+    x: g.pivot.x + (p.x - g.pivot.x) * sx + x,
+    y: g.pivot.y + (p.y - g.pivot.y) * sy + y + lift,
+  }));
+}
+
+function drawProjection(p: Projector, g: ProjectionGeometry, points: Point[], maxEdgeX: number, out: Outputs) {
+  const [tl, tr, br, bl] = points;
+  const yE = g.height - 1.6, span = br.x - bl.x;
+  const inset = Math.max(15, span * .18);
+  const xER = Math.min(maxEdgeX - 3.5, br.x - inset);
+  let xEL = Math.max(bl.x + inset, xER - Math.max(54, span * .6));
+  if (xEL > xER - 34) xEL = Math.max(bl.x + 8, xER - 44);
+  const xEM = (xEL + xER) / 2;
+  const emitter = (t: number) => xEL + (xER - xEL) * t;
+  const xy = (x: number, y: number) => x.toFixed(1) + ',' + y.toFixed(1);
+  const set = (role: string, key: string, value: number | string) =>
+    out.attr(p.roles.get(role), key, typeof value === 'number' ? value.toFixed(1) : value);
+  const line = (role: string, x1: number, y1: number, x2: number, y2: number) => {
+    set(role, 'x1', x1); set(role, 'y1', y1); set(role, 'x2', x2); set(role, 'y2', y2);
   };
-
-  // Rear volumetric cone (emitter -> TL..TR) + Front crisp light curtain (emitter -> BL..BR)
-  const rearConePts = `${f(xEL)},${f(yE)} ${f(blX)},${f(blY)} ${f(tlX)},${f(tlY)} ${f(trX)},${f(trY)} ${f(brX)},${f(brY)} ${f(xER)},${f(yE)}`;
-  const frontCurtain = `${f(xEL)},${f(yE)} ${f(blX)},${f(blY)} ${f(brX)},${f(brY)} ${f(xER)},${f(yE)}`;
-
-  q('cone-soft')?.setAttribute('points', rearConePts);
-  q('cone-core')?.setAttribute('points', frontCurtain);
-  // Clip rising scan waves & photons STRICTLY inside the front curtain (between emitter & button bottom!)
-  q('cone-clip-poly')?.setAttribute('points', frontCurtain);
-
-  const bg = q('beam-group');
-  if (bg) bg.style.transformOrigin = `${f(xEM)}px ${f(yE)}px`;
-
-  // 4 True 3D Frustum Corner Rays (ZERO crossing, ZERO straddling!)
-  setLine('ray-left', xEL, yE, blX, blY);
-  setLine('ray-right', xER, yE, brX, brY);
-  setLine('ray-tl', xEL, yE, tlX, tlY);
-  setLine('ray-tr', xER, yE, trX, trY);
-
-  // 3 Inner volumetric light curtain rays (strictly emitter -> button bottom edge BL..BR)
-  setLine('ray-s1', xEL + (xER - xEL) * 0.24, yE, blX + botSpan * 0.24, blY);
-  setLine('ray-s2', xEL + (xER - xEL) * 0.5, yE, blX + botSpan * 0.5, blY);
-  setLine('ray-s3', xEL + (xER - xEL) * 0.76, yE, blX + botSpan * 0.76, blY);
-
-  const spill = q('card-spill');
-  if (spill) {
-    spill.setAttribute('cx', f(xEM));
-    spill.setAttribute('cy', f(yE - 3));
+  const filter = (role: string, left: number, top: number, right: number, bottom: number, pad: number) => {
+    set(role, 'x', left - pad); set(role, 'y', top - pad);
+    set(role, 'width', right - left + 2 * pad); set(role, 'height', bottom - top + 2 * pad);
+  };
+  out.attr(p.svg, 'viewBox', `0 0 ${g.width} ${g.height}`);
+  const front = [xy(xEL, yE), xy(bl.x, bl.y), xy(br.x, br.y), xy(xER, yE)].join(' ');
+  const rear = [xy(xEL, yE), xy(bl.x, bl.y), xy(tl.x, tl.y), xy(tr.x, tr.y), xy(br.x, br.y), xy(xER, yE)].join(' ');
+  set('cone-soft', 'points', rear); set('cone-core', 'points', front); set('cone-clip-poly', 'points', front);
+  out.style(p.roles.get('beam-group') ?? null, 'transform-origin', `${xEM.toFixed(1)}px ${yE.toFixed(1)}px`);
+  line('ray-left', xEL, yE, bl.x, bl.y); line('ray-right', xER, yE, br.x, br.y);
+  line('ray-tl', xEL, yE, tl.x, tl.y); line('ray-tr', xER, yE, tr.x, tr.y);
+  for (const [i, t] of [.24, .5, .76].entries()) line('ray-s' + (i + 1), emitter(t), yE, bl.x + span * t, bl.y);
+  set('card-spill', 'cx', xEM); set('card-spill', 'cy', yE - 3);
+  for (const role of ['wave-1', 'wave-2', 'wave-3']) line(role, bl.x - 4, yE - 1, br.x + 4, yE - 1);
+  for (const [i, t] of [.36, .66, .18].entries()) {
+    set('photon-' + (i + 1), 'cx', emitter(t)); set('photon-' + (i + 1), 'cy', yE - 2);
   }
-  for (const wr of ['wave-1', 'wave-2', 'wave-3']) setLine(wr, blX - 4, yE - 1, brX + 4, yE - 1);
-  const p1 = q('photon-1'),
-    p2 = q('photon-2'),
-    p3 = q('photon-3');
-  if (p1) {
-    p1.setAttribute('cx', f(xEL + (xER - xEL) * 0.36));
-    p1.setAttribute('cy', f(yE - 2));
-  }
-  if (p2) {
-    p2.setAttribute('cx', f(xEL + (xER - xEL) * 0.66));
-    p2.setAttribute('cy', f(yE - 2));
-  }
-  if (p3) {
-    p3.setAttribute('cx', f(xEL + (xER - xEL) * 0.18));
-    p3.setAttribute('cy', f(yE - 2));
-  }
-
-  // Recessed Bottom-Edge Emitter Slit (100% on solid bottom edge)
-  setLine('e3-groove', xEL - 2, yE, xER + 2, yE);
-  setLine('emitter-lens-l', xEL, yE - 0.3, xEM, yE - 0.3);
-  setLine('emitter-lens-r', xEM, yE - 0.3, xER, yE - 0.3);
-  setLine('e3-core', xEL + (xER - xEL) * 0.18, yE - 0.3, xER - (xER - xEL) * 0.18, yE - 0.3);
+  line('e3-groove', xEL - 2, yE, xER + 2, yE);
+  line('emitter-lens-l', xEL, yE - .3, xEM, yE - .3);
+  line('emitter-lens-r', xEM, yE - .3, xER, yE - .3);
+  line('e3-core', emitter(.18), yE - .3, emitter(.82), yE - .3);
+  filter('filter-card-spill', xEM - 48, yE - 21, xEM + 48, yE + 15, 10.5);
+  filter('filter-cone-soft', Math.min(xEL, ...points.map(pt => pt.x)), Math.min(yE, ...points.map(pt => pt.y)),
+    Math.max(xER, ...points.map(pt => pt.x)), Math.max(yE, ...points.map(pt => pt.y)), 10.5);
+  filter('filter-ray-left', Math.min(xEL, bl.x), Math.min(yE, bl.y), Math.max(xEL, bl.x), Math.max(yE, bl.y), 7.5);
+  filter('filter-ray-right', Math.min(xER, br.x), Math.min(yE, br.y), Math.max(xER, br.x), Math.max(yE, br.y), 7.5);
 }
 const adjust = (v: number, fromMin: number, fromMax: number, toMin: number, toMax: number) =>
   toMin + ((toMax - toMin) * (v - fromMin)) / (fromMax - fromMin);
@@ -181,34 +232,125 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     suppressClickUntil = 0,
     pressOnTitleButton = false,
     capturedPointer = false,
-    tickCount = 0,
     sweepToken = 0;
 
   const isExpanded = () =>
     isRecords ? sensorEl.classList.contains('is-active') : cardEl.classList.contains('is-selected');
 
-  function applyVars() {
-    const sRx = Math.sin(state.rx * DEG2RAD),
-      sRy = Math.sin(state.ry * DEG2RAD);
-    const liftFactor = state.shk;
-    cardEl.style.setProperty('--rx', `${state.rx.toFixed(2)}deg`);
-    cardEl.style.setProperty('--ry', `${state.ry.toFixed(2)}deg`);
-    cardEl.style.setProperty('--px', `${state.px.toFixed(1)}%`);
-    cardEl.style.setProperty('--py', `${state.py.toFixed(1)}%`);
-    cardEl.style.setProperty('--bx', `${state.bx.toFixed(1)}%`);
-    cardEl.style.setProperty('--by', `${state.by.toFixed(1)}%`);
-    cardEl.style.setProperty('--po', state.o.toFixed(3));
-    cardEl.style.setProperty('--press-s', state.ps.toFixed(4));
-    cardEl.style.setProperty('--sh-k', state.shk.toFixed(3));
-    cardEl.style.setProperty('--ext-x', `${(-sRy * cfg.thickScale).toFixed(2)}px`);
-    cardEl.style.setProperty('--ext-y', `${(cfg.baseY + sRx * cfg.thickScale).toFixed(2)}px`);
-    cardEl.style.setProperty('--sh-x', `${(-state.ry * 1.05).toFixed(2)}px`);
-    cardEl.style.setProperty('--sh-y', `${(state.rx * 0.95).toFixed(2)}px`);
-    if (cfg.btnZ > 0) {
-      const btnX = sRy * cfg.btnZ * liftFactor,
-        btnY = -sRx * cfg.btnZ * liftFactor;
-      cardEl.style.setProperty('--fx-btn', `${btnX.toFixed(2)}px`);
-      cardEl.style.setProperty('--fy-btn', `${btnY.toFixed(2)}px`);
+  const outputs = springOutputs();
+  const themeHost = cardEl.closest<HTMLElement>('[data-nautilus-theme]') ?? document.documentElement;
+  let projector: Projector | null = null, geometry: ProjectionGeometry | null = null;
+  let parallax: HTMLElement | null = null, umbra: SVGElement | null = null;
+  let extrusion: Array<SVGElement | null> = [];
+  let inks: HTMLElement[] = [], linear: { ink: HTMLElement; factor: number; travel: number[] }[] = [];
+  let glare: HTMLElement | null = null, drawerSheen: HTMLElement | null = null, drawerGlare: HTMLElement | null = null;
+  let drawerCoating: HTMLElement | null = null;
+  let night = false, width = 0, height = 0, drawerWidth = 0, drawerHeight = 0;
+  let btnX = 0, btnY = 0;
+  let measured = false;
+  let sensorRect: DOMRect | null = null;
+  let sensorIsMoving = false;
+  const stationarySensor = hitPadEl ?? sensorEl;
+
+  function cacheMaterial() {
+    night = themeHost.dataset.nautilusTheme === 'night';
+    linear = [...inks.filter(el => el !== glare), ...(drawerSheen ? [drawerSheen] : [])].map(ink => {
+      const css = getComputedStyle(ink);
+      const size = Number(css.getPropertyValue('--mat-size'));
+      return {
+        ink,
+        // CSS percentage positions are relative to (container - image). The
+        // translate percentage below is relative to the oversized image itself.
+        factor: (1 - size) / size,
+        travel: css.getPropertyValue('--mat-travel').trim().split(/\s+/).map(Number),
+      };
+    });
+  }
+  function bindLeaves() {
+    observer.disconnect();
+    const drawer = cardEl.querySelector<HTMLElement>('.rec-drawer-bg');
+    if (drawer && drawer !== drawerCoating?.parentElement) {
+      drawerCoating?.remove();
+      // Both original background images share a single opacity; their motion
+      // differs, so paint them on separate leaves inside that same opacity group.
+      drawerCoating = document.createElement('i');
+      drawerCoating.className = 'drawer-coating';
+      drawerGlare = document.createElement('i');
+      drawerGlare.className = 'drawer-glare';
+      drawerSheen = document.createElement('i');
+      drawerSheen.className = 'drawer-sheen';
+      drawerCoating.append(drawerGlare, drawerSheen);
+      drawer.append(drawerCoating);
+    } else if (!drawer) {
+      drawerCoating?.remove();
+      drawerCoating = drawerGlare = drawerSheen = null;
+    }
+    const host = cardEl.querySelector<HTMLElement>('[data-rec-drawer]') ?? cardEl;
+    projector = cacheProjector(host);
+    const nextParallax = host.querySelector<HTMLElement>('.holo-parallax-wrap');
+    if (nextParallax !== parallax) btnX = btnY = 0;
+    parallax = nextParallax;
+    umbra = cardEl.querySelector('.shadow-umbra');
+    extrusion = ['.thick-l3', '.thick-l2', '.thick-l1'].map(selector => cardEl.querySelector(selector));
+    inks = Array.from(cardEl.querySelectorAll<HTMLElement>('.mat-ink'));
+    glare = cardEl.querySelector('.mat-glare .mat-ink');
+    geometry = null;
+    observer.observe(cardEl);
+    if (host !== cardEl) observer.observe(host);
+    if (projector) observer.observe(projector.unit);
+    if (drawerCoating) observer.observe(drawerCoating);
+    measured = false;
+  }
+
+  function readGeometry() {
+    // Called from a resize delivery with current layout, before updating any
+    // transforms, viewBox or filter regions. No reads in the spring/drag loop.
+    if (!measured) cacheMaterial();
+    geometry = projector ? readProjection(projector, btnX, btnY) : null;
+    const face = glare?.parentElement;
+    if (face) {
+      const css = getComputedStyle(face);
+      width = parseFloat(css.width); height = parseFloat(css.height);
+    }
+    if (drawerCoating) {
+      const css = getComputedStyle(drawerCoating);
+      drawerWidth = parseFloat(css.width); drawerHeight = parseFloat(css.height);
+    }
+    sensorRect = stationarySensor.getBoundingClientRect();
+    measured = true;
+  }
+
+  function moveGlare(el: HTMLElement | null, w: number, h: number, yPercent: number) {
+    if (!el || !w || !h) return;
+    const x = state.px * w / 100, y = yPercent * h / 100;
+    // The original CSS circle ended at the farthest corner from the pointer.
+    const r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+    outputs.style(el, 'transform', `translate3d(${(x - r).toFixed(2)}px,${(y - r).toFixed(2)}px,0) scale(${(2 * r / w).toFixed(5)})`);
+  }
+  function paint(now = Number(document.timeline.currentTime)) {
+    if (!measured) return;
+    const sRx = Math.sin(state.rx * DEG2RAD), sRy = Math.sin(state.ry * DEG2RAD);
+    outputs.style(cardEl, 'transform', `perspective(900px) rotateX(${state.rx.toFixed(2)}deg) rotateY(${state.ry.toFixed(2)}deg) scale(${state.ps.toFixed(4)})`);
+    const ex = -sRy * cfg.thickScale, ey = cfg.baseY + sRx * cfg.thickScale;
+    extrusion.forEach((el, i) => {
+      const k = [1, .66, .33][i];
+      outputs.style(el, 'transform', `translate(${(ex * k).toFixed(2)}px,${(ey * k).toFixed(2)}px)`);
+    });
+    outputs.style(umbra, 'transform', `translate(${(-state.ry * 1.05 * .62).toFixed(2)}px,${(10 * state.shk + state.rx * .95 * .5).toFixed(2)}px)`);
+    btnX = Number((sRy * cfg.btnZ * state.shk).toFixed(2));
+    btnY = Number((-sRx * cfg.btnZ * state.shk).toFixed(2));
+    outputs.style(parallax, 'transform', `translate3d(${btnX}px,${btnY}px,0)`);
+    for (const { ink, factor, travel: [mx, ox, my, oy] } of linear) {
+      const dx = factor * (state.bx * mx - ox), dy = factor * (state.by * my - oy);
+      outputs.style(ink, 'transform', `translate3d(${dx.toFixed(3)}%,${dy.toFixed(3)}%,0)`);
+    }
+    moveGlare(glare, width, height, state.py);
+    if (!night) moveGlare(drawerGlare, drawerWidth, drawerHeight, state.py - 60);
+    for (const ink of inks) outputs.style(ink, 'opacity', state.o.toFixed(3));
+    outputs.style(drawerCoating, 'opacity', (state.o * (night ? .26 : .48)).toFixed(3));
+    if (projector && geometry) {
+      const maxEdgeX = isRecords ? geometry.width - 14 : geometry.width * (kind === 'profile' ? 355 : 339) / 380;
+      drawProjection(projector, geometry, projectedCorners(geometry, btnX, btnY, now), maxEdgeX, outputs);
     }
   }
 
@@ -220,31 +362,12 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    Object.assign(state, {
-      rx: 0,
-      ry: 0,
-      px: 50,
-      py: 50,
-      bx: 50,
-      by: 50,
-      o: 0,
-      ps: 1,
-      shk: 1,
-      vrx: 0,
-      vry: 0,
-      vpx: 0,
-      vpy: 0,
-      vbx: 0,
-      vby: 0,
-      vo: 0,
-      vps: 0,
-      vshk: 0,
-    });
-    Object.assign(target, { rx: 0, ry: 0, px: 50, py: 50, bx: 50, by: 50, o: 0, ps: 1, shk: 1 });
-    applyVars();
+    if (activePointerId !== null && sensorEl.hasPointerCapture(activePointerId)) sensorEl.releasePointerCapture(activePointerId);
+    activePointerId = null;
+    outputs.clear();
   }
 
-  function tick() {
+  function tick(now: number) {
     const k = isPressed ? Math.min(0.24, cfg.stiffness * 2.2) : Math.min(0.14, cfg.stiffness * 1.45);
     const d = isPressed ? 0.44 : Math.min(0.32, cfg.damping * 1.25);
     let moving = false;
@@ -259,19 +382,15 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
         state[vk] = 0;
       }
     }
-    applyVars();
-    if (isPressed && (++tickCount & 1) === 0) scheduleProjectionSync();
+    paint(now);
     if (moving) rafId = requestAnimationFrame(tick);
-    else {
-      rafId = null;
-      scheduleProjectionSync();
-    }
+    else rafId = null;
   }
 
   const wake = () => {
     if (reducedMotion) {
       Object.assign(state, target);
-      applyVars();
+      paint();
       return;
     }
     if (!rafId) rafId = requestAnimationFrame(tick);
@@ -329,7 +448,7 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     state.o = cfg.activeO;
     state.ps = 1;
     state.shk = 1.16;
-    applyVars();
+    paint();
     target.rx = 2.6;
     target.ry = -5.4;
     target.px = 78;
@@ -348,7 +467,10 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   }
 
   function getPercentFromSensor(e: PointerEvent) {
-    const rect = (hitPadEl || sensorEl).getBoundingClientRect();
+    // A second touch can land while the whole slot is still rising. Sample that
+    // short transition on input events only; a settled slot shares one cached rect.
+    if (sensorIsMoving || !sensorRect) sensorRect = stationarySensor.getBoundingClientRect();
+    const rect = sensorRect;
     return {
       x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100,
       y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100,
@@ -424,7 +546,7 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (isPressed && activePointerId === e.pointerId) handleMove(e);
+      if (isPressed && activePointerId === e.pointerId && !(e.target instanceof Node && sensorEl.contains(e.target))) handleMove(e);
     },
     { signal },
   );
@@ -485,39 +607,39 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     },
     { signal },
   );
-  const host = cardEl.querySelector<HTMLElement>('[data-rec-drawer]') ?? cardEl;
-  const svg = host.querySelector<SVGSVGElement>('[data-proj-svg]');
-  const rim = host.querySelector<SVGPolygonElement>('.rim-core');
-  let projectionFrame = 0;
-  let projectionTimers: number[] = [];
-  const syncOnce = () => {
-    projectionFrame = 0;
-    if (svg && rim && !signal.aborted) {
-      const maxEdgeX = isRecords
-        ? host.offsetWidth - 14
-        : kind === 'profile'
-          ? (host.offsetWidth * 355) / 380
-          : (host.offsetWidth * 339) / 380;
-      syncFrustumProjection(host, svg, rim, maxEdgeX);
-    }
-  };
-  function scheduleProjectionSync() {
-    if (!svg || !rim || signal.aborted || projectionFrame) return;
-    projectionFrame = requestAnimationFrame(syncOnce);
-  }
   const observer = new ResizeObserver(() => {
-    scheduleProjectionSync();
+    readGeometry();
+    paint();
   });
-  observer.observe(host);
+  // Refresh references when React mounts a drawer, action, or replacement frame.
+  // Other subtree edits (e.g. chart labels) do not require rescanning the card.
+  const leafSelector = '[data-proj-svg],.rim-core,.holo-parallax-wrap,.mat-ink,.rec-drawer-bg,.thick-layer,.shadow-umbra';
+  const mounts = new MutationObserver(records => {
+    const changed = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node instanceof Element && (node.matches(leafSelector) || node.querySelector(leafSelector))));
+    if (changed) bindLeaves();
+  });
+  const theme = new MutationObserver(() => { cacheMaterial(); paint(); });
+  theme.observe(themeHost, { attributes: true, attributeFilter: ['data-nautilus-theme'] });
+  mounts.observe(cardEl, { childList: true, subtree: true });
+  const invalidateSensor = () => { sensorRect = null; };
+  window.addEventListener('scroll', invalidateSensor, { signal, capture: true, passive: true });
+  const trackSlotTransition = (event: TransitionEvent) => {
+    if (event.target !== sensorEl || event.propertyName !== 'transform') return;
+    sensorIsMoving = event.type === 'transitionrun';
+    invalidateSensor();
+  };
+  sensorEl.addEventListener('transitionrun', trackSlotTransition, { signal });
+  sensorEl.addEventListener('transitionend', trackSlotTransition, { signal });
+  sensorEl.addEventListener('transitioncancel', trackSlotTransition, { signal });
+  bindLeaves();
   triggerLaunchSweep(originPctX);
-  // Sync on expand and once layout/expand animation finishes — ZERO infinite rAF loop!
-  scheduleProjectionSync();
-  projectionTimers = [140, 340, 560].map((ms) => window.setTimeout(scheduleProjectionSync, ms));
   return () => {
     controller.abort();
+    mounts.disconnect();
     observer.disconnect();
-    cancelAnimationFrame(projectionFrame);
-    for (const t of projectionTimers) clearTimeout(t);
+    theme.disconnect();
+    drawerCoating?.remove();
     resetImmediate();
   };
 }

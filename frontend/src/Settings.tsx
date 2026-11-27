@@ -1,7 +1,7 @@
 import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { listAiProviders, getAdaptiveLearning, getMaterialOcrSettings, getObsidianConnection, type Identity, type AiProvider, type TeachingMethod } from './api';
 import ComposerDrawer from './ComposerDrawer';
 import SearchSelect,{InlineChoicesContext} from './SearchSelect';
@@ -14,6 +14,7 @@ import { getPython } from './python-api';
 import { getDiagnosticStatus } from './diagnostics';
 import { listProfiles, renameProfile, createProfile, switchProfile, enterProfile, type ProfileDirectory, type LocalProfile } from './profiles-api';
 import { createHoloCardPhysics } from './holo-card-physics';
+import { ProjectionFilters } from './SceneHome';
 import { getTheme, subscribeTheme, getTransitionMode, setTransitionMode, toggleThemeWithTransition, type TransitionMode } from './theme-engine';
 import { getLiquidAudioPrefs, setLiquidAudioPrefs, playLiquidTestSound } from './liquid-audio';
 import InitialImport from './InitialImport';
@@ -83,22 +84,16 @@ function Appearance() {
 
 const PROFILE_WING_POLY = '0,0 212,0 226,15 376,15 355,238 0,238';
 
-function ProfileProjection() {
+const ProfileProjection = memo(function ProfileProjection() {
   const gid = useId();
   return (
     <div className="holo-proj-stage" data-proj-stage="e3" aria-hidden="true">
       <svg className="holo-proj-svg" data-proj-svg viewBox="0 0 380 238" preserveAspectRatio="none">
         <defs>
-          <filter id={`pp-blur-${gid}`} x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.2" />
-          </filter>
-          <filter id={`pp-glow-${gid}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.0" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
+          <ProjectionFilters gid={gid} bounds={[
+            ['card-spill', 246, 212, 342, 248], ['cone-soft', 246, 212, 344, 236],
+            ['ray-left', 246, 212, 264, 236], ['ray-right', 322, 212, 344, 236],
+          ]} />
           <linearGradient id={`pp-cone-g-${gid}`} x1="0" y1="1" x2="0" y2="0">
             <stop className="cone-stop-base" offset="0%" stopColor="#38b8f5" stopOpacity="0.58" />
             <stop className="cone-stop-mid" offset="32%" stopColor="#ff4c32" stopOpacity="0.34" />
@@ -119,18 +114,18 @@ function ProfileProjection() {
             <polygon data-role="cone-clip-poly" points="264,236 322,236 344,212 246,212" />
           </clipPath>
         </defs>
-        <ellipse data-role="card-spill" cx="294" cy="230" rx="48" ry="18" fill={`url(#pp-spill-g-${gid})`} filter={`url(#pp-blur-${gid})`} />
+        <ellipse data-role="card-spill" cx="294" cy="230" rx="48" ry="18" fill={`url(#pp-spill-g-${gid})`} filter={`url(#${gid}-card-spill)`} />
         <g className="proj-beam-group" data-role="beam-group">
           <g className="proj-cone-live">
-            <polygon data-role="cone-soft" points="264,236 322,236 344,212 246,212" fill={`url(#pp-cone-g-${gid})`} filter={`url(#pp-blur-${gid})`} />
+            <polygon data-role="cone-soft" points="264,236 322,236 344,212 246,212" fill={`url(#pp-cone-g-${gid})`} filter={`url(#${gid}-cone-soft)`} />
             <polygon data-role="cone-core" points="264,236 322,236 344,212 246,212" fill={`url(#pp-core-g-${gid})`} />
             <line data-role="ray-tl" x1="264" y1="236" x2="256" y2="178" stroke="rgba(255,112,88,0.36)" strokeWidth="0.95" />
             <line data-role="ray-tr" x1="322" y1="236" x2="354" y2="178" stroke="rgba(110,224,255,0.40)" strokeWidth="0.95" />
             <line data-role="ray-s1" x1="278" y1="236" x2="270" y2="212" stroke="rgba(255,112,88,0.40)" strokeWidth="0.95" />
             <line data-role="ray-s2" x1="293" y1="236" x2="295" y2="212" stroke="rgba(110,224,255,0.52)" strokeWidth="0.95" />
             <line data-role="ray-s3" x1="308" y1="236" x2="320" y2="212" stroke="rgba(255,112,88,0.40)" strokeWidth="0.95" />
-            <line data-role="ray-left" x1="264" y1="236" x2="246" y2="212" stroke="rgba(255,96,70,0.90)" strokeWidth="1.3" filter={`url(#pp-glow-${gid})`} />
-            <line data-role="ray-right" x1="322" y1="236" x2="344" y2="212" stroke="rgba(104,222,255,0.92)" strokeWidth="1.3" filter={`url(#pp-glow-${gid})`} />
+            <line data-role="ray-left" x1="264" y1="236" x2="246" y2="212" stroke="rgba(255,96,70,0.90)" strokeWidth="1.3" filter={`url(#${gid}-ray-left)`} />
+            <line data-role="ray-right" x1="322" y1="236" x2="344" y2="212" stroke="rgba(104,222,255,0.92)" strokeWidth="1.3" filter={`url(#${gid}-ray-right)`} />
             <g clipPath={`url(#pp-cone-clip-${gid})`}>
               <line className="proj-wave-1" data-role="wave-1" x1="238" y1="234" x2="356" y2="234" stroke="rgba(130,232,255,0.86)" strokeWidth="1.4" />
               <line className="proj-wave-2" data-role="wave-2" x1="238" y1="234" x2="356" y2="234" stroke="rgba(255,126,104,0.78)" strokeWidth="1.2" />
@@ -143,16 +138,16 @@ function ProfileProjection() {
         </g>
         <g className="proj-emitter-group">
           <line data-role="e3-groove" x1="262" y1="236" x2="324" y2="236" stroke="#151b22" strokeWidth="3.6" strokeLinecap="butt" />
-          <line className="proj-lens-flare" data-role="emitter-lens-l" x1="264" y1="235.6" x2="293" y2="235.6" stroke="#ff5e44" strokeWidth="1.85" filter={`url(#pp-glow-${gid})`} />
-          <line className="proj-lens-flare" data-role="emitter-lens-r" x1="293" y1="235.6" x2="322" y2="235.6" stroke="#62daff" strokeWidth="1.85" filter={`url(#pp-glow-${gid})`} />
+          <line className="proj-lens-flare" data-role="emitter-lens-l" x1="264" y1="235.6" x2="293" y2="235.6" stroke="#ff5e44" strokeWidth="1.85" filter={`url(#${gid}-lens)`} />
+          <line className="proj-lens-flare" data-role="emitter-lens-r" x1="293" y1="235.6" x2="322" y2="235.6" stroke="#62daff" strokeWidth="1.85" filter={`url(#${gid}-lens)`} />
           <line className="proj-lens-flare" data-role="e3-core" x1="274" y1="235.6" x2="312" y2="235.6" stroke="#ffffff" strokeWidth="0.95" />
         </g>
       </svg>
     </div>
   );
-}
+});
 
-function ProfileFrame() {
+const ProfileFrame = memo(function ProfileFrame() {
   return <>
     <div className="thick-stack" aria-hidden="true">
       {['shadow-umbra', 'thick-layer thick-l3', 'thick-layer thick-l2', 'thick-layer thick-l1'].map(layer => (
@@ -207,18 +202,18 @@ function ProfileFrame() {
     </div>
     <div className="mat-fx" aria-hidden="true">
       {['texture', 'glare', 'sheen', 'rim'].map(part => (
-        <i key={part} className={'mat-layer mat-' + part} />
+        <i key={part} className={'mat-layer mat-' + part}>{part !== 'rim' && <i className="mat-ink" />}</i>
       ))}
     </div>
     <ProfileProjection />
   </>;
-}
+});
 
 function duration(minutes: number) {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分` : `${minutes} 分钟`;
 }
 
-function Dossier({profile}: {profile: LocalProfile}) {
+const Dossier = memo(function Dossier({profile}: {profile: LocalProfile}) {
   const d = profile.dossier;
   const rows = [
     ['启航日期', d.started_date ? `${d.started_date} · 已相伴 ${d.days_since_start} 天` : '尚未记录'],
@@ -228,17 +223,22 @@ function Dossier({profile}: {profile: LocalProfile}) {
   ];
   let delay = 80;
   return <dl aria-label="学习档案" className="profile-dossier">{rows.map(([label, value], row) => {
-    const chars = Array.from(value);
+    const count = Array.from(value).length;
     const start = delay;
-    delay += chars.length * 11 + 18;
+    delay += count * 11 + 18;
     return <div key={label}><dt><i>0{row+1}</i>{label}</dt>
-      <dd aria-label={value}>{chars.map((char, i) =>
-        <span key={i} aria-hidden="true" className={row < 3 && /[0-9.]/.test(char) ? 'dossier-number' : undefined}
-          style={{animationDelay: (start+i*11)+'ms'}}>{char}</span>)}</dd></div>;
+      <dd aria-label={value} style={{'--chars': count, '--row-delay': start + 'ms'} as CSSProperties}
+        onAnimationEnd={row === rows.length - 1 ? e => {
+          e.currentTarget.closest('.settings-profile')?.classList.remove('anim-run');
+        } : undefined}>
+        {row < 3 ? value.split(/([0-9.]+)/).map((part, i) =>
+          i % 2 ? <span key={i} className="dossier-number">{part}</span> : part) : value}
+      </dd></div>;
   })}</dl>;
-}
+});
 
-function ProfileCard({identity, expanded, setExpanded}: {identity: Identity | null; expanded: boolean; setExpanded: (next: boolean | ((v: boolean) => boolean)) => void}) {
+function ProfileCard({identity, active, onExpandedChange}: {identity: Identity | null; active: boolean; onExpandedChange: (expanded: boolean) => void}) {
+  const [expanded, setExpanded] = useState(false);
   const [directory, setDirectory] = useState<ProfileDirectory | null>(null);
   const [modal, setModal] = useState(false);
   const [edit, setEdit] = useState<'create' | LocalProfile | null>(null);
@@ -253,6 +253,9 @@ function ProfileCard({identity, expanded, setExpanded}: {identity: Identity | nu
   const origin = useRef(28);
   const current = directory?.profiles.find(p => p.id === directory.active_profile_id);
 
+  useLayoutEffect(() => {
+    if (!active) setExpanded(false);
+  }, [active]);
   useEffect(() => {
     let live = true;
     setReadError('');
@@ -263,15 +266,24 @@ function ProfileCard({identity, expanded, setExpanded}: {identity: Identity | nu
   useLayoutEffect(() => {
     if (!expanded || !sensor.current || !frame.current) return;
     const el = frame.current;
-    el.classList.add('anim-run');
+    onExpandedChange(true);
+    el.classList.add('optics-run');
     const stop = createHoloCardPhysics(sensor.current, el, origin.current);
-    const timer = window.setTimeout(() => el.classList.remove('anim-run'), 620);
+    const timer = window.setTimeout(() => el.classList.remove('optics-run'), 620);
     return () => {
       clearTimeout(timer);
-      el.classList.remove('anim-run');
+      el.classList.remove('optics-run');
+      onExpandedChange(false);
       stop();
     };
-  }, [expanded]);
+  }, [expanded, onExpandedChange]);
+  // The four row clocks can outlast the optical boot, including on a late profile read.
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!expanded || !current || !el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.classList.add('anim-run');
+    return () => el.classList.remove('anim-run');
+  }, [expanded, current?.id]);
   function startEdit(target: typeof edit) {
     setEdit(target); setName(target && target !== 'create' ? target.name : ''); setSwitchNow(true); setError('');
   }
@@ -356,11 +368,11 @@ function ProfileCard({identity, expanded, setExpanded}: {identity: Identity | nu
               <ArrowLeftRight size={15}/>切换
             </button>
           </div>
-          <div className="profile-expand" aria-hidden={!expanded}>
+          <div className="profile-expand" inert={!expanded} aria-hidden={!expanded}>
             <div className="profile-expand-clip">
               <div className="prof-rule" aria-hidden="true" />
               <div className="prof-dossier-wrap">
-                {expanded && current && <Dossier profile={current}/>}
+                {current && <Dossier profile={current}/>}
                 <div className="profile-holo-footer">
                   <div className="exp-cta-portal">
                     <div className="holo-boot-wrap">
@@ -447,12 +459,8 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   const [generativeBaseline, setGenerativeBaseline] = useState<GenerativeSettingsValue>({ mode: 'model', key_configured: false, revision: 0 });
   const [generative, setGenerative] = useState<GenerativeSettingsDraft>(() => generativeDraft(generativeBaseline));
   const [page,setPage]=useState(section);
-  const [profileExpanded,setProfileExpanded]=useState(false);
   const [uncommitted,setUncommitted]=useState(false);
   const [summary, setSummary] = useState<Partial<Record<SettingsSection, string>>>({});
-  useEffect(() => {
-    if (!open || page !== 'index') setProfileExpanded(false);
-  }, [open, page]);
   useEffect(() => {
     if (!open || page !== 'index') return;
     let live = true;
@@ -484,6 +492,9 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   }, [open, page]);
   const [reload,setReload]=useState(0),[closing,setClosing]=useState(false),[discard,setDiscard]=useState(false);
   const directory=useRef<HTMLDivElement>(null), lastItem=useRef<SettingsSection|null>(null),scroll=useRef(0);
+  const onProfileExpanded = useCallback((expanded: boolean) => {
+    directory.current?.classList.toggle('has-profile-expanded', expanded);
+  }, []);
   const heading=useRef<HTMLHeadingElement>(null);
   useLayoutEffect(()=>{
     if(page==='index'&&directory.current){
@@ -533,7 +544,7 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   };
   return <InlineChoicesContext.Provider value><ComposerDrawer open={open&&!closing} onClose={close} title={title} className="app-settings-page sp-surface" layerClassName="app-settings-layer sp-surface">
       <header className="settings-route-head"><button type="button" aria-label={page==='index'?'返回首页':'返回上一级设置'} onClick={close}><ArrowLeft/></button><i aria-hidden="true"/><h2 tabIndex={-1} ref={heading}>{title}</h2>{page==='index'&&<small>/ SETTINGS</small>}</header>
-      {page==='index'?<div ref={directory} className={'settings-directory'+(profileExpanded?' has-profile-expanded':'')}><ProfileCard identity={identity} expanded={profileExpanded} setExpanded={setProfileExpanded}/>{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
+      {page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity} active={open && !closing} onExpandedChange={onProfileExpanded}/>{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
         <div className="sp-card">{group.items.map(([key,label,Icon])=>key==='appearance'?<Appearance key={key}/>:<button className="sp-row" aria-label={label} type="button" key={key} data-page={key} onClick={()=>{scroll.current=directory.current?.scrollTop??0;lastItem.current=key;if(key==='provider')onOpenProviderSettings();else setPage(key)}}>
           <Icon size={17}/><span>{label}</span>{summary[key]&&<em>{summary[key]}</em>}<ChevronRight size={15}/></button>)}</div></section>)}
         {!isLocalAndroid && identity && <button type="button" className="settings-logout" onClick={()=>void onLogout().catch(()=>setError('退出失败，请重试。'))}>退出登录</button>}{error&&<p role="alert">{error}</p>}</div>:

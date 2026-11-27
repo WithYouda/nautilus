@@ -1,29 +1,33 @@
-## 当前试用 · 11-28 v78（正式落地首页方案 C 舒展布局 + 同步设置顶卡首页同级全量优化 · 已交付）
+## 当前试用 · 11-28 v79（3D 全息卡片极限 GPU 性能优化：设置顶卡首展 3.75× 提速 + 零 JS 同步回流 + 零逐字层 + 夜间目录零重绘 · 已交付）
 
-按作者选定**首页方案 C** 并严格按主从分工由 `codex/gpt-6.2-astra`（`xhigh`）完成编码、构建与校验，合并前序 `379eea6` 设置顶卡全量优化一并打包交付 **v78**（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
-1. **正式落地首页方案 C（三入口从容加高 + 消除 399px 断崖 + 四卡等距匀分 + 底栏黄金呼吸距）**（[scene-home.css](../../frontend/src/styles/scene-home.css)）：
-   - 取消此前压在小米 13（`393×873`）之上的 `@media(max-width:399px) { --sx: .873786 }` 硬阶跃，改为平滑分档变量（`>=400px`：`--sx: 1` / 下三卡 `120px`；`376–399px`：`--sx: 0.96` / 下三卡 `114px`；`<=375px`：`--sx: 0.89` / 下三卡 `100px`；`<=349px`：`--sx: 0.80` / 下三卡 `92px`）。
-   - `.home-body` 改为 `padding: 14px 16px calc(102px + env(safe-area-inset-bottom)); justify-content: space-between; gap: 14px;`，`.cards-stack` 改为 `display: contents`，使「学习记录」「今日学习」「继续学习」「老师」四张卡片在可视舞台内严格等距匀分，消除顶部拥挤感与「老师」和底部悬浮条之间的大段空洞。
-2. **一并打包前序 `379eea6` 设置顶卡「学习档案」首页同级全量优化**（[Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)）：
-   - 固定 `86px` 槽高 + `grid-template-rows: 0fr -> 1fr` 悬浮零重排展开、模糊遮罩（`blur(3.5px)`）与兄弟分组纯 GPU 退景、静止平面感应垫 `.set-expanded-hit-pad`（`touch-action: none`）、全套全息开机/悬浮/红青故障/上升扫描帘与黑夜朱红+冰青激光边、纯 `opacity` 打字机与收起态 `0` 后台动效。
-3. **规范同步**：已在 [AGENTS.md](../../AGENTS.md) 与 [nautilus-development-lessons.md](nautilus-development-lessons.md) 明确固化主从职责分工——Lead 负责设计、交接边界与 diff/截图把关，主要编码实现与构建/验证任务必须下发给 `codex/gpt-6.2-astra`（`xhigh`）worker 执行。
+按作者要求极限压榨设置顶卡与共享全息卡片渲染性能，全程由 `codex/gpt-6.2-astra`（`xhigh`）执行 **CDP 全链路剖析 → 五大极限改造 → 二次 CDP 对照与夜间目录重绘拔除 → Android 15 宿主 GPU 视频实录**，并由 Lead **直接读视频逐帧审看**拦下并修复 3 处展开中段画面瑕疵后交付 **v79**（零数据库迁移，未改动「计划」「学习室」「学习库」业务，100% 保留全部原视觉、Scheme D 造型、Scheme C 首页布局与动效）：
+1. **剥离卡片根节点 15 个可继承 CSS 变量，改为叶节点直写 GPU `transform`/`opacity` 与纯合成材质平移**（[holo-card-physics.ts](../../frontend/src/holo-card-physics.ts)、[settings.css](../../frontend/src/styles/settings.css)、[scene-home.css](../../frontend/src/styles/scene-home.css)、[SceneHome.tsx](../../frontend/src/SceneHome.tsx)）：
+   - 取消每帧在卡片根节点写入 15 个可继承 CSS 变量（原导致每帧波及 **232 个**后代节点重算样式），改为初始化缓存叶节点后直写卡体 `transform`、C1 三层红底/阴影 `transform`、按钮视差 `translate3d`；
+   - 将 L3 金属覆膜（`.mat-texture` / `.mat-glare` / `.mat-sheen`）改用独立 `.mat-ink` 图层做纯 GPU `translate3d` + `opacity` 平移（不再每帧改 `background-position` 与 `radial-gradient()` 触发主线程 Paint/Raster），夜间加 `overflow: clip; overflow-clip-margin: 2px` 彻底消除超大材质层撑宽设置目录（`scrollWidth 854→393px`）导致的背景 `.sp-card` 54 次重复绘制。
+2. **档案打字机 69 个逐字合成层归零**（[Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)）：
+   - 撤除 69 个单字 `<span>` + 69 个常驻 `ActiveOpacityAnimation` 合成层，改为常驻预挂载的分组文本（仅保留 9 个静态红色数字片段）+ 4 行级 `steps()` 揭示（严格保留 80ms 起步、11ms 字符节拍、18ms 行间隔），展开结束即释放动画层。
+3. **单次布局展开 + 零 `getScreenCTM()` 纯算术四棱台锁角 + 目录零重渲染**：
+   - 去掉展开期逐帧触发主线程 `Layout` 的 `grid-template-rows` / `padding` / `min-height` 过渡，首帧一次定型由 310ms 光刃与斜切翻幕在 GPU 完成过渡；展开期仅在读阶段测一次基准四角，拖动期全程纯算术偏移 + 属性脏检查（54 条轨迹拖动 `getScreenCTM()` 全为 **`0` 次**、JS 内同步样式/布局刷新 **`177.9ms → 0ms`**、静置/拖动锁角误差 `< 0.95px`）；
+   - 将 `expanded` 状态收归 `ProfileCard` 内部并通过 ref 同步 `.has-profile-expanded`，展开不再触发 `Settings` 根重渲染（19 行目录与 38 个 SVG 图标引用全部保持零重建）。
+4. **Lead 直接读视频拦下并修复 3 处中段瑕疵**：
+   - 修复 `.prof-rest-svg` 写死 `86px` 导致扫光期卡片下三分之二透底露出设置文字、`.mat-layer` 反光抢跑在展开底板前、以及光锥与全息键起播错开 1 帧的问题（统一在 `111.6ms` 同步显现）。
 
-**本轮模型分工：**
-- Lead（`antigravity/gemini-4-neon`）完成方案 C 规格交接、diff 与 9 张（5 张 Playwright + 4 张 Android 15）截图目视终审、v78 APK 交付与本地提交；
-- Worker 1（`codex/gpt-6.2-astra`, `xhigh`, Agent `e867341e`）完成 `scene-home.css` 方案 C 编码、`frontend/dist` 构建与 3 种机宽昼夜 Playwright 全项校验；
-- Worker 2（`codex/gpt-6.2-astra`, `xhigh`, Agent `fba83552`）完成 `v78` 版本号更新、`:runtime:assembleRelease` / `:runtime:lintVitalRelease`、16 KB 对齐、v2 签名、137 项 Web 资源逐字节比对与 Android 15 模拟器交互冒烟抓图。
+**本轮模型分工（严守 `AGENTS.md` 硬约束）：**
+- Lead（`antigravity/gemini-4-neon`）负责性能剖析 brief、五项改造方案与边界设计、直接读视频终审（拦截 3 处中段画面缺陷）、交付与本地提交；
+- Worker 1（`codex/gpt-6.2-astra`, `xhigh`, Agent `1533e46d`）完成 54 条基线 + 41 条单变量/React 归因 CDP 剖析；
+- Worker 2（`codex/gpt-6.2-astra`, `xhigh`, Agent `f4b5b565`）完成五项极限 GPU 改造、54 条终版 CDP 对照及夜间 `div.sp-card` 重绘拔除；
+- Worker 3（`codex/gpt-6.2-astra`, `xhigh`, Agent `cdfce5d6`）完成 3 处视频拦截项修复、v79 打包校验与 Android 15 宿主 GPU 昼/夜视频录制。
 
-**检查、启用与交付（不代替小米 13 真机观感验收）：**
-- 前端与 Playwright 校验：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；四组 36px 顶部安全区视口实测：
-  - 小米 13 `393×873`（日/夜）：入口卡高 `114px`、三段卡距 `22.16 / 22.17 / 22.16px`、收起「老师↔底栏」`23.63px`、展开「老师↔底栏」`69.74px`；
-  - 标准 `412×915`（日）：入口卡高 `120px`、三段卡距 `24.66 / 24.64 / 24.66px`、底栏距 `23.63px`、展开距 `73.50px`；
-  - 紧凑 `360×800`（夜）：入口卡高 `100px`、三段卡距 `20.80 / 20.81 / 20.80px`、底栏距 `29.63px`、展开距 `67.14px`；
-  - 全组横向溢出 `false`、滚动条 `0`、收起态运行动画 `0`、半环/柱状/热力图三视图切换正常、零报错；5 张截图已目视确认。
-- Android v78 构建与 `Nautilus_S5_Check`（Android 15 模拟器）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign -c -P 16 4`、APK v2 签名及包内 `137/137` 个 `assets/web` 文件与 `frontend/dist` 逐字节 SHA-256 一致；`runtime-release.apk`（`109,967,711` 字节，SHA-256 `edcd9072…28b3702`）。覆盖安装读回 `versionCode=78` / `versionName=2026.11.28.78` 且 `base.apk` SHA-256 吻合；保留既有用户档案数据，4 张实机截图（首页方案 C / 老师卡展开 / 设置顶卡模糊悬浮展开 / 系统返回后首页设置图标零红底）已由 Lead 逐张目视确认，`FATAL`/`AndroidRuntime`/`chromium Uncaught` 均为 `0`，模拟器已正常关闭。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 返回 `index.html` SHA-256 `40f151cf…a5f9421` 与 v78 构建逐字节一致，API `8018` 健康）；无数据库迁移。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v78-独立运行.apk`（`109,967,711` 字节，SHA-256 `edcd9072…28b3702` 逐字节一致），旧包 `学海无涯-20261127-v77-独立运行.apk` 已移除，保留 Windows 包与预览文件。
+**检查、启用与交付（不代替小米 13 真机 120Hz 观感验收）：**
+- 桌面 GPU CDP 54 条基线 vs 54 条终版实测（`393×873`, `dpr=2.75`，设置「本地学习者」首次展开，3 次中位数）：
+  - 夜间 1×：展开 p95 **`249.9 → 66.7ms`**（3.75× 提速）、样式耗时 `125.3 → 45.7ms`、影响元素 `220 → 28`、JS 同步刷新 `78.1 → 0ms`、逐字层 `69 → 0`（总层 `166 → 100`）、拖动 Paint **`34.9 → 12.8ms`**（背景菜单 Paint **`54 → 0`**）、拖动 p95 `50 → 33.4ms`；
+  - 夜间 4×：展开 p95 **`366.6 → 183.4ms`**（2× 提速）、JS 同步刷新 `166.9 → 0ms`、拖动 Paint **`79.8 → 34.4ms`**（背景菜单 Paint **`27 → 0`**）、拖动 p95 `100.1 → 50.1ms`；
+  - 白天 1×/4×：展开 p95 `166.6 → 83.4ms` / `366.6 → 200.1ms`，视觉 RGB 差异 `< 1–2 / 255`，收起态运行动画 `0`，设置首分区 `offsetTop` 位移 `0px`。
+- Android v79 构建与 `Nautilus_S5_Check`（Android 15 宿主 GPU 视频实录）：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign -c -P 16 4`、APK v2 签名及 `137/137` 个 `assets/web` 文件逐字节 SHA-256 一致；`runtime-release.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793`）；覆盖安装读回 `79 / 2026.11.28.79` 且 `base.apk` 哈希吻合；Lead 直接读取昼（10.77s / 81 帧）/ 夜（19.11s / 139 帧）两段 H.264 MP4 视频确认白天全程零透底零闪帧、夜间首页与设置二次展开全程干净、应用崩溃/ANR/Chromium 未捕获异常均为 `0`，模拟器已正常关闭。**诚实记录已知边界**：模拟器宿主 GPU 夜间首次展开在 `10.63s`（`optics-run` 移除瞬间）录到 1 次 3 帧黑框掉瓦片（二次展开与白天全过程均未复现），真机 Adreno 120Hz 表现待实机核验。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 全部 137 个文件与 v79 `frontend/dist` 逐字节一致，API `8018` 健康）；无数据库迁移。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v79-独立运行.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793` 逐字节一致），旧包 `学海无涯-20261128-v78-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**未验收项与精确下一项：** 小米 13 真机 120Hz 下首页方案 C 整体舒展观感、设置顶卡悬浮零重排展开与全套全息微动效、以及系统手势左滑返回与 `T2` 昼夜切换实机体验仍待确认；精确下一项：由作者在小米 13 覆盖安装 v78 实测反馈。
+**未验收项与精确下一项：** 小米 13 真机 120Hz（Adreno GPU）下设置顶卡首展/二展与连续 3D 拖动丝滑度及夜间首次展开是否存在模拟器宿主 GPU 端那种短黑帧待实机确认；精确下一项：由作者在小米 13 覆盖安装 v79 实测反馈。
 
 ## 此前交付记录
 
@@ -2487,3 +2491,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-28（补齐设置顶卡首页同级全量优化 + 交付首页布局舒展优化 20:9 预览）：① 针对作者纠正 v77 设置顶卡未同步首页卡片全部优化，在 `frontend/src/Settings.tsx` 与 `frontend/src/styles/settings.css` 补齐固定 `86px` 槽高 + `grid-template-rows: 0fr -> 1fr` 悬浮零重排展开、模糊遮罩（`blur(3.5px)`）与兄弟分组纯 GPU 退景、静止平面感应垫 `.set-expanded-hit-pad`（`touch-action: none`）、全套全息开机/悬浮/红青切片故障/上升扫描帘动效及黑夜 `.holo-laser-rim` 正确配色、纯 `opacity` 打字机与无 `width` 布局过渡，同步沉淀至 `nautilus-development-lessons.md` 与 `AGENTS.md`，经 Playwright `412×915` 白天与 `393×873` 黑夜断言及截图复核通过并启用至电脑试用 `5188`；② 针对首页顶部拥挤且「老师」与底部悬浮条间空隙过大（实测小米 13 `393×873` 因命中 `max-width: 399px` 的 `--sx: 0.874` 断崖导致 `113px` 底部大空洞），未改正式首页代码，先交付 20:9 四案交互 HTML 预览（`docs/superpowers/prototypes/home-layout-spacing-20261127/index.html` 与 `Downloads/Nautilus/学海无涯-首页布局舒展优化预览-20261127.html`，SHA-256 `ac1c2049…b90ab1f7`），提供现状 v77 对照及方案 A（推荐等距均布 `27/27/27px` + 底栏 `24px`）/ B（强化学习记录主舞台）/ C（三入口加高），经 3 种机宽昼夜 Playwright 与目视复核通过，待作者确认后再合并打包 v78。
 
 - 2026-11-28（v78：由 `codex/gpt-6.2-astra xhigh` 实施首页方案 C 舒展布局并合打交付 v78）：按作者选定首页「方案 C」并重申 Lead 负责设计与把关、主要编码任务下发给 `codex/gpt-6.2-astra`（`xhigh`）worker 的分工纪律（同步固化至 `AGENTS.md` 与 `nautilus-development-lessons.md`），先后派发两枚 `codex/gpt-6.2-astra (xhigh)` worker：① 在 `frontend/src/styles/scene-home.css` 落地首页方案 C（取消 `399px` 断崖改平滑分档、`.cards-stack { display: contents }` + `.home-body` 等距匀分 + 下三卡加高至 `114px/120px/100px`），经 `tsc`/`build` 与 3 种机宽昼夜 Playwright 核验（小米 13 三段卡距 `22.16/22.17/22.16px`、底栏距 `23.63px`、老师展开距底栏 `69.74px`、三图表视图零异常）及 Lead diff/5 截图目视终审；② 更新 `native/android-runtime/build.gradle.kts` 至 `v78`，完成 ARM64 release 构建、`lintVitalRelease`、16 KB `zipalign`、v2 签名、`137/137` Web 资源逐字节比对与 Android 15 模拟器覆盖安装交互冒烟（合并验证首页方案 C、老师展开、设置顶卡悬浮模糊展开及系统返回去高亮，零崩溃），Lead 目视复核 4 张实机截图后交付 `Downloads/Nautilus/学海无涯-20261128-v78-独立运行.apk`（`109,967,711` 字节，SHA-256 `edcd9072…28b3702`）并清理旧包 v77，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
+
+- 2026-11-28（v79：3D 全息卡片极限 GPU 性能优化 + Android 15 视频直接读帧验收）：由三枚 `codex/gpt-6.2-astra (xhigh)` worker 接力完成 54+41 条 CDP 全链路剖析、五项不降画质极限 GPU 改造与 Android 15 宿主 GPU 昼/夜录屏：① `holo-card-physics.ts` / `settings.css` / `scene-home.css` / `SceneHome.tsx` 去掉卡片根 15 个可继承 CSS 变量改叶节点直写 GPU `transform`/`opacity` 与纯合成 `.mat-ink` 平移，夜间加 `overflow: clip; overflow-clip-margin: 2px` 消除设置目录被撑宽至 `854px` 引起的背景 `.sp-card` 54 次重复绘制；② `Settings.tsx` 取消 69 个逐字合成层改常驻分组文本 + 4 行级 `steps()` 揭示，并将 `expanded` 状态收归 `ProfileCard` 实现 19 行目录与 38 图标零重渲染；③ 去掉展开期主线程 `grid-template-rows`/`padding` 布局过渡，拖动期全程纯算术四棱台锁角（54 轨迹 `getScreenCTM()` 全部 `0` 次、JS 内同步刷新 `177.9ms→0ms`）；设置顶卡夜间 1× 首展 p95 由 `249.9→66.7ms`（3.75× 提速）、4× 由 `366.6→183.4ms`、夜间拖动 Paint `34.9→12.8ms` / 4× `79.8→34.4ms`；④ Lead 直接读取两段 Android 15 视频拦下并修复 `.prof-rest-svg` 透底、`.mat-layer` 反光抢跑与光锥/按钮起播错帧后重打 v79，经 16 KB 对齐、v2 签名、`137/137` Web SHA-256 与宿主 GPU 视频复审（零崩溃/ANR，诚实记录模拟器夜间首展 `10.63s` 偶现 3 帧黑框待真机复核），交付 `Downloads/Nautilus/学海无涯-20261128-v79-独立运行.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793`）并清理旧包 v78，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
