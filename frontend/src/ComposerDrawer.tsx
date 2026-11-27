@@ -23,6 +23,7 @@ export default function ComposerDrawer({ open, onClose, title, children, classNa
   useLayoutEffect(() => {
     if (!present || !open || suspended) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const restoreFocus = Boolean(previous?.matches(':focus-visible'));
     const root = document.getElementById('root');
     if (activeDrawers++ === 0) originalRootInert = !!root?.inert;
     const layers = [...document.querySelectorAll<HTMLElement>('.composer-drawer-layer')];
@@ -48,7 +49,7 @@ export default function ComposerDrawer({ open, onClose, title, children, classNa
       activeDrawers--;
       if (root) root.inert = activeDrawers > 0 || originalRootInert;
       if (parent) parent.inert = !!parentInert;
-      if (previous?.isConnected && !previous.closest('[inert]')) previous.focus({ preventScroll: true });
+      if (restoreFocus && previous?.isConnected && !previous.closest('[inert]')) previous.focus({ preventScroll: true });
     };
   }, [present, open, suspended]);
   useLayoutEffect(() => {

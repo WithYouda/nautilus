@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 设置页档案卡片优化预览（四方案 + 与旧版对比）</title>
+<style>
+  :root {
+    --red: #d73520;
+    --red-bright: #ef442d;
+    --slate-deep: #25557a;
+    --cyan: #64d4ff;
+    --sans-zh: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --num-font: "DIN Alternate", "Bahnschrift", "Roboto Condensed", ui-sans-serif, system-ui, sans-serif;
+    --dur: 310ms;
+    --snap: cubic-bezier(0.22, 0.80, 0.34, 1);
+    --float-ease: cubic-bezier(0.22, 1, 0.32, 1);
+    /* Day tokens */
+    --page-bg: #eef2f6;
+    --panel-bg: #ffffff;
+    --panel-border: #d8e1ea;
+    --text-main: #18222c;
+    --text-muted: #5d6e7f;
+    --sc-set-bg: #f4f6f9;
+    --sc-set-head-bg: #ffffff;
+    --sc-set-head-line: #cad5e0;
+    --sc-set-box-bg: #ffffff;
+    --sc-set-box-border: #dce4ec;
+    --sc-set-box-bot: #c5d1dd;
+    --sc-set-row-div: #edf1f5;
+    --sc-ink: #161b22;
+    --sc-ink-2: #3a4754;
+    --sc-muted: #6c7c8c;
+    --sc-rest-bg: #ffffff;
+    --sc-rest-tab: #5b7c97;
+    --sc-rest-line: #8aa2b8;
+    --sc-r5-under: #e8eef4;
+    --sc-r5-plate: #ffffff;
+    --sc-r5-plate-line: #9ab0c4;
+    --sc-r5-rule: #d5e0ea;
+    --sc-veil: rgba(15, 24, 36, 0.34);
+    --v4-link: #25557a;
+    --wing-fill: #edf2f7;
+    --wing-outline: #25557a;
+    --wing-rib-1: rgba(37, 85, 122, 0.068);
+    --wing-rib-2: rgba(37, 85, 122, 0.112);
+    --wing-top: #25557a;
+    --hatch-color: rgba(37, 85, 122, 0.54);
+  }
+
+  [data-theme="night"] {
+    --page-bg: #0b111a;
+    --panel-bg: #131c29;
+    --panel-border: #25364a;
+    --text-main: #edf3fa;
+    --text-muted: #8ea4ba;
+    --sc-set-bg: #0f1722;
+    --sc-set-head-bg: #131d2b;
+    --sc-set-head-line: #27384d;
+    --sc-set-box-bg: #162231;
+    --sc-set-box-border: #243549;
+    --sc-set-box-bot: #314761;
+    --sc-set-row-div: #1e2d40;
+    --sc-ink: #f1f6fc;
+    --sc-ink-2: #b9cadb;
+    --sc-muted: #7f95ab;
+    --sc-rest-bg: #162232;
+    --sc-rest-tab: #6ea7d4;
+    --sc-rest-line: #36506b;
+    --sc-r5-under: #1d2d41;
+    --sc-r5-plate: #19283a;
+    --sc-r5-plate-line: #406180;
+    --sc-r5-rule: #2a4058;
+    --sc-veil: rgba(4, 9, 16, 0.62);
+    --v4-link: #7dc7f6;
+    --wing-fill: #1a283b;
+    --wing-outline: rgba(132, 198, 246, 0.30);
+    --wing-rib-1: rgba(255, 255, 255, 0.068);
+    --wing-rib-2: rgba(255, 255, 255, 0.098);
+    --wing-top: rgba(255, 255, 255, 0.24);
+    --hatch-color: rgba(255, 255, 255, 0.50);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--page-bg);
+    color: var(--text-main);
+    font-family: var(--sans-zh);
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  /* Studio review shell */
+  .studio-shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 20px 44px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 428px;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .studio-shell { grid-template-columns: 1fr; padding: 14px 12px 32px; }
+    .phone-column { order: -1; display: flex; justify-content: center; }
+  }
+
+  .control-column { display: flex; flex-direction: column; gap: 16px; }
+  .hero-header {
+    padding: 18px 20px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-top: 3px solid var(--red);
+  }
+  .hero-kicker {
+    display: flex; align-items: center; gap: 8px;
+    font: 700 11px var(--num-font); letter-spacing: 0.18em; color: var(--red-bright);
+    margin-bottom: 6px;
+  }
+  .hero-kicker i { display: inline-block; width: 4px; height: 13px; background: var(--red-bright); transform: skewX(-18deg); }
+  .hero-header h1 { margin: 0 0 6px; font-size: 20px; font-weight: 750; letter-spacing: 0.02em; }
+  .hero-header p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text-muted); }
+
+  .toolbar-card {
+    padding: 14px 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  }
+  .seg-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .seg-label { font-size: 12px; font-weight: 650; color: var(--text-muted); margin-right: 4px; }
+  .ctrl-btn {
+    border: 1px solid var(--panel-border);
+    background: var(--sc-set-bg);
+    color: var(--text-main);
+    padding: 7px 12px;
+    font: 600 12.5px var(--sans-zh);
+    cursor: pointer;
+    transition: background 140ms, border-color 140ms, color 140ms;
+  }
+  .ctrl-btn:hover { border-color: var(--slate-deep); }
+  .ctrl-btn.is-on {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .ctrl-btn.is-blue.is-on {
+    background: var(--slate-deep);
+    border-color: var(--slate-deep);
+  }
+
+  .scheme-grid { display: grid; gap: 10px; }
+  .scheme-item {
+    text-align: left;
+    padding: 13px 15px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-left: 3.5px solid var(--sc-rest-tab);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: border-color 160ms, background 160ms, transform 140ms;
+  }
+  .scheme-item:hover { border-color: var(--slate-deep); }
+  .scheme-item.is-selected {
+    border-color: var(--red-bright);
+    border-left-width: 4.5px;
+    background: color-mix(in srgb, var(--red) 6%, var(--panel-bg));
+  }
+  .scheme-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .scheme-badge {
+    font: 700 10.5px var(--num-font); letter-spacing: 0.1em;
+    padding: 2px 7px; background: var(--slate-deep); color: #fff;
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  .scheme-item.is-selected .scheme-badge { background: var(--red); }
+  .scheme-item.is-old .scheme-badge { background: #748494; }
+  .scheme-top strong { font-size: 14.5px; font-weight: 700; }
+  .scheme-top em {
+    margin-left: auto; font-style: normal; font-size: 11px; font-weight: 650;
+    color: var(--red-bright);
+  }
+  .scheme-item p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-muted); }
+
+  .checklist-card {
+    padding: 14px 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    font-size: 12.5px; line-height: 1.65; color: var(--text-muted);
+  }
+  .checklist-card strong { color: var(--text-main); display: block; margin-bottom: 4px; font-size: 13px; }
+  .checklist-card ul { margin: 0; padding-left: 18px; }
+
+  /* Phone viewport (exact 412px mobile Settings frame, hidden scrollbars) */
+  .phone-frame {
+    width: 412px;
+    max-width: 100%;
+    height: 820px;
+    background: var(--sc-set-bg);
+    border: 2px solid var(--sc-set-head-line);
+    box-shadow: 0 24px 60px rgba(10, 20, 34, 0.22);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .phone-frame, .phone-frame * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .phone-frame::-webkit-scrollbar, .phone-frame *::-webkit-scrollbar {
+    display: none !important; width: 0 !important; height: 0 !important;
+  }
+
+  .status-bar {
+    height: 28px; padding: 0 18px;
+    background: var(--sc-set-head-bg);
+    display: flex; align-items: center; justify-content: space-between;
+    font: 600 11.5px var(--num-font); color: var(--sc-ink);
+    flex: none;
+  }
+  .settings-head {
+    height: 50px; padding: 0 12px;
+    background: var(--sc-set-head-bg);
+    border-bottom: 1.5px solid var(--sc-set-head-line);
+    display: flex; align-items: center; gap: 9px;
+    flex: none;
+  }
+  .settings-head .back-ic { width: 32px; height: 32px; display: grid; place-items: center; color: var(--sc-ink); }
+  .settings-head i { display: inline-block; width: 5px; height: 18px; background: var(--red-bright); transform: skewX(-18deg); }
+  .settings-head h2 { margin: 0; font: 750 18px/1 var(--sans-zh); color: var(--sc-ink); letter-spacing: 0.06em; }
+  .settings-head small { font: 600 10px var(--num-font); letter-spacing: 0.2em; color: var(--sc-muted); }
+
+  .settings-body {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 14px 14px 28px;
+    position: relative;
+  }
+  .profile-scrim {
+    position: absolute; inset: 0; z-index: 10;
+    background: var(--sc-veil);
+    opacity: 0; pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+  .settings-body.has-expanded .profile-scrim { opacity: 1; pointer-events: auto; }
+
+  /* Mock settings rows below to show authentic proportion & contrast */
+  .mock-sec { margin-top: 16px; transition: opacity 220ms ease, transform 240ms var(--float-ease); }
+  .settings-body.has-expanded .mock-sec { opacity: 0.56; transform: scale(0.975) translateY(4px); }
+  .mock-sec h3 { margin: 0 0 6px 2px; font-size: 11.5px; letter-spacing: 0.08em; color: var(--sc-muted); font-weight: 700; }
+  .mock-sec h3 b { color: var(--red-bright); }
+  .mock-card {
+    background: var(--sc-set-box-bg);
+    border: 1px solid var(--sc-set-box-border);
+    border-bottom: 1.5px solid var(--sc-set-box-bot);
+  }
+  .mock-row {
+    min-height: 45px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 11px;
+    font: 500 14px var(--sans-zh); color: var(--sc-ink);
+  }
+  .mock-row + .mock-row { border-top: 1px solid var(--sc-set-row-div); }
+  .mock-row span { flex: 1; }
+  .mock-row em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--sc-muted); }
+  .mock-row em.accent { color: var(--red-bright); }
+  .mock-row svg { width: 16px; height: 16px; stroke: var(--v4-link); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .mock-row .chev { width: 14px; height: 14px; stroke: var(--sc-muted); }
+
+  /* ======================================================================
+     UNIFIED PROFILE CARD — HOME 3-CARD PHYSICS, 310ms 12-BLADE SCAN & 3D
+     ====================================================================== */
+  .profile-slot {
+    position: relative;
+    z-index: 5;
+    transition: transform 240ms var(--float-ease);
+  }
+  .profile-slot.is-active {
+    z-index: 30;
+    transform: scale(1.018) translateY(2px);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .profile-card {
+    position: relative;
+    cursor: pointer;
+    user-select: none;
+    --rx: 0deg; --ry: 0deg; --px: 30%; --py: 24%; --bx: 42%; --by: 40%;
+    --po: 0; --press-s: 1; --ext-x: 0px; --ext-y: 2.1px;
+    --sh-x: 0px; --sh-y: 0px; --fx-btn: 0px; --fy-btn: 0px;
+    will-change: transform;
+  }
+  .profile-card.is-selected {
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--press-s));
+    cursor: default;
+  }
+
+  /* C1 2.1px 3D Metallic Vermilion Extrusion Stack (exact Home 3-card depth!) */
+  .thick-stack {
+    display: none; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  }
+  .profile-card.is-selected:not([data-scheme="old"]) .thick-stack { display: block; }
+  .thick-layer, .shadow-umbra {
+    position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  }
+  .thick-l3 { transform: translate(calc(var(--ext-x) * 1.00), calc(var(--ext-y) * 1.00)); }
+  .thick-l2 { transform: translate(calc(var(--ext-x) * 0.66), calc(var(--ext-y) * 0.66)); }
+  .thick-l1 { transform: translate(calc(var(--ext-x) * 0.33), calc(var(--ext-y) * 0.33)); }
+  .thick-l3 polygon { fill: #8c1b10; }
+  .thick-l2 polygon { fill: #b82616; }
+  .thick-l1 polygon { fill: #df3a24; }
+  .shadow-umbra {
+    transform: translate(calc(var(--sh-x) * 0.45), calc(var(--sh-y) * 0.45 + 9px));
+    filter: blur(8px); opacity: 0.24;
+  }
+  [data-theme="night"] .shadow-umbra { opacity: 0.46; }
+  .shadow-umbra polygon { fill: #0c1724; }
+
+  /* Rest vs Expanded Wing SVGs with wipe-out-lr / wipe-in-lr */
+  .prof-rest-svg, .prof-exp-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  .prof-rest-svg { z-index: 1; opacity: 1; }
+  .profile-card.is-selected .prof-rest-svg { opacity: 0; }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .prof-rest-svg {
+    opacity: 1;
+    animation: wipe-out-lr calc(var(--dur) * 0.96) var(--snap) both;
+  }
+
+  .prof-exp-svg { z-index: 2; opacity: 0; }
+  .profile-card.is-selected .prof-exp-svg { opacity: 1; }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .prof-exp-svg {
+    animation: wipe-in-lr calc(var(--dur) * 0.96) var(--snap) both;
+  }
+
+  .wing-fill { fill: var(--wing-fill); }
+  .wing-outline { fill: none; stroke: var(--wing-outline); stroke-width: 1.35; }
+  .wing-rib-1 { fill: var(--wing-rib-1); }
+  .wing-rib-2 { fill: var(--wing-rib-2); }
+  .wing-top-line { fill: none; stroke: var(--wing-top); stroke-width: 1.2; }
+  .svg-hatches line { stroke: var(--hatch-color); stroke-width: 1.2; opacity: 0; }
+  .profile-card.is-selected .svg-hatches line { opacity: 1; }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .svg-hatches line {
+    animation: hatch-strike calc(var(--dur) * 0.42) var(--snap) calc(var(--h-delay)) both;
+  }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .svg-ribs {
+    animation: ribs-lock calc(var(--dur) * 0.68) var(--snap) calc(var(--dur) * 0.38) both;
+  }
+
+  /* L3 Metallic Optical Coating (identical to Home 3 cards!) */
+  .mat-layer {
+    display: none; position: absolute; inset: 0; pointer-events: none; z-index: 4;
+    clip-path: polygon(0 0, 56% 0, 60% 6.4%, 99% 6.4%, 93.4% 100%, 0 100%);
+  }
+  .profile-card.is-selected:not([data-scheme="old"]) .mat-layer { display: block; opacity: var(--po); }
+  [data-theme="day"] .mat-texture {
+    background-image: repeating-linear-gradient(124deg, rgba(52,126,192,0.16) 0%, rgba(255,255,255,0.42) 12%, rgba(215,53,32,0.11) 24%, rgba(37,85,122,0.13) 36%, rgba(52,126,192,0.16) 48%);
+    background-size: 280% 280%; background-position: calc(var(--bx) * 1.8 - 40%) calc(var(--by) * 1.8 - 40%);
+    opacity: calc(var(--po) * 0.70);
+  }
+  [data-theme="day"] .mat-glare {
+    background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255,255,255,0.92) 4%, rgba(146,198,242,0.26) 28%, rgba(215,53,32,0.10) 52%, rgba(28,54,82,0.06) 86%);
+    opacity: calc(var(--po) * 0.78);
+  }
+  [data-theme="day"] .mat-sheen {
+    background: linear-gradient(118deg, transparent 24%, rgba(68,146,214,0.20) 40%, rgba(255,255,255,0.84) 50%, rgba(226,72,46,0.17) 60%, transparent 74%);
+    background-size: 260% 260%; background-position: calc(var(--bx) * 2.0 - 50%) calc(var(--by) * 1.9 - 45%);
+    opacity: calc(var(--po) * 0.84);
+  }
+  [data-theme="day"] .mat-rim {
+    box-shadow: inset 0 1.6px 0 rgba(255,255,255,0.96), inset 1.4px 0 0 rgba(255,255,255,0.65), inset 0 -1.8px 0 rgba(215,53,32,0.52);
+    opacity: 1 !important;
+  }
+  [data-theme="night"] .mat-texture {
+    background-image: repeating-linear-gradient(124deg, rgba(82,148,208,0.42) 0%, rgba(255,255,255,0.20) 10%, rgba(224,62,38,0.36) 20%, rgba(38,86,128,0.34) 32%, rgba(82,148,208,0.42) 42%);
+    background-size: 280% 280%; background-position: calc(var(--bx) * 1.8 - 40%) calc(var(--by) * 1.8 - 40%);
+    mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.60);
+  }
+  [data-theme="night"] .mat-glare {
+    background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255,255,255,0.78) 5%, rgba(170,212,248,0.36) 22%, rgba(215,53,32,0.18) 44%, rgba(8,12,18,0.42) 90%);
+    mix-blend-mode: overlay;
+  }
+  [data-theme="night"] .mat-sheen {
+    background: linear-gradient(118deg, transparent 24%, rgba(86,158,224,0.40) 40%, rgba(255,255,255,0.54) 49%, rgba(232,74,48,0.36) 58%, transparent 72%);
+    background-size: 270% 270%; background-position: calc(var(--bx) * 2.1 - 55%) calc(var(--by) * 2.0 - 50%);
+    mix-blend-mode: color-dodge; opacity: calc(var(--po) * 0.64);
+  }
+  [data-theme="night"] .mat-rim {
+    box-shadow: inset 0 1.6px 0 rgba(196,228,255,0.78), inset 1.4px 0 0 rgba(255,255,255,0.30), inset 0 -1.6px 0 rgba(255,86,62,0.72);
+    opacity: 1 !important;
+  }
+
+  /* 12-Blade 310ms Optical Scan Wake (exact Home 3-card animation!) */
+  .vfx-layer {
+    display: none; position: absolute; inset: 0; pointer-events: none; z-index: 15; overflow: hidden;
+    clip-path: polygon(0 0, 56% 0, 60% 6.4%, 99% 6.4%, 93.4% 100%, 0 100%);
+  }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .vfx-layer { display: block; }
+  .vfx-layer .blade {
+    position: absolute; top: -14%; bottom: -14%; opacity: 0; transform-origin: center;
+    background: linear-gradient(90deg, rgba(220,229,239,0.14) 0%, rgba(220,229,239,0.88) 42%, rgba(255,255,255,0.96) 100%);
+    border-left: 1.2px solid rgba(255,255,255,0.92);
+    animation: blade-whip-lr calc(var(--dur) * 0.62) cubic-bezier(0.22,0.78,0.32,1) calc(var(--p) * var(--dur) * 0.56) both;
+  }
+  .vfx-layer .blade.alt {
+    background: linear-gradient(90deg, rgba(100,145,180,0.18) 0%, rgba(100,145,180,0.78) 55%, rgba(224,238,250,0.90) 100%);
+  }
+  [data-theme="night"] .vfx-layer .blade {
+    background: linear-gradient(90deg, rgba(23,35,51,0.18) 0%, rgba(34,56,82,0.82) 52%, rgba(132,206,252,0.62) 100%);
+    border-left-color: rgba(164,222,255,0.56);
+  }
+  [data-theme="night"] .vfx-layer .blade.alt {
+    background: linear-gradient(90deg, rgba(39,81,117,0.22) 0%, rgba(58,118,168,0.84) 52%, rgba(190,232,255,0.78) 100%);
+    border-left-color: rgba(186,230,255,0.78);
+  }
+
+  @keyframes blade-whip-lr {
+    0%   { opacity: 0;    transform: skewX(-14deg) scaleX(0.14) translateX(-6px); }
+    28%  { opacity: 0.92; transform: skewX(-14deg) scaleX(1.06) translateX(0); }
+    66%  { opacity: 0.70; transform: skewX(-14deg) scaleX(1.00) translateX(2px); }
+    100% { opacity: 0;    transform: skewX(-14deg) scaleX(0.84) translateX(6px); }
+  }
+  @keyframes wipe-in-lr { 0% { clip-path: polygon(0 0, 0% 0, -14% 100%, 0 100%); } 100% { clip-path: polygon(0 0, 114% 0, 100% 100%, 0 100%); } }
+  @keyframes wipe-out-lr { 0% { clip-path: polygon(0% 0, 100% 0, 100% 100%, -14% 100%); opacity: 1; } 96% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 1; } 100% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 0; } }
+  @keyframes slash-shear { 0% { transform: skewX(-18deg) scaleY(0); } 68% { transform: skewX(-18deg) scaleY(1.08); } 100% { transform: skewX(-18deg) scaleY(1); } }
+  @keyframes hatch-strike { 0% { opacity: 0; transform: translateY(-6px); } 100% { opacity: 1; transform: translateY(0); } }
+  @keyframes ribs-lock { 0% { opacity: 0; transform: translateX(-14px); } 100% { opacity: 1; transform: translateX(0); } }
+  @keyframes rule-draw { 0% { transform: scaleX(0); opacity: 0.35; } 100% { transform: scaleX(1); opacity: 1; } }
+  @keyframes holo-materialize { 0% { opacity: 0; transform: translateY(10px) scaleY(0.28) scaleX(0.86); } 55% { opacity: 0.96; transform: translateY(-1.5px) scaleY(1.04) scaleX(1.02); } 100% { opacity: 1; transform: translateY(0) scaleY(1) scaleX(1); } }
+  @keyframes holo-sweep { 0%, 62% { transform: translateX(-40%) skewX(-18deg); opacity: 0; } 74% { opacity: 0.92; } 100% { transform: translateX(420%) skewX(-18deg); opacity: 0; } }
+  @keyframes profile-letter { 0% { opacity: 0; } 1% { opacity: 1; box-shadow: 2px 0 var(--red-bright); } 100% { opacity: 1; box-shadow: none; } }
+  @keyframes cone-wave-rise { 0% { transform: translateY(0px); opacity: 0; } 18% { opacity: 0.85; } 82% { opacity: 0.28; } 100% { transform: translateY(-48px); opacity: 0; } }
+
+  /* Card inner content */
+  .profile-inner { position: relative; z-index: 12; }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .profile-content-wake {
+    animation: wipe-in-lr calc(var(--dur) * 0.94) var(--snap) calc(var(--dur) * 0.08) both;
+  }
+
+  /* Collapsed resting head */
+  .profile-head {
+    position: relative;
+    min-height: 86px;
+    padding: 10px 35% 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: padding 260ms var(--snap), min-height 260ms var(--snap);
+  }
+  .profile-card.is-selected .profile-head {
+    min-height: 70px;
+    padding: 16px 18px 8px 18px;
+    align-items: flex-start;
+  }
+
+  /* FIXED TOP-LEFT ALIGNMENT: exact Home .ref-head-left + .ref-dark-slash! */
+  .prof-head-left {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    flex: 1;
+  }
+  .prof-red-slash {
+    width: 0;
+    height: 24px;
+    background: var(--red-bright);
+    transform: skewX(-18deg);
+    transform-origin: top center;
+    margin-top: 2px;
+    margin-right: 0;
+    opacity: 0;
+    flex: none;
+    transition: width 200ms var(--snap), margin-right 200ms var(--snap), opacity 160ms ease;
+  }
+  .profile-card.is-selected:not([data-scheme="old"]) .prof-red-slash {
+    width: 6px;
+    margin-right: 10px;
+    opacity: 1;
+  }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .prof-red-slash {
+    animation: slash-shear calc(var(--dur) * 0.56) var(--snap) 0ms both;
+  }
+
+  /* OLD v76 BUG REPRODUCED FAITHFULLY FOR COMPARISON */
+  .profile-card[data-scheme="old"].is-selected .profile-head {
+    padding: 15px 32% 7px 25px;
+    min-height: 66px;
+    align-items: center;
+  }
+  .profile-card[data-scheme="old"].is-selected .profile-head::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    width: 5px;
+    height: 22px;
+    background: var(--red-bright);
+    transform: skewX(-18deg);
+  }
+
+  .prof-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .prof-name-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .prof-name {
+    font: 700 21px/1.15 var(--sans-zh);
+    color: var(--sc-ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: font-size 220ms var(--snap);
+  }
+  .profile-card.is-selected:not([data-scheme="old"]) .prof-name {
+    font-size: 23px;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+  }
+  [data-theme="night"] .profile-card.is-selected:not([data-scheme="old"]) .prof-name {
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+  }
+  .prof-edit-btn {
+    flex: none; display: inline-grid; place-items: center;
+    width: 26px; height: 26px; padding: 0; border: 0; background: none;
+    color: var(--sc-muted); cursor: pointer;
+    transition: color 140ms, background 140ms;
+  }
+  .prof-edit-btn:hover { color: var(--red-bright); }
+  .prof-sub {
+    margin-top: 4px;
+    font: 600 9.5px/1 var(--num-font);
+    letter-spacing: 0.26em;
+    color: var(--sc-muted);
+  }
+  [data-theme="night"] .profile-card.is-selected .prof-sub { color: rgba(255, 255, 255, 0.56); }
+
+  /* Rest state switch button (unchanged collapsed R5 plate button) */
+  .prof-switch-rest {
+    position: absolute; right: 1.6%; top: 23%; bottom: 4%; width: 30%;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border: 0; background: none; color: var(--sc-ink);
+    font: 650 13.5px var(--sans-zh); cursor: pointer;
+    transition: opacity 160ms ease, transform 200ms var(--snap);
+  }
+  .profile-card.is-selected .prof-switch-rest {
+    opacity: 0; transform: translateX(8px); pointer-events: none;
+  }
+
+  /* ======================================================================
+     TOP-RIGHT / BOTTOM-RIGHT EXPANDED SWITCH BUTTON SCHEMES (A / B / C / D / OLD)
+     ====================================================================== */
+  .exp-switch-slot {
+    display: none;
+    flex: none;
+    position: relative;
+    z-index: 16;
+  }
+  .profile-card.is-selected .exp-switch-slot.is-visible { display: inline-flex; }
+
+  /* OLD v76 switch button (for comparison) */
+  .switch-old {
+    position: absolute; top: 22px; right: 14px;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 12px; border: 0; border-bottom: 2px solid var(--red);
+    background: var(--sc-r5-under); color: var(--sc-ink);
+    font: 650 13.5px var(--sans-zh); cursor: pointer;
+  }
+
+  /* SCHEME A: Top-Right Hologram Plasma Switch Button (100% Home 3-card DNA!) */
+  .switch-a-wrap {
+    margin-top: 10px;
+    margin-right: 4px;
+    transform: translate(var(--fx-btn), var(--fy-btn));
+    will-change: transform;
+    position: relative;
+  }
+  .profile-card.is-selected.anim-run .switch-a-wrap {
+    animation: holo-materialize calc(var(--dur) * 0.92) var(--snap) calc(var(--dur) * 0.24) both;
+  }
+  .switch-a-emitter {
+    position: absolute; top: -6px; left: 16px; right: 14px; height: 2.5px;
+    background: linear-gradient(90deg, #ff5e44 0%, #ffffff 50%, #62daff 100%);
+    box-shadow: 0 2px 10px rgba(239, 68, 45, 0.55), 0 0 6px rgba(98, 218, 255, 0.45);
+    pointer-events: none;
+  }
+  .switch-a-cone {
+    position: absolute; top: -4px; left: 10px; right: 8px; height: 12px;
+    background: linear-gradient(180deg, rgba(100, 212, 255, 0.34), rgba(239, 68, 45, 0.16), transparent);
+    clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+    pointer-events: none;
+  }
+  .switch-a-btn {
+    position: relative;
+    height: 32px; padding: 0 15px 0 16px; border: 0;
+    display: inline-flex; align-items: center; gap: 6px;
+    color: #fff; font: 700 13px var(--sans-zh); letter-spacing: 0.04em;
+    background: radial-gradient(ellipse 92% 95% at 50% 50%, rgba(215, 38, 20, 0.88) 0%, rgba(182, 26, 14, 0.82) 72%, rgba(242, 82, 54, 0.94) 100%);
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    box-shadow: inset 0 1.4px 0 rgba(255, 240, 234, 0.95), inset 0 -1.4px 0 rgba(120, 228, 255, 0.88);
+    filter: drop-shadow(0 3px 9px rgba(215, 53, 32, 0.36));
+    cursor: pointer; overflow: hidden;
+  }
+  .switch-a-btn::after {
+    content: ""; position: absolute; left: -35%; top: -10%; bottom: -10%; width: 28px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.88) 50%, transparent);
+    animation: holo-sweep 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .switch-a-rim {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+
+  /* SCHEME B: Top-Right Dual-Tone Tactical Steel-Blue & Vermilion Chamfer Blade */
+  .switch-b-wrap {
+    margin-top: 10px;
+    margin-right: 4px;
+    transform: translate(calc(var(--fx-btn) * 0.45), calc(var(--fy-btn) * 0.45));
+  }
+  .switch-b-frame {
+    position: relative;
+    padding: 1.5px;
+    background: linear-gradient(135deg, var(--slate-deep) 0%, #4b7fa8 65%, var(--red-bright) 100%);
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    box-shadow: 0 3px 10px rgba(37, 85, 122, 0.16);
+  }
+  [data-theme="night"] .switch-b-frame {
+    background: linear-gradient(135deg, rgba(114, 206, 255, 0.72) 0%, #3a6d99 58%, rgba(255, 92, 68, 0.88) 100%);
+  }
+  .switch-b-btn {
+    position: relative;
+    height: 30px; padding: 0 14px 0 16px; border: 0;
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(180deg, #ffffff 0%, #e7eff7 100%);
+    color: #162432; font: 700 12.5px var(--sans-zh); letter-spacing: 0.05em;
+    clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+    cursor: pointer;
+  }
+  [data-theme="night"] .switch-b-btn {
+    background: linear-gradient(180deg, #21344b 0%, #152233 100%);
+    color: #f0f7ff;
+  }
+  .switch-b-btn::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px;
+    background: var(--red-bright);
+    clip-path: polygon(9px 0, 12px 0, 3px 100%, 0 100%);
+  }
+  .switch-b-btn svg { stroke: var(--red-bright); }
+  [data-theme="night"] .switch-b-btn svg { stroke: #76d4ff; }
+
+  /* SCHEME C: Top-Right Wing-Shoulder Stepped Interlocked Nameplate */
+  .switch-c-wrap {
+    position: absolute;
+    top: 22px;
+    right: 18px;
+    z-index: 16;
+  }
+  .switch-c-btn {
+    position: relative;
+    height: 31px; padding: 0 15px 0 17px; border: 0;
+    display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap; flex: none;
+    background: var(--slate-deep);
+    color: #ffffff; font: 700 12.5px var(--sans-zh); letter-spacing: 0.05em;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    box-shadow: inset 0 -2px 0 var(--red-bright);
+    cursor: pointer;
+  }
+  [data-theme="night"] .switch-c-btn {
+    background: #23496b;
+    box-shadow: inset 0 1px 0 rgba(132, 212, 255, 0.45), inset 0 -2px 0 var(--red-bright);
+  }
+  .switch-c-notch {
+    position: absolute; top: -5px; right: 2px; width: 14px; height: 3px;
+    background: var(--red-bright);
+  }
+
+  /* Dossier body */
+  .prof-rule {
+    height: 1px;
+    margin: 2px 24px 0 18px;
+    background: rgba(26, 34, 43, 0.15);
+    transform-origin: left center;
+    display: none;
+  }
+  [data-theme="night"] .prof-rule { background: rgba(255, 255, 255, 0.22); }
+  .profile-card.is-selected .prof-rule { display: block; }
+  .profile-card.is-selected.anim-run:not([data-scheme="old"]) .prof-rule {
+    animation: rule-draw calc(var(--dur) * 0.68) var(--snap) calc(var(--dur) * 0.14) both;
+  }
+
+  .prof-expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 300ms var(--snap), opacity 180ms ease;
+  }
+  .profile-card.is-selected .prof-expand { grid-template-rows: 1fr; opacity: 1; }
+  .prof-expand-clip { overflow: visible; min-height: 0; }
+  .profile-card:not(.is-selected) .prof-expand-clip { overflow: hidden; }
+
+  .prof-dossier-wrap {
+    position: relative;
+    padding: 10px 26px 20px 18px;
+  }
+  .profile-card[data-scheme="d"] .prof-dossier-wrap {
+    padding-bottom: 54px;
+  }
+  .profile-dossier {
+    margin: 0; display: grid; gap: 7px;
+  }
+  .profile-dossier > div { display: flex; align-items: baseline; gap: 10px; min-height: 22px; }
+  .profile-dossier dt { width: 82px; flex: none; font-size: 12px; color: var(--sc-muted); white-space: nowrap; }
+  .profile-dossier dt i { font: 700 10px var(--num-font); margin-right: 5px; color: var(--red); font-style: normal; }
+  .profile-dossier dd { margin: 0; min-width: 0; font: 600 13px/1.55 var(--sans-zh); color: var(--sc-ink); }
+  .profile-dossier > div:last-child dd { color: var(--v4-link); }
+  .dossier-number { font: 750 14.5px var(--num-font); color: var(--red-bright); }
+  .profile-card.is-selected .profile-dossier dd span {
+    white-space: pre;
+    animation: profile-letter 11ms linear both;
+  }
+
+  /* SCHEME D: Bottom-Right Full Home-Identical 3D Hologram Projection + Emitter Slit */
+  .scheme-d-footer {
+    display: none;
+    position: absolute;
+    right: 26px;
+    bottom: 14px;
+    z-index: 16;
+  }
+  .profile-card.is-selected[data-scheme="d"] .scheme-d-footer { display: block; }
+  .scheme-d-proj-svg {
+    display: none;
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 11; overflow: visible;
+  }
+  .profile-card.is-selected[data-scheme="d"] .scheme-d-proj-svg { display: block; }
+  .scheme-d-wave { animation: cone-wave-rise 2.2s linear infinite; }
+  .scheme-d-cta-wrap {
+    transform: translate(var(--fx-btn), var(--fy-btn));
+    will-change: transform;
+  }
+  .profile-card.is-selected.anim-run[data-scheme="d"] .scheme-d-cta-wrap {
+    animation: holo-materialize calc(var(--dur) * 0.92) var(--snap) calc(var(--dur) * 0.24) both;
+  }
+  .scheme-d-btn {
+    position: relative;
+    height: 35px; min-width: 108px; padding: 0 18px; border: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    color: #fff; font: 700 13.5px var(--sans-zh); letter-spacing: 0.04em;
+    background: radial-gradient(ellipse 90% 95% at 50% 50%, rgba(215, 38, 20, 0.86) 0%, rgba(175, 24, 14, 0.78) 72%, rgba(255, 86, 58, 0.92) 100%);
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    box-shadow: inset 0 1.6px 0 rgba(255, 236, 230, 0.96), inset 0 -1.6px 0 rgba(120, 228, 255, 0.94);
+    filter: drop-shadow(0 3px 10px rgba(215, 53, 32, 0.42));
+    cursor: pointer; overflow: hidden;
+  }
+  .scheme-d-btn::after {
+    content: ""; position: absolute; left: -35%; top: -10%; bottom: -10%; width: 32px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9) 50%, transparent);
+    animation: holo-sweep 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* Alignment guide overlay (optional toggle for pixel-level inspection) */
+  .align-guide {
+    display: none; position: absolute; left: 0; right: 0; top: 18px; height: 26px;
+    border-top: 1px dashed rgba(239, 68, 45, 0.65);
+    border-bottom: 1px dashed rgba(37, 85, 122, 0.65);
+    background: rgba(239, 68, 45, 0.05);
+    pointer-events: none; z-index: 40;
+  }
+  .show-guides .profile-card.is-selected .align-guide { display: block; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(16px);
+    background: #162333; color: #fff; font-size: 12px; padding: 7px 14px;
+    border-left: 3px solid var(--red-bright);
+    opacity: 0; pointer-events: none; z-index: 60;
+    transition: opacity 180ms ease, transform 200ms var(--snap);
+    white-space: nowrap;
+  }
+  .toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="studio-shell">
+  <div class="control-column">
+    <div class="hero-header">
+      <div class="hero-kicker"><i aria-hidden="true"></i>NAUTILUS SETTINGS PROFILE CARD · INTERACTIVE PREVIEW</div>
+      <h1>设置页顶卡优化方案预览（含与首页三卡统一展开动效）</h1>
+      <p>直接点击右侧手机画布中的档案卡片即可体验 <strong>310ms 12 光刃扫描展开 + C1 2.1px 金属朱红底边 + L3 金属光泽 + 按住拖动 3D 连续倾斜</strong>；点左侧按钮切换 4 套右上角「切换」键与左上角对齐方案，也可切回「旧版 v76」实时对照。</p>
+    </div>
+
+    <div class="toolbar-card">
+      <div class="seg-group">
+        <span class="seg-label">主题</span>
+        <button type="button" class="ctrl-btn is-blue is-on" data-theme-btn="day">白天模式</button>
+        <button type="button" class="ctrl-btn is-blue" data-theme-btn="night">黑夜模式</button>
+      </div>
+      <div class="seg-group">
+        <span class="seg-label">用户名</span>
+        <button type="button" class="ctrl-btn is-blue is-on" data-name-btn="致知">致知</button>
+        <button type="button" class="ctrl-btn is-blue" data-name-btn="本地学习者">本地学习者</button>
+        <button type="button" class="ctrl-btn is-blue" data-name-btn="超长用户名测试省略">超长省略</button>
+      </div>
+      <div class="seg-group">
+        <button type="button" class="ctrl-btn" id="replayBtn">重播展开扫描</button>
+        <button type="button" class="ctrl-btn" id="guideBtn">对齐参考线</button>
+      </div>
+    </div>
+
+    <div class="scheme-grid" role="radiogroup" aria-label="设计方案选择">
+      <button type="button" class="scheme-item is-selected" data-pick="a">
+        <div class="scheme-top">
+          <span class="scheme-badge">方案 A</span>
+          <strong>右上角全息光幕投影键（与首页三卡同源）</strong>
+          <em>推荐</em>
+        </div>
+        <p>左上角红斜杠 <code>/</code> 严格按首页规则与用户名顶基线齐平、铅笔紧贴名字右侧；右上角采用首页同系朱红等离子斜切全息键 + 顶缘微缩发射光栅 + 3D 视差浮动，家族感最强。</p>
+      </button>
+
+      <button type="button" class="scheme-item" data-pick="b">
+        <div class="scheme-top">
+          <span class="scheme-badge">方案 B</span>
+          <strong>右上角双色钢蓝朱红切刃键（克制高质感）</strong>
+        </div>
+        <p>与卡片 14° 斜角同频的双层精锐切角框（外钢蓝渐变 + 左缘朱红切刃 + 内金属面），既有精致工业机械感又不喧宾夺主，白天与黑夜对比度都极干净。</p>
+      </button>
+
+      <button type="button" class="scheme-item" data-pick="c">
+        <div class="scheme-top">
+          <span class="scheme-badge">方案 C</span>
+          <strong>右上角阶梯嵌翼铭牌键（与卡片右肩咬合）</strong>
+        </div>
+        <p>紧贴卡片顶缘阶梯落差（<code>218→232</code>），深钢蓝实底反白铭牌配底部朱红锋线与肩部红色微标，与卡片几何轮廓严丝合缝，留白规整利落。</p>
+      </button>
+
+      <button type="button" class="scheme-item" data-pick="d">
+        <div class="scheme-top">
+          <span class="scheme-badge">方案 D</span>
+          <strong>右下角全息投影键 + 右上纯 9 道斜纹（1:1 首页布局）</strong>
+        </div>
+        <p>把「切换」键移到与首页「安排 → / 继续 → / 聊聊 →」完全一致的右下角，配卡底内嵌发射槽与真实 3D 向上光锥投影；右上角完整保留 9 道斜纹，顶部视觉轴最舒展。</p>
+      </button>
+
+      <button type="button" class="scheme-item is-old" data-pick="old">
+        <div class="scheme-top">
+          <span class="scheme-badge">对照</span>
+          <strong>当前 App 旧版（v76 现状）</strong>
+        </div>
+        <p>用于直接对比问题：无 12 光刃展开扫描、无 C1 立体红底与 L3 金属光泽、红斜杠悬浮偏下未与用户名对齐、右上角切换按钮为干瘪灰底横条。</p>
+      </button>
+    </div>
+
+    <div class="checklist-card">
+      <strong>本次统一到与首页三卡一致的动效与结构：</strong>
+      <ul>
+        <li><strong>展开动效统一</strong>：点击卡片触发 <code>310ms</code> 12 道光学扫描刃 + <code>wipe-out-lr / wipe-in-lr</code> 揭面 + 红斜杠 <code>slash-shear</code> 切入 + 9 道斜纹依次落位 + 档案文字逐字打印。</li>
+        <li><strong>立体卡片统一</strong>：3 层 C1 <code>2.1px</code> 朱红金属厚度层 + L1/L2/L3 钛银/钢蓝拉丝与随指移动高光 + 连续 3D 按住拖动倾斜与按钮视差。</li>
+        <li><strong>左上角对齐修正</strong>：改为 <code>flex-start</code> 行内斜杠结构（与首页 <code>.ref-head-left</code> 同源），红斜杠 <code>/</code>、用户名与编辑铅笔严格在同一行基线对齐，彻底不再偏下。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phone-column">
+    <div class="phone-frame" id="phoneFrame">
+      <div class="status-bar"><span>23:02</span><span>5G · 96%</span></div>
+      <header class="settings-head">
+        <span class="back-ic" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </span>
+        <i aria-hidden="true"></i>
+        <h2>设置</h2>
+        <small>/ SETTINGS</small>
+      </header>
+
+      <div class="settings-body has-expanded" id="settingsBody">
+        <div class="profile-scrim" id="scrim"></div>
+
+        <div class="profile-slot is-active" id="profileSlot">
+          <article class="profile-card is-selected" id="profileCard" data-scheme="a">
+            <div class="align-guide" aria-hidden="true"></div>
+
+            <!-- C1 2.1px 3D Metallic Vermilion Extrusion Stack -->
+            <div class="thick-stack" aria-hidden="true">
+              <svg class="shadow-umbra" viewBox="0 0 380 238" preserveAspectRatio="none"><polygon points="0,0 212,0 226,15 376,15 355,238 0,238"/></svg>
+              <svg class="thick-layer thick-l3" viewBox="0 0 380 238" preserveAspectRatio="none"><polygon points="0,0 212,0 226,15 376,15 355,238 0,238"/></svg>
+              <svg class="thick-layer thick-l2" viewBox="0 0 380 238" preserveAspectRatio="none"><polygon points="0,0 212,0 226,15 376,15 355,238 0,238"/></svg>
+              <svg class="thick-layer thick-l1" viewBox="0 0 380 238" preserveAspectRatio="none"><polygon points="0,0 212,0 226,15 376,15 355,238 0,238"/></svg>
+            </div>
+
+            <!-- Resting collapsed R5 frame -->
+            <svg class="prof-rest-svg" viewBox="0 0 380 86" preserveAspectRatio="none" aria-hidden="true">
+              <rect fill="var(--sc-rest-bg)" x="1" y="2" width="378" height="83"/>
+              <polygon fill="var(--sc-rest-tab)" points="0,3 10.5,3 10.5,38 0,49"/>
+              <polyline stroke="var(--sc-rest-line)" points="0.6,49 0.6,85.2 379.4,85.2" fill="none" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+              <polygon fill="var(--sc-r5-under)" points="282,12 380,12 380,78 264,78"/>
+              <polygon fill="var(--sc-r5-plate)" stroke="var(--sc-r5-plate-line)" points="272,18 352,18 358,24 374,24 374,84.6 254,84.6" vector-effect="non-scaling-stroke"/>
+              <rect fill="var(--red-bright)" x="364" y="15" width="10" height="3.2"/>
+              <line stroke="var(--sc-r5-rule)" x1="262" y1="78" x2="366" y2="78"/>
+            </svg>
+
+            <!-- Expanded Wing SVG (exact Home 3-card slanted wing silhouette!) -->
+            <svg class="prof-exp-svg" viewBox="0 0 380 238" preserveAspectRatio="none" aria-hidden="true">
+              <polygon class="wing-fill" points="0,0 212,0 226,15 376,15 355,238 0,238"/>
+              <g class="svg-ribs">
+                <polygon class="wing-rib-1" points="292,58 310,58 286,238 268,238"/>
+                <polygon class="wing-rib-2" points="322,58 370,58 348,238 300,238"/>
+              </g>
+              <polygon class="wing-outline" points="0,0 212,0 226,15 376,15 355,238 0,238"/>
+              <polyline class="wing-top-line" points="0,0.6 212,0.6 226,15.4 375.5,15.4"/>
+              <g class="svg-hatches" id="wingHatches"></g>
+            </svg>
+
+            <!-- Scheme D bottom-edge true 3D frustum hologram projection -->
+            <svg class="scheme-d-proj-svg" viewBox="0 0 380 268" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="dCone" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#38b8f5" stop-opacity="0.56"/>
+                  <stop offset="42%" stop-color="#ef442d" stop-opacity="0.34"/>
+                  <stop offset="100%" stop-color="#ef442d" stop-opacity="0.06"/>
+                </linearGradient>
+                <clipPath id="dClip"><polygon points="264,266 322,266 344,242 246,242"/></clipPath>
+              </defs>
+              <polygon points="264,266 322,266 344,242 246,242" fill="url(#dCone)"/>
+              <line x1="264" y1="266" x2="246" y2="242" stroke="rgba(239,68,45,0.92)" stroke-width="1.35"/>
+              <line x1="322" y1="266" x2="344" y2="242" stroke="rgba(98,218,255,0.92)" stroke-width="1.35"/>
+              <line x1="293" y1="266" x2="295" y2="242" stroke="rgba(255,255,255,0.58)" stroke-width="0.95"/>
+              <g clip-path="url(#dClip)">
+                <line class="scheme-d-wave" x1="242" y1="264" x2="348" y2="264" stroke="rgba(255,255,255,0.88)" stroke-width="1.3"/>
+                <line class="scheme-d-wave" style="animation-delay:.9s" x1="242" y1="264" x2="348" y2="264" stroke="rgba(255,112,88,0.74)" stroke-width="1.1"/>
+              </g>
+              <line x1="262" y1="266.4" x2="324" y2="266.4" stroke="#151b22" stroke-width="3.6"/>
+              <line x1="264" y1="265.9" x2="293" y2="265.9" stroke="#ef442d" stroke-width="1.8"/>
+              <line x1="293" y1="265.9" x2="322" y2="265.9" stroke="#62daff" stroke-width="1.8"/>
+              <line x1="274" y1="265.9" x2="312" y2="265.9" stroke="#ffffff" stroke-width="0.9"/>
+            </svg>
+
+            <!-- L3 Metallic Optical Coating -->
+            <i class="mat-layer mat-texture" aria-hidden="true"></i>
+            <i class="mat-layer mat-glare" aria-hidden="true"></i>
+            <i class="mat-layer mat-sheen" aria-hidden="true"></i>
+            <i class="mat-layer mat-rim" aria-hidden="true"></i>
+
+            <!-- 12-Blade 310ms Scan Wake -->
+            <div class="vfx-layer" id="vfxLayer" aria-hidden="true"></div>
+
+            <!-- Content -->
+            <div class="profile-inner profile-content-wake">
+              <div class="profile-head">
+                <div class="prof-head-left">
+                  <span class="prof-red-slash" aria-hidden="true"></span>
+                  <div class="prof-identity">
+                    <div class="prof-name-row">
+                      <strong class="prof-name" id="profName">致知</strong>
+                      <button type="button" class="prof-edit-btn" data-action="edit" aria-label="修改用户名">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>
+                      </button>
+                    </div>
+                    <small class="prof-sub">NAUTILUS PROFILE</small>
+                  </div>
+                </div>
+
+                <!-- Resting collapsed Switch button -->
+                <button type="button" class="prof-switch-rest" data-action="switch">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                  切换
+                </button>
+
+                <!-- Expanded Top-Right Switch Slot: Scheme A -->
+                <div class="exp-switch-slot is-visible" data-slot-for="a">
+                  <div class="switch-a-wrap">
+                    <span class="switch-a-emitter" aria-hidden="true"></span>
+                    <span class="switch-a-cone" aria-hidden="true"></span>
+                    <button type="button" class="switch-a-btn" data-action="switch">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                      切换
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Expanded Top-Right Switch Slot: Scheme B -->
+                <div class="exp-switch-slot" data-slot-for="b">
+                  <div class="switch-b-wrap">
+                    <div class="switch-b-frame">
+                      <button type="button" class="switch-b-btn" data-action="switch">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                        切换
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Expanded Top-Right Switch Slot: Scheme C -->
+                <div class="exp-switch-slot" data-slot-for="c">
+                  <div class="switch-c-wrap">
+                    <span class="switch-c-notch" aria-hidden="true"></span>
+                    <button type="button" class="switch-c-btn" data-action="switch">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                      切换
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Expanded Top-Right Switch Slot: OLD v76 -->
+                <div class="exp-switch-slot" data-slot-for="old">
+                  <button type="button" class="switch-old" data-action="switch">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                    切换
+                  </button>
+                </div>
+              </div>
+
+              <div class="prof-rule" aria-hidden="true"></div>
+
+              <div class="prof-expand">
+                <div class="prof-expand-clip">
+                  <div class="prof-dossier-wrap">
+                    <dl class="profile-dossier" id="dossierList"></dl>
+
+                    <!-- Scheme D Bottom-Right Hologram Switch -->
+                    <div class="scheme-d-footer">
+                      <div class="scheme-d-cta-wrap">
+                        <button type="button" class="scheme-d-btn" data-action="switch">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>
+                          切换用户
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <section class="mock-sec">
+          <h3><b>01</b> // 外观与学习</h3>
+          <div class="mock-card">
+            <div class="mock-row"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>显示外观</span><em class="accent" id="themeRowVal">白天模式</em></div>
+            <div class="mock-row"><svg viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>昼夜切换动画</span><em>16 密刃斜切翻幕</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+            <div class="mock-row"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>学习方式</span><em>个人自适应</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+            <div class="mock-row"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg><span>老师人格</span><em>苏格拉底</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+            <div class="mock-row"><svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg><span>自适应偏好</span><em>3 条生效</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+          </div>
+        </section>
+
+        <section class="mock-sec">
+          <h3><b>02</b> // 模型与工具</h3>
+          <div class="mock-card">
+            <div class="mock-row"><svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg><span>AI 提供方</span><em>DeepSeek · 2 家</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+            <div class="mock-row"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>联网搜索</span><em>模型内置</em><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const html = document.documentElement;
+  const phoneFrame = document.getElementById('phoneFrame');
+  const settingsBody = document.getElementById('settingsBody');
+  const slot = document.getElementById('profileSlot');
+  const card = document.getElementById('profileCard');
+  const scrim = document.getElementById('scrim');
+  const vfxLayer = document.getElementById('vfxLayer');
+  const hatches = document.getElementById('wingHatches');
+  const dossierList = document.getElementById('dossierList');
+  const profName = document.getElementById('profName');
+  const themeRowVal = document.getElementById('themeRowVal');
+  const toastEl = document.getElementById('toast');
+
+  // Build 12 optical scan blades (exact Home 3-card spec)
+  for (let i = 0; i < 12; i++) {
+    const el = document.createElement('i');
+    el.className = 'blade' + (i % 2 ? ' alt' : '');
+    el.style.left = (-6 + (i * 112) / 12) + '%';
+    el.style.width = ((112 / 12) * 1.32) + '%';
+    el.style.setProperty('--p', String(i / 11));
+    vfxLayer.append(el);
+  }
+
+  // Build 9 wing hatches (shown in Scheme D or clean wing header)
+  function renderHatches(scheme) {
+    hatches.innerHTML = '';
+    const count = scheme === 'd' ? 9 : scheme === 'old' ? 6 : 0;
+    const startX = scheme === 'd' ? 296 : 238;
+    for (let i = 0; i < count; i++) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', String(startX + i * 7));
+      line.setAttribute('y1', '36');
+      line.setAttribute('x2', String(startX + 6.8 + i * 7));
+      line.setAttribute('y2', '22');
+      line.style.setProperty('--h-delay', Math.round(310 * (0.38 + (i / Math.max(1, count - 1)) * 0.34)) + 'ms');
+      hatches.append(line);
+    }
+  }
+
+  // Dossier typewriter builder
+  const DOSSIER_ROWS = [
+    ['启航日期', '2026-09-19 · 已相伴 69 天'],
+    ['累计学习', '42 小时 18 分 · 共 38 天'],
+    ['专注次数', '86 次计时 · 日均 67 分钟'],
+    ['最常学习', '线性代数 · 特征值与矩阵分解'],
+  ];
+  function renderDossier() {
+    dossierList.innerHTML = '';
+    let delay = 80;
+    DOSSIER_ROWS.forEach(([label, val], row) => {
+      const div = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.innerHTML = `<i>0${row + 1}</i>${label}`;
+      const dd = document.createElement('dd');
+      const chars = Array.from(val);
+      const start = delay;
+      delay += chars.length * 10 + 18;
+      chars.forEach((ch, idx) => {
+        const sp = document.createElement('span');
+        sp.textContent = ch;
+        if (row < 3 && /[0-9.]/.test(ch)) sp.className = 'dossier-number';
+        sp.style.animationDelay = (start + idx * 10) + 'ms';
+        dd.append(sp);
+      });
+      div.append(dt, dd);
+      dossierList.append(div);
+    });
+  }
+
+  let toastTimer = 0;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 1700);
+  }
+
+  // Spring 3D Holo Physics (exact continuous press-drag tilt & glare!)
+  const phys = {
+    rx: 1.8, ry: -2.2, px: 30, py: 24, bx: 42, by: 40, o: 0.66, ps: 1,
+    trx: 1.8, try: -2.2, tpx: 30, tpy: 24, tbx: 42, tby: 40, to: 0.66, tps: 1,
+    vrx: 0, vry: 0, vpx: 0, vpy: 0, vbx: 0, vby: 0, vo: 0, vps: 0,
+    raf: 0, pressed: false, downX: 0, downY: 0, downT: 0, dragged: false, suppressClickUntil: 0,
+  };
+  function applyPhys() {
+    const rad = Math.PI / 180;
+    const sRx = Math.sin(phys.rx * rad), sRy = Math.sin(phys.ry * rad);
+    card.style.setProperty('--rx', phys.rx.toFixed(2) + 'deg');
+    card.style.setProperty('--ry', phys.ry.toFixed(2) + 'deg');
+    card.style.setProperty('--px', phys.px.toFixed(1) + '%');
+    card.style.setProperty('--py', phys.py.toFixed(1) + '%');
+    card.style.setProperty('--bx', phys.bx.toFixed(1) + '%');
+    card.style.setProperty('--by', phys.by.toFixed(1) + '%');
+    card.style.setProperty('--po', phys.o.toFixed(3));
+    card.style.setProperty('--press-s', phys.ps.toFixed(4));
+    card.style.setProperty('--ext-x', (-sRy * 12).toFixed(2) + 'px');
+    card.style.setProperty('--ext-y', (2.1 + sRx * 12).toFixed(2) + 'px');
+    card.style.setProperty('--sh-x', (-phys.ry * 1.05).toFixed(2) + 'px');
+    card.style.setProperty('--sh-y', (phys.rx * 0.95).toFixed(2) + 'px');
+    card.style.setProperty('--fx-btn', (sRy * 18).toFixed(2) + 'px');
+    card.style.setProperty('--fy-btn', (-sRx * 18).toFixed(2) + 'px');
+  }
+  function tickPhys() {
+    const k = phys.pressed ? 0.17 : 0.11;
+    const d = phys.pressed ? 0.42 : 0.28;
+    let moving = false;
+    for (const key of ['rx', 'ry', 'px', 'py', 'bx', 'by', 'o', 'ps']) {
+      const vk = 'v' + key, tk = 't' + key;
+      phys[vk] = (phys[vk] + (phys[tk] - phys[key]) * k) * (1 - d);
+      phys[key] += phys[vk];
+      const eps = key === 'o' || key === 'ps' ? 0.008 : 0.06;
+      if (Math.abs(phys[tk] - phys[key]) > eps || Math.abs(phys[vk]) > eps) moving = true;
+      else { phys[key] = phys[tk]; phys[vk] = 0; }
+    }
+    applyPhys();
+    phys.raf = moving ? requestAnimationFrame(tickPhys) : 0;
+  }
+  function wakePhys() { if (!phys.raf) phys.raf = requestAnimationFrame(tickPhys); }
+  function settleRest() {
+    Object.assign(phys, { trx: 1.8, try: -2.2, tpx: 30, tpy: 24, tbx: 42, tby: 40, to: 0.66, tps: 1 });
+    wakePhys();
+  }
+  function setPoint(e, pressing) {
+    const r = card.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / Math.max(1, r.width)) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - r.top) / Math.max(1, r.height)) * 100));
+    const nx = (x - 50) / 50, ny = (y - 50) / 50, m = pressing ? 1.18 : 0.92;
+    phys.try = nx * 11.5 * m;
+    phys.trx = -ny * 10.5 * m;
+    phys.tpx = x; phys.tpy = y;
+    phys.tbx = 32 + (x / 100) * 36; phys.tby = 30 + (y / 100) * 40;
+    phys.to = pressing ? 1 : 0.92;
+    phys.tps = pressing ? 0.98 : 1;
+    wakePhys();
+  }
+
+  let expanded = true;
+  let animTimer = 0;
+  function setExpanded(next, animate = true) {
+    expanded = next;
+    settingsBody.classList.toggle('has-expanded', expanded);
+    slot.classList.toggle('is-active', expanded);
+    card.classList.toggle('is-selected', expanded);
+    clearTimeout(animTimer);
+    card.classList.remove('anim-run');
+    if (expanded) {
+      renderDossier();
+      if (animate) {
+        void card.offsetWidth;
+        card.classList.add('anim-run');
+        phys.rx = -6.2; phys.ry = -4.2; phys.px = 14; phys.py = 18; phys.o = 1;
+        applyPhys();
+        phys.trx = 2.4; phys.try = -4.8; phys.tpx = 76; phys.tpy = 62; phys.to = 1;
+        wakePhys();
+        setTimeout(() => { if (expanded && !phys.pressed) settleRest(); }, 340);
+        animTimer = setTimeout(() => card.classList.remove('anim-run'), 620);
+      } else {
+        settleRest();
+      }
+    } else {
+      Object.assign(phys, { rx: 0, ry: 0, px: 50, py: 50, o: 0, ps: 1, trx: 0, try: 0, to: 0, tps: 1 });
+      applyPhys();
+    }
+  }
+
+  function applyScheme(scheme) {
+    card.dataset.scheme = scheme;
+    renderHatches(scheme);
+    document.querySelectorAll('.exp-switch-slot').forEach((el) => {
+      el.classList.toggle('is-visible', el.dataset.slotFor === scheme);
+    });
+    document.querySelectorAll('[data-pick]').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.pick === scheme);
+    });
+    setExpanded(true, true);
+  }
+
+  // Pointer interactions on card
+  slot.addEventListener('pointerdown', (e) => {
+    if (!expanded || e.target.closest('button')) return;
+    phys.pressed = true;
+    phys.downX = e.clientX; phys.downY = e.clientY; phys.downT = performance.now(); phys.dragged = false;
+    try { slot.setPointerCapture(e.pointerId); } catch {}
+    setPoint(e, true);
+  });
+  slot.addEventListener('pointermove', (e) => {
+    if (!expanded) return;
+    if (phys.pressed) {
+      if (Math.hypot(e.clientX - phys.downX, e.clientY - phys.downY) > 6) phys.dragged = true;
+      setPoint(e, true);
+    } else if (e.pointerType !== 'touch') {
+      setPoint(e, false);
+    }
+  });
+  window.addEventListener('pointerup', () => {
+    if (!phys.pressed) return;
+    if (phys.dragged || performance.now() - phys.downT >= 220) phys.suppressClickUntil = performance.now() + 360;
+    phys.pressed = false;
+    if (expanded) settleRest();
+  });
+  slot.addEventListener('pointerleave', () => { if (!phys.pressed && expanded) settleRest(); });
+
+  slot.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-action]');
+    if (act) {
+      e.stopPropagation();
+      const kind = act.dataset.action;
+      showToast(kind === 'edit' ? '已点击：修改用户名（保持展开）' : '已点击：切换用户弹窗');
+      return;
+    }
+    if (performance.now() < phys.suppressClickUntil) return;
+    setExpanded(!expanded, true);
+  });
+  scrim.addEventListener('click', () => setExpanded(false, false));
+
+  // Studio controls
+  document.querySelectorAll('[data-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => applyScheme(btn.dataset.pick));
+  });
+  document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.themeBtn;
+      html.dataset.theme = t;
+      themeRowVal.textContent = t === 'day' ? '白天模式' : '黑夜模式';
+      document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('is-on', b === btn));
+    });
+  });
+  document.querySelectorAll('[data-name-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      profName.textContent = btn.dataset.nameBtn;
+      document.querySelectorAll('[data-name-btn]').forEach((b) => b.classList.toggle('is-on', b === btn));
+    });
+  });
+  document.getElementById('replayBtn').addEventListener('click', () => {
+    setExpanded(false, false);
+    setTimeout(() => setExpanded(true, true), 120);
+  });
+  document.getElementById('guideBtn').addEventListener('click', (e) => {
+    const on = phoneFrame.classList.toggle('show-guides');
+    e.currentTarget.classList.toggle('is-on', on);
+  });
+
+  // Init
+  applyScheme('a');
+})();
+</script>
+</body>
+</html>
