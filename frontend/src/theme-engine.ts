@@ -279,51 +279,48 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
       raf = requestAnimationFrame(step);
     };
   } else if (mode === 't2') {
-    oldClone.style.clipPath = 'polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%)';
-    const ns = 'http://www.w3.org/2000/svg';
-    const blades = document.createElementNS(ns, 'svg');
-    blades.setAttribute('class', `t2-blades ${dirCls}`);
-    blades.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    blades.setAttribute('preserveAspectRatio', 'none');
-    const band = document.createElementNS(ns, 'g');
-    const pitch = Math.min(80, W * 0.16) / 16;
-    for (let i = 0; i < 16; i++) {
-      const blade = document.createElementNS(ns, 'polygon');
-      // Leave half a stroke inside the revealed side, even at the tip.
-      const x = i * pitch + 0.5;
-      const width = pitch * 0.75;
-      blade.setAttribute('points', `${x},0 ${x + width},${H * 0.09} ${x + width * 0.72},${H * 0.91} ${x},${H}`);
-      band.append(blade);
-    }
-    band.setAttribute('visibility', 'hidden');
-    blades.append(band);
-    layer.append(oldClone, blades);
+    // T2: Exact original 16-Blade Diagonal Shutter Wipe (right-top -> left-bottom).
+    // Drive the diagonal oldClone wipe via GPU compositor-thread counter-transform
+    // (translateX + skewX(-14deg) / skewX(14deg) + translateX) so it stays in hardware
+    // lockstep with the 16 compositor-thread shutter blades even under Android WebView load.
+    const skewPx = Math.ceil(H * Math.tan((14 * Math.PI) / 180));
+    const clipW = W + skewPx;
+    const wipeClip = document.createElement('div');
+    wipeClip.className = 't2-wipe-clip';
+    wipeClip.style.width = `${clipW}px`;
+    wipeClip.style.height = `${H}px`;
+    const wipeCounter = document.createElement('div');
+    wipeCounter.className = 't2-wipe-counter';
+    wipeCounter.style.width = `${clipW}px`;
+    wipeCounter.style.height = `${H}px`;
+    oldClone.classList.add('t2-old-inner');
+    oldClone.style.width = `${W}px`;
+    oldClone.style.height = `${H}px`;
+    wipeCounter.append(oldClone);
+    wipeClip.append(wipeCounter);
+
+    const bladesStage = document.createElement('div');
+    bladesStage.className = `t2-blades-stage ${dirCls}`;
+    const n = 16;
+    const step = 100 / n;
+    bladesStage.innerHTML = Array.from({ length: n }, (_, i) => {
+      const leftPct = 100 - (i + 1) * step;
+      const p = (i / (n - 1)).toFixed(3);
+      return `<div class="t2-blade${i % 2 === 1 ? ' alt' : ''}" style="left:${leftPct.toFixed(2)}%;width:${(step * 1.24).toFixed(2)}%;--p:${p}"></div>`;
+    }).join('');
+    const lastBlade = bladesStage.lastElementChild;
+    layer.append(wipeClip);
     startReveal = () => {
-      const durMs = 580;
-      const slant = W * 0.28;
-      const t0 = performance.now();
-      const tickCut = (now: number) => {
-        if (cancelled) return;
-        const p = Math.min(1, Math.max(0, (now - t0) / durMs));
-        if (p >= 1) {
-          oldClone.style.clipPath = 'polygon(0px 0px, 0px 0px, 0px 0px, 0px 0px)';
-          band.setAttribute('visibility', 'hidden');
-          raf = requestAnimationFrame(finish);
-          return;
-        }
-        const ease = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-        const top = Math.max(0, W + slant - ease * (W + slant)).toFixed(1);
-        const bottom = Math.max(0, W - ease * (W + slant)).toFixed(1);
-        oldClone.style.clipPath = `polygon(0px 0px, ${top}px 0px, ${bottom}px ${H}px, 0px ${H}px)`;
-        // Shear a single painted band along exactly the same rounded cut endpoints.
-        band.setAttribute('transform', `matrix(1 0 ${(Number(bottom) - Number(top)) / H} 1 ${top} 0)`);
-        const strength = Math.min(1, ease * 16, (1 - ease) * 12);
-        band.setAttribute('fill-opacity', String(0.32 * strength));
-        band.setAttribute('stroke-opacity', String(0.24 * strength));
-        band.setAttribute('visibility', 'visible');
-        raf = requestAnimationFrame(tickCut);
-      };
-      raf = requestAnimationFrame(tickCut);
+      layer.append(bladesStage);
+      layer.classList.add('is-playing');
+      lastBlade?.addEventListener(
+        'animationend',
+        () => {
+          if (!cancelled) raf = requestAnimationFrame(finish);
+        },
+        { once: true },
+      );
+      timer = window.setTimeout(finish, 660);
     };
   } else if (mode === 't4') {
     // T4: Diagonal Split-Aperture Shear (-18deg crease slash + dual old plates shearing apart)
