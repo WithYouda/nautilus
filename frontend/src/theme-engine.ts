@@ -12,7 +12,8 @@ const native = window as ThemeWindow;
 const root = document.documentElement;
 const listeners = new Set<(theme: Theme) => void>();
 let sequence = 0;
-let cancelTransition: (() => void) | undefined;
+let activeTarget: Theme | null = null;
+let pendingTheme: Theme | null = null;
 export function getTheme(): Theme {
   return root.dataset.nautilusTheme === 'night' ? 'night' : 'day';
 }
@@ -71,7 +72,8 @@ function getFreezeSheet() {
   if (!freezeSheet) {
     freezeSheet = new CSSStyleSheet();
     freezeSheet.replaceSync(
-      '*,*::before,*::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
+      '*,*::before,*::after{animation:none!important;transition:none!important;will-change:auto!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
+        '.settings-directory,.settings-detail,.home-body,.composer-drawer{overflow:hidden!important;}' +
         '.composer-drawer-layer{position:absolute!important;inset:0!important;background:transparent!important;}',
     );
   }
@@ -82,6 +84,7 @@ function getFreezeSheet() {
 function snapshot(theme: Theme, sheets: CSSStyleSheet[]) {
   const host = document.createElement('div');
   host.className = 'theme-snap-clone';
+  host.style.background = theme === 'night' ? '#0f1722' : '#ffffff';
   host.inert = true;
   host.setAttribute('aria-hidden', 'true');
   const shadow = host.attachShadow({ mode: 'open' });
@@ -154,10 +157,14 @@ function snapshotSheets() {
 }
 export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null; nextTheme?: Theme } = {}) {
   const previous = getTheme();
-  const targetTheme = opts.nextTheme ?? (previous === 'day' ? 'night' : 'day');
+  const intended = pendingTheme ?? activeTarget ?? previous;
+  const targetTheme = opts.nextTheme ?? (intended === 'day' ? 'night' : 'day');
+  if (activeTarget) {
+    pendingTheme = targetTheme;
+    return;
+  }
   if (previous === targetTheme) return;
-  cancelTransition?.();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     applyTheme(targetTheme);
     return;
   }
@@ -198,18 +205,29 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     timer = 0,
     cancelled = false,
     themeApplied = false;
+  activeTarget = targetTheme;
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (mode === 't5') stopLiquidSound();
+      finish();
+    }
+  };
   const finish = () => {
+    if (cancelled) return;
     cancelled = true;
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     layer.remove();
     document.getElementById('root')?.classList.remove('t4-under-settle');
     if (themeApplied) syncNativeTheme(targetTheme);
-    cancelTransition = undefined;
-  };
-  cancelTransition = () => {
-    stopLiquidSound();
-    finish();
+    else applyTheme(targetTheme);
+    activeTarget = null;
+    const next = pendingTheme;
+    pendingTheme = null;
+    if (next && next !== getTheme()) {
+      toggleThemeWithTransition({ originEl: opts.originEl, nextTheme: next });
+    }
   };
   const attach = () => {
     document.body.append(layer);
@@ -261,47 +279,51 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
       raf = requestAnimationFrame(step);
     };
   } else if (mode === 't2') {
-    // T2: 16-Blade Diagonal Shutter Wipe — pre-attached SVG <mask> + rAF diagonal cut (identical zero-flash pipeline to T5!)
-    oldClone.classList.add('t2-old-mask');
-    const maskUid = `t2-mask-${++sequence}`;
-    const maskSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    maskSvg.setAttribute('class', 't2-mask-svg');
-    maskSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    maskSvg.setAttribute('preserveAspectRatio', 'none');
-    maskSvg.innerHTML = `<defs><mask id="${maskUid}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="white"/><polygon data-t2-cut fill="black" points=""/></mask></defs>`;
-    const cutEl = maskSvg.querySelector('[data-t2-cut]')!;
-    applyMask(oldClone, maskUid);
-
-    const bladesStage = document.createElement('div');
-    bladesStage.className = `t2-blades-stage ${dirCls}`;
-    const n = 16;
-    const step = 100 / n;
-    bladesStage.innerHTML = Array.from({ length: n }, (_, i) => {
-      const leftPct = 100 - (i + 1) * step;
-      const p = (i / (n - 1)).toFixed(3);
-      return `<div class="t2-blade${i % 2 === 1 ? ' alt' : ''}" style="left:${leftPct.toFixed(2)}%;width:${(step * 1.24).toFixed(2)}%;--p:${p}"></div>`;
-    }).join('');
-    layer.append(oldClone, maskSvg, bladesStage);
+    oldClone.style.clipPath = 'polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%)';
+    const ns = 'http://www.w3.org/2000/svg';
+    const blades = document.createElementNS(ns, 'svg');
+    blades.setAttribute('class', `t2-blades ${dirCls}`);
+    blades.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    blades.setAttribute('preserveAspectRatio', 'none');
+    const band = document.createElementNS(ns, 'g');
+    const pitch = Math.min(80, W * 0.16) / 16;
+    for (let i = 0; i < 16; i++) {
+      const blade = document.createElementNS(ns, 'polygon');
+      // Leave half a stroke inside the revealed side, even at the tip.
+      const x = i * pitch + 0.5;
+      const width = pitch * 0.75;
+      blade.setAttribute('points', `${x},0 ${x + width},${H * 0.09} ${x + width * 0.72},${H * 0.91} ${x},${H}`);
+      band.append(blade);
+    }
+    band.setAttribute('visibility', 'hidden');
+    blades.append(band);
+    layer.append(oldClone, blades);
     startReveal = () => {
-      layer.classList.add('is-playing');
-      const durMs = 540;
+      const durMs = 580;
       const slant = W * 0.28;
       const t0 = performance.now();
       const tickCut = (now: number) => {
         if (cancelled) return;
-        const p = Math.min(1, (now - t0) / durMs);
-        // Smooth right-to-left diagonal reveal synchronized with the 16 sweeping blades
-        const ease = p < 0.5 ? 2.1 * p * p : 1 - Math.pow(-2 * p + 2, 2.1) / 2;
-        const topX = W + slant - ease * (W + slant);
-        const botX = W - ease * (W + slant);
-        cutEl.setAttribute(
-          'points',
-          `${topX.toFixed(1)},0 ${(W + slant + 8).toFixed(1)},0 ${(W + slant + 8).toFixed(1)},${H} ${botX.toFixed(1)},${H}`,
-        );
-        if (p < 1) raf = requestAnimationFrame(tickCut);
+        const p = Math.min(1, Math.max(0, (now - t0) / durMs));
+        if (p >= 1) {
+          oldClone.style.clipPath = 'polygon(0px 0px, 0px 0px, 0px 0px, 0px 0px)';
+          band.setAttribute('visibility', 'hidden');
+          raf = requestAnimationFrame(finish);
+          return;
+        }
+        const ease = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+        const top = Math.max(0, W + slant - ease * (W + slant)).toFixed(1);
+        const bottom = Math.max(0, W - ease * (W + slant)).toFixed(1);
+        oldClone.style.clipPath = `polygon(0px 0px, ${top}px 0px, ${bottom}px ${H}px, 0px ${H}px)`;
+        // Shear a single painted band along exactly the same rounded cut endpoints.
+        band.setAttribute('transform', `matrix(1 0 ${(Number(bottom) - Number(top)) / H} 1 ${top} 0)`);
+        const strength = Math.min(1, ease * 16, (1 - ease) * 12);
+        band.setAttribute('fill-opacity', String(0.32 * strength));
+        band.setAttribute('stroke-opacity', String(0.24 * strength));
+        band.setAttribute('visibility', 'visible');
+        raf = requestAnimationFrame(tickCut);
       };
       raf = requestAnimationFrame(tickCut);
-      timer = window.setTimeout(finish, 620);
     };
   } else if (mode === 't4') {
     // T4: Diagonal Split-Aperture Shear (-18deg crease slash + dual old plates shearing apart)
@@ -502,22 +524,18 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     };
   }
 
-  // Paint-guaranteed staging:
-  // 1) attach() mounts opaque (all-white masked) oldClone while live DOM is STILL old theme.
-  // 2) rAF #1 fires BEFORE Frame 1 paints -> wait for Frame 1 to composite oldClone on GPU.
-  // 3) rAF #2 fires AFTER Frame 1 is on screen -> switch live DOM underneath (deferring native window bg to finish).
-  // 4) rAF #3 fires AFTER live new theme is painted underneath -> start smooth reveal with zero FBO reallocation!
-  attach();
-  raf = requestAnimationFrame(() => {
-    if (cancelled) return;
+  // Allow a paint between mounting the opaque snapshot and updating the page,
+  // and another while the new theme is still completely covered.
+  const afterTwoFrames = (action: () => void) => {
     raf = requestAnimationFrame(() => {
-      if (cancelled) return;
-      applyTheme(targetTheme, false);
-      themeApplied = true;
-      raf = requestAnimationFrame(() => {
-        if (cancelled) return;
-        startReveal();
-      });
+      raf = requestAnimationFrame(action);
     });
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  attach();
+  afterTwoFrames(() => {
+    applyTheme(targetTheme, false);
+    themeApplied = true;
+    afterTwoFrames(startReveal);
   });
 }

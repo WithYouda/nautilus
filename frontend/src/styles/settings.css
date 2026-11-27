@@ -60,7 +60,7 @@
 .app-settings-page .settings-directory section+section {margin-top:14px}
 .app-settings-page .settings-directory h3 {margin:0 0 6px 2px;font-size:11.5px;letter-spacing:.08em;color:var(--sc-muted)}
 .app-settings-page .settings-directory h3 b {color:var(--red-bright)}
-.app-settings-page .sp-row {min-height:45px;padding:8px 14px;gap:11px;border:0;border-radius:0;background:transparent;color:var(--sc-ink);font:500 14px/1.4 var(--sans-zh)}
+.app-settings-page button.sp-row {-webkit-tap-highlight-color:transparent;min-height:45px;padding:8px 14px;gap:11px;border:0;border-radius:0;background:transparent;color:var(--sc-ink);font:500 14px/1.4 var(--sans-zh)}
 .app-settings-page .sp-row+.sp-row,.app-settings-page .appearance-options+.sp-row {border-top:1px solid var(--sc-set-row-div)}
 .app-settings-page .sp-row>span {flex:1}
 .app-settings-page .sp-row>svg {color:var(--v4-link)}
@@ -68,7 +68,7 @@
 .app-settings-page .sp-row em {max-width:44%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:600 11.5px/1.4 var(--sans-zh);color:var(--sc-muted)}
 .app-settings-page .sp-row .settings-theme-value {display:flex;align-items:center;gap:5px;color:var(--red-bright)}
 .app-settings-page .sp-row[aria-expanded=true]>svg:last-child {transform:rotate(90deg);color:var(--red-bright)}
-.app-settings-page .sp-row:hover {background:var(--sc-set-row-hover)}
+@media (hover:hover) and (pointer:fine){.app-settings-page .sp-row:hover {background:var(--sc-set-row-hover)}}
 .app-settings-page .appearance-options {padding:7px 12px 10px;background:var(--sc-set-bg);border-top:1px dashed var(--sc-set-box-bot)}
 .app-settings-page .appearance-options [role=group] {display:grid;gap:5px}
 .app-settings-page .appearance-options button {border:1px solid var(--sc-set-box-border);background:var(--sc-set-box-bg);color:var(--sc-ink);border-radius:0;font:600 13px var(--sans-zh)}

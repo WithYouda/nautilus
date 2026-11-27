@@ -1,25 +1,24 @@
-## 当前试用 · 11-27 v74（T2 16 密刃斜切翻幕零闪屏 + 展开卡片全程连续触碰倾斜反馈 · 已交付）
+## 当前试用 · 11-27 v75（根治设置页 T2 16 密刃 Android WebView 瓦片漏底闪屏 + 单 SVG 同频 16 密刃 · 已交付）
 
-在 v73 基础上，按作者小米 13 真机复测反馈完成两项定点根治（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
-1. **根治 `T2`（`16 密刃斜切翻幕`）切换瞬闪并统一全部转场零闪管线**：
-   - `theme-engine.ts` 与 `workspace.css` 彻底移除依赖 `animation-play-state: paused` 的 `.is-staged` 与旧 CSS `clip-path` 动画，将 `T2` 迁移至与 `T5`/`T1` 完全一致的**预挂全白 SVG `<mask>` + 双 `rAF` 保证上屏再切活 DOM + `rAF` 对角 `<polygon data-t2-cut>` 实时裁剪**管线，所有 CSS 刃片与斜切动效统一由 `startReveal()` 添加 `.is-playing` 触发；同步清理 `T4` 残留的 `filter: drop-shadow` / `filter: brightness` 软件重绘开销，保持纯 GPU `transform`/`opacity` 合成。
-2. **修复展开卡片仅首下有反馈、按住/拖拽中断与松手误收起**：
-   - `holo-card-physics.ts` 为展开态卡片补齐按 `activePointerId` 锁定的 `setPointerCapture` 与 `window.pointermove` 连续追踪（仅排除真实操作按钮/抽屉控件，标题区拖动超 `5px` 自动接管捕获、轻点仍可收起），按住期间忽略 `pointerleave` 并阻止 Android WebView 长按 `contextmenu`，每 2 帧实时同步全息投影锥形射线且松手归位后保持 `0` 空闲变更。
-   - 新增捕获期 `click` 抑制器（按住 `>= 240ms` 或拖拽 `> 6px` 释放时拦截尾部合成 `click`），确保长按/滑摸体验 3D 倾斜后抬手不会误把卡片收起，同时快速轻点（`< 240ms` 且 `< 6px`）仍正常收起卡片；`scene-home.css` 与 `settings.css` 在 `.ref-card-slot.is-active`（含 `.ref-card` / `.expanded-hit-pad`）、`.rec-slot.is-active .rec-panel` 与 `.profile-slot.is-active` 上设置 `touch-action: none` 与禁选文本（保留 `.rec-float-drawer` 内部 `touch-action: pan-y` 纵向滚动）。
+在 v74 基础上，通过双端全帧录屏（桌面 CDP `Page.startScreencast` + Android 15 模拟器真 WebView `screenrecord` 拆帧）定位并彻底根治设置页 `T2`（`16 密刃斜切翻幕`）闪屏问题（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
+1. **根治 Android WebView 瓦片异步光栅化漏底与空白断层**：
+   - Wave 1 实拍 Android 15 WebView（v74）捕获两类真实坏帧：`540×1200` `F006→F007` 因 `oldClone` 下半屏瓦片（`y=635..1200`）未光栅化导致底层白天设置页整块漏出（`Y=128.85`）再回暗（`Y=103.48`，下半区 `-109.59`），以及 `1080×2400` 原分辨率 `F006` 活设置页中部瓦片（`y=530..1173`）浅灰空白断层。
+   - `theme-engine.ts` 与 `workspace.css` 彻底移除 `T2` 的全屏 SVG `<mask>` 离屏 FBO 与 `16` 个独立全高 `will-change + box-shadow` DOM 刃片层；为 `oldClone` 宿主显式设置不透明旧主题底色与 `contain: layout paint`（去除多余 `will-change`），在克隆 Shadow DOM 冻结样式中将 `.settings-directory,.settings-detail,.home-body,.composer-drawer` 扁平化为 `overflow: hidden !important; will-change: auto !important`（保留精确 `scrollTop`、消除异步滚动瓦片层），并采用「2 `rAF` 上屏 `oldClone` → 切底层活 DOM → 2 `rAF` 落稳新主题瓦片 → 启动扫掠」双端光栅化屏障。
+2. **单层凸裁剪 + 单张同频 16 密刃 SVG + 单调缓动 + 连点排队 + 去按钮高亮**：
+   - `T2` 改为 `oldClone` 4 顶点凸多边形 `clip-path: polygon(...)` 与唯一 1 张 `<svg class="t2-blades">`（16 道交替红/青/冰白斜切光刃，单 `<g>` 矩阵变换锁死同一对取整切边端点）共用同一 `580ms` 严格单调 `C¹` 对称二次缓动（修复原 `2.1*p*p` 在 `p=0.5` 倒退 `12.1px` 缺陷），统一由 `rAF` 收尾移除（无 `setTimeout` 竞态，含 `visibilitychange` 后台安全收敛）。
+   - 快速连点改为 `pendingTheme` 合并排队，待当前转场自然结束后接续，消除中途销毁图层导致的 `186.19→38.88`（MAD `152.21`）全屏突跳；`settings.css` 对 `.app-settings-page button.sp-row` 关闭移动端 `-webkit-tap-highlight-color` 并将 `:hover` 限定至 `@media (hover:hover) and (pointer:fine)`。
 
-**本轮主要改动：**
-- 前端：`frontend/src/{theme-engine.ts,holo-card-physics.ts}`、`frontend/src/styles/{workspace.css,scene-home.css,settings.css}`。
-- Android 与文档：`native/android-runtime/build.gradle.kts`（`versionCode = 74` / `2026.11.27.74`）、`docs/progress/nautilus-development-lessons.md`、`docs/progress/nautilus-development-status.md`。
+**本轮主要改动与多模型分工：**
+- 分工：Lead（`antigravity/gemini-4-neon`）负责任务拆解、双端真帧目视裁决、diff 审核、交付与提交；Worker 1（`codex/gpt-6.2-astra`, `xhigh`）负责 Wave 1 桌面 CDP 复现与 Wave 2 前端 3 文件实现（`frontend/src/theme-engine.ts`、`frontend/src/styles/{workspace.css,settings.css}`）；Worker 2（`codex/gpt-6.2-sol`, `high`）负责 Wave 1 v74 真 WebView 录屏取证与 Wave 2 `v75` 打包（`native/android-runtime/build.gradle.kts`）及 Android 15 真 WebView 黑盒录屏复验。
+- 文档：`AGENTS.md`、`docs/progress/nautilus-development-lessons.md`、`docs/progress/nautilus-development-status.md`。
 
 **检查、启用与交付（不代替小米 13 真机观感验收）：**
-- 前端与 Playwright 逐帧回归：`npx tsc --noEmit && npm run build` 与 `git diff --check` 通过；Playwright 实测验证：
-  - `T2`（`16 密刃斜切翻幕`）在设置页 `sync` 与 `raf1` 保持旧主题并预挂 `url("#t2-mask-1")`（`nativeCalls === 0`），`raf2` 切底层活 DOM，`raf3` 启动 `.is-playing` 与 16 道刃片逐帧对角扫掠，动画结束 `afterFinish` 时 `hasLayer === false`、`nativeCalls === 1`，并通过 CDP 实时截图（`160ms` / `300ms`）目视确认斜切刃片与昼夜交界清晰零闪屏；`T4`（`斜轴双扉折闸`）同样零报错完成；控制台 `0` 错误。
-  - 展开卡片实测连续多点触摸拖拽（`pointerdown` → 多段 `pointermove` → `pointerup`），确认 `--rx`/`--ry`/`--px`/`--py`/`--press-s` 全程连续响应、`contextmenu` 拦截生效（`ctxPrevented: true`）、拖拽释放触发合成 `click` 后卡片保持展开（`stillActiveAfterDragClick: true`）、随后快速轻点正常收起（`collapsedAfterQuickTap: true`）、静止后 `idleSvgMutations === 0`。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（`http://172.17.253.105:5188/` 与 API `8018` 返回 `200`，与 v74 `frontend/dist/index.html` SHA-256 `0ee214b6…dbaa90e2` 一致）；无数据库迁移。
-- Android v74 构建与 `Nautilus_S5_Check`（Android 15 打孔模拟器）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 零错通过，`runtime-release.apk`（`109,960,931` 字节，SHA-256 `7a0dfd43…82843757`）内 137 个 `assets/web` 文件与 `frontend/dist` 逐字节一致；模拟器覆盖安装启动零 `FATAL`/`AndroidRuntime`/`Uncaught` 异常并已干净关闭。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v74-独立运行.apk`（`109,960,931` 字节，SHA-256 `7a0dfd43…82843757` 逐字节一致），旧包 `学海无涯-20261127-v73-独立运行.apk` 已移除，保留 Windows 包与预览文件。
+- 前端与桌面 CDP 全帧复验：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；4 组设置页 `T2`（展开/收起 × 昼↔夜）共 158 帧强逆跳像素由 `138 → 0`，`101.3ms` 连点最大相邻帧 MAD 由 `152.21 → 17.56`，`100px` 滚动 25 组元素全对齐，按钮行首帧 MAD 由 `35.02 → 0.63`，`T5`/`T1`/`T4` 与首页 `T2` 均零控制台报错。
+- Android v75 构建与 `Nautilus_S5_Check`（Android 15 真 WebView）黑盒录屏复验：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、签名、16 KB `zipalign` 与包内 `137` 个 `assets/web` 文件逐字节比对通过，`runtime-release.apk`（`109,960,979` 字节，SHA-256 `8d8bcae2…6079b09`）；4 组主录片 + 2 组补录（`1080×2400` 与 `540×1200` 昼↔夜，共 111 编码帧）原 v74 下半屏漏底回暗（`39,902` 反向像素）与中部浅灰空白断层（边缘保留 `3.571%`）全部归零（`0` 反向像素、`100%` 边缘保留），Lead 已逐张目视复核对比图与条带图；logcat 零 `FATAL`/`AndroidRuntime`/`Uncaught`，已恢复默认设置并关闭模拟器。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 与 API `8018` 返回 `200`，与 v75 `index.html` SHA-256 `d4da39cc…83490e02b` 一致）；无数据库迁移。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v75-独立运行.apk`（`109,960,979` 字节，SHA-256 `8d8bcae2…6079b09` 逐字节一致），旧包 `学海无涯-20261127-v74-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**未验收项与精确下一项：** 小米 13 真机 `T2`（`16 密刃斜切翻幕`）昼夜切换零闪观感及各展开卡片长按滑动触碰手感仍待实机确认；精确下一项：由作者在小米 13 覆盖安装 v74 实测反馈。
+**未验收项与精确下一项：** 小米 13 真机 120Hz 下设置页 `16 密刃斜切翻幕`（昼↔夜）零闪观感仍待实机确认；精确下一项：由作者在小米 13 覆盖安装 v75 实测反馈。
 
 ## 此前交付记录
 
@@ -2471,3 +2470,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-27（v73：根治设置页切换昼夜瞬闪 + 首页三卡 310ms 丝滑 12 光刃扫描与极致性能）：针对作者复测 v72 反馈的设置页点击切换昼夜瞬闪纯白/纯黑及首页下方三卡扫描过短显顿问题，在 `theme-engine.ts` 落地预挂全白 `<mask>` + 双 `rAF` 保证上屏再切活 DOM + 快照内扁平化 `.composer-drawer-layer`（`position: absolute`/`backdrop-filter: none`）+ 延迟 `NautilusTheme.setTheme()` 至动画结束，并去除手机全屏设置层 `backdrop-filter` 与整层 `color-scheme` 切换；同步将卡片扫描调至 `310ms` / 12 道柔和渐变光刃、清除折叠态 40 个后台无限动效（降至 `0`）及关键帧内 `filter: brightness()` / 布局重排过渡，并补齐 Android 15 夜间冷启状态栏图标刷新；经 Playwright 逐帧与截图校验及 Android 15 打孔模拟器实测后交付 `Downloads/Nautilus/学海无涯-20261127-v73-独立运行.apk`（SHA-256 `40421420…0d1e108f`）并移除旧包 v72，同轮沉淀复盘至 `nautilus-development-lessons.md` 与 `AGENTS.md`，无数据库迁移。
 
 - 2026-11-27（v74：根治 T2 16 密刃斜切翻幕瞬闪 + 展开卡片全程连续触碰倾斜与防误收起）：针对作者复测 v73 反馈的 `T2`（`16 密刃斜切翻幕`）仍会闪烁及展开卡片仅第一下有触碰反馈问题，彻底移除 `.is-staged`（`animation-play-state: paused`）与旧 CSS `clip-path` 动画，将 `T2` 迁至与 `T5`/`T1` 同源的预挂全白 SVG `<mask>` + 双 `rAF` + `rAF` 对角 `<polygon>` 管线并统一由 `.is-playing` 触发，同步去除 `T4` 残留 `filter` 开销；在 `holo-card-physics.ts`、`scene-home.css`、`settings.css` 补齐按 `activePointerId` 锁定的 `setPointerCapture` + `window.pointermove` 连续追踪、`touch-action: none`、禁长按选中/`contextmenu` 拦截以及按住（`>=240ms`）或拖拽（`>6px`）释放后的捕获期 `click` 抑制（避免松手误收起卡片，同时保留快速轻点收起）。经 Playwright 逐帧/CDP 实帧截图校验、16 KB `zipalign`、137 个 `assets/web` 逐字节核对及 Android 15 模拟器冒烟通过后，交付 `Downloads/Nautilus/学海无涯-20261127-v74-独立运行.apk`（SHA-256 `7a0dfd43…82843757`）并清理旧包 v73，电脑试用 `8018`/`5188`（`172.17.253.105`）在线且无迁移。
+
+- 2026-11-27（v75：双端全帧录屏根治设置页 T2 16 密刃 Android WebView 瓦片漏底闪屏）：由 Lead（`antigravity/gemini-4-neon`）编排、Worker 1（`codex/gpt-6.2-astra xhigh`）与 Worker 2（`codex/gpt-6.2-sol high`）分两波实录定位并修复 v74 在 Android 15 真 WebView 上复现的 `oldClone` 下半屏瓦片漏底回暗（`-109.59`）与原分辨率中部浅灰断层，以及 `p=0.5` 切边 `12.1px` 倒退、16 刃脱节局部回闪、连点中断突跳（MAD `152.21`）与按钮行触摸高亮；彻底移除 `T2` 全屏 SVG `<mask>` FBO 与 16 个 `will-change`/`box-shadow` 独立 DOM 刃片层，改为 `oldClone` 不透明宿主底色 + Shadow DOM 滚动扁平化 + 切活 DOM 前后各双 `rAF` 屏障 + 4 顶点 `clip-path` 与单张 `<svg>` 16 密刃同频单调 `C¹` 缓动驱动，并补齐连点排队与按钮去 tap highlight；经桌面 CDP 158 帧（强逆跳 `138→0`、连点 MAD `152.21→17.56`）与 Android 15 真 WebView 6 组录屏（原 `39,902` 反向像素与中部断层均归零、边缘保留 `100%`）及 Lead 逐帧目视复核后，交付 `Downloads/Nautilus/学海无涯-20261127-v75-独立运行.apk`（SHA-256 `8d8bcae2…6079b09`）并移除旧包 v74，同轮更新 `AGENTS.md` 与 `nautilus-development-lessons.md`，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。

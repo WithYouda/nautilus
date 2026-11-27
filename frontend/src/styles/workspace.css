@@ -326,11 +326,11 @@
 .theme-snap-clone {
   position: absolute !important; inset: 0 !important; width: 100%; height: 100%;
   pointer-events: none !important; margin: 0 !important; overflow: clip;
-  isolation: isolate; transform: translateZ(0); will-change: transform, opacity;
+  isolation: isolate; contain: layout paint;
 }
 .theme-snap-clone * { pointer-events: none !important; }
-.t1-old-mask, .t2-old-mask, .t5-old-mask { z-index: 2; }
-.t1-prism-svg, .t2-mask-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
+.t1-old-mask, .trans-t2 > .theme-snap-clone, .t5-old-mask { z-index: 2; }
+.t1-prism-svg, .t2-blades { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
 
 .t1-origin-flash {
   position: absolute; left: var(--ox); top: var(--oy);
@@ -347,41 +347,12 @@
   100% { transform: scale(3.0); opacity: 0; }
 }
 
-/* T2: 16-Blade Diagonal Shutter Wipe (pre-attached SVG mask + synced 16 smooth GPU blades) */
-.t2-blades-stage {
-  position: absolute; inset: -6% -18%; z-index: 6; pointer-events: none;
-}
-.t2-blade {
-  position: absolute; top: 0; bottom: 0;
-  opacity: 0; transform-origin: center; will-change: transform, opacity;
-}
-.theme-trans-layer.is-playing .t2-blade {
-  animation: t2-blade-sweep calc(250ms * var(--ms)) var(--razor) calc(var(--p) * 340ms * var(--ms)) both;
-}
-.t2-blades-stage.to-night .t2-blade {
-  background: linear-gradient(180deg, #1d314a 0%, #101926 100%);
-  border-left: 2px solid rgba(114, 218, 255, 0.92);
-  box-shadow: -5px 0 16px rgba(56, 174, 240, 0.36);
-}
-.t2-blades-stage.to-night .t2-blade.alt {
-  background: linear-gradient(180deg, #2b5982 0%, #1b3650 100%);
-  border-left-color: rgba(255, 104, 78, 0.94);
-}
-.t2-blades-stage.to-day .t2-blade {
-  background: linear-gradient(180deg, #ffffff 0%, #e4edf6 100%);
-  border-left: 2px solid rgba(239, 68, 45, 0.94);
-  box-shadow: -5px 0 16px rgba(255, 255, 255, 0.65);
-}
-.t2-blades-stage.to-day .t2-blade.alt {
-  background: linear-gradient(180deg, #cfe3f4 0%, #eef4fa 100%);
-  border-left-color: rgba(37, 85, 122, 0.90);
-}
-@keyframes t2-blade-sweep {
-  0%   { opacity: 0; transform: skewX(-14deg) scaleX(0.14) translateY(-8px); }
-  24%  { opacity: 0.96; transform: skewX(-14deg) scaleX(1.14) translateY(0); }
-  74%  { opacity: 0.86; transform: skewX(-14deg) scaleX(1.02) translateY(0); }
-  100% { opacity: 0; transform: skewX(-14deg) scaleX(0.45) translateY(6px); }
-}
+/* T2 paints sixteen tapered facets in one narrow band on the revealed side. */
+.t2-blades polygon { stroke-width: 0.8; stroke-linejoin: bevel; }
+.t2-blades.to-night polygon { fill: #50779b; stroke: #74dbf5; }
+.t2-blades.to-night polygon:nth-child(even) { fill: #803b40; stroke: #fa775f; }
+.t2-blades.to-day polygon { fill: #9dbfd9; stroke: #ef725a; }
+.t2-blades.to-day polygon:nth-child(even) { fill: #f7fcff; stroke: #64b4dc; }
 
 /* T4: Diagonal Split-Aperture Shear (pure-GPU transform/opacity, zero filter: drop-shadow/brightness drops) */
 .t4-plate-a {
