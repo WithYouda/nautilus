@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="day">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>学海无涯 · 首页布局舒展优化预览（20:9）</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --sans-zh:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --num-font:"DIN Alternate","Bahnschrift","Roboto Condensed",ui-monospace,monospace;
+  --red:#d73520;--red-bright:#e83a24;--slate-deep:#25557a;
+  --snap:cubic-bezier(.22,.8,.34,1);--float-ease:cubic-bezier(.22,1,.32,1);
+  --ui-bg:#eef2f7;--ui-bar:#ffffff;--ui-ink:#171d24;--ui-muted:#61707f;--ui-line:#d6dfe8;
+  /* Phone DN2 Day tokens */
+  --sc-bg:#ffffff;--sc-ink:#1a1e24;--sc-ink-2:#3b4652;--sc-muted:#727e8a;
+  --sc-grid-stroke:#dce4ec;--sc-grid-op:.55;--sc-wedge-fill:#eef2f6;--sc-wedge-op:.85;
+  --sc-rest-bg:rgba(255,255,255,.92);--sc-rest-tab:#5c7d96;--sc-rest-line:#9aa6b2;
+  --sc-r5-under:#e5ecf3;--sc-r5-plate:#ffffff;--sc-r5-plate-line:#8f9ca8;--sc-r5-rule:#dce4ec;
+  --sc-veil:rgba(235,241,247,.34);
+  --sc-dock-bg:#ffffff;--sc-dock-frame:#171b20;--sc-dock-shadow:#1b2026;--sc-dock-ic:#5c6670;
+  --exp-bg:#edf2f7;--exp-outline:#25557a;--exp-rib1:rgba(37,85,122,.068);--exp-rib2:rgba(37,85,122,.112);
+  --exp-hatch:rgba(37,85,122,.54);--exp-rule:rgba(26,34,43,.16);
+  --hm-0:#edf2f7;--hm-1:#c1d9ec;--hm-2:#679dc2;--hm-3:#25557a;
+  --phone-w:393px;--phone-h:873px;--phone-scale:.82;
+}
+html[data-theme="night"]{
+  --ui-bg:#0a1018;--ui-bar:#111a26;--ui-ink:#edf3f8;--ui-muted:#8a9bae;--ui-line:#223246;
+  --sc-bg:#0f1722;--sc-ink:#eef3f8;--sc-ink-2:#c5d1dd;--sc-muted:#8898a8;
+  --sc-grid-stroke:rgba(98,166,224,.13);--sc-grid-op:1;--sc-wedge-fill:rgba(58,128,194,.14);--sc-wedge-op:1;
+  --sc-rest-bg:#162130;--sc-rest-tab:#66a3d2;--sc-rest-line:rgba(255,255,255,.14);
+  --sc-r5-under:#0b111a;--sc-r5-plate:#1c2a3c;--sc-r5-plate-line:rgba(255,255,255,.18);--sc-r5-rule:rgba(255,255,255,.08);
+  --sc-veil:rgba(5,10,16,.52);
+  --sc-dock-bg:#15202e;--sc-dock-frame:#3a5674;--sc-dock-shadow:#04070b;--sc-dock-ic:#90a4ba;
+  --exp-bg:#212e40;--exp-outline:rgba(132,198,246,.28);--exp-rib1:rgba(255,255,255,.068);--exp-rib2:rgba(255,255,255,.098);
+  --exp-hatch:rgba(255,255,255,.50);--exp-rule:rgba(255,255,255,.24);
+  --hm-0:rgba(255,255,255,.075);--hm-1:#254a6b;--hm-2:#3d7da8;--hm-3:#62b1e2;
+}
+body{margin:0;background:var(--ui-bg);color:var(--ui-ink);font-family:var(--sans-zh);min-height:100vh}
+
+/* Top Preview Control Bar */
+.toolbar{
+  position:sticky;top:0;z-index:100;background:var(--ui-bar);border-bottom:1px solid var(--ui-line);
+  padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+}
+.tb-title{display:flex;align-items:center;gap:10px}
+.tb-slash{width:5px;height:20px;background:var(--red-bright);transform:skewX(-18deg);flex:none}
+.tb-title h1{margin:0;font-size:15.5px;font-weight:800;letter-spacing:.03em}
+.tb-title small{display:block;font-size:11.5px;color:var(--ui-muted);margin-top:2px}
+.tb-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{display:inline-flex;background:var(--ui-bg);padding:3px;gap:2px;border:1px solid var(--ui-line)}
+.seg button{
+  border:0;background:transparent;color:var(--ui-muted);font:650 12px var(--sans-zh);
+  padding:5px 11px;cursor:pointer;transition:background 140ms,color 140ms;
+}
+.seg button.active{background:var(--slate-deep);color:#fff}
+.seg button.active.hot{background:var(--red)}
+
+/* Stage */
+.stage{
+  padding:20px 20px 36px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:18px;align-items:start;max-width:1660px;margin:0 auto;
+}
+.stage.single-mode{display:flex;flex-direction:column;align-items:center;max-width:900px}
+.stage.single-mode .col:not(.is-focused){display:none}
+@media(max-width:1380px){.stage:not(.single-mode){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.stage:not(.single-mode){grid-template-columns:1fr}}
+
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.col-head{
+  width:100%;max-width:calc(var(--phone-w) * var(--phone-scale));
+  background:var(--ui-bar);border:1px solid var(--ui-line);border-left:3.5px solid var(--slate-deep);
+  padding:9px 12px;
+}
+.col[data-scheme="v77"] .col-head{border-left-color:#8a96a3}
+.col[data-scheme="a"] .col-head{border-left-color:var(--red-bright)}
+.col-head-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.col-head strong{font-size:13.5px;font-weight:800}
+.badge{font:700 10.5px var(--sans-zh);padding:2px 7px;background:rgba(37,85,122,.12);color:var(--slate-deep)}
+html[data-theme="night"] .badge{background:rgba(102,163,210,.18);color:#9ad2f6}
+.badge.rec{background:var(--red);color:#fff}
+.badge.old{background:rgba(120,132,146,.18);color:var(--ui-muted)}
+.col-head p{margin:5px 0 0;font-size:11.5px;line-height:1.5;color:var(--ui-muted)}
+.col-metrics{
+  margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;font:650 10.5px var(--num-font);
+}
+.m-chip{padding:2px 6px;background:var(--ui-bg);color:var(--ui-ink);border:1px solid var(--ui-line)}
+.m-chip.bad{background:rgba(215,53,32,.12);color:var(--red);border-color:rgba(215,53,32,.35)}
+.m-chip.good{background:rgba(24,132,82,.12);color:#147849;border-color:rgba(24,132,82,.32)}
+html[data-theme="night"] .m-chip.good{color:#5de0a0}
+
+/* Scaled 20:9 Phone Slot — overflow: clip prevents focus scroll */
+.phone-slot{
+  width:calc(var(--phone-w) * var(--phone-scale));
+  height:calc(var(--phone-h) * var(--phone-scale));
+  position:relative;overflow:clip;
+  box-shadow:0 18px 44px rgba(10,18,30,.18),0 0 0 1px rgba(20,32,46,.16);
+  border-radius:26px;background:var(--sc-bg);
+}
+html[data-theme="night"] .phone-slot{box-shadow:0 20px 52px rgba(0,0,0,.55),0 0 0 1px rgba(132,198,246,.22)}
+.stage.single-mode{--phone-scale:1}
+
+.app-screen{
+  width:var(--phone-w);height:var(--phone-h);
+  transform:scale(var(--phone-scale));transform-origin:top left;
+  position:relative;display:flex;flex-direction:column;
+  background:var(--sc-bg);color:var(--sc-ink);overflow:hidden;
+  --sx:1;
+}
+/* Strictly ZERO desktop scrollbars inside phone view */
+.app-screen, .app-screen *{scrollbar-width:none !important;-ms-overflow-style:none !important}
+.app-screen::-webkit-scrollbar, .app-screen *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
+
+/* Android 15 Status Bar + Bottom Gesture Bar */
+.status-bar{
+  flex:none;height:36px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;
+  position:relative;z-index:20;font:700 12px var(--num-font);color:var(--sc-ink);user-select:none;
+}
+.cam-hole{
+  position:absolute;left:50%;top:10px;transform:translateX(-50%);
+  width:14px;height:14px;border-radius:50%;background:#0a0d12;
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.12),inset 0 0 3px rgba(80,150,255,.35);
+}
+.status-icons{display:inline-flex;align-items:center;gap:6px;opacity:.85}
+.gesture-bar{
+  position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:70;
+  width:118px;height:4px;border-radius:99px;background:rgba(26,30,36,.36);pointer-events:none;
+}
+html[data-theme="night"] .gesture-bar{background:rgba(255,255,255,.42)}
+
+/* Home Background SVG */
+.home-bg-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.home-grid-path{stroke:var(--sc-grid-stroke);opacity:var(--sc-grid-op)}
+.home-wedge-poly{fill:var(--sc-wedge-fill);opacity:var(--sc-wedge-op)}
+
+/* H1 Brand Header + DN1 Blade */
+.ak-top{
+  flex:none;height:calc(56 * var(--sx) * 1px);
+  padding:calc(4 * var(--sx) * 1px) 0 0 16px;
+  display:flex;align-items:center;justify-content:space-between;position:relative;z-index:12;
+  transition:transform 240ms var(--float-ease),opacity 200ms ease;
+}
+.app-screen.has-expanded .ak-top{transform:scale(.96) translateY(-3px);opacity:.68}
+.brand-h1{display:flex;align-items:center;gap:calc(9 * var(--sx) * 1px)}
+.brand-h1-marks{display:inline-flex;align-items:center;gap:3px}
+.brand-h1-marks i{display:block;height:calc(28 * var(--sx) * 1px);transform:skewX(-16deg)}
+.brand-h1-marks .m-blue{width:calc(6.5 * var(--sx) * 1px);background:var(--sc-rest-tab)}
+.brand-h1-marks .m-red{width:calc(3.5 * var(--sx) * 1px);background:var(--red-bright)}
+.brand-h1-text{display:flex;flex-direction:column;gap:2px}
+.brand-h1-row{display:flex;align-items:center;gap:7px}
+.brand-h1-row strong{font:800 calc(21 * var(--sx) * 1px)/1 var(--sans-zh);letter-spacing:.06em;transform:skewX(-8deg)}
+.brand-h1-slash{width:1.5px;height:calc(17 * var(--sx) * 1px);background:#5a6672;transform:skewX(-22deg)}
+html[data-theme="night"] .brand-h1-slash{background:rgba(255,255,255,.36)}
+.brand-h1-hatches{display:inline-flex;gap:3px}
+.brand-h1-hatches i{display:block;width:1.3px;height:calc(10 * var(--sx) * 1px);background:#9ca8b4;transform:skewX(-22deg)}
+html[data-theme="night"] .brand-h1-hatches i{background:rgba(255,255,255,.24)}
+.brand-h1-text small{font-size:calc(9 * var(--sx) * 1px);letter-spacing:.34em;color:var(--sc-muted);font-weight:700}
+
+.ak-dual-blade{
+  display:inline-flex;align-items:center;height:calc(34 * var(--sx) * 1px);
+  background:#1d2228;color:#fff;clip-path:polygon(11px 0,100% 0,100% 100%,0 100%);padding-left:10px;
+}
+html[data-theme="night"] .ak-dual-blade{background:#1d2c40;box-shadow:inset 0 1px 0 rgba(124,198,246,.26)}
+.ak-blade-btn{
+  border:0;background:transparent;color:inherit;height:100%;padding:0 11px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.ak-blade-sep{width:1px;height:14px;background:rgba(255,255,255,.22);transform:skewX(-18deg)}
+
+/* =====================================================================
+   FOUR LAYOUT SCHEMES (Core Comparison!)
+   ===================================================================== */
+.home-body{
+  position:relative;z-index:16;flex:1;min-height:0;
+  display:flex;flex-direction:column;
+  overflow-y:auto;overflow-x:clip;isolation:isolate;
+}
+
+/* 1. v77 Current (Exact bug reproduction on 393×873 Xiaomi 13!) */
+.app-screen[data-scheme="v77"]{--sx:1}
+.app-screen[data-scheme="v77"][data-dev="mi13"]{--sx:.873786}
+.app-screen[data-scheme="v77"][data-dev="compact"]{--sx:.873786}
+.app-screen[data-scheme="v77"] .home-body{
+  padding:calc(14 * var(--sx) * 1px) 16px 92px;
+  justify-content:flex-start;
+  gap:calc(22 * var(--sx) * 1px);
+}
+.app-screen[data-scheme="v77"] .cards-stack{display:flex;flex-direction:column;gap:calc(20 * var(--sx) * 1px)}
+.app-screen[data-scheme="v77"] .ref-card-slot{height:calc(110 * var(--sx) * 1px)}
+.app-screen[data-scheme="v77"] .rec-viz-stage{min-height:calc(200 * var(--sx) * 1px)}
+
+/* 2. Scheme A (RECOMMENDED · Golden Equal-Rhythm Breathing Space) */
+/* Eliminates 399px cliff; all 4 vertical gaps converge to ~22-25px golden rhythm */
+.app-screen[data-scheme="a"]{--sx:1;--card-h:112px;--rec-viz-h:208px;--rec-pad-v:14px}
+.app-screen[data-scheme="a"][data-dev="mi13"]{--sx:.96;--card-h:106px;--rec-viz-h:198px;--rec-pad-v:13px}
+.app-screen[data-scheme="a"][data-dev="compact"]{--sx:.89;--card-h:94px;--rec-viz-h:178px;--rec-pad-v:11px}
+.app-screen[data-scheme="a"] .home-body{
+  padding:14px 16px 102px;
+  justify-content:space-between;
+  gap:16px;
+}
+.app-screen[data-scheme="a"] .cards-stack{display:contents}
+.app-screen[data-scheme="a"] .ref-card-slot{height:var(--card-h)}
+.app-screen[data-scheme="a"] .rec-panel{padding-top:var(--rec-pad-v);padding-bottom:var(--rec-pad-v)}
+.app-screen[data-scheme="a"] .rec-viz-stage{min-height:var(--rec-viz-h)}
+
+/* 3. Scheme B (Hero Study Record Stage · Bigger Heatmap + Calm Lower Rhythm) */
+.app-screen[data-scheme="b"]{--sx:1;--card-h:104px;--rec-viz-h:240px;--rec-pad-v:15px}
+.app-screen[data-scheme="b"][data-dev="mi13"]{--sx:.96;--card-h:98px;--rec-viz-h:224px;--rec-pad-v:14px}
+.app-screen[data-scheme="b"][data-dev="compact"]{--sx:.89;--card-h:88px;--rec-viz-h:196px;--rec-pad-v:11px}
+.app-screen[data-scheme="b"] .home-body{
+  padding:14px 16px 102px;
+  justify-content:space-between;
+  gap:14px;
+}
+.app-screen[data-scheme="b"] .cards-stack{display:contents}
+.app-screen[data-scheme="b"] .ref-card-slot{height:var(--card-h)}
+.app-screen[data-scheme="b"] .rec-panel{padding-top:var(--rec-pad-v);padding-bottom:var(--rec-pad-v)}
+.app-screen[data-scheme="b"] .rec-viz-stage{min-height:var(--rec-viz-h)}
+.app-screen[data-scheme="b"] .hma-week-mat{grid-template-columns:16px repeat(7,21.5px);gap:3.5px}
+
+/* 4. Scheme C (Generous Action Cards · Taller 3 Lower Cards + Balanced Dock Margin) */
+.app-screen[data-scheme="c"]{--sx:1;--card-h:120px;--rec-viz-h:202px;--rec-pad-v:13px}
+.app-screen[data-scheme="c"][data-dev="mi13"]{--sx:.96;--card-h:114px;--rec-viz-h:190px;--rec-pad-v:12px}
+.app-screen[data-scheme="c"][data-dev="compact"]{--sx:.89;--card-h:100px;--rec-viz-h:170px;--rec-pad-v:10px}
+.app-screen[data-scheme="c"] .home-body{
+  padding:14px 16px 102px;
+  justify-content:space-between;
+  gap:14px;
+}
+.app-screen[data-scheme="c"] .cards-stack{display:contents}
+.app-screen[data-scheme="c"] .ref-card-slot{height:var(--card-h)}
+.app-screen[data-scheme="c"] .rec-panel{padding-top:var(--rec-pad-v);padding-bottom:var(--rec-pad-v)}
+.app-screen[data-scheme="c"] .rec-viz-stage{min-height:var(--rec-viz-h)}
+
+/* Depth Backdrop */
+.depth-backdrop{
+  position:absolute;inset:0;z-index:25;opacity:0;pointer-events:none;
+  background:var(--sc-veil);backdrop-filter:blur(3.5px);-webkit-backdrop-filter:blur(3.5px);
+  transition:opacity 200ms ease;
+}
+.app-screen.has-expanded .depth-backdrop{opacity:1;pointer-events:auto}
+
+/* Cards & Slots */
+.rec-slot,.ref-card-slot{position:relative;z-index:5;transition:transform 240ms var(--float-ease),opacity 200ms ease}
+.rec-slot.is-active,.ref-card-slot.is-active{z-index:40}
+.app-screen.has-expanded .rec-slot:not(.is-active),
+.app-screen.has-expanded .ref-card-slot:not(.is-active){transform:scale(.94) translateY(5px);opacity:.64}
+.rec-slot.is-active{transform:scale(1.02) translateY(-6px)}
+.ref-card-slot.is-active[data-slot="today"]{transform:scale(1.02) translateY(-10px)}
+.ref-card-slot.is-active[data-slot="resume"]{transform:scale(1.02) translateY(-28px)}
+.ref-card-slot.is-active[data-slot="teacher"]{transform:scale(1.02) translateY(-92px)}
+
+/* Study Record Card */
+.rec-panel{
+  position:relative;padding:13px 13px 14px 22px;background:var(--sc-rest-bg);cursor:pointer;user-select:none;
+}
+.rec-slot.is-active .rec-panel{
+  background:linear-gradient(142deg,#f6f9fd 0%,#eaf0f7 48%,#dce5f0 100%);
+  box-shadow:0 2.2px 0 var(--red),0 12px 20px rgba(14,24,38,.26);
+}
+html[data-theme="night"] .rec-slot.is-active .rec-panel{
+  background:linear-gradient(148deg,#27374d 0%,#1f2b3c 55%,#1a2433 100%);
+  box-shadow:0 2.2px 0 var(--red),0 14px 24px rgba(0,0,0,.52);
+}
+.rec-frame-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.rec-tab-poly{fill:var(--sc-rest-tab)}
+.rec-slot.is-active .rec-tab-poly{fill:var(--red)}
+.rec-frame-line{stroke:var(--sc-rest-line)}
+.rec-panel>*:not(.rec-frame-svg):not(.rec-float-drawer){position:relative;z-index:2}
+.rec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:6px}
+.rec-title-block h2{margin:0;font:700 calc(20.5 * var(--sx) * 1px)/1.05 var(--sans-zh)}
+.rec-title-block small{display:block;margin-top:3px;font-size:calc(9.5 * var(--sx) * 1px);letter-spacing:.24em;color:var(--sc-muted);font-weight:600}
+.rec-controls{display:inline-flex;align-items:center;gap:6px}
+.seg-pill{display:inline-flex;background:#edf1f5;padding:2px;gap:1px;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
+html[data-theme="night"] .seg-pill{background:rgba(255,255,255,.09)}
+.seg-pill span{padding:3px 7px;font-size:10.5px;font-weight:650;color:#5a6774;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+html[data-theme="night"] .seg-pill span{color:rgba(255,255,255,.64)}
+.seg-pill span.active{background:#23282f;color:#fff}
+html[data-theme="night"] .seg-pill span.active{background:#fff;color:#141c26}
+.seg-pill.ic span.active{background:var(--slate-deep);color:#fff}
+
+.rec-viz-stage{display:flex;flex-direction:column;justify-content:center;gap:12px}
+.hm-head-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.hm-stat{display:inline-flex;align-items:baseline;gap:4px;font-size:11.5px;color:var(--sc-muted)}
+.hm-stat strong{font:800 calc(25 * var(--sx) * 1px)/.9 var(--num-font);color:var(--red);transform:skewX(-9deg);display:inline-block}
+.hm-stat b{color:var(--slate-deep);font:750 13px var(--num-font)}
+html[data-theme="night"] .hm-stat b{color:#8ec5ea}
+.hm-legend{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:var(--sc-muted)}
+.hm-legend i{display:inline-block;width:8px;height:8px;border-radius:2px}
+
+.hma-split{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:stretch}
+.hma-week-mat{display:grid;grid-template-columns:15px repeat(7,calc(19.6 * var(--sx) * 1px));gap:calc(3.2 * var(--sx) * 1px);align-items:center}
+.hm-y{font:700 8.8px var(--num-font);color:var(--sc-muted);text-align:right}
+.hm-sq{display:block;width:100%;aspect-ratio:1/1;border-radius:2.5px;background:var(--hm-0);border:1px solid rgba(37,85,122,.09)}
+.hm-sq.lv1{background:var(--hm-1)}
+.hm-sq.lv2{background:var(--hm-2)}
+.hm-sq.lv3{background:var(--hm-3)}
+.hm-sq.lv4{background:linear-gradient(145deg,#ef452d,#c82a16)}
+.hm-x{font-size:9px;font-weight:650;color:var(--sc-muted);text-align:center}
+.hm-x.hot{color:var(--red)}
+.hma-side{
+  display:flex;flex-direction:column;justify-content:space-between;min-width:0;
+  padding:2px 0 2px 11px;border-left:1px solid rgba(37,85,122,.18);
+}
+.hma-side small{font-size:9.5px;color:var(--sc-muted);font-weight:700;letter-spacing:.06em}
+.hma-side strong{display:block;font-size:12px;font-weight:700;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hma-side em{display:block;font-style:normal;font:800 22px/1 var(--num-font);color:var(--red);margin-top:4px;transform:skewX(-7deg)}
+.hma-kpi{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:7px;border-top:1px solid rgba(37,85,122,.14)}
+.hma-kpi span{display:block;font-size:8.8px;color:var(--sc-muted)}
+.hma-kpi b{display:block;font:750 12.5px var(--num-font);margin-top:1px}
+.hma-kpi .hot b{color:var(--red)}
+
+.rec-float-drawer{
+  position:absolute;left:0;right:0;top:100%;z-index:42;
+  padding:12px 14px 16px 20px;background:var(--exp-bg);
+  border-top:1px solid rgba(37,85,122,.28);border-left:3.5px solid var(--red);border-right:1.4px solid var(--exp-outline);border-bottom:2px solid var(--red);
+  opacity:0;pointer-events:none;transform:translateY(-8px);transition:opacity 200ms ease,transform 240ms var(--float-ease);
+}
+.rec-slot.is-active .rec-float-drawer{opacity:1;pointer-events:auto;transform:none}
+.rec-drawer-line{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:6px 9px;background:rgba(255,255,255,.72);border-left:2.5px solid var(--red)}
+html[data-theme="night"] .rec-drawer-line{background:rgba(255,255,255,.07)}
+
+/* Lower 3 R5 Cards */
+.ref-card{position:relative;height:100%;cursor:pointer;user-select:none}
+.ref-card.is-selected{height:auto;z-index:10}
+.ref-rest-svg,.ref-exp-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ref-rest-svg{z-index:1;opacity:1}
+.ref-card.is-selected .ref-rest-svg{opacity:0}
+.ref-exp-svg{z-index:2;opacity:0}
+.ref-card.is-selected .ref-exp-svg{opacity:1}
+.ref-thick{display:none;position:absolute;inset:0;width:100%;height:100%;transform:translateY(2.4px);pointer-events:none;z-index:0}
+.ref-card.is-selected .ref-thick{display:block}
+.ref-card-inner{position:relative;z-index:5;height:100%;display:flex;flex-direction:column;justify-content:center}
+.ref-card.is-selected .ref-card-inner{justify-content:flex-start}
+.ref-head{
+  position:relative;min-height:100%;padding:12px 38% 12px 22px;display:flex;align-items:center;
+}
+.ref-card.is-selected .ref-head{min-height:66px;padding:16px 28px 8px 18px;align-items:flex-start}
+.ref-head-left{display:flex;align-items:flex-start;min-width:0;flex:1}
+.ref-slash{width:0;height:24px;background:var(--red-bright);transform:skewX(-18deg);margin-top:2px;flex:none;opacity:0}
+.ref-card.is-selected .ref-slash{width:6px;margin-right:10px;opacity:1}
+.ref-titles{min-width:0;flex:1}
+.ref-titles h3{margin:0;font:700 calc(21 * var(--sx) * 1px)/1.08 var(--sans-zh)}
+.ref-en{display:block;margin-top:3px;font-size:calc(9.5 * var(--sx) * 1px);letter-spacing:.26em;color:var(--sc-muted);font-weight:600}
+.ref-sub{margin-top:calc(10 * var(--sx) * 1px);font-size:calc(13 * var(--sx) * 1px);color:var(--sc-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref-sub b{color:var(--red-bright);font-family:var(--num-font)}
+.ref-card.is-selected .ref-sub{display:none}
+.r5-jump{
+  position:absolute;right:1.6%;top:22%;bottom:3%;width:34.6%;display:flex;align-items:center;justify-content:center;gap:6px;
+  font:650 calc(13.5 * var(--sx) * 1px) var(--sans-zh);color:var(--sc-ink);padding-left:14px;
+}
+.ref-card.is-selected .r5-jump{opacity:0;pointer-events:none}
+
+.ref-expand{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 280ms var(--snap),opacity 180ms ease}
+.ref-card.is-selected .ref-expand{grid-template-rows:1fr;opacity:1}
+.ref-expand-clip{overflow:hidden;min-height:0}
+.ref-expand-inner{padding:4px 22px 20px 20px}
+.exp-meta{font-size:13.5px;margin-bottom:9px;display:flex;align-items:baseline;gap:5px}
+.exp-meta em{font:800 20px/1 var(--num-font);color:var(--red);font-style:normal;transform:skewX(-8deg)}
+.exp-rule{width:62%;height:1px;background:var(--exp-rule);margin-bottom:10px}
+.exp-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.exp-detail{min-width:0;flex:1;padding:2px 4px 2px 10px;border-left:1.5px solid rgba(215,53,32,.62)}
+.exp-detail strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exp-detail small{display:block;font-size:11px;color:var(--sc-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.holo-btn{
+  flex:none;height:35px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,#e23922,#b82012);color:#fff;font:700 13px var(--sans-zh);
+  clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);
+  box-shadow:0 3px 10px rgba(215,53,32,.38);
+}
+
+/* C-2 Floating Bottom Dock */
+.formal-nav{
+  position:absolute;z-index:55;bottom:20px;left:50%;transform:translateX(-50%);
+  transition:opacity 180ms ease,transform 200ms var(--float-ease);
+}
+.app-screen.has-expanded .formal-nav{opacity:.42;transform:translateX(-50%) scale(.93)}
+.formal-nav::before{
+  content:"";position:absolute;inset:0;transform:translate(4px,4px);background:var(--sc-dock-shadow);opacity:.88;
+  clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
+}
+.dock-frame{
+  position:relative;z-index:1;padding:2.2px;background:var(--sc-dock-frame);
+  clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
+}
+.dock-c{
+  height:54px;padding:4px 6px;gap:4px;display:flex;align-items:center;background:var(--sc-dock-bg);
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+}
+.dock-btn{
+  border:0;background:transparent;height:100%;width:44px;color:var(--sc-dock-ic);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+.dock-btn.active{width:108px;background:var(--red);color:#fff;font:700 13px var(--sans-zh)}
+.dock-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Live Pixel Ruler Overlay */
+.ruler-layer{position:absolute;inset:0;z-index:62;pointer-events:none}
+body.hide-rulers .ruler-layer{display:none}
+.ruler-band{
+  position:absolute;left:16px;right:16px;display:flex;align-items:center;justify-content:center;
+  border-top:1px dashed rgba(37,85,122,.45);border-bottom:1px dashed rgba(37,85,122,.45);
+  background:rgba(37,85,122,.07);
+}
+.ruler-band.warn{
+  border-color:rgba(215,53,32,.72);background:repeating-linear-gradient(-45deg,rgba(215,53,32,.08) 0 6px,rgba(215,53,32,.02) 6px 12px);
+}
+.ruler-band.good{border-color:rgba(20,120,73,.55);background:rgba(20,120,73,.07)}
+.ruler-tag{
+  font:750 10.5px/1 var(--num-font);padding:3px 7px;border-radius:2px;
+  background:#1d242c;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22);white-space:nowrap;
+}
+.ruler-band.warn .ruler-tag{background:var(--red)}
+.ruler-band.good .ruler-tag{background:#147849}
+</style>
+</head>
+<body>
+<header class="toolbar">
+  <div class="tb-title">
+    <span class="tb-slash" aria-hidden="true"></span>
+    <div>
+      <h1>首页布局舒展优化预览（20:9 实机比例）</h1>
+      <small>定位原因：小米 13（393×873）触发了 399px 阶跃把卡片硬缩至 0.874× 且顶部堆放，导致「老师」距底栏空出 ~115px · 点击任意卡片可测试展开态</small>
+    </div>
+  </div>
+  <div class="tb-controls">
+    <div class="seg" role="group" aria-label="设备尺寸">
+      <button type="button" class="active" data-dev-btn="mi13">小米 13 (393×873)</button>
+      <button type="button" data-dev-btn="std">标准 20:9 (412×915)</button>
+      <button type="button" data-dev-btn="compact">紧凑 (360×800)</button>
+    </div>
+    <div class="seg" role="group" aria-label="昼夜主题">
+      <button type="button" class="active" data-theme-btn="day">白天</button>
+      <button type="button" data-theme-btn="night">黑夜</button>
+    </div>
+    <div class="seg" role="group" aria-label="视图模式">
+      <button type="button" class="active" data-view-btn="grid">四案并排</button>
+      <button type="button" data-view-btn="single-a">1:1 方案 A</button>
+      <button type="button" data-view-btn="single-b">1:1 方案 B</button>
+      <button type="button" data-view-btn="single-c">1:1 方案 C</button>
+    </div>
+    <div class="seg" role="group" aria-label="间距标尺">
+      <button type="button" class="active hot" data-ruler-btn="on">间距标尺：开</button>
+    </div>
+  </div>
+</header>
+
+<main class="stage" id="stage"></main>
+
+<script>
+const SCHEMES = [
+  {
+    id: 'v77',
+    badge: '现状对照',
+    badgeClass: 'old',
+    title: '现行 v77 布局（问题复现）',
+    desc: '393px 命中 399px 断崖缩放（0.874×），四卡被整体压小挤在上方，底部留出大片空白。',
+  },
+  {
+    id: 'a',
+    badge: '推荐 · 方案 A',
+    badgeClass: 'rec',
+    title: '黄金通透均布（推荐）',
+    desc: '取消 399px 断崖改平滑比例，四卡在可用纵深内弹性匀分，卡间与底栏呼吸距统一约 22–28px。',
+  },
+  {
+    id: 'b',
+    badge: '方案 B',
+    badgeClass: '',
+    title: '强化「学习记录」主舞台',
+    desc: '将富余纵深优先给顶部「学习记录」（热力图格子更大、聚焦栏更宽裕），下方三卡精干利落。',
+  },
+  {
+    id: 'c',
+    badge: '方案 C',
+    badgeClass: '',
+    title: '三入口从容加高',
+    desc: '「今日学习 / 继续学习 / 老师」三卡统一增高约 10–14px，留白更从容，右侧切角键更好按。',
+  },
+];
+
+const HEAT_LEVELS = [
+  0,0,1,0,2,0,0,
+  0,1,2,3,1,0,0,
+  1,2,4,2,3,1,0,
+  0,1,3,4,2,2,1,
+  0,0,1,2,3,4,2,
+  0,0,0,1,2,1,0,
+];
+
+function buildHeatmap() {
+  const rows = ['00', '', '08', '', '16', ''];
+  let html = '';
+  for (let r = 0; r < 6; r++) {
+    html += `<span class="hm-y">${rows[r]}</span>`;
+    for (let c = 0; c < 7; c++) {
+      const lv = HEAT_LEVELS[r * 7 + c];
+      html += `<i class="hm-sq${lv ? ' lv' + lv : ''}"></i>`;
+    }
+  }
+  html += '<span></span>';
+  ['一','二','三','四','五','六','日'].forEach((d, idx) => {
+    html += `<span class="hm-x${idx === 5 ? ' hot' : ''}">${d}</span>`;
+  });
+  return html;
+}
+
+function buildRefCard(slot, title, en, subHtml, btnText, metaHtml, detailTitle, detailSub, ctaText) {
+  const wing = '0,0 198,0 212,15 372,15 339,185 0,185';
+  const hatches = Array.from({length: 9}, (_, i) =>
+    `<line x1="${296 + i * 7}" y1="38" x2="${303.2 + i * 7}" y2="22" stroke="var(--exp-hatch)" stroke-width="1.2"/>`
+  ).join('');
+  return `
+  <div class="ref-card-slot" data-slot="${slot}">
+    <article class="ref-card" data-toggle="${slot}">
+      <svg class="ref-thick" viewBox="0 0 380 186" preserveAspectRatio="none" aria-hidden="true">
+        <polygon fill="#d73520" points="${wing}"/>
+      </svg>
+      <svg class="ref-rest-svg" viewBox="0 0 380 110" preserveAspectRatio="none" aria-hidden="true">
+        <rect fill="var(--sc-rest-bg)" x="1" y="2" width="378" height="107"/>
+        <polygon fill="var(--sc-rest-tab)" points="0,3 10.5,3 10.5,47 0,58"/>
+        <polyline stroke="var(--sc-rest-line)" points="0.6,58 0.6,109.2 379.4,109.2" fill="none" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+        <polygon fill="var(--sc-r5-under)" points="276,17 380,17 380,100 254,100"/>
+        <polygon fill="var(--sc-r5-plate)" stroke="var(--sc-r5-plate-line)" points="264,25 352,25 358,31 374,31 374,108.6 242,108.6" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <rect fill="var(--red-bright)" x="364" y="22" width="10" height="3.5"/>
+        <line stroke="var(--sc-r5-rule)" x1="252" y1="101" x2="366" y2="101" stroke-width="1"/>
+      </svg>
+      <svg class="ref-exp-svg" viewBox="0 0 380 186" preserveAspectRatio="none" aria-hidden="true">
+        <polygon fill="var(--exp-bg)" points="${wing}"/>
+        <polygon fill="var(--exp-rib1)" points="274,52 292,52 266,185 248,185"/>
+        <polygon fill="var(--exp-rib2)" points="304,52 365,52 339,185 278,185"/>
+        <polygon fill="none" stroke="var(--exp-outline)" stroke-width="1.3" points="${wing}"/>
+        ${hatches}
+      </svg>
+      <div class="ref-card-inner">
+        <div class="ref-head">
+          <div class="ref-head-left">
+            <span class="ref-slash"></span>
+            <div class="ref-titles">
+              <h3>${title}</h3>
+              <small class="ref-en">${en}</small>
+              <div class="ref-sub">${subHtml}</div>
+            </div>
+          </div>
+          <span class="r5-jump">${btnText} →</span>
+        </div>
+        <div class="ref-expand">
+          <div class="ref-expand-clip">
+            <div class="ref-expand-inner">
+              <div class="exp-meta">${metaHtml}</div>
+              <div class="exp-rule"></div>
+              <div class="exp-row">
+                <div class="exp-detail"><strong>${detailTitle}</strong><small>${detailSub}</small></div>
+                <span class="holo-btn">${ctaText} →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>`;
+}
+
+function buildPhone(scheme) {
+  return `
+  <section class="col" data-scheme="${scheme.id}">
+    <div class="col-head">
+      <div class="col-head-top">
+        <strong>${scheme.title}</strong>
+        <span class="badge ${scheme.badgeClass}">${scheme.badge}</span>
+      </div>
+      <p>${scheme.desc}</p>
+      <div class="col-metrics" data-metrics="${scheme.id}"></div>
+    </div>
+    <div class="phone-slot">
+      <div class="app-screen" data-scheme="${scheme.id}" data-dev="mi13">
+        <svg class="home-bg-svg" viewBox="0 0 412 915" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <pattern id="g-${scheme.id}" width="36" height="36" patternUnits="userSpaceOnUse">
+              <path class="home-grid-path" d="M 36 0 L 0 0 0 36" fill="none" stroke-width="0.7"/>
+            </pattern>
+          </defs>
+          <rect width="412" height="915" fill="url(#g-${scheme.id})"/>
+          <polygon class="home-wedge-poly" points="292,0 412,0 412,410 184,410"/>
+        </svg>
+
+        <div class="status-bar">
+          <span>23:54</span>
+          <span class="cam-hole" aria-hidden="true"></span>
+          <span class="status-icons">5G · 92%</span>
+        </div>
+
+        <header class="ak-top">
+          <div class="brand-h1">
+            <span class="brand-h1-marks"><i class="m-blue"></i><i class="m-red"></i></span>
+            <div class="brand-h1-text">
+              <div class="brand-h1-row">
+                <strong>学海无涯</strong>
+                <span class="brand-h1-slash"></span>
+                <span class="brand-h1-hatches"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+              <small>NAUTILUS</small>
+            </div>
+          </div>
+          <div class="ak-dual-blade">
+            <button type="button" class="ak-blade-btn" data-toggle-theme aria-label="切换主题">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+            </button>
+            <span class="ak-blade-sep"></span>
+            <button type="button" class="ak-blade-btn" aria-label="设置">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="home-body">
+          <div class="depth-backdrop" data-close-backdrop></div>
+
+          <div class="rec-slot" data-slot="records">
+            <article class="rec-panel" data-toggle="records">
+              <svg class="rec-frame-svg" viewBox="0 0 380 264" preserveAspectRatio="none" aria-hidden="true">
+                <polygon class="rec-tab-poly" points="0,3 10.5,3 10.5,45 0,56"/>
+                <polyline class="rec-frame-line" points="0.6,56 0.6,263.2 379.4,263.2" fill="none" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <div class="rec-head">
+                <div class="rec-title-block">
+                  <h2>学习记录</h2>
+                  <small>STUDY RECORD</small>
+                </div>
+                <div class="rec-controls">
+                  <div class="seg-pill ic"><span>◔</span><span>▥</span><span class="active">▦</span></div>
+                  <div class="seg-pill"><span>日</span><span class="active">周</span><span>月</span><span>年</span></div>
+                </div>
+              </div>
+              <div class="rec-viz-stage">
+                <div class="hm-head-row">
+                  <span class="hm-stat"><strong>5</strong>天 / 累计 <b>168</b> 分钟</span>
+                  <span class="hm-legend">少<i style="background:var(--hm-0)"></i><i style="background:var(--hm-1)"></i><i style="background:var(--hm-2)"></i><i style="background:var(--hm-3)"></i><i style="background:var(--red)"></i>多</span>
+                </div>
+                <div class="hma-split">
+                  <div class="hma-week-mat">${buildHeatmap()}</div>
+                  <div class="hma-side">
+                    <div>
+                      <small>本周聚焦</small>
+                      <strong>周六 · 线性代数</strong>
+                      <em>48 分</em>
+                    </div>
+                    <div class="hma-kpi">
+                      <div><span>活跃天数</span><b>5/7 天</b></div>
+                      <div class="hot"><span>单日峰值</span><b>48 分钟</b></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="rec-float-drawer">
+                <div class="rec-drawer-line"><strong>最近一次 · 特征值与对角化</strong><span style="color:var(--red);font-weight:700">48 分钟</span></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="cards-stack">
+            ${buildRefCard('today','今日学习',"TODAY'S STUDY",'待学 <b>2</b> 项 · 完成 <b>1</b> 项','安排','今日待学 <em>2</em> 项 · 已完成 <em>1</em> 项','矩阵对角化与相似变换','线性代数进阶计划 · 建议 35 分钟','进入计划')}
+            ${buildRefCard('resume','继续学习','CONTINUE','线性代数 · 矩阵秩与线性相关性','继续','上次停留 · <em>14</em> 分钟前','线性代数 · 矩阵秩与线性相关性','已整理 3 条核心推论，可继续练习','继续对话')}
+            ${buildRefCard('teacher','老师','MENTOR','聊聊你的学习，随时复盘与规划','聊聊','随时向老师提问或复盘','上次建议：先完成两道相似矩阵证明','基于你近 7 天学习记录生成','找老师聊聊')}
+          </div>
+        </div>
+
+        <nav class="formal-nav" aria-label="主导航">
+          <div class="dock-frame">
+            <div class="dock-c">
+              <button type="button" class="dock-btn active">
+                <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+                <span>首页</span>
+              </button>
+              <button type="button" class="dock-btn" aria-label="计划">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              </button>
+              <button type="button" class="dock-btn" aria-label="对话">
+                <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </button>
+              <button type="button" class="dock-btn" aria-label="学习库">
+                <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+              </button>
+            </div>
+          </div>
+        </nav>
+        <div class="gesture-bar" aria-hidden="true"></div>
+        <div class="ruler-layer" data-rulers="${scheme.id}"></div>
+      </div>
+    </div>
+  </section>`;
+}
+
+const stage = document.getElementById('stage');
+stage.innerHTML = SCHEMES.map(buildPhone).join('');
+
+const DEVICES = {
+  mi13: { w: 393, h: 873, scale: 0.82 },
+  std: { w: 412, h: 915, scale: 0.78 },
+  compact: { w: 360, h: 800, scale: 0.88 },
+};
+let curDev = 'mi13';
+
+function measureAll() {
+  document.querySelectorAll('.app-screen').forEach((screen) => {
+    const schemeId = screen.dataset.scheme;
+    const rulers = screen.querySelector('.ruler-layer');
+    const metricsEl = document.querySelector(`[data-metrics="${schemeId}"]`);
+    if (screen.classList.contains('has-expanded')) {
+      rulers.innerHTML = '';
+      return;
+    }
+    const scale = stage.classList.contains('single-mode') ? 1 : DEVICES[curDev].scale;
+    const sRect = screen.getBoundingClientRect();
+    const rel = (el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        top: (r.top - sRect.top) / scale,
+        bottom: (r.bottom - sRect.top) / scale,
+        height: r.height / scale,
+      };
+    };
+    const topBar = rel(screen.querySelector('.ak-top'));
+    const rec = rel(screen.querySelector('[data-slot="records"]'));
+    const today = rel(screen.querySelector('[data-slot="today"]'));
+    const resume = rel(screen.querySelector('[data-slot="resume"]'));
+    const teacher = rel(screen.querySelector('[data-slot="teacher"]'));
+    const dock = rel(screen.querySelector('.formal-nav'));
+
+    const g1 = Math.round(rec.top - topBar.bottom);
+    const g2 = Math.round(today.top - rec.bottom);
+    const g3 = Math.round(resume.top - today.bottom);
+    const g4 = Math.round(teacher.top - resume.bottom);
+    const gDock = Math.round(dock.top - teacher.bottom);
+    const cardH = Math.round(today.height);
+    const isVoid = gDock > 46;
+
+    const bands = [
+      { top: rec.bottom, h: today.top - rec.bottom, label: `记录↔今日 ${g2}px`, cls: '' },
+      { top: today.bottom, h: resume.top - today.bottom, label: `今日↔继续 ${g3}px`, cls: '' },
+      { top: resume.bottom, h: teacher.top - resume.bottom, label: `继续↔老师 ${g4}px`, cls: '' },
+      { top: teacher.bottom, h: dock.top - teacher.bottom, label: `老师↔底栏 ${gDock}px`, cls: isVoid ? 'warn' : 'good' },
+    ];
+    rulers.innerHTML = bands
+      .filter((b) => b.h > 4)
+      .map((b) => `<div class="ruler-band ${b.cls}" style="top:${b.top.toFixed(1)}px;height:${b.h.toFixed(1)}px"><span class="ruler-tag">${b.label}</span></div>`)
+      .join('');
+
+    metricsEl.innerHTML = `
+      <span class="m-chip">卡高 ${cardH}px</span>
+      <span class="m-chip">卡距 ${g2}/${g3}/${g4}px</span>
+      <span class="m-chip ${isVoid ? 'bad' : 'good'}">老师↔底栏 ${gDock}px</span>
+      <span class="m-chip">顶留白 ${g1}px</span>
+    `;
+  });
+}
+
+function applyDevice(dev) {
+  curDev = dev;
+  const d = DEVICES[dev];
+  document.documentElement.style.setProperty('--phone-w', d.w + 'px');
+  document.documentElement.style.setProperty('--phone-h', d.h + 'px');
+  document.documentElement.style.setProperty('--phone-scale', String(d.scale));
+  document.querySelectorAll('.app-screen').forEach((s) => { s.dataset.dev = dev; });
+  requestAnimationFrame(measureAll);
+}
+
+// Toolbar wiring
+document.querySelectorAll('[data-dev-btn]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-dev-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+    applyDevice(btn.dataset.devBtn);
+  });
+});
+document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+    document.documentElement.dataset.theme = btn.dataset.themeBtn;
+  });
+});
+document.querySelectorAll('[data-view-btn]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-view-btn]').forEach((b) => b.classList.toggle('active', b === btn));
+    const v = btn.dataset.viewBtn;
+    stage.classList.toggle('single-mode', v !== 'grid');
+    document.querySelectorAll('.col').forEach((c) => {
+      c.classList.toggle('is-focused', v === 'single-' + c.dataset.scheme);
+    });
+    requestAnimationFrame(measureAll);
+  });
+});
+const rulerBtn = document.querySelector('[data-ruler-btn]');
+rulerBtn.addEventListener('click', () => {
+  const hidden = document.body.classList.toggle('hide-rulers');
+  rulerBtn.classList.toggle('active', !hidden);
+  rulerBtn.classList.toggle('hot', !hidden);
+  rulerBtn.textContent = hidden ? '间距标尺：关' : '间距标尺：开';
+});
+
+// Interactive card expansion + in-phone theme toggle
+stage.addEventListener('click', (e) => {
+  const themeTrigger = e.target.closest('[data-toggle-theme]');
+  if (themeTrigger) {
+    const next = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
+    document.documentElement.dataset.theme = next;
+    document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('active', b.dataset.themeBtn === next));
+    return;
+  }
+  const screen = e.target.closest('.app-screen');
+  if (!screen) return;
+  const closeBackdrop = e.target.closest('[data-close-backdrop]');
+  if (closeBackdrop) {
+    screen.classList.remove('has-expanded');
+    screen.querySelectorAll('.is-active').forEach((n) => n.classList.remove('is-active'));
+    screen.querySelectorAll('.is-selected').forEach((n) => n.classList.remove('is-selected'));
+    requestAnimationFrame(measureAll);
+    return;
+  }
+  const card = e.target.closest('[data-toggle]');
+  if (!card) return;
+  const slot = card.closest('[data-slot]');
+  const wasActive = slot.classList.contains('is-active');
+  screen.querySelectorAll('.is-active').forEach((n) => n.classList.remove('is-active'));
+  screen.querySelectorAll('.is-selected').forEach((n) => n.classList.remove('is-selected'));
+  if (!wasActive) {
+    slot.classList.add('is-active');
+    if (card.classList.contains('ref-card')) card.classList.add('is-selected');
+    screen.classList.add('has-expanded');
+  } else {
+    screen.classList.remove('has-expanded');
+  }
+  requestAnimationFrame(measureAll);
+});
+
+applyDevice('mi13');
+window.addEventListener('resize', () => requestAnimationFrame(measureAll));
+</script>
+</body>
+</html>

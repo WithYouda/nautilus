@@ -1,24 +1,23 @@
-## 当前试用 · 11-27 v77（修复设置图标左滑粘滞高亮 + 正式落地设置顶卡「学习档案」方案 D · 已交付）
+## 当前试用 · 11-28（补齐设置顶卡首页同级全量优化 + 交付首页布局舒展优化 20:9 预览 · 待作者审阅后合打 v78）
 
-在完整保留 v76 原版 `9ab9121`「16 密刃斜切翻幕」纯 GPU 合成线程零闪与全部既有业务的前提下，落地作者拍板的**设置页顶卡方案 D** 并修复**首页设置图标经系统左滑返回粘滞高亮**（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
-1. **首页右上角设置图标系统左滑返回去粘滞高亮**（已在前序提交 `a226f2c` 落地，随 v77 打包验证）：
-   - [scene-home.css](../../frontend/src/styles/scene-home.css) 将 `.ak-blade-theme:hover` / `.ak-blade-set:hover` 收窄至 `@media (hover: hover) and (pointer: fine)` 并加 `-webkit-tap-highlight-color: transparent` 与 `:active` 按压反馈；[ComposerDrawer.tsx](../../frontend/src/ComposerDrawer.tsx) 仅在打开前目标已处于 `:focus-visible` 时才在抽屉关闭后恢复焦点。
-2. **正式版设置顶卡「学习档案」落地作者确认的方案 D（与首页三卡 1:1 统一动效、材质与投影）**：
-   - [Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)、[holo-card-physics.ts](../../frontend/src/holo-card-physics.ts) 接入与首页「今日学习 / 继续学习 / 老师」一致的 `310ms` 12 道光刃扫开（`anim-run` + `.vfx-layer` + `wipe-out/in` + 红斜杠 `slash-shear` + 右上 9 斜纹 `hatch-strike` + 肋条/分隔线展开）、C1 `2.1px` 金属朱红三层 3D 挤压底边（`.thick-stack`）、L3 昼钛金属/夜钢蓝战术覆膜（`.mat-fx`）及连续触控 3D 倾斜防误收起；收起态严格 `0` 后台常驻动画。
-   - **左上角红斜杠齐平**：`.prof-head-left` 改用与首页一致的左对齐基线结构，红斜杠与用户名及编辑铅笔图标中线偏差 `0–1px`，长用户名自动省略号防撞右上 9 斜纹。
-   - **右下角 3D 悬浮全息「⇄ 切换用户」按钮**：右上保持清爽 9 斜纹；右下部署底部发射缝 + `syncFrustumProjection` 按 `355/380` 实心底边实时焊牢四棱台光束至按钮 `.rim-core` 四角，与 `04 最常学习` 零遮挡，点击正常打开切换用户弹窗。
+按作者最新纠正与需求完成两项工作（零数据库迁移，未改动正式首页布局与「计划」「学习室」「学习库」业务，待作者审阅首页布局预览后再合并打包 v78）：
+1. **同步补齐设置顶卡「学习档案」遗漏的全部首页卡片交互与性能优化**（[Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)）：
+   - **悬浮零重排展开 + 模糊退景**：固定 `.profile-slot` 收起槽高 `86px`，改用始终挂载的 `.profile-expand`（`grid-template-rows: 0fr -> 1fr`）平滑悬浮展开，下方设置分组改用纯 GPU `scale(0.955) translateY(4px) + opacity: 0.62` 退景，`.profile-scrim` 补齐 `backdrop-filter: blur(3.5px)` 与 `200ms` 淡入，彻底消除展开瞬间把整页设置列表硬顶下去的布局重排跳动。
+   - **静止平面感应垫与完整全息微动效**：补渲染 `holo-card-physics.ts` 已预留的 `.set-expanded-hit-pad`（`touch-action: none`）；补齐此前漏接的 `.proj-emitter-group` 点火、`.proj-beam-group` 光束上射、`.proj-cone-live` 电压呼吸、`.holo-unit` 悬浮微动（`prof-float-hum`）、`.holo-ghost-cyan/red` 开机聚拢与周期红青切片故障（`prof-glitch-cyan/red`）、`.holo-scan-veil` 上升 CRT 扫描帘（`prof-veil-up`）与 `.thick-stack` 平滑显隐；修正黑夜 `.holo-laser-rim` 为与首页一致的朱红光晕 + 冰青核心线；去掉打字机 60 节点 `box-shadow` 重绘与红斜杠 `width` 布局重排过渡；收起态严格 `0` 后台运行动画。
+   - **规范同步**：同轮在 [nautilus-development-lessons.md](nautilus-development-lessons.md) 与 [AGENTS.md](../../AGENTS.md) 记录本次跨页复用同体系 3D 全息卡片漏同步优化的教训与逐项核对硬规则。
+2. **交付首页布局舒展优化交互 HTML 预览**（[index.html](../superpowers/prototypes/home-layout-spacing-20261127/index.html) 与 Windows `Downloads/Nautilus/学海无涯-首页布局舒展优化预览-20261127.html`，SHA-256 `ac1c2049…b90ab1f7`）：
+   - **根因定位**：`scene-home.css` 的 `@media(max-width:399px) { --sx: .873786 }` 断崖正好压在小米 13 真实视口（`393×873`）之上，把 4 张卡片硬缩 `12.6%` 并以 `justify-content: flex-start` 紧堆在顶部（卡高 `96px`、卡距 `19/17/17px`），导致「老师」与底部悬浮条间空出 **`113px`** 大空洞（`412×915` 上也有 `67px`）。
+   - **3 套等距舒展方案并排对照（支持小米 13 `393×873` / 标准 `412×915` / 紧凑 `360×800`、昼夜、1:1 单机放大、实时像素标尺与点击展开态验撞）**：全部取消 `399px` 断崖改平滑比例，并用 `.cards-stack { display: contents }` + `justify-content: space-between` 使 4 张卡在可视舞台内等距匀分、底部统一留出 **`24px`** 黄金呼吸距：
+     - **方案 A（推荐 · 黄金通透均布）**：小米 13 卡高 `106px` / 等距 `27/27/27px` / 底栏距 `24px`（412 下 `112px` / `30/30/30px` / `24px`）；
+     - **方案 B（强化「学习记录」主舞台）**：热力图主舞台加高、方格更大，下三卡精干 `98px` / 等距 `26/26/26px` / 底栏距 `24px`；
+     - **方案 C（三入口从容加高）**：下方三张行动卡增高至 `114px`（412 下 `120px`），等距 `23/23/23px` / 底栏距 `24px`。
 
-**本轮模型分工（严守 `AGENTS.md` 硬约束）：**
-- Lead（`antigravity/gemini-4-neon`）完成方案 D 正式前端实施、Playwright 昼夜全项断言与 4 组截图目视核对、Android 15 实机截图终审、v77 APK 交付、电脑试用核验及本地提交；
-- Worker（`codex/gpt-6.2-astra`, `xhigh`, Agent `9b6e9d7e`，严禁改动 `frontend/` 与设计）完成 `native/android-runtime/build.gradle.kts` 升版至 `v77`、`:runtime:assembleRelease` / `:runtime:lintVitalRelease`、16 KB 对齐、v2 签名、137 项 Web 资源逐字节比对与 Android 15 模拟器冒烟抓图。
+**检查与启用（未改正式首页、未另打新 APK）：**
+- 正式前端：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；电脑试用 `http://172.17.253.105:5188/` 已实时加载最新构建（`index.html` SHA-256 `0bdce3a7…3a4f81b`，API `8018` 健康）。
+- Playwright 自动化与目视复核：正式设置顶卡 `412×915` 白天与 `393×873` 黑夜实测收起 `0` 动画、展开无重排悬浮（`slotH 86px` 固定、遮罩 `blur(3.5px)`、兄弟分组 `opacity: 0.62`）、`.set-expanded-hit-pad`（`touch-action: none`）生效、全部全息微动效（`prof-float-hum` / `prof-glitch-cyan/red` / `prof-veil-up` / `prof-cone-voltage-hum`）均在运行且射线实时焊牢、点击遮罩收起归零，昼夜展开截图已目视确认；首页布局预览 3 种机宽与昼夜实测 `scrollbarW === 0`、`overflowX === false`、「老师」展开态距底栏仍留 `52px` 零碰撞，全部并排与 1:1 截图已目视复核。
+- 当前最新安卓包仍为 `Downloads/Nautilus/学海无涯-20261127-v77-独立运行.apk`（SHA-256 `6731d1a5…4ca26ff0`），待作者选定首页布局方案后一并落地并打包交付 v78。
 
-**检查、启用与交付（不代替小米 13 真机观感验收）：**
-- 前端与 Playwright 校验：`npx tsc --noEmit`、`npm run build`、`git diff --check` 全通过；`412×915` 白天与 `360×800` 黑夜实测均通过（收起态 `0` 动画、12 光刃 / 9 斜纹、斜杠与用户名/铅笔中线差 `0–1px`、四棱台射线动态焊牢、拖拽倾斜 `ry -8.5°→+8.9°` 松手不误收起、`overflowX: false`、点击「切换用户」打开弹窗、点设置图标后 `Escape` 返回首页 `bg === rgba(0,0,0,0)` 且 `isFocused === false`、零控制台报错），4 张高清截图已逐张目视核对。
-- Android v77 构建与 `Nautilus_S5_Check`（Android 15 模拟器）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、APK v2 签名、16 KB `zipalign -c -P 16 4`、包内 `137/137` 个 `assets/web` 文件与 `frontend/dist` 逐字节 SHA-256 一致；`runtime-release.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0`）。覆盖安装读回 `versionCode=77` / `versionName=2026.11.27.77` 且 `base.apk` SHA-256 吻合；保留既有用户学习档案数据（`2026.10.31 · 64 小时 53 分`），实点顶卡展开方案 D 视觉与动态投影射线完整，按 Android 系统返回键（`keyevent 4`）退回首页后右上角设置图标零红底残留；`FATAL`/`AndroidRuntime`/`chromium Uncaught` 均为 `0`，4 张实机截图已由 Lead 逐张目视复核，模拟器已正常关闭。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 与 API `8018` 返回 `200`，`index.html` SHA-256 `2be1bf27…80f453f` 与 v77 `frontend/dist` 一致）；无数据库迁移。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v77-独立运行.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0` 逐字节一致），旧包 `学海无涯-20261127-v76-独立运行.apk` 已移除，保留 Windows 包与预览文件。
-
-**未验收项与精确下一项：** 小米 13 真机 120Hz 下设置图标手势左滑返回、设置顶卡方案 D 310ms 光刃展开与连续 3D 触控倾斜、以及 v76 原版 `16 密刃斜切翻幕` 昼夜切换实机观感仍待确认；精确下一项：由作者在小米 13 覆盖安装 v77 实测反馈。
+**未验收项与精确下一项：** 等待作者审阅 `学海无涯-首页布局舒展优化预览-20261127.html` 并确认首页布局方案（A / B / C 或微调意见），随后将首页舒展布局与已补齐的设置顶卡全量优化一并落地并打包 v78 实测交付。
 
 ## 此前交付记录
 
@@ -2478,3 +2477,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-27（修复设置图标左滑退回粘滞高亮 + 交付设置页档案卡片优化 4 方案交互 HTML 预览）：① 修复在首页点右上角设置图标进入设置后经系统左滑返回时按钮仍留红底/焦点框的问题——在 `frontend/src/styles/scene-home.css` 将 `.ak-blade-theme:hover` / `.ak-blade-set:hover` 收窄至 `@media (hover: hover) and (pointer: fine)` 并加 `-webkit-tap-highlight-color: transparent` 与 `:active` 按压反馈，同时在 `frontend/src/ComposerDrawer.tsx` 仅当进入抽屉前原元素已处于键盘 `:focus-visible` 时才在关闭抽屉后恢复焦点（经 Playwright 移动触控 tap → `Escape` 验证 `bg === rgba(0,0,0,0)`、`isFocused === false`，并已更新电脑试用 `5188`）；② 按作者要求未改动正式 App 设置档案卡，先交付可交互 4 方案预览（`docs/superpowers/prototypes/settings-profile-card-20261127/index.html` 与 Windows `Downloads/Nautilus/学海无涯-设置档案卡片优化预览-20261127.html`，SHA-256 `048f715e…0861a0`），统一首页三卡 310ms 12 光刃扫描、C1 2.1px 金属朱红底边、L3 金属光泽与连续 3D 倾斜，修正左上角红斜杠与用户名齐平（中线偏差 1px），并提供方案 A（右上全息投影键）/ B（双色钢蓝朱红切刃键）/ C（右上阶梯嵌翼铭牌键）/ D（右下全息投影键 + 右上 9 斜纹）及旧版 v76 实时对照，均已目视复核白天/黑夜截图；无迁移，未另打 APK，待作者定稿后再一并落地实施。
 
 - 2026-11-27（v77：正式落地设置页档案卡方案 D + 交付含左滑返回去高亮的 v77 APK）：按作者选定「方案 D」，在 `frontend/src/Settings.tsx`、`frontend/src/styles/settings.css` 与 `frontend/src/holo-card-physics.ts` 为设置顶卡「学习档案」完整落地与首页三卡一致的 `310ms` 12 道光刃扫描、C1 `2.1px` 金属朱红三层 3D 挤压底边、L3 昼夜金属覆膜与连续触控 3D 倾斜（收起态 `0` 后台动效），左上角红斜杠与用户名/编辑图标中线对齐（偏差 `0–1px`），右上保留 9 斜纹，右下部署底部发射缝 + `syncFrustumProjection`（`355/380` 实心底边）实时焊牢的 3D 全息「⇄ 切换用户」按钮；经 `tsc`/`build`、Playwright `412×915` 白天与 `360×800` 黑夜断言及 4 组截图目视核对后，由 `codex/gpt-6.2-astra (xhigh)` 完成 `v77` 构建、16 KB `zipalign`、v2 签名、`137/137` Web 资源逐字节比对及 Android 15 模拟器覆盖安装冒烟（确认实点展开方案 D、系统返回键退回首页设置图标零红底残留、保留既有档案数据且零崩溃），Lead 逐张目视复核 4 张实机截图后交付 `Downloads/Nautilus/学海无涯-20261127-v77-独立运行.apk`（`109,966,471` 字节，SHA-256 `6731d1a5…4ca26ff0`）并移除旧包 v76，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
+
+- 2026-11-28（补齐设置顶卡首页同级全量优化 + 交付首页布局舒展优化 20:9 预览）：① 针对作者纠正 v77 设置顶卡未同步首页卡片全部优化，在 `frontend/src/Settings.tsx` 与 `frontend/src/styles/settings.css` 补齐固定 `86px` 槽高 + `grid-template-rows: 0fr -> 1fr` 悬浮零重排展开、模糊遮罩（`blur(3.5px)`）与兄弟分组纯 GPU 退景、静止平面感应垫 `.set-expanded-hit-pad`（`touch-action: none`）、全套全息开机/悬浮/红青切片故障/上升扫描帘动效及黑夜 `.holo-laser-rim` 正确配色、纯 `opacity` 打字机与无 `width` 布局过渡，同步沉淀至 `nautilus-development-lessons.md` 与 `AGENTS.md`，经 Playwright `412×915` 白天与 `393×873` 黑夜断言及截图复核通过并启用至电脑试用 `5188`；② 针对首页顶部拥挤且「老师」与底部悬浮条间空隙过大（实测小米 13 `393×873` 因命中 `max-width: 399px` 的 `--sx: 0.874` 断崖导致 `113px` 底部大空洞），未改正式首页代码，先交付 20:9 四案交互 HTML 预览（`docs/superpowers/prototypes/home-layout-spacing-20261127/index.html` 与 `Downloads/Nautilus/学海无涯-首页布局舒展优化预览-20261127.html`，SHA-256 `ac1c2049…b90ab1f7`），提供现状 v77 对照及方案 A（推荐等距均布 `27/27/27px` + 底栏 `24px`）/ B（强化学习记录主舞台）/ C（三入口加高），经 3 种机宽昼夜 Playwright 与目视复核通过，待作者确认后再合并打包 v78。

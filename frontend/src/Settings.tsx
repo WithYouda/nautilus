@@ -238,9 +238,8 @@ function Dossier({profile}: {profile: LocalProfile}) {
   })}</dl>;
 }
 
-function ProfileCard({identity}: {identity: Identity | null}) {
+function ProfileCard({identity, expanded, setExpanded}: {identity: Identity | null; expanded: boolean; setExpanded: (next: boolean | ((v: boolean) => boolean)) => void}) {
   const [directory, setDirectory] = useState<ProfileDirectory | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const [modal, setModal] = useState(false);
   const [edit, setEdit] = useState<'create' | LocalProfile | null>(null);
   const [name, setName] = useState('');
@@ -316,6 +315,7 @@ function ProfileCard({identity}: {identity: Identity | null}) {
   const holoCorners = '12,0.8 115.2,0.8 103,35.2 0.8,35.2';
   return <>
     <div ref={sensor} className={'profile-slot' + (expanded ? ' is-active' : '')}>
+      <div className="set-expanded-hit-pad" aria-hidden="true" />
       <article
         data-phys="profile"
         onClick={e => {
@@ -356,41 +356,56 @@ function ProfileCard({identity}: {identity: Identity | null}) {
               <ArrowLeftRight size={15}/>切换
             </button>
           </div>
-          {expanded && <div className="prof-rule" aria-hidden="true" />}
-          {expanded && (
-            <div className="prof-dossier-wrap">
-              {current && <Dossier profile={current}/>}
-              <div className="profile-holo-footer">
-                <div className="exp-cta-portal">
-                  <div className="holo-boot-wrap">
-                    <div className="holo-parallax-wrap">
-                      <div className="holo-unit">
-                        {(['cyan', 'red'] as const).map(color => (
-                          <div key={color} aria-hidden="true" className={`holo-ghost holo-ghost-${color}`}>
-                            <span className="holo-ghost-txt"><ArrowLeftRight size={14}/>切换用户</span>
-                          </div>
-                        ))}
-                        <button className="exp-cta profile-exp-cta" type="button" aria-label="切换用户" onClick={() => open()}>
-                          <span className="holo-plasma-bg" />
-                          <span className="exp-cta-txt"><ArrowLeftRight size={14}/>切换用户</span>
-                          <span className="holo-optical-sweep" />
-                          <span className="holo-scan-veil" />
-                        </button>
-                        <svg className="holo-laser-rim" viewBox="0 0 116 36" preserveAspectRatio="none" aria-hidden="true">
-                          <polygon className="rim-glow" points={holoCorners} />
-                          <polygon className="rim-core" points={holoCorners} />
-                        </svg>
+          <div className="profile-expand" aria-hidden={!expanded}>
+            <div className="profile-expand-clip">
+              <div className="prof-rule" aria-hidden="true" />
+              <div className="prof-dossier-wrap">
+                {expanded && current && <Dossier profile={current}/>}
+                <div className="profile-holo-footer">
+                  <div className="exp-cta-portal">
+                    <div className="holo-boot-wrap">
+                      <div className="holo-parallax-wrap">
+                        <div className="holo-unit">
+                          {(['cyan', 'red'] as const).map(color => (
+                            <div key={color} aria-hidden="true" className={`holo-ghost holo-ghost-${color}`}>
+                              <span className="holo-ghost-txt"><ArrowLeftRight size={14}/>切换用户</span>
+                            </div>
+                          ))}
+                          <button
+                            className="exp-cta profile-exp-cta"
+                            type="button"
+                            tabIndex={expanded ? 0 : -1}
+                            aria-label="切换用户"
+                            onClick={() => open()}
+                          >
+                            <span className="holo-plasma-bg" />
+                            <span className="exp-cta-txt"><ArrowLeftRight size={14}/>切换用户</span>
+                            <span className="holo-optical-sweep" />
+                            <span className="holo-scan-veil" />
+                          </button>
+                          <svg className="holo-laser-rim" viewBox="0 0 116 36" preserveAspectRatio="none" aria-hidden="true">
+                            <polygon className="rim-glow" points={holoCorners} />
+                            <polygon className="rim-core" points={holoCorners} />
+                          </svg>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          )}
+          </div>
         </div>
       </article>
     </div>
-    {expanded && <button type="button" className="profile-scrim" aria-label="收起学习档案" onClick={() => setExpanded(false)}/>}
+    <button
+      type="button"
+      className={'profile-scrim' + (expanded ? ' is-open' : '')}
+      tabIndex={expanded ? 0 : -1}
+      aria-hidden={!expanded}
+      aria-label="收起学习档案"
+      onClick={() => setExpanded(false)}
+    />
     {readError && !modal && retry}
     {modal && <ComposerDrawer open centered onClose={close} title="切换用户" className="profile-dialog sp-surface" layerClassName="provider-sheet-layer sp-surface">
       <h2>切换用户 <small>/ USER PROFILE</small></h2>
@@ -432,8 +447,12 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   const [generativeBaseline, setGenerativeBaseline] = useState<GenerativeSettingsValue>({ mode: 'model', key_configured: false, revision: 0 });
   const [generative, setGenerative] = useState<GenerativeSettingsDraft>(() => generativeDraft(generativeBaseline));
   const [page,setPage]=useState(section);
+  const [profileExpanded,setProfileExpanded]=useState(false);
   const [uncommitted,setUncommitted]=useState(false);
   const [summary, setSummary] = useState<Partial<Record<SettingsSection, string>>>({});
+  useEffect(() => {
+    if (!open || page !== 'index') setProfileExpanded(false);
+  }, [open, page]);
   useEffect(() => {
     if (!open || page !== 'index') return;
     let live = true;
@@ -514,7 +533,7 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   };
   return <InlineChoicesContext.Provider value><ComposerDrawer open={open&&!closing} onClose={close} title={title} className="app-settings-page sp-surface" layerClassName="app-settings-layer sp-surface">
       <header className="settings-route-head"><button type="button" aria-label={page==='index'?'返回首页':'返回上一级设置'} onClick={close}><ArrowLeft/></button><i aria-hidden="true"/><h2 tabIndex={-1} ref={heading}>{title}</h2>{page==='index'&&<small>/ SETTINGS</small>}</header>
-      {page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity}/>{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
+      {page==='index'?<div ref={directory} className={'settings-directory'+(profileExpanded?' has-profile-expanded':'')}><ProfileCard identity={identity} expanded={profileExpanded} setExpanded={setProfileExpanded}/>{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
         <div className="sp-card">{group.items.map(([key,label,Icon])=>key==='appearance'?<Appearance key={key}/>:<button className="sp-row" aria-label={label} type="button" key={key} data-page={key} onClick={()=>{scroll.current=directory.current?.scrollTop??0;lastItem.current=key;if(key==='provider')onOpenProviderSettings();else setPage(key)}}>
           <Icon size={17}/><span>{label}</span>{summary[key]&&<em>{summary[key]}</em>}<ChevronRight size={15}/></button>)}</div></section>)}
         {!isLocalAndroid && identity && <button type="button" className="settings-logout" onClick={()=>void onLogout().catch(()=>setError('退出失败，请重试。'))}>退出登录</button>}{error&&<p role="alert">{error}</p>}</div>:
