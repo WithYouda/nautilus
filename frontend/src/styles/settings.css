@@ -112,7 +112,8 @@
 .app-settings-page .profile-dossier dt {width:84px;flex:none}
 .app-settings-page .profile-dossier .dossier-number {font:750 14.5px var(--num-font);color:var(--red-bright)}
 .app-settings-page .profile-scrim {border:0;position:absolute;inset:0;z-index:2;background:var(--sc-veil);backdrop-filter:blur(2px)}
-.app-settings-page .profile-slot.is-active {z-index:3}
+.app-settings-page .profile-slot.is-active,
+.app-settings-page .profile-slot.is-active .settings-profile {z-index:3;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .app-settings-page .settings-profile {cursor:pointer}
 .app-settings-page .settings-logout {margin-top:16px;border:0;padding:8px;background:none;color:var(--sc-muted)}
 .sp-surface.is-centered>.profile-dialog,.sp-surface.is-centered>.settings-discard {width:min(348px,100%);max-height:85dvh;padding:15px;border:1.5px solid var(--sc-set-head-line);border-top:3.5px solid var(--red);border-radius:0;background:var(--sc-set-box-bg);color:var(--sc-ink);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}

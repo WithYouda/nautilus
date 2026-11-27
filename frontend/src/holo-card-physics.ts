@@ -173,6 +173,15 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   let rafId: number | null = null,
     isPointerInside = false,
     isPressed = false,
+    activePointerId: number | null = null,
+    pressDownX = 0,
+    pressDownY = 0,
+    pressDownTime = 0,
+    didDragOrHold = false,
+    suppressClickUntil = 0,
+    pressOnTitleButton = false,
+    capturedPointer = false,
+    tickCount = 0,
     sweepToken = 0;
 
   const isExpanded = () =>
@@ -251,6 +260,7 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
       }
     }
     applyVars();
+    if (isPressed && (++tickCount & 1) === 0) scheduleProjectionSync();
     if (moving) rafId = requestAnimationFrame(tick);
     else {
       rafId = null;
@@ -345,6 +355,9 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     };
   }
 
+  const ACTION_CONTROL_SELECTOR =
+    '.exp-cta, .r5-jump-btn, .stats-calendar-trigger, .profile-rename, .profile-switch, .hm-sq, .bar-col-btn, .chart-mode-seg, .ak-periods, .hm-half-seg, .statistics-calendar, [data-viz-hit], [data-rec-drawer], input, a, summary';
+
   sensorEl.addEventListener(
     'pointerenter',
     (e) => {
@@ -357,31 +370,100 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     { signal },
   );
   sensorEl.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!isExpanded()) return;
-      if (e.pointerType === 'touch' && !isPressed) return;
-      isPointerInside = true;
-      const p = getPercentFromSensor(e);
-      setFromPercent(p.x, p.y, isPressed);
-    },
-    { signal },
-  );
-  sensorEl.addEventListener(
     'pointerdown',
     (e) => {
       if (!isExpanded()) return;
-      if (e.target instanceof Element && e.target.closest('button, [data-viz-hit], input')) return;
+      if (e.target instanceof Element && e.target.closest(ACTION_CONTROL_SELECTOR)) return;
       isPressed = true;
+      isPointerInside = true;
+      activePointerId = e.pointerId;
+      pressDownX = e.clientX;
+      pressDownY = e.clientY;
+      pressDownTime = performance.now();
+      didDragOrHold = false;
+      pressOnTitleButton = Boolean(e.target instanceof Element && e.target.closest('button'));
+      capturedPointer = false;
       sweepToken++;
+      if (!pressOnTitleButton) {
+        try {
+          sensorEl.setPointerCapture(e.pointerId);
+          capturedPointer = true;
+        } catch {
+          /* capture optional */
+        }
+      }
       const p = getPercentFromSensor(e);
       setFromPercent(p.x, p.y, true);
     },
     { signal },
   );
+  const handleMove = (e: PointerEvent) => {
+    if (!isExpanded()) return;
+    if (isPressed) {
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      const moved = Math.hypot(e.clientX - pressDownX, e.clientY - pressDownY);
+      if (moved > 6) didDragOrHold = true;
+      if (pressOnTitleButton && !capturedPointer && moved > 5) {
+        try {
+          sensorEl.setPointerCapture(e.pointerId);
+          capturedPointer = true;
+        } catch {
+          /* capture optional */
+        }
+      }
+      const p = getPercentFromSensor(e);
+      setFromPercent(p.x, p.y, true);
+      return;
+    }
+    if (e.pointerType === 'touch') return;
+    isPointerInside = true;
+    const p = getPercentFromSensor(e);
+    setFromPercent(p.x, p.y, false);
+  };
+  sensorEl.addEventListener('pointermove', handleMove, { signal });
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (isPressed && activePointerId === e.pointerId) handleMove(e);
+    },
+    { signal },
+  );
+  sensorEl.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (isPressed) e.preventDefault();
+    },
+    { signal },
+  );
+  sensorEl.addEventListener(
+    'click',
+    (e) => {
+      if (performance.now() < suppressClickUntil) {
+        suppressClickUntil = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    { capture: true, signal },
+  );
   const releasePress = (e: PointerEvent) => {
     if (!isPressed) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    if (capturedPointer) {
+      try {
+        sensorEl.releasePointerCapture(e.pointerId);
+      } catch {
+        /* already released */
+      }
+    }
+    if (didDragOrHold || performance.now() - pressDownTime >= 240) {
+      suppressClickUntil = performance.now() + 400;
+    }
     isPressed = false;
+    activePointerId = null;
+    capturedPointer = false;
+    pressOnTitleButton = false;
+    didDragOrHold = false;
     if (!isExpanded()) {
       resetImmediate();
       return;
@@ -396,9 +478,9 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
 
   sensorEl.addEventListener(
     'pointerleave',
-    () => {
+    (e) => {
+      if (isPressed || e.pointerType === 'touch') return;
       isPointerInside = false;
-      isPressed = false;
       settleExpanded();
     },
     { signal },

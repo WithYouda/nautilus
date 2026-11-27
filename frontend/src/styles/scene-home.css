@@ -136,6 +136,16 @@ html{background:#fff;background-image:none}
   will-change: transform;
 }
 .scene-home .rec-slot.is-active, .scene-home .ref-card-slot.is-active { z-index: 40; }
+.scene-home .ref-card-slot.is-active,
+.scene-home .ref-card-slot.is-active .ref-card,
+.scene-home .ref-card-slot.is-active .expanded-hit-pad,
+.scene-home .rec-slot.is-active .rec-panel {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.scene-home .rec-slot.is-active .rec-float-drawer { touch-action: pan-y; }
 
 .scene-home.has-expanded .ak-top {
   transform: scale(0.96) translateY(-3px);

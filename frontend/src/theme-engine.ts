@@ -188,7 +188,7 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
   const oldClone = clone(previous);
   const secondPlate = mode === 't4' ? clone(previous) : null;
   const layer = document.createElement('div');
-  layer.className = `theme-trans-layer trans-${mode} is-staged`;
+  layer.className = `theme-trans-layer trans-${mode}`;
   layer.setAttribute('aria-hidden', 'true');
   layer.inert = true;
   layer.style.setProperty('--ox', origin.x + 'px');
@@ -241,7 +241,7 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     applyMask(oldClone, maskUid);
     layer.append(oldClone, prismSvg, flash);
     startReveal = () => {
-      layer.classList.remove('is-staged');
+      layer.classList.add('is-playing');
       const durMs = 560;
       const t0 = performance.now();
       const step = (now: number) => {
@@ -261,8 +261,17 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
       raf = requestAnimationFrame(step);
     };
   } else if (mode === 't2') {
-    // T2: 16-Blade Diagonal Shutter Wipe (right-top -> left-bottom, exposing live new theme!)
-    oldClone.classList.add('t2-old-wipe');
+    // T2: 16-Blade Diagonal Shutter Wipe — pre-attached SVG <mask> + rAF diagonal cut (identical zero-flash pipeline to T5!)
+    oldClone.classList.add('t2-old-mask');
+    const maskUid = `t2-mask-${++sequence}`;
+    const maskSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    maskSvg.setAttribute('class', 't2-mask-svg');
+    maskSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    maskSvg.setAttribute('preserveAspectRatio', 'none');
+    maskSvg.innerHTML = `<defs><mask id="${maskUid}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="white"/><polygon data-t2-cut fill="black" points=""/></mask></defs>`;
+    const cutEl = maskSvg.querySelector('[data-t2-cut]')!;
+    applyMask(oldClone, maskUid);
+
     const bladesStage = document.createElement('div');
     bladesStage.className = `t2-blades-stage ${dirCls}`;
     const n = 16;
@@ -272,10 +281,27 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
       const p = (i / (n - 1)).toFixed(3);
       return `<div class="t2-blade${i % 2 === 1 ? ' alt' : ''}" style="left:${leftPct.toFixed(2)}%;width:${(step * 1.24).toFixed(2)}%;--p:${p}"></div>`;
     }).join('');
-    layer.append(oldClone, bladesStage);
+    layer.append(oldClone, maskSvg, bladesStage);
     startReveal = () => {
-      layer.classList.remove('is-staged');
-      timer = window.setTimeout(finish, 640);
+      layer.classList.add('is-playing');
+      const durMs = 540;
+      const slant = W * 0.28;
+      const t0 = performance.now();
+      const tickCut = (now: number) => {
+        if (cancelled) return;
+        const p = Math.min(1, (now - t0) / durMs);
+        // Smooth right-to-left diagonal reveal synchronized with the 16 sweeping blades
+        const ease = p < 0.5 ? 2.1 * p * p : 1 - Math.pow(-2 * p + 2, 2.1) / 2;
+        const topX = W + slant - ease * (W + slant);
+        const botX = W - ease * (W + slant);
+        cutEl.setAttribute(
+          'points',
+          `${topX.toFixed(1)},0 ${(W + slant + 8).toFixed(1)},0 ${(W + slant + 8).toFixed(1)},${H} ${botX.toFixed(1)},${H}`,
+        );
+        if (p < 1) raf = requestAnimationFrame(tickCut);
+      };
+      raf = requestAnimationFrame(tickCut);
+      timer = window.setTimeout(finish, 620);
     };
   } else if (mode === 't4') {
     // T4: Diagonal Split-Aperture Shear (-18deg crease slash + dual old plates shearing apart)
@@ -297,8 +323,8 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     layer.append(plateA, plateB, seamSvg);
     startReveal = () => {
       document.getElementById('root')?.classList.add('t4-under-settle');
-      layer.classList.remove('is-staged');
-      timer = window.setTimeout(finish, 660);
+      layer.classList.add('is-playing');
+      timer = window.setTimeout(finish, 640);
     };
   } else {
     // T5: Single-clone Liquid Theme Reveal — SVG <mask> punches a clean boolean-union liquid hole in oldClone!
@@ -456,7 +482,7 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     }
 
     startReveal = () => {
-      layer.classList.remove('is-staged');
+      layer.classList.add('is-playing');
       const startTime = performance.now();
       const soundSess = playLiquidSound(dirCls);
       const tick = (now: number) => {
