@@ -168,10 +168,11 @@ html{background:#fff;background-image:none}
 }
 
 .scene-home .thick-stack {
+  display: none;
   position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0;
-  transition: opacity calc(var(--dur) * 0.65 * var(--ms)) ease calc(var(--dur) * 0.20 * var(--ms));
+  transition: opacity calc(var(--dur) * 0.55 * var(--ms)) ease calc(var(--dur) * 0.16 * var(--ms));
 }
-.scene-home .ref-card.is-selected .thick-stack { opacity: 1; }
+.scene-home .ref-card.is-selected .thick-stack { display: block; opacity: 1; }
 
 .scene-home .thick-layer, .scene-home .shadow-umbra, .scene-home .shadow-penumbra {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
@@ -184,48 +185,43 @@ html{background:#fff;background-image:none}
 .scene-home .thick-l1 polygon { fill: #e33d27; }
 
 .scene-home .shadow-umbra {
-  transform: translate(calc(var(--sh-x) * 0.62), calc(9px * var(--sh-k) + var(--sh-y) * 0.50));
+  transform: translate(calc(var(--sh-x) * 0.62), calc(10px * var(--sh-k) + var(--sh-y) * 0.50));
   filter: blur(8px);
   will-change: transform;
 }
-.scene-home .shadow-umbra polygon { fill: rgba(16, 22, 30, 0.34); }
-.scene-home .shadow-penumbra {
-  transform: translate(calc(var(--sh-x) * 1.25), calc(18px * var(--sh-k) + var(--sh-y) * 0.95));
-  filter: blur(16px);
-  will-change: transform;
-}
-.scene-home .shadow-penumbra polygon { fill: rgba(120, 26, 18, 0.18); }
+.scene-home .shadow-umbra polygon { fill: rgba(16, 22, 30, 0.36); }
+.scene-home .shadow-penumbra { display: none; }
 
 .scene-home[data-nautilus-theme="night"] .shadow-umbra polygon { fill: rgba(0, 0, 0, 0.64); }
-.scene-home[data-nautilus-theme="night"] .shadow-penumbra polygon { fill: rgba(215, 53, 32, 0.24); }
 
 /* ======================================================================
    LOCKED E3 + P3-B RIGHT-SIDE HOLOGRAM (UNIFIED ON LOWER CARDS + STUDY RECORD)
    ====================================================================== */
-.scene-home .holo-proj-stage { position: absolute; inset: 0; pointer-events: none; z-index: 11; overflow: visible; opacity: 0; }
+.scene-home .holo-proj-stage { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 11; overflow: visible; opacity: 0; }
 .scene-home .ref-card.is-selected .holo-proj-stage,
-.scene-home .rec-slot.is-active .holo-proj-stage { opacity: 1; }
+.scene-home .rec-slot.is-active .holo-proj-stage { display: block; opacity: 1; }
 .scene-home .holo-proj-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
 .scene-home .ref-card.is-selected.anim-run .proj-emitter-group,
 .scene-home .rec-slot.is-active.anim-run .proj-emitter-group {
-  animation: emitter-power-on calc(var(--dur) * 0.65 * var(--ms)) ease-out calc(var(--dur) * 0.38 * var(--ms)) both;
+  animation: emitter-power-on calc(var(--dur) * 0.55 * var(--ms)) ease-out calc(var(--dur) * 0.34 * var(--ms)) both;
 }
 .scene-home .ref-card.is-selected.anim-run .proj-beam-group,
 .scene-home .rec-slot.is-active.anim-run .proj-beam-group {
-  animation: beam-shoot-up calc(var(--dur) * 0.90 * var(--ms)) var(--snap) calc(var(--dur) * 0.44 * var(--ms)) both;
+  animation: beam-shoot-up calc(var(--dur) * 0.80 * var(--ms)) cubic-bezier(0.20, 0.90, 0.30, 1) calc(var(--dur) * 0.38 * var(--ms)) both;
 }
-@keyframes emitter-power-on { 0% { opacity: 0; filter: brightness(2.4); } 45% { opacity: 1; filter: brightness(2.0); } 100% { opacity: 1; filter: brightness(1); } }
-@keyframes beam-shoot-up { 0% { opacity: 0; transform: scaleY(0.05); filter: brightness(1.9); } 42% { opacity: 1; transform: scaleY(1.05); filter: brightness(1.35); } 100% { opacity: 1; transform: scaleY(1); filter: brightness(1); } }
+@keyframes emitter-power-on { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes beam-shoot-up { 0% { opacity: 0; transform: scaleY(0.08); } 48% { opacity: 1; transform: scaleY(1.03); } 100% { opacity: 1; transform: scaleY(1); } }
 
-.scene-home .proj-cone-live { animation: cone-voltage-hum 3.4s linear infinite; }
-.scene-home .proj-wave-1 { animation: cone-wave-rise 1.65s linear infinite; }
-.scene-home .proj-wave-2 { animation: cone-wave-rise 1.65s linear 0.55s infinite; }
-.scene-home .proj-wave-3 { animation: cone-wave-rise 1.65s linear 1.10s infinite; }
-.scene-home .proj-photon-1 { animation: cone-photon-up 1.9s ease-out infinite; }
-.scene-home .proj-photon-2 { animation: cone-photon-up 1.9s ease-out 0.62s infinite; }
-.scene-home .proj-photon-3 { animation: cone-photon-up 1.9s ease-out 1.24s infinite; }
-.scene-home .proj-lens-flare { animation: lens-breathe 2.6s ease-in-out infinite; }
+/* Scope all continuous hologram animations strictly to active/expanded cards (0 idle animations when collapsed!) */
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-cone-live { animation: cone-voltage-hum 3.4s linear infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-wave-1 { animation: cone-wave-rise 1.65s linear infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-wave-2 { animation: cone-wave-rise 1.65s linear 0.55s infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-wave-3 { animation: cone-wave-rise 1.65s linear 1.10s infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-photon-1 { animation: cone-photon-up 1.9s ease-out infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-photon-2 { animation: cone-photon-up 1.9s ease-out 0.62s infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-photon-3 { animation: cone-photon-up 1.9s ease-out 1.24s infinite; }
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .proj-lens-flare { animation: lens-breathe 2.6s ease-in-out infinite; }
 
 @keyframes cone-voltage-hum { 0%, 44%, 46%, 89%, 96%, 100% { opacity: 0.92; } 45% { opacity: 0.68; } 90.5% { opacity: 0.52; } 92.5% { opacity: 1; } 94% { opacity: 0.65; } }
 @keyframes cone-wave-rise { 0% { transform: translateY(0px); opacity: 0; } 18% { opacity: 0.82; } 82% { opacity: 0.28; } 100% { transform: translateY(-54px); opacity: 0; } }
@@ -238,7 +234,7 @@ html{background:#fff;background-image:none}
 .scene-home .holo-parallax-wrap { position: relative; display: inline-block; transform: translate(var(--fx-btn), var(--fy-btn)); will-change: transform; }
 .scene-home .holo-unit {
   position: relative; display: inline-block; overflow: visible;
-  filter: drop-shadow(0 0 12px rgba(255, 62, 36, 0.52)) drop-shadow(0 0 6px rgba(96, 218, 255, 0.42));
+  filter: drop-shadow(0 0 10px rgba(255, 62, 36, 0.48));
 }
 
 .scene-home .exp-cta {
@@ -274,11 +270,15 @@ html{background:#fff;background-image:none}
   content: ""; position: absolute; left: -35%; top: -8%; bottom: -8%; width: 34px;
   background: linear-gradient(90deg, transparent, rgba(132, 228, 255, 0.48) 35%, rgba(255, 255, 255, 0.92) 52%, rgba(255, 130, 108, 0.45) 70%, transparent);
   transform: skewX(-18deg);
+}
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .holo-optical-sweep::before {
   animation: p3b-diagonal-refract 2.8s cubic-bezier(0.36, 0.04, 0.24, 1) infinite;
 }
 .scene-home .holo-scan-veil {
   position: absolute; inset: -100% 0 0 0; z-index: 9; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.14) 0 1px, transparent 1px 4px);
+}
+.scene-home :is(.ref-card.is-selected, .rec-slot.is-active) .holo-scan-veil {
   animation: holo-veil-up 1.5s linear infinite;
 }
 @keyframes holo-veil-up { 0% { transform: translateY(0); } 100% { transform: translateY(-24px); } }
@@ -303,11 +303,11 @@ html{background:#fff;background-image:none}
 .scene-home .holo-ghost-red  { background: rgba(255, 62, 36, 0.48); color: #ffd4cc; box-shadow: inset 0 0 10px rgba(255, 76, 52, 0.90); mix-blend-mode: screen; }
 
 .scene-home .ref-card.is-selected.anim-run .holo-unit,
-.scene-home .rec-slot.is-active.anim-run .holo-unit { transform-origin: 40% 65%; animation: holo-materialize-up calc(var(--dur) * 1.15 * var(--ms)) var(--snap) calc(var(--dur) * 0.50 * var(--ms)) both; }
+.scene-home .rec-slot.is-active.anim-run .holo-unit { transform-origin: 40% 65%; animation: holo-materialize-up calc(var(--dur) * 0.92 * var(--ms)) cubic-bezier(0.18, 0.92, 0.28, 1) calc(var(--dur) * 0.42 * var(--ms)) both; }
 .scene-home .ref-card.is-selected.anim-run .holo-ghost-cyan,
-.scene-home .rec-slot.is-active.anim-run .holo-ghost-cyan { animation: holo-boot-converge-cyan calc(var(--dur) * 1.20 * var(--ms)) ease-out calc(var(--dur) * 0.52 * var(--ms)) both; }
+.scene-home .rec-slot.is-active.anim-run .holo-ghost-cyan { animation: holo-boot-converge-cyan calc(var(--dur) * 0.96 * var(--ms)) ease-out calc(var(--dur) * 0.44 * var(--ms)) both; }
 .scene-home .ref-card.is-selected.anim-run .holo-ghost-red,
-.scene-home .rec-slot.is-active.anim-run .holo-ghost-red  { animation: holo-boot-converge-red  calc(var(--dur) * 1.20 * var(--ms)) ease-out calc(var(--dur) * 0.52 * var(--ms)) both; }
+.scene-home .rec-slot.is-active.anim-run .holo-ghost-red  { animation: holo-boot-converge-red  calc(var(--dur) * 0.96 * var(--ms)) ease-out calc(var(--dur) * 0.44 * var(--ms)) both; }
 .scene-home .ref-card.is-selected:not(.anim-run) .holo-unit,
 .scene-home .rec-slot.is-active:not(.anim-run) .holo-unit { animation: p3b-float-hum 3.6s ease-in-out infinite; }
 .scene-home .ref-card.is-selected:not(.anim-run) .holo-ghost-cyan,
@@ -331,7 +331,7 @@ html{background:#fff;background-image:none}
 }
 .scene-home .rec-holo-ghost svg { width: 14.5px; height: 14.5px; }
 
-@keyframes holo-materialize-up { 0% { opacity: 0; transform: translateY(14px) scaleY(0.18) scaleX(0.76); filter: brightness(2.2); } 38% { opacity: 0.92; transform: translateY(-2.5px) scaleY(1.08) scaleX(1.03); filter: brightness(1.5); } 62% { opacity: 0.74; transform: translateY(0.8px) scaleY(0.97) scaleX(0.99); } 100% { opacity: 1; transform: translateY(0) scaleY(1) scaleX(1); filter: brightness(1); } }
+@keyframes holo-materialize-up { 0% { opacity: 0; transform: translateY(12px) scaleY(0.24) scaleX(0.84); } 48% { opacity: 0.96; transform: translateY(-2px) scaleY(1.04) scaleX(1.02); } 100% { opacity: 1; transform: translateY(0) scaleY(1) scaleX(1); } }
 @keyframes holo-boot-converge-cyan { 0% { opacity: 0; transform: translate(-8px, 12px) scaleY(0.25); } 35% { opacity: 0.85; transform: translate(-5px, -1px) scaleY(1.05); } 100% { opacity: 0; transform: translate(0, 0) scaleY(1); } }
 @keyframes holo-boot-converge-red  { 0% { opacity: 0; transform: translate(8px, 12px) scaleY(0.25); } 35% { opacity: 0.85; transform: translate(5px, -1px) scaleY(1.05); } 100% { opacity: 0; transform: translate(0, 0) scaleY(1); } }
 @keyframes p3b-float-hum { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-1.8px); } }
@@ -357,7 +357,7 @@ html{background:#fff;background-image:none}
 .scene-home[data-nautilus-theme="day"] .holo-ghost-red  { mix-blend-mode: normal; background: rgba(226, 48, 28, 0.52); color: #ffffff; box-shadow: inset 0 0 8px rgba(235, 62, 38, 0.72); }
 .scene-home[data-nautilus-theme="day"] .holo-ghost-cyan { mix-blend-mode: normal; background: rgba(226, 236, 246, 0.76); color: #1d2834; box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.92); }
 .scene-home[data-nautilus-theme="day"] .holo-unit {
-  filter: drop-shadow(0 4px 11px rgba(215, 53, 32, 0.30)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.85));
+  filter: drop-shadow(0 3px 9px rgba(215, 53, 32, 0.30));
 }
 .scene-home[data-nautilus-theme="day"] .holo-plasma-bg {
   background: radial-gradient(ellipse 92% 95% at 50% 50%, rgba(218, 44, 24, 0.86) 0%, rgba(182, 28, 16, 0.78) 72%, rgba(236, 66, 40, 0.90) 100%);
@@ -388,22 +388,26 @@ html{background:#fff;background-image:none}
    L3 TACTICAL OPTICAL COATING — UNIFIED ACROSS ALL 4 EXPANDED CARDS!
    ====================================================================== */
 .scene-home .mat-fx { display: contents; }
-.scene-home .mat-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; will-change: opacity, background-position; }
+.scene-home .mat-layer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
 .scene-home .ref-card.is-selected .mat-layer {
+  display: block;
   opacity: var(--po);
   clip-path: polygon(0 0, 52.1% 0, 55.8% 8.1%, 97.9% 8.1%, 89.2% 100%, 0 100%);
 }
 /* 学习记录 L3 layer stacking: texture & sheen behind chart (z=1), specular glare & rim cleanly over metallic slab! */
 .scene-home .rec-slot.is-active .rec-panel .mat-texture,
 .scene-home .rec-slot.is-active .rec-panel .mat-sheen {
+  display: block;
   z-index: 1; opacity: var(--po);
   clip-path: polygon(0 3px, 100% 3px, 100% 100%, 0 100%);
 }
 .scene-home .rec-slot.is-active .rec-panel .mat-glare {
+  display: block;
   z-index: 1; opacity: var(--po);
   clip-path: polygon(0 3px, 100% 3px, 100% 100%, 0 100%);
 }
 .scene-home .rec-slot.is-active .rec-panel .mat-rim {
+  display: block;
   z-index: 6; opacity: 1;
   clip-path: polygon(0 3px, 100% 3px, 100% 100%, 0 100%);
 }
@@ -514,10 +518,11 @@ html{background:#fff;background-image:none}
 
 .scene-home .rec-panel > *:not(.rec-frame-svg):not(.rec-float-drawer):not(.mat-fx):not(.rec-vfx-layer) { position: relative; z-index: 2; }
 
-.scene-home .rec-vfx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; opacity: 0; }
-.scene-home .rec-slot.is-active.anim-run .rec-vfx-layer { opacity: 1; }
+.scene-home .rec-vfx-layer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; contain: layout style; }
+.scene-home .rec-slot.is-active.anim-run .rec-vfx-layer { display: block; }
 .scene-home .rec-slot.is-active.anim-run .rec-vfx-layer .blade {
-  animation: blade-whip-lr calc(var(--dur) * 0.34 * var(--ms)) var(--razor) calc(var(--p) * var(--dur) * 0.62 * var(--ms)) both;
+  will-change: transform, opacity;
+  animation: blade-whip-lr calc(var(--dur) * 0.62 * var(--ms)) cubic-bezier(0.22, 0.78, 0.32, 1) calc(var(--p) * var(--dur) * 0.56 * var(--ms)) both;
 }
 
 .scene-home .rec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: calc(6 * var(--sx) * 1px); }
@@ -1014,16 +1019,16 @@ html{background:#fff;background-image:none}
 
 .scene-home .ref-card.is-selected .ref-rest-svg { opacity: 0; }
 .scene-home .ref-card.is-selected.anim-run .ref-rest-svg {
-  opacity: 1; animation: wipe-out-lr calc(var(--dur) * 0.92 * var(--ms)) linear both;
+  opacity: 1; animation: wipe-out-lr calc(var(--dur) * 0.96 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) both;
 }
 
 .scene-home .ref-dark-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 0; }
 .scene-home .ref-card.is-selected .ref-dark-svg { opacity: 1; }
 .scene-home .ref-card.is-selected.anim-run .ref-dark-svg {
-  animation: wipe-in-lr calc(var(--dur) * 0.92 * var(--ms)) linear both;
+  animation: wipe-in-lr calc(var(--dur) * 0.96 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) both;
 }
 .scene-home .ref-card.is-selected.anim-run .ref-card-content-wake {
-  animation: wipe-in-lr calc(var(--dur) * 0.90 * var(--ms)) linear calc(var(--dur) * 0.10 * var(--ms)) both;
+  animation: wipe-in-lr calc(var(--dur) * 0.94 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) calc(var(--dur) * 0.08 * var(--ms)) both;
 }
 
 /* Expanded Wing SVG Colors — Locked DN2 */
@@ -1035,10 +1040,10 @@ html{background:#fff;background-image:none}
 .scene-home .svg-hatches line { opacity: 0; stroke: rgba(37, 85, 122, 0.54); }
 .scene-home .ref-card.is-selected .svg-hatches line { opacity: 1; }
 .scene-home .ref-card.is-selected.anim-run .svg-hatches line {
-  animation: hatch-strike calc(var(--dur) * 0.34 * var(--ms)) var(--razor) calc(var(--h-delay) * var(--ms)) both;
+  animation: hatch-strike calc(var(--dur) * 0.42 * var(--ms)) cubic-bezier(0.22, 0.82, 0.34, 1) calc(var(--h-delay) * var(--ms)) both;
 }
 .scene-home .ref-card.is-selected.anim-run .svg-ribs {
-  animation: ribs-lock calc(var(--dur) * 0.62 * var(--ms)) var(--razor) calc(var(--dur) * 0.48 * var(--ms)) both;
+  animation: ribs-lock calc(var(--dur) * 0.68 * var(--ms)) cubic-bezier(0.22, 0.82, 0.34, 1) calc(var(--dur) * 0.38 * var(--ms)) both;
 }
 
 .scene-home[data-nautilus-theme="night"] .wing-fill { fill: var(--nt-exp-bg); }
@@ -1048,26 +1053,46 @@ html{background:#fff;background-image:none}
 .scene-home[data-nautilus-theme="night"] .wing-top-line { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; }
 .scene-home[data-nautilus-theme="night"] .svg-hatches line { stroke: rgba(255, 255, 255, 0.50); }
 
-/* 16 Blades */
-.scene-home .vfx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; clip-path: polygon(0 0, 52.5% 0, 56% 8.2%, 98% 8.2%, 89.2% 100%, 0 100%); }
-.scene-home .blade { position: absolute; top: -14%; bottom: -14%; background: #dce5ef; border-left: 1.5px solid rgba(255, 255, 255, 0.92); opacity: 0; pointer-events: none; transform-origin: center; }
-.scene-home .blade.alt { background: #6491b4; border-left-color: rgba(255, 255, 255, 0.85); }
-.scene-home[data-nautilus-theme="night"] .blade { background: #172333; border-left-color: rgba(255, 255, 255, 0.56); }
-.scene-home[data-nautilus-theme="night"] .blade.alt { background: #275175; border-left-color: rgba(178, 224, 255, 0.80); }
+/* 12 Silky GPU Optical Scan Blades (only mounted/animated during anim-run) */
+.scene-home .vfx-layer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; contain: layout style; clip-path: polygon(0 0, 52.5% 0, 56% 8.2%, 98% 8.2%, 89.2% 100%, 0 100%); }
+.scene-home .ref-card.is-selected.anim-run .vfx-layer { display: block; }
+.scene-home .blade {
+  position: absolute; top: -14%; bottom: -14%; opacity: 0; pointer-events: none; transform-origin: center;
+  background: linear-gradient(90deg, rgba(220, 229, 239, 0.14) 0%, rgba(220, 229, 239, 0.88) 42%, rgba(255, 255, 255, 0.96) 100%);
+  border-left: 1.2px solid rgba(255, 255, 255, 0.92);
+}
+.scene-home .blade.alt {
+  background: linear-gradient(90deg, rgba(100, 145, 180, 0.18) 0%, rgba(100, 145, 180, 0.78) 55%, rgba(224, 238, 250, 0.90) 100%);
+  border-left-color: rgba(255, 255, 255, 0.85);
+}
+.scene-home[data-nautilus-theme="night"] .blade {
+  background: linear-gradient(90deg, rgba(23, 35, 51, 0.18) 0%, rgba(34, 56, 82, 0.82) 52%, rgba(132, 206, 252, 0.62) 100%);
+  border-left-color: rgba(164, 222, 255, 0.56);
+}
+.scene-home[data-nautilus-theme="night"] .blade.alt {
+  background: linear-gradient(90deg, rgba(39, 81, 117, 0.22) 0%, rgba(58, 118, 168, 0.84) 52%, rgba(190, 232, 255, 0.78) 100%);
+  border-left-color: rgba(186, 230, 255, 0.78);
+}
 
 .scene-home .ref-card.is-selected.anim-run .blade {
-  animation: blade-whip-lr calc(var(--dur) * 0.32 * var(--ms)) var(--razor) calc(var(--p) * var(--dur) * 0.66 * var(--ms)) both;
+  will-change: transform, opacity;
+  animation: blade-whip-lr calc(var(--dur) * 0.62 * var(--ms)) cubic-bezier(0.22, 0.78, 0.32, 1) calc(var(--p) * var(--dur) * 0.56 * var(--ms)) both;
 }
-@keyframes blade-whip-lr { 0% { opacity: 0; transform: skewX(-14deg) scaleX(0) translateY(-6px); } 5% { opacity: 0.98; transform: skewX(-14deg) scaleX(0.18) translateY(-4px); } 42% { opacity: 1; transform: skewX(-14deg) scaleX(1.14) translateY(0); } 78% { opacity: 0.92; transform: skewX(-14deg) scaleX(1.04) translateY(0); } 100% { opacity: 0; transform: skewX(-14deg) scaleX(1.04) translateY(0); } }
-@keyframes hatch-strike { 0% { opacity: 0; transform: translateY(-8px); } 50% { opacity: 1; } 100% { opacity: 1; transform: translateY(0); } }
-@keyframes ribs-lock { 0% { opacity: 0; transform: translateX(-16px); } 100% { opacity: 1; transform: translateX(0); } }
+@keyframes blade-whip-lr {
+  0%   { opacity: 0;    transform: skewX(-14deg) scaleX(0.14) translateX(-6px); }
+  28%  { opacity: 0.92; transform: skewX(-14deg) scaleX(1.06) translateX(0); }
+  66%  { opacity: 0.70; transform: skewX(-14deg) scaleX(1.00) translateX(2px); }
+  100% { opacity: 0;    transform: skewX(-14deg) scaleX(0.84) translateX(6px); }
+}
+@keyframes hatch-strike { 0% { opacity: 0; transform: translateY(-6px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes ribs-lock { 0% { opacity: 0; transform: translateX(-14px); } 100% { opacity: 1; transform: translateX(0); } }
 @keyframes wipe-in-lr { 0% { clip-path: polygon(0 0, 0% 0, -14% 100%, 0 100%); } 100% { clip-path: polygon(0 0, 114% 0, 100% 100%, 0 100%); } }
-@keyframes wipe-out-lr { 0% { clip-path: polygon(0% 0, 100% 0, 100% 100%, -14% 100%); opacity: 1; } 95% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 1; } 100% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 0; } }
-@keyframes slash-shear { 0% { transform: skewX(-18deg) scaleY(0); filter: brightness(1.4); } 65% { transform: skewX(-18deg) scaleY(1.12); } 100% { transform: skewX(-18deg) scaleY(1); filter: brightness(1); } }
-@keyframes rule-draw { 0% { transform: scaleX(0); opacity: 0.5; } 100% { transform: scaleX(1); opacity: 1; } }
+@keyframes wipe-out-lr { 0% { clip-path: polygon(0% 0, 100% 0, 100% 100%, -14% 100%); opacity: 1; } 96% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 1; } 100% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 0; } }
+@keyframes slash-shear { 0% { transform: skewX(-18deg) scaleY(0); } 68% { transform: skewX(-18deg) scaleY(1.08); } 100% { transform: skewX(-18deg) scaleY(1); } }
+@keyframes rule-draw { 0% { transform: scaleX(0); opacity: 0.4; } 100% { transform: scaleX(1); opacity: 1; } }
 
-.scene-home .ref-card.is-selected.anim-run .ref-dark-slash { animation: slash-shear calc(var(--dur) * 0.45 * var(--ms)) var(--razor) 0ms both; }
-.scene-home .ref-card.is-selected.anim-run .exp-rule { transform-origin: left center; animation: rule-draw calc(var(--dur) * 0.56 * var(--ms)) linear calc(var(--dur) * 0.16 * var(--ms)) both; }
+.scene-home .ref-card.is-selected.anim-run .ref-dark-slash { animation: slash-shear calc(var(--dur) * 0.56 * var(--ms)) cubic-bezier(0.22, 0.86, 0.32, 1) 0ms both; }
+.scene-home .ref-card.is-selected.anim-run .exp-rule { transform-origin: left center; animation: rule-draw calc(var(--dur) * 0.68 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) calc(var(--dur) * 0.14 * var(--ms)) both; }
 
 .scene-home .r5-jump-btn {
   position: absolute; right: calc(6 * var(--sx) * 1px); top: calc(24 * var(--sx) * 1px); bottom: calc(2 * var(--sx) * 1px);
@@ -1100,12 +1125,11 @@ html{background:#fff;background-image:none}
 .scene-home .ref-dark-slash {
   width: 0; height: calc(25 * var(--sx) * 1px); background: var(--red-bright);
   transform: skewX(-18deg); transform-origin: top center; margin-top: 2px; margin-right: 0; opacity: 0; flex: none;
-  transition: width calc(var(--dur) * 0.65 * var(--ms)) var(--snap), margin-right calc(var(--dur) * 0.65 * var(--ms)) var(--snap), opacity calc(var(--dur) * 0.35 * var(--ms)) ease;
 }
 .scene-home .ref-card.is-selected .ref-dark-slash { width: calc(6.5 * var(--sx) * 1px); margin-right: calc(10 * var(--sx) * 1px); opacity: 1; }
 
 .scene-home .ref-titles { flex: 1; min-width: 0; }
-.scene-home .ref-titles h3 { margin: 0; font: 700 calc(21.5 * var(--sx) * 1px)/1.05 SceneGeometry, var(--sans-zh); color: var(--sc-ink); transition: color calc(var(--dur) * 0.42 * var(--ms)) ease, font-size calc(var(--dur) * 0.85 * var(--ms)) var(--snap); }
+.scene-home .ref-titles h3 { margin: 0; font: 700 calc(21.5 * var(--sx) * 1px)/1.05 SceneGeometry, var(--sans-zh); color: var(--sc-ink); transition: color calc(var(--dur) * 0.35 * var(--ms)) ease; }
 .scene-home .ref-card.is-selected .ref-titles h3 { color: #161b22; font-size: calc(24 * var(--sx) * 1px); letter-spacing: 0.02em; }
 .scene-home[data-nautilus-theme="night"] .ref-card.is-selected .ref-titles h3 { color: #ffffff; text-shadow: 0 2px 10px rgba(0,0,0,0.34); }
 .scene-home .ref-en { display: block; margin-top: 3px; font-size: calc(9.5 * var(--sx) * 1px); letter-spacing: 0.28em; color: var(--sc-muted); font-weight: 600; }

@@ -334,7 +334,7 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
     setTimeout(() => {
       if (signal.aborted || myToken !== sweepToken || isPointerInside || isPressed || !isExpanded()) return;
       settleExpanded();
-    }, 310);
+    }, 360);
   }
 
   function getPercentFromSensor(e: PointerEvent) {
@@ -430,7 +430,7 @@ export function createHoloCardPhysics(sensorEl: HTMLElement, cardEl: HTMLElement
   triggerLaunchSweep(originPctX);
   // Sync on expand and once layout/expand animation finishes — ZERO infinite rAF loop!
   scheduleProjectionSync();
-  projectionTimers = [110, 260, 420].map((ms) => window.setTimeout(scheduleProjectionSync, ms));
+  projectionTimers = [140, 340, 560].map((ms) => window.setTimeout(scheduleProjectionSync, ms));
   return () => {
     controller.abort();
     observer.disconnect();

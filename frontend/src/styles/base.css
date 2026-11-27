@@ -357,7 +357,7 @@ textarea::placeholder { color: #8d9894; }
   --sans-zh: "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --ms: 1;
   --sx: 1;
-  --dur: 165ms;
+  --dur: 310ms;
   /* Locked DN2 Day Mode Tokens */
   --sc-bg: #ffffff;
   --sc-ink: #1a1e24;

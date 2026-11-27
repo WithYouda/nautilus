@@ -341,7 +341,7 @@ function Wing() {
               x2={303.2 + i * 7}
               y2="22"
               strokeWidth="1.2"
-              style={{ '--h-delay': Math.round(165 * (0.52 + (i / 8) * 0.28)) + 'ms' } as CSSProperties}
+              style={{ '--h-delay': Math.round(310 * (0.38 + (i / 8) * 0.34)) + 'ms' } as CSSProperties}
             />
           ))}
         </g>
@@ -353,15 +353,15 @@ function CardFinish({ records }: { records: boolean }) {
   return (
     <>
       <div aria-hidden="true" className={records ? 'rec-vfx-layer' : 'vfx-layer'}>
-        {Array.from({ length: 16 }, (_, i) => (
+        {Array.from({ length: 12 }, (_, i) => (
           <i
             key={i}
             className={'blade' + (i % 2 ? ' alt' : '')}
             style={
               {
-                left: -5 + (i * 108) / 16 + '%',
-                width: (108 / 16) * 1.18 + '%',
-                '--p': i / 15,
+                left: -6 + (i * 112) / 12 + '%',
+                width: (112 / 12) * 1.32 + '%',
+                '--p': i / 11,
               } as CSSProperties
             }
           />
@@ -452,7 +452,7 @@ function CardSlot({
     const element = records ? slot.current : card.current;
     element.classList.add('anim-run');
     const stop = createHoloCardPhysics(slot.current, card.current, origin.current);
-    const timer = window.setTimeout(() => element.classList.remove('anim-run'), 320);
+    const timer = window.setTimeout(() => element.classList.remove('anim-run'), 620);
     return () => {
       clearTimeout(timer);
       element.classList.remove('anim-run');

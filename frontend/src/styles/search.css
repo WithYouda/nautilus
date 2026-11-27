@@ -267,7 +267,8 @@ body .search-picker-panel.search-surface{--ink:#19191d;--muted:#7d7d85;--accent:
   --ink:var(--sc-ink); --muted:var(--sc-muted); --line:var(--sc-set-box-border);
   --paper:var(--sc-set-box-bg); --paper-soft:var(--sc-set-bg); --accent-dark:var(--v4-link);
 }
-[data-nautilus-theme=night] .sp-surface {--v4-link:#80bfe9;--v4-input:#111b27;--v4-error:#ff806a;color-scheme:dark}
+[data-nautilus-theme=night] .sp-surface {--v4-link:#80bfe9;--v4-input:#111b27;--v4-error:#ff806a}
+[data-nautilus-theme=night] .sp-surface :is(input,textarea,select) {color-scheme:dark}
 .sp-surface svg {flex-shrink:0}
 .sp-surface svg:not([width]) {width:18px}
 .sp-surface svg:not([height]) {height:18px}

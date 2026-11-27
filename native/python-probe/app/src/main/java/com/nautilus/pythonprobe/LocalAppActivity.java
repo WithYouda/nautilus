@@ -241,6 +241,7 @@ public class LocalAppActivity extends Activity {
         root.addView(launchMask, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         applyHostTheme();
+        root.post(this::applyHostTheme);
         scheduleRevealWatchdog(3000);
 
         // Route B parallel startup at t=0ms:

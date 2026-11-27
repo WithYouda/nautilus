@@ -43,7 +43,14 @@ export function setTransitionMode(mode: TransitionMode) {
     /* session only */
   }
 }
-function applyTheme(theme: Theme) {
+function syncNativeTheme(theme: Theme) {
+  try {
+    native.NautilusTheme?.setTheme?.(theme);
+  } catch {
+    /* bridge is optional */
+  }
+}
+function applyTheme(theme: Theme, syncNative = true) {
   root.dataset.nautilusTheme = theme;
   document
     .querySelector('meta[name="theme-color"]')
@@ -53,11 +60,7 @@ function applyTheme(theme: Theme) {
   } catch {
     /* session only */
   }
-  try {
-    native.NautilusTheme?.setTheme?.(theme);
-  } catch {
-    /* bridge is optional */
-  }
+  if (syncNative) syncNativeTheme(theme);
   flushSync(() => {
     for (const cb of listeners) cb(theme);
   });
@@ -67,7 +70,10 @@ let freezeSheet: CSSStyleSheet | null = null;
 function getFreezeSheet() {
   if (!freezeSheet) {
     freezeSheet = new CSSStyleSheet();
-    freezeSheet.replaceSync('*,*::before,*::after{animation:none!important;transition:none!important;}');
+    freezeSheet.replaceSync(
+      '*,*::before,*::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
+        '.composer-drawer-layer{position:absolute!important;inset:0!important;background:transparent!important;}',
+    );
   }
   return freezeSheet;
 }
@@ -85,8 +91,9 @@ function snapshot(theme: Theme, sheets: CSSStyleSheet[]) {
   const inherited = getComputedStyle(root);
   for (const property of inherited)
     if (property.startsWith('--')) html.style.setProperty(property, inherited.getPropertyValue(property));
-  html.style.cssText += ';height:100%;overflow:clip;position:relative';
+  html.style.cssText += `;height:100%;overflow:clip;position:relative;background:${theme === 'night' ? '#0f1722' : '#ffffff'}`;
   const body = document.body.cloneNode(false) as HTMLElement;
+  body.style.background = 'transparent';
   html.append(body);
   shadow.append(html);
   const scrollers: [Element, number, number][] = [];
@@ -189,13 +196,15 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
   layer.style.setProperty('--reveal-radius', revealRadius + 'px');
   let raf = 0,
     timer = 0,
-    cancelled = false;
+    cancelled = false,
+    themeApplied = false;
   const finish = () => {
     cancelled = true;
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     layer.remove();
     document.getElementById('root')?.classList.remove('t4-under-settle');
+    if (themeApplied) syncNativeTheme(targetTheme);
     cancelTransition = undefined;
   };
   cancelTransition = () => {
@@ -229,9 +238,9 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     const cyanEl = prismSvg.querySelector('[data-t1-cyan]')!;
     const flash = document.createElement('div');
     flash.className = `t1-origin-flash ${dirCls}`;
+    applyMask(oldClone, maskUid);
     layer.append(oldClone, prismSvg, flash);
     startReveal = () => {
-      applyMask(oldClone, maskUid);
       layer.classList.remove('is-staged');
       const durMs = 560;
       const t0 = performance.now();
@@ -307,6 +316,7 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     const maskPoolEl = specSvg.querySelector('[data-liq-pool]')!;
     const meniscusEl = specSvg.querySelector('[data-liq-meniscus]')!;
 
+    applyMask(oldClone, maskUid);
     layer.append(oldClone, specSvg);
 
     const cutout = native.__NAUTILUS_DISPLAY_CUTOUT__;
@@ -446,7 +456,6 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
     }
 
     startReveal = () => {
-      applyMask(oldClone, maskUid);
       layer.classList.remove('is-staged');
       const startTime = performance.now();
       const soundSess = playLiquidSound(dirCls);
@@ -462,19 +471,27 @@ export function toggleThemeWithTransition(opts: { originEl?: HTMLElement | null;
           finish();
         }
       };
+      buildLiquidFrame(0);
       raf = requestAnimationFrame(tick);
     };
   }
 
-  // Zero-flash staging: mount opaque oldClone FIRST, wait 1 frame for composite,
-  // apply new theme underneath, wait 1 frame for live repaint, then start the reveal.
+  // Paint-guaranteed staging:
+  // 1) attach() mounts opaque (all-white masked) oldClone while live DOM is STILL old theme.
+  // 2) rAF #1 fires BEFORE Frame 1 paints -> wait for Frame 1 to composite oldClone on GPU.
+  // 3) rAF #2 fires AFTER Frame 1 is on screen -> switch live DOM underneath (deferring native window bg to finish).
+  // 4) rAF #3 fires AFTER live new theme is painted underneath -> start smooth reveal with zero FBO reallocation!
   attach();
   raf = requestAnimationFrame(() => {
     if (cancelled) return;
-    applyTheme(targetTheme);
     raf = requestAnimationFrame(() => {
       if (cancelled) return;
-      startReveal();
+      applyTheme(targetTheme, false);
+      themeApplied = true;
+      raf = requestAnimationFrame(() => {
+        if (cancelled) return;
+        startReveal();
+      });
     });
   });
 }

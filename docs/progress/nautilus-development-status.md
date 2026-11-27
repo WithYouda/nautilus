@@ -1,27 +1,24 @@
-## 当前试用 · 11-27 v72（小米 13 真机 9 项问题全量根治：60/120fps 卡片与零闪单克隆昼夜转场、内嵌日历、挖孔起点、省略号安全区、设置布局与全屏模型选单 · 已交付）
+## 当前试用 · 11-27 v73（设置页昼夜切换零瞬闪 + 首页三卡 310ms 丝滑 12 光刃扫描与极致性能优化 · 已交付）
 
-针对作者小米 13 实测 v71 反馈的全部 9 项问题，由主代理直接落地精修并完成 Playwright 9 项自动化断言 + 全量截图目视复核 + Android 15 模拟器（打孔屏）覆盖安装实测（严格零数据库迁移、严格未改动「计划」「学习室」「学习库」业务）：
-1. **首页卡片点击与展开卡顿根治**：移除 `holo-card-physics.ts` 展开态常驻无限 `requestAnimationFrame` + `getScreenCTM()` 布局抖动（改由展开定时、尺寸观测与弹簧收敛一次同步，静止态 `SVG` 变更降至 `0`），移除 `scene-home.css` 与 `workspace.css` 中兄弟卡片/顶栏/底栏动画 `filter: blur(...)` 与 4 重动态 `drop-shadow`（改用纯 GPU `transform`/`opacity` 与轻量 `box-shadow`）。
-2. **学习记录内嵌卡片日历恢复**：还原 `StatisticsCalendar` + `HomeStatistics` 与 `scene-home.css` 的文档流内嵌展开（`position: static` + `grid-template-rows: 0fr -> 1fr`），点击日期区间自然将卡片撑长（`+286px`）而不再用绝对定位浮层遮挡底部。
-3. **前置挖孔液体倾泻起点对齐镜头内部**：`theme-engine.ts` `T5` 起点由 `cutout.bottom` 修正为物理挖孔中心 `cutout.top + (cutout.bottom - cutout.top) * 0.52`（实测 `y = 19.8px`），液柱从前置摄像头圆孔内直接流出。
-4. **展开卡片长文本安全区与 Markdown 精简省略**：`SceneHome.tsx` 清理 `resume`/`teacher` 预览中的 `**`/`#`/链接等原始 Markdown 标记，`scene-home.css` 为 `.ref-expand-inner` / `.exp-detail` 补齐 `minmax(0, 1fr)` 与右侧斜边安全留白，长文本在红键左侧清晰截断省略（`detailRight 257.5 < ctaLeft 267.7 < cardRight 404.2`），绝不溢出斜边或挤飞按钮。
-5. **设置顶卡编辑图标紧贴用户名右侧**：`Settings.tsx` 与 `settings.css` 将 `.profile-name-row` 与下方 `NAUTILUS PROFILE` 拆行，铅笔按钮固定紧贴用户名右侧（实测横向间距 `4px`、纵向偏差 `0px`）。
-6. **设置页昼夜切换卡顿与闪烁根治**：重写 `theme-engine.ts` 为单克隆零闪架构——只克隆旧主题最顶层可见面（全屏设置页直接跳过背后隐藏首页，DOM 克隆量骤降 >10 倍）、在 Shadow DOM 注入冻结样式表阻断 `settings-enter` 重播、先挂载不透明旧快照等待 1 帧合成再在底层切换活 DOM 主题、并通过独立三路径 SVG `<mask>`（`stream`/`drops`/`pool` 分离杜绝反向绕向白缝）直接透出底层新主题（`T1`/`T5` 均彻底取消 `newClone`）。
-7. **移除设置目录独立「教学记录」入口**：`Settings.tsx` 删除一级目录中的独立 `教学记录`，仅保留在模型编辑页内的「教学状态支持」。
-8. **全屏二级/三级页顶部安全区**：在 `base.css` 统一定义 `--safe-top: max(env(safe-area-inset-top, 0px), var(--nautilus-safe-top, 0px))`，补齐设置页、AI 提供方列表/编辑页、模型编辑/内置工具页、可用模型目录、连接测试选模、联网搜索设置与最大化诊断窗顶部安全区（`40px` 模拟安全区下全页头实测 `top = 44.5–47.5px`，Android 15 打孔模拟器 `136px` 状态栏下零重叠）。
-9. **模型选择全屏化**：手机端（`≤700px`）将「可用模型」（`provider-catalog-sheet`，含左上返回键）与连接测试「选择测试模型」（`probe-picker`）均调整为满屏 `100dvh`（`412 × 915` 实测满高 `915px`）。
+在 v72 修复 9 项小米 13 真机问题的基础上，按作者复测反馈完成两项深度精修（零数据库迁移，未改动「计划」「学习室」「学习库」业务）：
+1. **根治设置页点击切换昼夜的瞬间纯白/纯黑闪烁**：
+   - `theme-engine.ts` 改为**真正双 `rAF` 保证上屏 + 预挂全白 `<mask>`**：在 `attach()` 时即预先将全白不透明 `<mask>` 挂到 `oldClone`，并在快照 Shadow DOM 冻结样式中强制扁平化 `.composer-drawer-layer`（`position: absolute; inset: 0; backdrop-filter: none; background: transparent`）且显式锁死快照背景色，等待两轮 `rAF` 确认带遮罩的 `oldClone` 真实上屏合成后再调用 `applyTheme(targetTheme, false)` 切换底层活 DOM，彻底消除 Android Skia 重建离屏 FBO 与同帧竞态导致的瞬闪。
+   - `theme-engine.ts` 将 `NautilusTheme.setTheme()` 延迟到转场 `finish()` 时执行，避免动画开始瞬间触发 Android 原生 `WebView.setBackgroundColor()` 与窗口重绘；手机端全屏 `.app-settings-layer` 移除冗余全屏 `backdrop-filter: blur(3px)`，`search.css` 将 `[data-nautilus-theme=night] .sp-surface` 的 `color-scheme: dark` 收窄至表单输入控件，杜绝整层重绘闪烁。
+2. **首页下方三卡丝滑扫描动画与极致性能压榨**：
+   - 扫描基准时长由过短的 `165ms` 升级为 **`310ms`**（`anim-run` 同步延长至 `620ms`，`holo-card-physics.ts` 同步回调对齐 `140/340/560ms`）；将 16 道硬块改为 **12 道半透明渐变光学扫描刃**，单刃持续 `192ms`（`cubic-bezier(0.22, 0.78, 0.32, 1)`）并与 `wipe-in-lr`/`wipe-out-lr` 同步缓动，彻底消除原 `52ms` 急停跳帧感。
+   - **极致性能压榨**：所有 10 类无限循环全息动效严格限定仅展开卡片运行，折叠态 `.thick-stack`/`.holo-proj-stage`/`.mat-layer` 与非激活 `.vfx-layer`/`.rec-vfx-layer` 置 `display: none`（首页折叠态后台运行动画由 `40` 个降至 **`0`** 个）；移除展开关键帧内触发软件重绘的 `filter: brightness()`，移除触发每帧布局重排的 `font-size`/`width` 过渡，并将双层全卡高斯模糊阴影精简为单层 GPU 阴影、双 `drop-shadow` 收敛为单层轻量发光；同步在 `LocalAppActivity.java` 补充 `root.post(this::applyHostTheme)` 修复 Android 15 夜间冷启状态栏图标配色。
 
 **本轮主要改动：**
-- 前端性能、主题与界面：`frontend/src/{holo-card-physics.ts,theme-engine.ts,StatisticsCalendar.tsx,HomeStatistics.tsx,SceneHome.tsx,Settings.tsx,ProviderEditor.tsx}`、`frontend/src/styles/{base.css,scene-home.css,workspace.css,settings.css,provider-settings.css,provider-model-form.css,search.css,diagnostics.css}`。
-- Android 版本与文档规则：`native/android-runtime/build.gradle.kts`（`versionCode = 72` / `2026.11.27.72`）、`AGENTS.md`、`docs/progress/nautilus-development-lessons.md`、`docs/progress/nautilus-development-status.md`。
+- 前端：`frontend/src/{theme-engine.ts,SceneHome.tsx,holo-card-physics.ts}`、`frontend/src/styles/{base.css,scene-home.css,settings.css,search.css}`。
+- Android 与文档：`native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LocalAppActivity.java`、`native/android-runtime/build.gradle.kts`（`versionCode = 73` / `2026.11.27.73`）、`AGENTS.md`、`docs/progress/nautilus-development-lessons.md`、`docs/progress/nautilus-development-status.md`。
 
 **检查、启用与交付（不代替小米 13 真机观感验收）：**
-- 前端构建与 Playwright 全项回归：`npx tsc --noEmit && npm run build` 与 `git diff --check` 通过；隔离后端 `412×915`（模拟小米 13 挖孔 + `40px` 安全区）验证 9 项核心指标全过并逐张目视复核 11 组截图（同步拦截修复 `T5` 液柱与液面交界白缝及 `settings.css` 头部安全区级联顺序）。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 持续在线（绑定 `0.0.0.0`，WSL2 IP `172.17.253.105`，API `8018` 与 Web `5188` 均返回 `200`）；无数据库迁移。
-- Android v72 构建与 `Nautilus_S5_Check`（Android 15 / `emulator-5720` 打孔屏）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 零错通过，`runtime-release.apk`（`109,960,323` 字节，SHA-256 `e17d1a34…352037af`）内 137 个 `assets/web` 文件与 `frontend/dist`（`index.html` SHA-256 `d7681d2f…25c9a0b`）逐字节一致；覆盖安装无崩溃，实屏核验打孔屏首页、设置顶卡铅笔贴名与无「教学记录」、设置页黑夜→白天单克隆液体切换、以及 AI 提供方编辑页在 `136px` 状态栏下的顶部安全区；模拟器已正常关闭。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v72-独立运行.apk`（`109,960,323` 字节，SHA-256 `e17d1a34…352037af` 逐字节一致），旧包 `学海无涯-20261127-v71-独立运行.apk` 已移除，Windows 包与预览 HTML 保留。
+- 前端与 Playwright 逐帧回归：`npx tsc --noEmit && npm run build` 与 `git diff --check` 通过；Playwright 断言首页折叠态 `idleAnimCount === 0`、12 道扫描刃 `bladeAnimDur = 0.1922s`、设置页 `sync-click` 与 `raf-1` 均保持旧主题且已预挂 `liq-mask-1`（`shLayerPos = absolute`、`backdropFilter = none`）、`raf-2` 才切活 DOM 且 `nativeCalls === 0`、动画结束 `afterFinish` 时 `nativeCalls === 1`，并目视核对 4 组截图。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（`http://172.17.253.105:5188/` 与 API `8018` 返回 `200`，`index.html` SHA-256 `cf523e41…6a905a0` 一致）；无数据库迁移。
+- Android v73 构建与 `Nautilus_S5_Check`（Android 15 打孔模拟器）实测：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 零错通过，`runtime-release.apk`（`109,960,607` 字节，SHA-256 `40421420…0d1e108f`）内 137 个 `assets/web` 文件逐字节一致；覆盖安装无崩溃，设置页点击「显示外观」无瞬闪，模拟器已正常关闭。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261127-v73-独立运行.apk`（`109,960,607` 字节，SHA-256 `40421420…0d1e108f` 逐字节一致），旧包 `学海无涯-20261127-v72-独立运行.apk` 已移除。
 
-**未验收项与精确下一项：** 小米 13 真机 120Hz 卡片触控流畅度、前置摄像头物理挖孔对齐微距、真机设置页昼夜零闪流畅度与真机顶部安全区/满屏选模观感仍待实机确认；精确下一项：由作者在小米 13 真机覆盖安装 v72 复测这 9 项修复并反馈。
+**未验收项与精确下一项：** 小米 13 真机设置页昼夜切换瞬闪消除效果与下方三卡 310ms 丝滑扫描手感知觉仍待实机确认；精确下一项：由作者在小米 13 覆盖安装 v73 实测反馈。
 
 ## 此前交付记录
 
@@ -2469,3 +2466,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-27（交付 v71 APK 供小米 13 真机实测）：应作者要求将已通过构建、16KB 对齐、Sync V3 登记与 Android 15 模拟器验收的 v71 ARM64 release 复制至 `Downloads/Nautilus/学海无涯-20261127-v71-独立运行.apk`（SHA-256 `840aa84e…2a32f68` 逐字节一致），移除旧包 `学海无涯-20261121-v70-独立运行.apk`，保留 Windows 包与预览文件；无新代码或迁移变更，待作者真机实测反馈。
 
 - 2026-11-27（小米 13 真机 9 项反馈全量根治与 v72 交付）：针对作者实测 v71 反馈的卡片点击卡顿、学习记录悬浮日历误改、挖孔液体起点偏下、展开卡片长 Markdown 文本溢出斜边、设置顶卡编辑图标远离用户名、设置页昼夜切换卡顿闪烁、目录残余独立「教学记录」、模型提供方及各级全屏页缺少顶部安全区、以及模型选单过小等 9 项问题，完成同轮经验复盘与规范更新（`nautilus-development-lessons.md`、`AGENTS.md`）并由主代理直接精修前端与 Android v72 发布包；经 Playwright 9 项指标全过与 11 组截图目视核验（拦截修复 `T5` 液柱液面交界绕向白缝与设置头安全区级联顺序）、`:runtime:assembleRelease` / `lintVitalRelease` / 16KB 对齐、137 个 `assets/web` 文件逐字节核对与 Android 15 打孔模拟器实测后，交付 `Downloads/Nautilus/学海无涯-20261127-v72-独立运行.apk`（SHA-256 `e17d1a34…352037af`）并清理旧包 v71，电脑试用 `8018`/`5188`（`172.17.253.105`）在线且无迁移。
+
+- 2026-11-27（v73：根治设置页切换昼夜瞬闪 + 首页三卡 310ms 丝滑 12 光刃扫描与极致性能）：针对作者复测 v72 反馈的设置页点击切换昼夜瞬闪纯白/纯黑及首页下方三卡扫描过短显顿问题，在 `theme-engine.ts` 落地预挂全白 `<mask>` + 双 `rAF` 保证上屏再切活 DOM + 快照内扁平化 `.composer-drawer-layer`（`position: absolute`/`backdrop-filter: none`）+ 延迟 `NautilusTheme.setTheme()` 至动画结束，并去除手机全屏设置层 `backdrop-filter` 与整层 `color-scheme` 切换；同步将卡片扫描调至 `310ms` / 12 道柔和渐变光刃、清除折叠态 40 个后台无限动效（降至 `0`）及关键帧内 `filter: brightness()` / 布局重排过渡，并补齐 Android 15 夜间冷启状态栏图标刷新；经 Playwright 逐帧与截图校验及 Android 15 打孔模拟器实测后交付 `Downloads/Nautilus/学海无涯-20261127-v73-独立运行.apk`（SHA-256 `40421420…0d1e108f`）并移除旧包 v72，同轮沉淀复盘至 `nautilus-development-lessons.md` 与 `AGENTS.md`，无数据库迁移。

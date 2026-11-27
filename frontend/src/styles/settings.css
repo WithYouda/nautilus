@@ -160,5 +160,6 @@
 [data-nautilus-theme=night] .app-settings-page .profile-wing {fill:var(--nt-exp-bg)}
 [data-nautilus-theme=night] .app-settings-page .profile-ribs {fill:white}
 @media(max-width:700px) {
+  .composer-drawer-layer.app-settings-layer {backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent}
   .app-settings-page .settings-route-head {height:auto;min-height:calc(52px + var(--safe-top));padding:var(--safe-top) 10px 0}
 }
