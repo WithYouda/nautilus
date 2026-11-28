@@ -598,52 +598,126 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .room-header {
   flex: none;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 40px;
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
   align-items: center;
-  gap: 4px;
-  padding: 6px 14px 4px;
+  gap: 6px;
+  padding: 6px 12px 6px;
   position: relative;
   z-index: 20;
 }
 .room-icon-btn {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   color: #203445;
   border-radius: 10px;
   transition: background 140ms, transform 140ms var(--spring-pop);
 }
 .room-icon-btn:active { background: #eef3f7; transform: scale(0.92); }
 
-/* Exact C1 red/black angled title frame from ConversationTitle.tsx */
-.room-c1-title {
-  position: relative;
+/* Redesigned Architectural Title Frame (3 curated Nautilus styles) */
+.room-title-wrap {
   display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.room-title-badge {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  width: max-content;
+  justify-content: center;
+  gap: 8px;
   max-width: 100%;
-  height: 52px;
-  padding: 0 22px 4px 18px;
+  min-width: 0;
   margin: 0;
+  transition: all 220ms var(--ease-out);
 }
-.room-c1-title svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-}
-.room-c1-title span {
+.room-title-badge span {
   position: relative;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #161b1f;
-  font: 700 23px/1.3 "SceneGeometry", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  letter-spacing: -0.4px;
-  transform: rotate(-1.9deg) skew(-11deg);
+  font: 700 18px/1.28 var(--sans-ui);
+  letter-spacing: 0.02em;
+}
+.room-title-badge .rt-slash {
+  flex: none;
+  width: 3.5px;
+  height: 15px;
+  background: var(--red-bright);
+  transform: skewX(-18deg);
+  transition: opacity 180ms ease, width 180ms ease;
+}
+
+/* Title T1 · 建筑切角铭框 (Default Recommended) */
+.room-title-badge[data-title-style="T1"] {
+  padding: 6px 15px 6px 12px;
+  background: linear-gradient(135deg, #f8fbfd 0%, #f2f6fa 100%);
+  border: 1px solid #d7e2ec;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+.room-title-badge[data-title-style="T1"]::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 14px; height: 2px;
+  background: var(--red);
+}
+.room-title-badge[data-title-style="T1"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 16px; height: 2px;
+  background: var(--slate-deep);
+}
+
+/* Title T2 · 开放建筑角标 (Airy open L-brackets, zero fill box) */
+.room-title-badge[data-title-style="T2"] {
+  padding: 5px 14px;
+  background: transparent;
+  border: 0;
+}
+.room-title-badge[data-title-style="T2"] .rt-slash { display: none; }
+.room-title-badge[data-title-style="T2"]::before {
+  content: "";
+  position: absolute;
+  top: 1px; left: 0;
+  width: 10px; height: 10px;
+  border-top: 2px solid var(--red);
+  border-left: 2px solid var(--red);
+}
+.room-title-badge[data-title-style="T2"]::after {
+  content: "";
+  position: absolute;
+  bottom: 1px; right: 0;
+  width: 10px; height: 10px;
+  border-bottom: 2px solid var(--slate-deep);
+  border-right: 2px solid var(--slate-deep);
+}
+
+/* Title T3 · 双色底轨折线 (Minimal two-tone architectural underline) */
+.room-title-badge[data-title-style="T3"] {
+  padding: 4px 10px 7px;
+  background: transparent;
+}
+.room-title-badge[data-title-style="T3"] .rt-slash { display: none; }
+.room-title-badge[data-title-style="T3"]::before {
+  content: "";
+  position: absolute;
+  left: 6px; right: 6px; bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--red) 28%, var(--slate-deep) 28%, rgba(37, 85, 122, 0.25) 100%);
+}
+.room-title-badge[data-title-style="T3"]::after {
+  content: "";
+  position: absolute;
+  right: 4px; bottom: 0;
+  width: 5px; height: 5px;
+  border-right: 1.5px solid var(--slate-deep);
+  transform: skewX(-28deg);
 }
 
 /* Message stream — Claude editorial calm meets Nautilus precision */
@@ -654,7 +728,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   padding: 12px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
   position: relative;
 }
 
@@ -720,30 +794,93 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   flex-direction: column;
   gap: 10px;
 }
-.ai-meta {
+
+/* Compact Collapsible Thinking Chip -> Silky Full-Width Expansion */
+.think-card {
+  align-self: flex-start;
+  width: 100%;
+  max-width: var(--collapsed-w, 138px);
+  background: #f3f7fa;
+  border: 1px solid #dfe8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  transition:
+    max-width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 220ms ease,
+    border-color 220ms ease,
+    box-shadow 260ms ease;
+}
+.think-card.is-open {
+  max-width: 100%;
+  background: #f8fbfd;
+  border-color: #c8d8e5;
+  box-shadow: 0 4px 16px rgba(24, 46, 66, 0.05);
+}
+.think-toggle {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 9px;
-  border-left: 2.8px solid var(--red);
+  gap: 6px;
+  padding: 6px 10px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: #2f4d62;
-  min-height: 22px;
+  font-weight: 550;
+  color: #466176;
+  white-space: nowrap;
+  text-align: left;
+  transition: color 150ms ease;
 }
-.ai-meta small {
-  font-weight: 400;
-  color: #8193a0;
-  font-size: 11px;
-  font-family: var(--num-font);
+.think-toggle:hover { color: var(--slate-deep); }
+.think-toggle .think-spark {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--slate-deep);
 }
-.ai-meta::after {
-  content: "";
+.think-toggle .think-label {
   flex: 1;
-  height: 1px;
-  margin-left: 4px;
-  background: linear-gradient(90deg, #d7e2ea 0%, rgba(215, 226, 234, 0.25) 100%);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.think-toggle .think-chev {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: #7b93a5;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.think-card.is-open .think-toggle .think-chev {
+  transform: rotate(180deg);
+}
+.think-body-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+}
+.think-card.is-open .think-body-wrap {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.think-body-inner {
+  overflow: hidden;
+}
+.think-steps {
+  margin: 0 12px 11px 13px;
+  padding: 8px 0 2px 12px;
+  border-top: 1px solid #e4edf4;
+  border-left: 2px solid #9ab7cc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: #516879;
+}
+.think-steps p { margin: 0; }
+
 .ai-prose {
   color: #1e2d38;
   padding-left: 2px;
@@ -852,37 +989,24 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   transition: border-radius 240ms var(--ease-out), box-shadow 240ms var(--ease-out), border-color 200ms ease, padding 220ms ease;
 }
 
-/* Shape A · 同心折刃 (Recommended: sharp vermilion top + 28px concentric bottom corners) */
+/* Shape A · 同心精雕弧底 (Recommended: clean sculpted top + 28px concentric bottom + round send) */
 .composer-dock[data-shape="A"] .composer-shell {
-  padding: 10px 12px 8px;
-  border-radius: 5px 5px 28px 28px;
-  border: 1px solid #b5c7d6;
-  border-top: 2.5px solid var(--red);
+  padding: 11px 13px 9px;
+  border-radius: 20px 20px 28px 28px;
+  border: 1px solid #d2dde6;
   background: #ffffff;
   box-shadow:
-    0 2px 0 rgba(22, 27, 31, 0.88),
-    0 10px 26px rgba(24, 46, 66, 0.085);
-}
-.composer-dock[data-shape="A"] .composer-shell::before {
-  content: "";
-  position: absolute;
-  top: -2.5px;
-  left: 0;
-  width: 28px;
-  height: 6px;
-  background: var(--red);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  pointer-events: none;
+    0 2px 10px rgba(22, 42, 60, 0.05),
+    0 8px 24px rgba(22, 42, 60, 0.065);
 }
 .composer-dock[data-shape="A"] .composer-shell:focus-within {
-  border-color: var(--slate-deep);
-  border-top-color: var(--red-bright);
+  border-color: #8ca8be;
   box-shadow:
-    0 2px 0 #161b1f,
-    0 12px 30px rgba(37, 85, 122, 0.14);
+    0 0 0 3px rgba(37, 85, 122, 0.08),
+    0 10px 28px rgba(22, 42, 60, 0.09);
 }
 .composer-dock[data-shape="A"] .composer-send {
-  border-radius: 7px 7px 20px 7px;
+  border-radius: 50%;
 }
 
 /* Shape B · 浮霜胶囊 (Ultra-clean concentric floating glass pill) */
@@ -890,29 +1014,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   padding: 4px 12px 16px;
 }
 .composer-dock[data-shape="B"] .composer-shell {
-  padding: 11px 13px 8px;
-  border-radius: 22px 22px 28px 28px;
-  border: 1px solid rgba(132, 160, 182, 0.48);
+  padding: 11px 13px 9px;
+  border-radius: 24px 24px 28px 28px;
+  border: 1px solid rgba(140, 166, 186, 0.44);
   background: rgba(255, 255, 255, 0.96);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 10px 30px rgba(25, 48, 70, 0.10),
-    0 2px 6px rgba(25, 48, 70, 0.05);
-}
-.composer-dock[data-shape="B"] .composer-shell::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 34px;
-  height: 2.5px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--red) 0%, var(--slate-deep) 100%);
-  transition: width 220ms var(--spring-soft);
-}
-.composer-dock[data-shape="B"] .composer-shell:focus-within::before {
-  width: 64px;
+    0 10px 30px rgba(25, 48, 70, 0.09),
+    0 2px 6px rgba(25, 48, 70, 0.04);
 }
 .composer-dock[data-shape="B"] .composer-send {
   border-radius: 50%;
@@ -939,8 +1048,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .composer-dock[data-shape="C"] .composer-shell > *:not(.composer-c-svg) { position: relative; z-index: 1; }
 .composer-dock[data-shape="C"] .composer-tools { padding: 4px 6px 0; }
 .composer-dock[data-shape="C"] .composer-send {
-  border-radius: 0;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  border-radius: 50%;
 }
 
 /* Shape D · 无缝书桌底座 (Full-bleed architectural desk tray) */
@@ -952,18 +1060,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: linear-gradient(180deg, #fafcfe 0%, #f3f7fa 100%);
   box-shadow: 0 -8px 24px rgba(24, 46, 66, 0.045);
 }
-.composer-dock[data-shape="D"] .composer-shell::before {
-  content: "";
-  position: absolute;
-  top: -1.5px;
-  left: 18px;
-  width: 68px;
-  height: 2.5px;
-  background: var(--red);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
-}
 .composer-dock[data-shape="D"] .composer-send {
-  border-radius: 10px;
+  border-radius: 50%;
 }
 
 .composer-input-wrap {
@@ -971,7 +1069,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: flex;
   align-items: flex-start;
   padding-bottom: 5px;
-  border-bottom: 1px solid #e6eef4;
+  border-bottom: 1px solid #edf2f6;
 }
 .composer-textarea {
   width: 100%;
@@ -1118,7 +1216,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 
 /* =========================================================
-   #3 REDESIGNED SPRING MODEL PICKER DECK + PROVIDER PUSH
+   #3 REDESIGNED SPRING MODEL PICKER DECK (Clean top, icon gear, icon tags)
    ========================================================= */
 .deck-scrim {
   position: absolute;
@@ -1144,12 +1242,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: flex;
   flex-direction: column;
   background: #ffffff;
-  border-radius: 16px 16px 36px 36px;
-  border: 1px solid #cddbe6;
-  border-top: 2.5px solid var(--red);
+  border-radius: 22px 22px 36px 36px;
+  border: 1px solid rgba(22, 42, 60, 0.10);
   box-shadow:
-    0 -14px 44px rgba(16, 30, 44, 0.22),
-    0 4px 14px rgba(16, 30, 44, 0.12);
+    0 -14px 44px rgba(16, 30, 44, 0.20),
+    0 4px 14px rgba(16, 30, 44, 0.10);
   overflow: hidden;
   transform: translate3d(0, 112%, 0) scale(0.96);
   transform-origin: center bottom;
@@ -1171,32 +1268,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   width: 36px;
   height: 4px;
   border-radius: 99px;
-  background: #c5d3de;
-}
-
-/* Dual-page horizontal slider inside the deck: Models <-> Providers */
-.deck-viewport {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  position: relative;
-}
-.deck-track {
-  display: flex;
-  width: 200%;
-  height: 100%;
-  transform: translate3d(0%, 0, 0);
-  transition: transform 380ms var(--spring-soft);
-}
-.deck-track.show-providers {
-  transform: translate3d(-50%, 0, 0);
-}
-.deck-page {
-  width: 50%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  background: #cfdbe5;
 }
 
 .deck-head {
@@ -1227,22 +1299,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   letter-spacing: 0.01em;
 }
 
-.deck-provider-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  background: #eef4f9;
-  border: 1px solid #c7d7e4;
+/* Icon-only settings gear trigger -> navigates to dedicated AI Provider Settings page */
+.deck-gear-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #f2f6fa;
+  border: 1px solid #dbe5ee;
   color: var(--slate-deep);
-  font-size: 12px;
-  font-weight: 650;
-  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
   transition: transform 180ms var(--spring-pop), background 140ms ease, color 140ms ease;
 }
-.deck-provider-btn:hover { background: var(--slate-deep); color: #ffffff; }
-.deck-provider-btn:active { transform: scale(0.93); }
+.deck-gear-btn:hover { background: #e6eff6; color: var(--ink); }
+.deck-gear-btn:active { transform: scale(0.9); }
 
 .deck-search-wrap {
   flex: none;
@@ -1280,11 +1350,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .deck-sec-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin: 12px 2px 7px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--muted);
 }
 .deck-sec-label:first-child { margin-top: 2px; }
@@ -1329,6 +1398,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .pin-chip .m-info small {
   display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 /* Grouped list container */
@@ -1363,8 +1433,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: var(--red);
 }
 .model-row .m-icon {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   flex: none;
   display: grid;
   place-items: center;
@@ -1372,7 +1442,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border: 1px solid #e2eaf1;
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
 }
-.model-row .m-icon svg { width: 20px; height: 20px; display: block; }
+.model-row .m-icon svg { width: 21px; height: 21px; display: block; }
 .model-row .m-copy { flex: 1; min-width: 0; }
 .model-row .m-name {
   display: block;
@@ -1384,28 +1454,47 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   white-space: nowrap;
 }
 .model-row.is-selected .m-name { color: var(--slate-deep); }
-.model-row .m-caps {
+
+/* Exact ModelAttributeTags icon pills matching formal ProviderModelForm.tsx */
+.pm-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.pm-tags span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 2px;
-  color: #6b8498;
-  font-size: 10.5px;
+  gap: 2.5px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: #f1f4f6;
+  color: #397cb7;
+  line-height: 1;
 }
-.cap-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 5px;
-  background: #eef4f8;
-  color: #46667e;
-  font-size: 10px;
-  font-weight: 600;
+.pm-tags svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  flex: none;
 }
+.pm-tags .pm-type {
+  color: #d73520;
+  background: #fff1eb;
+}
+.pm-tags .pm-outputs svg:first-child {
+  color: #d73520;
+}
+.pm-tags .pm-abilities {
+  color: #7c5674;
+  background: linear-gradient(110deg, #fff6f2, #f4f6fd 85%);
+}
+
 .model-row .m-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: none;
 }
 .m-check {
@@ -1437,75 +1526,178 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Provider Settings page inside the deck */
-.prov-back-btn {
-  width: 32px; height: 32px;
-  display: grid; place-items: center;
-  color: var(--slate-deep);
-  background: #f0f5f9;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+/* =========================================================
+   VIEW 4 · DEDICATED FULL-SCREEN AI PROVIDER SETTINGS PAGE
+   (Original AiProviderDialog layout, fixed red / spacing + large full-screen icons)
+   ========================================================= */
+.providers-view {
+  background: #f5f7fa;
+  padding-top: 36px;
 }
-.prov-card {
+.prov-page-head {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 12px;
-  text-align: left;
+  gap: 4px;
+  min-height: 54px;
+  padding: 6px 10px;
   background: #ffffff;
-  border: 1px solid #dde6ee;
-  border-bottom: 1.5px solid #c5d3df;
-  margin-bottom: 8px;
-  transition: transform 160ms var(--spring-pop), border-color 140ms;
+  border-bottom: 1.5px solid #cbd7e2;
 }
-.prov-card:hover { border-color: #96b0c5; }
-.prov-card:active { transform: scale(0.985); }
-.prov-card .p-mark {
-  width: 34px; height: 34px; flex: none;
-  display: grid; place-items: center;
-  background: #f4f8fb; border: 1px solid #dfe8f0;
+.prov-head-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--slate-deep);
+  border-radius: 8px;
+  transition: background 140ms ease, transform 150ms var(--spring-pop);
 }
-.prov-card .p-mark svg { width: 21px; height: 21px; display: block; }
-.prov-card .p-mid { flex: 1; min-width: 0; }
-.prov-card strong { display: block; font-size: 14px; color: var(--ink); }
-.prov-card small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.prov-card .p-bal { font-family: var(--num-font); font-size: 13px; font-weight: 700; color: var(--red); margin-right: 4px; }
-
-.prov-detail-box {
-  border: 1px solid #d9e4ed;
-  background: #f9fbfd;
-  padding: 13px;
+.prov-head-btn:hover { background: #eef4f9; }
+.prov-head-btn:active { transform: scale(0.92); }
+/* Fixed red / spacing: clean flex element with explicit left clearance so arrow NEVER overlaps it */
+.prov-head-slash {
+  flex: none;
+  width: 4.5px;
+  height: 17px;
+  margin: 0 7px 0 4px;
+  background: var(--red-bright);
+  transform: skewX(-18deg);
+}
+.prov-page-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prov-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 28px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
+}
+.prov-filter-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 13px;
+  background: #ffffff;
+  border: 1px solid #c9d7e3;
+  color: var(--muted);
+}
+.prov-filter-box input {
+  width: 100%; border: 0; outline: none; background: transparent;
+  font-size: 14px; color: var(--ink);
+}
+/* Full-screen spacious provider list with large, bold 48px icons */
+.prov-full-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d5e0ea;
+  border-bottom: 1.5px solid #bdcdda;
+  background: #ffffff;
+}
+.prov-full-row {
+  width: 100%;
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 15px;
+  text-align: left;
+  background: #ffffff;
+  transition: background 140ms ease, transform 150ms var(--spring-pop);
+}
+.prov-full-row + .prov-full-row {
+  border-top: 1px solid #e7eef4;
+}
+.prov-full-row:hover { background: #f8fbfd; }
+.prov-full-row:active { transform: scale(0.99); }
+.prov-full-row .p-mark {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #f4f8fb;
+  border: 1px solid #dce6ef;
+}
+.prov-full-row .p-mark svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+.prov-full-row .p-mid {
+  flex: 1;
+  min-width: 0;
+}
+.prov-full-row strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.prov-full-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.prov-full-row .p-bal {
+  font-family: var(--num-font);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--red);
+  margin-right: 2px;
+}
+
+.prov-detail-box {
+  border: 1px solid #d5e0ea;
+  background: #ffffff;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
 }
 .prov-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border-bottom: 1px solid #dce5ed;
-  margin: -13px -13px 2px;
+  margin: -14px -14px 2px;
   background: #ffffff;
 }
 .prov-tabs button {
-  height: 38px;
-  font-size: 12.5px;
+  height: 42px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   border-bottom: 2px solid transparent;
 }
 .prov-tabs button.is-on {
   color: var(--slate-deep);
-  border-bottom-color: var(--red);
+  border-bottom-color: var(--red-bright);
 }
-.prov-field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+.prov-field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
 .prov-field input {
-  width: 100%; height: 36px; padding: 0 10px;
-  border: 1px solid #c9d7e3; background: #ffffff;
-  font-size: 13px; color: var(--ink); outline: none;
+  width: 100%; height: 40px; padding: 0 11px;
+  border: 1px solid #c9d7e3; background: #f8fbfd;
+  font-size: 13.5px; color: var(--ink); outline: none;
 }
 
 /* =========================================================
-   #6 ANCHORED SPOTLIGHT LONG-PRESS MENU (紧贴点击位置)
+   #6 ANCHORED SPOTLIGHT LONG-PRESS MENU (Clean border, 24h timestamp)
    ========================================================= */
 .msg-spotlight-scrim {
   position: absolute;
@@ -1526,17 +1718,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .anchored-menu {
   position: absolute;
   z-index: 72;
-  width: 178px;
+  width: 198px;
   background: rgba(255, 255, 255, 0.98);
-  border: 1px solid #c5d5e2;
-  border-top: 2.5px solid var(--red);
-  border-radius: 10px;
+  border: 1px solid rgba(22, 42, 60, 0.11);
+  border-radius: 12px;
   box-shadow:
-    0 16px 38px rgba(17, 34, 49, 0.20),
-    0 3px 10px rgba(17, 34, 49, 0.08);
+    0 14px 36px rgba(17, 34, 49, 0.17),
+    0 2px 8px rgba(17, 34, 49, 0.07);
   overflow: hidden;
   opacity: 0;
-  transform: scale(0.84);
+  transform: scale(0.86);
   pointer-events: none;
   transition: opacity 160ms ease, transform 240ms var(--spring-pop);
 }
@@ -1546,26 +1737,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   pointer-events: auto;
 }
 .anchored-menu-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px 7px;
+  padding: 9px 12px 8px;
   font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  background: #f7fafc;
-  border-bottom: 1px solid #e7eff5;
+  font-weight: 550;
+  color: #6b7f90;
+  background: #f8fafc;
+  border-bottom: 1px solid #ebf0f5;
   font-family: var(--num-font);
-}
-.anchored-menu-time::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: var(--slate-deep);
-  transform: rotate(45deg);
+  white-space: nowrap;
 }
 .anchored-menu-list {
-  padding: 4px;
+  padding: 5px;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -1576,7 +1758,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   gap: 10px;
   height: 39px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: 7px;
   color: #1f3342;
   font-size: 13.5px;
   font-weight: 500;
@@ -1856,29 +2038,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   color: var(--t-ink);
   letter-spacing: 0.01em;
 }
-.font-card .fc-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
 .font-card strong {
   font-size: 12.5px;
-  font-weight: 650;
-  color: var(--t-ink);
-}
-.font-card small {
-  font-size: 10.5px;
+  font-weight: 600;
   color: var(--t-muted);
 }
-.font-card.is-full {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px;
+.font-card.is-selected strong {
+  color: var(--t-ink);
 }
-.font-card.is-full .fc-sample { font-size: 17px; }
 
 /* Custom precision sliders (no ugly default blue knobs) */
 .slider-group-card {
@@ -2059,9 +2226,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
     <div class="rail-card">
       <div class="rail-head"><span><em>01</em>页面视图</span><small>设置实时联动学习室</small></div>
-      <div class="seg-pair">
-        <button type="button" class="rail-btn is-accent" id="navToRoom">学习室实景</button>
-        <button type="button" class="rail-btn" id="navToTypo">设置 · 字体排版</button>
+      <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
+        <button type="button" class="rail-btn is-accent" id="navToRoom">学习室</button>
+        <button type="button" class="rail-btn" id="navToProviders">提供方设置</button>
+        <button type="button" class="rail-btn" id="navToTypo">字体排版</button>
       </div>
       <div class="trail-box" aria-label="返回路径状态">
         <span class="trail-step" id="trailPlan">计划</span>
@@ -2073,33 +2241,38 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>02</em>顶部安全区对照</span><small>双倍叠加 vs 修复后</small></div>
+      <div class="rail-head"><span><em>02</em>标题框与安全区</span><small>3 款重设计标题框</small></div>
+      <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
+        <button type="button" class="rail-btn is-active" data-pick-title="T1">切角铭框</button>
+        <button type="button" class="rail-btn" data-pick-title="T2">开放角标</button>
+        <button type="button" class="rail-btn" data-pick-title="T3">双色底轨</button>
+      </div>
       <div class="seg-pair">
-        <button type="button" class="rail-btn is-active" id="safeFixedBtn">修复后（单倍）</button>
+        <button type="button" class="rail-btn is-active" id="safeFixedBtn">安全区修复</button>
         <button type="button" class="rail-btn" id="safeBugBtn">旧版双倍空白</button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>03</em>输入框形态</span><small>避让 44px 物理屏角</small></div>
+      <div class="rail-head"><span><em>03</em>输入框形态</span><small>已改纯圆发送键</small></div>
       <div class="shape-grid">
         <button type="button" class="shape-opt is-active" data-pick-shape="A">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M2 3 H114 V10 Q114 20 102 20 H14 Q2 20 2 10 Z" fill="#fff" stroke="#7d99ae" stroke-width="1.2"/><path d="M2 3 H114" stroke="#d73520" stroke-width="2.2"/><path d="M2 3 H20 L16 6 H2 Z" fill="#d73520"/></svg>
-          <strong>A · 同心折刃 <span class="badge-rec">推荐</span></strong>
-          <span>红顶锐上沿 + 28px 同心圆底</span>
+          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><rect x="2" y="2" width="112" height="18" rx="9" fill="#fff" stroke="#8da6b9" stroke-width="1.2"/><circle cx="104" cy="11" r="4.5" fill="#d73520"/></svg>
+          <strong>A · 同心精雕弧底 <span class="badge-rec">推荐</span></strong>
+          <span>纯净上肩 + 28px 同心圆底</span>
         </button>
         <button type="button" class="shape-opt" data-pick-shape="B">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><rect x="3" y="2" width="110" height="18" rx="9" fill="#fff" stroke="#8aa4b8" stroke-width="1.2"/><line x1="46" y1="2" x2="70" y2="2" stroke="#d73520" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><rect x="4" y="2" width="108" height="18" rx="9" fill="#fff" stroke="#9ab0c2" stroke-width="1.2"/><circle cx="102" cy="11" r="4.5" fill="#d73520"/></svg>
           <strong>B · 浮霜胶囊</strong>
-          <span>悬浮全圆角轻盈白卡</span>
+          <span>更轻悬全圆角白卡</span>
         </button>
         <button type="button" class="shape-opt" data-pick-shape="C">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M2 3 H114 V12 L105 20 H11 L2 12 Z" fill="#fff" stroke="#161b1f" stroke-width="1.3"/><path d="M2 3 H114" stroke="#d73520" stroke-width="2.2"/></svg>
+          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M2 3 H114 V12 L105 20 H11 L2 12 Z" fill="#fff" stroke="#161b1f" stroke-width="1.3"/><circle cx="101" cy="11" r="4.2" fill="#d73520"/></svg>
           <strong>C · 45° 战术切角</strong>
           <span>首页同源双斜切避角</span>
         </button>
         <button type="button" class="shape-opt" data-pick-shape="D">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M0 4 H116 V22 H0 Z" fill="#f5f8fb"/><line x1="0" y1="4" x2="116" y2="4" stroke="#c3d2df" stroke-width="1.2"/><line x1="8" y1="4" x2="36" y2="4" stroke="#d73520" stroke-width="2.2"/></svg>
+          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M0 4 H116 V22 H0 Z" fill="#f5f8fb"/><line x1="0" y1="4" x2="116" y2="4" stroke="#c3d2df" stroke-width="1.2"/><circle cx="104" cy="13" r="4.2" fill="#d73520"/></svg>
           <strong>D · 无缝底座</strong>
           <span>满宽贴底自然融于屏角</span>
         </button>
@@ -2111,12 +2284,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>04</em>实操演示</span><small>也可直接在手机屏内操作</small></div>
+      <div class="rail-head"><span><em>04</em>实操演示</span><small>也可直接在手机屏内点按</small></div>
       <div class="action-grid">
-        <button type="button" class="rail-btn" id="demoSwipeBack">左滑回入口</button>
-        <button type="button" class="rail-btn" id="demoModelDeck">打开模型舱</button>
-        <button type="button" class="rail-btn" id="demoPressTop">长按上方消息</button>
-        <button type="button" class="rail-btn" id="demoPressBot">长按下方消息</button>
+        <button type="button" class="rail-btn" id="demoThinkToggle">展开思考过程</button>
+        <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
+        <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
+        <button type="button" class="rail-btn" id="demoPressBot">长按今日消息</button>
+        <button type="button" class="rail-btn" id="demoSwipeBack" style="grid-column:1/-1">左滑返回学习室入口</button>
       </div>
     </div>
   </aside>
@@ -2179,15 +2353,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
           <button type="button" class="room-icon-btn" id="roomBackBtn" aria-label="返回学习室入口">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <h1 class="room-c1-title" id="roomC1Title">
-            <svg viewBox="0 0 184 60" preserveAspectRatio="none" aria-hidden="true">
-              <g transform="scale(1 .82)">
-                <path fill="#D73520" d="M0 51 L17 8 L184 0 L168 59 L164 50 L177 8 L20 17Z"/>
-                <path fill="#161B1F" d="M0 60 L11 55 L10 63 L164 50 L177 25 L168 59 L8 72 L9 63 L0 64Z"/>
-              </g>
-            </svg>
-            <span id="roomTitleText">理解变化率</span>
-          </h1>
+          <div class="room-title-wrap">
+            <h1 class="room-title-badge" id="roomC1Title" data-title-style="T1">
+              <i class="rt-slash" aria-hidden="true"></i>
+              <span id="roomTitleText">理解变化率</span>
+            </h1>
+          </div>
           <button type="button" class="room-icon-btn" id="roomMoreBtn" aria-label="对话更多操作">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
           </button>
@@ -2198,14 +2369,28 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
         <!-- Messages -->
         <div class="room-messages" id="roomMessages">
-          <article class="msg-user" data-msg-id="u1" data-time="今天 23:12">
+          <article class="msg-user" data-msg-id="u1" data-ts="2026-11-27T21:08:45">
             <div class="user-bubble">
               <div class="msg-body-text">为什么说曲线的切线斜率，就是这一瞬间的速度？</div>
             </div>
           </article>
 
           <article class="msg-ai">
-            <div class="ai-meta"><span>老师</span><small>23:12</small></div>
+            <div class="think-card" data-think-card="t1">
+              <button type="button" class="think-toggle" aria-expanded="false">
+                <svg class="think-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                <span class="think-label">思考了 8 秒</span>
+                <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="think-body-wrap">
+                <div class="think-body-inner">
+                  <div class="think-steps">
+                    <p>1. 先从直觉最强的匀速直线运动切入，把「斜率」和「速度」直接对应起来，避免一开始就抛极限符号。</p>
+                    <p>2. 再过渡到变速运动，用相隔 Δt 的割线表示平均速度，为下一步把 Δt 缩到极小埋下铺垫。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="ai-prose msg-body-text">
               <p>先看直路上的匀速运动：路程随时间画出来是一条直线，<strong>斜率</strong>就是「走过的距离 ÷ 花掉的时间」，也就是速度。</p>
               <p>如果速度一直在变，路程曲线会弯起来。此时任取相隔 <span class="ai-inline-math">Δt</span> 的两点连成割线，它的斜率代表这段时间里的<strong>平均速度</strong>。</p>
@@ -2217,14 +2402,29 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
             </div>
           </article>
 
-          <article class="msg-user" data-msg-id="u2" data-time="今天 23:15">
+          <article class="msg-user" data-msg-id="u2" data-ts="today:23:15:22">
             <div class="user-bubble">
               <div class="msg-body-text">能举一个具体数字的例子，看看 Δt 缩小时会发生什么吗？</div>
             </div>
           </article>
 
           <article class="msg-ai">
-            <div class="ai-meta"><span>老师</span><small>23:15</small></div>
+            <div class="think-card" data-think-card="t2">
+              <button type="button" class="think-toggle" aria-expanded="false">
+                <svg class="think-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                <span class="think-label">思考了 12 秒</span>
+                <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="think-body-wrap">
+                <div class="think-body-inner">
+                  <div class="think-steps">
+                    <p>1. 选自由落体近似公式 s(t) = 5t²，在 t = 2 处取三组递减步长 1.0s、0.1s、0.01s。</p>
+                    <p>2. 分别算平均速度 25.0 → 20.5 → 20.05 m/s，让学生一眼看出数值稳定逼近 20 m/s。</p>
+                    <p>3. 回归几何图像，把数值极限和割线贴合切线串联收束。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="ai-prose msg-body-text">
               <p>设物体下落的路程满足 <span class="ai-inline-math">s(t) = 5t²</span>，我们观察 <span class="ai-inline-math">t = 2</span> 秒附近的平均速度：</p>
               <div class="ai-formula-card">t ∈ [2, 3.0] → v = (45 - 20) / 1.0 = 25.0 m/s
@@ -2239,7 +2439,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
             </div>
           </article>
 
-          <article class="msg-user" data-msg-id="u3" data-time="今天 23:18">
+          <article class="msg-user" data-msg-id="u3" data-ts="today:23:18:06">
             <div class="user-bubble">
               <div class="msg-body-text">明白了，那导数其实就是把这种极限过程写成函数对吧？</div>
             </div>
@@ -2380,47 +2580,58 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       </section>
 
       <!-- =======================================================
-           #3 SPRING MODEL PICKER DECK + PROVIDER SETTINGS VIEW
+           VIEW 4 · DEDICATED FULL-SCREEN AI PROVIDER SETTINGS PAGE
+           ======================================================= -->
+      <section class="app-view providers-view is-hidden" id="providersView" aria-label="模型提供方设置">
+        <header class="prov-page-head">
+          <button type="button" class="prov-head-btn" id="providersBackBtn" aria-label="返回">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          </button>
+          <i class="prov-head-slash" aria-hidden="true"></i>
+          <h2 id="provPageTitle">模型提供方</h2>
+          <div id="provHeadTools" style="display:flex;align-items:center;gap:2px">
+            <button type="button" class="prov-head-btn" aria-label="统一内置工具" data-toast="统一内置工具">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            </button>
+            <button type="button" class="prov-head-btn" aria-label="排序提供方" data-toast="拖动调整提供方顺序">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+            </button>
+            <button type="button" class="prov-head-btn" aria-label="导入提供方" data-toast="导入提供方配置">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+            </button>
+            <button type="button" class="prov-head-btn" aria-label="添加提供方" data-toast="添加新的模型提供方">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="prov-page-scroll">
+          <label class="prov-filter-box" id="provFilterBox">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="provSearchInput" placeholder="搜索提供方" aria-label="搜索提供方" />
+          </label>
+          <div id="providerListScroll"></div>
+        </div>
+      </section>
+
+      <!-- =======================================================
+           #3 SPRING MODEL PICKER DECK
            ======================================================= -->
       <div class="deck-scrim" id="deckScrim"></div>
       <section class="model-deck" id="modelDeck" role="dialog" aria-modal="true" aria-label="选择模型">
         <div class="deck-handle-bar" id="deckHandle" aria-label="下拉收起"><span></span></div>
-        <div class="deck-viewport">
-          <div class="deck-track" id="deckTrack">
-            <!-- Subpage A: Model Selection -->
-            <div class="deck-page">
-              <header class="deck-head">
-                <div class="deck-title-group"><i aria-hidden="true"></i><h3>选择模型</h3></div>
-                <button type="button" class="deck-provider-btn" id="openProvidersBtn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-                  <span>提供方设置</span>
-                </button>
-              </header>
-              <div class="deck-search-wrap">
-                <label class="deck-search">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input type="search" id="modelSearchInput" placeholder="搜索模型或提供方" aria-label="搜索模型或提供方" />
-                </label>
-              </div>
-              <div class="deck-scroll" id="modelListScroll"></div>
-            </div>
-
-            <!-- Subpage B: AI Provider Settings pushed directly from Model Deck -->
-            <div class="deck-page">
-              <header class="deck-head">
-                <div class="deck-title-group">
-                  <button type="button" class="prov-back-btn" id="backToModelsBtn" aria-label="返回模型选择">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                  </button>
-                  <i aria-hidden="true"></i>
-                  <h3 id="provHeaderTitle">AI 提供方</h3>
-                </div>
-                <button type="button" class="deck-provider-btn" id="provActionBtn">＋ 添加</button>
-              </header>
-              <div class="deck-scroll" id="providerListScroll"></div>
-            </div>
-          </div>
+        <header class="deck-head">
+          <div class="deck-title-group"><i aria-hidden="true"></i><h3>选择模型</h3></div>
+          <button type="button" class="deck-gear-btn" id="openProvidersBtn" aria-label="模型提供方设置" title="模型提供方设置">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+        </header>
+        <div class="deck-search-wrap">
+          <label class="deck-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="modelSearchInput" placeholder="搜索模型或提供方" aria-label="搜索模型或提供方" />
+          </label>
         </div>
+        <div class="deck-scroll" id="modelListScroll"></div>
       </section>
 
       <!-- =======================================================
@@ -2428,7 +2639,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
            ======================================================= -->
       <div class="msg-spotlight-scrim" id="msgSpotlightScrim"></div>
       <div class="anchored-menu" id="anchoredMenu" role="menu" aria-label="消息操作">
-        <div class="anchored-menu-time" id="anchoredMenuTime">今天 23:18</div>
+        <div class="anchored-menu-time" id="anchoredMenuTime">今天 23:18:06</div>
         <div class="anchored-menu-list">
           <button type="button" class="anchored-menu-item" role="menuitem" data-msg-act="copy">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -2498,77 +2709,97 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${idPrefix}${id})`);
   }
 
+  /* Exact Lucide SVG icons matching formal ProviderModelForm.tsx ModelAttributeTags */
+  const ATTR_SVGS = {
+    chat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+    in: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg>`,
+    out: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></svg>`,
+    text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>`,
+    image: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+    audio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`,
+    reasoning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>`,
+    tools: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+  };
+
+  function renderAttrTags(m) {
+    const inIcons = m.inputs.map(k => ATTR_SVGS[k] || "").join("");
+    const outIcons = m.outputs.map(k => ATTR_SVGS[k] || "").join("");
+    const abilHtml = m.abilities.map(k => `<span class="pm-abilities" aria-label="${k}">${ATTR_SVGS[k] || ""}</span>`).join("");
+    return `<span class="pm-tags">
+      <span class="pm-type" aria-label="对话">${ATTR_SVGS.chat}</span>
+      <span class="pm-inputs" aria-label="输入模态">${ATTR_SVGS.in}${inIcons}</span>
+      <span class="pm-outputs" aria-label="输出模态">${ATTR_SVGS.out}${outIcons}</span>
+      ${abilHtml}
+    </span>`;
+  }
+
   /* =========================================================
-     DATA: MODELS, PROVIDERS & CURATED TYPOGRAPHY PRESETS
+     DATA: USER-CONFIGURED PROVIDERS, MODELS & 4 READING FONTS
      ========================================================= */
-  const MODELS = [
-    { id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", short: "Claude Sonnet", providerId: "anthropic", provider: "Anthropic", brand: "claude", fav: true, caps: ["推理", "视觉", "工具"] },
-    { id: "deepseek-v3", name: "DeepSeek V3", short: "DeepSeek V3", providerId: "deepseek", provider: "DeepSeek", brand: "deepseek", fav: true, caps: ["推理", "工具"] },
-    { id: "gpt-5.2", name: "GPT-5.2", short: "GPT-5.2", providerId: "openai", provider: "OpenAI", brand: "openai", fav: true, caps: ["推理", "视觉", "工具"] },
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", short: "Gemini Pro", providerId: "google", provider: "Google", brand: "gemini", fav: true, caps: ["推理", "视觉"] },
-    { id: "qwen3-max", name: "Qwen3 Max", short: "Qwen3 Max", providerId: "qwen", provider: "通义千问", brand: "qwen", fav: false, caps: ["推理", "工具"] },
-    { id: "kimi-k2", name: "Kimi K2", short: "Kimi K2", providerId: "kimi", provider: "月之暗面", brand: "kimi", fav: false, caps: ["推理", "工具"] },
-    { id: "glm-4.5", name: "GLM-4.5", short: "GLM-4.5", providerId: "zhipu", provider: "智谱", brand: "zhipu", fav: false, caps: ["视觉", "工具"] },
-    { id: "doubao-1.6", name: "豆包 1.6 Pro", short: "豆包 Pro", providerId: "doubao", provider: "豆包", brand: "doubao", fav: false, caps: ["视觉"] },
-    { id: "grok-3", name: "Grok 3", short: "Grok 3", providerId: "xai", provider: "xAI", brand: "grok", fav: false, caps: ["推理"] },
+  const PROVIDERS = [
+    { id: "my-relay", name: "我的主力中转", brand: "claude", enabled: true, count: 2, balance: "$18.40", endpoint: "https://relay.example.com/v1" },
+    { id: "deepseek-official", name: "DeepSeek 官方", brand: "deepseek", enabled: true, count: 2, balance: "¥42.80", endpoint: "https://api.deepseek.com" },
+    { id: "openrouter", name: "OpenRouter", brand: "gemini", enabled: true, count: 2, balance: "$12.50", endpoint: "https://openrouter.ai/api/v1" },
+    { id: "siliconflow", name: "硅基流动", brand: "qwen", enabled: true, count: 2, balance: "¥26.00", endpoint: "https://api.siliconflow.cn/v1" },
+    { id: "moonshot", name: "月之暗面", brand: "kimi", enabled: true, count: 1, balance: "¥15.20", endpoint: "https://api.moonshot.cn/v1" },
+    { id: "openai-direct", name: "OpenAI 直连", brand: "openai", enabled: false, count: 0, balance: "", endpoint: "https://api.openai.com/v1" },
+    { id: "zhipu-preset", name: "智谱开放平台", brand: "zhipu", enabled: false, count: 0, balance: "", endpoint: "https://open.bigmodel.cn/api/paas/v4" },
+    { id: "doubao-preset", name: "火山方舟 · 豆包", brand: "doubao", enabled: false, count: 0, balance: "", endpoint: "https://ark.cn-beijing.volces.com/api/v3" },
+    { id: "xai-preset", name: "xAI", brand: "grok", enabled: false, count: 0, balance: "", endpoint: "https://api.x.ai/v1" },
   ];
 
-  const PROVIDERS = [
-    { id: "anthropic", name: "Anthropic", brand: "claude", enabled: true, count: 2, balance: "$18.40", endpoint: "https://api.anthropic.com" },
-    { id: "deepseek", name: "DeepSeek", brand: "deepseek", enabled: true, count: 2, balance: "¥42.80", endpoint: "https://api.deepseek.com" },
-    { id: "openai", name: "OpenAI", brand: "openai", enabled: true, count: 3, balance: "$12.50", endpoint: "https://api.openai.com/v1" },
-    { id: "google", name: "Google", brand: "gemini", enabled: true, count: 2, balance: "", endpoint: "https://generativelanguage.googleapis.com" },
-    { id: "qwen", name: "通义千问", brand: "qwen", enabled: true, count: 2, balance: "¥26.00", endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1" },
-    { id: "kimi", name: "月之暗面", brand: "kimi", enabled: true, count: 1, balance: "¥15.20", endpoint: "https://api.moonshot.cn/v1" },
-    { id: "zhipu", name: "智谱", brand: "zhipu", enabled: true, count: 2, balance: "", endpoint: "https://open.bigmodel.cn/api/paas/v4" },
+  // Note: `provider` dynamically comes from the user's configured provider profile name, NEVER hardcoded company name
+  const MODELS = [
+    { id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", short: "Claude Sonnet", providerId: "my-relay", brand: "claude", fav: true, inputs: ["text", "image"], outputs: ["text"], abilities: ["reasoning", "tools"] },
+    { id: "gpt-5.2", name: "GPT-5.2", short: "GPT-5.2", providerId: "my-relay", brand: "openai", fav: true, inputs: ["text", "image", "audio"], outputs: ["text"], abilities: ["reasoning", "tools"] },
+    { id: "deepseek-v3", name: "DeepSeek V3", short: "DeepSeek V3", providerId: "deepseek-official", brand: "deepseek", fav: true, inputs: ["text"], outputs: ["text"], abilities: ["reasoning", "tools"] },
+    { id: "deepseek-r1", name: "DeepSeek R1", short: "DeepSeek R1", providerId: "deepseek-official", brand: "deepseek", fav: false, inputs: ["text"], outputs: ["text"], abilities: ["reasoning"] },
+    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", short: "Gemini Pro", providerId: "openrouter", brand: "gemini", fav: true, inputs: ["text", "image", "audio"], outputs: ["text"], abilities: ["reasoning", "tools"] },
+    { id: "grok-3", name: "Grok 3", short: "Grok 3", providerId: "openrouter", brand: "grok", fav: false, inputs: ["text", "image"], outputs: ["text"], abilities: ["reasoning"] },
+    { id: "qwen3-max", name: "Qwen3 Max", short: "Qwen3 Max", providerId: "siliconflow", brand: "qwen", fav: false, inputs: ["text", "image"], outputs: ["text"], abilities: ["reasoning", "tools"] },
+    { id: "glm-4.5", name: "GLM-4.5", short: "GLM-4.5", providerId: "siliconflow", brand: "zhipu", fav: false, inputs: ["text", "image"], outputs: ["text"], abilities: ["tools"] },
+    { id: "kimi-k2", name: "Kimi K2", short: "Kimi K2", providerId: "moonshot", brand: "kimi", fav: false, inputs: ["text"], outputs: ["text"], abilities: ["reasoning", "tools"] },
   ];
+
+  function providerNameOf(providerId) {
+    const p = PROVIDERS.find(x => x.id === providerId);
+    return p ? p.name : providerId;
+  }
 
   const FONT_PRESETS = [
     {
       id: "editorial-serif",
       name: "书卷衬线",
-      sub: "类 Claude 书卷感",
       sample: "学海无涯 Aa",
       stack: '"Source Serif 4", "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", Georgia, serif',
     },
     {
       id: "lxgw-wenkai",
       name: "清雅文楷",
-      sub: "温润手写笔记",
       sample: "学海无涯 Aa",
       stack: '"LXGW WenKai", "Newsreader", "Kaiti SC", "STKaiti", "KaiTi", serif',
     },
     {
       id: "modern-sans",
       name: "现代无衬",
-      sub: "干练清晰界面",
       sample: "学海无涯 Aa",
       stack: '"Plus Jakarta Sans", "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif',
     },
     {
       id: "classic-editorial",
       name: "典籍仿宋",
-      sub: "清瘦精读排印",
       sample: "学海无涯 Aa",
       stack: '"Newsreader", "STFangsong", "FangSong", "Noto Serif SC", "Noto Serif CJK SC", serif',
-    },
-    {
-      id: "precision-mono",
-      name: "精工等宽",
-      sub: "公式与代码严格对齐",
-      sample: "lim Δs / Δt · 学海",
-      stack: '"JetBrains Mono", "Noto Sans Mono CJK SC", "Cascadia Mono", Consolas, monospace',
-      full: true,
     },
   ];
 
   const state = {
-    view: "room", // "room" | "hub" | "typo"
+    view: "room", // "room" | "hub" | "typo" | "providers"
     oldSafeBug: false,
+    titleStyle: "T1",
     shape: "A",
     selectedModelId: "claude-sonnet-4-5",
     deckOpen: false,
-    deckPage: "models", // "models" | "providers"
     activeProviderDetail: null,
     typoNight: false,
     typoSample: "prose",
@@ -2581,6 +2812,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const hubView = document.getElementById("hubView");
   const roomView = document.getElementById("roomView");
   const typoView = document.getElementById("typoView");
+  const providersView = document.getElementById("providersView");
+  const roomTitleBadge = document.getElementById("roomC1Title");
   const roomTitleText = document.getElementById("roomTitleText");
   const roomMessages = document.getElementById("roomMessages");
   const composerDock = document.getElementById("composerDock");
@@ -2594,11 +2827,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const deckScrim = document.getElementById("deckScrim");
   const modelDeck = document.getElementById("modelDeck");
   const deckHandle = document.getElementById("deckHandle");
-  const deckTrack = document.getElementById("deckTrack");
   const modelSearchInput = document.getElementById("modelSearchInput");
   const modelListScroll = document.getElementById("modelListScroll");
   const providerListScroll = document.getElementById("providerListScroll");
-  const provHeaderTitle = document.getElementById("provHeaderTitle");
+  const provPageTitle = document.getElementById("provPageTitle");
+  const provHeadTools = document.getElementById("provHeadTools");
+  const provFilterBox = document.getElementById("provFilterBox");
+  const provSearchInput = document.getElementById("provSearchInput");
   const msgSpotlightScrim = document.getElementById("msgSpotlightScrim");
   const anchoredMenu = document.getElementById("anchoredMenu");
   const anchoredMenuTime = document.getElementById("anchoredMenuTime");
@@ -2607,6 +2842,30 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const phoneToast = document.getElementById("phoneToast");
   const shareOverlay = document.getElementById("shareOverlay");
   const shareExcerpt = document.getElementById("shareExcerpt");
+
+  /* Exact 24-hour timestamp formatter:
+     - Today -> "今天 HH:MM:SS"
+     - Earlier day -> "YYYY年M月D日 HH:MM:SS" */
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function formatMsgTimestamp(raw) {
+    if (!raw) {
+      const now = new Date();
+      return `今天 ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    }
+    if (raw.startsWith("today:")) {
+      return `今天 ${raw.slice(6)}`;
+    }
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const hms = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    if (sameDay) return `今天 ${hms}`;
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${hms}`;
+  }
 
   /* Toast helper */
   let toastTimer = 0;
@@ -2622,7 +2881,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     document.getElementById("trailPlan").classList.remove("is-here");
     document.getElementById("trailHub").classList.toggle("is-here", state.view === "hub");
     document.getElementById("trailRoom").classList.toggle("is-here", state.view === "room");
-    document.getElementById("navToRoom").classList.toggle("is-accent", state.view !== "typo");
+    document.getElementById("navToRoom").classList.toggle("is-accent", state.view === "room" || state.view === "hub");
+    document.getElementById("navToProviders").classList.toggle("is-accent", state.view === "providers");
     document.getElementById("navToTypo").classList.toggle("is-accent", state.view === "typo");
   }
 
@@ -2635,8 +2895,23 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     hubView.classList.toggle("is-hidden", next !== "hub");
     roomView.classList.toggle("is-hidden", next !== "room");
     typoView.classList.toggle("is-hidden", next !== "typo");
+    providersView.classList.toggle("is-hidden", next !== "providers");
     phoneScreen.classList.toggle("is-night-view", next === "typo" && state.typoNight);
+    if (next === "providers") {
+      state.activeProviderDetail = null;
+      provSearchInput.value = "";
+      renderProviders();
+    }
     syncTrail();
+  }
+
+  function setTitleStyle(styleId) {
+    state.titleStyle = styleId;
+    roomTitleBadge.dataset.titleStyle = styleId;
+    document.querySelectorAll("[data-pick-title]").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.pickTitle === styleId);
+    });
+    if (state.view !== "room") setView("room");
   }
 
   /* =========================================================
@@ -2703,7 +2978,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const art = document.createElement("article");
     art.className = "msg-user";
     art.dataset.msgId = "u" + Date.now();
-    art.dataset.time = "刚刚";
+    const now = new Date();
+    art.dataset.ts = `today:${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
     art.innerHTML = `<div class="user-bubble"><div class="msg-body-text"></div></div>`;
     art.querySelector(".msg-body-text").textContent = text;
     bindUserMessagePress(art);
@@ -2835,9 +3111,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (state.view !== "room") setView("room");
     closeAnchoredMenu();
     state.deckOpen = true;
-    state.deckPage = "models";
-    state.activeProviderDetail = null;
-    deckTrack.classList.remove("show-providers");
     modelSearchInput.value = "";
     renderModelList();
     deckScrim.classList.add("is-open");
@@ -2907,21 +3180,22 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
   function renderModelList() {
     const q = modelSearchInput.value.trim().toLowerCase();
-    const filtered = MODELS.filter(m =>
-      !q || m.name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)
-    );
+    const filtered = MODELS.filter(m => {
+      const pName = providerNameOf(m.providerId);
+      return !q || m.name.toLowerCase().includes(q) || pName.toLowerCase().includes(q);
+    });
     const favs = filtered.filter(m => m.fav);
     let idx = 0;
     let html = "";
 
     if (favs.length && !q) {
-      html += `<div class="deck-sec-label"><span>常用模型</span><span>${favs.length}</span></div>`;
+      html += `<div class="deck-sec-label"><span>常用模型</span></div>`;
       html += `<div class="pin-grid">`;
       for (const m of favs) {
         const sel = m.id === state.selectedModelId;
         html += `<button type="button" class="pin-chip stagger-in ${sel ? "is-selected" : ""}" style="--i:${idx++}" data-choose-model="${m.id}">
           <span class="m-badge">${renderBrandIcon(m.brand)}</span>
-          <span class="m-info"><strong>${m.short}</strong><small>${m.provider}</small></span>
+          <span class="m-info"><strong>${m.short}</strong><small>${providerNameOf(m.providerId)}</small></span>
         </button>`;
       }
       html += `</div>`;
@@ -2929,24 +3203,24 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
     const byProvider = new Map();
     for (const m of filtered) {
-      if (!byProvider.has(m.provider)) byProvider.set(m.provider, []);
-      byProvider.get(m.provider).push(m);
+      const pName = providerNameOf(m.providerId);
+      if (!byProvider.has(pName)) byProvider.set(pName, []);
+      byProvider.get(pName).push(m);
     }
 
     if (!filtered.length) {
       html += `<p style="text-align:center;color:var(--muted);font-size:13px;padding:34px 0">没有找到匹配的模型</p>`;
     } else {
       for (const [provName, list] of byProvider.entries()) {
-        html += `<div class="deck-sec-label"><span>${provName}</span><span>${list.length} 个可用</span></div>`;
+        html += `<div class="deck-sec-label"><span>${provName}</span></div>`;
         html += `<div class="model-group-box stagger-in" style="--i:${idx++}">`;
         for (const m of list) {
           const sel = m.id === state.selectedModelId;
-          const capsHtml = m.caps.map(c => `<span class="cap-pill">${c}</span>`).join("");
           html += `<div class="model-row ${sel ? "is-selected" : ""}" data-choose-model="${m.id}" role="button" tabindex="0">
             <span class="m-icon">${renderBrandIcon(m.brand)}</span>
             <span class="m-copy">
               <span class="m-name">${m.name}</span>
-              <span class="m-caps">${capsHtml}</span>
+              ${renderAttrTags(m)}
             </span>
             <span class="m-right">
               ${sel ? `<span class="m-check" aria-label="当前已选"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>` : ""}
@@ -2983,27 +3257,34 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     }, 150);
   });
 
+  /* Dedicated full-screen AI Provider Settings page */
   function renderProviders() {
     if (!state.activeProviderDetail) {
-      provHeaderTitle.textContent = "AI 提供方";
-      document.getElementById("provActionBtn").textContent = "＋ 添加";
-      providerListScroll.innerHTML = PROVIDERS.map(p => `
-        <button type="button" class="prov-card" data-open-prov="${p.id}">
-          <span class="p-mark">${renderBrandIcon(p.brand)}</span>
-          <span class="p-mid">
-            <strong>${p.name}</strong>
-            <small>${p.enabled ? "已启用" : "未启用"} · ${p.count} 个模型</small>
-          </span>
-          ${p.balance ? `<span class="p-bal">${p.balance}</span>` : ""}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#859bac" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
-        </button>
-      `).join("");
+      provPageTitle.textContent = "模型提供方";
+      provHeadTools.style.display = "flex";
+      provFilterBox.style.display = "flex";
+      const q = provSearchInput.value.trim().toLowerCase();
+      const items = PROVIDERS.filter(p => !q || p.name.toLowerCase().includes(q));
+      providerListScroll.innerHTML = items.length
+        ? `<div class="prov-full-list">${items.map(p => `
+            <button type="button" class="prov-full-row" data-open-prov="${p.id}">
+              <span class="p-mark">${renderBrandIcon(p.brand)}</span>
+              <span class="p-mid">
+                <strong>${p.name}</strong>
+                <small>${p.enabled ? `已启用 · ${p.count} 个模型` : "未配置"}</small>
+              </span>
+              ${p.balance ? `<span class="p-bal">${p.balance}</span>` : ""}
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#859bac" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          `).join("")}</div>`
+        : `<p style="text-align:center;color:var(--muted);font-size:13.5px;padding:34px 0">没有匹配的提供方</p>`;
       return;
     }
     const p = PROVIDERS.find(x => x.id === state.activeProviderDetail);
     if (!p) return;
-    provHeaderTitle.textContent = p.name;
-    document.getElementById("provActionBtn").textContent = "保存";
+    provPageTitle.textContent = p.name;
+    provHeadTools.style.display = "none";
+    provFilterBox.style.display = "none";
     providerListScroll.innerHTML = `
       <div class="prov-detail-box">
         <div class="prov-tabs">
@@ -3012,35 +3293,36 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           <button type="button">高级设置</button>
         </div>
         <div class="prov-field">
+          <label>提供方名称</label>
+          <input type="text" value="${p.name}" />
+        </div>
+        <div class="prov-field">
           <label>接口地址</label>
           <input type="text" value="${p.endpoint}" />
         </div>
         <div class="prov-field">
-          <label>访问密钥</label>
+          <label>API 密钥</label>
           <input type="password" value="sk-••••••••••••••••••••••••" />
         </div>
-        ${p.balance ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid #e1e9f0">
-          <span style="font-size:12.5px;color:var(--slate-deep);font-weight:600">账户余额</span>
-          <strong style="font-family:var(--num-font);font-size:16px;color:var(--red)">${p.balance}</strong>
+        ${p.balance ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #e1e9f0">
+          <span style="font-size:13px;color:var(--slate-deep);font-weight:600">账户余额</span>
+          <strong style="font-family:var(--num-font);font-size:17px;color:var(--red)">${p.balance}</strong>
         </div>` : ""}
       </div>
     `;
   }
 
+  provSearchInput.addEventListener("input", renderProviders);
   document.getElementById("openProvidersBtn").addEventListener("click", () => {
-    state.deckPage = "providers";
-    state.activeProviderDetail = null;
-    renderProviders();
-    deckTrack.classList.add("show-providers");
+    setView("providers");
   });
-  document.getElementById("backToModelsBtn").addEventListener("click", () => {
+  document.getElementById("providersBackBtn").addEventListener("click", () => {
     if (state.activeProviderDetail) {
       state.activeProviderDetail = null;
       renderProviders();
       return;
     }
-    state.deckPage = "models";
-    deckTrack.classList.remove("show-providers");
+    setView("room");
   });
   providerListScroll.addEventListener("click", (e) => {
     const card = e.target.closest("[data-open-prov]");
@@ -3048,8 +3330,39 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     state.activeProviderDetail = card.dataset.openProv;
     renderProviders();
   });
-  document.getElementById("provActionBtn").addEventListener("click", () => {
-    showToast(state.activeProviderDetail ? "提供方配置已保存" : "可添加新的模型提供方");
+
+  /* Silky thinking pill expand/collapse + exact natural pill width (zero ellipsis) */
+  function syncThinkCollapsedWidths() {
+    document.querySelectorAll(".think-card").forEach(card => {
+      const toggle = card.querySelector(".think-toggle");
+      if (!toggle) return;
+      const label = toggle.querySelector(".think-label");
+      toggle.style.width = "max-content";
+      if (label) label.style.flex = "0 0 auto";
+      const naturalW = Math.ceil(toggle.getBoundingClientRect().width) + 6;
+      toggle.style.width = "";
+      if (label) label.style.flex = "";
+      card.style.setProperty("--collapsed-w", `${Math.max(116, Math.min(200, naturalW))}px`);
+    });
+  }
+  syncThinkCollapsedWidths();
+
+  roomMessages.addEventListener("click", (e) => {
+    const btn = e.target.closest(".think-toggle");
+    if (!btn) return;
+    const card = btn.closest(".think-card");
+    if (!card) return;
+    const next = !card.classList.contains("is-open");
+    card.classList.toggle("is-open", next);
+    btn.setAttribute("aria-expanded", String(next));
+  });
+  document.getElementById("demoThinkToggle").addEventListener("click", () => {
+    if (state.view !== "room") setView("room");
+    const first = document.querySelector('.think-card[data-think-card="t1"]');
+    if (!first) return;
+    const next = !first.classList.contains("is-open");
+    first.classList.toggle("is-open", next);
+    first.querySelector(".think-toggle").setAttribute("aria-expanded", String(next));
   });
 
   /* =========================================================
@@ -3061,11 +3374,11 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (!bubble) return;
     state.activeMsgEl = msgArticle;
     bubble.classList.add("is-spotlight");
-    anchoredMenuTime.textContent = msgArticle.dataset.time || "今天 23:18";
+    anchoredMenuTime.textContent = formatMsgTimestamp(msgArticle.dataset.ts);
 
     const screenRect = phoneScreen.getBoundingClientRect();
     const bubbleRect = bubble.getBoundingClientRect();
-    const menuW = 178;
+    const menuW = 198;
     const menuH = 204;
     const pad = 12;
 
@@ -3227,12 +3540,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
   function renderFontCards() {
     fontGrid.innerHTML = FONT_PRESETS.map(f => `
-      <button type="button" class="font-card ${f.full ? "is-full" : ""} ${state.typo.fontId === f.id ? "is-selected" : ""}" data-pick-font="${f.id}">
+      <button type="button" class="font-card ${state.typo.fontId === f.id ? "is-selected" : ""}" data-pick-font="${f.id}">
         <span class="fc-sample" style="font-family:${f.stack.replace(/"/g, "'")}">${f.sample}</span>
-        <span class="fc-row">
-          <strong>${f.name}</strong>
-          <small>${f.sub}</small>
-        </span>
+        <strong>${f.name}</strong>
       </button>
     `).join("");
   }
@@ -3241,7 +3551,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (state.typoSample === "prose") {
       typoPreviewBody.innerHTML = `
         <div class="prev-user-bubble msg-body-text">导数和斜率之间最核心的联系是什么？</div>
-        <div class="prev-ai-head"><span>老师</span></div>
         <div class="prev-ai-text msg-body-text">
           斜率刻画一段路程的平均快慢，而<strong>导数（Derivative）</strong>把时间差缩至极小，读出此刻的瞬时变化率。放慢节奏逐字读，概念会立刻清晰。
         </div>
@@ -3249,7 +3558,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     } else {
       typoPreviewBody.innerHTML = `
         <div class="prev-user-bubble msg-body-text">怎么用代码求 t = 2 瞬时速度？</div>
-        <div class="prev-ai-head"><span>老师</span></div>
         <div class="prev-ai-text msg-body-text">
           缩小步长 <span class="ai-inline-math">h</span> 观察差商收敛：
           <div class="prev-code">f = lambda t: 5 * t ** 2
@@ -3328,7 +3636,11 @@ for h in (0.1, 0.01, 0.001):
 
   /* Studio rail wiring */
   document.getElementById("navToRoom").addEventListener("click", () => setView("room"));
+  document.getElementById("navToProviders").addEventListener("click", () => setView("providers"));
   document.getElementById("navToTypo").addEventListener("click", () => setView("typo"));
+  document.querySelectorAll("[data-pick-title]").forEach(btn => {
+    btn.addEventListener("click", () => setTitleStyle(btn.dataset.pickTitle));
+  });
   document.getElementById("safeFixedBtn").addEventListener("click", () => setSafeMode(false));
   document.getElementById("safeBugBtn").addEventListener("click", () => setSafeMode(true));
   document.querySelectorAll("[data-pick-shape]").forEach(btn => {
