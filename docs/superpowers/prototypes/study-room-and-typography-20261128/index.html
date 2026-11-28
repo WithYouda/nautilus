@@ -616,7 +616,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .room-icon-btn:active { background: #eef3f7; transform: scale(0.92); }
 
-/* Redesigned Architectural Title Frame (3 curated Nautilus styles) */
+/* Redesigned Architectural Title Frame (6 curated sharp Nautilus styles) */
 .room-title-wrap {
   display: flex;
   justify-content: center;
@@ -643,81 +643,171 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   font: 700 18px/1.28 var(--sans-ui);
   letter-spacing: 0.02em;
 }
-.room-title-badge .rt-slash {
-  flex: none;
-  width: 3.5px;
-  height: 15px;
-  background: var(--red-bright);
-  transform: skewX(-18deg);
-  transition: opacity 180ms ease, width 180ms ease;
+.room-title-badge .rt-a,
+.room-title-badge .rt-b {
+  display: none;
+  pointer-events: none;
 }
 
-/* Title T1 · 建筑切角铭框 (Default Recommended) */
+/* T1 · 开放角标 (Owner-liked baseline: open top-left vermilion + bottom-right steel L-brackets) */
 .room-title-badge[data-title-style="T1"] {
-  padding: 6px 15px 6px 12px;
-  background: linear-gradient(135deg, #f8fbfd 0%, #f2f6fa 100%);
-  border: 1px solid #d7e2ec;
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  padding: 5px 15px;
 }
 .room-title-badge[data-title-style="T1"]::before {
   content: "";
   position: absolute;
-  top: 0; left: 0;
-  width: 14px; height: 2px;
-  background: var(--red);
+  top: 1px; left: 0;
+  width: 11px; height: 11px;
+  border-top: 2px solid var(--red);
+  border-left: 2px solid var(--red);
 }
 .room-title-badge[data-title-style="T1"]::after {
   content: "";
   position: absolute;
-  bottom: 0; right: 0;
-  width: 16px; height: 2px;
-  background: var(--slate-deep);
+  bottom: 1px; right: 0;
+  width: 11px; height: 11px;
+  border-bottom: 2px solid var(--slate-deep);
+  border-right: 2px solid var(--slate-deep);
 }
 
-/* Title T2 · 开放建筑角标 (Airy open L-brackets, zero fill box) */
+/* T2 · 四维取景框 (Asymmetric 4-corner optical viewfinder reticle) */
 .room-title-badge[data-title-style="T2"] {
-  padding: 5px 14px;
-  background: transparent;
-  border: 0;
+  padding: 5px 16px;
 }
-.room-title-badge[data-title-style="T2"] .rt-slash { display: none; }
 .room-title-badge[data-title-style="T2"]::before {
   content: "";
   position: absolute;
-  top: 1px; left: 0;
-  width: 10px; height: 10px;
+  top: 0; left: 0;
+  width: 12px; height: 12px;
   border-top: 2px solid var(--red);
   border-left: 2px solid var(--red);
 }
 .room-title-badge[data-title-style="T2"]::after {
   content: "";
   position: absolute;
-  bottom: 1px; right: 0;
-  width: 10px; height: 10px;
+  bottom: 0; right: 0;
+  width: 12px; height: 12px;
   border-bottom: 2px solid var(--slate-deep);
   border-right: 2px solid var(--slate-deep);
 }
-
-/* Title T3 · 双色底轨折线 (Minimal two-tone architectural underline) */
-.room-title-badge[data-title-style="T3"] {
-  padding: 4px 10px 7px;
-  background: transparent;
+.room-title-badge[data-title-style="T2"] .rt-a {
+  display: block;
+  position: absolute;
+  top: 0; right: 0;
+  width: 6px; height: 6px;
+  border-top: 1.5px solid #9eb5c7;
+  border-right: 1.5px solid #9eb5c7;
 }
-.room-title-badge[data-title-style="T3"] .rt-slash { display: none; }
-.room-title-badge[data-title-style="T3"]::before {
+.room-title-badge[data-title-style="T2"] .rt-b {
+  display: block;
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 6px; height: 6px;
+  border-bottom: 1.5px solid #9eb5c7;
+  border-left: 1.5px solid #9eb5c7;
+}
+
+/* T3 · 双刃斜切括弧 (/ Title / sharp parallel angled blades) */
+.room-title-badge[data-title-style="T3"] {
+  padding: 4px 12px;
+  gap: 11px;
+}
+.room-title-badge[data-title-style="T3"] .rt-a {
+  display: block;
+  flex: none;
+  width: 3px;
+  height: 18px;
+  background: var(--red-bright);
+  transform: skewX(-18deg);
+}
+.room-title-badge[data-title-style="T3"] .rt-b {
+  display: block;
+  flex: none;
+  width: 2px;
+  height: 18px;
+  background: var(--slate-deep);
+  transform: skewX(-18deg);
+}
+
+/* T4 · 悬浮折角底托 (Open top + vermilion-to-steel architectural bottom rail with 45° fold-up tip) */
+.room-title-badge[data-title-style="T4"] {
+  padding: 4px 14px 8px;
+}
+.room-title-badge[data-title-style="T4"]::before {
   content: "";
   position: absolute;
-  left: 6px; right: 6px; bottom: 0;
-  height: 1.5px;
-  background: linear-gradient(90deg, var(--red) 0%, var(--red) 28%, var(--slate-deep) 28%, rgba(37, 85, 122, 0.25) 100%);
+  left: 6px; right: 8px; bottom: 0;
+  height: 1.8px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--red) 24%, var(--slate-deep) 24%, var(--slate-deep) 100%);
 }
-.room-title-badge[data-title-style="T3"]::after {
+.room-title-badge[data-title-style="T4"]::after {
   content: "";
   position: absolute;
   right: 4px; bottom: 0;
+  width: 7px; height: 7px;
+  border-right: 1.8px solid var(--slate-deep);
+  transform: skewX(-32deg);
+}
+.room-title-badge[data-title-style="T4"] .rt-a {
+  display: block;
+  position: absolute;
+  left: 2px; bottom: 0;
   width: 5px; height: 5px;
-  border-right: 1.5px solid var(--slate-deep);
-  transform: skewX(-28deg);
+  background: var(--red);
+  clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%);
+}
+
+/* T5 · 开放阶梯铭条 (Home-card architectural DNA: open top, 45° chamfered plate, left mast, dark step) */
+.room-title-badge[data-title-style="T5"] {
+  padding: 5px 15px 6px 13px;
+  background: #f5f9fc;
+  border-left: 3px solid var(--red);
+  border-bottom: 1.8px solid #1e3344;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+.room-title-badge[data-title-style="T5"]::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  width: 10px; height: 10px;
+  background: linear-gradient(225deg, transparent 48%, #b9cbda 49%, #b9cbda 56%, transparent 57%);
+}
+
+/* T6 · 准星中轴双翼 (Centered title flanked by precision hairline wings & diamond anchors) */
+.room-title-badge[data-title-style="T6"] {
+  padding: 4px 26px;
+}
+.room-title-badge[data-title-style="T6"]::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 50%;
+  width: 16px; height: 1.5px;
+  background: linear-gradient(90deg, rgba(37, 85, 122, 0.2), var(--slate-deep));
+  transform: translateY(-50%);
+}
+.room-title-badge[data-title-style="T6"]::after {
+  content: "";
+  position: absolute;
+  right: 0; top: 50%;
+  width: 16px; height: 1.5px;
+  background: linear-gradient(270deg, rgba(37, 85, 122, 0.2), var(--slate-deep));
+  transform: translateY(-50%);
+}
+.room-title-badge[data-title-style="T6"] .rt-a {
+  display: block;
+  position: absolute;
+  left: 16px; top: 50%;
+  width: 5px; height: 5px;
+  background: var(--red-bright);
+  transform: translateY(-50%) rotate(45deg);
+}
+.room-title-badge[data-title-style="T6"] .rt-b {
+  display: block;
+  position: absolute;
+  right: 16px; top: 50%;
+  width: 5px; height: 5px;
+  background: var(--slate-deep);
+  transform: translateY(-50%) rotate(45deg);
 }
 
 /* Message stream — Claude editorial calm meets Nautilus precision */
@@ -739,40 +829,94 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   position: relative;
 }
 
+/* =========================================================
+   4 REDESIGNED SHARP ARCHITECTURAL USER MESSAGE BUBBLES
+   ========================================================= */
 .user-bubble {
   position: relative;
   isolation: isolate;
   max-width: 84%;
-  padding: 11px 16px;
-  color: #1a2630;
+  padding: 11px 15px;
+  color: #16232e;
   cursor: pointer;
-  transition: transform 200ms var(--spring-pop), filter 200ms ease, box-shadow 200ms ease;
-}
-.user-bubble::before {
-  content: "";
-  position: absolute;
-  inset: 6px -6px -6px 6px;
-  border: 2px solid #161b1f;
-  background: #ffffff;
-  z-index: -2;
-  pointer-events: none;
-}
-.user-bubble::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid #96b0c3;
-  border-top: 2.8px solid var(--red);
-  border-left: 2.8px solid var(--red);
-  background: #ffffff;
-  z-index: -1;
-  pointer-events: none;
+  transition: transform 200ms var(--spring-pop), filter 200ms ease, box-shadow 200ms ease, background 180ms ease;
 }
 .user-bubble.is-pressing { transform: scale(0.972); }
 .user-bubble.is-spotlight {
   z-index: 68;
   transform: scale(1.015);
-  filter: drop-shadow(0 12px 24px rgba(20, 38, 54, 0.16));
+  filter: drop-shadow(0 12px 24px rgba(20, 38, 54, 0.18));
+}
+
+/* U1 · 切角钢刃信笺 (Default Recommended: 45° bottom-left chamfer + right vermilion spine + hard bottom rim) */
+.room-messages[data-bubble-style="U1"] .user-bubble {
+  background: #f5f9fc;
+  border: 1px solid #c6d6e3;
+  border-right: 3px solid var(--red);
+  border-bottom: 2px solid #1e3344;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+}
+.room-messages[data-bubble-style="U1"] .user-bubble::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 12px; height: 12px;
+  background: linear-gradient(45deg, transparent 46%, #1e3344 47%, #1e3344 55%, transparent 56%);
+  pointer-events: none;
+}
+
+/* U2 · 开放直角折框 (Echoes 开放角标: airy open L-brackets top-right red & bottom-left steel) */
+.room-messages[data-bubble-style="U2"] .user-bubble {
+  background: #f4f8fb;
+  border: 1px solid rgba(37, 85, 122, 0.12);
+  padding: 12px 16px;
+}
+.room-messages[data-bubble-style="U2"] .user-bubble::before {
+  content: "";
+  position: absolute;
+  top: -1px; right: -1px;
+  width: 14px; height: 14px;
+  border-top: 2.2px solid var(--red);
+  border-right: 2.2px solid var(--red);
+  pointer-events: none;
+}
+.room-messages[data-bubble-style="U2"] .user-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -1px; left: -1px;
+  width: 14px; height: 14px;
+  border-bottom: 2.2px solid var(--slate-deep);
+  border-left: 2.2px solid var(--slate-deep);
+  pointer-events: none;
+}
+
+/* U3 · 精工错层折页 (Sleek modernized offset architectural sheet + micro vermilion right index) */
+.room-messages[data-bubble-style="U3"] .user-bubble {
+  background: #ffffff;
+  border: 1.4px solid #22384a;
+  box-shadow: 4px 4px 0 #d5e2ed;
+  padding: 11px 16px;
+}
+.room-messages[data-bubble-style="U3"] .user-bubble::before {
+  content: "";
+  position: absolute;
+  top: -1.4px; right: -1.4px;
+  width: 3px; height: 18px;
+  background: var(--red-bright);
+  pointer-events: none;
+}
+
+/* U4 · 暗墨切角锐卡 (High-contrast midnight slate ink + 45° chamfer + right vermilion edge) */
+.room-messages[data-bubble-style="U4"] .user-bubble {
+  background: linear-gradient(135deg, #1b2938 0%, #15212d 100%);
+  color: #f4f8fb;
+  border-right: 3px solid var(--red-bright);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+  box-shadow: 0 6px 18px rgba(15, 28, 42, 0.16);
+}
+.room-messages[data-bubble-style="U4"] .msg-body-text.is-highlighted {
+  background: rgba(147, 197, 253, 0.25);
+  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
 }
 
 .msg-body-text {
@@ -795,14 +939,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   gap: 10px;
 }
 
-/* Compact Collapsible Thinking Chip -> Silky Full-Width Expansion */
+/* =========================================================
+   4 REDESIGNED ARCHITECTURAL THINKING PROCESS CARDS
+   (All compact collapsed -> silky full-width expansion on tap)
+   ========================================================= */
 .think-card {
+  position: relative;
   align-self: flex-start;
   width: 100%;
-  max-width: var(--collapsed-w, 138px);
-  background: #f3f7fa;
-  border: 1px solid #dfe8f0;
-  border-radius: 10px;
+  max-width: var(--collapsed-w, 134px);
   overflow: hidden;
   transition:
     max-width 340ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -812,41 +957,37 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .think-card.is-open {
   max-width: 100%;
-  background: #f8fbfd;
-  border-color: #c8d8e5;
-  box-shadow: 0 4px 16px rgba(24, 46, 66, 0.05);
 }
 .think-toggle {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 6px 10px;
   font-size: 12.5px;
-  font-weight: 550;
-  color: #466176;
+  font-weight: 600;
   white-space: nowrap;
   text-align: left;
-  transition: color 150ms ease;
+  transition: color 150ms ease, background 180ms ease;
 }
-.think-toggle:hover { color: var(--slate-deep); }
-.think-toggle .think-spark {
-  width: 13px;
-  height: 13px;
+.think-toggle .think-glyph {
+  width: 12px;
+  height: 12px;
   flex: none;
-  color: var(--slate-deep);
+  display: grid;
+  place-items: center;
 }
 .think-toggle .think-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
 .think-toggle .think-chev {
   width: 14px;
   height: 14px;
   flex: none;
-  color: #7b93a5;
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .think-card.is-open .think-toggle .think-chev {
@@ -864,22 +1005,107 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   grid-template-rows: 1fr;
   opacity: 1;
 }
-.think-body-inner {
-  overflow: hidden;
-}
+.think-body-inner { overflow: hidden; }
 .think-steps {
   margin: 0 12px 11px 13px;
   padding: 8px 0 2px 12px;
-  border-top: 1px solid #e4edf4;
-  border-left: 2px solid #9ab7cc;
+  border-top: 1px solid #e1ebf2;
+  border-left: 2px solid var(--slate-deep);
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-size: 12.5px;
   line-height: 1.62;
-  color: #516879;
+  color: #4d6476;
 }
 .think-steps p { margin: 0; }
+
+/* K1 · 切角战术徽标 (Default Recommended: 45° top-right/bottom-left chamfer + vermilion-steel left spine) */
+.room-messages[data-think-style="K1"] .think-card {
+  background: #f2f6fa;
+  border: 1px solid #cddbe6;
+  border-left: 3px solid var(--slate-deep);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.room-messages[data-think-style="K1"] .think-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: -3px;
+  width: 3px; height: 11px;
+  background: var(--red-bright);
+  z-index: 2;
+}
+.room-messages[data-think-style="K1"] .think-toggle { color: #2a465c; }
+.room-messages[data-think-style="K1"] .think-glyph { color: var(--slate-deep); }
+.room-messages[data-think-style="K1"] .think-chev { color: #6e8aa0; }
+.room-messages[data-think-style="K1"] .think-card.is-open {
+  background: #f7fafd;
+  border-color: #b7cad9;
+}
+
+/* K2 · 开放角标引线 (Airy open architectural brackets, zero heavy fill when collapsed) */
+.room-messages[data-think-style="K2"] .think-card {
+  background: transparent;
+  border: 1px solid transparent;
+}
+.room-messages[data-think-style="K2"] .think-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 7px; height: 7px;
+  border-top: 1.8px solid var(--red);
+  border-left: 1.8px solid var(--red);
+  pointer-events: none;
+}
+.room-messages[data-think-style="K2"] .think-card::after {
+  content: "";
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 7px; height: 7px;
+  border-bottom: 1.8px solid var(--slate-deep);
+  border-right: 1.8px solid var(--slate-deep);
+  pointer-events: none;
+}
+.room-messages[data-think-style="K2"] .think-toggle { color: #365267; padding: 5px 10px; }
+.room-messages[data-think-style="K2"] .think-glyph { color: var(--red); }
+.room-messages[data-think-style="K2"] .think-chev { color: var(--slate); }
+.room-messages[data-think-style="K2"] .think-card.is-open {
+  background: #f7fafc;
+  border-color: rgba(37, 85, 122, 0.14);
+}
+
+/* K3 · 棱镜错层薄片 (Sharp 2px architectural plate with crisp 2.5px offset shadow) */
+.room-messages[data-think-style="K3"] .think-card {
+  background: #ffffff;
+  border: 1.2px solid #284256;
+  border-radius: 2px;
+  box-shadow: 2.5px 2.5px 0 #d4e1ec;
+  overflow: visible;
+}
+.room-messages[data-think-style="K3"] .think-toggle { color: #1d3446; }
+.room-messages[data-think-style="K3"] .think-glyph { color: var(--red-bright); }
+.room-messages[data-think-style="K3"] .think-chev { color: var(--slate-deep); }
+.room-messages[data-think-style="K3"] .think-card.is-open {
+  box-shadow: 3.5px 3.5px 0 #cbdbe8;
+}
+
+/* K4 · 暗墨微标展开 (High-contrast midnight slate compact chip -> crisp dark header + light steps) */
+.room-messages[data-think-style="K4"] .think-card {
+  background: #f6f9fc;
+  border: 1px solid #c9d8e4;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.room-messages[data-think-style="K4"] .think-toggle {
+  background: #182634;
+  color: #f3f7fa;
+  border-left: 3px solid var(--red-bright);
+}
+.room-messages[data-think-style="K4"] .think-glyph { color: #8cc9f0; }
+.room-messages[data-think-style="K4"] .think-chev { color: #a7c0d4; }
+.room-messages[data-think-style="K4"] .think-steps {
+  border-top: 0;
+  margin-top: 8px;
+}
 
 .ai-prose {
   color: #1e2d38;
@@ -966,7 +1192,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .inline-editor-foot .btn-save { background: var(--red); color: #ffffff; }
 
 /* =========================================================
-   #4 FOUR SCULPTED COMPOSER FORMS (Concentric to 44px R)
+   #4 LOCKED COMPOSER SHAPE A (Sharp 5px top + 28px concentric bottom, NO red top decor, round send)
    ========================================================= */
 .composer-dock {
   flex: none;
@@ -974,102 +1200,39 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   z-index: 24;
   padding: 4px 10px 16px;
   background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 18%);
-  transition: padding 220ms var(--ease-out);
 }
-.composer-dock[data-shape="D"] {
-  padding: 0;
-  background: transparent;
-}
-
 .composer-shell {
   position: relative;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  transition: border-radius 240ms var(--ease-out), box-shadow 240ms var(--ease-out), border-color 200ms ease, padding 220ms ease;
-}
-
-/* Shape A · 同心精雕弧底 (Recommended: clean sculpted top + 28px concentric bottom + round send) */
-.composer-dock[data-shape="A"] .composer-shell {
-  padding: 11px 13px 9px;
-  border-radius: 20px 20px 28px 28px;
-  border: 1px solid #d2dde6;
+  padding: 10px 12px 9px;
+  border-radius: 5px 5px 28px 28px;
+  border: 1px solid #b5c7d6;
+  border-top: 1.6px solid #2b455a;
   background: #ffffff;
   box-shadow:
-    0 2px 10px rgba(22, 42, 60, 0.05),
-    0 8px 24px rgba(22, 42, 60, 0.065);
+    0 2px 0 rgba(22, 27, 31, 0.86),
+    0 10px 26px rgba(24, 46, 66, 0.08);
+  transition: box-shadow 220ms var(--ease-out), border-color 180ms ease;
 }
-.composer-dock[data-shape="A"] .composer-shell:focus-within {
-  border-color: #8ca8be;
+.composer-shell:focus-within {
+  border-color: var(--slate-deep);
+  border-top-color: #161b1f;
   box-shadow:
-    0 0 0 3px rgba(37, 85, 122, 0.08),
-    0 10px 28px rgba(22, 42, 60, 0.09);
+    0 2px 0 #161b1f,
+    0 12px 30px rgba(37, 85, 122, 0.13);
 }
-.composer-dock[data-shape="A"] .composer-send {
+.composer-send {
   border-radius: 50%;
 }
-
-/* Shape B · 浮霜胶囊 (Ultra-clean concentric floating glass pill) */
-.composer-dock[data-shape="B"] {
-  padding: 4px 12px 16px;
-}
-.composer-dock[data-shape="B"] .composer-shell {
-  padding: 11px 13px 9px;
-  border-radius: 24px 24px 28px 28px;
-  border: 1px solid rgba(140, 166, 186, 0.44);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 10px 30px rgba(25, 48, 70, 0.09),
-    0 2px 6px rgba(25, 48, 70, 0.04);
-}
-.composer-dock[data-shape="B"] .composer-send {
-  border-radius: 50%;
-}
-
-/* Shape C · 45° 战术切角舱 (Arknights-native 22px 45-degree chamfered bottom corners) */
-.composer-dock[data-shape="C"] .composer-shell {
-  padding: 10px 14px 10px;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.composer-c-svg {
-  display: none;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-.composer-dock[data-shape="C"] .composer-c-svg { display: block; }
-.composer-dock[data-shape="C"] .composer-shell > *:not(.composer-c-svg) { position: relative; z-index: 1; }
-.composer-dock[data-shape="C"] .composer-tools { padding: 4px 6px 0; }
-.composer-dock[data-shape="C"] .composer-send {
-  border-radius: 50%;
-}
-
-/* Shape D · 无缝书桌底座 (Full-bleed architectural desk tray) */
-.composer-dock[data-shape="D"] .composer-shell {
-  padding: 10px 18px 22px;
-  border-radius: 0;
-  border: 0;
-  border-top: 1px solid #d4e0ea;
-  background: linear-gradient(180deg, #fafcfe 0%, #f3f7fa 100%);
-  box-shadow: 0 -8px 24px rgba(24, 46, 66, 0.045);
-}
-.composer-dock[data-shape="D"] .composer-send {
-  border-radius: 50%;
-}
+.composer-c-svg { display: none; }
 
 .composer-input-wrap {
   position: relative;
   display: flex;
   align-items: flex-start;
   padding-bottom: 5px;
-  border-bottom: 1px solid #edf2f6;
+  border-bottom: 1px solid #e9f0f5;
 }
 .composer-textarea {
   width: 100%;
@@ -2225,11 +2388,19 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>01</em>页面视图</span><small>设置实时联动学习室</small></div>
+      <div class="rail-head"><span><em>01</em>页面与演示</span><small>设置实时联动学习室</small></div>
       <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
         <button type="button" class="rail-btn is-accent" id="navToRoom">学习室</button>
         <button type="button" class="rail-btn" id="navToProviders">提供方设置</button>
         <button type="button" class="rail-btn" id="navToTypo">字体排版</button>
+      </div>
+      <div class="seg-pair">
+        <button type="button" class="rail-btn" id="demoThinkToggle">展开思考过程</button>
+        <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
+        <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
+        <button type="button" class="rail-btn" id="demoPressBot">长按今日消息</button>
+        <button type="button" class="rail-btn" id="demoSwipeBack">左滑回入口</button>
+        <button type="button" class="rail-btn" id="safeToggleBtn">双倍安全区对比</button>
       </div>
       <div class="trail-box" aria-label="返回路径状态">
         <span class="trail-step" id="trailPlan">计划</span>
@@ -2241,57 +2412,63 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>02</em>标题框与安全区</span><small>3 款重设计标题框</small></div>
+      <div class="rail-head"><span><em>02</em>顶部标题装饰</span><small>6 款凌厉建筑风对比</small></div>
       <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
-        <button type="button" class="rail-btn is-active" data-pick-title="T1">切角铭框</button>
-        <button type="button" class="rail-btn" data-pick-title="T2">开放角标</button>
-        <button type="button" class="rail-btn" data-pick-title="T3">双色底轨</button>
-      </div>
-      <div class="seg-pair">
-        <button type="button" class="rail-btn is-active" id="safeFixedBtn">安全区修复</button>
-        <button type="button" class="rail-btn" id="safeBugBtn">旧版双倍空白</button>
+        <button type="button" class="rail-btn is-active" data-pick-title="T1">T1 开放角标</button>
+        <button type="button" class="rail-btn" data-pick-title="T2">T2 取景四框</button>
+        <button type="button" class="rail-btn" data-pick-title="T3">T3 双刃斜括</button>
+        <button type="button" class="rail-btn" data-pick-title="T4">T4 折角底托</button>
+        <button type="button" class="rail-btn" data-pick-title="T5">T5 开放阶梯</button>
+        <button type="button" class="rail-btn" data-pick-title="T6">T6 准星双翼</button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>03</em>输入框形态</span><small>已改纯圆发送键</small></div>
+      <div class="rail-head"><span><em>03</em>用户对话框</span><small>4 款凌厉几何气泡</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-shape="A">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><rect x="2" y="2" width="112" height="18" rx="9" fill="#fff" stroke="#8da6b9" stroke-width="1.2"/><circle cx="104" cy="11" r="4.5" fill="#d73520"/></svg>
-          <strong>A · 同心精雕弧底 <span class="badge-rec">推荐</span></strong>
-          <span>纯净上肩 + 28px 同心圆底</span>
+        <button type="button" class="shape-opt is-active" data-pick-bubble="U1">
+          <strong>U1 · 切角钢刃 <span class="badge-rec">推荐</span></strong>
+          <span>45°切角 + 右侧红脊底边</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-shape="B">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><rect x="4" y="2" width="108" height="18" rx="9" fill="#fff" stroke="#9ab0c2" stroke-width="1.2"/><circle cx="102" cy="11" r="4.5" fill="#d73520"/></svg>
-          <strong>B · 浮霜胶囊</strong>
-          <span>更轻悬全圆角白卡</span>
+        <button type="button" class="shape-opt" data-pick-bubble="U2">
+          <strong>U2 · 开放折框</strong>
+          <span>呼应开放角标 · 极简锐角</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-shape="C">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M2 3 H114 V12 L105 20 H11 L2 12 Z" fill="#fff" stroke="#161b1f" stroke-width="1.3"/><circle cx="101" cy="11" r="4.2" fill="#d73520"/></svg>
-          <strong>C · 45° 战术切角</strong>
-          <span>首页同源双斜切避角</span>
+        <button type="button" class="shape-opt" data-pick-bubble="U3">
+          <strong>U3 · 精工错层</strong>
+          <span>白面深框 + 钢蓝实心错影</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-shape="D">
-          <svg class="shape-mini" viewBox="0 0 116 22" fill="none"><path d="M0 4 H116 V22 H0 Z" fill="#f5f8fb"/><line x1="0" y1="4" x2="116" y2="4" stroke="#c3d2df" stroke-width="1.2"/><circle cx="104" cy="13" r="4.2" fill="#d73520"/></svg>
-          <strong>D · 无缝底座</strong>
-          <span>满宽贴底自然融于屏角</span>
+        <button type="button" class="shape-opt" data-pick-bubble="U4">
+          <strong>U4 · 暗墨锐卡</strong>
+          <span>深蓝黑切角高对比气泡</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-head"><span><em>04</em>思考过程形态</span><small>点击可丝滑展开全宽</small></div>
+      <div class="shape-grid">
+        <button type="button" class="shape-opt is-active" data-pick-think="K1">
+          <strong>K1 · 切角徽标 <span class="badge-rec">推荐</span></strong>
+          <span>45°切角 + 红蓝立柱</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-think="K2">
+          <strong>K2 · 角标引线</strong>
+          <span>无底框轻盈开放双角标</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-think="K3">
+          <strong>K3 · 棱镜薄片</strong>
+          <span>锐角白卡 + 硬朗微错影</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-think="K4">
+          <strong>K4 · 暗墨微标</strong>
+          <span>墨色紧凑标 + 浅色展开页</span>
         </button>
       </div>
       <label class="rail-check">
         <span>显示 44px 物理屏幕圆角安全线</span>
         <input type="checkbox" id="guideToggle" />
       </label>
-    </div>
-
-    <div class="rail-card">
-      <div class="rail-head"><span><em>04</em>实操演示</span><small>也可直接在手机屏内点按</small></div>
-      <div class="action-grid">
-        <button type="button" class="rail-btn" id="demoThinkToggle">展开思考过程</button>
-        <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
-        <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
-        <button type="button" class="rail-btn" id="demoPressBot">长按今日消息</button>
-        <button type="button" class="rail-btn" id="demoSwipeBack" style="grid-column:1/-1">左滑返回学习室入口</button>
-      </div>
     </div>
   </aside>
 
@@ -2355,8 +2532,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
           </button>
           <div class="room-title-wrap">
             <h1 class="room-title-badge" id="roomC1Title" data-title-style="T1">
-              <i class="rt-slash" aria-hidden="true"></i>
+              <i class="rt-a" aria-hidden="true"></i>
               <span id="roomTitleText">理解变化率</span>
+              <i class="rt-b" aria-hidden="true"></i>
             </h1>
           </div>
           <button type="button" class="room-icon-btn" id="roomMoreBtn" aria-label="对话更多操作">
@@ -2368,7 +2546,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         <div class="edge-swipe-zone" id="edgeSwipeZone" title="向右拖动模拟系统左滑返回"></div>
 
         <!-- Messages -->
-        <div class="room-messages" id="roomMessages">
+        <div class="room-messages" id="roomMessages" data-bubble-style="U1" data-think-style="K1">
           <article class="msg-user" data-msg-id="u1" data-ts="2026-11-27T21:08:45">
             <div class="user-bubble">
               <div class="msg-body-text">为什么说曲线的切线斜率，就是这一瞬间的速度？</div>
@@ -2378,7 +2556,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
           <article class="msg-ai">
             <div class="think-card" data-think-card="t1">
               <button type="button" class="think-toggle" aria-expanded="false">
-                <svg class="think-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                <span class="think-glyph" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><polygon points="8,1 15,8 8,15 1,8"/></svg></span>
                 <span class="think-label">思考了 8 秒</span>
                 <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </button>
@@ -2411,7 +2589,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
           <article class="msg-ai">
             <div class="think-card" data-think-card="t2">
               <button type="button" class="think-toggle" aria-expanded="false">
-                <svg class="think-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                <span class="think-glyph" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><polygon points="8,1 15,8 8,15 1,8"/></svg></span>
                 <span class="think-label">思考了 12 秒</span>
                 <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </button>
@@ -2920,35 +3098,28 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function setSafeMode(isBug) {
     state.oldSafeBug = isBug;
     roomView.classList.toggle("is-old-safe-bug", isBug);
-    document.getElementById("safeFixedBtn").classList.toggle("is-active", !isBug);
-    document.getElementById("safeBugBtn").classList.toggle("is-active", isBug);
+    const btn = document.getElementById("safeToggleBtn");
+    if (btn) btn.classList.toggle("is-active", isBug);
     if (state.view !== "room") setView("room");
   }
 
-  function setComposerShape(shape) {
-    state.shape = shape;
-    composerDock.dataset.shape = shape;
-    document.querySelectorAll("[data-pick-shape]").forEach(btn => {
-      btn.classList.toggle("is-active", btn.dataset.pickShape === shape);
+  function setBubbleStyle(styleId) {
+    state.bubbleStyle = styleId;
+    roomMessages.dataset.bubbleStyle = styleId;
+    document.querySelectorAll("[data-pick-bubble]").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.pickBubble === styleId);
     });
     if (state.view !== "room") setView("room");
-    requestAnimationFrame(syncShapeCSvg);
   }
 
-  function syncShapeCSvg() {
-    if (state.shape !== "C") return;
-    const shell = composerForm.getBoundingClientRect();
-    const w = Math.max(200, Math.round(shell.width));
-    const h = Math.max(82, Math.round(shell.height));
-    const cut = 21;
-    const svg = document.getElementById("composerCSvg");
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.innerHTML = `
-      <polygon points="1,2 ${w-1},2 ${w-1},${h-cut} ${w-cut},${h-1} ${cut},${h-1} 1,${h-cut}" fill="#ffffff" stroke="#161b1f" stroke-width="1.6"/>
-      <line x1="0" y1="1.5" x2="${w}" y2="1.5" stroke="#d73520" stroke-width="2.6"/>
-      <polygon points="0,0 32,0 26,6 0,6" fill="#d73520"/>
-      <line x1="${cut+2}" y1="${h-4.5}" x2="${w-cut-2}" y2="${h-4.5}" stroke="#dce6ee" stroke-width="1"/>
-    `;
+  function setThinkStyle(styleId) {
+    state.thinkStyle = styleId;
+    roomMessages.dataset.thinkStyle = styleId;
+    document.querySelectorAll("[data-pick-think]").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.pickThink === styleId);
+    });
+    if (state.view !== "room") setView("room");
+    requestAnimationFrame(syncThinkCollapsedWidths);
   }
 
   /* Auto-grow composer 1->4 lines + fullscreen expand */
@@ -2957,7 +3128,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const h = composerInput.scrollHeight;
     composerInput.style.height = Math.min(96, h) + "px";
     composerExpandBtn.classList.toggle("is-visible", h > 97);
-    syncShapeCSvg();
   }
   composerInput.addEventListener("input", autoResizeComposer);
   composerExpandBtn.addEventListener("click", () => {
@@ -3641,11 +3811,13 @@ for h in (0.1, 0.01, 0.001):
   document.querySelectorAll("[data-pick-title]").forEach(btn => {
     btn.addEventListener("click", () => setTitleStyle(btn.dataset.pickTitle));
   });
-  document.getElementById("safeFixedBtn").addEventListener("click", () => setSafeMode(false));
-  document.getElementById("safeBugBtn").addEventListener("click", () => setSafeMode(true));
-  document.querySelectorAll("[data-pick-shape]").forEach(btn => {
-    btn.addEventListener("click", () => setComposerShape(btn.dataset.pickShape));
+  document.querySelectorAll("[data-pick-bubble]").forEach(btn => {
+    btn.addEventListener("click", () => setBubbleStyle(btn.dataset.pickBubble));
   });
+  document.querySelectorAll("[data-pick-think]").forEach(btn => {
+    btn.addEventListener("click", () => setThinkStyle(btn.dataset.pickThink));
+  });
+  document.getElementById("safeToggleBtn").addEventListener("click", () => setSafeMode(!state.oldSafeBug));
   document.getElementById("guideToggle").addEventListener("change", (e) => {
     phoneScreen.classList.toggle("show-guide", e.target.checked);
   });
