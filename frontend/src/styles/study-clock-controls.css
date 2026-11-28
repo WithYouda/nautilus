@@ -75,7 +75,7 @@
 @media(max-height:650px) { .clock-wheel-title { margin-bottom:5px; } .clock-wheel-dialog .clock-done { margin-top:10px; } }
 @media(prefers-reduced-motion:reduce) { .clock-veil,.clock-veil * { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 
-.clock-completed { position:fixed; z-index:200; top:calc(env(safe-area-inset-top,0px) + 24px); left:50%; transform:translateX(-50%); padding:10px 24px; border-radius:12px; background:#fff; color:#304d60; box-shadow:0 6px 30px #26415124; pointer-events:none; }
+.clock-completed { position:fixed; z-index:200; top:calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 24px); left:50%; transform:translateX(-50%); padding:10px 24px; border-radius:12px; background:#fff; color:#304d60; box-shadow:0 6px 30px #26415124; pointer-events:none; }
 /* Nested backdrop roots cannot blur the underlying page twice; blur each layer explicitly. */
 .clock-veil:has(.clock-wheel-layer) { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
 .clock-popover[inert] { filter:blur(10px); }

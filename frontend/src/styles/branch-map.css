@@ -110,6 +110,7 @@
 .branch-map-excerpt {border-color:#8caac1;border-radius:0 7px 7px 0}
 @media(max-width:760px){
   .branch-map-dialog {border-radius:0}
+  .branch-map-dialog-header {padding-top:calc(var(--safe-top) + 8px)}
   .branch-map-detail {max-height:38dvh;padding:14px 18px max(14px,env(safe-area-inset-bottom))}
   .branch-map-detail-actions {display:inline-flex;margin:0 8px 3px 0}
 }

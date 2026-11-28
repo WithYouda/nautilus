@@ -132,3 +132,10 @@
   - **避免**　不要在 Android WebView 卡片展开动效中把会回退主线程的 `<svg>`/`filter` 节点 `clip-path: polygon(...)` 动画与合成线程 `opacity`/`transform` 动画混跑；不要给可点击卡片/收起遮罩遗漏 `-webkit-tap-highlight-color: transparent`；不要在收起态残留 `backdrop-filter` 合成层。
   - **应做**　① 卡片底图退场、展开翼显现、厚边与标题唤醒统一采用纯 GPU 合成线程 `opacity` + `transform` 同钟驱动，并与 12 光刃、发射器底光斑（`card-spill`）精准同步；② 所有交互卡槽、感应垫与退景遮罩均设 `-webkit-tap-highlight-color: transparent`；③ 退景模糊改为单组视口限高固定半径 + `240ms var(--float-ease)`，收起时显式卸除滤镜确保 `BackdropFilter` 图层严格 `0 → 1 → 0`；④ 交付前必须通过模拟主线程阻塞测试及直接读取 Android 15 宿主 GPU `.mp4` 视频逐帧核验。
   - **验收**　250ms 主线程卡死压测下合成器独立推进 12–22 帧零错位；CDP 实测设置页 `BackdropFilter` 图层 `0 → 1 → 0`、4× 首展夜间 `58.2→25.1ms`、昼夜拖动 `16.7ms`；直接审看 Android 15 昼（262 帧）/ 夜（262 帧）视频及 6 次收起逐帧图确认零青色高亮、零几何阴影、零横缝与零黑块。
+
+## 2026-11-28 · 重写共享样式文件误删非首页工作区布局导致学习室失效与长列表滚动侵入状态栏
+
+- **发生了什么**　v71（`9ab9121`）重写 `frontend/src/styles/scene-home.css` 时，顺带删除了原本寄生在该文件中的全部非首页共享工作区样式（`.formal-workspace.has-room` 视口弹性锁高、`.conversation-hub` / `.workspace-page` / `.hub-filters` / `.hub-list` / `.scene-link`、`.formal-room-header`、`.study-clock`、`.library-tabs` 等），且 v71–v80 仅验收首页与设置页、未回归 `formal-room.spec.ts`，导致正式 App 学习室输入栏悬空/溢出、列表完全无样式、进入学习室前仍显示多余顶部计时；另在 Android `SHORT_EDGES` 全沉浸下，`:has(.scene-home)` 命中了隐藏挂载的首页节点抹去非首页底栏留白，且对话列表滚动后文字直接穿入透明状态栏、全屏编辑收起箭头 `top: -6px` 侵入安全区。
+- **避免**　不要在重写某个页面（如首页）的 CSS 时忽略同文件承载的跨页面容器/布局规则；不要对可能 `hidden` 挂载在 DOM 中的容器写不带 `:not([hidden])` 的 `:has(...)` 规则；不要只验单页改版而跳过学习室等未改动核心主路径的回归检查与长列表滚动安全区核对。
+- **应做**　① 重写样式前先 `rg` 核对文件内所有跨页选择器（`.formal-workspace`、`.has-room`、`.workspace-page` 等）并原样保留；② 首页可见态限定为 `:has(.home-surface:not([hidden]))`，Android 非首页顶部安全区覆盖未挂载首页的直达/恢复路径，并为非 `.has-room` 的文档滚动页补充顶部 `--safe-top` 不透明遮罩防滚动穿入状态栏，同时核对全屏浮层（全屏输入及收起箭头、分支图、已上传选择器、到时提示）的 `--safe-top` 避让；③ 涉及 `Workspace` / 顶层样式 / Android `WindowInsets` 改动后，必须回归 `formal-room.spec.ts` / `composer-expansion.spec.ts` 并在模拟器实拍长列表滚动与学习室交互。
+- **验收**　`formal-room.spec.ts` 与 `composer-expansion.spec.ts` 全过；`393×873` 与 Android 15 实录确认对话列表无顶部多余计时、学习室输入栏贴底、多轮对话可独立滚动、全屏收起箭头 `y >= --safe-top`，且 Android 长列表滚动后 `1080×136` 状态栏安全区非白侵入像素为 `0`。

@@ -41,6 +41,8 @@ test('approved room keeps real message, attachment, edit, stop and menu flows us
   await configure(page, 'mock-python');
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
+  await expect(page.locator('.conversation-hub')).toBeVisible();
+  await expect(page.locator('.study-clock')).toHaveCount(0);
   await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   await expect(input).toBeEnabled();

@@ -180,7 +180,7 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
   return <main className={`formal-workspace${isAndroidClient?' is-android':''}${room?' has-room':''}`}>
     {error&&<div className="workspace-alert" role="alert">{error}<button onClick={()=>setError('')}>关闭提示</button></div>}
     {room?.coach&&<header className="formal-room-header"><span>{teacher}</span><StudyClock compact allowStart/></header>}
-    {!room&&view!=='home'&&view!=='my'&&<StudyClock compact allowStart={view==='room'}/>}
+    {!room&&view!=='home'&&view!=='my'&&view!=='room'&&<StudyClock compact/>}
     <div className="formal-content">
       {(showHome||visitedHome)&&<div className="home-surface" hidden={!showHome}><SceneHome onOpenSettings={()=>openSettings('index')} onRecords={()=>choose('records')} nativeSection={nativeSection} active={showHome} onHomeRead={setHomeRead} opening={opening} onResume={e=>void resume(e)} onPlans={id=>choose('plans',id?{plan:id,plan_view:'commitments'}:{})} onReview={id=>choose('home',{follow_up:id})} onCoach={()=>void openCoach()} onNew={newLearning}/></div>}
       <Suspense fallback={<div className="workspace-route-loading" role="status" aria-label="正在打开"/>}>

@@ -110,7 +110,9 @@
 .scene-study-room .composer-expand { position: absolute; right: -5px; top: -6px; z-index: 2; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #608397; cursor: pointer; }
 .scene-study-room .composer-expand:focus-visible { outline: 1px solid #608397; outline-offset: -3px; }
 .scene-study-room:has(.scene-composer.is-expanded) > * { visibility: hidden; }
-.scene-study-room .scene-composer.is-expanded { position: fixed; z-index: 90; visibility: visible; top: var(--composer-top, 0px); left: var(--composer-left, 0px); width: var(--composer-width, 100vw); height: var(--composer-height, 100dvh); box-sizing: border-box; margin: 0; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); grid-template-rows: auto minmax(0, 1fr) auto; background: #fff; }
+.scene-study-room .scene-composer.is-expanded { position: fixed; z-index: 90; visibility: visible; top: var(--composer-top, 0px); left: var(--composer-left, 0px); width: var(--composer-width, 100vw); height: var(--composer-height, 100dvh); box-sizing: border-box; margin: 0; padding: max(8px, var(--safe-top, env(safe-area-inset-top, 0px))) max(10px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); grid-template-rows: auto minmax(0, 1fr) auto; background: #fff; }
+/* Keep the collapse hit area below the cutout while preserving its desktop offset. */
+.scene-study-room .scene-composer.is-expanded .composer-expand { top: clamp(-6px, calc(var(--safe-top) - 8px), 0px); }
 .scene-study-room .scene-composer.is-expanded:before { display: none; }
 .scene-study-room .scene-composer.is-expanded > .next-suggestion-input { align-self: stretch; min-height: 0; display: flex; flex-direction: column; }
 .scene-study-room .scene-composer.is-expanded textarea { flex: 1; min-height: 0; max-height: none; }

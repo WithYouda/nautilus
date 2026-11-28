@@ -141,3 +141,6 @@
 .attachment-fullpage video {flex:1;min-height:0;width:100%;object-fit:contain;background:#111}
 .attachment-shutter {align-self:center;margin:14px}
 @media(min-width:600px) {.attachment-page-layer {align-items:center}.attachment-page-layer .attachment-fullpage {height:min(820px,92dvh);border-radius:20px}}
+@media (max-width: 700px) {
+  .attachment-fullpage header {padding-top:calc(var(--safe-top) + 9px)}
+}
