@@ -366,7 +366,7 @@ function Wing() {
     </>
   );
 }
-function CardFinish({ records }: { records: boolean }) {
+export function CardFinish({ records }: { records: boolean }) {
   return (
     <>
       <div aria-hidden="true" className={records ? 'rec-vfx-layer' : 'vfx-layer'}>

@@ -1,33 +1,30 @@
-## 当前试用 · 11-28 v79（3D 全息卡片极限 GPU 性能优化：设置顶卡首展 3.75× 提速 + 零 JS 同步回流 + 零逐字层 + 夜间目录零重绘 · 已交付）
+## 当前试用 · 11-28 v80（设置顶卡全面看齐首页三卡纯 GPU 合成动效 + 根除几何阴影与点击高亮 + 优化退景模糊 · 已交付）
 
-按作者要求极限压榨设置顶卡与共享全息卡片渲染性能，全程由 `codex/gpt-6.2-astra`（`xhigh`）执行 **CDP 全链路剖析 → 五大极限改造 → 二次 CDP 对照与夜间目录重绘拔除 → Android 15 宿主 GPU 视频实录**，并由 Lead **直接读视频逐帧审看**拦下并修复 3 处展开中段画面瑕疵后交付 **v79**（零数据库迁移，未改动「计划」「学习室」「学习库」业务，100% 保留全部原视觉、Scheme D 造型、Scheme C 首页布局与动效）：
-1. **剥离卡片根节点 15 个可继承 CSS 变量，改为叶节点直写 GPU `transform`/`opacity` 与纯合成材质平移**（[holo-card-physics.ts](../../frontend/src/holo-card-physics.ts)、[settings.css](../../frontend/src/styles/settings.css)、[scene-home.css](../../frontend/src/styles/scene-home.css)、[SceneHome.tsx](../../frontend/src/SceneHome.tsx)）：
-   - 取消每帧在卡片根节点写入 15 个可继承 CSS 变量（原导致每帧波及 **232 个**后代节点重算样式），改为初始化缓存叶节点后直写卡体 `transform`、C1 三层红底/阴影 `transform`、按钮视差 `translate3d`；
-   - 将 L3 金属覆膜（`.mat-texture` / `.mat-glare` / `.mat-sheen`）改用独立 `.mat-ink` 图层做纯 GPU `translate3d` + `opacity` 平移（不再每帧改 `background-position` 与 `radial-gradient()` 触发主线程 Paint/Raster），夜间加 `overflow: clip; overflow-clip-margin: 2px` 彻底消除超大材质层撑宽设置目录（`scrollWidth 854→393px`）导致的背景 `.sp-card` 54 次重复绘制。
-2. **档案打字机 69 个逐字合成层归零**（[Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)）：
-   - 撤除 69 个单字 `<span>` + 69 个常驻 `ActiveOpacityAnimation` 合成层，改为常驻预挂载的分组文本（仅保留 9 个静态红色数字片段）+ 4 行级 `steps()` 揭示（严格保留 80ms 起步、11ms 字符节拍、18ms 行间隔），展开结束即释放动画层。
-3. **单次布局展开 + 零 `getScreenCTM()` 纯算术四棱台锁角 + 目录零重渲染**：
-   - 去掉展开期逐帧触发主线程 `Layout` 的 `grid-template-rows` / `padding` / `min-height` 过渡，首帧一次定型由 310ms 光刃与斜切翻幕在 GPU 完成过渡；展开期仅在读阶段测一次基准四角，拖动期全程纯算术偏移 + 属性脏检查（54 条轨迹拖动 `getScreenCTM()` 全为 **`0` 次**、JS 内同步样式/布局刷新 **`177.9ms → 0ms`**、静置/拖动锁角误差 `< 0.95px`）；
-   - 将 `expanded` 状态收归 `ProfileCard` 内部并通过 ref 同步 `.has-profile-expanded`，展开不再触发 `Settings` 根重渲染（19 行目录与 38 个 SVG 图标引用全部保持零重建）。
-4. **Lead 直接读视频拦下并修复 3 处中段瑕疵**：
-   - 修复 `.prof-rest-svg` 写死 `86px` 导致扫光期卡片下三分之二透底露出设置文字、`.mat-layer` 反光抢跑在展开底板前、以及光锥与全息键起播错开 1 帧的问题（统一在 `111.6ms` 同步显现）。
+针对作者在小米 13 真机实测 v79 的三项反馈（设置顶卡扫动动画全面看齐首页三卡且保留 4 行打字机、排查并根除卡片内偶现的奇怪几何形状阴影、优化背景模糊的速度曲线与 GPU 开销），全程由 `codex/gpt-6.2-astra`（`xhigh`）worker 实施并由 Lead 直接审看 4 轮 Android 15 硬件 GPU 实录 `.mp4` 视频逐帧把关后交付 **v80**（零数据库迁移，未改动「计划」「学习室」「学习库」业务，100% 保留 12 道斜向光刃、C1 2.1px 金属朱红挤出、L3 金属覆膜、G1 四棱台全息投影、4 行打字机与 3.5px 磨砂退景）：
+1. **根除「卡片内偶现奇怪几何阴影」与 Android WebView 触摸高亮闪青**（[Settings.tsx](../../frontend/src/Settings.tsx)、[settings.css](../../frontend/src/styles/settings.css)、[SceneHome.tsx](../../frontend/src/SceneHome.tsx)、[scene-home.css](../../frontend/src/styles/scene-home.css)）：
+   - 逐层隔离坐实两层真因：① v79 将 `86px` 收起底图 `.prof-rest-svg` 拉至 `height: 100%`（`248px`）导致右侧 `r5-plate` 纵向变形 2.81×；② **Android WebView 实录抓出主线程/合成线程脱节真因**——`<svg>`、`.thick-stack` 与文字块上的 `clip-path: polygon(...)` 动画（`wipe-in-lr` / `wipe-out-lr`）在 WebView 中会回退主线程，一旦点击帧主线程略忙，GPU 合成线程的 `.mat-layer` / 全息按钮已跑到 100% 而 `86px` 底图与展开翼卡在半路，截出 `y=86px` 横缝、半透明几何光斑与标题/正文短暂消失。
+   - 彻底移除卡面/厚边/标题的 `clip-path: polygon(...)` 动画，改由首页与设置共享的 **100% 纯 GPU 合成线程** `opacity` + `transform` 动效（`card-rest-out`、`card-wing-in`、`card-title-wake`、`card-content-wake`）与 12 道光刃同钟驱动（模拟 **250ms 主线程卡死**仍连续推进 12–22 帧且零几何错位）；移除 `<dl.profile-dossier>` 外层双重裁切，保留 4 行打字机与红色数字高亮，并给 `.prof-dossier-wrap` 设 `min-height: 176px` 避免档案接口未返回前抢点卡身先矮后高。
+   - 为首页与设置全部卡片槽、卡体、感应垫及模糊收起遮罩（`.profile-scrim`、`.depth-backdrop`、`.top-depth-veil`）补齐 `-webkit-tap-highlight-color: transparent`，彻底消除点击展开与点击背景收起时的 Android 青色高亮框。
+2. **设置顶卡动画全面看齐首页三卡（保留 4 行打字机）**：
+   - 共用 `SceneHome.tsx` 导出的 `<CardFinish />` 12 光刃与关键帧，将设置 `.vfx-layer` 层级从错误压在文字上的 `z-index: 14` 修正为与首页一致的 `z-index: 10`；
+   - 按需挂载 `{expanded && <ProfileProjection />}` 与全息按钮，对齐 `--snap`、发射器/光束/全息按钮起播延迟，并同步 `[data-role="card-spill"]` 随发射器在 `105.4ms` 亮起（消除第 0 帧底光斑抢跑），补齐夜间 `.mat-sheen` 缺失的 `--mat-size: 2.7; --mat-travel: 2.1 55 2.0 50;`；标题改为 `0.72 → 1` 零延迟亮起防止点击首帧短闪空白。
+3. **优化背景模糊（`backdrop-filter`）速度曲线与 GPU 开销**：
+   - 经 CDP 检出旧版收起态残留 `BackdropFilter` 合成层，且退景时 3 个 `<section>` 在全屏 `backdrop-filter` 后逐帧缩放导致每帧全屏重模糊；改为将固定 3.5px 视口限高磨砂放入单组 `.settings-directory-content::after`（随目录同步退景采样静止列表），透明度与退景共用 `240ms var(--float-ease)` 丝滑曲线，收起后卸除滤镜（实测整屏 `BackdropFilter` 图层数严格为 **`0 → 1 → 0`**，首页同步收起态释放 `backdrop-filter` 并保留更省 Viz 耗时的原退景）。
 
 **本轮模型分工（严守 `AGENTS.md` 硬约束）：**
-- Lead（`antigravity/gemini-4-neon`）负责性能剖析 brief、五项改造方案与边界设计、直接读视频终审（拦截 3 处中段画面缺陷）、交付与本地提交；
-- Worker 1（`codex/gpt-6.2-astra`, `xhigh`, Agent `1533e46d`）完成 54 条基线 + 41 条单变量/React 归因 CDP 剖析；
-- Worker 2（`codex/gpt-6.2-astra`, `xhigh`, Agent `f4b5b565`）完成五项极限 GPU 改造、54 条终版 CDP 对照及夜间 `div.sp-card` 重绘拔除；
-- Worker 3（`codex/gpt-6.2-astra`, `xhigh`, Agent `cdfce5d6`）完成 3 处视频拦截项修复、v79 打包校验与 Android 15 宿主 GPU 昼/夜视频录制。
+- Lead（`antigravity/gemini-4-neon`）负责三项痛点代码审计、纯合成线程架构设计、直接审看 4 轮 Android 15 `.mp4` 视频与逐帧裁图把关（拦截点击高亮、主线程 `clip-path` 脱节、遮罩闪青、抢点跳高与标题短闪）、交付与本地提交；
+- Worker 1（`codex/gpt-6.2-astra`, `xhigh`, Agent `7922fa97`）完成三轮前端对齐、几何阴影图层隔离、背景模糊单变量实验、纯 GPU 合成改造与 250ms 主线程阻塞压测；
+- Worker 2（`codex/gpt-6.2-astra`, `xhigh`, Agent `13f577b7`）完成 3 轮 v80 编包校验与 Android 15 宿主 GPU 昼/夜视频录制及全帧核对。
 
 **检查、启用与交付（不代替小米 13 真机 120Hz 观感验收）：**
-- 桌面 GPU CDP 54 条基线 vs 54 条终版实测（`393×873`, `dpr=2.75`，设置「本地学习者」首次展开，3 次中位数）：
-  - 夜间 1×：展开 p95 **`249.9 → 66.7ms`**（3.75× 提速）、样式耗时 `125.3 → 45.7ms`、影响元素 `220 → 28`、JS 同步刷新 `78.1 → 0ms`、逐字层 `69 → 0`（总层 `166 → 100`）、拖动 Paint **`34.9 → 12.8ms`**（背景菜单 Paint **`54 → 0`**）、拖动 p95 `50 → 33.4ms`；
-  - 夜间 4×：展开 p95 **`366.6 → 183.4ms`**（2× 提速）、JS 同步刷新 `166.9 → 0ms`、拖动 Paint **`79.8 → 34.4ms`**（背景菜单 Paint **`27 → 0`**）、拖动 p95 `100.1 → 50.1ms`；
-  - 白天 1×/4×：展开 p95 `166.6 → 83.4ms` / `366.6 → 200.1ms`，视觉 RGB 差异 `< 1–2 / 255`，收起态运行动画 `0`，设置首分区 `offsetTop` 位移 `0px`。
-- Android v79 构建与 `Nautilus_S5_Check`（Android 15 宿主 GPU 视频实录）：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign -c -P 16 4`、APK v2 签名及 `137/137` 个 `assets/web` 文件逐字节 SHA-256 一致；`runtime-release.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793`）；覆盖安装读回 `79 / 2026.11.28.79` 且 `base.apk` 哈希吻合；Lead 直接读取昼（10.77s / 81 帧）/ 夜（19.11s / 139 帧）两段 H.264 MP4 视频确认白天全程零透底零闪帧、夜间首页与设置二次展开全程干净、应用崩溃/ANR/Chromium 未捕获异常均为 `0`，模拟器已正常关闭。**诚实记录已知边界**：模拟器宿主 GPU 夜间首次展开在 `10.63s`（`optics-run` 移除瞬间）录到 1 次 3 帧黑框掉瓦片（二次展开与白天全过程均未复现），真机 Adreno 120Hz 表现待实机核验。
-- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 全部 137 个文件与 v79 `frontend/dist` 逐字节一致，API `8018` 健康）；无数据库迁移。
-- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v79-独立运行.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793` 逐字节一致），旧包 `学海无涯-20261128-v78-独立运行.apk` 已移除，保留 Windows 包与预览文件。
+- 桌面 GPU CDP 实测（AMD 硬件加速，393×873, dpr=2.75，三轮中位数）：
+  - 设置顶卡首展 rAF p95：白天 1× **`8.4ms`**（Paint `24.95ms`）、白天 4× **`25.0ms`**（Paint `89.03 → 81.67ms`）、夜间 1× **`8.4ms`**（Paint `27.84 → 23.47ms`）、夜间 4× **`58.2 → 25.1ms`**（**2.32× 提速**，反超首页 4× 的 `33.3ms`）；
+  - 昼夜 4× 拖动 rAF p95（设置 & 首页）：全部稳定 **`16.7ms`**；目录 `.sp-card` 重绘 **`0` 次**、首组位移 **`0px`**、折叠态动画 **`0` 个**、`BackdropFilter` 图层 **`0 → 1 → 0`**、拖动四棱台锁角最大误差设置 `0.684px` / 首页 `0.774px`；250ms 主线程阻塞期间合成器独立推进 12–22 帧。
+- Android v80 构建与 `Nautilus_S5_Check`（Android 15 宿主 RTX 3050 GPU 终版视频实录）：`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign -c -P 16 4`、APK v2 签名及 `137/137` 个 `assets/web` 文件逐字节 SHA-256 一致；`runtime-release.apk`（`109,969,699` 字节，SHA-256 `b6b14ff6…ce23243`）；覆盖安装读回 `80 / 2026.11.28.80` 且 `base.apk` 哈希吻合；Lead 直接审看终版白天（`19.999s / 262 帧`）与夜间（`19.615s / 262 帧`）H.264 MP4 视频及首展/六次收起逐帧裁图，确认卡体与背景 6 次收起零青色高亮、零 `y=86px` 横缝、零几何阴影、零黑块掉瓦片、冷开抢点零跳高、标题零短闪、应用崩溃/ANR/Chromium 未捕获异常均为 `0`，模拟器已正常关闭。
+- 电脑试用：`tmp/nautilus-trial-20260919/` 在线（WSL2 IP `172.17.253.105`，Web `5188` 与 v80 `frontend/dist` 同步，API `8018` 健康）；无数据库迁移。
+- **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v80-独立运行.apk`（`109,969,699` 字节，SHA-256 `b6b14ff6…ce23243` 逐字节一致），旧包 `学海无涯-20261128-v79-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**未验收项与精确下一项：** 小米 13 真机 120Hz（Adreno GPU）下设置顶卡首展/二展与连续 3D 拖动丝滑度及夜间首次展开是否存在模拟器宿主 GPU 端那种短黑帧待实机确认；精确下一项：由作者在小米 13 覆盖安装 v79 实测反馈。
+**未验收项与精确下一项：** 小米 13 真机 120Hz（Adreno GPU）下设置顶卡与首页三卡的统一扫动手感、退景模糊丝滑度及偶现几何阴影是否彻底消失待真机确认；精确下一项：由作者在小米 13 覆盖安装 v80 实测反馈。
 
 ## 此前交付记录
 
@@ -2493,3 +2490,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-28（v78：由 `codex/gpt-6.2-astra xhigh` 实施首页方案 C 舒展布局并合打交付 v78）：按作者选定首页「方案 C」并重申 Lead 负责设计与把关、主要编码任务下发给 `codex/gpt-6.2-astra`（`xhigh`）worker 的分工纪律（同步固化至 `AGENTS.md` 与 `nautilus-development-lessons.md`），先后派发两枚 `codex/gpt-6.2-astra (xhigh)` worker：① 在 `frontend/src/styles/scene-home.css` 落地首页方案 C（取消 `399px` 断崖改平滑分档、`.cards-stack { display: contents }` + `.home-body` 等距匀分 + 下三卡加高至 `114px/120px/100px`），经 `tsc`/`build` 与 3 种机宽昼夜 Playwright 核验（小米 13 三段卡距 `22.16/22.17/22.16px`、底栏距 `23.63px`、老师展开距底栏 `69.74px`、三图表视图零异常）及 Lead diff/5 截图目视终审；② 更新 `native/android-runtime/build.gradle.kts` 至 `v78`，完成 ARM64 release 构建、`lintVitalRelease`、16 KB `zipalign`、v2 签名、`137/137` Web 资源逐字节比对与 Android 15 模拟器覆盖安装交互冒烟（合并验证首页方案 C、老师展开、设置顶卡悬浮模糊展开及系统返回去高亮，零崩溃），Lead 目视复核 4 张实机截图后交付 `Downloads/Nautilus/学海无涯-20261128-v78-独立运行.apk`（`109,967,711` 字节，SHA-256 `edcd9072…28b3702`）并清理旧包 v77，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
 
 - 2026-11-28（v79：3D 全息卡片极限 GPU 性能优化 + Android 15 视频直接读帧验收）：由三枚 `codex/gpt-6.2-astra (xhigh)` worker 接力完成 54+41 条 CDP 全链路剖析、五项不降画质极限 GPU 改造与 Android 15 宿主 GPU 昼/夜录屏：① `holo-card-physics.ts` / `settings.css` / `scene-home.css` / `SceneHome.tsx` 去掉卡片根 15 个可继承 CSS 变量改叶节点直写 GPU `transform`/`opacity` 与纯合成 `.mat-ink` 平移，夜间加 `overflow: clip; overflow-clip-margin: 2px` 消除设置目录被撑宽至 `854px` 引起的背景 `.sp-card` 54 次重复绘制；② `Settings.tsx` 取消 69 个逐字合成层改常驻分组文本 + 4 行级 `steps()` 揭示，并将 `expanded` 状态收归 `ProfileCard` 实现 19 行目录与 38 图标零重渲染；③ 去掉展开期主线程 `grid-template-rows`/`padding` 布局过渡，拖动期全程纯算术四棱台锁角（54 轨迹 `getScreenCTM()` 全部 `0` 次、JS 内同步刷新 `177.9ms→0ms`）；设置顶卡夜间 1× 首展 p95 由 `249.9→66.7ms`（3.75× 提速）、4× 由 `366.6→183.4ms`、夜间拖动 Paint `34.9→12.8ms` / 4× `79.8→34.4ms`；④ Lead 直接读取两段 Android 15 视频拦下并修复 `.prof-rest-svg` 透底、`.mat-layer` 反光抢跑与光锥/按钮起播错帧后重打 v79，经 16 KB 对齐、v2 签名、`137/137` Web SHA-256 与宿主 GPU 视频复审（零崩溃/ANR，诚实记录模拟器夜间首展 `10.63s` 偶现 3 帧黑框待真机复核），交付 `Downloads/Nautilus/学海无涯-20261128-v79-独立运行.apk`（`109,970,087` 字节，SHA-256 `5d0c83e0…8fcb793`）并清理旧包 v78，电脑试用 `172.17.253.105:5188/8018` 在线且无迁移。
+
+- 2026-11-28（v80：设置顶卡全面看齐首页三卡纯 GPU 合成动效 + 根除几何阴影与点击高亮 + 优化退景模糊）：由两枚 `codex/gpt-6.2-astra (xhigh)` worker 实施并经 Lead 直接审看 4 轮 Android 15 宿主 GPU 实录 `.mp4` 视频逐帧把关：① 彻底移除 `<svg>` / `.thick-stack` / 标题上会在 Android WebView 回退主线程并脱节产生 `y=86px` 横缝与几何光斑的 `clip-path: polygon(...)` 扫帘动画，改由首页与设置共享的纯 GPU 合成线程 `opacity` + `transform` 同钟驱动（模拟 250ms 主线程卡死仍连续推进 12–22 帧零错位），同时保留 12 道斜向光刃（设置 `.vfx-layer` 修正为 `z-index: 10`）、C1 红边、L3 金属光泽（补齐夜间 `--mat-size: 2.7`）、G1 全息投影（按需挂载 + `card-spill` 在 `105.4ms` 同步起播）及 4 行打字机（加 `min-height: 176px` 防冷开抢点跳高，标题 `0.72→1` 零延迟亮起）；② 全量卡片槽/卡体/感应垫/模糊收起遮罩补齐 `-webkit-tap-highlight-color: transparent` 根除点击与收起闪青；③ 设置页退景磨砂改为单组视口限高 3.5px 固定半径 + `240ms var(--float-ease)`，收起释放滤镜（`BackdropFilter` 图层实测 `0→1→0`）；CDP 4× 设置首展 p95 白天 `25.0ms`、夜间 `58.2→25.1ms`（2.32× 提速），昼夜 4× 拖动均 `16.7ms`，背景 `.sp-card` 重绘 `0`、首组位移 `0px`、锁角误差 `<0.78px`；经 `assembleRelease`/`lintVitalRelease`/16 KB 对齐/v2 签名/`137/137` Web SHA-256 与 Android 15 终版昼（`19.999s / 262 帧`）/ 夜（`19.615s / 262 帧`）视频及六次收起逐帧图直接复核零缺陷（崩溃/ANR/Uncaught 均 `0`），交付 `Downloads/Nautilus/学海无涯-20261128-v80-独立运行.apk`（`109,969,699` 字节，SHA-256 `b6b14ff6…ce23243`）并移除旧包 v79，电脑试用在线且无迁移。

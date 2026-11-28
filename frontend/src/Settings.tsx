@@ -14,7 +14,7 @@ import { getPython } from './python-api';
 import { getDiagnosticStatus } from './diagnostics';
 import { listProfiles, renameProfile, createProfile, switchProfile, enterProfile, type ProfileDirectory, type LocalProfile } from './profiles-api';
 import { createHoloCardPhysics } from './holo-card-physics';
-import { ProjectionFilters } from './SceneHome';
+import { CardFinish, ProjectionFilters } from './SceneHome';
 import { getTheme, subscribeTheme, getTransitionMode, setTransitionMode, toggleThemeWithTransition, type TransitionMode } from './theme-engine';
 import { getLiquidAudioPrefs, setLiquidAudioPrefs, playLiquidTestSound } from './liquid-audio';
 import InitialImport from './InitialImport';
@@ -187,25 +187,7 @@ const ProfileFrame = memo(function ProfileFrame() {
         ))}
       </g>
     </svg>
-    <div aria-hidden="true" className="vfx-layer">
-      {Array.from({length: 12}, (_, i) => (
-        <i
-          key={i}
-          className={'blade' + (i % 2 ? ' alt' : '')}
-          style={{
-            left: -6 + (i * 112) / 12 + '%',
-            width: (112 / 12) * 1.32 + '%',
-            '--p': i / 11,
-          } as CSSProperties}
-        />
-      ))}
-    </div>
-    <div className="mat-fx" aria-hidden="true">
-      {['texture', 'glare', 'sheen', 'rim'].map(part => (
-        <i key={part} className={'mat-layer mat-' + part}>{part !== 'rim' && <i className="mat-ink" />}</i>
-      ))}
-    </div>
-    <ProfileProjection />
+    <CardFinish records={false} />
   </>;
 });
 
@@ -337,11 +319,12 @@ function ProfileCard({identity, active, onExpandedChange}: {identity: Identity |
         ref={frame}
       >
         <ProfileFrame />
-        <div className="profile-inner profile-content-wake">
+        {expanded && <ProfileProjection />}
+        <div className="profile-inner">
           <div className="profile-head">
             <div className="prof-head-left">
               <span className="prof-red-slash" aria-hidden="true" />
-              <div className="profile-identity">
+              <div className="profile-identity profile-content-wake">
                 <div className="profile-name-row">
                   <button
                     className="profile-dossier-trigger"
@@ -373,7 +356,7 @@ function ProfileCard({identity, active, onExpandedChange}: {identity: Identity |
               <div className="prof-rule" aria-hidden="true" />
               <div className="prof-dossier-wrap">
                 {current && <Dossier profile={current}/>}
-                <div className="profile-holo-footer">
+                {expanded && <div className="profile-holo-footer">
                   <div className="exp-cta-portal">
                     <div className="holo-boot-wrap">
                       <div className="holo-parallax-wrap">
@@ -403,7 +386,7 @@ function ProfileCard({identity, active, onExpandedChange}: {identity: Identity |
                       </div>
                     </div>
                   </div>
-                </div>
+                </div>}
               </div>
             </div>
           </div>
@@ -544,10 +527,11 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   };
   return <InlineChoicesContext.Provider value><ComposerDrawer open={open&&!closing} onClose={close} title={title} className="app-settings-page sp-surface" layerClassName="app-settings-layer sp-surface">
       <header className="settings-route-head"><button type="button" aria-label={page==='index'?'返回首页':'返回上一级设置'} onClick={close}><ArrowLeft/></button><i aria-hidden="true"/><h2 tabIndex={-1} ref={heading}>{title}</h2>{page==='index'&&<small>/ SETTINGS</small>}</header>
-      {page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity} active={open && !closing} onExpandedChange={onProfileExpanded}/>{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
+      {page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity} active={open && !closing} onExpandedChange={onProfileExpanded}/>
+        <div className="settings-directory-content">{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
         <div className="sp-card">{group.items.map(([key,label,Icon])=>key==='appearance'?<Appearance key={key}/>:<button className="sp-row" aria-label={label} type="button" key={key} data-page={key} onClick={()=>{scroll.current=directory.current?.scrollTop??0;lastItem.current=key;if(key==='provider')onOpenProviderSettings();else setPage(key)}}>
           <Icon size={17}/><span>{label}</span>{summary[key]&&<em>{summary[key]}</em>}<ChevronRight size={15}/></button>)}</div></section>)}
-        {!isLocalAndroid && identity && <button type="button" className="settings-logout" onClick={()=>void onLogout().catch(()=>setError('退出失败，请重试。'))}>退出登录</button>}{error&&<p role="alert">{error}</p>}</div>:
+        {!isLocalAndroid && identity && <button type="button" className="settings-logout" onClick={()=>void onLogout().catch(()=>setError('退出失败，请重试。'))}>退出登录</button>}</div>{error&&<p role="alert">{error}</p>}</div>:
         <div key={page} className={'settings-detail unified-settings-body'+(usesPrefs?' settings-pref-page':'')}>
         {(loading||readingPage!==page)&&usesForm?<p role="status">正在读取…</p>:(!loaded && error)?<p role="alert">{error} <button onClick={()=>setReload(n=>n+1)}>重试</button></p>:<>
           {page==='appearance'&&<div className="appearance-page sp-card"><Appearance/></div>}

@@ -55,6 +55,7 @@ html{background:#fff;background-image:none}
   will-change: transform, opacity;
 }
 .scene-home .top-depth-veil {
+  -webkit-tap-highlight-color: transparent;
   position: absolute; top: 0; left: 0; right: 0; height: calc(56 * var(--sx) * 1px);
   z-index: 15; opacity: 0; pointer-events: none;
   background: var(--sc-veil);
@@ -132,6 +133,7 @@ html{background:#fff;background-image:none}
 .scene-home .home-body::-webkit-scrollbar { display: none; }
 
 .scene-home .depth-backdrop {
+  -webkit-tap-highlight-color: transparent;
   position: absolute; inset: 0; z-index: 25;
   opacity: 0; pointer-events: none;
   background: var(--sc-veil);
@@ -140,8 +142,13 @@ html{background:#fff;background-image:none}
   will-change: opacity;
 }
 .scene-home.has-expanded .depth-backdrop { opacity: 1; pointer-events: auto; }
+/* Once a drawer owns input, the collapsed Home veils behind it need no blur surfaces. */
+#root[inert] .scene-home:not(.has-expanded) :is(.top-depth-veil, .depth-backdrop) {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
 
 /* Stationary Planar Slot Sensors (ZERO preserve-3d! ZERO negative translateZ! Pure GPU transform/opacity!) */
+.scene-home :is(.ref-card-slot, .rec-slot, .phys-card, .expanded-hit-pad) { -webkit-tap-highlight-color: transparent; }
 .scene-home .rec-slot, .scene-home .ref-card-slot {
   position: relative; z-index: 5;
   transition: transform calc(240ms * var(--ms)) var(--float-ease), opacity calc(200ms * var(--ms)) ease;
@@ -170,7 +177,8 @@ html{background:#fff;background-image:none}
 }
 
 .scene-home .rec-slot.is-active { transform: scale(1.022) translateY(calc(-10 * var(--sx) * 1px)); }
-.scene-home .ref-card-slot.is-active[data-slot="today"]   { transform: scale(1.024) translateY(calc(-10 * var(--sx) * 1px)); }
+.scene-home .ref-card-slot.is-active[data-slot="today"],
+.app-settings-page .profile-slot.is-active { transform: scale(1.024) translateY(calc(-10 * var(--sx) * 1px)); }
 .scene-home .ref-card-slot.is-active[data-slot="resume"]  { transform: scale(1.024) translateY(calc(-24 * var(--sx) * 1px)); }
 .scene-home .ref-card-slot.is-active[data-slot="teacher"] { transform: scale(1.024) translateY(calc(-108 * var(--sx) * 1px)); }
 
@@ -189,7 +197,6 @@ html{background:#fff;background-image:none}
 .scene-home .thick-stack {
   display: none;
   position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0;
-  transition: opacity calc(var(--dur) * 0.55 * var(--ms)) ease calc(var(--dur) * 0.16 * var(--ms));
 }
 .scene-home .ref-card.is-selected .thick-stack { display: block; opacity: 1; }
 
@@ -221,8 +228,8 @@ html{background:#fff;background-image:none}
 .scene-home .rec-slot.is-active .holo-proj-stage { display: block; opacity: 1; }
 .scene-home .holo-proj-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
-.scene-home .ref-card.is-selected.anim-run .proj-emitter-group,
-.scene-home .rec-slot.is-active.anim-run .proj-emitter-group {
+.scene-home .ref-card.is-selected.anim-run :is(.proj-emitter-group, [data-role="card-spill"]),
+.scene-home .rec-slot.is-active.anim-run :is(.proj-emitter-group, [data-role="card-spill"]) {
   animation: emitter-power-on calc(var(--dur) * 0.55 * var(--ms)) ease-out calc(var(--dur) * 0.34 * var(--ms)) both;
 }
 .scene-home .ref-card.is-selected.anim-run .proj-beam-group,
@@ -1046,7 +1053,6 @@ html{background:#fff;background-image:none}
 
 .scene-home .ref-rest-svg {
   position: absolute; inset: 0; width: 100%; height: var(--home-card-h); pointer-events: none; z-index: 1; opacity: 1;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
 }
 .scene-home .r5-bg    { fill: var(--sc-rest-bg); }
 .scene-home .r5-tab   { fill: var(--sc-rest-tab); }
@@ -1057,18 +1063,30 @@ html{background:#fff;background-image:none}
 .scene-home .r5-rule  { stroke: var(--sc-r5-rule); }
 
 .scene-home .ref-card.is-selected .ref-rest-svg { opacity: 0; }
-.scene-home .ref-card.is-selected.anim-run .ref-rest-svg {
-  opacity: 1; animation: wipe-out-lr calc(var(--dur) * 0.96 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) both;
-}
 
 .scene-home .ref-dark-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 0; }
 .scene-home .ref-card.is-selected .ref-dark-svg { opacity: 1; }
-.scene-home .ref-card.is-selected.anim-run .thick-layer,
-.scene-home .ref-card.is-selected.anim-run .ref-dark-svg {
-  animation: wipe-in-lr calc(var(--dur) * 0.96 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) both;
+/* Keep the faces, extrusion and titles on the same compositor clock as the blades. */
+.scene-home .ref-card.is-selected.anim-run .ref-rest-svg,
+.app-settings-page .settings-profile.is-selected.optics-run .prof-rest-svg {
+  animation: card-rest-out calc(var(--dur) * .42 * var(--ms)) ease-out both;
 }
-.scene-home .ref-card.is-selected.anim-run .ref-card-content-wake {
-  animation: wipe-in-lr calc(var(--dur) * 0.94 * var(--ms)) cubic-bezier(0.22, 0.80, 0.34, 1) calc(var(--dur) * 0.08 * var(--ms)) both;
+.scene-home .ref-card.is-selected.anim-run :is(.ref-dark-svg, .thick-stack),
+.app-settings-page .settings-profile.is-selected.optics-run :is(.prof-exp-svg, .thick-stack) {
+  animation: card-wing-in calc(var(--dur) * .48 * var(--ms)) cubic-bezier(.22,.80,.34,1) both;
+}
+/* The translated red plates are full polygons. Reveal their edges once the face covers their fill. */
+.scene-home .ref-card.is-selected.anim-run .thick-stack,
+.app-settings-page .settings-profile.is-selected.optics-run .thick-stack {
+  animation-delay: calc(var(--dur) * .48 * var(--ms));
+}
+.scene-home .ref-card.is-selected.anim-run .ref-expand .ref-card-content-wake,
+.app-settings-page .settings-profile.is-selected.optics-run .profile-content-wake {
+  animation: card-content-wake calc(var(--dur) * .62 * var(--ms)) cubic-bezier(.22,.80,.34,1) calc(var(--dur) * .08 * var(--ms)) both;
+}
+.scene-home .ref-card.is-selected.anim-run .ref-titles.ref-card-content-wake,
+.app-settings-page .settings-profile.is-selected.optics-run .profile-identity.profile-content-wake {
+  animation: card-title-wake calc(var(--dur) * .56 * var(--ms)) cubic-bezier(.22,.80,.34,1) 0ms both;
 }
 
 /* Expanded Wing SVG Colors — Locked DN2 */
@@ -1126,8 +1144,16 @@ html{background:#fff;background-image:none}
 }
 @keyframes hatch-strike { 0% { opacity: 0; transform: translateY(-6px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes ribs-lock { 0% { opacity: 0; transform: translateX(-14px); } 100% { opacity: 1; transform: translateX(0); } }
-@keyframes wipe-in-lr { 0% { clip-path: polygon(0 0, 0% 0, -14% 100%, 0 100%); } 100% { clip-path: polygon(0 0, 114% 0, 100% 100%, 0 100%); } }
-@keyframes wipe-out-lr { 0% { clip-path: polygon(0% 0, 100% 0, 100% 100%, -14% 100%); opacity: 1; } 96% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 1; } 100% { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); opacity: 0; } }
+@keyframes card-rest-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes card-wing-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-content-wake {
+  from { opacity: 0; transform: translate3d(-10px,0,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes card-title-wake {
+  from { opacity: 0.72; transform: translate3d(-5px,0,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
 @keyframes slash-shear { 0% { transform: skewX(-18deg) scaleY(0); } 68% { transform: skewX(-18deg) scaleY(1.08); } 100% { transform: skewX(-18deg) scaleY(1); } }
 @keyframes rule-draw { 0% { transform: scaleX(0); opacity: 0.4; } 100% { transform: scaleX(1); opacity: 1; } }
 
@@ -1224,24 +1250,24 @@ html{background:#fff;background-image:none}
 .scene-home .exp-meta b {color:var(--red);font:800 22px/1 var(--num-font)}
 .scene-home .dial-slot:focus-visible .dial-track {stroke:var(--red);stroke-width:2}
 @media (max-width: 399px) {
+  .home-surface .scene-home, .app-settings-page .profile-slot { --sx: 0.96; }
   .home-surface .scene-home {
-    --sx: 0.96;
     --home-card-h: 114px;
     --home-rec-viz-h: 190px;
     --home-rec-pad-v: 12px;
   }
 }
 @media (max-width: 375px) {
+  .home-surface .scene-home, .app-settings-page .profile-slot { --sx: 0.89; }
   .home-surface .scene-home {
-    --sx: 0.89;
     --home-card-h: 100px;
     --home-rec-viz-h: 170px;
     --home-rec-pad-v: 10px;
   }
 }
 @media (max-width: 349px) {
+  .home-surface .scene-home, .app-settings-page .profile-slot { --sx: 0.80; }
   .home-surface .scene-home {
-    --sx: 0.80;
     --home-card-h: 92px;
     --home-rec-viz-h: 158px;
     --home-rec-pad-v: 9px;
