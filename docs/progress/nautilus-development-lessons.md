@@ -139,3 +139,10 @@
 - **避免**　不要在重写某个页面（如首页）的 CSS 时忽略同文件承载的跨页面容器/布局规则；不要对可能 `hidden` 挂载在 DOM 中的容器写不带 `:not([hidden])` 的 `:has(...)` 规则；不要只验单页改版而跳过学习室等未改动核心主路径的回归检查与长列表滚动安全区核对。
 - **应做**　① 重写样式前先 `rg` 核对文件内所有跨页选择器（`.formal-workspace`、`.has-room`、`.workspace-page` 等）并原样保留；② 首页可见态限定为 `:has(.home-surface:not([hidden]))`，Android 非首页顶部安全区覆盖未挂载首页的直达/恢复路径，并为非 `.has-room` 的文档滚动页补充顶部 `--safe-top` 不透明遮罩防滚动穿入状态栏，同时核对全屏浮层（全屏输入及收起箭头、分支图、已上传选择器、到时提示）的 `--safe-top` 避让；③ 涉及 `Workspace` / 顶层样式 / Android `WindowInsets` 改动后，必须回归 `formal-room.spec.ts` / `composer-expansion.spec.ts` 并在模拟器实拍长列表滚动与学习室交互。
 - **验收**　`formal-room.spec.ts` 与 `composer-expansion.spec.ts` 全过；`393×873` 与 Android 15 实录确认对话列表无顶部多余计时、学习室输入栏贴底、多轮对话可独立滚动、全屏收起箭头 `y >= --safe-top`，且 Android 长列表滚动后 `1080×136` 状态栏安全区非白侵入像素为 `0`。
+
+## 2026-11-28 · 真机双重顶部安全区、学习室左滑越级返回与贴底直角框被物理圆角裁切
+
+- **发生了什么**　作者在小米 13 真机实测 v81 学习室后指出 3 处明显缺陷：① 标题上方空白过大——`LocalAppActivity.applyInsets()` 在 Android 11+ 仅清除了 `ime() | navigationBars()`，把 `statusBars()` / `displayCutout()` 原样透传给 WebView，导致真机 `env(safe-area-inset-top)` 与 `--nautilus-safe-top` 同时非零，`.formal-workspace.is-android` 与 `.scene-study-room .ai-room-header` 叠加了双倍状态栏高度（~80px+），而模拟器 WebView 恰好未叠加而漏检；② 在学习室左滑直接退回「计划」——`Workspace.tsx` 的 `openRoom()` 未压入浏览器历史栈且 `LocalAppActivity.onBackPressed()` 未先拦截已打开的学习室，直接 `web.goBack()` 弹掉了 `?view=room` 退回上一页；③ 输入框左下/右下角为直角，贴近小米 13 `~44px` 物理屏幕大圆角时尖角顶出显示边界。
+- **避免**　不要在原生侧既通过 `--nautilus-safe-top` 注入顶距又把未消费的 `statusBars()` / `displayCutout()` `WindowInsets` 透传给叠加 `env(safe-area-inset-top)` 的页面；不要让全屏进入的二级房间只改 React 状态而不接入返回栈/原生返回拦截；不要把贴近全面屏底部的输入框做成紧贴屏边的直角外框而忽略真机大圆角曲率。
+- **应做**　① 统一单源管理顶部安全区（原生 `applyInsets` 统一消费或页面层明确只取单一顶距源），避免 `--safe-top` 与 `env(safe-area-inset-top)` 在真机叠加；② 学习室进入时接入历史栈或原生 `onBackPressed` 优先触发学习室退出，确保系统左滑与顶部返回一致先回到「学习室入口（对话列表）」；③ 贴底输入框底部两角采用与物理屏幕曲率协调的同心圆角、宽幅 45° 斜切避角或一体贴底托盘，并在带真实物理圆角参考线的原型中先行确认形态。
+- **验收**　① 真实带 `env(safe-area-inset-top) > 0` 与 `--nautilus-safe-top > 0` 双注入模拟下，学习室标题距状态栏下沿仅保持单倍安全区 + `6–12px` 呼吸距；② 从「计划 → 学习室入口 → 对话」后触发系统返回，稳定回到「学习室入口」而非「计划」；③ 在 `393×873` + `44px` 物理圆角边界下核对输入框底角零越界。
