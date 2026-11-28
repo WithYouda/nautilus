@@ -146,3 +146,10 @@
 - **避免**　不要在原生侧既通过 `--nautilus-safe-top` 注入顶距又把未消费的 `statusBars()` / `displayCutout()` `WindowInsets` 透传给叠加 `env(safe-area-inset-top)` 的页面；不要让全屏进入的二级房间只改 React 状态而不接入返回栈/原生返回拦截；不要把贴近全面屏底部的输入框做成紧贴屏边的直角外框而忽略真机大圆角曲率。
 - **应做**　① 统一单源管理顶部安全区（原生 `applyInsets` 统一消费或页面层明确只取单一顶距源），避免 `--safe-top` 与 `env(safe-area-inset-top)` 在真机叠加；② 学习室进入时接入历史栈或原生 `onBackPressed` 优先触发学习室退出，确保系统左滑与顶部返回一致先回到「学习室入口（对话列表）」；③ 贴底输入框底部两角采用与物理屏幕曲率协调的同心圆角、宽幅 45° 斜切避角或一体贴底托盘，并在带真实物理圆角参考线的原型中先行确认形态。
 - **验收**　① 真实带 `env(safe-area-inset-top) > 0` 与 `--nautilus-safe-top > 0` 双注入模拟下，学习室标题距状态栏下沿仅保持单倍安全区 + `6–12px` 呼吸距；② 从「计划 → 学习室入口 → 对话」后触发系统返回，稳定回到「学习室入口」而非「计划」；③ 在 `393×873` + `44px` 物理圆角边界下核对输入框底角零越界。
+
+## 2026-11-28 · 设计类与交互原型严禁派发给 Codex/GPT（必须由 Lead 亲自完成）
+
+- **发生了什么**　在制作「学习室 6 项真机改进与字体设置交互原型」首版时，Lead 误将交互 HTML 原型当作编码任务派发给了 `codex/gpt-6.2-astra`（Agent `31f056a2`）。虽然功能链路跑通，但作者审阅后明确指出首版视觉设计与所选字体“都很一般、GPT 审美太灾难”，并重申：**设计类工作（包括交互原型制作）一律由 Lead 亲自完成，绝不能交给 Codex/GPT**；同时希望参考 Claude 的阅读字体水准。
+- **避免**　不要把 UI/UX 视觉设计、字体排版选型或交互 HTML 原型外包给 Codex/GPT worker，不要把“正式编码下发 worker”误套用到“设计原型”阶段，也不要用通用系统字体凑合排版设计。
+- **应做**　① 所有设计方案、视觉语言、动效体感、字体选型及交互 HTML 原型均由 Lead 亲自设计与手写交付；② 仅在作者审阅拍板原型/设计稿后，才将**正式 App 代码实现、构建与验证**下发给 `codex/gpt-6.2-astra`（`xhigh`）；③ 字体排版选型围绕 Claude 的阅读体系（`Anthropic Serif` / `Tiempos Text` / `Copernicus` 过渡人文衬线风格）精选高审美开源可离线内嵌字体组合（如 `Source Serif 4 + Noto Serif SC`、`LXGW WenKai` 霞鹜文楷、`Plus Jakarta Sans + Noto Sans SC`、`Newsreader + 仿宋`、`JetBrains Mono`）。
+- **验收**　本轮交互原型由 Lead 完全推倒重做并经 Playwright 全交互校验与全部 2× 截图逐张目视把关；后续凡设计/原型任务 0 次委派 Codex/GPT。
