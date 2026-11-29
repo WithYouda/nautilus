@@ -568,7 +568,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-icon { display: inline-grid; place-items: center; width: 36px; height: 40px; flex: none; color: #466077; border-radius: 5px; }
 .hub-icon[aria-pressed="true"] { background: #eaf2f7; }
 #hubView .hub-header { padding: 13px 17px 9px 20px; }
-#hubView .hub-title h2 { font-size: 24px; letter-spacing: -.035em; }
+#hubView .hub-title {margin:0;}
+#hubScope {display:flex;align-items:center;gap:9px;min-height:40px;color:var(--ink);font:700 24px/1.1 var(--sans-ui);letter-spacing:-.035em;}
+#hubScope svg {color:var(--slate-deep);}
+#hubScope[aria-expanded="true"] svg {transform:rotate(180deg);}
+#hubView[data-collection]:not([data-collection="inbox"]) :is(.hub-head-tools,.hub-categories) {display:none;}
+#hubView[data-collection]:not([data-collection="inbox"]) .hub-search-row {margin-bottom:5px;}
+.hub-item .hub-row-more {display:none;}
+#hubView:not([data-collection="inbox"]) .hub-row-more {display:grid;place-items:center;position:absolute;right:0;top:50%;transform:translateY(-50%);width:36px;height:40px;color:var(--slate-deep);}
+#hubView:not([data-collection="inbox"]) .hub-item [data-open-chat] {padding-inline-end:40px;}
 .hub-search-row { padding: 3px 18px 0; }
 .hub-search-box { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 6px; background: #f1f4f6; color: #617480; }
 .hub-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
@@ -3722,7 +3730,7 @@ thinking-glyph {
            ======================================================= -->
       <section class="app-view hub-view is-hidden" id="hubView" aria-label="学习室入口">
         <header class="hub-header">
-          <div class="hub-title"><i aria-hidden="true"></i><h2>学习室</h2></div>
+          <h2 class="hub-title"><button type="button" id="hubScope" aria-label="切换对话列表，当前：学习室" aria-haspopup="dialog"><i aria-hidden="true"></i><span>学习室</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 9 7 7 7-7"/></svg></button></h2>
           <div class="hub-head-tools">
             <button type="button" class="hub-icon" id="hubFilter" aria-label="筛选与排序" title="筛选与排序" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></button>
             <button type="button" class="hub-new-btn" id="hubNewBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></svg>新对话</button>
@@ -3749,7 +3757,7 @@ thinking-glyph {
           <li class="hub-item"><button type="button" data-hub-key="week" data-open-chat="下周的学习安排"><strong>下周的学习安排</strong><small></small></button></li>
         </ul>
         <p class="hub-empty" id="hubEmpty" hidden>没有符合条件的对话</p>
-        <div class="hub-undo" id="hubUndo" hidden><span role="status">已删除对话</span><button type="button">撤销</button></div>
+        <div class="hub-undo" id="hubUndo" hidden><span role="status">已移入垃圾桶</span><button type="button">撤销</button></div>
         <div class="hub-dock-wrap" aria-label="主导航">
           <div class="hub-dock-frame">
             <div class="hub-dock">
@@ -4230,11 +4238,11 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       </template>
       <dialog id="chatDeleteDialog" class="chat-delete-dialog" aria-labelledby="deleteChatHeading" aria-describedby="deleteChatName">
         <div class="chat-delete-box">
-          <h2 id="deleteChatHeading">删除对话？</h2>
+          <h2 id="deleteChatHeading">永久删除对话？</h2>
           <p id="deleteChatName"></p>
           <div class="chat-delete-actions">
             <button type="button" id="cancelChatDelete" autofocus>取消</button>
-            <button type="button" id="confirmChatDelete">删除对话</button>
+            <button type="button" id="confirmChatDelete">永久删除</button>
           </div>
         </div>
       </dialog>
@@ -5329,7 +5337,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   let currentChatRow = document.querySelector("#hubList [data-open-chat]");
   const chatSnapshots = new WeakMap();
   const sampleChatRow = currentChatRow.cloneNode(true);
-  const menuNames = { new: "新建对话", history: "对话历史", branch: "分支图", learning: "学习方式与安排", info: "对话信息", config: "对话配置", records: "提示与回答记录", title: "重新生成标题", rename: "修改标题", delete: "删除对话" };
+  const menuNames = { archive:"归档", new: "新建对话", history: "对话历史", branch: "分支图", learning: "学习方式与安排", info: "对话信息", config: "对话配置", records: "提示与回答记录", title: "重新生成标题", rename: "修改标题", delete: "删除对话" };
   const iconPaths = {
     new: '<path d="M12 5v14M5 12h14"/>',
     history: '<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2"/>',
@@ -5349,6 +5357,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const hubKey = "nautilus.studyRoomPreview.organization.v1";
   const startingCategories = { ai:"AI学习", math:"数学学习", code:"编程学习", plan:"学习安排", calculus:"微积分", algebra:"线性代数", physics:"物理" };
   const hubIconPaths = {
+    archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/>',
+    restore:'<path d="M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -3)"/><path d="m8 3-4 4 4 4"/>',
+    dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     pin:'<path d="m8 3 9 0-2 5 3 4v2H6v-2l4-4zM12 14v7"/>',
     category:'<path d="M3 7.5h7l2-3h4l2 3h3v12H3z"/><path d="M9 13h6"/>',
     reorder:'<path d="M8 5v14m-4-4 4 4 4-4M14 6h7m-7 5h5m-5 5h3"/>',
@@ -5363,11 +5374,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const dayMs = 86400000;
   const hubBaseTime = Date.now();
   const sorts = {recent:"最近聊天", oldest:"最早聊天", newest:"最近创建", first:"最早创建", manual:"手动排序"};
-  let savedHub = {};
-  try { savedHub = JSON.parse(localStorage.getItem(hubKey) || "{}") || {}; } catch {}
+  let savedHub = {}, sessionOnly = false;
+  try { savedHub = JSON.parse(localStorage.getItem(hubKey) || "{}") || {}; } catch { sessionOnly=true; }
   const categories = new Map(Object.entries(savedHub.categories || startingCategories));
   const hubData = new WeakMap();
   const fixtureRecords = savedHub.rows || {};
+  let retainedChats = savedHub.retained || {};
   const prefs = Object.assign({ categories:[], types:[], days:0, sort:"recent" }, savedHub.prefs);
   prefs.categories = prefs.categories.filter(id => categories.has(id));
   let editingCategory = null;
@@ -5375,15 +5387,19 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   let suppressClick = false;
 
   function saveHub() {
-    for (const row of historyRows()) {
+    for (const row of allChatRows()) {
       const item = hubData.get(row);
       if (!item?.seed) continue;
-      fixtureRecords[item.seed] = {name:row.dataset.openChat, categories:item.categories, pinned:item.pinned, rank:item.rank};
+      fixtureRecords[item.seed] = {name:row.dataset.openChat, categories:item.categories, pinned:item.pinned, rank:item.rank,collection:item.collection,restoreTo:item.restoreTo};
     }
-    try { localStorage.setItem(hubKey,JSON.stringify({categories:Object.fromEntries(categories),rows:fixtureRecords,prefs})); } catch {}
+    try {
+      localStorage.setItem(hubKey,JSON.stringify({categories:Object.fromEntries(categories),rows:fixtureRecords,prefs,retained:retainedChats}));
+      return true;
+    } catch {return false;}
   }
   function decorateChat(row, meta) {
     const li = row.closest("li");
+    meta.collection ||= "inbox";
     hubData.set(row,meta);
     row.setAttribute("aria-haspopup","dialog");
     row.innerHTML = '<span class="hub-row-head">' + menuIcon("pin","hub-pin") + '<strong></strong><time></time></span><small class="hub-row-tags"></small>';
@@ -5391,7 +5407,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     trash.type = "button";
     trash.className = "hub-swipe-trash";
     trash.tabIndex = -1;
-    trash.setAttribute("aria-label","删除对话");
+    trash.setAttribute("aria-label","移入垃圾桶");
     trash.setAttribute("aria-hidden","true");
     trash.innerHTML = menuIcon("delete");
     trash.querySelector("svg").style.color = "inherit";
@@ -5400,11 +5416,16 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     grip.className = "hub-grip";
     grip.setAttribute("aria-label","移动位置");
     grip.innerHTML = menuIcon("grip");
-    li.append(grip,trash);
+    const more=document.createElement("button");
+    more.type="button";more.className="hub-row-more";more.setAttribute("aria-label","对话操作");more.innerHTML=menuIcon("dots");
+    li.append(grip,trash,more);
   }
   function renderHub() {
     const query = hubSearch.value.trim().toLocaleLowerCase();
-    const rows = historyRows().sort((a,b)=>{
+    hubView.dataset.collection=collection;
+    hubScope.querySelector("span").textContent=collectionNames[collection];
+    hubScope.setAttribute("aria-label","切换对话列表，当前："+collectionNames[collection]);
+    const rows = allChatRows().sort((a,b)=>{
       const x=hubData.get(a), y=hubData.get(b);
       if (x.pinned !== y.pinned) return Number(y.pinned)-Number(x.pinned);
       if (prefs.sort==="recent") return y.last-x.last || x.rank-y.rank;
@@ -5426,17 +5447,19 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       row.querySelector("time").textContent = time.toDateString()===today.toDateString() ? time.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}) : time.toLocaleDateString("zh-CN",{month:"numeric",day:"numeric"});
       li.classList.toggle("is-pinned",item.pinned);
       row.setAttribute("aria-label", (item.pinned ? "已置顶，" : "") + row.dataset.openChat);
-      li.hidden = !row.dataset.openChat.toLocaleLowerCase().includes(query)
-        || (prefs.categories.length>0 && !prefs.categories.some(id=>item.categories.includes(id)))
+      li.hidden = item.collection!==collection || !row.dataset.openChat.toLocaleLowerCase().includes(query)
+        || (collection==="inbox" && ((prefs.categories.length>0 && !prefs.categories.some(id=>item.categories.includes(id)))
         || (prefs.types.length>0 && !prefs.types.includes(item.type))
-        || (prefs.days>0 && item.last < start.getTime());
+        || (prefs.days>0 && item.last < start.getTime())));
       if (!li.hidden) count++;
     }
     // Move only rows that changed order. Exiting rows retain their space until the dust settles.
     if (!hubList.querySelector("[data-removing]")) {
       rows.forEach((row,i)=>{ const li=row.closest("li"); if(hubList.children[i]!==li)hubList.insertBefore(li,hubList.children[i]||null); });
     }
-    document.getElementById("hubEmpty").hidden = !!count;
+    const empty=document.getElementById("hubEmpty");
+    empty.textContent=query || collection==="inbox"?"没有符合条件的对话":collection==="archive"?"还没有归档的对话":"垃圾桶是空的";
+    empty.hidden=!!count || !!hubList.querySelector("[data-exit-collection]");
     const tabScroll = hubTabs.scrollLeft;
     hubTabs.replaceChildren();
     for (const [id,name] of [["", "全部"], ...categories]) {
@@ -5451,17 +5474,111 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     document.getElementById("hubFilter").setAttribute("aria-pressed",String(!!prefs.days || !!prefs.types.length || prefs.sort!=="recent"));
   }
 
+  // Keep the contents of conversations the user files away, including their source links.
+  function retainMessage(article) {
+    const copy=article.cloneNode(true);
+    copy.querySelectorAll("thinking-glyph").forEach(g=>{g.replaceChildren();g.removeAttribute("playing");});
+    copy.querySelectorAll(".room-origin span,.br-doc-sources").forEach(el=>el.replaceChildren());
+    copy.querySelectorAll(".is-spotlight").forEach(el=>el.classList.remove("is-spotlight"));
+    return copy.outerHTML;
+  }
+  function readMessages(markup) {
+    const template=document.createElement("template");
+    template.innerHTML=markup;
+    const allowed="article,header,h3,div,span,p,b,strong,small,em,i,code,pre,ul,ol,li,br,sup,sub,time,button,thinking-glyph,svg,path,circle,line,rect,polygon,polyline";
+    for(const el of template.content.querySelectorAll("*")){
+      if(!el.matches(allowed)) {el.remove();continue;}
+      for(const attr of Array.from(el.attributes)){
+        if(!/^(class|type|hidden|disabled|aria-[\w-]+|data-[\w-]+|viewBox|width|height|d|cx|cy|r|x|y|x1|x2|y1|y2|rx|points|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin)$/.test(attr.name)
+            || /url\s*\(/i.test(attr.value)) el.removeAttribute(attr.name);
+      }
+    }
+    const messages=Array.from(template.content.children).filter(el=>el.matches("article"));
+    for(const article of messages){
+      if(article.matches(".msg-user")) bindUserMessagePress(article);
+      const thinking=article.querySelector(".think-card.is-thinking");
+      if(thinking){
+        thinking.classList.remove("is-thinking");
+        const label=thinking.querySelector(".think-label");
+        if(label) label.textContent="思考已停止";
+      }
+    }
+    return messages;
+  }
+  function saveRetainedChats() {
+    const rows=allChatRows();
+    const families=new Set(rows.filter(row=>hubData.get(row).retained).map(row=>branchByRow.get(row)?.family).filter(Boolean));
+    const edgeRef=edge=>({id:edge.node.id,at:branchMessages(edge.node.row).indexOf(edge.reply)});
+    const records=[];
+    for(const row of rows){
+      const item=hubData.get(row), node=branchByRow.get(row);
+      if(!item.retained && !families.has(node?.family))continue;
+      item.retained=true;
+      const snapshot=row===currentChatRow?{messages:Array.from(roomMessages.children),draft:composerInput.value,queue:state.queue,teachingMode}:chatSnapshots.get(row);
+      const record={meta:item,title:row.dataset.openChat,task:row.hasAttribute("data-result-task")};
+      if(snapshot)record.chat={html:snapshot.messages.map(retainMessage).join(""),draft:snapshot.draft,queue:snapshot.queue,teachingMode:snapshot.teachingMode};
+      if(node)record.branch={id:node.id, family:node.family[0].id,sources:node.sources.map(edgeRef),
+        refs:node.pointRefs?.map(list=>list.map(ref=>({index:ref.index,edge:edgeRef(ref.fact)})))};
+      records.push(record);
+    }
+    const previous=retainedChats;
+    retainedChats={records,serial:branchSerial};
+    if(saveHub())return true;
+    retainedChats=previous;
+    return false;
+  }
+  function restoreRetainedChats() {
+    const nodes=new Map(), families=new Map(), pending=[];
+    const seeds=new Map(allChatRows().map(row=>[row.dataset.hubKey,row]));
+    branchSerial=Math.max(branchSerial,retainedChats.serial||0);
+    for(const {meta,title,task,chat,branch} of retainedChats.records||[]){
+      let row=seeds.get(meta.seed);
+      if(meta.seed && !row)continue;
+      if(!row){
+        row=sampleChatRow.cloneNode(true);delete row.dataset.hubKey;
+        const li=document.createElement("li");li.className="hub-item";li.append(row);hubList.append(li);
+        decorateChat(row,meta);
+      }else Object.assign(hubData.get(row),meta);
+      row.dataset.openChat=title;row.toggleAttribute("data-result-task",!!task);
+      if(chat){
+        const snapshot={messages:readMessages(chat.html),draft:chat.draft||"",queue:chat.queue||[],teachingMode:chat.teachingMode};
+        chatSnapshots.set(row,snapshot);
+        if(row===currentChatRow){
+          roomMessages.replaceChildren(...snapshot.messages);
+          composerInput.value=snapshot.draft;state.queue=snapshot.queue;teachingMode=snapshot.teachingMode||"沿用设置";
+        }
+      }
+      if(branch){
+        if(!families.has(branch.family))families.set(branch.family,[]);
+        const family=families.get(branch.family),node={id:branch.id,row,family,sources:[]};
+        family.push(node);nodes.set(node.id,node);branchByRow.set(row,node);pending.push([node,branch]);
+      }
+    }
+    function edgeFrom(ref,family){
+      let node=nodes.get(ref.id);
+      if(!node){node={id:ref.id,row:document.createElement("button"),family,sources:[]};nodes.set(ref.id,node);}
+      return branchSource(node,branchMessages(node.row)[ref.at]);
+    }
+    for(const [node,data] of pending){
+      node.sources=data.sources.map(ref=>edgeFrom(ref,node.family));
+      node.pointRefs=data.refs?.map(list=>list.map(ref=>({index:ref.index,fact:edgeFrom(ref.edge,node.family)})));
+    }
+  }
+  window.addEventListener("pagehide",()=>{if(allChatRows().some(row=>hubData.get(row)?.retained))saveRetainedChats();});
+
   function initHub() {
-    const rows=historyRows();
+    const rows=allChatRows();
     rows.forEach((row,i)=>{
       const seed=row.dataset.hubKey, old=fixtureRecords[seed];
       if(old?.deleted){row.closest("li").remove();return;}
       const [type, ids, age]=seedMeta[seed];
       if(old?.name)row.dataset.openChat=old.name;
       const last=hubBaseTime-age*dayMs-i*60000;
-      decorateChat(row,{seed,type,categories:(old?.categories||ids).filter(id=>categories.has(id)),pinned:!!old?.pinned,rank:old?.rank??i,last,created:last-(9-i)*dayMs});
+      decorateChat(row,{seed,type,collection:old?.collection,restoreTo:old?.restoreTo,categories:(old?.categories||ids).filter(id=>categories.has(id)),pinned:!!old?.pinned,rank:old?.rank??i,last,created:last-(9-i)*dayMs});
     });
-    if(!currentChatRow.isConnected)currentChatRow=null;
+    if(!currentChatRow.isConnected){currentChatRow=null;roomMessages.replaceChildren();}
+    restoreRetainedChats();
+    if(currentChatRow && hubData.get(currentChatRow).collection!=="inbox") enterPreviewChat(null,"hub");
     if(currentChatRow)roomTitleText.textContent=currentChatRow.dataset.openChat;
     renderHub();
   }
@@ -5474,27 +5591,74 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     revealed=null;
   }
   function canDeleteChat(row) { return row!==currentChatRow || !state.activeTurn; }
-  function removeHubChat(row) {
-    if (!canDeleteChat(row)) { closeSwipe(); showToast("请先停止这条对话的回答"); return; }
+  const collectionNames = {inbox:"学习室", archive:"已归档", trash:"垃圾桶"};
+  let collection = "inbox";
+  const hubScope = document.getElementById("hubScope");
+
+  function switchCollection(next) {
+    clearHubUndo();
     hideRoomMenu(false);
-    const li=row.closest("li"), meta=hubData.get(row);
-    if(!li?.isConnected || !meta)return;
-    // Preserve the exact revealed surface, including its red delete action.
-    const exit=li.cloneNode(true), next=li.nextElementSibling;
     closeSwipe();
-    if(row===currentChatRow)enterPreviewChat(null,"hub");
-    li.replaceWith(exit);
-    if(meta.seed)fixtureRecords[meta.seed]={deleted:true};
-    dissolveDeletedRow(exit).then(renderHub);
-    saveHub();
+    if (hubView.classList.contains("is-reordering")) reorderMode(false);
+    collection=next;
+    hubSearch.value="";
+    hubList.querySelectorAll("[data-exit-collection]").forEach(el=>el.remove());
+    hubList.scrollTop=0;
+    renderHub();
+    hubScope.focus({preventScroll:true});
+  }
+  function clearHubUndo() {
     clearTimeout(undoTimer);
-    undoDelete=()=>{
-      if(exit.isConnected)exit.replaceWith(li);
-      else hubList.insertBefore(li,next?.isConnected?next:null);
-      renderHub(); saveHub();
-    };
-    hubUndo.hidden=false;
-    undoTimer=setTimeout(()=>{hubUndo.hidden=true;undoDelete=null;},6500);
+    hubUndo.hidden=true;
+    undoDelete=null;
+  }
+  function moveChat(row, next, offerUndo=true) {
+    const item=hubData.get(row);
+    if (!row?.isConnected || !item || item.collection===next) return;
+    if (!canDeleteChat(row)) {closeSwipe();showToast("请先停止这条对话的回答");return;}
+    const previous=item.collection, fromHistory=state.view==="room" && menuTrail.at(-1)==="history";
+    const current=row===currentChatRow;
+    const li=row.closest("li");
+    let exit=null;
+    if (next==="trash") {
+      if (fromHistory && !current) {
+        exit=menuBox.querySelectorAll(".room-menu-tools")[historyRows().indexOf(row)];
+      } else {
+        exit=li.cloneNode(true);
+        exit.dataset.exitCollection=previous;
+        li.before(exit);
+      }
+    }
+    if (!fromHistory || current) hideRoomMenu(false);
+    closeSwipe();
+    if (current && next!=="inbox") enterPreviewChat(null,"hub");
+    if (next==="trash") item.restoreTo=previous;
+    else delete item.restoreTo;
+    item.collection=next;
+    item.retained=true;
+    if(exit) dissolveDeletedRow(exit).then(()=>{
+      renderHub();
+      if(fromHistory && !menuLayer.hidden && menuTrail.at(-1)==="history" && !historyRows().length) renderRoomMenu();
+    });
+    if(fromHistory && !current && !exit) renderRoomMenu();
+    renderHub();
+    const saved=saveRetainedChats();
+    clearHubUndo();
+    const notice=next==="trash"?"已移入垃圾桶":next==="archive"?"已归档":"已移回学习室";
+    if(offerUndo && state.view==="hub"){
+      hubUndo.querySelector("[role=status]").textContent=notice;
+      hubUndo.hidden=false;
+      undoDelete=()=>{
+        exit?.remove();
+        if(row.isConnected && item.collection===next) moveChat(row,previous,false);
+      };
+      undoTimer=setTimeout(clearHubUndo,6500);
+    } else if(offerUndo) showToast(notice);
+    if(!saved && !sessionOnly) showToast("浏览器未能保存，此次移动仅在本次预览有效");
+  }
+  function removeHubChat(row) {
+    if(hubData.get(row)?.collection==="trash") askToDeleteChat(row);
+    else moveChat(row,"trash");
   }
   const chatDeleteDialog = document.getElementById("chatDeleteDialog");
   const cancelChatDelete = document.getElementById("cancelChatDelete");
@@ -5508,10 +5672,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     });
   }
   function askToDeleteChat(target) {
-    if (deleteRequest || !target?.isConnected || !canDeleteChat(target)) return;
-    deleteRequest = {target, history:state.view==="room", accepted:false, closing:false};
+    if (deleteRequest || collection!=="trash" || !target?.isConnected || hubData.get(target)?.collection!=="trash") return;
+    deleteRequest = {target, accepted:false, closing:false};
     hideRoomMenu(false);
-    document.getElementById("deleteChatName").textContent = target.dataset.openChat;
+    document.getElementById("deleteChatName").textContent = "「"+target.dataset.openChat+"」将被永久删除，无法还原。";
     chatDeleteDialog.showModal();
     positionChatDeleteDialog();
     window.addEventListener("resize",positionChatDeleteDialog);
@@ -5534,29 +5698,24 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     window.removeEventListener("resize",positionChatDeleteDialog);
     window.removeEventListener("scroll",positionChatDeleteDialog,true);
     const {target}=request;
-    if (!target.isConnected) return;
-    if(request.history) {
-      openRoomMenu(moreButton,"root");
-      pushMenu("history");
-    }
-    if (!request.accepted || !canDeleteChat(target)) {
-      if (!request.history) target.focus({preventScroll:true});
+    if (!target.isConnected || hubData.get(target)?.collection!=="trash") return;
+    if (!request.accepted) {target.focus({preventScroll:true});return;}
+    clearHubUndo();
+    const item=hubData.get(target), li=target.closest("li");
+    const previous=fixtureRecords[item.seed];
+    if (item.seed) fixtureRecords[item.seed]={deleted:true};
+    li.dataset.exitCollection="trash";
+    if(!saveRetainedChats() && !sessionOnly) {
+      delete li.dataset.exitCollection;
+      if(item.seed) fixtureRecords[item.seed]=previous;
+      showToast("未能保存删除操作，对话仍在垃圾桶里");
       return;
     }
-    if (!request.history || target===currentChatRow) {
-      removeHubChat(target);
-      return;
-    }
-    const entry=target.closest("li");
-    const visibleRow=menuBox.querySelectorAll(".room-menu-tools")[historyRows().indexOf(target)];
-    visibleRow?.scrollIntoView({block:"nearest"});
-    const meta=hubData.get(target);
-    if(meta?.seed)fixtureRecords[meta.seed]={deleted:true};
-    entry.dataset.removing="";entry.inert=true;
-    dissolveDeletedRow(visibleRow).then(()=>{
-      entry.remove();renderHub();saveHub();
-      if(menuTrail.at(-1)==="history" && !menuLayer.hidden && !historyRows().length)renderRoomMenu();
-    });
+    dissolveDeletedRow(li).then(renderHub);
+    chatSnapshots.delete(target);
+    renderHub();
+    showToast("已永久删除");
+
   }
   cancelChatDelete.onclick=()=>dismissChatDelete(false);
   document.getElementById("confirmChatDelete").onclick=()=>dismissChatDelete(true);
@@ -5614,12 +5773,29 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   function renderHubPanel(key) {
     const row=historyTarget, item=hubData.get(row);
-    if(key==="hubRow"){
+    if(key==="hubCollections"){
+      for (const [id,name] of Object.entries(collectionNames)) {
+        const b=menuRow(menuBox,name,()=>switchCollection(id),{inbox:"learning",archive:"archive",trash:"delete"}[id],id===collection?"check":null);
+        b.setAttribute("aria-pressed",String(id===collection));
+      }
+    } else if(key==="hubRow"){
+      if(item.collection==="trash"){
+        const dest=item.restoreTo==="archive"?"archive":"inbox";
+        menuRow(menuBox,dest==="archive"?"还原到已归档":"还原到学习室",()=>moveChat(row,dest,false),"restore");
+        menuRow(menuBox,"永久删除",()=>askToDeleteChat(row),"delete").classList.add("hub-danger");
+        return;
+      }
+      if(item.collection==="archive"){
+        menuRow(menuBox,"移回学习室",()=>moveChat(row,"inbox"),"restore");
+        menuRow(menuBox,"移入垃圾桶",()=>removeHubChat(row),"delete").classList.add("hub-danger");
+        return;
+      }
       menuRow(menuBox,item.pinned?"取消置顶":"置顶",()=>{item.pinned=!item.pinned;hideRoomMenu();renderHub();saveHub();},"pin");
       menuRow(menuBox,"调整分类",()=>pushMenu("hubAssign"),"category");
       menuRow(menuBox,"调整顺序",()=>{hideRoomMenu();reorderMode(true);},"reorder");
       menuRow(menuBox,"重命名",()=>pushMenu("rename"),"rename");
-      const del=menuRow(menuBox,"删除",()=>askToDeleteChat(row),"delete");del.classList.add("hub-danger");del.disabled=!canDeleteChat(row);
+      menuRow(menuBox,"归档",()=>moveChat(row,"archive"),"archive").disabled=!canDeleteChat(row);
+      const del=menuRow(menuBox,"移入垃圾桶",()=>removeHubChat(row),"delete");del.classList.add("hub-danger");del.disabled=!canDeleteChat(row);
     } else if(key==="hubAssign"){
       for(const [id,name] of categories){
         // Old previews may have several memberships. Preserve them until a new choice is made.
@@ -5656,7 +5832,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         menuTrail.splice(-2);renderRoomMenu();
         const exit=[...menuBox.querySelectorAll("[data-category-entry]")].find(b=>b.dataset.categoryEntry===id);
         categories.delete(id);
-        for(const chat of historyRows())hubData.get(chat).categories=hubData.get(chat).categories.filter(x=>x!==id);
+        for(const chat of allChatRows())hubData.get(chat).categories=hubData.get(chat).categories.filter(x=>x!==id);
         prefs.categories=prefs.categories.filter(x=>x!==id);
         dissolveDeletedRow(exit);renderHub();saveHub();
 
@@ -5679,7 +5855,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function menuIcon(name, className = "room-menu-icon") {
     return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${iconPaths[name]}</svg>`;
   }
-  Object.assign(menuNames, {hubRow:"对话操作", hubAssign:"调整分类", hubCategories:"管理分类", hubCategoryName:"分类名称", hubCategoryEdit:"编辑分类", hubCategoryDelete:"删除分类", hubFilter:"筛选与排序"});
+  Object.assign(menuNames, {hubCollections:"对话列表",hubRow:"对话操作", hubAssign:"调整分类", hubCategories:"管理分类", hubCategoryName:"分类名称", hubCategoryEdit:"编辑分类", hubCategoryDelete:"删除分类", hubFilter:"筛选与排序"});
   function menuLabel(key) {
     if (menuVersion === "revised" && key === "learning" && !currentChatRow?.hasAttribute("data-result-task")) return "学习方式";
     if (menuVersion === "revised" && key === "info") return "对话详情";
@@ -5748,7 +5924,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     positionRoomMenu();
     renderRoomMenu();
   }
-  function historyRows() { return Array.from(document.querySelectorAll("#hubList li:not([data-removing]) [data-open-chat]")); }
+  function allChatRows() { return Array.from(hubList.querySelectorAll("li:not([data-removing]):not([data-exit-collection]) [data-open-chat]")); }
+  function historyRows() { return allChatRows().filter(row=>hubData.get(row)?.collection==="inbox"); }
   function renamePreviewChat(item, name) {
     if (item === currentChatRow) roomTitleText.textContent = name;
     item.dataset.openChat = name;
@@ -5759,9 +5936,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const original = menuVersion === "original";
     menuBox.replaceChildren();
     menuBox.dataset.version = menuVersion;
-    menuBox.dataset.depth = (key === "hubRow" || key === "hubAssign") ? "chat-actions" : key === "root" ? "root" : "detail";
+    menuBox.dataset.depth = (key === "hubRow" || key === "hubAssign" || key === "hubCollections") ? "chat-actions" : key === "root" ? "root" : "detail";
     menuBox.setAttribute("aria-label", key === "root" ? "对话操作" : menuLabel(key));
-    if (key !== "root" && key !== "hubRow") {
+    if (key !== "root" && key !== "hubRow" && key !== "hubCollections") {
       const head = document.createElement("header");
       head.className = "room-menu-head";
       head.innerHTML = '<button type="button" aria-label="返回">' + menuIcon("back") + '</button><h2></h2>';
@@ -5828,13 +6005,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         tools.className="room-menu-tools";
         menuBox.append(tools);
         menuRow(tools,item.dataset.openChat,()=>{hideRoomMenu(false);item.click();});
-        for (const action of ["rename","delete"]) {
+        for (const action of ["rename","archive","delete"]) {
           const button=document.createElement("button");
           button.type="button";
           button.innerHTML=menuIcon(action);
-          button.setAttribute("aria-label",menuNames[action]+" · "+item.dataset.openChat);
-          button.disabled=action==="delete" && item===currentChatRow && !!state.activeTurn;
-          button.onclick=()=>{historyTarget=item;if(action==="delete")askToDeleteChat(item);else pushMenu(action);};
+          button.setAttribute("aria-label",(action==="delete"?"移入垃圾桶":menuNames[action])+" · "+item.dataset.openChat);
+          button.disabled=action!=="rename" && item===currentChatRow && !!state.activeTurn;
+          button.onclick=()=>{historyTarget=item;if(action==="delete")removeHubChat(item);else if(action==="archive")moveChat(item,"archive");else pushMenu(action);};
           tools.append(button);
         }
       });
@@ -6197,7 +6374,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     }
     return root;
   }
-  function branchAvailable(node) {return node.row.isConnected && !node.row.closest("[data-removing]");}
+  function branchAvailable(node) {return node.row.isConnected && hubData.get(node.row)?.collection!=="trash" && !node.row.closest("[data-removing]");}
   function branchInputs(node) {
     const result=[];
     function nearest(source, indirect) {
@@ -7717,7 +7894,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function beginHubGesture(target,x,y,id) {
     const li=target.closest("#hubList .hub-item");
     const row=li?.querySelector("[data-open-chat]");
-    if (!row || li.hasAttribute("data-removing") || target.closest(".hub-swipe-trash")) return;
+    if (!row || li.hasAttribute("data-removing") || target.closest(".hub-swipe-trash,.hub-row-more")) return;
     if (gesture) finishHubGesture(true);
     suppressClick=false;
     if(revealed && revealed!==li)closeSwipe();
@@ -7733,14 +7910,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const g=gesture;if(!g)return false;
     g.x=x;g.y=y;
     const dx=x-g.x0,dy=y-g.y0;
-    if(g.mode==="hold" && Math.abs(dy)>9 && Math.abs(dy)>Math.abs(dx))startDrag(g);
+    if(g.mode==="hold" && collection==="inbox" && Math.abs(dy)>9 && Math.abs(dy)>Math.abs(dx))startDrag(g);
     if(g.mode==="drag"){paintDrag(g);return true;}
     if(g.mode==="hold")return true;
     if(g.mode==="tap"){
       if(Math.max(Math.abs(dx),Math.abs(dy))<7)return false;
       clearTimeout(g.timer);
       if(Math.abs(dx)<Math.abs(dy)*1.2 || (dx>0&&!g.from)){gesture=null;return false;}
-      if(!canDeleteChat(g.row)){gesture=null;return false;}
+      if(collection==="trash" || !canDeleteChat(g.row)){gesture=null;return false;}
       g.mode="swipe";revealed=g.li;g.li.classList.add("is-swiping");
     }
     const width=g.li.clientWidth;
@@ -7834,6 +8011,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     closeSwipe();prefs.categories=btn.dataset.hubCategory?[btn.dataset.hubCategory]:[];renderHub();saveHub();
     [...hubTabs.children].find(b=>b.dataset.hubCategory===btn.dataset.hubCategory)?.scrollIntoView({block:"nearest",inline:"nearest"});
   });
+  hubScope.onclick=()=>openRoomMenu(hubScope,"hubCollections");
   hubSearch.addEventListener("input",()=>{closeSwipe();renderHub();});
   document.getElementById("hubFilter").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubFilter");};
   document.getElementById("hubCategoryManager").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubCategories");};
@@ -7843,6 +8021,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   hubList.addEventListener("click",e=>{
     const li=e.target.closest(".hub-item"), row=li?.querySelector("[data-open-chat]");
     if(!row || li.hasAttribute("data-removing"))return;
+    if(e.target.closest(".hub-row-more") || collection==="trash"){
+      historyTarget=row;openRoomMenu(e.target.closest(".hub-row-more")||row,"hubRow");return;
+    }
     if(e.target.closest(".hub-swipe-trash")){removeHubChat(row);return;}
     if(revealed){closeSwipe();return;}
     if(!hubView.classList.contains("is-reordering"))enterPreviewChat(row);
