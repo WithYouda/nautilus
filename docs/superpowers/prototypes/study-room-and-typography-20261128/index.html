@@ -5173,6 +5173,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (key === "root") {
       const keys = original ? ["new","history","branch","learning","info"] : ["learning","branch","info"];
       keys.filter(k => k !== "branch" || currentChatRow).forEach(k => {
+        if (!original && k === "info" && !(currentChatRow && roomMessages.querySelector("[data-help-record], .ai-prose p"))) return;
         const go = k === "new" ? () => { hideRoomMenu(false); document.getElementById("hubNewBtn").click(); } : () => pushMenu(k);
         const icon = !original && k === "info" ? "details" : k;
         menuRow(menuBox, menuLabel(k), go, icon, original ? "next" : null).dataset.action = k;
@@ -5190,13 +5191,15 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       node.querySelector("p").textContent = roomTitleText.textContent;
       menuBox.append(node);
     } else if (key === "info") {
-      menuCopy(roomTitleText.textContent);
-      if (original) menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
+      if (original) {
+        menuCopy(roomTitleText.textContent);
+        menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
+      }
       if (currentChatRow && roomMessages.querySelector("[data-help-record]")) {
         menuRow(menuBox,menuNames.records,()=>pushMenu("records"),null,"next");
       }
       if (currentChatRow && roomMessages.querySelector(".ai-prose p")) {
-        menuRow(menuBox,menuNames.title,()=>pushMenu("title"),null,"next");
+        menuRow(menuBox,menuNames.title,()=>pushMenu("title"),null,original ? "next" : null);
       }
     } else if (key === "config") {
       menuCopy("回答模型");
