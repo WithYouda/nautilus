@@ -23,7 +23,7 @@
 - 电脑试用：`tmp/nautilus-trial-20260919/` 在线（`127.0.0.1` 与 WSL2 `172.17.253.105` 的 `5188` 首页/新 JS/CSS 与 `frontend/dist` 逐字节一致，`8018/api/health` 返回 `200`，Schema `058` 无迁移）。
 - **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v81-独立运行.apk`（`109,970,215` 字节，SHA-256 `caf1f6aa…aae3359` 逐字节一致），旧包 `学海无涯-20261128-v80-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**当前设计与下一项（11-29）：** 学习室主原型停在 v8。已按作者意见更新[思考动画专项预览](../superpowers/prototypes/thinking-animations-showcase-20261129/index.html)，Claude 选定经典星芒、DeepSeek 采用 DSH 鲸尾、Kimi 采用 CLI 月相，Gemini 修正合体残影。第三稿从 DSH 上游历史版本恢复矢量鲸尾，OpenAI 改为六环花结。下一项为作者审阅鲸尾清晰度、19px 花结、通义千问绳结、Grok 交锋及 Gemini 收尾；确认后将选定动效接入主原型「设置 → 主题」与学习室思考条。
+**当前设计与下一项（11-29）：** 学习室主原型停在 v8。已按作者意见更新[思考动画专项预览](../superpowers/prototypes/thinking-animations-showcase-20261129/index.html)，Claude 选定经典星芒、DeepSeek 采用 DSH 鲸尾、Kimi 采用 CLI 月相，Gemini 修正合体残影。第三稿从 DSH 上游历史版本恢复矢量鲸尾。OpenAI 第四稿按 Al Amin 原作的分片聚合思路重绘「折片成结」，卡片附两份原作链接。下一项为作者对照原作审阅 19px 折片成结、鲸尾清晰度、通义千问绳结、Grok 交锋及 Gemini 收尾；确认后将选定动效接入主原型「设置 → 主题」与学习室思考条。
 
 ## 此前交付记录
 
@@ -2519,3 +2519,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-29（模型思考动画专项第二稿）：更新单文件预览及 Windows Downloads/Nautilus 同名副本，并同步作者选型与开发经验。Playwright 48 次采样核对放大图与胶囊同相、Kimi 八帧顺序、Gemini 分合、暂停与 393px 页面宽度。鲸尾修正嵌套 SVG 裁剪后，对昼夜各一帧的 78px 和 19px 渲染与 DSH 单帧参照做像素比对，19px 两张均完全一致。无数据库迁移，正式 App 仍为 v81；新设计的视觉验收待作者审阅。
 
 - 2026-11-29（专项预览第三稿）：更新同一份 HTML 及 Downloads/Nautilus 副本，采用 DSH 历史 `RunningWhaleTail.tsx` 的 22 个关键姿态和原始时间点。OpenAI 复用模型选择器图标的轮廓，六处留白依次形变。Chromium 在 2 倍像素密度核对 78px 与 19px 昼夜画面、同步播放与慢放暂停，并将花结静止帧与项目 SVG 对照。仅更新原型与开发记录，零迁移，待作者审阅。
+
+- 2026-11-29（专项预览第四稿）：仅调整 OpenAI 卡片及相应动效。逐帧查看 Al Amin 与 SM Ringku 的公开作品，用独立绘制的 SVG 复现从折片展开到花结的动作思路。核对 10 个时间点的 78px 放大图与 19px 胶囊、循环衔接、暂停和 393px 黑夜布局。Windows 同名预览已同步；无迁移，正式试用仍为 v81，候选待作者审阅。

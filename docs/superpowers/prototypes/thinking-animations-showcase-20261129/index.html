@@ -492,6 +492,15 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     100% { background-position: -120% 0; }
   }
 
+  .motion-refs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .motion-refs a { color: var(--ink-2); text-underline-offset: 3px; }
   .anim-desc {
     margin: 0;
     font-size: 12px;
@@ -561,8 +570,8 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     <article class="anim-card">
       <div class="anim-card-head">
         <div>
-          <h3>OpenAI · 六环花结</h3>
-          <small>六股丝带依次收紧、舒展</small>
+          <h3>OpenAI · 折片成结</h3>
+          <small>六片舒展，交织成环</small>
         </div>
       </div>
       <div class="hero-stage"><svg data-canvas="openai-blossom" viewBox="-2 -2 28 28"></svg></div>
@@ -573,7 +582,12 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
           <span class="think-txt">正在思考 · 4.2s</span>
         </div>
       </div>
-      <p class="anim-desc">一股丝带收紧，紧接着下一股鼓起。一圈过后，六环回到原来的交织轮廓。</p>
+      <p class="anim-desc">六片墨色折面依次打开，在中心扣成花结。</p>
+      <div class="motion-refs" aria-label="OpenAI 动画原作参考">
+        <span>原作参考</span>
+        <a href="https://iconscout.com/lottie-animation/chatgpt-animation_6812202" target="_blank" rel="noopener noreferrer">Al Amin ↗</a>
+        <a href="https://lottiefiles.com/free-animation/chat-gpt-logo-animated-V4lOa1kPMz" target="_blank" rel="noopener noreferrer">SM Ringku ↗</a>
+      </div>
     </article>
 
     <!-- DeepSeek -->
@@ -862,17 +876,14 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
   ].join(';')
   const WHALE_MOTION_TIMES = '0;0.028571;0.057143;0.095238;0.114286;0.133333;0.171429;0.2;0.219048;0.257143;0.285714;0.380952;0.409524;0.447619;0.47619;0.495238;0.52381;0.552381;0.571429;0.638095;0.8;1'
 
-  // Subpaths of the same Blossom used in the model selector, in clockwise order.
-  const BLOSSOM_EDGE = "M13.796 23.785a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z";
-  const BLOSSOM_HEXAGON = "M12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128z";
-  const BLOSSOM_LOOPS = [
-    "M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473z",
-    "M19.814 17.458V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163z",
-    "M13.796 22.358c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472z",
-    "M7.897 20.955c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523z",
-    "M8.159 17.055l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0z",
-    "M7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898z",
+  // Original local study inspired by Al Amin's six-facet assembly. Each
+  // silhouette shares the same cubic nodes, from a folded tip to one braid.
+  const BLOSSOM_FOLD = [
+    "M6.1 8.1 C6.0 7.7 6.3 6.7 6.8 5.4 C7.1 4.6 7.6 3.8 8.0 3.2 C8.9 3.5 10.4 4.0 11.4 4.6 L10.7 4.9 C9.9 4.8 9.1 4.7 8.5 4.6 C8.1 5.1 7.9 5.8 7.8 6.2 L7.5 6.9 C7.4 7.1 7.4 7.2 7.5 7.4 L8.4 9.3 L7.8 9.1 L6.4 8.6 C6.2 8.5 6.1 8.3 6.1 8.1Z",
+    "M4.5 10.7 C4.4 9.0 4.4 7.0 4.6 5.7 C5.0 2.8 7.2 0.9 9.9 0.9 C11.5 0.9 12.8 1.3 14.2 2.1 L12.7 2.8 C11.7 2.4 11.0 2.3 10.2 2.4 C8.0 2.6 6.4 3.9 6.3 6.0 L6.1 9.9 C6.1 10.2 6.2 10.5 6.5 10.7 L10.2 12.4 L9.4 13.9 L5.0 11.5 C4.7 11.3 4.5 11.1 4.5 10.7Z",
+    "M4.21 11.75 C4.21 10.6 4.21 7.2 4.21 5.95 C4.21 2.6 6.92 0 10.205 0 C11.87 0 13.49 .66 14.57 1.713 L12.916 2.355 C12.131 1.76 11.204 1.427 10.204 1.427 C7.563 1.427 5.613 3.354 5.613 5.899 L5.613 11.133 C5.613 11.323 5.685 11.466 5.852 11.561 L12 15.128 L10.585 15.937 L4.638 12.488 C4.353 12.321 4.21 12.083 4.21 11.75Z",
   ];
+  const BLOSSOM_MARK = "M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z";
 
   const MOONS = ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"];
   const renderers = {
@@ -883,28 +894,33 @@ INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     },
 
     "openai-blossom"(svg, tSec) {
-      if (!svg._loops) {
-        const maskId = svg.closest(".mini-slot") ? "blossom-pill" : "blossom-stage";
-        const cutouts = el("mask", {
-          id: maskId, maskUnits: "userSpaceOnUse", x: -2, y: -2, width: 28, height: 28,
-        });
-        cutouts.append(el("rect", { x: -2, y: -2, width: 28, height: 28, fill: "white" }));
-        cutouts.append(el("path", { d: BLOSSOM_HEXAGON, fill: "black" }));
-        svg._loops = BLOSSOM_LOOPS.map(d => el("path", { d, fill: "black" }));
-        cutouts.append(...svg._loops);
-        const defs = el("defs");
-        defs.append(cutouts);
-        svg.append(defs, el("path", { d: BLOSSOM_EDGE, fill: "currentColor", mask: `url(#${maskId})` }));
+      if (!svg._mark) {
+        svg._pieces = el("g", { fill: "currentColor" });
+        for (let index = 0; index < 6; index++) {
+          const piece = el("path", { d: BLOSSOM_FOLD[0], transform: `rotate(${index * 60} 12 11.8925)` });
+          // Offset both the opening and folding by a few frames. Negative
+          // offsets keep all pieces on the same continuous loop at the seam.
+          piece.append(el("animate", {
+            attributeName: "d", begin: `${-0.18 - (5 - index) * 0.042}s`, dur: "2.8s",
+            repeatCount: "indefinite", calcMode: "spline",
+            values: [0, 1, 2, 2, 1, 0, 0].map(pose => BLOSSOM_FOLD[pose]).join(";"),
+            keyTimes: "0;0.23;0.44;0.72;0.83;0.96;1",
+            keySplines: "0.42 0 0.6 1;0.18 0.6 0.25 1;0 0 1 1;0.5 0 0.9 0.5;0.25 0.65 0.35 1;0 0 1 1",
+          }));
+          svg._pieces.append(piece);
+        }
+        svg._mark = el("path", { d: BLOSSOM_MARK, fill: "currentColor", "fill-rule": "evenodd" });
+        svg.append(svg._pieces, svg._mark);
+        svg.pauseAnimations();
       }
-      // Pin each opening at its outer shoulder. A pulse narrows the strip of
-      // negative space and then releases it before passing to the next loop.
-      const phase = tSec % 2.8;
-      svg._loops.forEach((loop, index) => {
-        const step = clamp01((phase - 0.12 - index * 0.27) / 1.02);
-        const tension = Math.sin(Math.PI * step) ** 2;
-        const angle = index * 60;
-        loop.setAttribute("transform", `rotate(${angle} 12 12) translate(16 5.3) scale(${1 - 0.24 * tension} ${1 - 0.51 * tension}) translate(-16 -5.3) rotate(${-angle} 12 12)`);
-      });
+      if (svg._time === tSec) return;
+      svg.setCurrentTime(tSec);
+      // Once all six strokes meet, use the model selector's exact silhouette.
+      const time = tSec % 2.8;
+      const joined = time >= 1.06 && time <= 1.62;
+      svg._mark.style.display = joined ? "" : "none";
+      svg._pieces.style.display = joined ? "none" : "";
+      svg._time = tSec;
     },
 
     "deepseek-tail"(svg, tSec) {
