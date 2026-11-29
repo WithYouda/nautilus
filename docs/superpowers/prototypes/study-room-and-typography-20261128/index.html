@@ -3400,11 +3400,48 @@ thinking-glyph {
 .share-box-acts .s-sub { border: 1px solid #cddbe6; color: var(--ink-2); }
 .share-box-acts .s-pri { background: var(--slate-deep); color: #fff; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 
+/* Review controls sit outside the phone. Both variants use the same conversation. */
+.room-review-device { flex: none; display: grid; gap: 8px; }
+.room-menu-compare { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: var(--slate-ink); font-size: 13px; }
+.room-menu-compare > span { font-weight: 650; }
+.room-menu-compare > div { display: flex; gap: 2px; padding: 2px; background: #dde5eb; border-radius: 6px; }
+.room-menu-compare button { padding: 6px 12px; border-radius: 4px; font-size: 12px; }
+.room-menu-compare button[aria-pressed="true"] { color: #193b53; background: #fff; box-shadow: 0 1px 3px #243d5024; }
+#roomMoreBtn { width: 44px; height: 44px; justify-self: end; }
+#roomMoreBtn[aria-expanded="true"] { background: #edf2f6; color: #25557a; }
+.room-menu-layer { position: absolute; inset: 0; z-index: 84; }
+.room-menu-layer[hidden] { display: none; }
+.room-menu-box { position: absolute; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; background: #fff; color: #243442; outline: none; }
+.room-menu-box[data-version="original"] { width: min(220px, calc(100% - 32px)); padding: 8px; border: 1px solid #cddae2; border-radius: 12px; box-shadow: 0 8px 26px #253c5224; }
+.room-menu-box[data-version="revised"] { width: min(166px, calc(100% - 24px)); padding: 4px; border-radius: 6px; border: 1px solid #e0e7ec; box-shadow: 0 2px 4px #152c4010, 0 10px 25px #152c401a; }
+.room-menu-box[data-depth="detail"] { width: min(300px, calc(100% - 26px)); padding: 8px; }
+.room-menu-row { min-height: 44px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 9px; border-radius: 6px; font-size: 14px; text-align: left; }
+.room-menu-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.room-menu-icon { width: 19px; height: 19px; flex: none; color: #345d80; }
+.room-menu-row .room-menu-chevron { width: 13px; height: 13px; flex: none; color: #80909b; }
+.room-menu-box[data-version="revised"] .room-menu-row { gap: 10px; padding-inline: 12px; }
+.room-menu-box[data-version="revised"] .room-menu-row[data-action="info"] { border-top: 1px solid #e7ecf0; border-radius: 0 0 4px 4px; }
+.room-menu-row:hover, .room-menu-row:focus-visible, .room-menu-row:active { background: #f0f5f8; }
+.room-menu-head { display: flex; align-items: center; gap: 5px; padding-bottom: 4px; border-bottom: 1px solid #e2e8ed; }
+.room-menu-head button, .room-menu-tools button:not(.room-menu-row) { width: 36px; height: 40px; flex: none; display: grid; place-items: center; }
+.room-menu-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.room-menu-copy { margin: 12px 9px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.room-menu-row small, .room-menu-copy small { display:block; font-size: 12px; color: #5b6c78; }
+.room-menu-row[aria-pressed="true"] { color: #25557a; background: #edf3f7; }
+.room-menu-tools { display: flex; align-items: center; }
+.room-menu-tools > .room-menu-row { flex: 1; }
+.room-menu-tools button:disabled { opacity: .35; }
+.room-menu-box input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #aebfcc; border-radius: 4px; padding: 9px; margin: 8px 0; font: inherit; }
+.room-menu-branch { margin: 14px 8px; padding-left: 14px; border-left: 2px solid #476983; }
+.room-menu-branch > small { color: #596e7e; }
+.room-menu-branch > p { margin: 4px 0; }
+.room-hub-manage { min-height: 38px; padding: 0 8px; color: #345d80; font-size: 13px; }
+
 @media (max-width: 820px) {
-  .phone-stage { order: -1; }
+  .room-review-device { order: -1; }
   .phone-screen {
     width: min(393px, calc(100vw - 42px));
-    height: min(873px, calc(100svh - 50px));
+    height: min(873px, calc(100svh - 90px));
   }
   .studio { flex-direction: column; padding: 14px 10px 28px; gap: 18px; }
   .studio-rail { width: min(393px, 100%); max-height: none; }
@@ -3481,7 +3518,15 @@ thinking-glyph {
   </aside>
 
   <!-- 1:1 Xiaomi 13 Hardware Phone Stage -->
-  <div class="phone-stage">
+  <div class="room-review-device">
+    <div class="room-menu-compare" role="group" aria-label="三点菜单对照">
+      <span>三点菜单</span>
+      <div>
+        <button type="button" data-menu-version="original" aria-pressed="false">原版</button>
+        <button type="button" data-menu-version="revised" aria-pressed="true">改进版</button>
+      </div>
+    </div>
+    <div class="phone-stage">
     <main class="phone-screen" id="phoneScreen">
       <div class="corner-guide" aria-hidden="true"></div>
 
@@ -3509,6 +3554,7 @@ thinking-glyph {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="hubSearchInput" placeholder="查找对话" aria-label="查找对话" />
           </label>
+          <button type="button" class="room-hub-manage" id="hubManageBtn" aria-haspopup="dialog" aria-controls="roomMenuBox" aria-expanded="false">管理对话</button>
         </div>
         <ul class="hub-list" id="hubList">
           <li class="hub-item"><button type="button" data-open-chat="理解变化率"><div><strong>理解变化率</strong><small><span class="hub-tag">微积分</span>今天 23:18</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
@@ -3546,7 +3592,7 @@ thinking-glyph {
               <i class="rt-b" aria-hidden="true"></i>
             </h1>
           </div>
-          <button type="button" class="room-icon-btn" id="roomMoreBtn" aria-label="对话更多操作">
+          <button type="button" class="room-icon-btn" id="roomMoreBtn" aria-label="对话更多操作" aria-haspopup="dialog" aria-controls="roomMenuBox" aria-expanded="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
           </button>
         </header>
@@ -3562,7 +3608,7 @@ thinking-glyph {
             </div>
           </article>
 
-          <article class="msg-ai">
+          <article class="msg-ai" data-help-record>
             <div class="think-card" data-think-card="t1">
               <button type="button" class="think-toggle" aria-expanded="false">
                 <span class="think-glyph" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><polygon points="8,1 15,8 8,15 1,8"/></svg></span>
@@ -3936,6 +3982,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
       </div>
 
+      <div class="room-menu-layer" id="roomMenuLayer" hidden>
+        <section class="room-menu-box" id="roomMenuBox" role="dialog" aria-modal="true" aria-label="对话操作" tabindex="-1"></section>
+      </div>
+
       <!-- Share modal -->
       <div class="share-overlay" id="shareOverlay">
         <div class="share-box" role="dialog" aria-label="分享消息">
@@ -3951,6 +4001,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       <div class="phone-toast" id="phoneToast" role="status"></div>
       <div class="gesture-bar" aria-hidden="true"></div>
     </main>
+    </div>
   </div>
 </div>
 
@@ -5012,6 +5063,223 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     toastTimer = setTimeout(() => phoneToast.classList.remove("is-show"), 1700);
   }
 
+  const menuLayer = document.getElementById("roomMenuLayer");
+  const menuBox = document.getElementById("roomMenuBox");
+  const moreButton = document.getElementById("roomMoreBtn");
+  const manageButton = document.getElementById("hubManageBtn");
+  const compareButtons = document.querySelectorAll("[data-menu-version]");
+  let menuVersion = "revised";
+  let menuAnchor = moreButton;
+  let menuTrail = [];
+  let historyTarget = null;
+  let teachingMode = "沿用设置";
+  let currentChatRow = document.querySelector("#hubList [data-open-chat]");
+  const chatSnapshots = new WeakMap();
+  const sampleChatRow = currentChatRow.cloneNode(true);
+  const menuNames = { new: "新建对话", history: "对话历史", branch: "分支图", learning: "学习方式与安排", info: "对话信息", config: "对话配置", records: "提示与回答记录", title: "重新生成标题", rename: "修改标题", delete: "删除对话" };
+  const iconPaths = {
+    new: '<path d="M12 5v14M5 12h14"/>',
+    history: '<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7m2-4v5l3 2"/>',
+    branch: '<circle cx="6" cy="5" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="19" r="2.4"/><path d="M6 7.4v9.2m0-2c6 0 12-1 12-6.2"/>',
+    learning: '<path d="M12 6c-3-2.4-6.1-2.4-9-1v14c2.9-1.4 6-1.4 9 1 3-2.4 6.1-2.4 9-1V5c-2.9-1.4-6-1.4-9 1zm0 0v14"/>',
+    info: '<path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 3.7v4.6m5 1.4v4.6m-8 1.4v4.6"/>',
+    details: '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 8.5h7m-7 4h7m-7 4h4"/>',
+    next: '<path d="m9 5 7 7-7 7"/>', back: '<path d="m14 5-7 7 7 7"/>',
+    check: '<path d="m4.5 12.5 4.5 4.5L19.5 6.5"/>', rename: '<path d="m4 16-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/>',
+    delete: '<path d="M3 6h18M9 6V3h6v3m-10 0 1 14h12l1-14m-9 4v6m4-6v6"/>'
+  };
+  function menuIcon(name, className = "room-menu-icon") {
+    return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${iconPaths[name]}</svg>`;
+  }
+  function menuLabel(key) {
+    if (menuVersion === "revised" && key === "learning") return "学习方式";
+    if (menuVersion === "revised" && key === "info") return "对话详情";
+    if (menuAnchor === manageButton && key === "history") return "管理对话";
+    return menuNames[key];
+  }
+  function menuRow(parent, label, activate, icon, endIcon) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "room-menu-row";
+    if (icon) button.innerHTML = menuIcon(icon);
+    const text = document.createElement("span");
+    text.textContent = label;
+    button.append(text);
+    if (endIcon) button.insertAdjacentHTML("beforeend", menuIcon(endIcon, "room-menu-chevron"));
+    button.addEventListener("click", activate);
+    parent.append(button);
+    return button;
+  }
+  function menuCopy(text) {
+    const p = document.createElement("p");
+    p.className = "room-menu-copy";
+    p.textContent = text;
+    menuBox.append(p);
+    return p;
+  }
+  function positionRoomMenu() {
+    if (menuLayer.hidden) return;
+    const phone = phoneScreen.getBoundingClientRect(), anchor = menuAnchor.getBoundingClientRect();
+    const top = Math.round(anchor.bottom - phone.top + 4);
+    menuBox.style.top = top + "px";
+    menuBox.style.right = Math.max(10, Math.round(phone.right - anchor.right)) + "px";
+    menuBox.style.maxHeight = Math.max(0, phone.height - top - 18) + "px";
+  }
+  function hideRoomMenu(restoreFocus = true) {
+    if (menuLayer.hidden) return;
+    menuLayer.hidden = true;
+    menuAnchor.setAttribute("aria-expanded", "false");
+    if (restoreFocus) menuAnchor.focus({preventScroll:true});
+  }
+  function menuBack() {
+    if (menuTrail.length <= 1) { hideRoomMenu(); return; }
+    menuTrail.pop();
+    renderRoomMenu();
+  }
+  function pushMenu(key) {
+    menuTrail.push(key);
+    renderRoomMenu();
+  }
+  function openRoomMenu(anchor, key) {
+    hideRoomMenu(false);
+    menuAnchor = anchor;
+    menuTrail = [key];
+    menuLayer.hidden = false;
+    anchor.setAttribute("aria-expanded", "true");
+    positionRoomMenu();
+    renderRoomMenu();
+  }
+  function historyRows() { return Array.from(document.querySelectorAll("#hubList [data-open-chat]")); }
+  function renamePreviewChat(item, name) {
+    if (item === currentChatRow) roomTitleText.textContent = name;
+    item.dataset.openChat = name;
+    item.querySelector("strong").textContent = name;
+  }
+  function renderRoomMenu() {
+    const key = menuTrail.at(-1);
+    const original = menuVersion === "original";
+    menuBox.replaceChildren();
+    menuBox.dataset.version = menuVersion;
+    menuBox.dataset.depth = key === "root" ? "root" : "detail";
+    menuBox.setAttribute("aria-label", key === "root" ? "对话操作" : menuLabel(key));
+    if (key !== "root") {
+      const head = document.createElement("header");
+      head.className = "room-menu-head";
+      head.innerHTML = '<button type="button" aria-label="返回">' + menuIcon("back") + '</button><h2></h2>';
+      head.querySelector("h2").textContent = menuLabel(key);
+      head.querySelector("button").onclick = menuBack;
+      menuBox.append(head);
+    }
+    if (key === "root") {
+      const keys = original ? ["new","history","branch","learning","info"] : ["learning","branch","info"];
+      keys.filter(k => k !== "branch" || currentChatRow).forEach(k => {
+        const go = k === "new" ? () => { hideRoomMenu(false); document.getElementById("hubNewBtn").click(); } : () => pushMenu(k);
+        const icon = !original && k === "info" ? "details" : k;
+        menuRow(menuBox, menuLabel(k), go, icon, original ? "next" : null).dataset.action = k;
+      });
+    } else if (key === "learning") {
+      for (const mode of ["沿用设置","分步讲解","提问引导","费曼复述","练习优先","项目实践","个人自适应"]) {
+        const selected = mode === teachingMode;
+        const row = menuRow(menuBox,mode,()=>{teachingMode=mode;renderRoomMenu();},null,selected ? "check" : null);
+        row.setAttribute("aria-pressed", String(selected));
+      }
+    } else if (key === "branch") {
+      const node = document.createElement("div");
+      node.className = "room-menu-branch";
+      node.innerHTML = "<small>当前分支</small><p></p>";
+      node.querySelector("p").textContent = roomTitleText.textContent;
+      menuBox.append(node);
+    } else if (key === "info") {
+      menuCopy(roomTitleText.textContent);
+      menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
+      if (currentChatRow && roomMessages.querySelector("[data-help-record]")) {
+        menuRow(menuBox,menuNames.records,()=>pushMenu("records"),null,"next");
+      }
+      if (currentChatRow && roomMessages.querySelector(".ai-prose p")) {
+        menuRow(menuBox,menuNames.title,()=>pushMenu("title"),null,"next");
+      }
+    } else if (key === "config") {
+      menuCopy("回答模型");
+      menuRow(menuBox,getActiveModel().name,()=>{hideRoomMenu(false);openDeck();},null,"next");
+    } else if (key === "records") {
+      roomMessages.querySelectorAll("[data-help-record]").forEach(article=>{
+        menuCopy(article.previousElementSibling?.querySelector(".msg-body-text")?.textContent || "");
+        menuCopy(article.querySelector(".ai-prose p")?.textContent || "");
+      });
+    } else if (key === "title") {
+      const topic = roomMessages.querySelector(".msg-user .msg-body-text")?.textContent.trim() || roomTitleText.textContent;
+      const suggested = topic.startsWith("为什么说曲线") ? "从切线斜率理解瞬时速度" : topic.slice(0, 22);
+      menuCopy(suggested);
+      menuRow(menuBox,"使用这个标题",()=>{
+        const item=currentChatRow;
+        if(item) renamePreviewChat(item,suggested);
+        else roomTitleText.textContent=suggested;
+        menuBack();
+      },null,"check");
+    } else if (key === "history") {
+      historyRows().forEach(item=>{
+        const tools=document.createElement("div");
+        tools.className="room-menu-tools";
+        menuBox.append(tools);
+        menuRow(tools,item.dataset.openChat,()=>{hideRoomMenu(false);item.click();});
+        for (const action of ["rename","delete"]) {
+          const button=document.createElement("button");
+          button.type="button";
+          button.innerHTML=menuIcon(action);
+          button.setAttribute("aria-label",menuNames[action]+" · "+item.dataset.openChat);
+          button.disabled=action==="delete" && item===currentChatRow && !!state.activeTurn;
+          button.onclick=()=>{historyTarget=item;pushMenu(action);};
+          tools.append(button);
+        }
+      });
+      if (!historyRows().length) menuCopy("还没有历史对话。");
+    } else if (key === "rename") {
+      const input=document.createElement("input");
+      input.value=historyTarget.dataset.openChat;
+      input.maxLength=60;
+      input.setAttribute("aria-label","对话标题");
+      menuBox.append(input);
+      const save=menuRow(menuBox,"保存",()=>{renamePreviewChat(historyTarget,input.value.trim());menuBack();},null,"check");
+      input.oninput=()=>{save.disabled=!input.value.trim();};
+      input.onkeydown=e=>{if(e.key==="Enter"&&!save.disabled)save.click();};
+    } else if (key === "delete") {
+      menuCopy("删除「"+historyTarget.dataset.openChat+"」？");
+      menuRow(menuBox,"取消",menuBack);
+      menuRow(menuBox,"删除对话",()=>{
+        const current=historyTarget===currentChatRow;
+        historyTarget.closest("li").remove();
+        if(current){hideRoomMenu(false);setView("hub");}
+        else menuBack();
+      },"delete");
+    }
+    menuBox.scrollTop = 0;
+    menuBox.focus({preventScroll:true});
+  }
+  moreButton.addEventListener("click",()=>openRoomMenu(moreButton,"root"));
+  manageButton.addEventListener("click",()=>openRoomMenu(manageButton,"history"));
+  menuLayer.addEventListener("click",e=>{if(e.target===menuLayer)hideRoomMenu();});
+  menuLayer.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){e.stopPropagation();e.preventDefault();menuBack();return;}
+    if(e.key!=="Tab") return;
+    const items=[...menuBox.querySelectorAll("button:not(:disabled),input")];
+    if(e.shiftKey && (document.activeElement===items[0]||document.activeElement===menuBox)){e.preventDefault();items.at(-1)?.focus();}
+    else if(!e.shiftKey && document.activeElement===items.at(-1)){e.preventDefault();items[0]?.focus();}
+  });
+  new ResizeObserver(positionRoomMenu).observe(phoneScreen);
+  roomView.addEventListener("transitionend", e=>{
+    if (e.target === roomView || e.target === roomHeader) positionRoomMenu();
+  });
+  compareButtons.forEach(button=>button.addEventListener("click",()=>{
+    menuVersion=button.dataset.menuVersion;
+    compareButtons.forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    manageButton.hidden=menuVersion==="original";
+    if(state.view!=="room")setView("room");
+    if(state.deckOpen)closeDeck(true);
+    closeAnchoredMenu();
+    syncHeaderByScroll(true);
+    openRoomMenu(moreButton,"root");
+  }));
+
   /* Update rail path indicator */
   function syncTrail() {
     document.getElementById("navToRoom").classList.toggle("is-accent", state.view === "room" || state.view === "hub");
@@ -5020,6 +5288,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
 
   function setView(next) {
+    hideRoomMenu(false);
     closeAnchoredMenu();
     if (state.deckOpen) closeDeck(true);
     clearTimeout(toastTimer);
@@ -5106,7 +5375,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
   function syncHeaderByScroll(forceReveal = false) {
     const st = roomMessages.scrollTop;
-    if (forceReveal || st <= 22) {
+    if (forceReveal || st <= 22 || !menuLayer.hidden) {
       roomHeader.classList.remove("is-hidden-scroll");
       roomHeader.classList.toggle("is-elevated", st > 10);
       lastScrollTop = st;
@@ -5214,6 +5483,18 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
 
   function appendUserBubble(text) {
+    if (!currentChatRow) {
+      currentChatRow = sampleChatRow.cloneNode(true);
+      const title = text.trim().slice(0, 20);
+      currentChatRow.dataset.openChat = title;
+      currentChatRow.querySelector("strong").textContent = title;
+      currentChatRow.querySelector("small").textContent = "今天";
+      const item = document.createElement("li");
+      item.className = "hub-item";
+      item.append(currentChatRow);
+      document.getElementById("hubList").prepend(item);
+      roomTitleText.textContent = title;
+    }
     const art = document.createElement("article");
     art.className = "msg-user";
     art.dataset.msgId = "u" + Date.now();
@@ -5358,12 +5639,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     turn.curP = seedP;
     turn.charIdx = 14;
 
-    turn.clockTimer = setInterval(() => {
+    const updateClock = () => {
       const sec = ((performance.now() - turn.startAt) / 1000).toFixed(1);
       elapsedEl.textContent = `${sec} 秒`;
-    }, 100);
+    };
 
-    turn.stepTimer = setInterval(() => {
+    const typeStep = () => {
       if (state.activeTurn !== turn) return;
       const line = allLines[turn.lineIdx];
       if (!line) {
@@ -5396,7 +5677,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       if (distToBottom > 0 && distToBottom < 130) {
         scrollRoomFollowBottom(false);
       }
-    }, 42);
+    };
+    turn.resume = () => {
+      turn.clockTimer = setInterval(updateClock, 100);
+      turn.stepTimer = setInterval(typeStep, 42);
+    };
+    turn.resume();
 
     if (autoScroll) {
       requestAnimationFrame(() => scrollRoomFollowBottom(true));
@@ -5447,16 +5733,21 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     turn.art.appendChild(acts);
     syncComposerActionButtons();
 
-    // Auto-dispatch next queued message if any
-    if (state.queue.length > 0) {
-      const nextItem = state.queue.shift();
+    resumeQueuedMessage();
+  }
+
+  function resumeQueuedMessage() {
+    if (!state.queue.length || state.activeTurn) return;
+    const queuedChat = currentChatRow;
+    const nextItem = state.queue[0];
+    setTimeout(() => {
+      if (queuedChat !== currentChatRow || state.activeTurn || state.queue[0] !== nextItem) return;
+      state.queue.shift();
       renderQueueTray();
-      setTimeout(() => {
-        appendUserBubble(nextItem.text);
-        showToast("已自动发送排队消息");
-        startThinkingTurn(nextItem.text, state.thinkDemoMode, true);
-      }, 420);
-    }
+      appendUserBubble(nextItem.text);
+      showToast("已自动发送排队消息");
+      startThinkingTurn(nextItem.text, state.thinkDemoMode, true);
+    }, 420);
   }
 
   function stopActiveTurn(interruptedByText = null) {
@@ -5672,16 +5963,41 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   document.getElementById("demoSwipeBack").addEventListener("click", simulateEdgeSwipe);
 
+  /* Keep the fixture messages and any typed draft with the conversation selected in history. */
+  function enterPreviewChat(row) {
+    if (row !== currentChatRow || !row) {
+      if (state.activeTurn) clearTurnTimers(state.activeTurn);
+      if (currentChatRow) chatSnapshots.set(currentChatRow, {
+        messages: Array.from(roomMessages.children), turn: state.activeTurn, queue: state.queue,
+        draft: composerInput.value, teachingMode
+      });
+      const snapshot = row && chatSnapshots.get(row);
+      roomMessages.replaceChildren(...(snapshot?.messages || []));
+      currentChatRow = row;
+      state.activeTurn = snapshot?.turn || null;
+      state.queue = snapshot?.queue || [];
+      composerInput.value = snapshot?.draft || "";
+      teachingMode = snapshot?.teachingMode || "沿用设置";
+      if (state.activeTurn) state.activeTurn.resume();
+      else if (snapshot) resumeQueuedMessage();
+      else if (row) appendUserBubble(row.dataset.openChat);
+      renderQueueTray();
+      autoResizeComposer();
+      syncComposerActionButtons();
+    }
+    roomTitleText.textContent = row ? row.dataset.openChat : "新的学习对话";
+    setView("room");
+    syncHeaderByScroll(true);
+  }
+
   /* Hub open chat */
   document.getElementById("hubList").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-open-chat]");
     if (!btn) return;
-    roomTitleText.textContent = btn.dataset.openChat;
-    setView("room");
+    enterPreviewChat(btn);
   });
   document.getElementById("hubNewBtn").addEventListener("click", () => {
-    roomTitleText.textContent = "新的学习对话";
-    setView("room");
+    enterPreviewChat(null);
   });
   document.getElementById("hubSearchInput").addEventListener("input", (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -5729,6 +6045,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
 
   function openDeck() {
+    hideRoomMenu(false);
     if (state.view !== "room") setView("room");
     closeAnchoredMenu();
     state.deckOpen = true;
@@ -6551,6 +6868,9 @@ for h in (0.1, 0.01, 0.001):
   requestAnimationFrame(() => {
     scrollRoomFollowBottom(false);
     syncHeaderByScroll(true);
+    if (location.hash === "#menu-original" || location.hash === "#menu-revised") {
+      document.querySelector('[data-menu-version="' + location.hash.slice(6) + '"]').click();
+    }
   });
 })();
 </script>
