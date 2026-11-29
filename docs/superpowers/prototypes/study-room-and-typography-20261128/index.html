@@ -3481,11 +3481,10 @@ thinking-glyph {
 .br-full-title {margin:2px 0 7px;font-size:16px;overflow-wrap:anywhere;}
 .br-node .br-ticket {margin-left:auto; padding:1px 5px;background:#f7e8e4;color:#963720; font-size:10px;}
 .br-canvas-tools {position:absolute;inset:auto 12px 10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;}
-.br-toolset,.br-expand {background:#fff;border:1px solid #d2dee4;border-radius:5px;box-shadow:0 2px 5px #233d5010;pointer-events:auto;}
+.br-toolset {background:#fff;border:1px solid #d2dee4;border-radius:5px;box-shadow:0 2px 5px #233d5010;pointer-events:auto;}
 .br-toolset {display:flex;align-items:center;}.br-toolset .br-icon {width:34px;height:34px;}
 .br-toolset output {font:600 11px var(--num-font);min-width:37px;text-align:center;color:#3a5668;}
 .br-toolset .br-fit {border-left:1px solid #e3eaee;}
-.br-expand {width:36px;height:36px;}
 .br-inspector {position:absolute;z-index:5;width:min(230px,calc(100% - 16px));max-height:calc(100% - 60px);padding:9px 12px 11px;overflow:auto;background:white;border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 6px 22px #203b501f;}
 .br-inspector .br-actions {gap:5px;}
 .br-inspector .br-actions button {padding:0 8px;font-size:12px;}
@@ -3593,12 +3592,23 @@ thinking-glyph {
 
 
 
-.room-origin {display:flex;align-items:center;justify-content:center;gap:5px;position:relative;z-index:2;width:max-content;max-width:calc(100% - 32px);min-height:32px;margin:0 auto 2px;padding:3px 10px;border-radius:4px;background:rgba(255,255,255,.95);color:var(--slate-deep);font-size:12px;pointer-events:auto;}
+.room-origin {display:inline-flex;align-self:center;align-items:center;justify-content:center;gap:6px;width:fit-content;max-width:100%;min-height:34px;margin:8px auto 0;padding:4px 9px;color:var(--slate-deep);font-size:12px;}
 .room-origin[hidden] {display:none;}
-.room-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.room-origin span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .room-origin svg {flex:none;}
-.room-view.has-origin .room-messages {padding-bottom:196px;touch-action:pan-y;}
-.room-view.has-origin .room-messages.has-queue {padding-bottom:256px;}
+.room-view.has-origin .room-messages {touch-action:pan-y;}
+.chat-delete-dialog {position:fixed;inset:auto;box-sizing:border-box;max-width:none;max-height:none;margin:0;padding:20px;border:0;border-radius:44px;background:rgba(22,33,43,.32);color:var(--ink);}
+.chat-delete-dialog[open] {display:grid;place-items:center;}
+.chat-delete-dialog::backdrop {background:transparent;}
+.chat-delete-box {width:min(100%,308px);padding:20px;background:white;border:1px solid var(--line);border-radius:7px;box-shadow:0 12px 38px #162a3c28;}
+.chat-delete-box h2 {margin:0;font-size:18px;}
+.chat-delete-box p {margin:8px 0 20px;color:var(--ink-2);font:15px/1.5 var(--read-font);overflow-wrap:anywhere;}
+.chat-delete-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.chat-delete-actions button {min-height:42px;border-radius:4px;font-weight:600;font-size:14px;background:var(--soft);color:var(--slate-ink);}
+#confirmChatDelete {background:var(--red);color:#fff;}
+.br-cancel-merge {margin-left:auto;padding:0 8px;min-height:38px;color:var(--slate-deep);font-size:13px;white-space:nowrap;}
+.br-cancel-merge:not([hidden]) + .br-merge {margin-left:0;}
+.br-primary:has(.br-jump) {background:#eaf1f5;color:var(--slate-deep);}
 @media (max-width: 820px) {
   .room-review-device { order: -1; }
   .phone-screen {
@@ -3859,7 +3869,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
         <!-- Floating Ultra-Clear Frosted Glass Composer + Apple Music / Comet Glow + Queue Tray -->
         <div class="composer-dock" id="composerDock" data-composer-theme="FINAL" data-glow="G3">
-          <button type="button" id="roomBranchOrigin" class="room-origin" hidden><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 9v6m0-1q12 0 12-4"/></svg><span></span></button>
           <div class="queue-tray" id="queueTray" aria-live="polite"></div>
           <form class="composer-shell" id="composerForm">
             <div class="composer-glow-layer" aria-hidden="true">
@@ -4183,6 +4192,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <header class="br-header">
           <button type="button" class="br-icon" data-br-action="back" aria-label="返回学习室"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
           <h2 id="branchHeading">分支图</h2>
+          <button type="button" class="br-cancel-merge" data-br-action="cancel-merge" hidden>取消合并</button>
           <button type="button" class="br-merge" data-br-action="merge"><svg viewBox="0 0 24 24"><path d="M5 4v3c0 4 7 4 7 8m7-11v3c0 4-7 4-7 8v5m-3-3 3 3 3-3"/></svg>合并对话</button>
         </header>
         <div class="br-layout">
@@ -4199,7 +4209,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
                 <button type="button" class="br-icon" data-br-action="plus" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button>
                 <button type="button" class="br-icon br-fit" data-br-action="fit" aria-label="适应画布" title="适应画布"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
               </div>
-              <button type="button" class="br-icon br-expand" data-br-action="expand" aria-label="展开画布" title="展开画布"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m-7 1 7-7M10 20H4v-6m7-1-7 7"/></svg></button>
             </div>
           </div>
 
@@ -4215,6 +4224,20 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <div class="result-body" id="resultBody"></div>
       </section>
       <div id="deletionEffects" aria-hidden="true"></div>
+
+      <template id="roomOriginTemplate">
+        <button type="button" class="room-origin"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 9v6m0-1q12 0 12-4"/></svg><span></span></button>
+      </template>
+      <dialog id="chatDeleteDialog" class="chat-delete-dialog" aria-labelledby="deleteChatHeading" aria-describedby="deleteChatName">
+        <div class="chat-delete-box">
+          <h2 id="deleteChatHeading">删除对话？</h2>
+          <p id="deleteChatName"></p>
+          <div class="chat-delete-actions">
+            <button type="button" id="cancelChatDelete" autofocus>取消</button>
+            <button type="button" id="confirmChatDelete">删除对话</button>
+          </div>
+        </div>
+      </dialog>
 
       <!-- Share modal -->
       <div class="share-overlay" id="shareOverlay">
@@ -5473,6 +5496,73 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     hubUndo.hidden=false;
     undoTimer=setTimeout(()=>{hubUndo.hidden=true;undoDelete=null;},6500);
   }
+  const chatDeleteDialog = document.getElementById("chatDeleteDialog");
+  const cancelChatDelete = document.getElementById("cancelChatDelete");
+  let deleteRequest = null;
+
+  function positionChatDeleteDialog() {
+    if (!chatDeleteDialog.open) return;
+    const rect = phoneScreen.getBoundingClientRect();
+    Object.assign(chatDeleteDialog.style, {
+      left:rect.left+"px", top:rect.top+"px", width:rect.width+"px", height:rect.height+"px"
+    });
+  }
+  function askToDeleteChat(target) {
+    if (deleteRequest || !target?.isConnected || !canDeleteChat(target)) return;
+    deleteRequest = {target, history:state.view==="room", accepted:false, closing:false};
+    hideRoomMenu(false);
+    document.getElementById("deleteChatName").textContent = target.dataset.openChat;
+    chatDeleteDialog.showModal();
+    positionChatDeleteDialog();
+    window.addEventListener("resize",positionChatDeleteDialog);
+    window.addEventListener("scroll",positionChatDeleteDialog,true);
+    history.pushState({...history.state, chatDeleteConfirm:true},"");
+    cancelChatDelete.focus({preventScroll:true});
+  }
+  function dismissChatDelete(accepted) {
+    if (!deleteRequest || deleteRequest.closing) return;
+    deleteRequest.accepted = accepted;
+    deleteRequest.closing = true;
+    if (history.state?.chatDeleteConfirm) history.back();
+    else finishChatDelete();
+  }
+  function finishChatDelete() {
+    const request=deleteRequest;
+    if (!request) return;
+    deleteRequest=null;
+    chatDeleteDialog.close();
+    window.removeEventListener("resize",positionChatDeleteDialog);
+    window.removeEventListener("scroll",positionChatDeleteDialog,true);
+    const {target}=request;
+    if (!target.isConnected) return;
+    if(request.history) {
+      openRoomMenu(moreButton,"root");
+      pushMenu("history");
+    }
+    if (!request.accepted || !canDeleteChat(target)) {
+      if (!request.history) target.focus({preventScroll:true});
+      return;
+    }
+    if (!request.history || target===currentChatRow) {
+      removeHubChat(target);
+      return;
+    }
+    const entry=target.closest("li");
+    const visibleRow=menuBox.querySelectorAll(".room-menu-tools")[historyRows().indexOf(target)];
+    visibleRow?.scrollIntoView({block:"nearest"});
+    const meta=hubData.get(target);
+    if(meta?.seed)fixtureRecords[meta.seed]={deleted:true};
+    entry.dataset.removing="";entry.inert=true;
+    dissolveDeletedRow(visibleRow).then(()=>{
+      entry.remove();renderHub();saveHub();
+      if(menuTrail.at(-1)==="history" && !menuLayer.hidden && !historyRows().length)renderRoomMenu();
+    });
+  }
+  cancelChatDelete.onclick=()=>dismissChatDelete(false);
+  document.getElementById("confirmChatDelete").onclick=()=>dismissChatDelete(true);
+  chatDeleteDialog.addEventListener("cancel",e=>{e.preventDefault();dismissChatDelete(false);});
+  chatDeleteDialog.addEventListener("click",e=>{if(e.target===chatDeleteDialog)dismissChatDelete(false);});
+
   const reducedHubMotion = matchMedia("(prefers-reduced-motion: reduce)");
   function reorderMode(on) {
     if (hubView.classList.contains("is-reordering") === on) return;
@@ -5529,7 +5619,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       menuRow(menuBox,"调整分类",()=>pushMenu("hubAssign"),"category");
       menuRow(menuBox,"调整顺序",()=>{hideRoomMenu();reorderMode(true);},"reorder");
       menuRow(menuBox,"重命名",()=>pushMenu("rename"),"rename");
-      const del=menuRow(menuBox,"删除",()=>pushMenu("delete"),"delete");del.classList.add("hub-danger");del.disabled=!canDeleteChat(row);
+      const del=menuRow(menuBox,"删除",()=>askToDeleteChat(row),"delete");del.classList.add("hub-danger");del.disabled=!canDeleteChat(row);
     } else if(key==="hubAssign"){
       for(const [id,name] of categories){
         // Old previews may have several memberships. Preserve them until a new choice is made.
@@ -5744,7 +5834,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           button.innerHTML=menuIcon(action);
           button.setAttribute("aria-label",menuNames[action]+" · "+item.dataset.openChat);
           button.disabled=action==="delete" && item===currentChatRow && !!state.activeTurn;
-          button.onclick=()=>{historyTarget=item;pushMenu(action);};
+          button.onclick=()=>{historyTarget=item;if(action==="delete")askToDeleteChat(item);else pushMenu(action);};
           tools.append(button);
         }
       });
@@ -5758,33 +5848,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       const save=menuRow(menuBox,"保存",()=>{renamePreviewChat(historyTarget,input.value.trim());menuBack();},null,"check");
       input.oninput=()=>{save.disabled=!input.value.trim();};
       input.onkeydown=e=>{if(e.key==="Enter"&&!save.disabled)save.click();};
-    } else if (key === "delete") {
-      menuCopy("删除「"+historyTarget.dataset.openChat+"」？");
-      menuRow(menuBox,"取消",menuBack);
-      menuRow(menuBox,"删除对话",()=>{
-        const target = historyTarget;
-        const entry = target.closest("li");
-        if (state.view === "hub") {removeHubChat(target);return;}
-        const meta=hubData.get(target);
-        if(meta?.seed)fixtureRecords[meta.seed]={deleted:true};
-        if (target === currentChatRow) {
-          hideRoomMenu(false);
-          enterPreviewChat(null, "hub");
-          entry.scrollIntoView({block:"nearest"});
-          dissolveDeletedRow(entry).then(()=>{renderHub();saveHub();});
-        } else {
-          const index = historyRows().indexOf(target);
-          menuBack();
-          const visibleRow = menuBox.querySelectorAll(".room-menu-tools")[index];
-          visibleRow?.scrollIntoView({block:"nearest"});
-          entry.dataset.removing = "";
-          entry.inert = true;
-          dissolveDeletedRow(visibleRow).then(() => {
-            entry.remove();renderHub();saveHub();
-            if (menuTrail.at(-1) === "history" && !menuLayer.hidden && !historyRows().length) renderRoomMenu();
-          });
-        }
-      },"delete");
     }
     menuBox.scrollTop = 0;
     positionRoomMenu();
@@ -6048,12 +6111,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const branchPaths = {
     root:'<path d="M5 21V4m0 1c5-4 9 3 14-1v10c-5 4-9-3-14 1"/>',
     merge:'<path d="M5 4v3c0 5 7 4 7 9m7-12v3c0 5-7 4-7 9v4m-3-3 3 3 3-3"/>',
-    open:'<path d="M6 18 18 6M7 6h11v11"/>',
+    open:'<path d="M6.5 3.5 20 12 6.5 20.5Z" fill="none" stroke="#000" stroke-width="1.8"/>',
     check:iconPaths.check, quote:'<path d="M4 5h6v7H6c0 3 0 4-2 6m10-13h6v7h-4c0 3 0 4-2 6"/>',
     edit:iconPaths.rename, branch:iconPaths.branch, back:iconPaths.back, close:'<path d="m6 6 12 12M6 18 18 6"/>'
   };
   function branchIcon(name) {
-    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+branchPaths[name]+'</svg>';
+    return '<svg class="'+(name==="open"?"br-jump":"")+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+branchPaths[name]+'</svg>';
   }
   function brElement(tag, className, text) {
     const el = document.createElement(tag);
@@ -6090,11 +6153,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   function copyBranchPath(row, reply) {
     const messages=branchMessages(row);
-    return messages.slice(0,messages.indexOf(reply)+1).map(message=>{
+    const path = messages.slice(0,messages.indexOf(reply)+1).map(message=>{
       const copy=message.cloneNode(true);
+      copy.querySelector(".room-origin")?.remove();
       if(copy.classList.contains("msg-user")){copy.dataset.msgId="branch-u-"+(++branchSerial);bindUserMessagePress(copy);}
       return copy;
     });
+    path.at(-1)?.append(document.getElementById("roomOriginTemplate").content.cloneNode(true));
+    return path;
   }
   function addBranch(family, title, sources, messages) {
     const row=sampleChatRow.cloneNode(true), origin=sources[0]?.node.row;
@@ -6710,6 +6776,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     document.getElementById("branchHeading").textContent=reading?"来源原文":branchMode==="review"?"合并对话":picking?"选择来源 "+branchPicks.length+"/2":"分支图";
     branchView.querySelector(".br-layout").hidden=!branchReview.hidden;
     const toggle=branchView.querySelector('[data-br-action="merge"]');
+    branchView.querySelector('[data-br-action="cancel-merge"]').hidden=branchMode==="browse";
     const available=graph.filter(branchAvailable);
     toggle.hidden=!branchReview.hidden || (branchMode==="browse"&&available.length<2);
     toggle.setAttribute("aria-pressed",String(branchMode==="pick"));
@@ -6726,23 +6793,23 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const node=branchNodeFor(row);
     closeBranchDetail();lastNodeTap=null;
     graph=node.family;selectedBranch=node;branchPicks=[];mergeDraft=null;branchMode="browse";autoFitBranch=true;
-    setView("branch");
+    setView("branch");placeBranchWindow(true);
     if(!history.state?.nautilusBranch)history.pushState({nautilusBranch:true},"");
     renderBranchPage();requestAnimationFrame(fitBranchMap);
     branchView.focus({preventScroll:true});
   }
-  function expandGraph(on) {
-    if(on){
-      branchWide.append(branchView);branchWide.showModal();
+  const desktopGraphWindow=matchMedia("(min-width:821px)");
+  function placeBranchWindow(show) {
+    if(show && desktopGraphWindow.matches){
+      if(!branchWide.open){branchWide.append(branchView);branchWide.showModal();}
     }else if(branchWide.open){
       branchWide.close();branchHome.insertBefore(branchView,document.getElementById("deletionEffects"));
     }
-    const expand=branchView.querySelector('[data-br-action="expand"]');
-    expand.setAttribute("aria-label",on?"收起画布":"展开画布");expand.title=expand.getAttribute("aria-label");
     autoFitBranch=true;
   }
+  desktopGraphWindow.addEventListener("change",()=>{if(state.view==="branch")placeBranchWindow(true);});
   function finishGraphNav(target) {
-    flushNodeMove();expandGraph(false);branchPointers.clear();lastNodeTap=null;
+    flushNodeMove();placeBranchWindow(false);branchPointers.clear();lastNodeTap=null;
     if(target?.row)enterPreviewChat(target.row);else setView("room");
     if(target?.reply?.isConnected)requestAnimationFrame(()=>{
       if(!target.reply.isConnected)return;
@@ -6763,10 +6830,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(branchMode==="review"){branchMode="pick";renderBranchPage();return true;}
     if(detailOpen){closeBranchDetail();return true;}
     if(branchMode==="pick"){branchMode="browse";branchPicks=[];renderBranchPage();return true;}
-    if(branchWide.open){expandGraph(false);return true;}
     return false;
   }
   window.addEventListener("popstate",()=>{
+    if(deleteRequest){finishChatDelete();return;}
     if(state.view==="room" && parentEdge()){returnFromRoom(true);return;}
     if(state.view!=="branch")return;
     if(!pendingBranchNav && backInGraph()){history.pushState({nautilusBranch:true},"");return;}
@@ -6780,7 +6847,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(action==="minus")centerZoom(1/1.2);
     if(action==="plus")centerZoom(1.2);
     if(action==="fit")fitBranchMap();
-    if(action==="expand")expandGraph(!branchWide.open);
+    if(action==="cancel-merge"){
+      closeBranchDetail();lastNodeTap=null;
+      branchMode="browse";branchPicks=[];mergeDraft=null;readingFact=null;reviewScroll=0;
+      renderBranchPage();
+      branchView.querySelector('[data-br-action="merge"]').focus({preventScroll:true});
+    }
     if(action==="merge"){
       closeBranchDetail();lastNodeTap=null;
       if(branchMode==="pick"){if(branchPicks.length===2)branchMode="review";}
@@ -7472,16 +7544,18 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     edgeBackPill.classList.toggle("is-armed", dx >= 54);
     roomView.style.transform = `translateX(${(dx * 0.24).toFixed(1)}px)`;
   });
-  const originLink=document.getElementById("roomBranchOrigin");
   function parentEdge() {
     const sources=branchByRow.get(currentChatRow)?.sources;
     return sources?.length===1 ? sources[0] : null;
   }
   function syncRoomOrigin() {
     const edge=parentEdge(), available=edge && branchAvailable(edge.node);
-    originLink.hidden=!edge;
-    originLink.disabled=!!edge&&!available;
-    originLink.querySelector("span").textContent=edge?(available?"分支自「"+edge.node.row.dataset.openChat+"」":"来源对话已删除"):"";
+    const link=roomMessages.querySelector(".room-origin");
+    if (link) {
+      link.hidden=!edge;
+      link.disabled=!available;
+      link.querySelector("span").textContent=available?"分支自「"+edge.node.row.dataset.openChat+"」":"来源对话已删除";
+    }
     roomView.classList.toggle("has-origin",!!edge);
     document.getElementById("roomBackBtn").setAttribute("aria-label",available?"返回来源对话":"返回学习室入口");
   }
@@ -7493,7 +7567,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(edge && branchAvailable(edge.node))finishGraphNav({row:edge.node.row,reply:edge.reply});
     else setView("hub");
   }
-  originLink.onclick=()=>returnFromRoom();
+  roomMessages.addEventListener("click",e=>{
+    if(e.target.closest(".room-origin") && parentEdge())returnFromRoom();
+  });
   // A deliberate leftward swipe on the reading area returns one fork. Keep vertical scrolling native.
   let returnTouch=null, returnPointer=null;
   roomMessages.addEventListener("pointerdown",e=>{
@@ -8629,6 +8705,7 @@ for h in (0.1, 0.01, 0.001):
   /* Keyboard Escape closes active overlay */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (deleteRequest) {e.preventDefault();dismissChatDelete(false);return;}
     if (state.view === "branch") { e.preventDefault(); graphBack(); return; }
     if (state.view === "result") { setView("room"); return; }
     if (shareOverlay.classList.contains("is-open")) { shareOverlay.classList.remove("is-open"); return; }
