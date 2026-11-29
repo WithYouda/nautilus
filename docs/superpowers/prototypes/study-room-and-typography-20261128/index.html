@@ -568,12 +568,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-icon { display: inline-grid; place-items: center; width: 36px; height: 40px; flex: none; color: #466077; border-radius: 5px; }
 .hub-icon[aria-pressed="true"] { background: #eaf2f7; }
 #hubView .hub-header { padding: 13px 17px 9px 20px; }
-#hubView .hub-title {margin:0;}
-#hubScope {display:flex;align-items:center;gap:9px;min-height:40px;color:var(--ink);font:700 24px/1.1 var(--sans-ui);letter-spacing:-.035em;}
-#hubScope svg {color:var(--slate-deep);}
-#hubScope[aria-expanded="true"] svg {transform:rotate(180deg);}
-#hubView[data-collection]:not([data-collection="inbox"]) :is(.hub-head-tools,.hub-categories) {display:none;}
-#hubView[data-collection]:not([data-collection="inbox"]) .hub-search-row {margin-bottom:5px;}
+#hubView .hub-title {margin:0;min-height:40px;color:var(--ink);font:700 24px/1.1 var(--sans-ui);letter-spacing:-.035em;}
+#hubView:not([data-collection="inbox"]) .hub-head-tools {display:none;}
 .hub-item .hub-row-more {display:none;}
 #hubView:not([data-collection="inbox"]) .hub-row-more {display:grid;place-items:center;position:absolute;right:0;top:50%;transform:translateY(-50%);width:36px;height:40px;color:var(--slate-deep);}
 #hubView:not([data-collection="inbox"]) .hub-item [data-open-chat] {padding-inline-end:40px;}
@@ -582,10 +578,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
 .hub-categories { margin: 3px 14px 0 18px; display: flex; align-items: center; border-bottom: 1px solid #dfe6eb; }
 .hub-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; align-items: stretch; overflow-x: auto; }
-.hub-tabs button { position: relative; flex: none; white-space: nowrap; min-height: 43px; color: #556875; font-size: 12.5px; }
-.hub-tabs button[aria-pressed="true"] { font-weight: 650; color: #18374c; }
-.hub-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--red); }
-.hub-categories > .hub-icon { margin-left: 5px; border-radius: 0; border-left: 1px solid #e2e9ee; height: 27px; }
+.hub-categories button:is([data-hub-category],[data-hub-collection]) { position: relative; flex: none; white-space: nowrap; min-height: 43px; color: #556875; font-size: 12.5px; }
+.hub-categories button[aria-pressed="true"] { font-weight: 650; color: #18374c; }
+.hub-categories button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--red); }
+.hub-categories > .hub-icon {margin-left:2px;width:36px;height:43px;}
+.hub-collections {display:flex;flex:none;align-items:stretch;gap:4px;position:relative;padding-left:7px;}
+.hub-collections::before {content:"";position:absolute;left:0;top:13px;bottom:13px;width:1px;background:#dfe6eb;}
+.hub-collections button {padding-inline:4px;}
+.hub-collections button[aria-pressed="true"]::after {inset-inline:4px;}
 .hub-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 18px 108px; list-style: none; }
 .hub-item { --pin-space: 21px; position: relative; margin: 0; background: white; border-bottom: 1px solid #e6ebee; }
 .hub-item[hidden], .hub-empty[hidden], .hub-sortbar[hidden], .hub-undo[hidden] { display: none; }
@@ -3730,7 +3730,7 @@ thinking-glyph {
            ======================================================= -->
       <section class="app-view hub-view is-hidden" id="hubView" aria-label="学习室入口">
         <header class="hub-header">
-          <h2 class="hub-title"><button type="button" id="hubScope" aria-label="切换对话列表，当前：学习室" aria-haspopup="dialog"><i aria-hidden="true"></i><span>学习室</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 9 7 7 7-7"/></svg></button></h2>
+          <h2 class="hub-title"><i aria-hidden="true"></i>学习室</h2>
           <div class="hub-head-tools">
             <button type="button" class="hub-icon" id="hubFilter" aria-label="筛选与排序" title="筛选与排序" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></button>
             <button type="button" class="hub-new-btn" id="hubNewBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></svg>新对话</button>
@@ -3745,6 +3745,10 @@ thinking-glyph {
         <div class="hub-categories">
           <div class="hub-tabs" id="hubTabs" role="group" aria-label="按内容分类"></div>
           <button type="button" class="hub-icon" id="hubCategoryManager" aria-label="管理分类" title="管理分类" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 13h6m-3-3v6"/></svg></button>
+          <div class="hub-collections" role="group" aria-label="对话收纳">
+            <button type="button" data-hub-collection="archive" aria-pressed="false">已归档</button>
+            <button type="button" data-hub-collection="trash" aria-pressed="false">垃圾桶</button>
+          </div>
         </div>
         <div id="hubSortbar" class="hub-sortbar" hidden><span>拖动调整顺序</span><button type="button" id="hubSortDone">完成</button></div>
         <ul class="hub-list" id="hubList">
@@ -5423,8 +5427,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function renderHub() {
     const query = hubSearch.value.trim().toLocaleLowerCase();
     hubView.dataset.collection=collection;
-    hubScope.querySelector("span").textContent=collectionNames[collection];
-    hubScope.setAttribute("aria-label","切换对话列表，当前："+collectionNames[collection]);
+    for (const button of collectionButtons) {
+      button.setAttribute("aria-pressed",String(button.dataset.hubCollection===collection));
+    }
     const rows = allChatRows().sort((a,b)=>{
       const x=hubData.get(a), y=hubData.get(b);
       if (x.pinned !== y.pinned) return Number(y.pinned)-Number(x.pinned);
@@ -5467,7 +5472,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       button.type="button";
       button.textContent=name;
       button.dataset.hubCategory=id;
-      button.setAttribute("aria-pressed",String(id ? prefs.categories.includes(id) : !prefs.categories.length));
+      button.setAttribute("aria-pressed",String(collection==="inbox" && (id ? prefs.categories.includes(id) : !prefs.categories.length)));
       hubTabs.append(button);
     }
     hubTabs.scrollLeft=tabScroll;
@@ -5591,21 +5596,21 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     revealed=null;
   }
   function canDeleteChat(row) { return row!==currentChatRow || !state.activeTurn; }
-  const collectionNames = {inbox:"学习室", archive:"已归档", trash:"垃圾桶"};
   let collection = "inbox";
-  const hubScope = document.getElementById("hubScope");
+  const collectionButtons = hubView.querySelectorAll("[data-hub-collection]");
 
   function switchCollection(next) {
-    clearHubUndo();
-    hideRoomMenu(false);
     closeSwipe();
-    if (hubView.classList.contains("is-reordering")) reorderMode(false);
-    collection=next;
-    hubSearch.value="";
-    hubList.querySelectorAll("[data-exit-collection]").forEach(el=>el.remove());
-    hubList.scrollTop=0;
+    if (next!==collection) {
+      clearHubUndo();
+      hideRoomMenu(false);
+      if (hubView.classList.contains("is-reordering")) reorderMode(false);
+      collection=next;
+      hubSearch.value="";
+      hubList.querySelectorAll("[data-exit-collection]").forEach(el=>el.remove());
+      hubList.scrollTop=0;
+    }
     renderHub();
-    hubScope.focus({preventScroll:true});
   }
   function clearHubUndo() {
     clearTimeout(undoTimer);
@@ -5773,12 +5778,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   function renderHubPanel(key) {
     const row=historyTarget, item=hubData.get(row);
-    if(key==="hubCollections"){
-      for (const [id,name] of Object.entries(collectionNames)) {
-        const b=menuRow(menuBox,name,()=>switchCollection(id),{inbox:"learning",archive:"archive",trash:"delete"}[id],id===collection?"check":null);
-        b.setAttribute("aria-pressed",String(id===collection));
-      }
-    } else if(key==="hubRow"){
+    if(key==="hubRow"){
       if(item.collection==="trash"){
         const dest=item.restoreTo==="archive"?"archive":"inbox";
         menuRow(menuBox,dest==="archive"?"还原到已归档":"还原到学习室",()=>moveChat(row,dest,false),"restore");
@@ -5855,7 +5855,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function menuIcon(name, className = "room-menu-icon") {
     return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${iconPaths[name]}</svg>`;
   }
-  Object.assign(menuNames, {hubCollections:"对话列表",hubRow:"对话操作", hubAssign:"调整分类", hubCategories:"管理分类", hubCategoryName:"分类名称", hubCategoryEdit:"编辑分类", hubCategoryDelete:"删除分类", hubFilter:"筛选与排序"});
+  Object.assign(menuNames, {hubRow:"对话操作", hubAssign:"调整分类", hubCategories:"管理分类", hubCategoryName:"分类名称", hubCategoryEdit:"编辑分类", hubCategoryDelete:"删除分类", hubFilter:"筛选与排序"});
   function menuLabel(key) {
     if (menuVersion === "revised" && key === "learning" && !currentChatRow?.hasAttribute("data-result-task")) return "学习方式";
     if (menuVersion === "revised" && key === "info") return "对话详情";
@@ -5936,9 +5936,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const original = menuVersion === "original";
     menuBox.replaceChildren();
     menuBox.dataset.version = menuVersion;
-    menuBox.dataset.depth = (key === "hubRow" || key === "hubAssign" || key === "hubCollections") ? "chat-actions" : key === "root" ? "root" : "detail";
+    menuBox.dataset.depth = (key === "hubRow" || key === "hubAssign") ? "chat-actions" : key === "root" ? "root" : "detail";
     menuBox.setAttribute("aria-label", key === "root" ? "对话操作" : menuLabel(key));
-    if (key !== "root" && key !== "hubRow" && key !== "hubCollections") {
+    if (key !== "root" && key !== "hubRow") {
       const head = document.createElement("header");
       head.className = "room-menu-head";
       head.innerHTML = '<button type="button" aria-label="返回">' + menuIcon("back") + '</button><h2></h2>';
@@ -8008,10 +8008,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   });
   hubTabs.addEventListener("click",e=>{
     const btn=e.target.closest("[data-hub-category]");if(!btn)return;
-    closeSwipe();prefs.categories=btn.dataset.hubCategory?[btn.dataset.hubCategory]:[];renderHub();saveHub();
-    [...hubTabs.children].find(b=>b.dataset.hubCategory===btn.dataset.hubCategory)?.scrollIntoView({block:"nearest",inline:"nearest"});
+    prefs.categories=btn.dataset.hubCategory?[btn.dataset.hubCategory]:[];
+    switchCollection("inbox");
+    saveHub();
+    const selected=[...hubTabs.children].find(b=>b.dataset.hubCategory===btn.dataset.hubCategory);
+    selected.focus({preventScroll:true});
+    selected.scrollIntoView({block:"nearest",inline:"nearest"});
   });
-  hubScope.onclick=()=>openRoomMenu(hubScope,"hubCollections");
+  for (const button of collectionButtons) button.onclick=()=>switchCollection(button.dataset.hubCollection);
   hubSearch.addEventListener("input",()=>{closeSwipe();renderHub();});
   document.getElementById("hubFilter").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubFilter");};
   document.getElementById("hubCategoryManager").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubCategories");};
