@@ -3436,7 +3436,7 @@ thinking-glyph {
 .room-menu-box input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #aebfcc; border-radius: 4px; padding: 9px; margin: 8px 0; font: inherit; }
 /* Conversation branches */
 .branch-view[hidden], .branch-view [hidden] { display: none; }
-.branch-view { outline:none; --branch-blue: #365f79; --branch-purple: #796b99; --branch-red: #ce4535; padding: 38px 0 20px; color: #192d3a; background: #fff; }
+.branch-view { outline:none; --branch-blue: var(--slate-deep); --branch-merge: var(--red); --branch-red: var(--red); padding: 38px 0 20px; color: #192d3a; background: #fff; }
 .branch-view button { -webkit-tap-highlight-color: transparent; }
 .branch-view button:focus-visible, .br-viewport:focus-visible { outline: 2px solid #3c728e; outline-offset: -2px; }
 .branch-view button:disabled { opacity: .4; cursor: default; }
@@ -3454,19 +3454,19 @@ thinking-glyph {
 .br-legend { pointer-events:none;position:absolute;z-index:1;inset:12px auto auto 14px;display:flex;gap:13px;color:#536674;font-size:11px;line-height:18px; }
 .br-legend span { display:flex;align-items:center;gap:5px; }
 .br-legend span::before { content:"";width:15px;height:2px;background:var(--branch-blue); }
-.br-legend span+span::before { width:17px;height:8px;background:var(--branch-purple);clip-path:polygon(0 38%,68% 38%,68% 0,100% 50%,68% 100%,68% 62%,0 62%); }
+.br-legend span+span::before { width:17px;height:8px;background:var(--branch-merge);clip-path:polygon(0 38%,68% 38%,68% 0,100% 50%,68% 100%,68% 62%,0 62%); }
 .br-viewport { position:absolute;inset:36px 0 54px;touch-action:none;cursor:grab;overflow:hidden;user-select:none;-webkit-user-select:none; }
 .br-viewport.is-panning {cursor:grabbing;}
 .br-world { position:absolute;top:0;left:0;transform-origin:0 0; }
 .br-tracks { position:absolute;inset:0;overflow:visible;pointer-events:none; }
 .br-track { fill:none;stroke:#7390a2;stroke-width:1.7; }
 .br-track.is-active {stroke:#315d7b;stroke-width:2.5;}
-.br-track.is-merge {stroke:var(--branch-purple);stroke-width:1.7;}
+.br-track.is-merge {stroke:var(--branch-merge);stroke-width:1.7;}
 .br-track.is-indirect {stroke-dasharray:5 4;}
 .br-node { position:absolute;isolation:isolate;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:9px 13px 10px 14px;color:#192f40; }
 .br-node::before,.br-node::after {position:absolute;content:"";z-index:-1;inset:0;background:#b5c6cf;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);}
 .br-node::after {inset:1px 1px 3px;background:#fff;}
-.br-node.is-merged::before {background:#a69bbd;}.br-node.is-merged::after {background:#f9f7fc;}
+.br-node.is-merged::before {background:var(--red);}.br-node.is-merged::after {background:var(--red-soft);}
 .br-node.is-selected::before,.br-node.is-picked::before {background:#bd4b3e;}
 .br-node.is-selected::after,.br-node.is-picked::after {inset:2px 2px 3px;}
 .br-node.is-current {color:#fff;}
@@ -3476,7 +3476,7 @@ thinking-glyph {
 .br-node-meta {display:flex;align-items:center;gap:5px;color:#536e80;font-size:11px;font-weight:550;line-height:13px;white-space:nowrap;}
 .branch-view .br-node-meta svg {width:13px;height:13px;}
 .br-node.is-current .br-node-meta {color:#c7dce8;}
-.br-node.is-merged:not(.is-current) .br-node-meta {color:#695a81;}
+.br-node.is-merged:not(.is-current) .br-node-meta {color:var(--slate-deep);}
 .br-node strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%;font-weight:650;font-size:15px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;}
 .br-full-title {margin:2px 0 7px;font-size:16px;overflow-wrap:anywhere;}
 .br-node .br-ticket {margin-left:auto; padding:1px 5px;background:#f7e8e4;color:#963720; font-size:10px;}
@@ -3486,34 +3486,37 @@ thinking-glyph {
 .br-toolset output {font:600 11px var(--num-font);min-width:37px;text-align:center;color:#3a5668;}
 .br-toolset .br-fit {border-left:1px solid #e3eaee;}
 .br-expand {width:36px;height:36px;}
-.br-inspector {flex:none;max-height:35%;padding:12px 16px 8px;overflow:auto;border-top:1px solid #ccd9e0;background:#fff;}
+.br-inspector {position:absolute;z-index:5;width:min(230px,calc(100% - 16px));max-height:calc(100% - 60px);padding:9px 12px 11px;overflow:auto;background:white;border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 6px 22px #203b501f;}
+.br-inspector .br-actions {gap:5px;}
+.br-inspector .br-actions button {padding:0 8px;font-size:12px;}
+.br-inspector .br-excerpt {margin:4px 0 10px;font-size:14px;}
+.br-node {cursor:grab;touch-action:none;}
+.br-viewport.is-panning .br-node {cursor:grabbing;}
 .br-detail-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .br-detail-head h3 {margin:0;color:#526978;font-size:12px;font-weight:600;}
 .br-detail-head .br-icon {width:32px;height:32px;}
 .br-excerpt {margin:1px 0 14px;padding-left:10px;border-left:2px solid #9ab3c3;color:#233a48;font:500 15px/1.5 var(--read-font);overflow-wrap:anywhere;}
 .br-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .br-actions .br-primary,.br-actions .br-secondary {min-height:36px;}
-.br-source,.br-pick {display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;color:#3e5466;text-align:left;font-size:13px;}
-.br-source svg,.br-pick svg {color:var(--branch-purple);}
-.br-source span,.br-pick span {flex:1;overflow-wrap:anywhere;}
-.br-pick b {color:var(--branch-purple);}
+.br-source {display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;color:#3e5466;text-align:left;font-size:13px;}
+.br-source svg {color:var(--branch-merge);}
+.br-source span {flex:1;overflow-wrap:anywhere;}
 .br-muted {margin:8px 0 12px;color:#526978;font-size:13px;}
 /* Both incoming arrows have independent ports. A/B is shared by wires, sources and citations. */
-.branch-view {--branch-purple:#694b8b;}
-.br-merge {color:white;background:#514067;gap:7px;}
+.br-merge {color:white;background:var(--slate-deep);gap:7px;}
 .br-merge[aria-pressed="true"] {color:#415766;background:#eef2f5;}
-.br-track.is-merge {stroke:#886d9e;stroke-width:2.25;}
-.br-track.is-merge.is-active {stroke:#694b8b;stroke-width:3;}
+.br-track.is-merge {stroke:var(--red);stroke-width:2.25;}
+.br-track.is-merge.is-active {stroke:var(--red);stroke-width:3;}
 .br-wire-key {pointer-events:none;}
-.br-wire-key circle {fill:#fff;stroke:#72528c;stroke-width:1.25;}
-.br-wire-key text {fill:#503763;font:700 10px var(--sans-ui);text-anchor:middle;}
-.br-node.is-merged {color:#fff;}
-.br-node.is-merged::before {background:#6a4d80;}
-.br-node.is-merged::after {background:#645076;}
-.br-node.is-merged.is-selected::before,.br-node.is-merged.is-current::before {background:#493054;}
-.br-node.is-merged.is-selected::after,.br-node.is-merged.is-current::after {background:#554067;}
-.br-node.is-merged .br-node-meta,.br-node.is-merged:not(.is-current) .br-node-meta {color:#f0e7f7;}
-.br-key,.br-node .br-ticket {display:inline-grid;place-items:center;flex:none;color:#624478;background:#eae1f1;font:700 11px/1 var(--sans-ui);}
+.br-wire-key circle {fill:#fff;stroke:var(--red);stroke-width:1.25;}
+.br-wire-key text {fill:var(--red);font:700 10px var(--sans-ui);text-anchor:middle;}
+.br-node.is-merged {color:var(--ink);}
+.br-node.is-merged::before {background:var(--red);}
+.br-node.is-merged::after {background:#fff6f4;}
+.br-node.is-merged.is-selected::after {inset:2px 2px 3px;}
+.br-node.is-merged .br-node-meta,.br-node.is-merged:not(.is-current) .br-node-meta {color:var(--red);}
+.br-node.is-merged.is-current strong::after {background:var(--slate-deep);}
+.br-key,.br-node .br-ticket {display:inline-grid;place-items:center;flex:none;color:var(--slate-deep);background:#e8f0f5;font:700 11px/1 var(--sans-ui);}
 .br-key {width:22px;height:22px;border-radius:50%;}
 .br-node .br-ticket {width:17px;height:17px;padding:0;border-radius:50%;}
 .br-source {gap:10px;padding:7px 0;}
@@ -3527,12 +3530,12 @@ thinking-glyph {
 .br-document {display:flex;flex:1;min-height:0;flex-direction:column;}
 .br-doc-scroll,.br-original {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;}
 .br-paper {max-width:740px;margin:auto;}
-.br-origins {padding:14px 18px 12px;background:#f4f2f6;border-bottom:1px solid #e4dee8;}
-.br-kicker {margin:0 0 6px;font:600 12px/1.4 var(--sans-ui);color:#645c71;}
+.br-origins {padding:14px 18px 12px;background:var(--soft);border-bottom:1px solid var(--line);}
+.br-kicker {margin:0 0 6px;font:600 12px/1.4 var(--sans-ui);color:var(--slate-deep);}
 .br-doc-sources {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 .br-doc-source {display:flex;align-items:center;gap:7px;padding:7px 4px 7px 0;text-align:left;min-width:0;}
-.br-doc-source+.br-doc-source {border-left:1px solid #d7cfde;padding-left:12px;}
-.br-doc-source svg,.br-source svg {flex:none;width:13px!important;height:13px!important;color:#776783;}
+.br-doc-source+.br-doc-source {border-left:1px solid var(--line);padding-left:12px;}
+.br-doc-source svg,.br-source svg {flex:none;width:13px!important;height:13px!important;color:var(--slate);}
 .br-doc-source .br-key {width:21px;height:21px;}
 .br-doc-source .br-source-copy strong {font-size:12.5px;}
 .br-manuscript {padding:22px 20px 12px;}
@@ -3540,57 +3543,62 @@ thinking-glyph {
 .br-doc-title {flex:1;min-width:0;margin:0;color:#1e3646;font:650 24px/1.42 var(--read-font);overflow-wrap:anywhere;}
 .br-edit-actions {flex:none;margin-left:auto;}
 .br-edit-actions .br-icon {width:32px;height:32px;color:#657883;}
-.br-section-title {margin:19px 0 0;padding-top:15px;border-top:1px solid #dfe5e8;font-size:13px;}
-.br-idea {padding:12px 0 14px;}
-.br-idea+.br-idea {border-top:1px solid #e6ebee;}
-.br-idea-line {display:flex;align-items:flex-start;gap:5px;}
-.br-keep {display:grid;place-items:center;flex:none;width:30px;height:32px;position:relative;isolation:isolate;}
-.br-keep::before {content:"";position:absolute;z-index:-1;width:18px;height:18px;border:1.4px solid #a6b3bc;border-radius:50%;}
-.br-keep[aria-pressed="true"]::before {background:#554469;border-color:#554469;}
-.branch-view .br-keep svg {width:13px;height:13px;stroke-width:2.4;color:transparent;}
-.branch-view .br-keep[aria-pressed="true"] svg {color:white;}
-.br-idea-copy {flex:1;min-width:0;}
-.br-cite {display:inline-flex;align-items:center;gap:4px;padding:6px 3px;color:#644875;font:600 12px/20px var(--sans-ui);}
-.branch-view .br-cite svg {width:13px;height:13px;}
-.br-doc-text,.br-kept-points p,.br-original p {margin:0;font:15px/1.7 var(--read-font);color:#243846;white-space:pre-wrap;overflow-wrap:anywhere;}
-.br-doc-text {flex:1;min-width:0;}
-.br-idea-copy .br-edit-text {position:relative;display:block;}
-.br-idea-copy .br-edit-actions {position:absolute;right:0;top:-32px;}
-.br-idea.is-omitted .br-doc-text {color:#72808a;}
-.br-inline-edit {min-width:0;flex:1;box-sizing:border-box;width:100%;padding:1px 0 5px;margin:0;border:0;border-bottom:2px solid #76588c;outline:0;border-radius:0;background:#faf8fc;color:#213847;resize:vertical;font:15px/1.7 var(--read-font);}
+.br-doc-text,.br-kept-points p,.br-original p {margin:0;font:15px/1.65 var(--read-font);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;}
+.br-conflict {margin-top:16px;padding-top:14px;border-top:1px solid var(--line);}
+.br-conflict-head {display:flex;align-items:baseline;gap:8px;margin-bottom:9px;}
+.br-conflict-head small {flex:none;color:var(--red);font-size:11px;}
+.br-conflict-head h4 {margin:0;font-size:15px;color:var(--slate-ink);}
+.br-variant {display:flex;align-items:center;gap:4px;margin:5px 0;background:var(--soft);border-radius:4px;}
+.br-variant-pick {display:flex;align-items:flex-start;gap:9px;flex:1;min-width:0;text-align:left;padding:9px;color:var(--slate-ink);}
+.br-variant:has([aria-pressed="true"]) {background:#e4eff5;box-shadow:inset 3px 0 var(--slate-deep);}
+.br-choice-mark {flex:none;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;background:white;color:var(--slate-deep);font-size:12px;font-weight:700;}
+.br-variant-text {font:15px/1.55 var(--read-font);overflow-wrap:anywhere;}
+.br-variant-text small {display:block;font:600 11px/1.6 var(--sans-ui);color:var(--slate-deep);}
+.br-manual,.br-results-toggle,.br-cite {color:var(--slate-deep);display:inline-flex;align-items:center;gap:5px;padding:7px 2px;font-size:12px;}
+.br-results-toggle {margin-top:13px;font-size:14px;font-weight:600;}
+.br-resolved-entry {padding:10px 0;border-top:1px solid var(--line);}
+.br-manual svg {width:14px!important;height:14px!important;}
+.br-inline-edit {min-width:0;flex:1;box-sizing:border-box;width:100%;padding:1px 0 5px;margin:0;border:0;border-bottom:2px solid var(--slate-deep);outline:0;border-radius:0;background:var(--soft);color:#213847;resize:vertical;font:15px/1.7 var(--read-font);}
 .br-edit-title input {font:600 22px/1.45 var(--read-font);}
 .br-doc-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:10px 18px max(8px,env(safe-area-inset-bottom));border-top:1px solid #dce3e8;background:#fff;}
 .br-kept-count {color:#526877;font-size:13px;}
-.br-doc-footer .br-primary {background:#554067;min-height:42px;}
+.br-doc-footer .br-primary {background:var(--slate-deep);min-height:42px;}
 .br-original {width:100%;max-width:680px;margin:0 auto;padding:19px 20px;}
-.br-byline {display:flex;align-items:center;gap:7px;color:#665670;font-size:12px;}
+.br-byline {display:flex;align-items:center;gap:7px;color:var(--slate-deep);font-size:12px;}
 .br-original h3 {margin:12px 0 22px;font:650 24px/1.35 var(--read-font);overflow-wrap:anywhere;}
 .br-original h4 {margin:18px 0 5px;font-size:12px;color:#617580;}
-.br-merged-start {align-self:stretch;padding:13px 0 14px;border-block:1px solid #d9cfdf;min-width:0;color:#263b47;}
-.br-start-heading {display:flex;align-items:center;gap:7px;color:#694b8b;}
+.br-merged-start {align-self:stretch;padding:13px 0 14px;border-block:1px solid var(--line);min-width:0;color:#263b47;}
+.br-start-heading {display:flex;align-items:center;gap:7px;color:var(--red);}
 .br-start-heading h3 {margin:0;font-size:14px;}
-.br-merged-start .br-doc-sources {margin:8px 0;padding:4px 8px;background:#f5f2f7;}
+.br-merged-start .br-doc-sources {margin:8px 0;padding:4px 8px;background:var(--soft);}
 .br-kept-points p {padding:4px 0;}
-.br-saved-cite {display:inline-grid;place-items:center;min-width:19px;min-height:19px;margin-inline-start:4px;vertical-align:2px;border-radius:50%;background:#eee7f3;color:#624478;font:600 11px var(--sans-ui);}
+.br-saved-cite {display:inline-grid;place-items:center;min-width:19px;min-height:19px;margin-inline-start:4px;vertical-align:2px;border-radius:50%;background:#e8f0f5;color:var(--slate-deep);font:600 11px var(--sans-ui);}
 .br-node strong {text-wrap:balance;}
-.br-start-toggle {padding:6px 0;color:#624b75;font-size:12px;}
+.br-start-toggle {padding:6px 0;color:var(--slate-deep);font-size:12px;}
 .branch-view.is-landscape .br-paper {display:grid;grid-template-columns:205px minmax(0,1fr);max-width:1030px;min-height:100%;}
-.branch-view.is-landscape .br-origins {background:white;border-bottom:0;border-right:1px solid #e5dfe9;padding:26px 14px;}
+.branch-view.is-landscape .br-origins {background:white;border-bottom:0;border-right:1px solid var(--line);padding:26px 14px;}
 .branch-view.is-landscape .br-doc-sources {display:flex;flex-direction:column;}
-.branch-view.is-landscape .br-doc-source+.br-doc-source {padding-left:0;border-left:none;border-top:1px solid #e9e4ec;}
+.branch-view.is-landscape .br-doc-source+.br-doc-source {padding-left:0;border-left:none;border-top:1px solid var(--line);}
 .branch-view.is-landscape .br-manuscript {padding:26px clamp(22px,4vw,56px);}
 .branch-view.is-landscape .br-doc-footer {padding-inline:max(24px,calc((100vw - 940px)/2));}
 .br-wide-dialog {width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;overflow:hidden;}
 .br-wide-dialog .branch-view {padding:10px 0 8px;}.br-wide-dialog .br-header {padding-right:22px;}
 .branch-view.is-landscape .br-layout {flex-direction:row;}
-.branch-view.is-landscape .br-inspector {width:260px;max-height:none;padding:22px 18px;border-top:0;border-left:1px solid #ccd9e0;}
+
 .branch-view.is-landscape .br-canvas .br-legend {top:18px;left:22px;}
 .branch-view.is-landscape .br-canvas-tools {inset:auto 20px 16px;}
-.branch-view.is-landscape .br-excerpt {margin:12px 0 20px;font-size:17px;}
+
 @media (prefers-reduced-motion:no-preference) { .br-source-focus {animation:br-focus 1s ease-out both;} @keyframes br-focus {0%,30%{background:#e1edf4;}100%{background:transparent;}} }
 
 
 
+
+.room-origin {display:flex;align-items:center;justify-content:center;gap:5px;position:relative;z-index:2;width:max-content;max-width:calc(100% - 32px);min-height:32px;margin:0 auto 2px;padding:3px 10px;border-radius:4px;background:rgba(255,255,255,.95);color:var(--slate-deep);font-size:12px;pointer-events:auto;}
+.room-origin[hidden] {display:none;}
+.room-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.room-origin svg {flex:none;}
+.room-view.has-origin .room-messages {padding-bottom:196px;touch-action:pan-y;}
+.room-view.has-origin .room-messages.has-queue {padding-bottom:256px;}
 @media (max-width: 820px) {
   .room-review-device { order: -1; }
   .phone-screen {
@@ -3851,6 +3859,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
         <!-- Floating Ultra-Clear Frosted Glass Composer + Apple Music / Comet Glow + Queue Tray -->
         <div class="composer-dock" id="composerDock" data-composer-theme="FINAL" data-glow="G3">
+          <button type="button" id="roomBranchOrigin" class="room-origin" hidden><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 9v6m0-1q12 0 12-4"/></svg><span></span></button>
           <div class="queue-tray" id="queueTray" aria-live="polite"></div>
           <form class="composer-shell" id="composerForm">
             <div class="composer-glow-layer" aria-hidden="true">
@@ -4182,6 +4191,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
             <div class="br-viewport" id="branchViewport" aria-label="对话关系画布">
               <div class="br-world" id="branchWorld"><svg class="br-tracks" id="branchTracks" aria-hidden="true"></svg><div id="branchNodes"></div></div>
             </div>
+            <aside class="br-inspector" id="branchDetail" aria-label="所选对话" hidden></aside>
             <div class="br-canvas-tools">
               <div class="br-toolset">
                 <button type="button" class="br-icon" data-br-action="minus" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -4192,7 +4202,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
               <button type="button" class="br-icon br-expand" data-br-action="expand" aria-label="展开画布" title="展开画布"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m-7 1 7-7M10 20H4v-6m7-1-7 7"/></svg></button>
             </div>
           </div>
-          <aside class="br-inspector" id="branchDetail" aria-label="所选对话"></aside>
+
         </div>
         <div class="br-review" id="branchReview" hidden></div>
       </section>
@@ -5652,7 +5662,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function renamePreviewChat(item, name) {
     if (item === currentChatRow) roomTitleText.textContent = name;
     item.dataset.openChat = name;
-    renderHub();saveHub();
+    syncRoomOrigin();renderHub();saveHub();
   }
   function renderRoomMenu() {
     const key = menuTrail.at(-1);
@@ -6106,10 +6116,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       const [first,second]=branchReplyList(row);
       if(first && second){
         const make=(title,from,q,a)=>addBranch(family,title,[branchSource(root,from)],[...copyBranchPath(row,from),...brAnswerView(q,a)]);
-        const curve=make("从图像看切线",first,"两点越来越近时，割线会变成什么？","把第二个点沿曲线移向第一个点，割线就逐渐贴近切线。切线的斜率给出了这一瞬间的变化率。");
-        const limit=make("用极限算速度",second,"怎样用差商算出第 2 秒的速度？","把 s(t) = 5t² 代入差商，化简得 20 + 5h。让 h 趋近于 0，瞬时速度就是 20 m/s。");
-        branchReplyList(curve.row).at(-1).dataset.mergePoint="割线随两点靠近而趋近切线。切线斜率给出这一刻的变化率。";
-        branchReplyList(limit.row).at(-1).dataset.mergePoint="差商化简为 20 + 5h。令 h 趋近于 0，第 2 秒的瞬时速度为 20 m/s。";
+        const curve=make("从图像看切线",first,"两点越来越近时，割线会变成什么？","把第二个点沿曲线移向第一个点，割线就逐渐贴近切线。切线的斜率给出了这一瞬间的变化率。下次只测一个时间间隔，我建议取 0.1 秒，方便在图上读数。");
+        const limit=make("用极限算速度",second,"怎样用差商算出第 2 秒的速度？","把 s(t) = 5t² 代入差商，化简得 20 + 5h。让 h 趋近于 0，瞬时速度就是 20 m/s。下次只测一个时间间隔，我建议取 0.01 秒，以减小差商的近似误差。");
+        branchReplyList(curve.row).at(-1).dataset.mergeFacts=JSON.stringify([
+          {key:"curve",label:"图像解释",text:"两点靠近时，割线趋近于切线。"},
+          {key:"next-step",label:"下一次验算的时间步长",text:"取 0.1 秒，方便在图上读数。"}]);
+        branchReplyList(limit.row).at(-1).dataset.mergeFacts=JSON.stringify([
+          {key:"limit",label:"极限计算",text:"令 h 趋近于 0，差商 20 + 5h 趋近 20 m/s。"},
+          {key:"next-step",label:"下一次验算的时间步长",text:"取 0.01 秒，以减小差商的近似误差。"}]);
         makeMergedChat(family,"瞬时速度的两种推导",[branchSource(curve,branchReplyList(curve.row).at(-1)),branchSource(limit,branchReplyList(limit.row).at(-1))],
           [{index:0,text:"割线趋近于切线，切线的斜率就是瞬时变化率。"}, {index:1,text:"差商 20 + 5h 在 h 趋近于 0 时趋近 20，即第 2 秒的瞬时速度为 20 m/s。"}]);
         renderHub();
@@ -6131,7 +6145,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(!currentChatRow || !answer.querySelector(".ai-prose p"))return;
     const parent=branchNodeFor(currentChatRow),source=branchSource(parent,answer);
     const child=addBranch(parent.family,(source.question||"新对话").slice(0,60),[source],copyBranchPath(parent.row,answer));
-    renderHub();enterPreviewChat(child.row);showToast("已从这条回答创建分支");
+    renderHub();enterPreviewChat(child.row);history.pushState({roomFork:child.id},"");showToast("已从这条回答创建分支");
   }
   roomMessages.addEventListener("click",event=>{
     const trigger=event.target.closest('button[aria-label="分支"]');
@@ -6151,6 +6165,112 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     }
     return [...path,"L",...points.at(-1)].join(" ");
   }
+  const branchPlacement = new WeakMap();
+  let branchScene, branchBounds, detailOpen=false, lastNodeTap=null, wireFrame=0;
+  function gapFreeSegment(a,b,boxes) {
+    return !boxes.some(r=>a[0]===b[0]
+      ? a[0]>r.l && a[0]<r.r && Math.max(a[1],b[1])>r.t && Math.min(a[1],b[1])<r.b
+      : a[1]>r.t && a[1]<r.b && Math.max(a[0],b[0])>r.l && Math.min(a[0],b[0])<r.r);
+  }
+  // Route between padded node rectangles. Try the central elbow first; use a rectilinear
+  // visibility grid only when a manually positioned node obstructs that route.
+  function routeBetween(start,end,boxes,wide,used) {
+    const u=wide?0:1,v=1-u;
+    const xy=(main,cross)=>wide?[main,cross]:[cross,main];
+    const mid=(start[u]+end[u])/2;
+    const compact=points=>points.filter((p,i)=>!i || p[0]!==points[i-1][0] || p[1]!==points[i-1][1]);
+    function overlap(a,b) {
+      const column=a[0]===b[0],axis=column?1:0, fixed=1-axis;
+      return used.some(([c,d])=>a[fixed]===c[fixed] && c[fixed]===d[fixed]
+        && Math.min(Math.max(a[axis],b[axis]),Math.max(c[axis],d[axis]))-Math.max(Math.min(a[axis],b[axis]),Math.min(c[axis],d[axis]))>4);
+    }
+    const elbow=compact([start,xy(mid,start[v]),xy(mid,end[v]),end]);
+    if(end[u]>=start[u] && elbow.slice(1).every((p,i)=>gapFreeSegment(elbow[i],p,boxes)&&!overlap(elbow[i],p)))return elbow;
+    const coords=(axis)=>[...new Set([start[axis],end[axis],...boxes.flatMap(r=>axis?[r.t,r.b]:[r.l,r.r])])].sort((a,b)=>a-b);
+    const xs=coords(0),ys=coords(1);
+    const points=[{ix:xs.indexOf(start[0]),iy:ys.indexOf(start[1]),dir:-1,cost:0,prev:null}];
+    const best=new Map();
+    while(points.length){
+      points.sort((a,b)=>b.cost-a.cost);
+      const here=points.pop(),at=[xs[here.ix],ys[here.iy]];
+      if(at[0]===end[0] && at[1]===end[1]){
+        const result=[];
+        for(let step=here;step;step=step.prev)result.unshift([xs[step.ix],ys[step.iy]]);
+        return result.filter((p,i)=>!i||i===result.length-1||!(result[i-1][0]===p[0]&&p[0]===result[i+1][0]||result[i-1][1]===p[1]&&p[1]===result[i+1][1]));
+      }
+      if(here.cost>(best.get(here.ix+","+here.iy+","+here.dir)??Infinity))continue;
+      for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
+        const ix=here.ix+dx,iy=here.iy+dy,dir=dx?0:1;
+        if(ix<0||iy<0||ix>=xs.length||iy>=ys.length)continue;
+        const next=[xs[ix],ys[iy]];
+        if(!gapFreeSegment(at,next,boxes))continue;
+        const cost=here.cost+Math.abs(next[0]-at[0])+Math.abs(next[1]-at[1])+(here.dir!==-1&&here.dir!==dir?14:0)+(overlap(at,next)?30:0);
+        const key=ix+","+iy+","+dir;
+        if(cost<(best.get(key)??Infinity)){best.set(key,cost);points.push({ix,iy,dir,cost,prev:here});}
+      }
+    }
+    return elbow;
+  }
+  function updateBranchWires() {
+    if(!branchScene)return;
+    const {positions,w,h,wide,edges}=branchScene;
+    const boxes=[...positions.values()].map(p=>({l:p.x-6,r:p.x+w+6,t:p.y-6,b:p.y+h+6}));
+    const left=Math.min(...boxes.map(r=>r.l))-13, top=Math.min(...boxes.map(r=>r.t))-13;
+    branchBounds={left,top};branchWidth=Math.max(...boxes.map(r=>r.r))+13-left;branchHeight=Math.max(...boxes.map(r=>r.b))+13-top;
+    const used=[];
+    for(const edge of edges){
+      const {node,parent,line,badge,side,merged}=edge;
+      const from=positions.get(parent), to=positions.get(node);
+      const start=wide?[from.x+w,from.y+h*(.5+side*.16)]:[from.x+w*(.5+side*.16),from.y+h];
+      const end=wide?[to.x-1,to.y+h*(.5+side*.24)]:[to.x+w*(.5+side*.24),to.y-1];
+      const out=[...start],inc=[...end],axis=wide?0:1;
+      out[axis]+=10;inc[axis]-=merged?14:10;
+      const points=[start,...routeBetween(out,inc,boxes,wide,used),end];
+      line.setAttribute("d",roundedBranchLine(points));
+      if(badge)badge.setAttribute("transform",`translate(${inc[0]},${inc[1]})`);
+      for(let i=1;i<points.length;i++)used.push([points[i-1],points[i]]);
+    }
+  }
+  function placeBranchDetail() {
+    if(branchDetail.hidden||!selectedBranch)return;
+    const tile=branchWorld.querySelector('[data-node="'+selectedBranch.id+'"]');
+    if(!tile)return;
+    const shell=branchDetail.parentElement.getBoundingClientRect(),r=tile.getBoundingClientRect(),clip=branchViewport.getBoundingClientRect();
+    if(r.bottom<clip.top || r.top>clip.bottom || r.right<clip.left || r.left>clip.right){closeBranchDetail();return;}
+    const gap=7, w=branchDetail.offsetWidth, h=branchDetail.offsetHeight;
+    const x=r.x-shell.x, y=r.y-shell.y;
+    const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+    const side=x+r.width+gap+w<=shell.width-6?"right":x-gap-w>=6?"left":y+r.height+gap+h<=shell.height-6?"below":"above";
+    const px=side==="right"?x+r.width+gap:side==="left"?x-gap-w:x+(r.width-w)/2;
+    const py=side==="below"?y+r.height+gap:side==="above"?y-h-gap:y+(r.height-h)/2;
+    branchDetail.style.left=clamp(px,6,shell.width-w-6)+"px";
+    branchDetail.style.top=clamp(py,6,shell.height-h-6)+"px";
+  }
+  function closeBranchDetail(){detailOpen=false;branchDetail.hidden=true;}
+  function nearestBranchSlot(x,y,w,h,others,gap) {
+    const free=(px,py)=>others.every(p=>Math.abs(px-p.x)>=w+gap-.01 || Math.abs(py-p.y)>=h+gap-.01);
+    if(free(x,y))return {x,y};
+    let chosen=null, distance=Infinity;
+    for(const px of [x,...others.flatMap(p=>[p.x-w-gap,p.x+w+gap])]){
+      for(const py of [y,...others.flatMap(p=>[p.y-h-gap,p.y+h+gap])]){
+        const score=(px-x)**2+(py-y)**2;
+        if(score<distance&&free(px,py)){chosen={x:px,y:py};distance=score;}
+      }
+    }
+    return chosen;
+  }
+  function moveDiagramNode(node,x,y) {
+    const {positions,wide,w,h}=branchScene;
+    const others=[...positions].filter(([n])=>n!==node).map(([,p])=>p);
+    const chosen=nearestBranchSlot(x,y,w,h,others,22);
+    if(!chosen)return;
+    positions.set(node,chosen);
+    const saved=branchPlacement.get(node)||{};saved[wide?"wide":"phone"]=chosen;branchPlacement.set(node,saved);
+    const tile=branchWorld.querySelector('[data-node="'+node.id+'"]');
+    tile.style.left=chosen.x+"px";tile.style.top=chosen.y+"px";
+    updateBranchWires();
+  }
+
   function drawBranchMap() {
     const nodes=graph.filter(branchAvailable), levels=new Map();
     function level(node) {
@@ -6166,15 +6286,23 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const gap=wide?82:42, cross=wide?24:18, pad=16, count=Math.max(1,...lanes.map(l=>l.length));
     branchWidth=pad*2+(wide? lanes.length*(w+gap)-gap:count*(w+cross)-cross);
     branchHeight=pad*2+(wide? count*(h+cross)-cross:lanes.length*(h+gap)-gap);
-    const positions=new Map();
+    const positions=new Map(), slots=new Map(), reserved=[], direction=wide?"wide":"phone";
     lanes.forEach((lane,depth)=>lane.forEach((node,i)=>{
       const slot=i+(count-lane.length)/2;
-      positions.set(node,{x:pad+(wide?depth*(w+gap):slot*(w+cross)),y:pad+(wide?slot*(h+cross):depth*(h+gap))});
+      slots.set(node,{x:pad+(wide?depth*(w+gap):slot*(w+cross)),y:pad+(wide?slot*(h+cross):depth*(h+gap))});
+      const saved=branchPlacement.get(node)?.[direction];
+      if(saved){positions.set(node,saved);reserved.push(saved);}
     }));
+    for(const [node,slot] of slots){
+      if(positions.has(node))continue;
+      const pos=nearestBranchSlot(slot.x,slot.y,w,h,reserved,14);
+      positions.set(node,pos);reserved.push(pos);
+    }
     branchWorld.style.width=branchWidth+"px";branchWorld.style.height=branchHeight+"px";
     const tracks=document.getElementById("branchTracks"), tiles=document.getElementById("branchNodes");
     tracks.setAttribute("width",branchWidth);tracks.setAttribute("height",branchHeight);
-    tracks.innerHTML='<defs><marker id="br-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="m1 0 8 5-8 5 2-5z" fill="#694b8b"/></marker></defs>';
+    tracks.innerHTML='<defs><marker id="br-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="m1 0 8 5-8 5 2-5z" fill="var(--red)"/></marker></defs>';
+    const edges=[];branchScene={positions,w,h,wide,edges};
     const ancestors=new Set();
     function trace(node){if(ancestors.has(node))return;ancestors.add(node);branchInputs(node).forEach(p=>trace(p.node));}
     if(selectedBranch)trace(selectedBranch);
@@ -6182,32 +6310,24 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     nodes.forEach(node=>{
       const pos=positions.get(node),merged=node.sources.length===2;
       const inputs=branchInputs(node);
-      const crossPos = n => wide ? positions.get(n).y : positions.get(n).x;
+      const crossPos = n => wide ? slots.get(n).y : slots.get(n).x;
       const ordered=inputs.map(input=>input.node).sort((a,b)=>crossPos(a)-crossPos(b)||level(a)-level(b)||a.id-b.id);
       inputs.forEach(({node:parent,indirect})=>{
-        const from=positions.get(parent), span=wide?h:w;
         const sourceIndex=node.sources.findIndex(s=>s.node===parent);
         const side=merged ? ((ordered.length===2?ordered.indexOf(parent):sourceIndex)===0 ? -1 : 1) : 0;
-        const a=wide?from.x+w:from.y+h, c=(wide?pos.x:pos.y)-(merged?2:0);
-        const start=crossPos(parent)+span*(.5+side*.16), end=crossPos(node)+span*(.5+side*.24);
-        const xy=(u,v)=>wide?[u,v]:[v,u];
-        const rail=side>0?(wide?branchHeight:branchWidth)-8:8;
-        const mid=(a+c)/2;
-        const points=level(node)-level(parent)>1
-          ? [xy(a,start),xy(a+12,start),xy(a+12,rail),xy(c-24,rail),xy(c-24,end),xy(c,end)]
-          : [xy(a,start),xy(mid,start),xy(mid,end),xy(c,end)];
         const svgTag=name=>document.createElementNS("http://www.w3.org/2000/svg",name);
         const line=svgTag("path");
-        line.setAttribute("d",roundedBranchLine(points));
+        let port=null;
         line.setAttribute("class","br-track"+(merged?" is-merge":"")+(indirect?" is-indirect":"")+(ancestors.has(node)?" is-active":""));
         if(merged)line.setAttribute("marker-end","url(#br-arrow)");
         tracks.append(line);
         if(merged && node===selectedBranch && branchMode==="browse"){
-          const [x,y]=xy(c-16,end), badge=svgTag("g"), dot=svgTag("circle"), label=svgTag("text");
-          badge.setAttribute("class","br-wire-key");badge.setAttribute("transform",`translate(${x},${y})`);
+          const badge=svgTag("g"), dot=svgTag("circle"), label=svgTag("text");port=badge;
+          badge.setAttribute("class","br-wire-key");
           dot.setAttribute("r","7.5");label.setAttribute("y","3.3");label.textContent=sourceLetter(sourceIndex);
           badge.append(dot,label);tracks.append(badge);
         }
+        edges.push({node,parent,merged,side,line,badge:port});
       });
       const current=node.row===currentChatRow, selected=node===selectedBranch, picked=branchPicks.indexOf(node);
       const tile=brElement("button","br-node"+(current?" is-current":"")+(selected?" is-selected":"")+(merged?" is-merged":"")+(picked>=0?" is-picked":""));
@@ -6224,8 +6344,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       if(marked>=0)meta.append(brElement("span","br-ticket",sourceLetter(marked)));
       tile.append(meta,brElement("strong","",node.row.dataset.openChat));tiles.append(tile);
     });
+    updateBranchWires();
   }
   function applyBranchCamera() {
+    if (detailOpen) requestAnimationFrame(placeBranchDetail);
     branchWorld.style.transform=`translate(${branchX}px,${branchY}px) scale(${branchScale})`;
     document.getElementById("branchZoom").textContent=Math.round(branchScale*100)+"%";
     branchView.querySelector('[data-br-action="minus"]').disabled=branchScale<=.2;
@@ -6236,7 +6358,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(!w||!h)return;
     autoFitBranch=true;
     branchScale=Math.min(w/branchWidth,h/branchHeight,1.14);
-    branchX=(w-branchWidth*branchScale)/2;branchY=(h-branchHeight*branchScale)/2;applyBranchCamera();
+    branchX=(w-branchWidth*branchScale)/2-(branchBounds?.left||0)*branchScale;branchY=(h-branchHeight*branchScale)/2-(branchBounds?.top||0)*branchScale;applyBranchCamera();
   }
   function zoomBranch(scale, prev, next=prev) {
     const rect=branchViewport.getBoundingClientRect(), factor=Math.max(.2,Math.min(2.5,scale))/branchScale;
@@ -6257,8 +6379,16 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   branchViewport.addEventListener("click",e=>{
     if(ignoreBranchClick&&e.detail){e.preventDefault();return;}
-    const button=e.target.closest("[data-node]");
-    if(button&&!button.disabled)selectBranch(graph.find(n=>n.id===Number(button.dataset.node)),e.detail===0);
+    const tile=e.target.closest("[data-node]");
+    if(!tile){closeBranchDetail();lastNodeTap=null;return;}
+    if(tile.disabled)return;
+    const node=graph.find(n=>n.id===Number(tile.dataset.node)), now=performance.now();
+    if(branchMode==="browse" && e.detail && lastNodeTap?.node===node && now-lastNodeTap.time<420 && Math.hypot(e.clientX-lastNodeTap.x,e.clientY-lastNodeTap.y)<24){
+      lastNodeTap=null;leaveGraph(node.row);return;
+    }
+    lastNodeTap=e.detail?{node,time:now,x:e.clientX,y:e.clientY}:null;
+    detailOpen=branchMode==="browse";
+    selectBranch(node,e.detail===0);
   });
   branchViewport.addEventListener("wheel",e=>{
     e.preventDefault();zoomBranch(branchScale*Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.003),{x:e.clientX,y:e.clientY});
@@ -6266,48 +6396,48 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   branchViewport.addEventListener("pointerdown",e=>{
     if(e.button!==0)return;
     if(!branchPointers.size)ignoreBranchClick=false;
-    branchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
-    if(branchPointers.size===2)ignoreBranchClick=true;
+    const tile=e.target.closest("[data-node]");
+    const node=branchMode==="browse"&&tile?graph.find(n=>n.id===+tile.dataset.node):null;
+    branchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,node,origin:node?branchScene.positions.get(node):null});
+    if(branchPointers.size>1){branchPointers.forEach(p=>{p.node=null;});ignoreBranchClick=true;lastNodeTap=null;closeBranchDetail();}
   });
+  let pendingNodeMove=null;
+  function flushNodeMove() {
+    cancelAnimationFrame(wireFrame);wireFrame=0;
+    if(pendingNodeMove){moveDiagramNode(...pendingNodeMove);pendingNodeMove=null;}
+  }
   branchViewport.addEventListener("pointermove",e=>{
-    const previous=branchPointers.get(e.pointerId);
-    if(!previous)return;
-    const now={...previous,x:e.clientX,y:e.clientY}, other=[...branchPointers].find(([id])=>id!==e.pointerId)?.[1];
+    const p=branchPointers.get(e.pointerId);if(!p)return;
+    const other=[...branchPointers].find(([id])=>id!==e.pointerId)?.[1];
+    if(!other&&!ignoreBranchClick&&Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<5)return;
+    ignoreBranchClick=true;lastNodeTap=null;closeBranchDetail();
     if(other){
-      const dist=p=>Math.hypot(p.x-other.x,p.y-other.y);
-      const mid=p=>({x:(p.x+other.x)/2,y:(p.y+other.y)/2});
-      if(dist(previous)>1)zoomBranch(branchScale*dist(now)/dist(previous),mid(previous),mid(now));
+      flushNodeMove();
+      const before=Math.hypot(p.x-other.x,p.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
+      if(before>1)zoomBranch(branchScale*after/before,{x:(p.x+other.x)/2,y:(p.y+other.y)/2},{x:(e.clientX+other.x)/2,y:(e.clientY+other.y)/2});
+    }else if(p.node){
+      autoFitBranch=false;
+      pendingNodeMove=[p.node,p.origin.x+(e.clientX-p.startX)/branchScale,p.origin.y+(e.clientY-p.startY)/branchScale];
+      if(!wireFrame)wireFrame=requestAnimationFrame(flushNodeMove);
     }else{
-      if(!ignoreBranchClick&&Math.hypot(now.x-now.startX,now.y-now.startY)<5)return;
-      branchX+=now.x-previous.x;branchY+=now.y-previous.y;autoFitBranch=false;applyBranchCamera();
+      branchX+=e.clientX-p.x;branchY+=e.clientY-p.y;autoFitBranch=false;applyBranchCamera();
     }
-    ignoreBranchClick=true;branchPointers.set(e.pointerId,now);
+    p.x=e.clientX;p.y=e.clientY;
     branchViewport.setPointerCapture(e.pointerId);branchViewport.classList.add("is-panning");
   });
   function releaseBranchPointer(e){
-    branchPointers.delete(e.pointerId);
+    if(!branchPointers.has(e.pointerId))return;
+    flushNodeMove();branchPointers.delete(e.pointerId);
     if(!branchPointers.size)branchViewport.classList.remove("is-panning");
   }
   window.addEventListener("pointerup",releaseBranchPointer);
   window.addEventListener("pointercancel",releaseBranchPointer);
+  new ResizeObserver(placeBranchDetail).observe(branchDetail);
 
   function showBranchDetail() {
     branchDetail.replaceChildren();
-    if(branchMode==="pick"){
-      const head=brElement("div","br-detail-head");
-      head.append(brElement("h3","","选择两个来源对话"));
-      branchDetail.append(head);
-      if(!branchPicks.length)branchDetail.append(brElement("p","br-muted","点图中的两个节点，比较它们的回答。"));
-      branchPicks.forEach((n,i)=>{
-        const line=brElement("div","br-pick");
-        line.append(brElement("b","br-key",sourceLetter(i)),brElement("span","",n.row.dataset.openChat+" · "+branchKind(n)));
-        brButton(line,"移除来源 "+(i+1),()=>selectBranch(n),"br-icon","close");branchDetail.append(line);
-      });
-      const actions=brElement("div","br-actions");branchDetail.append(actions);
-      const compare=brButton(actions,"比较所选对话",()=>{branchMode="review";renderBranchPage();});
-      compare.className="br-primary";compare.disabled=branchPicks.length!==2;
-      return;
-    }
+    branchDetail.hidden=branchMode!=="browse" || !detailOpen;
+    if(branchDetail.hidden)return;
     const title = document.querySelector('#branchNodes [data-node="'+selectedBranch.id+'"] strong');
     if(title && title.scrollHeight>title.clientHeight+1)branchDetail.append(brElement("h3","br-full-title",selectedBranch.row.dataset.openChat));
     const n=selectedBranch, edges=n.sources, head=brElement("div","br-detail-head"), actions=brElement("div","br-actions");
@@ -6353,16 +6483,64 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if([a,b].includes("从图像看切线") && [a,b].includes("用极限算速度"))return "瞬时速度的两种推导";
     return (a+"与"+b).slice(0,60);
   }
+  let readingFact=null;
+  function factsFromReply(node,reply) {
+    const edge=branchSource(node,reply), original=replyText(reply);
+    if(!original)return [];
+    let facts;
+    if(reply.dataset.mergeFacts)facts=JSON.parse(reply.dataset.mergeFacts);
+    else if(reply.matches(".br-merged-start")){
+      facts=[...reply.querySelectorAll(".br-kept-points p")].map(p=>({
+        key:p.dataset.factKey||p.querySelector(".br-point-text").textContent, label:p.dataset.factLabel||"已确认的结论", text:p.querySelector(".br-point-text").textContent
+      }));
+    }else{
+      const question=edge.question.trim();
+      // Unannotated prototype conversations align answers to the same original question.
+      const lines=original.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+      const pairs=lines.map(line=>line.match(/^([^：:。！？!?]{1,40})[：:]\s+(.+)$/u)||line.match(/^([^：:。！？!?]{1,40})：(.+)$/u));
+      facts=pairs.length&&pairs.every(Boolean)
+        ? pairs.map(([,name,value])=>({key:"field:"+name.trim().normalize(),label:name.trim(),text:value.trim()}))
+        : [{key:"question:"+(question||original).normalize().trim(),label:question||"结论",text:reply.dataset.mergePoint||original}];
+    }
+    return facts.map(f=>({...f,node,reply,original,question:edge.question}));
+  }
   function prepareMergeDraft() {
     if(mergeDraft && branchPicks.every((n,i)=>mergeDraft.fields[i].node===n))return;
-    const paths=branchPicks.map(n=>branchMessages(n.row).map(m=>m.querySelector(".msg-body-text")?.textContent.trim() || replyText(m)).filter(Boolean));
-    const fields=branchPicks.map((node,i)=>{
-      const replies=branchReplyList(node.row), reply=replies.at(-1);
-      const original=replyText(reply), edge=branchSource(node,reply);
-      return {node,reply,question:edge.question,original,text:reply?.dataset.mergePoint || original,keep:!!original};
+    const turns=branchPicks.map(n=>branchReplyList(n.row).map(reply=>factsFromReply(n,reply)));
+    const fields=branchPicks.map(node=>{
+      const reply=branchReplyList(node.row).at(-1);
+      return {node,reply,question:branchSource(node,reply).question,original:replyText(reply)};
     });
-    mergeDraft={fields,title:makeMergeTitle(branchPicks),same:JSON.stringify(paths[0])===JSON.stringify(paths[1])};
+    const identity=turn=>JSON.stringify(turn.map(f=>[f.key,f.text,f.question]));
+    const maps=turns.map(path=>new Map(path.flat().map(f=>[f.key,f])));
+    const base=new Map();
+    let prefix=0;
+    while(prefix<Math.min(turns[0].length,turns[1].length) && identity(turns[0][prefix])===identity(turns[1][prefix])){
+      turns[0][prefix].forEach(f=>base.set(f.key,f));prefix++;
+    }
+    const auto=[], conflicts=[];
+    for(const key of new Set([...maps[0].keys(),...maps[1].keys()])){
+      const a=maps[0].get(key),b=maps[1].get(key),ancestor=base.get(key),label=(a||b).label;
+      const refs=[a,b].flatMap((f,i)=>f?[{index:i,fact:f}]:[]);
+      let chosen=refs;
+      if(a&&b&&a.text!==b.text){
+        if(ancestor?.text===a.text)chosen=[refs[1]];
+        else if(ancestor?.text===b.text)chosen=[refs[0]];
+        else{conflicts.push({key,label,refs,choice:null,custom:"",editing:false});continue;}
+      }
+      auto.push({key,label,text:chosen[0].fact.text,refs:chosen});
+    }
+    mergeDraft={fields,title:makeMergeTitle(branchPicks),auto,conflicts,
+      same:prefix===turns[0].length&&prefix===turns[1].length,
+      showResult:conflicts.length===0};
     reviewScroll=0;
+  }
+  function resolvedPoints(draft) {
+    return [...draft.auto,...draft.conflicts.flatMap(c=>{
+      if(c.choice===null)return [];
+      const refs=c.choice==="manual"?c.refs:[c.refs[c.choice]];
+      return [{key:c.key,label:c.label,refs,text:c.choice==="manual"?c.custom:refs[0].fact.text}];
+    })];
   }
   function sourceKey(i) { return brElement("b","br-key",sourceLetter(i)); }
   function sourceLink(edge,i,action) {
@@ -6384,14 +6562,15 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     });
     parent.append(bar);
   }
-  function readMergeSource(i) {
+  function readMergeSource(i,fact=null) {
+    readingFact=fact;
     readingSource=i;
     reviewScroll=branchReview.querySelector(".br-doc-scroll")?.scrollTop||0;
     branchMode="source";renderBranchPage();
     branchView.querySelector('[data-br-action="back"]').focus({preventScroll:true});
   }
   function showOriginal() {
-    const field=mergeDraft.fields[readingSource], article=brElement("article","br-original");
+    const field=readingFact||mergeDraft.fields[readingSource], article=brElement("article","br-original");
     const by=brElement("div","br-byline");
     by.append(sourceKey(readingSource),brElement("span","",branchKind(field.node)));
     article.append(by,brElement("h3","",field.node.row.dataset.openChat));
@@ -6401,76 +6580,81 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
   function showBranchReview() {
     prepareMergeDraft();
-    const draft=mergeDraft;
-    const form=brElement("form","br-document"),scroll=brElement("div","br-doc-scroll"),paper=brElement("div","br-paper");
+    const draft=mergeDraft, form=brElement("form","br-document"),scroll=brElement("div","br-doc-scroll"),paper=brElement("div","br-paper");
     form.append(scroll);scroll.append(paper);
     const origins=brElement("section","br-origins");
-    origins.append(brElement("h3","br-kicker","合并来源"));appendSourceBar(origins,draft.fields,readMergeSource);
-    paper.append(origins);
-    const body=brElement("section","br-manuscript");paper.append(body);
-    branchReview.replaceChildren(form);
-    if(draft.same||!draft.fields.some(f=>f.original)){
-      body.append(brElement("h3","br-doc-title","没有新增内容"),brElement("p","br-muted",draft.same?"两条对话的内容相同。":"所选对话还没有可保留的回答。"));
+    origins.append(brElement("h3","br-kicker","合并来源"));appendSourceBar(origins,draft.fields,i=>readMergeSource(i));
+    const body=brElement("section","br-manuscript");paper.append(origins,body);branchReview.replaceChildren(form);
+    if(draft.same||(!draft.auto.length&&!draft.conflicts.length)){
+      body.append(brElement("h3","br-doc-title","没有新增内容"),brElement("p","br-muted",draft.same?"两条对话的内容相同。":"所选对话还没有可合并的结论。"));
       brButton(body,"返回选取",()=>{branchMode="pick";renderBranchPage();});return;
     }
-    const footer=brElement("div","br-doc-footer"), counter=brElement("span","br-kept-count");
+    const footer=brElement("div","br-doc-footer"),counter=brElement("span","br-kept-count");
     footer.append(counter);
     const submit=brButton(footer,"创建合并对话",()=>{},"br-primary","merge");submit.type="submit";
-    function updateCount(){
-      const kept=draft.fields.filter(f=>f.keep&&f.text.trim());
-      counter.textContent="已保留 "+kept.length+" 项";
-      submit.disabled=!draft.title.trim()||!kept.length;
+    const unresolved=()=>draft.conflicts.filter(c=>c.choice===null||c.editing).length;
+    function sync(){
+      counter.textContent=unresolved()?"待处理 "+unresolved()+" 处冲突":draft.conflicts.length?"冲突已处理":"没有冲突";
+      submit.disabled=!!unresolved()||!draft.title.trim()||!resolvedPoints(draft).length;
     }
-    // Default to a readable document. Only the text the reader chooses to edit becomes a field.
-    function editable(container,record,key,title) {
-      const text=brElement(title?"h3":"p",title?"br-doc-title":"br-doc-text",record[key]);
-      const controls=brElement("div","br-edit-actions");
-      const edit=brButton(controls,title?"编辑标题":"编辑这段内容",begin,"br-icon","edit");
-      const wrap=brElement("div",title?"br-edit-title":"br-edit-text");wrap.append(text,controls);container.append(wrap);
-      function begin(){
-        const input=brElement(title?"input":"textarea","br-inline-edit");input.value=record[key];
-        if(title)input.maxLength=60;else input.rows=3;
-        input.setAttribute("aria-label",title?"新对话标题":"结论内容");
-        const original=record[key];
-        function end(revert=false) {
-          if(!input.isConnected)return;
-          if(revert || !input.value.trim())record[key]=original;
-          else record[key]=input.value.trim();
-          text.textContent=record[key];input.replaceWith(text);controls.replaceChildren(edit);edit.focus({preventScroll:true});updateCount();
-        }
-        input.oninput=()=>{record[key]=input.value;updateCount();};
-        input.onkeydown=e=>{
-          if(e.key==="Escape" || (e.key==="Enter"&&!e.isComposing&&(title||e.ctrlKey||e.metaKey))){
-            e.stopPropagation();e.preventDefault();end(e.key==="Escape");
-          }
-        };
-        text.replaceWith(input);controls.replaceChildren();
-        brButton(controls,"完成编辑",()=>end(),"br-icon","check");
-        input.focus();input.setSelectionRange(input.value.length,input.value.length);
-      }
-    }
-    body.append(brElement("p","br-kicker","新对话标题"));
-    editable(body,draft,"title",true);
-    body.append(brElement("h4","br-section-title","保留的内容"));
-    draft.fields.forEach((f,i)=>{
-      if(!f.original)return;
-      const block=brElement("section","br-idea"),line=brElement("div","br-idea-line");
-      const toggle=brElement("button","br-keep");
-      toggle.type="button";toggle.setAttribute("aria-label","保留来源 "+sourceLetter(i)+" 的内容");toggle.innerHTML=branchIcon("check");
-      function sync(){block.classList.toggle("is-omitted",!f.keep);toggle.setAttribute("aria-pressed",String(f.keep));updateCount();}
-      toggle.onclick=()=>{f.keep=!f.keep;sync();};sync();
-      const content=brElement("div","br-idea-copy");
-      const cite=brButton(content,"原文 "+sourceLetter(i),()=>readMergeSource(i),"br-cite","quote");
-      cite.setAttribute("aria-label","查看原文 "+sourceLetter(i));
-      editable(content,f,"text",false);
-      line.append(toggle,content);block.append(line);body.append(block);
+    function rerender(){reviewScroll=scroll.scrollTop;showBranchReview();}
+    const titleBar=brElement("div","br-edit-title"),title=brElement("h3","br-doc-title",draft.title);
+    titleBar.append(title);body.append(brElement("p","br-kicker","新对话标题"),titleBar);
+    brButton(titleBar,"编辑标题",()=>{
+      const input=brElement("input","br-inline-edit");input.maxLength=60;input.value=draft.title;input.setAttribute("aria-label","新对话标题");
+      titleBar.replaceChildren(input);input.oninput=()=>{draft.title=input.value;sync();};
+      brButton(titleBar,"完成编辑",rerender,"br-icon","check");
+      input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();rerender();}};
+      input.focus();
+    },"br-icon","edit");
+    draft.conflicts.forEach((c,idx)=>{
+      const section=brElement("section","br-conflict"),heading=brElement("div","br-conflict-head");
+      heading.append(brElement("small","",c.choice===null?"冲突":"已解决"),brElement("h4","",c.label));
+      section.append(heading);
+      c.refs.forEach(({index,fact})=>{
+        const line=brElement("div","br-variant");
+        const pick=brElement("button","br-variant-pick");pick.type="button";pick.setAttribute("aria-pressed",String(c.choice===index));
+        pick.setAttribute("aria-label","采用 "+sourceLetter(index)+" · "+c.label);
+        const mark=brElement("span","br-choice-mark",c.choice===index?"✓":sourceLetter(index));
+        const wording=brElement("span","br-variant-text");wording.append(brElement("small","",c.choice===index?"已采用 "+sourceLetter(index):"采用 "+sourceLetter(index)),document.createTextNode(fact.text));pick.append(mark,wording);
+        pick.onclick=()=>{c.choice=index;c.editing=false;rerender();};
+        line.append(pick);
+        brButton(line,"查看原文 "+sourceLetter(index),()=>readMergeSource(index,fact),"br-icon","quote");
+        section.append(line);
+      });
+      const edit=brButton(section,c.choice==="manual"?"修改合写结果":"手动合并",()=>{
+        c.editing=true;c.buffer=c.custom||(c.choice===0||c.choice===1?c.refs[c.choice].fact.text:"");
+        rerender();branchReview.querySelector('[data-conflict-edit="'+idx+'"]')?.focus();
+      },"br-manual","edit");
+      if(c.editing){
+        edit.hidden=true;const input=brElement("textarea","br-inline-edit");input.value=c.buffer;input.rows=3;
+        input.dataset.conflictEdit=idx;input.setAttribute("aria-label","手动合并 · "+c.label);input.placeholder="写下最终采用的结论";
+        section.append(input);
+        const actions=brElement("div","br-actions");section.append(actions);
+        const apply=brButton(actions,"采用这段",()=>{c.custom=input.value.trim();c.choice="manual";c.editing=false;rerender();},"br-secondary");
+        apply.disabled=!c.buffer.trim();input.oninput=()=>{c.buffer=input.value;apply.disabled=!c.buffer.trim();};
+        brButton(actions,"取消",()=>{c.editing=false;rerender();},"br-secondary");
+      }else if(c.choice==="manual")section.append(brElement("p","br-doc-text",c.custom));
+      body.append(section);
     });
-    form.append(footer);updateCount();scroll.scrollTop=reviewScroll;
+    const points=resolvedPoints(draft);
+    const resultToggle=brButton(body,(draft.showResult?"收起结果":"查看合并结果")+" · "+points.length+" 项",()=>{draft.showResult=!draft.showResult;rerender();},"br-results-toggle");
+    resultToggle.setAttribute("aria-expanded",String(draft.showResult));
+    if(draft.showResult){
+      const list=brElement("div","br-resolved");
+      points.forEach(point=>{
+        const entry=brElement("div","br-resolved-entry");
+        entry.append(brElement("p","br-doc-text",point.text));
+        point.refs.forEach(({index,fact})=>brButton(entry,"原文 "+sourceLetter(index),()=>readMergeSource(index,fact),"br-cite"));
+        list.append(entry);
+      });
+      body.append(list);
+    }
+    form.append(footer);sync();scroll.scrollTop=reviewScroll;
     form.onsubmit=e=>{
-      e.preventDefault();if(submit.disabled)return;submit.disabled=true;
+      e.preventDefault();if(submit.disabled||unresolved())return;submit.disabled=true;
       const edges=draft.fields.map(f=>branchSource(f.node,f.reply));
-      const kept=draft.fields.flatMap((f,i)=>f.keep&&f.text.trim()?[{text:f.text.trim(),index:i}]:[]);
-      const n=makeMergedChat(graph,draft.title.trim(),edges,kept);
+      const n=makeMergedChat(graph,draft.title.trim(),edges,resolvedPoints(draft));
       mergeDraft=null;renderHub();leaveGraph(n.row);
     };
   }
@@ -6481,11 +6665,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     heading.innerHTML=branchIcon("merge");heading.append(brElement("h3","","合并对话"));start.append(heading);
     appendSourceBar(start,edges);
     const body=brElement("div","br-kept-points");
-    points.forEach(point=>{
-      const p=brElement("p"), cite=brElement("button","br-saved-cite",sourceLetter(point.index));
-      cite.type="button";cite.dataset.sourceIndex=point.index;
-      cite.setAttribute("aria-label","查看这段结论的原文 "+sourceLetter(point.index));
-      p.append(brElement("span","br-point-text",point.text),cite);body.append(p);
+    node.pointRefs=points.map(point=>point.refs||[{index:point.index,fact:edges[point.index]}]);
+    points.forEach((point,j)=>{
+      const p=brElement("p");p.dataset.factKey=point.key||"note:"+point.text;p.dataset.factLabel=point.label||"已确认的结论";
+      p.append(brElement("span","br-point-text",point.text));
+      node.pointRefs[j].forEach(({index})=>{
+        const cite=brElement("button","br-saved-cite",sourceLetter(index));cite.type="button";
+        cite.dataset.sourceIndex=index;cite.dataset.pointIndex=j;cite.setAttribute("aria-label","查看这段结论的原文 "+sourceLetter(index));p.append(cite);
+      });body.append(p);
     });
     const toggle=brElement("button","br-start-toggle","收起合并内容");toggle.type="button";toggle.setAttribute("aria-expanded","true");
     start.append(body,toggle);
@@ -6513,28 +6700,31 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(e.target.closest(".br-start-toggle")){collapseMergedStart(start,!start.querySelector(".br-kept-points").hidden);return;}
     const source=e.target.closest("[data-source-index]");if(!source)return;
     const n=branchByRow.get(currentChatRow)?.family.find(item=>item.id===Number(start.dataset.mergedNode));
-    const edge=n?.sources[Number(source.dataset.sourceIndex)];
+    const index=Number(source.dataset.sourceIndex);
+    const edge=n?.pointRefs?.[Number(source.dataset.pointIndex)]?.find(r=>r.index===index)?.fact || n?.sources[index];
     if(edge && branchAvailable(edge.node))finishGraphNav({row:edge.node.row,reply:edge.reply});
   });
   function renderBranchPage() {
-    const reading=branchMode==="source";
+    const reading=branchMode==="source", picking=branchMode==="pick";
     branchReview.hidden=branchMode!=="review" && !reading;
-    document.getElementById("branchHeading").textContent=reading?"来源原文":branchMode==="review"?"整理合并内容":"分支图";
+    document.getElementById("branchHeading").textContent=reading?"来源原文":branchMode==="review"?"合并对话":picking?"选择来源 "+branchPicks.length+"/2":"分支图";
     branchView.querySelector(".br-layout").hidden=!branchReview.hidden;
     const toggle=branchView.querySelector('[data-br-action="merge"]');
     const available=graph.filter(branchAvailable);
     toggle.hidden=!branchReview.hidden || (branchMode==="browse"&&available.length<2);
     toggle.setAttribute("aria-pressed",String(branchMode==="pick"));
-    toggle.innerHTML=branchMode==="pick"?"取消选取":branchIcon("merge")+"合并对话";
+    toggle.innerHTML=picking?"比较来源":branchIcon("merge")+"合并对话";
+    toggle.disabled=picking&&branchPicks.length!==2;
     branchView.querySelector('[data-br-action="back"]').setAttribute("aria-label",reading?"返回合并稿":branchMode==="review"?"返回选取":branchMode==="pick"?"返回分支图":"返回学习室");
     if(reading){showOriginal();return;}
     if(branchMode==="review"){showBranchReview();return;}
-    drawBranchMap();showBranchDetail();if(autoFitBranch)fitBranchMap();
+    drawBranchMap();showBranchDetail();if(autoFitBranch)fitBranchMap();else placeBranchDetail();
   }
   function openGraph(row) {
     if(!row)return;
     if(row!==currentChatRow)enterPreviewChat(row);
     const node=branchNodeFor(row);
+    closeBranchDetail();lastNodeTap=null;
     graph=node.family;selectedBranch=node;branchPicks=[];mergeDraft=null;branchMode="browse";autoFitBranch=true;
     setView("branch");
     if(!history.state?.nautilusBranch)history.pushState({nautilusBranch:true},"");
@@ -6552,10 +6742,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     autoFitBranch=true;
   }
   function finishGraphNav(target) {
-    expandGraph(false);branchPointers.clear();
+    flushNodeMove();expandGraph(false);branchPointers.clear();lastNodeTap=null;
     if(target?.row)enterPreviewChat(target.row);else setView("room");
     if(target?.reply?.isConnected)requestAnimationFrame(()=>{
-      target.reply.scrollIntoView({block:"center"});
+      if(!target.reply.isConnected)return;
+      const message=target.reply.getBoundingClientRect(), area=roomMessages.getBoundingClientRect();
+      const bottom=Math.min(area.bottom,composerDock.getBoundingClientRect().top);
+      roomMessages.scrollTop+=message.top-(area.top+Math.max(60,(bottom-area.top-message.height)/2));
       target.reply.classList.remove("br-source-focus");void target.reply.offsetWidth;target.reply.classList.add("br-source-focus");
     });
     else moreButton.focus({preventScroll:true});
@@ -6568,11 +6761,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function backInGraph() {
     if(branchMode==="source"){branchMode="review";renderBranchPage();return true;}
     if(branchMode==="review"){branchMode="pick";renderBranchPage();return true;}
+    if(detailOpen){closeBranchDetail();return true;}
     if(branchMode==="pick"){branchMode="browse";branchPicks=[];renderBranchPage();return true;}
     if(branchWide.open){expandGraph(false);return true;}
     return false;
   }
   window.addEventListener("popstate",()=>{
+    if(state.view==="room" && parentEdge()){returnFromRoom(true);return;}
     if(state.view!=="branch")return;
     if(!pendingBranchNav && backInGraph()){history.pushState({nautilusBranch:true},"");return;}
     finishGraphNav(pendingBranchNav);pendingBranchNav=null;
@@ -6587,7 +6782,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(action==="fit")fitBranchMap();
     if(action==="expand")expandGraph(!branchWide.open);
     if(action==="merge"){
-      branchMode=branchMode==="pick"?"browse":"pick";mergeDraft=null;branchPicks=[];renderBranchPage();
+      closeBranchDetail();lastNodeTap=null;
+      if(branchMode==="pick"){if(branchPicks.length===2)branchMode="review";}
+      else {branchMode="pick";mergeDraft=null;branchPicks=[];}
+      renderBranchPage();
     }
   });
   new ResizeObserver(()=>{
@@ -7274,9 +7472,66 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     edgeBackPill.classList.toggle("is-armed", dx >= 54);
     roomView.style.transform = `translateX(${(dx * 0.24).toFixed(1)}px)`;
   });
-  function finishSwipe() {
+  const originLink=document.getElementById("roomBranchOrigin");
+  function parentEdge() {
+    const sources=branchByRow.get(currentChatRow)?.sources;
+    return sources?.length===1 ? sources[0] : null;
+  }
+  function syncRoomOrigin() {
+    const edge=parentEdge(), available=edge && branchAvailable(edge.node);
+    originLink.hidden=!edge;
+    originLink.disabled=!!edge&&!available;
+    originLink.querySelector("span").textContent=edge?(available?"分支自「"+edge.node.row.dataset.openChat+"」":"来源对话已删除"):"";
+    roomView.classList.toggle("has-origin",!!edge);
+    document.getElementById("roomBackBtn").setAttribute("aria-label",available?"返回来源对话":"返回学习室入口");
+  }
+  function returnFromRoom(fromHistory=false) {
+    const edge=parentEdge();
+    if(!fromHistory && history.state?.roomFork===branchByRow.get(currentChatRow)?.id && history.state?.roomFork){
+      history.back();return;
+    }
+    if(edge && branchAvailable(edge.node))finishGraphNav({row:edge.node.row,reply:edge.reply});
+    else setView("hub");
+  }
+  originLink.onclick=()=>returnFromRoom();
+  // A deliberate leftward swipe on the reading area returns one fork. Keep vertical scrolling native.
+  let returnTouch=null, returnPointer=null;
+  roomMessages.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="touch" || e.button!==0 || !parentEdge() || e.target.closest("button,input,textarea,pre"))return;
+    returnPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  window.addEventListener("pointerup",e=>{
+    if(returnPointer?.id!==e.pointerId)return;
+    const dx=returnPointer.x-e.clientX,dy=Math.abs(e.clientY-returnPointer.y);
+    returnPointer=null;
+    if(state.view==="room" && parentEdge() && dx>=58 && dy<dx*.6 && getSelection().isCollapsed) returnFromRoom();
+  });
+  window.addEventListener("pointercancel",e=>{if(returnPointer?.id===e.pointerId)returnPointer=null;});
+  roomMessages.addEventListener("touchstart",e=>{
+    if(!parentEdge()||state.view!=="room"||e.touches.length!==1||e.target.closest("button,input,textarea,pre")||!menuLayer.hidden){
+      returnTouch=null;return;
+    }
+    const t=e.touches[0];returnTouch={id:t.identifier,x:t.clientX,y:t.clientY,armed:false};
+  },{passive:true});
+  roomMessages.addEventListener("touchmove",e=>{
+    if(!returnTouch)return;
+    const t=e.touches[0];
+    if(e.touches.length!==1||t.identifier!==returnTouch.id){returnTouch=null;return;}
+    const dx=returnTouch.x-t.clientX,dy=Math.abs(t.clientY-returnTouch.y);
+    if(dx< -10 || dy>12&&dy>dx*.7){returnTouch=null;return;}
+    if(dx>12&&dx>dy*1.6){if(e.cancelable)e.preventDefault();returnTouch.armed=dx>=58;}
+  },{passive:false});
+  roomMessages.addEventListener("touchend",e=>{
+    const t=returnTouch;returnTouch=null;
+    if(t?.armed&&[...e.changedTouches].some(end=>end.identifier===t.id&&t.x-end.clientX>=58&&Math.abs(t.y-end.clientY)<(t.x-end.clientX)*.6)){
+      if(e.cancelable)e.preventDefault();returnFromRoom();
+    }
+  },{passive:false});
+  roomMessages.addEventListener("touchcancel",()=>{returnTouch=null;});
+
+  function finishSwipe(event) {
     if (!swipe) return;
-    const triggered = swipe.dx >= 54;
+    const triggered = event.type!=="pointercancel" && swipe.dx >= 54;
     swipe = null;
     edgeBackPill.style.transition = "opacity 180ms ease, transform 240ms var(--spring-pop)";
     edgeBackPill.style.opacity = "0";
@@ -7284,18 +7539,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     edgeBackPill.classList.remove("is-armed");
     roomView.style.transition = "";
     roomView.style.transform = "";
-    if (triggered) {
-      setView("hub");
-      showToast("已返回学习室入口");
-    }
+    if (triggered) returnFromRoom();
   }
   edgeSwipeZone.addEventListener("pointerup", finishSwipe);
   edgeSwipeZone.addEventListener("pointercancel", finishSwipe);
 
-  document.getElementById("roomBackBtn").addEventListener("click", () => {
-    setView("hub");
-    showToast("已返回学习室入口");
-  });
+  document.getElementById("roomBackBtn").addEventListener("click", () => returnFromRoom());
 
   function simulateEdgeSwipe() {
     if (state.view !== "room") setView("room");
@@ -7309,19 +7558,19 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       edgeBackPill.style.transform = "translateX(-42px) scaleX(0.7)";
       edgeBackPill.classList.remove("is-armed");
       roomView.style.transform = "";
-      setView("hub");
-      showToast("左滑返回 · 已回到学习室入口");
+      returnFromRoom();
     }, 340);
   }
   document.getElementById("demoSwipeBack").addEventListener("click", simulateEdgeSwipe);
 
   /* Keep the fixture messages and any typed draft with the conversation selected in history. */
   function enterPreviewChat(row, destination = "room") {
-    if (row !== currentChatRow || !row) {
+    const switching=row!==currentChatRow||!row;
+    if (switching) {
       if (state.activeTurn) clearTurnTimers(state.activeTurn);
       if (currentChatRow) chatSnapshots.set(currentChatRow, {
         messages: Array.from(roomMessages.children), turn: state.activeTurn, queue: state.queue,
-        draft: composerInput.value, teachingMode
+        draft: composerInput.value, teachingMode, scrollTop:roomMessages.scrollTop
       });
       queueTray.querySelectorAll("[data-removing]").forEach(item => item.remove());
       const snapshot = row && chatSnapshots.get(row);
@@ -7338,9 +7587,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       autoResizeComposer();
       syncComposerActionButtons();
     }
-    refreshMergedSources();
+    refreshMergedSources();syncRoomOrigin();
     roomTitleText.textContent = row ? row.dataset.openChat : "新的学习对话";
     setView(destination);
+    if(switching && destination==="room")roomMessages.scrollTop=chatSnapshots.get(row)?.scrollTop??roomMessages.scrollHeight;
     if (destination==="room" && row?.dataset.hubKey==="rate" && !state.activeTurn && roomMessages.lastElementChild?.dataset.msgId==="u3") {
       startThinkingTurn(roomMessages.lastElementChild.innerText,"hold",true);
     }
