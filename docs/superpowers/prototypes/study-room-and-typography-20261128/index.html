@@ -15,6 +15,12 @@
   font-display: swap;
 }
 
+@property --glow-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 :root {
   --red: #d73520;
   --red-bright: #ef442d;
@@ -595,15 +601,59 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .room-view.is-old-safe-bug .bug-ruler { display: flex; }
 
+/* Top status-bar protection veil so scrolled prose never collides with clock/icons */
+.room-top-mask {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 38px;
+  background: linear-gradient(180deg, #ffffff 68%, rgba(255, 255, 255, 0.85) 88%, rgba(255, 255, 255, 0) 100%);
+  z-index: 32;
+  pointer-events: none;
+}
+
 .room-header {
-  flex: none;
+  position: absolute;
+  top: 36px;
+  left: 0;
+  right: 0;
+  height: 50px;
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) 38px;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px 6px;
-  position: relative;
-  z-index: 20;
+  padding: 4px 12px;
+  z-index: 26;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    top 220ms ease,
+    box-shadow 220ms ease;
+  will-change: transform, opacity;
+}
+.room-view.is-old-safe-bug .room-header {
+  top: 78px;
+}
+.room-header.is-elevated {
+  box-shadow: 0 4px 18px rgba(20, 40, 60, 0.05);
+}
+.room-header.is-hidden-scroll {
+  transform: translate3d(0, -118%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.room-header.is-hidden-scroll .room-title-badge {
+  transform: scale(0.92);
+}
+.room-header.is-hidden-scroll .rt-a {
+  transform: translateX(6px) skewX(-18deg);
+}
+.room-header.is-hidden-scroll .rt-b {
+  transform: translateX(-6px) skewX(-18deg);
 }
 .room-icon-btn {
   display: grid;
@@ -715,16 +765,23 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border-right: 2px solid var(--slate-deep);
 }
 
-/* Message stream — generous bottom space so floating translucent/shadowed composer hovers gracefully */
+/* Message stream — top space for floating auto-hide header, bottom space for ultra-clear frosted glass composer */
 .room-messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 18px 132px;
+  padding: 62px 18px 162px;
   display: flex;
   flex-direction: column;
   gap: 22px;
   position: relative;
+  transition: padding-bottom 220ms ease;
+}
+.room-messages.has-queue {
+  padding-bottom: 222px;
+}
+.room-view.is-old-safe-bug .room-messages {
+  padding-top: 104px;
 }
 
 .msg-user {
@@ -1016,12 +1073,101 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     0 6px 18px rgba(20, 38, 54, 0.085);
 }
 .room-messages[data-think-style="S3"] .think-toggle { color: #355268; }
-.room-messages[data-think-style="S3"] .think-glyph { color: var(--red-bright); }
+.room-messages[data-think-style="S3"] .think-glyph { color: var(--red-bright); position: relative; }
 .room-messages[data-think-style="S3"] .think-chev { color: #839aad; }
 .room-messages[data-think-style="S3"] .think-card.is-open {
   box-shadow:
     0 2px 6px rgba(20, 38, 54, 0.07),
     0 12px 30px rgba(20, 38, 54, 0.105);
+}
+
+/* =========================================================
+   LIVE ACTIVE THINKING CHOREOGRAPHY (Beacon + Prismatic Text + Streaming Drawer)
+   ========================================================= */
+.think-card.is-thinking {
+  box-shadow:
+    0 2px 6px rgba(20, 38, 54, 0.07),
+    0 10px 28px rgba(37, 85, 122, 0.12),
+    0 0 0 1px rgba(215, 53, 32, 0.09) !important;
+}
+.think-card.is-thinking .think-toggle {
+  padding-left: 13px;
+}
+.think-card.is-thinking .think-glyph::after {
+  content: "";
+  position: absolute;
+  inset: -2.5px;
+  border: 1.5px solid var(--red-bright);
+  transform: rotate(45deg) scale(0.7);
+  opacity: 0;
+  animation: thinkBeaconPulse 1.65s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+.think-card.is-thinking .think-glyph svg {
+  animation: thinkDiamondBreathe 1.65s ease-in-out infinite;
+}
+@keyframes thinkBeaconPulse {
+  0% { transform: rotate(45deg) scale(0.65); opacity: 0.72; border-color: var(--red-bright); }
+  55% { border-color: var(--slate-deep); }
+  100% { transform: rotate(45deg) scale(1.68); opacity: 0; border-color: var(--slate-deep); }
+}
+@keyframes thinkDiamondBreathe {
+  0%, 100% { transform: scale(0.88); opacity: 0.85; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+.think-card.is-thinking .think-label {
+  background: linear-gradient(
+    105deg,
+    #2b4a62 0%,
+    #2b4a62 34%,
+    #d73520 48%,
+    #528ec2 58%,
+    #2b4a62 72%,
+    #2b4a62 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinkTextSweep 2.1s linear infinite;
+}
+@keyframes thinkTextSweep {
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
+}
+.think-card.is-thinking .think-steps {
+  max-height: 112px;
+  overflow-y: auto;
+  border-left-color: rgba(215, 53, 32, 0.45);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, #000 18%, #000 84%, rgba(0, 0, 0, 0.55) 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, #000 18%, #000 84%, rgba(0, 0, 0, 0.55) 100%);
+}
+.think-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  margin-left: 3px;
+  vertical-align: -1.5px;
+  background: var(--red-bright);
+  animation: thinkBlink 780ms steps(2, start) infinite;
+}
+@keyframes thinkBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.1; }
+}
+.ai-interrupted-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #8295a5;
+  padding-left: 2px;
+}
+.ai-interrupted-note::before {
+  content: "";
+  width: 5px; height: 5px;
+  background: #9cb0c0;
+  transform: rotate(45deg);
 }
 
 /* S4 · 红蓝微光错底 (Pure white floating tag over subtle red-blue harmonious offset backing, zero border) */
@@ -1141,8 +1287,98 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0.72) 100%);
 }
 .composer-dock[data-composer-theme="FINAL"] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(255, 255, 255, 0.42) 100%);
+  background: transparent;
+  padding: 8px 10px 16px;
 }
+/* Feather ONLY the 16px home-indicator strip below the 28px rounded glass rim; glass body stays 100% clear */
+.composer-dock[data-composer-theme="FINAL"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  background: linear-gradient(0deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.62) 55%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+.composer-dock[data-composer-theme="FINAL"] .queue-tray,
+.composer-dock[data-composer-theme="FINAL"] .composer-shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* Floating Queue Tray tethered cleanly above the composer when user queues messages during thinking */
+.queue-tray {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.queue-tray:empty { display: none; }
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  background: rgba(247, 245, 241, 0.84);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-left: 2.5px solid var(--slate-deep);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(20, 40, 62, 0.10);
+  animation: queueSlideIn 260ms var(--spring-pop) both;
+}
+@keyframes queueSlideIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.queue-item-copy {
+  flex: 1;
+  min-width: 0;
+}
+.queue-item-copy small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--slate-deep);
+  letter-spacing: 0.02em;
+}
+.queue-item-copy span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-item-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: transform 140ms var(--spring-pop), background 140ms ease;
+}
+.queue-item-btn.is-now {
+  background: rgba(215, 53, 32, 0.12);
+  color: var(--red);
+}
+.queue-item-btn.is-now:hover { background: var(--red); color: #ffffff; }
+.queue-item-btn.is-del {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  color: #7c91a2;
+}
+.queue-item-btn.is-del:hover { background: rgba(20, 40, 60, 0.07); color: var(--ink); }
+
+/* Base composer-shell geometry cleanly defined */
 .composer-shell {
   pointer-events: auto;
   position: relative;
@@ -1154,159 +1390,34 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .composer-c-svg { display: none; }
 
-/* C1 · 浮光白瓷 (Recommended: pure porcelain white, zero harsh stroke, 3-layer optical shadow lift) */
-.composer-dock[data-composer-theme="C1"] .composer-shell {
-  background: #ffffff;
-  border: 1px solid rgba(37, 85, 122, 0.075);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 -3px 18px rgba(22, 42, 62, 0.04),
-    0 10px 30px rgba(20, 42, 64, 0.115),
-    0 2px 6px rgba(20, 42, 64, 0.055);
-}
-.composer-dock[data-composer-theme="C1"] .composer-shell:focus-within {
-  border-color: rgba(37, 85, 122, 0.18);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 14px 36px rgba(20, 46, 72, 0.15),
-    0 2px 8px rgba(20, 46, 72, 0.07);
-}
-.composer-dock[data-composer-theme="C1"] .composer-send {
-  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.30);
-}
-
-/* C2 · 冷雾冰蓝舱 (Tactile soft ice-slate console, ZERO border, crisp upper specular bevel + floating white chips) */
-.composer-dock[data-composer-theme="C2"] .composer-shell {
-  background: linear-gradient(180deg, #f2f6fb 0%, #e7eff6 100%);
-  border: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 -2px 14px rgba(24, 48, 72, 0.04),
-    0 12px 32px rgba(22, 46, 70, 0.13),
-    0 2px 6px rgba(22, 46, 70, 0.06);
-}
-.composer-dock[data-composer-theme="C2"] .composer-input-wrap {
-  border-bottom-color: rgba(37, 85, 122, 0.10);
-}
-.composer-dock[data-composer-theme="C2"] .model-trigger-btn {
-  background: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 2px 6px rgba(22, 44, 66, 0.07);
-}
-.composer-dock[data-composer-theme="C2"] .tool-btn:hover {
-  background: rgba(255, 255, 255, 0.72);
-}
-.composer-dock[data-composer-theme="C2"] .composer-send {
-  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.28);
-}
-
-/* C3 · 雾霜毛玻璃 (Translucent architectural frosted glass hovering over scrolling messages) */
-.composer-dock[data-composer-theme="C3"] .composer-shell {
-  background: rgba(247, 251, 254, 0.76);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 12px 34px rgba(18, 38, 58, 0.14),
-    0 2px 8px rgba(18, 38, 58, 0.06);
-}
-.composer-dock[data-composer-theme="C3"] .composer-input-wrap {
-  border-bottom-color: rgba(37, 85, 122, 0.10);
-}
-.composer-dock[data-composer-theme="C3"] .model-trigger-btn {
-  background: rgba(255, 255, 255, 0.84);
-  border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 6px rgba(22, 44, 66, 0.06);
-}
-.composer-dock[data-composer-theme="C3"] .composer-send {
-  box-shadow: 0 4px 14px rgba(215, 53, 32, 0.30);
-}
-
-/* C4 · 曜石暗墨舱 (Bold high-contrast midnight-slate console against pure white room, crisp top glint + deep elevation) */
-.composer-dock[data-composer-theme="C4"] .composer-shell {
-  background: linear-gradient(180deg, #1d2b3a 0%, #131e2a 100%);
-  border: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 14px 36px rgba(10, 20, 32, 0.28),
-    0 3px 10px rgba(10, 20, 32, 0.16);
-}
-.composer-dock[data-composer-theme="C4"] .composer-input-wrap {
-  border-bottom-color: rgba(180, 206, 228, 0.14);
-}
-.composer-dock[data-composer-theme="C4"] .composer-textarea {
-  color: #f3f7fb;
-}
-.composer-dock[data-composer-theme="C4"] .composer-textarea::placeholder {
-  color: #7d96ab;
-}
-.composer-dock[data-composer-theme="C4"] .tool-btn {
-  color: #a8c0d4;
-}
-.composer-dock[data-composer-theme="C4"] .tool-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ffffff;
-}
-.composer-dock[data-composer-theme="C4"] .model-trigger-btn {
-  background: rgba(255, 255, 255, 0.10);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-.composer-dock[data-composer-theme="C4"] .model-trigger-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-.composer-dock[data-composer-theme="C4"] .composer-send {
-  background: var(--red-bright);
-  box-shadow: 0 4px 16px rgba(239, 68, 45, 0.42);
-}
-
-/* C5 · 暖宣双层舱 (Warm alabaster outer tray with zero border + crisp floating pure-white inner text bay) */
-.composer-dock[data-composer-theme="C5"] .composer-shell {
-  background: linear-gradient(180deg, #f6f4f0 0%, #edf1f5 100%);
-  border: 0;
-  padding: 9px 10px 9px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 11px 30px rgba(28, 44, 62, 0.11),
-    0 3px 8px rgba(215, 53, 32, 0.04);
-}
-.composer-dock[data-composer-theme="C5"] .composer-input-wrap {
-  background: #ffffff;
-  border: 0;
-  border-radius: 4px 4px 12px 12px;
-  padding: 7px 10px 6px;
-  margin-bottom: 3px;
-  box-shadow: 0 2px 8px rgba(24, 42, 60, 0.045);
-}
-.composer-dock[data-composer-theme="C5"] .model-trigger-btn {
-  background: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 2px 5px rgba(22, 44, 66, 0.06);
-}
-.composer-dock[data-composer-theme="C5"] .composer-send {
-  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.28);
-}
-
-/* FINAL · 暖宣高透毛玻璃 (Locked: C5 warm alabaster tint + C1 single-layer form + high-transparency C3 frosted glass + NO inner divider) */
+/* FINAL · 暖宣高透毛玻璃 (Ultra-clear warm alabaster frosted glass, zero white veil, zero inner divider) */
 .composer-dock[data-composer-theme="FINAL"] .composer-shell {
-  background: linear-gradient(180deg, rgba(245, 241, 235, 0.56) 0%, rgba(238, 241, 245, 0.48) 100%);
-  backdrop-filter: blur(20px) saturate(155%);
-  -webkit-backdrop-filter: blur(20px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: linear-gradient(
+    180deg,
+    rgba(243, 236, 225, var(--glass-alpha, 0.22)) 0%,
+    rgba(232, 239, 246, calc(var(--glass-alpha, 0.22) * 0.72)) 100%
+  );
+  backdrop-filter: blur(var(--glass-blur, 8px)) saturate(185%) contrast(1.04);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 8px)) saturate(185%) contrast(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.68);
   padding: 11px 13px 10px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 -3px 18px rgba(24, 42, 60, 0.045),
-    0 12px 34px rgba(20, 40, 62, 0.135),
-    0 2px 6px rgba(20, 40, 62, 0.055);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 32px rgba(18, 36, 56, 0.13),
+    0 2px 6px rgba(18, 36, 56, 0.05);
 }
 .composer-dock[data-composer-theme="FINAL"] .composer-shell:focus-within {
-  background: linear-gradient(180deg, rgba(245, 241, 235, 0.68) 0%, rgba(238, 241, 245, 0.60) 100%);
-  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(
+    180deg,
+    rgba(243, 236, 225, calc(var(--glass-alpha, 0.22) + 0.10)) 0%,
+    rgba(232, 239, 246, calc(var(--glass-alpha, 0.22) * 0.75 + 0.08)) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.88);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 14px 38px rgba(20, 44, 68, 0.16),
-    0 2px 8px rgba(20, 44, 68, 0.07);
+    0 14px 36px rgba(18, 40, 62, 0.16),
+    0 2px 8px rgba(18, 40, 62, 0.07);
 }
 .composer-dock[data-composer-theme="FINAL"] .composer-input-wrap {
   border-bottom: 0;
@@ -1315,21 +1426,208 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .composer-dock[data-composer-theme="FINAL"] .composer-tools {
   padding-top: 3px;
 }
+.composer-dock[data-composer-theme="FINAL"] .composer-textarea::placeholder {
+  color: #546879;
+}
 .composer-dock[data-composer-theme="FINAL"] .model-trigger-btn {
-  background: rgba(255, 255, 255, 0.76);
-  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.54);
+  border-color: rgba(255, 255, 255, 0.82);
   box-shadow: 0 2px 6px rgba(20, 40, 60, 0.06);
 }
 .composer-dock[data-composer-theme="FINAL"] .tool-btn:hover {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.52);
 }
 .composer-dock[data-composer-theme="FINAL"] .composer-send {
   box-shadow: 0 4px 14px rgba(215, 53, 32, 0.30);
 }
 
-.composer-send {
-  border-radius: 50%;
+/* =========================================================
+   4 GPU-COMPOSITED COMPOSER THINKING LIGHT EFFECTS (Active during AI thinking)
+   ========================================================= */
+.composer-glow-layer {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 6px 6px 29px 29px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 360ms ease;
 }
+.composer-dock.is-thinking .composer-glow-layer {
+  opacity: 1;
+}
+.composer-shell > *:not(.composer-glow-layer):not(.composer-c-svg) {
+  position: relative;
+  z-index: 3;
+}
+
+/* G1 · 红蓝环绕流光刃 (Recommended: 2px perimeter dual-comet orbital light + soft ambient underglow) */
+.composer-dock[data-glow="G1"] .composer-glow-layer {
+  padding: 2.2px;
+  background: conic-gradient(
+    from var(--glow-angle),
+    transparent 0deg,
+    rgba(37, 99, 168, 0.16) 30deg,
+    rgba(37, 99, 168, 0.92) 76deg,
+    rgba(56, 189, 248, 0.98) 94deg,
+    transparent 126deg,
+    transparent 180deg,
+    rgba(215, 53, 32, 0.16) 210deg,
+    rgba(215, 53, 32, 0.96) 256deg,
+    rgba(255, 138, 101, 0.98) 274deg,
+    transparent 308deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: glowOrbitSpin 2.8s linear infinite;
+}
+.composer-dock.is-thinking[data-glow="G1"] .composer-shell {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 34px rgba(37, 85, 122, 0.17),
+    0 4px 18px rgba(215, 53, 32, 0.13);
+}
+@keyframes glowOrbitSpin {
+  from { --glow-angle: 0deg; }
+  to { --glow-angle: 360deg; }
+}
+
+/* G2 · 顶沿极光呼吸棱 (Top sharp 5px horizon aurora prism bleeding softly downward into glass) */
+.composer-dock[data-glow="G2"] .composer-glow-layer {
+  inset: 0;
+  border-radius: 5px 5px 28px 28px;
+  overflow: hidden;
+}
+.composer-dock[data-glow="G2"] .composer-glow-layer::before {
+  content: "";
+  position: absolute;
+  top: 0; left: -30%; right: -30%;
+  height: 2.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(37, 99, 168, 0.90) 26%,
+    rgba(239, 68, 45, 0.98) 50%,
+    rgba(56, 130, 196, 0.90) 74%,
+    transparent 100%
+  );
+  animation: auroraSlideX 2.6s ease-in-out infinite alternate;
+}
+.composer-dock[data-glow="G2"] .composer-glow-layer::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 6%; right: 6%;
+  height: 28px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(239, 68, 45, 0.26) 0%, rgba(37, 99, 168, 0.18) 50%, transparent 80%);
+  animation: auroraBreathe 2.6s ease-in-out infinite;
+}
+@keyframes auroraSlideX {
+  from { transform: translateX(-18%); }
+  to { transform: translateX(18%); }
+}
+@keyframes auroraBreathe {
+  0%, 100% { opacity: 0.6; transform: scaleX(0.92); }
+  50% { opacity: 1; transform: scaleX(1.06); }
+}
+
+/* G3 · 玻璃内散射呼吸光 (Sub-surface drifting dual-tone light clouds inside the warm frosted glass) */
+.composer-dock[data-glow="G3"] .composer-glow-layer {
+  inset: 0;
+  border-radius: 5px 5px 28px 28px;
+  overflow: hidden;
+  z-index: 1;
+}
+.composer-dock[data-glow="G3"] .composer-glow-layer::before {
+  content: "";
+  position: absolute;
+  width: 210px; height: 108px;
+  left: -26px; top: -20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 168, 0.34) 0%, rgba(37, 99, 168, 0) 70%);
+  animation: causticBlueDrift 3.6s ease-in-out infinite alternate;
+}
+.composer-dock[data-glow="G3"] .composer-glow-layer::after {
+  content: "";
+  position: absolute;
+  width: 210px; height: 108px;
+  right: -22px; bottom: -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(239, 68, 45, 0.30) 0%, rgba(239, 68, 45, 0) 70%);
+  animation: causticRedDrift 3.2s ease-in-out infinite alternate;
+}
+@keyframes causticBlueDrift {
+  from { transform: translate3d(0, 0, 0) scale(0.92); opacity: 0.76; }
+  to { transform: translate3d(62px, 14px, 0) scale(1.16); opacity: 1; }
+}
+@keyframes causticRedDrift {
+  from { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.72; }
+  to { transform: translate3d(-58px, -12px, 0) scale(1.18); opacity: 1; }
+}
+
+/* G4 · 斜向扫光流幕 + 底晕 (Periodic crystalline diagonal sheen sweep + gentle pulsing ground aura) */
+.composer-dock[data-glow="G4"] .composer-glow-layer {
+  inset: 0;
+  border-radius: 5px 5px 28px 28px;
+  overflow: hidden;
+}
+.composer-dock[data-glow="G4"] .composer-glow-layer::before {
+  content: "";
+  position: absolute;
+  top: -20%; bottom: -20%;
+  width: 46%;
+  left: -52%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(37, 99, 168, 0.16) 28%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(239, 68, 45, 0.24) 68%,
+    transparent 100%
+  );
+  transform: skewX(-22deg);
+  animation: sheenSweep 2.5s cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+.composer-dock.is-thinking[data-glow="G4"] .composer-shell {
+  animation: baseAuraPulse 2.5s ease-in-out infinite;
+}
+@keyframes sheenSweep {
+  0% { transform: translateX(0) skewX(-22deg); opacity: 0; }
+  12% { opacity: 1; }
+  75% { transform: translateX(360%) skewX(-22deg); opacity: 0.95; }
+  100% { transform: translateX(360%) skewX(-22deg); opacity: 0; }
+}
+@keyframes baseAuraPulse {
+  0%, 100% {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.90), 0 10px 28px rgba(37,85,122,0.14), 0 2px 8px rgba(215,53,32,0.08);
+  }
+  50% {
+    box-shadow: inset 0 1px 0 #ffffff, 0 14px 36px rgba(37,85,122,0.22), 0 5px 22px rgba(215,53,32,0.20);
+  }
+}
+
+/* Queue pill button shown automatically when user types during active AI thinking */
+.composer-queue-btn {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 99px;
+  background: rgba(37, 85, 122, 0.12);
+  border: 1px solid rgba(37, 85, 122, 0.24);
+  color: var(--slate-deep);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: transform 160ms var(--spring-pop), background 140ms ease, color 140ms ease;
+  animation: queueSlideIn 220ms var(--spring-pop) both;
+}
+.composer-queue-btn.is-visible { display: inline-flex; }
+.composer-queue-btn:hover { background: var(--slate-deep); color: #ffffff; }
+.composer-queue-btn:active { transform: scale(0.92); }
 
 .composer-input-wrap {
   position: relative;
@@ -1414,14 +1712,24 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .composer-send {
   width: 36px;
   height: 36px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--red);
   color: #ffffff;
-  transition: transform 180ms var(--spring-pop), background 140ms ease, border-radius 220ms ease;
+  transition: transform 180ms var(--spring-pop), background 140ms ease, box-shadow 180ms ease;
 }
 .composer-send:hover { background: #be2c19; }
 .composer-send:active { transform: scale(0.9); }
+.composer-send.is-stop-mode {
+  background: #1b2a38;
+  box-shadow: 0 4px 14px rgba(20, 38, 56, 0.28) !important;
+}
+.composer-send.is-stop-mode:hover { background: #101b25; }
+.composer-send.is-interrupt-mode {
+  background: var(--red-bright);
+  box-shadow: 0 4px 16px rgba(239, 68, 45, 0.44) !important;
+}
 
 /* Fullscreen composer editor */
 .composer-fullscreen {
@@ -2492,86 +2800,67 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>01</em>页面与演示</span><small>设置实时联动学习室</small></div>
+      <div class="rail-head"><span><em>01</em>页面与基础交互</span><small>已锁 T3 + B3 + S3</small></div>
       <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
         <button type="button" class="rail-btn is-accent" id="navToRoom">学习室</button>
         <button type="button" class="rail-btn" id="navToProviders">提供方设置</button>
         <button type="button" class="rail-btn" id="navToTypo">字体排版</button>
       </div>
       <div class="seg-pair">
-        <button type="button" class="rail-btn" id="demoThinkToggle">展开思考过程</button>
+        <button type="button" class="rail-btn" id="demoScrollHeader">上滑藏标题演示</button>
         <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
         <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
         <button type="button" class="rail-btn" id="demoPressBot">长按今日消息</button>
         <button type="button" class="rail-btn" id="demoSwipeBack">左滑回入口</button>
         <button type="button" class="rail-btn" id="safeToggleBtn">双倍安全区对比</button>
       </div>
-      <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
-        <button type="button" class="rail-btn is-active" data-pick-title="T3A">双刃斜括</button>
-        <button type="button" class="rail-btn" data-pick-title="T3B">错落双刃</button>
-        <button type="button" class="rail-btn" data-pick-title="T1">开放角标</button>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-head"><span><em>02</em>思考过程实时动效</span><small>可直接在输入框打字测试</small></div>
+      <div class="seg-pair">
+        <button type="button" class="rail-btn is-active" id="modeHoldThink">持续思考（赏光效）</button>
+        <button type="button" class="rail-btn" id="modeFullFlow">思考→回答完整演示</button>
+      </div>
+      <div class="seg-pair">
+        <button type="button" class="rail-btn" id="btnFinishNow">立即完成并收起</button>
+        <button type="button" class="rail-btn" id="btnDemoQueue">模拟打字排队/打断</button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>02</em>用户对话框</span><small>已锁定 B3 红蓝光晕错页</small></div>
+      <div class="rail-head"><span><em>03</em>思考中输入框光效</span><small>4 款 60/120fps 光影</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-bubble="B3">
-          <strong>B3 · 红蓝光晕错页 <span class="badge-rec">已定</span></strong>
-          <span>白卡悬浮于红蓝浅彩错页</span>
+        <button type="button" class="shape-opt is-active" data-pick-glow="G1">
+          <strong>G1 · 红蓝流光刃 <span class="badge-rec">推荐</span></strong>
+          <span>沿 5px/28px 玻璃缘双彗星环绕</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="B1">
-          <strong>B1 · 素纸浮阶</strong>
-          <span>白纸 + 钢蓝错阶 + 右上红标</span>
+        <button type="button" class="shape-opt" data-pick-glow="G2">
+          <strong>G2 · 顶沿极光棱</strong>
+          <span>上沿红蓝极光滑动微渗玻璃</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="B2">
-          <strong>B2 · 冰雾阶梯</strong>
-          <span>无描边冰蓝瓷面 + 硬朗错阶</span>
+        <button type="button" class="shape-opt" data-pick-glow="G3">
+          <strong>G3 · 玻璃内呼吸光</strong>
+          <span>暖宣玻璃内双色柔光云漫游</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="B4">
-          <strong>B4 · 暖宣双层笺</strong>
-          <span>微暖宣纸 + 冷钢底板红装订</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="rail-card">
-      <div class="rail-head"><span><em>03</em>思考过程</span><small>已锁定 S3 素白柔影</small></div>
-      <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-think="S3">
-          <strong>S3 · 素白柔影 <span class="badge-rec">已定</span></strong>
-          <span>零框线纯光学多层浮空影</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-think="S1">
-          <strong>S1 · 浮纸错影</strong>
-          <span>K3 去黑描边 + 钢蓝错底浮影</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-think="S2">
-          <strong>S2 · 冰陶浮雕</strong>
-          <span>无描边冰灰底 + 左侧红微标</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-think="S4">
-          <strong>S4 · 红蓝错底</strong>
-          <span>白标悬浮于红蓝双层浅彩影</span>
+        <button type="button" class="shape-opt" data-pick-glow="G4">
+          <strong>G4 · 斜向扫光流幕</strong>
+          <span>棱镜扫光掠过 + 柔和底光脉冲</span>
         </button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>04</em>输入框定稿融合</span><small>C5 色 + C1 形态 + 高透毛玻璃</small></div>
-      <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-composer="FINAL" style="grid-column:1/-1">
-          <strong>终版定稿 · 暖宣高透毛玻璃 <span class="badge-rec">已定</span></strong>
-          <span>C5 暖宣底色 + C1 单层柔影 + 高透明毛玻璃 + 去分割线</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-composer="C1">
-          <strong>C1 · 浮光白瓷</strong>
-          <span>纯白零重描边参照</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-composer="C3">
-          <strong>C3 · 雾霜毛玻璃</strong>
-          <span>原 76% 冰白毛玻璃参照</span>
-        </button>
+      <div class="rail-head"><span><em>04</em>暖宣高透毛玻璃微调</span><small>去白幕遮挡 · 实时调透明</small></div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ink-2)">
+          <span style="display:flex;justify-content:space-between"><strong>底色浓度（越低越透明）</strong><em id="glassAlphaVal" style="font-style:normal;color:var(--slate-deep);font-family:var(--num-font)">22%</em></span>
+          <input type="range" id="glassAlphaRange" min="10" max="55" step="2" value="22" style="width:100%;accent-color:var(--red)" />
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ink-2)">
+          <span style="display:flex;justify-content:space-between"><strong>毛玻璃磨砂模糊度</strong><em id="glassBlurVal" style="font-style:normal;color:var(--slate-deep);font-family:var(--num-font)">8px</em></span>
+          <input type="range" id="glassBlurRange" min="4" max="22" step="1" value="8" style="width:100%;accent-color:var(--slate-deep)" />
+        </label>
       </div>
       <label class="rail-check">
         <span>显示 44px 物理屏幕圆角安全线</span>
@@ -2632,9 +2921,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
            VIEW 2 · LEARNING ROOM CONVERSATION (学习室对话页)
            ======================================================= -->
       <section class="app-view room-view" id="roomView" aria-label="学习室对话">
+        <div class="room-top-mask" aria-hidden="true"></div>
         <div class="bug-ruler">旧版双倍安全区叠加（多出 42px 空白）</div>
 
-        <header class="room-header">
+        <header class="room-header" id="roomHeader">
           <button type="button" class="room-icon-btn" id="roomBackBtn" aria-label="返回学习室入口">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
@@ -2732,19 +3022,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           </article>
         </div>
 
-        <!-- Floating Sculpted Composer (Locked: C5 tint + C1 single-layer + high-transparency C3 glass + no divider) -->
-        <div class="composer-dock" id="composerDock" data-composer-theme="FINAL">
+        <!-- Floating Ultra-Clear Warm Alabaster Frosted Glass Composer + Thinking Aura + Queue Tray -->
+        <div class="composer-dock" id="composerDock" data-composer-theme="FINAL" data-glow="G1">
+          <div class="queue-tray" id="queueTray" aria-live="polite"></div>
           <form class="composer-shell" id="composerForm">
-            <!-- Exact SVG frame for Shape C (45-deg dual chamfered bottom corners) -->
-            <svg class="composer-c-svg" id="composerCSvg" viewBox="0 0 373 96" preserveAspectRatio="none" aria-hidden="true">
-              <polygon points="1,2 372,2 372,74 350,95 23,95 1,74" fill="#ffffff" stroke="#161b1f" stroke-width="1.6"/>
-              <line x1="0" y1="1.5" x2="373" y2="1.5" stroke="#d73520" stroke-width="2.6"/>
-              <polygon points="0,0 32,0 26,6 0,6" fill="#d73520"/>
-              <line x1="25" y1="91" x2="348" y2="91" stroke="#dce6ee" stroke-width="1"/>
-            </svg>
+            <div class="composer-glow-layer" aria-hidden="true"></div>
 
             <div class="composer-input-wrap">
-              <textarea class="composer-textarea" id="composerInput" rows="1" placeholder="继续提问，或长按上方我的消息试试…"></textarea>
+              <textarea class="composer-textarea" id="composerInput" rows="1" placeholder="思考中也可随时输入，选择排队或立即打断…"></textarea>
               <button type="button" class="composer-expand-btn" id="composerExpandBtn" aria-label="全屏输入">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
               </button>
@@ -2761,11 +3046,15 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.8l3.2 1.8"/></svg>
               </button>
               <div class="composer-spacer"></div>
-              <button type="button" class="tool-btn" aria-label="更多输入功能" data-toast="附件 · 联网搜索 · 资料">
+              <button type="button" class="composer-queue-btn" id="composerQueueBtn" aria-label="排队发送">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <span>排队</span>
+              </button>
+              <button type="button" class="tool-btn" id="composerMoreBtn" aria-label="更多输入功能" data-toast="附件 · 联网搜索 · 资料">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               </button>
-              <button type="submit" class="composer-send" aria-label="发送问题">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              <button type="submit" class="composer-send" id="composerSendBtn" aria-label="发送问题">
+                <svg id="composerSendIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
               </button>
             </div>
           </form>
@@ -3082,8 +3371,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const state = {
     view: "room", // "room" | "hub" | "typo" | "providers"
     oldSafeBug: false,
-    titleStyle: "T1",
-    shape: "A",
+    titleStyle: "T3A",
+    bubbleStyle: "B3",
+    thinkStyle: "S3",
+    composerTheme: "FINAL",
+    glowStyle: "G1",
+    thinkDemoMode: "hold", // "hold" | "full"
+    glassAlpha: 22,
+    glassBlur: 8,
     selectedModelId: "claude-sonnet-4-5",
     deckOpen: false,
     activeProviderDetail: null,
@@ -3091,23 +3386,35 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     typoSample: "prose",
     typo: { fontId: "editorial-serif", size: 16, track: 0, leading: 1.78 },
     activeMsgEl: null,
+    queue: [],
+    activeTurn: null,
   };
 
   /* DOM refs */
   const phoneScreen = document.getElementById("phoneScreen");
   const hubView = document.getElementById("hubView");
   const roomView = document.getElementById("roomView");
+  const roomHeader = document.getElementById("roomHeader");
   const typoView = document.getElementById("typoView");
   const providersView = document.getElementById("providersView");
   const roomTitleBadge = document.getElementById("roomC1Title");
   const roomTitleText = document.getElementById("roomTitleText");
   const roomMessages = document.getElementById("roomMessages");
   const composerDock = document.getElementById("composerDock");
+  const queueTray = document.getElementById("queueTray");
   const composerForm = document.getElementById("composerForm");
   const composerInput = document.getElementById("composerInput");
   const composerExpandBtn = document.getElementById("composerExpandBtn");
+  const composerQueueBtn = document.getElementById("composerQueueBtn");
+  const composerMoreBtn = document.getElementById("composerMoreBtn");
+  const composerSendBtn = document.getElementById("composerSendBtn");
+  const composerSendIcon = document.getElementById("composerSendIcon");
   const composerFullscreen = document.getElementById("composerFullscreen");
   const fullscreenTextarea = document.getElementById("fullscreenTextarea");
+  const glassAlphaRange = document.getElementById("glassAlphaRange");
+  const glassBlurRange = document.getElementById("glassBlurRange");
+  const glassAlphaVal = document.getElementById("glassAlphaVal");
+  const glassBlurVal = document.getElementById("glassBlurVal");
   const modelTriggerBtn = document.getElementById("modelTriggerBtn");
   const triggerBrandSlot = document.getElementById("triggerBrandSlot");
   const deckScrim = document.getElementById("deckScrim");
@@ -3236,12 +3543,473 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (state.view !== "room") setView("room");
   }
 
+  /* =========================================================
+     SCROLL-LINKED HEADER AUTO-HIDE / AUTO-REVEAL
+     ========================================================= */
+  let lastScrollTop = 0;
+  let scrollDemoRaf = 0;
+  let suppressHeaderHideUntil = 0;
+
+  function scrollRoomFollowBottom(smooth = false) {
+    suppressHeaderHideUntil = performance.now() + (smooth ? 420 : 120);
+    if (smooth) {
+      roomMessages.scrollTo({ top: roomMessages.scrollHeight, behavior: "smooth" });
+    } else {
+      roomMessages.scrollTop = roomMessages.scrollHeight;
+    }
+    lastScrollTop = roomMessages.scrollTop;
+  }
+
+  function syncHeaderByScroll(forceReveal = false) {
+    const st = roomMessages.scrollTop;
+    if (forceReveal || st <= 22) {
+      roomHeader.classList.remove("is-hidden-scroll");
+      roomHeader.classList.toggle("is-elevated", st > 10);
+      lastScrollTop = st;
+      return;
+    }
+    if (performance.now() < suppressHeaderHideUntil) {
+      lastScrollTop = st;
+      return;
+    }
+    roomHeader.classList.add("is-elevated");
+    const delta = st - lastScrollTop;
+    if (delta > 6 && st > 38) {
+      roomHeader.classList.add("is-hidden-scroll");
+      lastScrollTop = st;
+    } else if (delta < -6) {
+      roomHeader.classList.remove("is-hidden-scroll");
+      lastScrollTop = st;
+    }
+  }
+  roomMessages.addEventListener("scroll", () => syncHeaderByScroll(false), { passive: true });
+
+  function animateRoomScrollTo(targetTop, durationMs, onDone) {
+    cancelAnimationFrame(scrollDemoRaf);
+    const startTop = roomMessages.scrollTop;
+    const dist = targetTop - startTop;
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / durationMs);
+      const ease = 1 - Math.pow(1 - p, 3);
+      roomMessages.scrollTop = startTop + dist * ease;
+      syncHeaderByScroll(false);
+      if (p < 1) {
+        scrollDemoRaf = requestAnimationFrame(step);
+      } else if (onDone) {
+        onDone();
+      }
+    }
+    scrollDemoRaf = requestAnimationFrame(step);
+  }
+
+  document.getElementById("demoScrollHeader").addEventListener("click", () => {
+    if (state.view !== "room") setView("room");
+    closeAnchoredMenu();
+    roomMessages.scrollTop = 0;
+    syncHeaderByScroll(true);
+    const maxScroll = Math.max(220, roomMessages.scrollHeight - roomMessages.clientHeight);
+    const midTarget = Math.min(maxScroll, 230);
+    animateRoomScrollTo(midTarget, 680, () => {
+      showToast("上滑阅读 · 标题自动收起");
+      setTimeout(() => {
+        animateRoomScrollTo(Math.max(28, midTarget - 140), 560, () => {
+          showToast("轻滑回看 · 标题顺滑展开");
+        });
+      }, 950);
+    });
+  });
+
+  /* =========================================================
+     LIVE THINKING CHOREOGRAPHY + QUEUE / INTERRUPT + GLOW + GLASS
+     ========================================================= */
+  const ICON_SEND = `<path d="M12 19V5M6 11l6-6 6 6"/>`;
+  const ICON_STOP = `<rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor" stroke="none"/>`;
+  const ICON_INTERRUPT = `<path d="M13 3 5.5 13H12l-1 8 7.5-10H12l1-8Z" fill="currentColor" stroke="none"/>`;
+
+  const THINK_SCRIPTS = {
+    default: {
+      steps: [
+        "1. 确认学生的理解点：已经把「Δt → 0 的割线极限」和「导数作为函数」串联起来，先给予明确肯定。",
+        "2. 区分两个层级：固定一点 t = 2 得到一个具体瞬时速度；把求极限的规则对任意 t 写出来，就得到导函数 s'(t) = 10t。",
+        "3. 用代入验证巩固直觉：t = 2 时 s'(2) = 20，t = 3 时 s'(3) = 30，与刚才逐次缩窄步长算出的结果完全一致。"
+      ],
+      holdExtra: [
+        "4. 补充几何视角：导函数就像给曲线上每一个点提前配好一把「斜率尺」，走到哪一秒立刻读出那一刻的速度。",
+        "5. 校对表达节奏：控制在两段以内，保持概念清晰、不堆砌冗余符号。"
+      ],
+      replyHtml: `<p>完全正确！刚才我们把 <span class="ai-inline-math">t = 2</span> 固定住，求出了这一刻的瞬时速度 <span class="ai-inline-math">20 m/s</span>；如果对任意时刻 <span class="ai-inline-math">t</span> 都做一遍同样的极限，就会得到一个新函数——<strong>导函数</strong>。</p><div class="ai-formula-card">s(t) = 5t²   ⟹   s'(t) = lim(Δt→0) [5(t+Δt)² - 5t²] / Δt = 10t</div><p>于是不用每次重新缩小步长：代入 <span class="ai-inline-math">t = 2</span> 立刻得 20 m/s，代入 <span class="ai-inline-math">t = 3</span> 就是 30 m/s。</p>`
+    },
+    brake: {
+      steps: [
+        "1. 选一个日常最有体感的变速场景：开车起步加速再轻点刹车，仪表盘指针实时跳动。",
+        "2. 对照「平均速度」与「瞬时导数」：全程 10 分钟跑 6 公里是平均速度，仪表盘此刻指向 48 km/h 就是导数。"
+      ],
+      holdExtra: [
+        "3. 顺带点出符号含义：加速时导数为正，轻踩刹车减速时速度的变化率（加速度）转负。"
+      ],
+      replyHtml: `<p>开车就是最直观的例子：如果你 10 分钟开了 6 公里，<strong>平均速度</strong>是 36 km/h；但眼睛瞄一眼仪表盘，指针此刻指在 <span class="ai-inline-math">48 km/h</span>，这就是这一瞬间的<strong>导数</strong>。</p><p>踩油门时路程曲线越拐越陡、导数变大；轻点刹车时曲线变平缓、导数回落，完全对应现实体感。</p>`
+    },
+    generic: {
+      steps: [
+        "1. 拆解问题核心：紧扣刚刚的导数直觉，先给出直观结论，再用一个极简算式落地。",
+        "2. 检查衔接关系：复用当前语境中的路程—速度类比，避免引入生涩前置概念。"
+      ],
+      holdExtra: [
+        "3. 精炼结尾表述，留出下一步继续追问的空间。"
+      ],
+      replyHtml: `<p>好问题！顺着刚才的「斜率尺」直觉来看，导数负责把整体变化拆成<strong>每一瞬间的快慢</strong>，而反过来把无数个极小瞬间的变化累积起来，就能还原出总路程。</p><p>这也是微积分最迷人的地方：微分看局部趋势，积分看整体累积，正好互为一对逆过程。</p>`
+    }
+  };
+
+  function pickScriptFor(questionText) {
+    if (!questionText) return THINK_SCRIPTS.default;
+    if (/刹车|加速|生活|开车/.test(questionText)) return THINK_SCRIPTS.brake;
+    if (/导数.*函数|极限过程/.test(questionText)) return THINK_SCRIPTS.default;
+    return THINK_SCRIPTS.generic;
+  }
+
+  function appendUserBubble(text) {
+    const art = document.createElement("article");
+    art.className = "msg-user";
+    art.dataset.msgId = "u" + Date.now();
+    const now = new Date();
+    art.dataset.ts = `today:${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    art.innerHTML = `<div class="user-bubble"><div class="msg-body-text"></div></div>`;
+    art.querySelector(".msg-body-text").textContent = text;
+    bindUserMessagePress(art);
+    roomMessages.appendChild(art);
+    return art;
+  }
+
+  function syncComposerActionButtons() {
+    const isThinking = Boolean(state.activeTurn);
+    const hasText = composerInput.value.trim().length > 0;
+    composerDock.classList.toggle("is-thinking", isThinking);
+
+    if (isThinking && hasText) {
+      composerQueueBtn.classList.add("is-visible");
+      composerMoreBtn.style.display = "none";
+      composerSendBtn.classList.remove("is-stop-mode");
+      composerSendBtn.classList.add("is-interrupt-mode");
+      composerSendBtn.setAttribute("aria-label", "立即打断并发送");
+      composerSendBtn.title = "立即打断当前思考并发送";
+      composerSendIcon.innerHTML = ICON_INTERRUPT;
+    } else if (isThinking && !hasText) {
+      composerQueueBtn.classList.remove("is-visible");
+      composerMoreBtn.style.display = "";
+      composerSendBtn.classList.add("is-stop-mode");
+      composerSendBtn.classList.remove("is-interrupt-mode");
+      composerSendBtn.setAttribute("aria-label", "停止思考");
+      composerSendBtn.title = "停止当前思考";
+      composerSendIcon.innerHTML = ICON_STOP;
+    } else {
+      composerQueueBtn.classList.remove("is-visible");
+      composerMoreBtn.style.display = "";
+      composerSendBtn.classList.remove("is-stop-mode", "is-interrupt-mode");
+      composerSendBtn.setAttribute("aria-label", "发送问题");
+      composerSendBtn.title = "发送问题";
+      composerSendIcon.innerHTML = ICON_SEND;
+    }
+  }
+
+  function renderQueueTray() {
+    const wasNearBottom = (roomMessages.scrollHeight - roomMessages.scrollTop - roomMessages.clientHeight) < 140;
+    roomMessages.classList.toggle("has-queue", state.queue.length > 0);
+    if (!state.queue.length) {
+      queueTray.innerHTML = "";
+      return;
+    }
+    if (wasNearBottom) {
+      requestAnimationFrame(() => scrollRoomFollowBottom(false));
+    }
+    queueTray.innerHTML = state.queue.map((item, idx) => `
+      <div class="queue-item" data-queue-id="${item.id}">
+        <div class="queue-item-copy">
+          <small>已排队 #${idx + 1} · 回答完成后自动发送</small>
+          <span></span>
+        </div>
+        <button type="button" class="queue-item-btn is-now" data-queue-now="${item.id}">立即插队</button>
+        <button type="button" class="queue-item-btn is-del" data-queue-del="${item.id}" aria-label="取消排队">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    `).join("");
+    state.queue.forEach((item) => {
+      const span = queueTray.querySelector(`.queue-item[data-queue-id="${item.id}"] .queue-item-copy span`);
+      if (span) span.textContent = item.text;
+    });
+  }
+
+  function enqueueMessage(text) {
+    const clean = text.trim();
+    if (!clean) return;
+    state.queue.push({ id: "q" + Date.now() + Math.random().toString(36).slice(2, 5), text: clean });
+    renderQueueTray();
+  }
+
+  function clearTurnTimers(turn) {
+    if (!turn) return;
+    clearInterval(turn.clockTimer);
+    clearInterval(turn.stepTimer);
+    clearTimeout(turn.finishTimer);
+  }
+
+  function startThinkingTurn(questionText, mode = state.thinkDemoMode, autoScroll = true) {
+    if (state.activeTurn) {
+      clearTurnTimers(state.activeTurn);
+      state.activeTurn = null;
+    }
+    const script = pickScriptFor(questionText);
+    const allLines = mode === "hold" ? [...script.steps, ...script.holdExtra] : [...script.steps];
+
+    const art = document.createElement("article");
+    art.className = "msg-ai";
+    art.dataset.liveTurn = "1";
+    art.innerHTML = `
+      <div class="think-card is-thinking is-open">
+        <button type="button" class="think-toggle" aria-expanded="true">
+          <span class="think-glyph" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><polygon points="8,1 15,8 8,15 1,8"/></svg></span>
+          <span class="think-label">正在思考 · 0.0s</span>
+          <svg class="think-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="think-body-wrap">
+          <div class="think-body-inner">
+            <div class="think-steps"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-prose msg-body-text" style="display:none"></div>
+    `;
+    roomMessages.appendChild(art);
+
+    const card = art.querySelector(".think-card");
+    const labelEl = art.querySelector(".think-label");
+    const stepsEl = art.querySelector(".think-steps");
+    const proseEl = art.querySelector(".ai-prose");
+
+    const turn = {
+      art, card, labelEl, stepsEl, proseEl, script, mode,
+      startAt: performance.now(),
+      lineIdx: 0,
+      charIdx: 0,
+      curP: null,
+      cursorEl: document.createElement("span"),
+      clockTimer: 0,
+      stepTimer: 0,
+      finishTimer: 0,
+    };
+    turn.cursorEl.className = "think-cursor";
+    state.activeTurn = turn;
+    syncComposerActionButtons();
+
+    // Seed first chunk immediately so zero empty box on first paint
+    const seedP = document.createElement("p");
+    seedP.textContent = allLines[0].slice(0, 14);
+    seedP.appendChild(turn.cursorEl);
+    stepsEl.appendChild(seedP);
+    turn.curP = seedP;
+    turn.charIdx = 14;
+
+    turn.clockTimer = setInterval(() => {
+      const sec = ((performance.now() - turn.startAt) / 1000).toFixed(1);
+      labelEl.textContent = `正在思考 · ${sec}s`;
+    }, 100);
+
+    turn.stepTimer = setInterval(() => {
+      if (state.activeTurn !== turn) return;
+      const line = allLines[turn.lineIdx];
+      if (!line) {
+        if (turn.mode === "full") {
+          clearInterval(turn.stepTimer);
+          turn.finishTimer = setTimeout(() => finishThinkingNow(), 480);
+        } else {
+          // Hold mode keeps a gentle live pulse by cycling subtle reflection lines
+          clearInterval(turn.stepTimer);
+        }
+        return;
+      }
+      turn.charIdx = Math.min(line.length, turn.charIdx + 3);
+      turn.curP.textContent = line.slice(0, turn.charIdx);
+      turn.curP.appendChild(turn.cursorEl);
+      stepsEl.scrollTop = stepsEl.scrollHeight;
+
+      if (turn.charIdx >= line.length) {
+        turn.lineIdx += 1;
+        turn.charIdx = 0;
+        if (turn.lineIdx < allLines.length) {
+          const nextP = document.createElement("p");
+          nextP.appendChild(turn.cursorEl);
+          stepsEl.appendChild(nextP);
+          turn.curP = nextP;
+        }
+      }
+      // Keep bottom of live thinking card cleanly above composer when user is following at bottom
+      const distToBottom = roomMessages.scrollHeight - roomMessages.scrollTop - roomMessages.clientHeight;
+      if (distToBottom > 0 && distToBottom < 130) {
+        scrollRoomFollowBottom(false);
+      }
+    }, 42);
+
+    if (autoScroll) {
+      requestAnimationFrame(() => scrollRoomFollowBottom(true));
+    }
+    return turn;
+  }
+
+  function finishThinkingNow() {
+    const turn = state.activeTurn;
+    if (!turn) return;
+    clearTurnTimers(turn);
+    state.activeTurn = null;
+
+    const elapsedSec = Math.max(2, Math.round((performance.now() - turn.startAt) / 1000));
+    if (turn.cursorEl.parentNode) turn.cursorEl.remove();
+
+    // Ensure full reasoning steps exist inside the collapsible drawer
+    turn.stepsEl.innerHTML = turn.script.steps.map(s => `<p>${s}</p>`).join("");
+    turn.card.classList.remove("is-thinking");
+    turn.labelEl.textContent = `思考了 ${elapsedSec} 秒`;
+
+    // Measure exact compact pill width, then smoothly collapse S3 drawer
+    requestAnimationFrame(() => {
+      syncThinkCollapsedWidths();
+      turn.card.classList.remove("is-open");
+      turn.card.querySelector(".think-toggle").setAttribute("aria-expanded", "false");
+    });
+
+    // Reveal prose smoothly + action bar
+    turn.proseEl.innerHTML = turn.script.replyHtml;
+    turn.proseEl.style.display = "";
+    turn.proseEl.style.opacity = "0";
+    turn.proseEl.style.transform = "translateY(6px)";
+    turn.proseEl.style.transition = "opacity 320ms ease, transform 340ms var(--ease-out)";
+    requestAnimationFrame(() => {
+      turn.proseEl.style.opacity = "1";
+      turn.proseEl.style.transform = "translateY(0)";
+    });
+
+    const acts = document.createElement("div");
+    acts.className = "ai-actions";
+    acts.innerHTML = `
+      <button type="button" aria-label="复制" data-toast="已复制回复"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+      <button type="button" aria-label="重新生成" data-toast="重新生成回答"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <button type="button" aria-label="分支" data-toast="从此消息创建分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
+    `;
+    turn.art.appendChild(acts);
+    syncComposerActionButtons();
+
+    // Auto-dispatch next queued message if any
+    if (state.queue.length > 0) {
+      const nextItem = state.queue.shift();
+      renderQueueTray();
+      setTimeout(() => {
+        appendUserBubble(nextItem.text);
+        showToast("已自动发送排队消息");
+        startThinkingTurn(nextItem.text, state.thinkDemoMode, true);
+      }, 420);
+    }
+  }
+
+  function stopActiveTurn(interruptedByText = null) {
+    const turn = state.activeTurn;
+    if (!turn) return;
+    clearTurnTimers(turn);
+    state.activeTurn = null;
+
+    const elapsedSec = Math.max(1, Math.round((performance.now() - turn.startAt) / 1000));
+    if (turn.cursorEl.parentNode) turn.cursorEl.remove();
+    turn.card.classList.remove("is-thinking");
+    turn.labelEl.textContent = interruptedByText ? `已打断 · ${elapsedSec} 秒` : `已停止 · ${elapsedSec} 秒`;
+
+    requestAnimationFrame(() => {
+      syncThinkCollapsedWidths();
+      turn.card.classList.remove("is-open");
+      turn.card.querySelector(".think-toggle").setAttribute("aria-expanded", "false");
+    });
+
+    const note = document.createElement("div");
+    note.className = "ai-interrupted-note";
+    note.textContent = interruptedByText ? "已打断当前思考并转入新问题" : "已手动停止本次思考";
+    turn.art.appendChild(note);
+    syncComposerActionButtons();
+
+    if (interruptedByText) {
+      appendUserBubble(interruptedByText);
+      startThinkingTurn(interruptedByText, state.thinkDemoMode, true);
+    }
+  }
+
+  function setGlowStyle(glowId) {
+    state.glowStyle = glowId;
+    composerDock.dataset.glow = glowId;
+    document.querySelectorAll("[data-pick-glow]").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.pickGlow === glowId);
+    });
+    if (state.view !== "room") setView("room");
+    if (!state.activeTurn) {
+      startThinkingTurn("顺便举一个生活里加速刹车的例子", "hold", true);
+    }
+  }
+
+  function syncGlassControls() {
+    const alpha = (state.glassAlpha / 100).toFixed(2);
+    composerDock.style.setProperty("--glass-alpha", alpha);
+    composerDock.style.setProperty("--glass-blur", `${state.glassBlur}px`);
+    glassAlphaVal.textContent = `${state.glassAlpha}%`;
+    glassBlurVal.textContent = `${state.glassBlur}px`;
+  }
+
+  glassAlphaRange.addEventListener("input", () => {
+    state.glassAlpha = Number(glassAlphaRange.value);
+    syncGlassControls();
+  });
+  glassBlurRange.addEventListener("input", () => {
+    state.glassBlur = Number(glassBlurRange.value);
+    syncGlassControls();
+  });
+
+  composerQueueBtn.addEventListener("click", () => {
+    const text = composerInput.value.trim();
+    if (!text) return;
+    enqueueMessage(text);
+    composerInput.value = "";
+    autoResizeComposer();
+    syncComposerActionButtons();
+    showToast("已加入发送队列");
+  });
+
+  queueTray.addEventListener("click", (e) => {
+    const delBtn = e.target.closest("[data-queue-del]");
+    if (delBtn) {
+      state.queue = state.queue.filter(q => q.id !== delBtn.dataset.queueDel);
+      renderQueueTray();
+      showToast("已取消排队消息");
+      return;
+    }
+    const nowBtn = e.target.closest("[data-queue-now]");
+    if (nowBtn) {
+      const idx = state.queue.findIndex(q => q.id === nowBtn.dataset.queueNow);
+      if (idx === -1) return;
+      const [item] = state.queue.splice(idx, 1);
+      renderQueueTray();
+      if (state.activeTurn) {
+        stopActiveTurn(item.text);
+        showToast("已立即插队发送");
+      } else {
+        appendUserBubble(item.text);
+        startThinkingTurn(item.text, state.thinkDemoMode, true);
+      }
+    }
+  });
+
   /* Auto-grow composer 1->4 lines + fullscreen expand */
   function autoResizeComposer() {
     composerInput.style.height = "auto";
     const h = composerInput.scrollHeight;
     composerInput.style.height = Math.min(96, h) + "px";
     composerExpandBtn.classList.toggle("is-visible", h > 97);
+    syncComposerActionButtons();
   }
   composerInput.addEventListener("input", autoResizeComposer);
   composerExpandBtn.addEventListener("click", () => {
@@ -3258,19 +4026,23 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   composerForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = composerInput.value.trim();
+    if (state.activeTurn) {
+      if (!text) {
+        stopActiveTurn(null);
+        showToast("已停止当前思考");
+        return;
+      }
+      composerInput.value = "";
+      autoResizeComposer();
+      stopActiveTurn(text);
+      showToast("已打断并发送新问题");
+      return;
+    }
     if (!text) return;
-    const art = document.createElement("article");
-    art.className = "msg-user";
-    art.dataset.msgId = "u" + Date.now();
-    const now = new Date();
-    art.dataset.ts = `today:${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
-    art.innerHTML = `<div class="user-bubble"><div class="msg-body-text"></div></div>`;
-    art.querySelector(".msg-body-text").textContent = text;
-    bindUserMessagePress(art);
-    roomMessages.appendChild(art);
+    appendUserBubble(text);
     composerInput.value = "";
     autoResizeComposer();
-    roomMessages.scrollTo({ top: roomMessages.scrollHeight, behavior: "smooth" });
+    startThinkingTurn(text, state.thinkDemoMode, true);
   });
 
   /* =========================================================
@@ -3640,14 +4412,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     card.classList.toggle("is-open", next);
     btn.setAttribute("aria-expanded", String(next));
   });
-  document.getElementById("demoThinkToggle").addEventListener("click", () => {
-    if (state.view !== "room") setView("room");
-    const first = document.querySelector('.think-card[data-think-card="t1"]');
-    if (!first) return;
-    const next = !first.classList.contains("is-open");
-    first.classList.toggle("is-open", next);
-    first.querySelector(".think-toggle").setAttribute("aria-expanded", String(next));
-  });
 
   /* =========================================================
      #6 ANCHORED SPOTLIGHT LONG-PRESS MENU ON USER MESSAGES
@@ -3922,17 +4686,50 @@ for h in (0.1, 0.01, 0.001):
   document.getElementById("navToRoom").addEventListener("click", () => setView("room"));
   document.getElementById("navToProviders").addEventListener("click", () => setView("providers"));
   document.getElementById("navToTypo").addEventListener("click", () => setView("typo"));
-  document.querySelectorAll("[data-pick-title]").forEach(btn => {
-    btn.addEventListener("click", () => setTitleStyle(btn.dataset.pickTitle));
+
+  const modeHoldThinkBtn = document.getElementById("modeHoldThink");
+  const modeFullFlowBtn = document.getElementById("modeFullFlow");
+
+  function setThinkDemoMode(nextMode, restartTurn = true) {
+    state.thinkDemoMode = nextMode;
+    modeHoldThinkBtn.classList.toggle("is-active", nextMode === "hold");
+    modeFullFlowBtn.classList.toggle("is-active", nextMode === "full");
+    if (state.view !== "room") setView("room");
+    if (restartTurn) {
+      if (state.activeTurn) {
+        clearTurnTimers(state.activeTurn);
+        state.activeTurn.art.remove();
+        state.activeTurn = null;
+      }
+      startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", nextMode, true);
+    }
+  }
+  modeHoldThinkBtn.addEventListener("click", () => setThinkDemoMode("hold", true));
+  modeFullFlowBtn.addEventListener("click", () => setThinkDemoMode("full", true));
+  document.getElementById("btnFinishNow").addEventListener("click", () => {
+    if (state.view !== "room") setView("room");
+    if (state.activeTurn) {
+      finishThinkingNow();
+    } else {
+      startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", "full", true);
+      setTimeout(() => finishThinkingNow(), 420);
+    }
   });
-  document.querySelectorAll("[data-pick-bubble]").forEach(btn => {
-    btn.addEventListener("click", () => setBubbleStyle(btn.dataset.pickBubble));
+  document.getElementById("btnDemoQueue").addEventListener("click", () => {
+    if (state.view !== "room") setView("room");
+    if (!state.activeTurn) {
+      startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", "hold", true);
+    }
+    if (state.queue.length === 0) {
+      enqueueMessage("顺便举一个生活里加速刹车的例子");
+    }
+    composerInput.value = "那导数和积分是不是互为逆运算？";
+    autoResizeComposer();
+    composerInput.focus();
+    showToast("上方已排队，输入框可点「排队」或右侧立即打断");
   });
-  document.querySelectorAll("[data-pick-think]").forEach(btn => {
-    btn.addEventListener("click", () => setThinkStyle(btn.dataset.pickThink));
-  });
-  document.querySelectorAll("[data-pick-composer]").forEach(btn => {
-    btn.addEventListener("click", () => setComposerTheme(btn.dataset.pickComposer));
+  document.querySelectorAll("[data-pick-glow]").forEach(btn => {
+    btn.addEventListener("click", () => setGlowStyle(btn.dataset.pickGlow));
   });
   document.getElementById("safeToggleBtn").addEventListener("click", () => setSafeMode(!state.oldSafeBug));
   document.getElementById("guideToggle").addEventListener("change", (e) => {
@@ -3955,7 +4752,13 @@ for h in (0.1, 0.01, 0.001):
   syncTriggerModel(false);
   renderPreviewContent();
   applyTypography();
+  syncGlassControls();
   syncTrail();
+  startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", "hold", false);
+  requestAnimationFrame(() => {
+    scrollRoomFollowBottom(false);
+    syncHeaderByScroll(true);
+  });
 })();
 </script>
 </body>
