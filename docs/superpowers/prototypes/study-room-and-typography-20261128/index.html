@@ -3434,9 +3434,87 @@ thinking-glyph {
 .room-menu-tools > .room-menu-row { flex: 1; }
 .room-menu-tools button:disabled { opacity: .35; }
 .room-menu-box input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #aebfcc; border-radius: 4px; padding: 9px; margin: 8px 0; font: inherit; }
-.room-menu-branch { margin: 14px 8px; padding-left: 14px; border-left: 2px solid #476983; }
-.room-menu-branch > small { color: #596e7e; }
-.room-menu-branch > p { margin: 4px 0; }
+/* Conversation branches */
+.branch-view[hidden], .branch-view [hidden] { display: none; }
+.branch-view { outline:none; --branch-blue: #365f79; --branch-purple: #796b99; --branch-red: #ce4535; padding: 38px 0 20px; color: #192d3a; background: #fff; }
+.branch-view button { -webkit-tap-highlight-color: transparent; }
+.branch-view button:focus-visible, .br-viewport:focus-visible { outline: 2px solid #3c728e; outline-offset: -2px; }
+.branch-view button:disabled { opacity: .4; cursor: default; }
+.branch-view svg:not(.br-tracks) { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.br-header { display:flex; align-items:center; gap:7px; flex:none; min-height:54px; padding:0 14px 3px 8px; border-bottom:1px solid #d7dfe4; background:#fff; }
+.br-header h2 { display:flex;align-items:center;gap:8px; margin:0; font-size:20px; letter-spacing:-.025em; line-height:1.25; }
+.br-header h2::before { content:""; width:4px;height:18px; background:var(--branch-red); transform:skewX(-17deg); }
+.br-icon { display:grid;place-items:center;width:38px;height:38px;color:#334f62; }
+.br-merge,.br-primary,.br-secondary { display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px; border-radius:4px;font-size:13px;font-weight:600; }
+.br-merge { margin-left:auto; background:#edf3f6;color:#284e65; }
+.br-primary { background:#203e53;color:#fff; }
+.br-secondary { color:#31546a;background:#eef3f6; }
+.br-layout { display:flex;flex:1;min-height:0;flex-direction:column; }
+.br-canvas { position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;background-color:#f5f8f9;background-image:radial-gradient(#a7b8c5a0 .7px,transparent .9px);background-size:16px 16px; }
+.br-legend { pointer-events:none;position:absolute;z-index:1;inset:12px auto auto 14px;display:flex;gap:13px;color:#536674;font-size:11px;line-height:18px; }
+.br-legend span { display:flex;align-items:center;gap:5px; }
+.br-legend span::before { content:"";width:15px;height:2px;background:var(--branch-blue); }
+.br-legend span+span::before { width:17px;height:8px;background:var(--branch-purple);clip-path:polygon(0 38%,68% 38%,68% 0,100% 50%,68% 100%,68% 62%,0 62%); }
+.br-viewport { position:absolute;inset:36px 0 54px;touch-action:none;cursor:grab;overflow:hidden;user-select:none;-webkit-user-select:none; }
+.br-viewport.is-panning {cursor:grabbing;}
+.br-world { position:absolute;top:0;left:0;transform-origin:0 0; }
+.br-tracks { position:absolute;inset:0;overflow:visible;pointer-events:none; }
+.br-track { fill:none;stroke:#7390a2;stroke-width:1.7; }
+.br-track.is-active {stroke:#315d7b;stroke-width:2.5;}
+.br-track.is-merge {stroke:var(--branch-purple);stroke-width:1.7;}
+.br-track.is-indirect {stroke-dasharray:5 4;}
+.br-node { position:absolute;isolation:isolate;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:9px 13px 10px 14px;color:#192f40; }
+.br-node::before,.br-node::after {position:absolute;content:"";z-index:-1;inset:0;background:#b5c6cf;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);}
+.br-node::after {inset:1px 1px 3px;background:#fff;}
+.br-node.is-merged::before {background:#a69bbd;}.br-node.is-merged::after {background:#f9f7fc;}
+.br-node.is-selected::before,.br-node.is-picked::before {background:#bd4b3e;}
+.br-node.is-selected::after,.br-node.is-picked::after {inset:2px 2px 3px;}
+.br-node.is-current {color:#fff;}
+.br-node.is-current::before {background:#203f54;}
+.br-node.is-current::after {background:linear-gradient(113deg,#284a61,#1b3549);}
+.br-node.is-current strong::after {content:"";position:absolute;left:0;top:12px;width:4px;height:24px;transform:skewY(-17deg);background:#fa7056;}
+.br-node-meta {display:flex;align-items:center;gap:5px;color:#536e80;font-size:11px;font-weight:550;line-height:13px;white-space:nowrap;}
+.branch-view .br-node-meta svg {width:13px;height:13px;}
+.br-node.is-current .br-node-meta {color:#c7dce8;}
+.br-node.is-merged:not(.is-current) .br-node-meta {color:#695a81;}
+.br-node strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%;font-weight:650;font-size:15px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere;}
+.br-full-title {margin:2px 0 7px;font-size:16px;overflow-wrap:anywhere;}
+.br-node .br-ticket {margin-left:auto; padding:1px 5px;background:#f7e8e4;color:#963720; font-size:10px;}
+.br-canvas-tools {position:absolute;inset:auto 12px 10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;}
+.br-toolset,.br-expand {background:#fff;border:1px solid #d2dee4;border-radius:5px;box-shadow:0 2px 5px #233d5010;pointer-events:auto;}
+.br-toolset {display:flex;align-items:center;}.br-toolset .br-icon {width:34px;height:34px;}
+.br-toolset output {font:600 11px var(--num-font);min-width:37px;text-align:center;color:#3a5668;}
+.br-toolset .br-fit {border-left:1px solid #e3eaee;}
+.br-expand {width:36px;height:36px;}
+.br-inspector {flex:none;max-height:35%;padding:12px 16px 8px;overflow:auto;border-top:1px solid #ccd9e0;background:#fff;}
+.br-detail-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.br-detail-head h3 {margin:0;color:#526978;font-size:12px;font-weight:600;}
+.br-detail-head .br-icon {width:32px;height:32px;}
+.br-excerpt {margin:1px 0 14px;padding-left:10px;border-left:2px solid #9ab3c3;color:#233a48;font:500 15px/1.5 var(--read-font);overflow-wrap:anywhere;}
+.br-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.br-actions .br-primary,.br-actions .br-secondary {min-height:36px;}
+.br-source,.br-pick {display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;color:#3e5466;text-align:left;font-size:13px;}
+.br-source svg,.br-pick svg {color:var(--branch-purple);}
+.br-source span,.br-pick span {flex:1;overflow-wrap:anywhere;}
+.br-pick b {color:var(--branch-purple);}
+.br-muted {margin:8px 0 12px;color:#526978;font-size:13px;}
+.br-input,.br-review textarea {width:100%;padding:9px;margin:6px 0 10px;border:1px solid #aabdc9;border-radius:4px;background:white;color:#1c3444;font:inherit;}
+.br-review {flex:1;min-height:0;overflow:auto;padding:18px 18px 24px;background:#f6f8fa;}
+.br-review-form {max-width:640px;margin:0 auto;}
+.br-review h3 {margin:0 0 14px;font:600 22px var(--read-font);}
+.br-review section {padding:14px 0;border-top:1px solid #d2dee6;}
+.br-review label {font-weight:600;font-size:14px;}
+.br-review textarea {resize:vertical;min-height:72px;font:14px/1.6 var(--read-font);}
+.br-review details {font-size:12px;color:#526978;}.br-review blockquote {margin:8px 0;padding-left:10px;border-left:2px solid #a99cbb;}
+.br-wide-dialog {width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;overflow:hidden;}
+.br-wide-dialog .branch-view {padding:10px 0 8px;}.br-wide-dialog .br-header {padding-right:22px;}
+.branch-view.is-landscape .br-layout {flex-direction:row;}
+.branch-view.is-landscape .br-inspector {width:260px;max-height:none;padding:22px 18px;border-top:0;border-left:1px solid #ccd9e0;}
+.branch-view.is-landscape .br-canvas .br-legend {top:18px;left:22px;}
+.branch-view.is-landscape .br-canvas-tools {inset:auto 20px 16px;}
+.branch-view.is-landscape .br-excerpt {margin:12px 0 20px;font-size:17px;}
+@media (prefers-reduced-motion:no-preference) { .br-source-focus {animation:br-focus 1s ease-out both;} @keyframes br-focus {0%,30%{background:#e1edf4;}100%{background:transparent;}} }
+
 
 
 @media (max-width: 820px) {
@@ -3474,6 +3552,7 @@ thinking-glyph {
         <button type="button" class="rail-btn" id="jumpThemeAnim">直达：动效设置</button>
         <button type="button" class="rail-btn" data-open-result="practice">练习结果</button>
         <button type="button" class="rail-btn" data-open-result="verification">验证结果</button>
+        <button type="button" class="rail-btn" id="previewBranches">预览分支图</button>
         <button type="button" class="rail-btn" id="demoScrollHeader">上滑藏标题演示</button>
         <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
         <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
@@ -3648,7 +3727,7 @@ thinking-glyph {
             <div class="ai-actions">
               <button type="button" aria-label="复制" data-toast="已复制回复"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
               <button type="button" aria-label="重新生成" data-toast="重新生成回答"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-              <button type="button" aria-label="分支" data-toast="从此消息创建分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
+              <button type="button" aria-label="分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
             </div>
           </article>
 
@@ -3685,7 +3764,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
             <div class="ai-actions">
               <button type="button" aria-label="复制" data-toast="已复制回复"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
               <button type="button" aria-label="重新生成" data-toast="重新生成回答"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-              <button type="button" aria-label="分支" data-toast="从此消息创建分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
+              <button type="button" aria-label="分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
             </div>
           </article>
 
@@ -4017,6 +4096,33 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <section class="room-menu-box" id="roomMenuBox" role="dialog" aria-modal="true" aria-label="对话操作" tabindex="-1"></section>
       </div>
 
+      <section id="branchView" class="app-view branch-view is-hidden" aria-labelledby="branchHeading" tabindex="-1" hidden>
+        <header class="br-header">
+          <button type="button" class="br-icon" data-br-action="back" aria-label="返回学习室"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
+          <h2 id="branchHeading">分支图</h2>
+          <button type="button" class="br-merge" data-br-action="merge"><svg viewBox="0 0 24 24"><path d="M5 4v3c0 4 7 4 7 8m7-11v3c0 4-7 4-7 8v5m-3-3 3 3 3-3"/></svg>合并对话</button>
+        </header>
+        <div class="br-layout">
+          <div class="br-canvas">
+            <div class="br-legend" aria-label="连线图例"><span>分支</span><span>合并</span></div>
+            <div class="br-viewport" id="branchViewport" aria-label="对话关系画布" tabindex="0">
+              <div class="br-world" id="branchWorld"><svg class="br-tracks" id="branchTracks" aria-hidden="true"></svg><div id="branchNodes"></div></div>
+            </div>
+            <div class="br-canvas-tools">
+              <div class="br-toolset">
+                <button type="button" class="br-icon" data-br-action="minus" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+                <output id="branchZoom" aria-label="缩放比例">100%</output>
+                <button type="button" class="br-icon" data-br-action="plus" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button>
+                <button type="button" class="br-icon br-fit" data-br-action="fit" aria-label="适应画布" title="适应画布"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
+              </div>
+              <button type="button" class="br-icon br-expand" data-br-action="expand" aria-label="展开画布" title="展开画布"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m-7 1 7-7M10 20H4v-6m7-1-7 7"/></svg></button>
+            </div>
+          </div>
+          <aside class="br-inspector" id="branchDetail" aria-label="所选对话"></aside>
+        </div>
+        <div class="br-review" id="branchReview" hidden></div>
+      </section>
+
       <section class="app-view result-view is-hidden" id="resultView" aria-labelledby="resultHeading" hidden>
         <header class="hub-header"><div class="hub-title">
           <button type="button" class="room-icon-btn" id="resultBack" aria-label="返回学习室"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 5-7 7 7 7"/></svg></button>
@@ -4045,6 +4151,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   </div>
 </div>
 
+<dialog id="branchWideDialog" class="br-wide-dialog" aria-label="展开的分支图"></dialog>
 <script>
 (() => {
   /* =========================================================
@@ -5494,7 +5601,11 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       const keys = original ? ["new","history","branch","learning","info"] : ["learning","branch","info"];
       keys.filter(k => k !== "branch" || currentChatRow).forEach(k => {
         if (!original && k === "info" && !(currentChatRow && roomMessages.querySelector(".ai-prose p"))) return;
-        const go = k === "new" ? () => { hideRoomMenu(false); document.getElementById("hubNewBtn").click(); } : () => pushMenu(k);
+        const go = () => {
+          if (k === "branch") openGraph(currentChatRow);
+          else if (k === "new") { hideRoomMenu(false); document.getElementById("hubNewBtn").click(); }
+          else pushMenu(k);
+        };
         const icon = !original && k === "info" ? "details" : k;
         menuRow(menuBox, menuLabel(k), go, icon, original ? "next" : null).dataset.action = k;
       });
@@ -5508,12 +5619,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         const row = menuRow(menuBox,mode,()=>{teachingMode=mode;renderRoomMenu();},null,selected ? "check" : null);
         row.setAttribute("aria-pressed", String(selected));
       }
-    } else if (key === "branch") {
-      const node = document.createElement("div");
-      node.className = "room-menu-branch";
-      node.innerHTML = "<small>当前分支</small><p></p>";
-      node.querySelector("p").textContent = roomTitleText.textContent;
-      menuBox.append(node);
     } else if (key === "info") {
       if (original) {
         menuCopy(roomTitleText.textContent);
@@ -5843,6 +5948,411 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   });
   document.getElementById("resultBack").onclick = ()=>setView("room");
 
+  const branchView = document.getElementById("branchView");
+  const branchViewport = document.getElementById("branchViewport");
+  const branchWorld = document.getElementById("branchWorld");
+  const branchDetail = document.getElementById("branchDetail");
+  const branchReview = document.getElementById("branchReview");
+  const branchWide = document.getElementById("branchWideDialog");
+  const branchHome = branchView.parentElement;
+  const branchByRow = new WeakMap();
+  let branchSerial = 0;
+  let graph, selectedBranch, branchMode = "browse", branchPicks = [];
+  let branchWidth = 1, branchHeight = 1, branchScale = 1, branchX = 0, branchY = 0, autoFitBranch = true;
+  const branchPointers = new Map();
+  let ignoreBranchClick = false, pendingBranchNav = null;
+  const branchPaths = {
+    root:'<path d="M5 21V4m0 1c5-4 9 3 14-1v10c-5 4-9-3-14 1"/>',
+    merge:'<path d="M5 4v3c0 5 7 4 7 9m7-12v3c0 5-7 4-7 9v4m-3-3 3 3 3-3"/>',
+    open:'<path d="M6 18 18 6M7 6h11v11"/>',
+    edit:iconPaths.rename, branch:iconPaths.branch, back:iconPaths.back, close:'<path d="m6 6 12 12M6 18 18 6"/>'
+  };
+  function branchIcon(name) {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+branchPaths[name]+'</svg>';
+  }
+  function brElement(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function brButton(parent, label, action, style="br-secondary", icon) {
+    const button = brElement("button",style);
+    button.type="button";
+    if (icon) button.innerHTML=branchIcon(icon);
+    if (style==="br-icon") { button.setAttribute("aria-label",label); button.title=label; }
+    else button.append(brElement("span","",label));
+    button.onclick=action; parent.append(button); return button;
+  }
+  function branchMessages(row) {
+    return row===currentChatRow ? Array.from(roomMessages.children) : chatSnapshots.get(row)?.messages || [];
+  }
+  function branchReplyList(row) {
+    return branchMessages(row).filter(m=>m.querySelector(".ai-prose p") && !m.querySelector(".is-thinking"));
+  }
+  function branchSource(node, reply) {
+    const messages=branchMessages(node.row), index=messages.indexOf(reply);
+    const question=messages.slice(0,index).reverse().find(m=>m.classList.contains("msg-user"));
+    return {node,reply,question:question?.querySelector(".msg-body-text")?.textContent.trim()||""};
+  }
+  function brAnswerView(question, answer) {
+    const user=brElement("article","msg-user");user.dataset.msgId="branch-u-"+(++branchSerial);
+    const bubble=brElement("div","user-bubble");bubble.append(brElement("div","msg-body-text",question));user.append(bubble);bindUserMessagePress(user);
+    const ai=brElement("article","msg-ai"), prose=brElement("div","ai-prose msg-body-text"), acts=brElement("div","ai-actions");
+    prose.append(brElement("p","",answer));
+    const button=brElement("button");button.type="button";button.setAttribute("aria-label","分支");button.innerHTML=branchIcon("branch");acts.append(button);
+    ai.append(prose,acts);return [user,ai];
+  }
+  function copyBranchPath(row, reply) {
+    const messages=branchMessages(row);
+    return messages.slice(0,messages.indexOf(reply)+1).map(message=>{
+      const copy=message.cloneNode(true);
+      if(copy.classList.contains("msg-user")){copy.dataset.msgId="branch-u-"+(++branchSerial);bindUserMessagePress(copy);}
+      return copy;
+    });
+  }
+  function addBranch(family, title, sources, messages) {
+    const row=sampleChatRow.cloneNode(true), origin=sources[0]?.node.row;
+    delete row.dataset.hubKey;row.dataset.openChat=title;
+    if(origin?.hasAttribute("data-result-task"))row.setAttribute("data-result-task","");
+    const li=brElement("li","hub-item");li.append(row);hubList.append(li);
+    const meta=hubData.get(origin), now=Date.now();
+    decorateChat(row,{type:meta?.type||"普通学习",categories:[...(meta?.categories||[])],rank:historyRows().length,pinned:false,created:now,last:now});
+    chatSnapshots.set(row,{messages,queue:[],draft:"",teachingMode:"沿用设置"});
+    const node={id:++branchSerial,row,sources,family};family.push(node);branchByRow.set(row,node);
+    return node;
+  }
+  function branchNodeFor(row) {
+    if(branchByRow.has(row))return branchByRow.get(row);
+    const family=[], root={id:++branchSerial,row,sources:[],family};
+    family.push(root);branchByRow.set(row,root);
+    // The reviewed calculus example includes a fork and a two-source conclusion.
+    if(row.dataset.hubKey==="rate"){
+      const [first,second]=branchReplyList(row);
+      if(first && second){
+        const make=(title,from,q,a)=>addBranch(family,title,[branchSource(root,from)],[...copyBranchPath(row,from),...brAnswerView(q,a)]);
+        const curve=make("从图像看切线",first,"两点越来越近时，割线会变成什么？","把第二个点沿曲线移向第一个点，割线就逐渐贴近切线。切线的斜率给出了这一瞬间的变化率。");
+        const limit=make("用极限算速度",second,"怎样用差商算出第 2 秒的速度？","把 s(t) = 5t² 代入差商，化简得 20 + 5h。让 h 趋近于 0，瞬时速度就是 20 m/s。");
+        addBranch(family,"瞬时速度的两种推导",[branchSource(curve,branchReplyList(curve.row).at(-1)),branchSource(limit,branchReplyList(limit.row).at(-1))],
+          brAnswerView("图像和公式如何指向同一个结论？","割线趋近切线，对应差商趋近导数。两种方法描述的是同一个瞬时变化率。"));
+        renderHub();
+      }
+    }
+    return root;
+  }
+  function branchAvailable(node) {return node.row.isConnected && !node.row.closest("[data-removing]");}
+  function branchInputs(node) {
+    const result=[];
+    function nearest(source, indirect) {
+      if(branchAvailable(source.node)){result.push({node:source.node,indirect});return;}
+      if(node.sources.length===1)source.node.sources.forEach(s=>nearest(s,true));
+    }
+    node.sources.forEach(source=>nearest(source,false));
+    return result;
+  }
+  function createBranchAt(answer) {
+    if(!currentChatRow || !answer.querySelector(".ai-prose p"))return;
+    const parent=branchNodeFor(currentChatRow),source=branchSource(parent,answer);
+    const child=addBranch(parent.family,(source.question||"新对话").slice(0,60),[source],copyBranchPath(parent.row,answer));
+    renderHub();enterPreviewChat(child.row);showToast("已从这条回答创建分支");
+  }
+  roomMessages.addEventListener("click",event=>{
+    const trigger=event.target.closest('button[aria-label="分支"]');
+    if(trigger)createBranchAt(trigger.closest(".msg-ai"));
+  });
+
+  function drawBranchMap() {
+    const nodes=graph.filter(branchAvailable), levels=new Map();
+    function level(node) {
+      if(!levels.has(node)){
+        const parents=branchInputs(node);
+        levels.set(node,parents.length?1+Math.max(...parents.map(p=>level(p.node))):0);
+      }
+      return levels.get(node);
+    }
+    const lanes=[];
+    nodes.forEach(node=>(lanes[level(node)]??=[]).push(node));
+    const wide=branchView.classList.contains("is-landscape"), w=wide?180:144, h=76;
+    const gap=wide?82:42, cross=wide?24:18, pad=16, count=Math.max(1,...lanes.map(l=>l.length));
+    branchWidth=pad*2+(wide? lanes.length*(w+gap)-gap:count*(w+cross)-cross);
+    branchHeight=pad*2+(wide? count*(h+cross)-cross:lanes.length*(h+gap)-gap);
+    const positions=new Map();
+    lanes.forEach((lane,depth)=>lane.forEach((node,i)=>{
+      const slot=i+(count-lane.length)/2;
+      positions.set(node,{x:pad+(wide?depth*(w+gap):slot*(w+cross)),y:pad+(wide?slot*(h+cross):depth*(h+gap))});
+    }));
+    branchWorld.style.width=branchWidth+"px";branchWorld.style.height=branchHeight+"px";
+    const tracks=document.getElementById("branchTracks"), tiles=document.getElementById("branchNodes");
+    tracks.setAttribute("width",branchWidth);tracks.setAttribute("height",branchHeight);
+    tracks.innerHTML='<defs><marker id="br-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 7 4 0 8" fill="none" stroke="#796b99" stroke-width="1.5"/></marker></defs>';
+    const ancestors=new Set();
+    function trace(node){if(ancestors.has(node))return;ancestors.add(node);branchInputs(node).forEach(p=>trace(p.node));}
+    if(selectedBranch)trace(selectedBranch);
+    tiles.replaceChildren();
+    nodes.forEach(node=>{
+      const pos=positions.get(node),merged=node.sources.length===2;
+      branchInputs(node).forEach(({node:parent,indirect})=>{
+        const from=positions.get(parent);
+        const a=wide?from.x+w:from.y+h, b=wide?from.y+h/2:from.x+w/2;
+        const c=(wide?pos.x:pos.y)-(merged?2:0), d=wide?pos.y+h/2:pos.x+w/2;
+        const pt=(u,v)=>wide?u+" "+v:v+" "+u;
+        const mid=(a+c)/2, bend=Math.min(7,Math.abs(d-b)/2), dir=Math.sign(d-b);
+        let path="M "+pt(a,b);
+        if(level(node)-level(parent)>1)path+=" L "+pt(a+11,b)+" L "+pt(a+11,pad/2)+" L "+pt(c-11,pad/2)+" L "+pt(c-11,d);
+        else if(bend)path+=" L "+pt(mid-bend,b)+" Q "+pt(mid,b)+" "+pt(mid,b+dir*bend)+" L "+pt(mid,d-dir*bend)+" Q "+pt(mid,d)+" "+pt(mid+bend,d);
+        path+=" L "+pt(c,d);
+        const line=document.createElementNS("http://www.w3.org/2000/svg","path");
+        line.setAttribute("d",path);line.setAttribute("class","br-track"+(merged?" is-merge":"")+(indirect?" is-indirect":"")+(ancestors.has(node)?" is-active":""));
+        if(merged)line.setAttribute("marker-end","url(#br-arrow)");
+        tracks.append(line);
+      });
+      const current=node.row===currentChatRow, selected=node===selectedBranch, picked=branchPicks.indexOf(node);
+      const tile=brElement("button","br-node"+(current?" is-current":"")+(selected?" is-selected":"")+(merged?" is-merged":"")+(picked>=0?" is-picked":""));
+      tile.type="button";tile.dataset.node=node.id;tile.title=node.row.dataset.openChat;
+      tile.setAttribute("aria-pressed",String(branchMode==="pick"?picked>=0:selected));
+      if(current)tile.setAttribute("aria-current","true");
+      tile.disabled=branchMode==="pick"&&picked<0&&branchPicks.length===2;
+      Object.assign(tile.style,{left:pos.x+"px",top:pos.y+"px",width:w+"px",height:h+"px"});
+      const meta=brElement("span","br-node-meta");
+      const kind=merged?"合并结论":node.sources.length?"分支":"起点";
+      meta.innerHTML=branchIcon(merged?"merge":node.sources.length?"branch":"root");
+      meta.append(document.createTextNode(current?kind+" · 当前":kind));
+      if(picked>=0)meta.append(brElement("span","br-ticket","来源 "+(picked+1)));
+      tile.append(meta,brElement("strong","",node.row.dataset.openChat));tiles.append(tile);
+    });
+  }
+  function applyBranchCamera() {
+    branchWorld.style.transform=`translate(${branchX}px,${branchY}px) scale(${branchScale})`;
+    document.getElementById("branchZoom").textContent=Math.round(branchScale*100)+"%";
+    branchView.querySelector('[data-br-action="minus"]').disabled=branchScale<=.2;
+    branchView.querySelector('[data-br-action="plus"]').disabled=branchScale>=2.5;
+  }
+  function fitBranchMap() {
+    const w=branchViewport.clientWidth,h=branchViewport.clientHeight;
+    if(!w||!h)return;
+    autoFitBranch=true;
+    branchScale=Math.min(w/branchWidth,h/branchHeight,1.14);
+    branchX=(w-branchWidth*branchScale)/2;branchY=(h-branchHeight*branchScale)/2;applyBranchCamera();
+  }
+  function zoomBranch(scale, prev, next=prev) {
+    const rect=branchViewport.getBoundingClientRect(), factor=Math.max(.2,Math.min(2.5,scale))/branchScale;
+    branchX=next.x-rect.left-(prev.x-rect.left-branchX)*factor;
+    branchY=next.y-rect.top-(prev.y-rect.top-branchY)*factor;
+    branchScale*=factor;autoFitBranch=false;applyBranchCamera();
+  }
+  function centerZoom(factor) {
+    const r=branchViewport.getBoundingClientRect();zoomBranch(branchScale*factor,{x:r.left+r.width/2,y:r.top+r.height/2});
+  }
+  function selectBranch(node) {
+    if(branchMode==="pick"){
+      if(branchPicks.includes(node))branchPicks=branchPicks.filter(n=>n!==node);
+      else if(branchPicks.length<2)branchPicks.push(node);
+    }else selectedBranch=node;
+    renderBranchPage();
+    document.querySelector('#branchNodes [data-node="'+node.id+'"]')?.focus({preventScroll:true});
+  }
+  branchViewport.addEventListener("click",e=>{
+    if(ignoreBranchClick&&e.detail){e.preventDefault();return;}
+    const button=e.target.closest("[data-node]");
+    if(button&&!button.disabled)selectBranch(graph.find(n=>n.id===Number(button.dataset.node)));
+  });
+  branchViewport.addEventListener("wheel",e=>{
+    e.preventDefault();zoomBranch(branchScale*Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.003),{x:e.clientX,y:e.clientY});
+  },{passive:false});
+  branchViewport.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    if(!branchPointers.size)ignoreBranchClick=false;
+    branchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
+    if(branchPointers.size===2)ignoreBranchClick=true;
+  });
+  branchViewport.addEventListener("pointermove",e=>{
+    const previous=branchPointers.get(e.pointerId);
+    if(!previous)return;
+    const now={...previous,x:e.clientX,y:e.clientY}, other=[...branchPointers].find(([id])=>id!==e.pointerId)?.[1];
+    if(other){
+      const dist=p=>Math.hypot(p.x-other.x,p.y-other.y);
+      const mid=p=>({x:(p.x+other.x)/2,y:(p.y+other.y)/2});
+      if(dist(previous)>1)zoomBranch(branchScale*dist(now)/dist(previous),mid(previous),mid(now));
+    }else{
+      if(!ignoreBranchClick&&Math.hypot(now.x-now.startX,now.y-now.startY)<5)return;
+      branchX+=now.x-previous.x;branchY+=now.y-previous.y;autoFitBranch=false;applyBranchCamera();
+    }
+    ignoreBranchClick=true;branchPointers.set(e.pointerId,now);
+    branchViewport.setPointerCapture(e.pointerId);branchViewport.classList.add("is-panning");
+  });
+  function releaseBranchPointer(e){
+    branchPointers.delete(e.pointerId);
+    if(!branchPointers.size)branchViewport.classList.remove("is-panning");
+  }
+  window.addEventListener("pointerup",releaseBranchPointer);
+  window.addEventListener("pointercancel",releaseBranchPointer);
+
+  function showBranchDetail() {
+    branchDetail.replaceChildren();
+    if(branchMode==="pick"){
+      const head=brElement("div","br-detail-head");
+      head.append(brElement("h3","","选择两个来源对话"));
+      branchDetail.append(head);
+      if(!branchPicks.length)branchDetail.append(brElement("p","br-muted","点图中的两个节点，比较它们的回答。"));
+      branchPicks.forEach((n,i)=>{
+        const line=brElement("div","br-pick");
+        line.append(brElement("b","",String(i+1)),brElement("span","",n.row.dataset.openChat));
+        brButton(line,"移除来源 "+(i+1),()=>selectBranch(n),"br-icon","close");branchDetail.append(line);
+      });
+      const actions=brElement("div","br-actions");branchDetail.append(actions);
+      const compare=brButton(actions,"比较所选对话",()=>{branchMode="review";renderBranchPage();});
+      compare.className="br-primary";compare.disabled=branchPicks.length!==2;
+      return;
+    }
+    const title = document.querySelector('#branchNodes [data-node="'+selectedBranch.id+'"] strong');
+    if(title && title.scrollHeight>title.clientHeight+1)branchDetail.append(brElement("h3","br-full-title",selectedBranch.row.dataset.openChat));
+    const n=selectedBranch, edges=n.sources, head=brElement("div","br-detail-head"), actions=brElement("div","br-actions");
+    head.append(brElement("h3","",edges.length===2?"合并来源":edges.length?"分出问题":"起始问题"));
+    brButton(head,"编辑标题",()=>{
+      const form=brElement("form"),input=brElement("input","br-input");
+      const buttons=brElement("div","br-actions");input.maxLength=60;input.value=n.row.dataset.openChat;input.setAttribute("aria-label","对话标题");
+      const save=brButton(buttons,"保存",()=>{},"br-primary");save.type="submit";
+      brButton(buttons,"取消",showBranchDetail);
+      input.oninput=()=>{save.disabled=!input.value.trim();};
+      form.onsubmit=e=>{e.preventDefault();if(!input.value.trim())return;renamePreviewChat(n.row,input.value.trim());renderBranchPage();};
+      form.append(input,buttons);branchDetail.replaceChildren(form);input.focus();input.select();
+    },"br-icon","edit");
+    branchDetail.append(head);
+    if(edges.length===2){
+      edges.forEach((s,i)=>{
+        const available=branchAvailable(s.node);
+        const button=brButton(branchDetail,available?s.node.row.dataset.openChat:"来源对话已删除",()=>leaveGraph(s.node.row,s.reply),"br-source","merge");
+        button.disabled=!available;button.setAttribute("aria-label",available?"查看来源 "+(i+1)+"："+s.node.row.dataset.openChat:"来源不可用");
+      });
+    }else{
+      const source=edges[0];
+      const first=branchMessages(n.row).find(m=>m.classList.contains("msg-user"))?.querySelector(".msg-body-text")?.textContent;
+      const excerpt=source?(branchAvailable(source.node)?source.question:branchInputs(n).length?"中间对话已删除":"来源对话已删除"):first;
+      if(excerpt)branchDetail.append(brElement("p","br-excerpt",excerpt));
+    }
+    branchDetail.append(actions);
+    brButton(actions,"打开对话",()=>leaveGraph(n.row),"br-primary","open");
+    if(edges.length===1 && branchAvailable(edges[0].node))brButton(actions,"查看分出位置",()=>leaveGraph(edges[0].node.row,edges[0].reply));
+  }
+  function showBranchReview() {
+    branchReview.replaceChildren();
+    const form=brElement("form","br-review-form"),fields=[];
+    form.append(brElement("h3","","合并对话"));
+    branchPicks.forEach((node,i)=>{
+      const article=brElement("section"), label=brElement("label");
+      const check=brElement("input");check.type="checkbox";check.checked=true;
+      label.append(check,document.createTextNode(" "+node.row.dataset.openChat));
+      const text=brElement("textarea"), reply=branchReplyList(node.row).at(-1);
+      const original=reply?.querySelector(".ai-prose")?.textContent.trim()||"";
+      text.value=original;text.setAttribute("aria-label","来源 "+(i+1)+" 的结论");
+      const refs=brElement("details");refs.append(brElement("summary","","查看原文"),brElement("blockquote","",original));
+      article.append(label,text,refs);form.append(article);fields.push({check,text,reply,node});
+    });
+    const label=brElement("label","","新对话标题"),input=brElement("input","br-input");input.maxLength=60;
+    input.value=branchPicks.map(n=>n.row.dataset.openChat).join("与").slice(0,60);
+    label.append(input);form.append(label);
+    const actions=brElement("div","br-actions");form.append(actions);
+    const save=brButton(actions,"创建合并对话",()=>{},"br-primary");save.type="submit";
+    brButton(actions,"返回选取",()=>{branchMode="pick";renderBranchPage();});
+    function reconcile(){save.disabled=!input.value.trim()||!fields.some(f=>f.check.checked&&f.text.value.trim());}
+    form.addEventListener("input",reconcile);reconcile();
+    form.onsubmit=e=>{
+      e.preventDefault();if(save.disabled)return;
+      const edges=fields.map(f=>branchSource(f.node,f.reply));
+      const body=fields.filter(f=>f.check.checked&&f.text.value.trim()).map(f=>f.text.value.trim()).join("\n\n");
+      const node=addBranch(graph,input.value.trim(),edges,brAnswerView(input.value.trim(),body));
+      renderHub();leaveGraph(node.row);
+    };
+    branchReview.append(form);
+  }
+  function renderBranchPage() {
+    branchReview.hidden=branchMode!=="review";
+    branchView.querySelector(".br-layout").hidden=!branchReview.hidden;
+    const toggle=branchView.querySelector('[data-br-action="merge"]');
+    const available=graph.filter(branchAvailable);
+    toggle.hidden=branchMode==="review" || (branchMode==="browse"&&available.length<2);
+    toggle.innerHTML=branchMode==="pick"?"取消选取":branchIcon("merge")+"合并对话";
+    branchView.querySelector('[data-br-action="back"]').setAttribute("aria-label",branchMode==="review"?"返回选取":branchMode==="pick"?"返回分支图":"返回学习室");
+    if(branchMode==="review"){showBranchReview();return;}
+    drawBranchMap();showBranchDetail();if(autoFitBranch)fitBranchMap();
+  }
+  function openGraph(row) {
+    if(!row)return;
+    if(row!==currentChatRow)enterPreviewChat(row);
+    const node=branchNodeFor(row);
+    graph=node.family;selectedBranch=node;branchPicks=[];branchMode="browse";autoFitBranch=true;
+    setView("branch");
+    if(!history.state?.nautilusBranch)history.pushState({nautilusBranch:true},"");
+    renderBranchPage();requestAnimationFrame(fitBranchMap);
+    branchView.focus({preventScroll:true});
+  }
+  function expandGraph(on) {
+    if(on){
+      branchWide.append(branchView);branchWide.showModal();
+    }else if(branchWide.open){
+      branchWide.close();branchHome.insertBefore(branchView,document.getElementById("deletionEffects"));
+    }
+    const expand=branchView.querySelector('[data-br-action="expand"]');
+    expand.setAttribute("aria-label",on?"收起画布":"展开画布");expand.title=expand.getAttribute("aria-label");
+    autoFitBranch=true;
+  }
+  function finishGraphNav(target) {
+    expandGraph(false);branchPointers.clear();
+    if(target?.row)enterPreviewChat(target.row);else setView("room");
+    if(target?.reply?.isConnected)requestAnimationFrame(()=>{
+      target.reply.scrollIntoView({block:"center"});
+      target.reply.classList.remove("br-source-focus");void target.reply.offsetWidth;target.reply.classList.add("br-source-focus");
+    });
+    else moreButton.focus({preventScroll:true});
+  }
+  function leaveGraph(row,reply) {
+    pendingBranchNav={row,reply};
+    if(history.state?.nautilusBranch)history.back();
+    else {finishGraphNav(pendingBranchNav);pendingBranchNav=null;}
+  }
+  function backInGraph() {
+    if(branchMode==="review"){branchMode="pick";renderBranchPage();return true;}
+    if(branchMode==="pick"){branchMode="browse";branchPicks=[];renderBranchPage();return true;}
+    if(branchWide.open){expandGraph(false);return true;}
+    return false;
+  }
+  window.addEventListener("popstate",()=>{
+    if(state.view!=="branch")return;
+    if(!pendingBranchNav && backInGraph()){history.pushState({nautilusBranch:true},"");return;}
+    finishGraphNav(pendingBranchNav);pendingBranchNav=null;
+  });
+  function graphBack(){if(!backInGraph())leaveGraph();}
+  branchWide.addEventListener("cancel",e=>{e.preventDefault();graphBack();});
+  branchView.addEventListener("click",e=>{
+    const action=e.target.closest("[data-br-action]")?.dataset.brAction;
+    if(action==="back")graphBack();
+    if(action==="minus")centerZoom(1/1.2);
+    if(action==="plus")centerZoom(1.2);
+    if(action==="fit")fitBranchMap();
+    if(action==="expand")expandGraph(!branchWide.open);
+    if(action==="merge"){
+      branchMode=branchMode==="pick"?"browse":"pick";branchPicks=[];renderBranchPage();
+    }
+  });
+  new ResizeObserver(()=>{
+    if(state.view!=="branch"||!graph)return;
+    const wide=branchView.clientWidth>=700;
+    if(wide!==branchView.classList.contains("is-landscape")){
+      branchView.classList.toggle("is-landscape",wide);autoFitBranch=true;
+      if(branchMode!=="review")drawBranchMap();
+    }
+    if(autoFitBranch)fitBranchMap();
+  }).observe(branchViewport);
+  function openGraphSample() {
+    const row=historyRows().find(r=>r.dataset.hubKey==="rate")||currentChatRow||historyRows()[0];
+    if(!row){setView("hub");return;}
+    if(row!==currentChatRow)enterPreviewChat(row);
+    // Show an actual branch as the current conversation on the direct review route.
+    const root=branchNodeFor(row);
+    openGraph(root.family.find(n=>n.sources.length===1&&branchAvailable(n))?.row||row);
+  }
+  document.getElementById("previewBranches").onclick=openGraphSample;
+
   /* Update rail path indicator */
   function syncTrail() {
     document.getElementById("navToRoom").classList.toggle("is-accent", state.view === "room" || state.view === "hub");
@@ -5862,11 +6372,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     clearTimeout(toastTimer);
     phoneToast.classList.remove("is-show");
     state.view = next;
-    for (const [name, view] of Object.entries({hub:hubView, room:roomView, typo:typoView, providers:providersView, result:resultView})) {
+    for (const [name, view] of Object.entries({hub:hubView, room:roomView, typo:typoView, providers:providersView, result:resultView, branch:branchView})) {
       view.inert = name !== next;
       view.classList.toggle("is-hidden", view.inert);
     }
     resultView.hidden = next !== "result";
+    branchView.hidden = next !== "branch";
     syncThinkingPlayback();
     phoneScreen.classList.toggle("is-night-view", next === "typo" && state.typoNight);
     if (next === "providers") {
@@ -6302,7 +6813,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     acts.innerHTML = `
       <button type="button" aria-label="复制" data-toast="已复制回复"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
       <button type="button" aria-label="重新生成" data-toast="重新生成回答"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-      <button type="button" aria-label="分支" data-toast="从此消息创建分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
+      <button type="button" aria-label="分支"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M8.5 6H13a5 5 0 0 1 5 2"/></svg></button>
     `;
     turn.art.appendChild(acts);
     syncComposerActionButtons();
@@ -7602,6 +8113,7 @@ for h in (0.1, 0.01, 0.001):
   /* Keyboard Escape closes active overlay */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (state.view === "branch") { e.preventDefault(); graphBack(); return; }
     if (state.view === "result") { setView("room"); return; }
     if (shareOverlay.classList.contains("is-open")) { shareOverlay.classList.remove("is-open"); return; }
     if (anchoredMenu.classList.contains("is-open")) { closeAnchoredMenu(); return; }
@@ -7623,6 +8135,7 @@ for h in (0.1, 0.01, 0.001):
   requestAnimationFrame(() => {
     scrollRoomFollowBottom(false);
     syncHeaderByScroll(true);
+    if (location.hash === "#branch-map") openGraphSample();
     if (location.hash === "#delete-motion") document.getElementById("demoDissolve").click();
     if (location.hash === "#menu-original" || location.hash === "#menu-revised") {
       document.querySelector('[data-menu-version="' + location.hash.slice(6) + '"]').click();
