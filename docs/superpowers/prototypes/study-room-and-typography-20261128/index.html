@@ -560,9 +560,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .hub-new-btn {
   display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:8px;
-  background:var(--slate-deep);color:#fff;
+  background:var(--red);color:#fff;
 }
-.hub-new-btn:active {background:var(--slate-ink);}
+.hub-new-btn:active {background:color-mix(in srgb,var(--red) 84%,black);}
 .hub-icon:active {background:#e1eaf0;}
 .hub-head-tools { display: flex; align-items: center; gap: 5px; }
 .hub-icon { display: inline-grid; place-items: center; width: 36px; height: 40px; flex: none; color: #466077; border-radius: 5px; }
@@ -577,13 +577,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-search-box { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 6px; background: #f1f4f6; color: #617480; }
 .hub-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
 .hub-categories { margin: 3px 14px 0 18px; display: flex; align-items: center; border-bottom: 1px solid #dfe6eb; }
-.hub-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; align-items: stretch; overflow-x: auto; }
+.hub-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; }
 .hub-categories button:is([data-hub-category],[data-hub-collection]) { position: relative; flex: none; white-space: nowrap; min-height: 43px; color: #556875; font-size: 12.5px; }
 .hub-categories button[aria-pressed="true"] { font-weight: 650; color: #18374c; }
 .hub-categories button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--red); }
 .hub-categories > .hub-icon {margin-left:2px;width:36px;height:43px;}
-.hub-collections {display:flex;flex:none;align-items:stretch;position:relative;padding-left:3px;}
-.hub-collections::before {content:"";position:absolute;left:0;top:13px;bottom:13px;width:1px;background:#dfe6eb;}
+.hub-collections {display:flex;flex:none;align-items:stretch;}
 .hub-collections button {display:grid;place-items:center;width:36px;padding:0;}
 .hub-collection-icon {width:19px;height:19px;color:var(--slate-deep);}
 .hub-collections button[aria-pressed="true"]::after {inset-inline:4px;}
@@ -3739,10 +3738,7 @@ thinking-glyph {
           <div class="hub-head-tools">
             <button type="button" class="hub-icon" id="hubFilter" aria-label="筛选与排序" title="筛选与排序" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></button>
             <button type="button" class="hub-new-btn" id="hubNewBtn" aria-label="新对话" title="新对话">
-              <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.7"/>
-                <path d="m10 14 1-4 6-6 3 3-6 6z" fill="currentColor"/><path d="m18 3 1-1a1.2 1.2 0 0 1 1.7 0L22 3.3a1.2 1.2 0 0 1 0 1.7l-1 1z" fill="#ff927b"/>
-              </svg>
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
         </header>
@@ -5846,6 +5842,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         if([...categories].some(([id,name])=>id!==editingCategory && name===value))return "已有同名分类";
         const id=editingCategory||("cat-"+Date.now().toString(36));
         categories.set(id,value);renderHub();saveHub();menuBack();
+        if(!editingCategory)hubTabs.scrollLeft=hubTabs.scrollWidth;
       });
     } else if(key==="hubCategoryDelete"){
       menuCopy("删除「"+categories.get(editingCategory)+"」？对话会保留。");
@@ -8038,7 +8035,33 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       if(neighbor){moveRelative(row,neighbor);row.focus({preventScroll:true});}
     }
   });
+  // Touch and horizontal trackpad gestures scroll natively. Mouse drags must not activate a tab.
+  let tabDrag=null, suppressTabClick=false;
+  hubTabs.addEventListener("pointerdown",e=>{
+    suppressTabClick=false;
+    if(e.pointerType!=="mouse" || e.button!==0 || hubTabs.scrollWidth<=hubTabs.clientWidth)return;
+    tabDrag={pointer:e.pointerId,x:e.clientX,scroll:hubTabs.scrollLeft};
+    e.target.setPointerCapture(e.pointerId);
+  });
+  hubTabs.addEventListener("pointermove",e=>{
+    if(tabDrag?.pointer!==e.pointerId)return;
+    const dx=e.clientX-tabDrag.x;
+    if(!suppressTabClick && Math.abs(dx)<5)return;
+    suppressTabClick=true;
+    hubTabs.scrollLeft=tabDrag.scroll-dx;
+  });
+  hubTabs.addEventListener("lostpointercapture",e=>{
+    if(tabDrag?.pointer===e.pointerId)tabDrag=null;
+  });
+  hubTabs.addEventListener("wheel",e=>{
+    if(e.ctrlKey || e.shiftKey || Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+    const before=hubTabs.scrollLeft;
+    const unit=e.deltaMode===1 ? 16 : e.deltaMode===2 ? hubTabs.clientWidth : 1;
+    hubTabs.scrollLeft=before+e.deltaY*unit;
+    if(hubTabs.scrollLeft!==before)e.preventDefault();
+  },{passive:false});
   hubTabs.addEventListener("click",e=>{
+    if(suppressTabClick && e.detail){suppressTabClick=false;return;}
     const btn=e.target.closest("[data-hub-category]");if(!btn)return;
     prefs.categories=btn.dataset.hubCategory?[btn.dataset.hubCategory]:[];
     switchCollection("inbox");
