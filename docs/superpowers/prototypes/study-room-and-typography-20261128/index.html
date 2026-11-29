@@ -559,93 +559,63 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   letter-spacing: 0.02em;
 }
 .hub-new-btn {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 18px 0 20px;
-  background: var(--red);
-  color: var(--red);
-  font-size: 13.5px;
-  font-weight: 700;
-  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  transition: transform 160ms var(--spring-pop);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 11px; font-size: 13px; font-weight: 600;
+  color: var(--slate-deep); background: #edf3f7; border-radius: 6px;
 }
-.hub-new-btn::before {
-  content: "";
-  position: absolute;
-  inset: 1.5px;
-  z-index: -1;
-  background: #ffffff;
-  clip-path: polygon(10px 0, 93% 0, 97% 45%, calc(100% - 10px) 100%, 0 100%);
-}
-.hub-new-btn:active { transform: scale(0.95); }
-
-.hub-search-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 20px 12px;
-}
-.hub-search-box {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 13px;
-}
-.hub-search-box input {
-  width: 100%; border: 0; outline: none; background: transparent; color: var(--ink);
-}
-.hub-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 2px 20px 104px;
-  list-style: none;
-  margin: 0;
-}
-.hub-item {
-  border-bottom: 1px solid #e7edf2;
-}
-.hub-item button {
-  width: 100%;
-  padding: 15px 4px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  transition: background 140ms ease, transform 140ms ease;
-}
-.hub-item button:active { background: #f4f8fb; transform: scale(0.99); }
-.hub-item strong {
-  display: block;
-  font-size: 15.5px;
-  font-weight: 600;
-  color: var(--ink);
-  margin-bottom: 4px;
-}
-.hub-item small {
-  display: block;
-  font-size: 12px;
-  color: var(--muted);
-}
-.hub-item .hub-tag {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 1px 6px;
-  background: rgba(37, 85, 122, 0.09);
-  color: var(--slate-deep);
-  font-size: 10.5px;
-  font-weight: 600;
-}
+.hub-new-btn:active, .hub-icon:active { background: #e1eaf0; }
+.hub-head-tools { display: flex; align-items: center; gap: 5px; }
+.hub-icon { display: inline-grid; place-items: center; width: 36px; height: 40px; flex: none; color: #466077; border-radius: 5px; }
+.hub-icon[aria-pressed="true"] { background: #eaf2f7; }
+#hubView .hub-header { padding: 13px 17px 9px 20px; }
+#hubView .hub-title h2 { font-size: 24px; letter-spacing: -.035em; }
+.hub-search-row { padding: 3px 18px 0; }
+.hub-search-box { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 6px; background: #f1f4f6; color: #617480; }
+.hub-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
+.hub-categories { margin: 3px 14px 0 18px; display: flex; align-items: center; border-bottom: 1px solid #dfe6eb; }
+.hub-tabs { flex: 1; min-width: 0; display: flex; gap: 18px; align-items: stretch; overflow-x: auto; }
+.hub-tabs button { position: relative; flex: none; white-space: nowrap; min-height: 43px; color: #556875; font-size: 12.5px; }
+.hub-tabs button[aria-pressed="true"] { font-weight: 650; color: #18374c; }
+.hub-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--red); }
+.hub-categories > .hub-icon { margin-left: 5px; border-radius: 0; border-left: 1px solid #e2e9ee; height: 27px; }
+.hub-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 18px 108px; list-style: none; }
+.hub-item { position: relative; margin: 0; background: white; border-bottom: 1px solid #e6ebee; }
+.hub-item[hidden], .hub-empty[hidden], .hub-sortbar[hidden], .hub-undo[hidden] { display: none; }
+.hub-item [data-open-chat] { display: block; width: 100%; padding: 15px 2px 13px calc(2px + var(--reveal, 0px) + var(--swipe-gap, 0px)); text-align: left; background: #fff; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.hub-item [data-open-chat]:active { background: #f6f8fa; }
+.hub-row-head { display: flex; align-items: baseline; gap: 8px; }
+.hub-row-head strong, .hub-row-tags { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-row-head strong { flex: 1; font-size: 15px; font-weight: 600; color: #182a38; }
+.hub-row-head time { flex: none; font-size: 11px; color: #617583; font-variant-numeric: tabular-nums; }
+.hub-row-tags { display: block; min-height: 16px; margin-top: 5px; color: #5b7080; font-size: 11.5px; }
+.hub-pin { display: inline-block; width: 12px; height: 12px; margin-right: 5px; color: var(--slate-deep); }
+.hub-swipe-trash { position: absolute; left: 0; inset-block: 0; width: 100%; display: flex; align-items: center; padding-left: 18px; color: #fff; background: #c83a31; clip-path: inset(0 calc(100% - var(--reveal, 0px)) 0 0); pointer-events: none; }
+.hub-item.is-swiping, .hub-item.is-revealed { --swipe-gap: 7px; overflow: clip; }
+.hub-item:not(.is-swiping) [data-open-chat] { transition: padding-left 150ms ease-out; }
+.hub-item.is-revealed .hub-swipe-trash { pointer-events: auto; }
+.hub-item.is-armed .hub-swipe-trash { background: #b42b25; }
+.hub-item:not(.is-swiping) .hub-swipe-trash { transition: clip-path 150ms ease-out; }
+.hub-item.is-dragging { z-index: 2; box-shadow: 0 5px 16px #1c354323; }
+.hub-sortbar, .hub-undo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.hub-sortbar { margin: 5px 18px 0; font-size: 12px; color: #496478; }
+.hub-sortbar button { min-height: 36px; padding: 0 7px; color: var(--slate-deep); font-weight: 600; }
+.hub-grip { display: none; width: 38px; align-self: stretch; align-items: center; justify-content: center; color: #687e8c; cursor: grab; }
+.hub-view.is-reordering .hub-item { display: flex; }
+.hub-view.is-reordering .hub-item[hidden] { display: none; }
+.hub-view.is-reordering [data-open-chat] { flex: 1; min-width: 0; touch-action: none; }
+.hub-view.is-reordering .hub-grip { display: flex; touch-action: none; }
+.hub-undo { position: absolute; z-index: 32; left: 18px; right: 18px; bottom: 88px; padding: 4px 12px; border-radius: 5px; background: #203847; color: white; font-size: 13px; }
+.hub-undo button { min-height: 36px; color: #fff; font-weight: 650; }
+.hub-empty { position: absolute; top: 42%; left: 15px; right: 15px; text-align: center; pointer-events: none; color: #677c8a; font-size: 14px; }
+.room-menu-box[data-depth="chat-actions"] { width: min(184px, calc(100% - 24px)); }
+.room-menu-box .hub-danger { color: #bb3129; }
+.room-menu-box .hub-danger svg { color: inherit; }
+.hub-menu-label { margin: 12px 8px 5px; color: #657680; font-size: 12px; }
+.hub-choices { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 6px 5px; }
+.hub-choices button { border-radius: 4px; min-height: 34px; padding: 4px 8px; background: #f2f5f7; font-size: 12px; }
+.hub-choices [aria-pressed="true"] { background: #dfeaf1; color: #234c66; }
+.hub-form-error { color: #a92920; font-size: 12px; margin: 4px 8px; }
+@media (prefers-reduced-motion:reduce) { .hub-item .hub-swipe-trash { transition: none; } }
 
 /* Authentic C-2 Bottom 4-Tab Dock on Hub */
 .hub-dock-wrap {
@@ -3455,7 +3425,7 @@ thinking-glyph {
 .room-menu-branch { margin: 14px 8px; padding-left: 14px; border-left: 2px solid #476983; }
 .room-menu-branch > small { color: #596e7e; }
 .room-menu-branch > p { margin: 4px 0; }
-.room-hub-manage { min-height: 38px; padding: 0 8px; color: #345d80; font-size: 13px; }
+
 
 @media (max-width: 820px) {
   .room-review-device { order: -1; }
@@ -3570,22 +3540,33 @@ thinking-glyph {
       <section class="app-view hub-view is-hidden" id="hubView" aria-label="学习室入口">
         <header class="hub-header">
           <div class="hub-title"><i aria-hidden="true"></i><h2>学习室</h2></div>
-          <button type="button" class="hub-new-btn" id="hubNewBtn">新的学习 ＋</button>
+          <div class="hub-head-tools">
+            <button type="button" class="hub-icon" id="hubFilter" aria-label="筛选与排序" title="筛选与排序" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></button>
+            <button type="button" class="hub-new-btn" id="hubNewBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></svg>新对话</button>
+          </div>
         </header>
         <div class="hub-search-row">
           <label class="hub-search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="hubSearchInput" placeholder="查找对话" aria-label="查找对话" />
           </label>
-          <button type="button" class="room-hub-manage" id="hubManageBtn" aria-haspopup="dialog" aria-controls="roomMenuBox" aria-expanded="false">管理对话</button>
         </div>
+        <div class="hub-categories">
+          <div class="hub-tabs" id="hubTabs" role="group" aria-label="按内容分类"></div>
+          <button type="button" class="hub-icon" id="hubCategoryManager" aria-label="管理分类" title="管理分类" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 13h6m-3-3v6"/></svg></button>
+        </div>
+        <div id="hubSortbar" class="hub-sortbar" hidden><span>拖动调整顺序</span><button type="button" id="hubSortDone">完成</button></div>
         <ul class="hub-list" id="hubList">
-          <li class="hub-item"><button type="button" data-open-chat="理解变化率"><div><strong>理解变化率</strong><small><span class="hub-tag">微积分</span>今天 23:18</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
-          <li class="hub-item"><button type="button" data-result-task data-open-chat="变化率随堂练习"><div><strong>变化率随堂练习</strong><small><span class="hub-tag">任务学习</span>今天</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
-          <li class="hub-item"><button type="button" data-open-chat="向量的点积与投影"><div><strong>向量的点积与投影</strong><small><span class="hub-tag">线性代数</span>昨天</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
-          <li class="hub-item"><button type="button" data-open-chat="Python 列表负索引"><div><strong>Python 列表负索引</strong><small>周四</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
-          <li class="hub-item"><button type="button" data-open-chat="电磁感应与楞次定律"><div><strong>电磁感应与楞次定律</strong><small><span class="hub-tag">物理</span>11月24日</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="rate" data-open-chat="理解变化率"><strong>理解变化率</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="exercise" data-open-chat="变化率随堂练习" data-result-task><strong>变化率随堂练习</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="gradient" data-open-chat="梯度下降与学习率"><strong>梯度下降与学习率</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="vector" data-open-chat="向量的点积与投影"><strong>向量的点积与投影</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="python" data-open-chat="Python 列表负索引"><strong>Python 列表负索引</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="physics" data-open-chat="电磁感应与楞次定律"><strong>电磁感应与楞次定律</strong><small></small></button></li>
+          <li class="hub-item"><button type="button" data-hub-key="week" data-open-chat="下周的学习安排"><strong>下周的学习安排</strong><small></small></button></li>
         </ul>
+        <p class="hub-empty" id="hubEmpty" hidden>没有符合条件的对话</p>
+        <div class="hub-undo" id="hubUndo" hidden><span role="status">已删除对话</span><button type="button">撤销</button></div>
         <div class="hub-dock-wrap" aria-label="主导航">
           <div class="hub-dock-frame">
             <div class="hub-dock">
@@ -5099,7 +5080,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const menuLayer = document.getElementById("roomMenuLayer");
   const menuBox = document.getElementById("roomMenuBox");
   const moreButton = document.getElementById("roomMoreBtn");
-  const manageButton = document.getElementById("hubManageBtn");
   const compareButtons = document.querySelectorAll("[data-menu-version]");
   let menuVersion = "revised";
   let menuAnchor = moreButton;
@@ -5121,13 +5101,265 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     check: '<path d="m4.5 12.5 4.5 4.5L19.5 6.5"/>', rename: '<path d="m4 16-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/>',
     delete: '<path d="M3 6h18M9 6V3h6v3m-10 0 1 14h12l1-14m-9 4v6m4-6v6"/>'
   };
+  const hubList = document.getElementById("hubList");
+  const hubTabs = document.getElementById("hubTabs");
+  const hubSearch = document.getElementById("hubSearchInput");
+  const hubSortbar = document.getElementById("hubSortbar");
+  const hubUndo = document.getElementById("hubUndo");
+  const hubKey = "nautilus.studyRoomPreview.organization.v1";
+  const startingCategories = { ai:"AI学习", math:"数学学习", code:"编程学习", plan:"学习安排", calculus:"微积分", algebra:"线性代数", physics:"物理" };
+  const hubIconPaths = {
+    pin:'<path d="m8 3 9 0-2 5 3 4v2H6v-2l4-4zM12 14v7"/>',
+    category:'<path d="M3 7.5h7l2-3h4l2 3h3v12H3z"/><path d="M9 13h6"/>',
+    reorder:'<path d="M8 5v14m-4-4 4 4 4-4M14 6h7m-7 5h5m-5 5h3"/>',
+    grip:'<path d="M5 8h14M5 12h14M5 16h14"/>'
+  };
+  Object.assign(iconPaths, hubIconPaths);
+  const seedMeta = {
+    rate:["普通学习",["math","calculus"],0], exercise:["任务学习",["math"],0],
+    gradient:["普通学习",["ai","math"],1], vector:["普通学习",["math","algebra"],1],
+    python:["普通学习",["code"],3], physics:["普通学习",["physics"],5], week:["规划对话",["plan"],6]
+  };
+  const dayMs = 86400000;
+  const hubBaseTime = Date.now();
+  const sorts = {recent:"最近聊天", oldest:"最早聊天", newest:"最近创建", first:"最早创建", manual:"手动排序"};
+  let savedHub = {};
+  try { savedHub = JSON.parse(localStorage.getItem(hubKey) || "{}") || {}; } catch {}
+  const categories = new Map(Object.entries(savedHub.categories || startingCategories));
+  const hubData = new WeakMap();
+  const fixtureRecords = savedHub.rows || {};
+  const prefs = Object.assign({ categories:[], types:[], days:0, sort:"recent" }, savedHub.prefs);
+  prefs.categories = prefs.categories.filter(id => categories.has(id));
+  let pendingCategories = new Set();
+  let editingCategory = null;
+  let gesture = null, revealed = null, undoDelete = null, undoTimer = 0;
+  let suppressClick = false;
+
+  function saveHub() {
+    for (const row of historyRows()) {
+      const item = hubData.get(row);
+      if (!item?.seed) continue;
+      fixtureRecords[item.seed] = {name:row.dataset.openChat, categories:item.categories, pinned:item.pinned, rank:item.rank};
+    }
+    try { localStorage.setItem(hubKey,JSON.stringify({categories:Object.fromEntries(categories),rows:fixtureRecords,prefs})); } catch {}
+  }
+  function decorateChat(row, meta) {
+    const li = row.closest("li");
+    hubData.set(row,meta);
+    row.setAttribute("aria-haspopup","dialog");
+    row.innerHTML = '<span class="hub-row-head"><strong></strong><time></time></span><small class="hub-row-tags"></small>';
+    const trash = document.createElement("button");
+    trash.type = "button";
+    trash.className = "hub-swipe-trash";
+    trash.tabIndex = -1;
+    trash.setAttribute("aria-label","删除对话");
+    trash.setAttribute("aria-hidden","true");
+    trash.innerHTML = menuIcon("delete");
+    trash.querySelector("svg").style.color = "inherit";
+    const grip = document.createElement("button");
+    grip.type = "button";
+    grip.className = "hub-grip";
+    grip.setAttribute("aria-label","移动位置");
+    grip.innerHTML = menuIcon("grip");
+    li.append(grip,trash);
+  }
+  function renderHub() {
+    const query = hubSearch.value.trim().toLocaleLowerCase();
+    const rows = historyRows().sort((a,b)=>{
+      const x=hubData.get(a), y=hubData.get(b);
+      if (x.pinned !== y.pinned) return Number(y.pinned)-Number(x.pinned);
+      if (prefs.sort==="recent") return y.last-x.last || x.rank-y.rank;
+      if (prefs.sort==="oldest") return x.last-y.last || x.rank-y.rank;
+      if (prefs.sort==="newest") return y.created-x.created || x.rank-y.rank;
+      if (prefs.sort==="first") return x.created-y.created || x.rank-y.rank;
+      return x.rank-y.rank;
+    });
+    const start = new Date(); start.setHours(0,0,0,0);
+    start.setDate(start.getDate() - (prefs.days || 1) + 1);
+    let count = 0;
+    for (const row of rows) {
+      const item = hubData.get(row), li = row.closest("li");
+      row.querySelector("strong").textContent=row.dataset.openChat;
+      const tags = item.categories.map(id=>categories.get(id)).filter(Boolean);
+      const detail = [item.type==="普通学习" ? "" : item.type, ...tags].filter(Boolean).join(" · ");
+      row.querySelector("small").textContent = detail;
+      const time = new Date(item.last), today = new Date();
+      row.querySelector("time").textContent = time.toDateString()===today.toDateString() ? time.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}) : time.toLocaleDateString("zh-CN",{month:"numeric",day:"numeric"});
+      if (item.pinned) row.querySelector("strong").insertAdjacentHTML("afterbegin",menuIcon("pin","hub-pin"));
+      li.hidden = !row.dataset.openChat.toLocaleLowerCase().includes(query)
+        || (prefs.categories.length>0 && !prefs.categories.some(id=>item.categories.includes(id)))
+        || (prefs.types.length>0 && !prefs.types.includes(item.type))
+        || (prefs.days>0 && item.last < start.getTime());
+      if (!li.hidden) count++;
+    }
+    // Move only rows that changed order. Exiting rows retain their space until the dust settles.
+    if (!hubList.querySelector("[data-removing]")) {
+      rows.forEach((row,i)=>{ const li=row.closest("li"); if(hubList.children[i]!==li)hubList.insertBefore(li,hubList.children[i]||null); });
+    }
+    document.getElementById("hubEmpty").hidden = !!count;
+    const tabScroll = hubTabs.scrollLeft;
+    hubTabs.replaceChildren();
+    for (const [id,name] of [["", "全部"], ...categories]) {
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=name;
+      button.dataset.hubCategory=id;
+      button.setAttribute("aria-pressed",String(id ? prefs.categories.includes(id) : !prefs.categories.length));
+      hubTabs.append(button);
+    }
+    hubTabs.scrollLeft=tabScroll;
+    document.getElementById("hubFilter").setAttribute("aria-pressed",String(!!prefs.days || !!prefs.types.length || prefs.sort!=="recent"));
+  }
+
+  function initHub() {
+    const rows=historyRows();
+    rows.forEach((row,i)=>{
+      const seed=row.dataset.hubKey, old=fixtureRecords[seed];
+      if(old?.deleted){row.closest("li").remove();return;}
+      const [type, ids, age]=seedMeta[seed];
+      if(old?.name)row.dataset.openChat=old.name;
+      const last=hubBaseTime-age*dayMs-i*60000;
+      decorateChat(row,{seed,type,categories:(old?.categories||ids).filter(id=>categories.has(id)),pinned:!!old?.pinned,rank:old?.rank??i,last,created:last-(9-i)*dayMs});
+    });
+    if(!currentChatRow.isConnected)currentChatRow=null;
+    if(currentChatRow)roomTitleText.textContent=currentChatRow.dataset.openChat;
+    renderHub();
+  }
+  function closeSwipe() {
+    if(!revealed)return;
+    revealed.classList.remove("is-swiping","is-revealed","is-armed");
+    revealed.style.removeProperty("--reveal");
+    const trash=revealed.querySelector(".hub-swipe-trash");
+    trash.setAttribute("aria-hidden","true"); trash.tabIndex=-1;
+    revealed=null;
+  }
+  function canDeleteChat(row) { return row!==currentChatRow || !state.activeTurn; }
+  function removeHubChat(row) {
+    if (!canDeleteChat(row)) { closeSwipe(); showToast("请先停止这条对话的回答"); return; }
+    hideRoomMenu(false);
+    const li=row.closest("li"), meta=hubData.get(row);
+    if(!li?.isConnected || !meta)return;
+    // Preserve the exact revealed surface, including its red delete action.
+    const exit=li.cloneNode(true), next=li.nextElementSibling;
+    closeSwipe();
+    if(row===currentChatRow)enterPreviewChat(null,"hub");
+    li.replaceWith(exit);
+    if(meta.seed)fixtureRecords[meta.seed]={deleted:true};
+    dissolveDeletedRow(exit).then(renderHub);
+    saveHub();
+    clearTimeout(undoTimer);
+    undoDelete=()=>{
+      if(exit.isConnected)exit.replaceWith(li);
+      else hubList.insertBefore(li,next?.isConnected?next:null);
+      renderHub(); saveHub();
+    };
+    hubUndo.hidden=false;
+    undoTimer=setTimeout(()=>{hubUndo.hidden=true;undoDelete=null;},6500);
+  }
+  function reorderMode(on) {
+    closeSwipe(); hubView.classList.toggle("is-reordering",on); hubSortbar.hidden=!on;
+    if(on && prefs.sort!=="manual"){
+      historyRows().forEach((row,i)=>{hubData.get(row).rank=i;});
+      prefs.sort="manual"; prefs.hasManual=true; saveHub();
+    }
+    renderHub();
+  }
+  function moveRelative(row, target) {
+    const ordered=historyRows(), from=ordered.indexOf(row), to=ordered.indexOf(target);
+    if(from===to || to<0 || from<0 || hubData.get(row).pinned!==hubData.get(target).pinned)return;
+    ordered.splice(from,1); ordered.splice(to,0,row);
+    ordered.forEach((r,i)=>hubData.get(r).rank=i);
+    renderHub(); saveHub();
+  }
+  function toggleValue(list,value) { return list.includes(value)?list.filter(v=>v!==value):[...list,value]; }
+  function hubForm(initial, label, commit) {
+    const form=document.createElement("form"),input=document.createElement("input"),error=document.createElement("p");
+    input.value=initial; input.setAttribute("aria-label",label);input.placeholder=label;
+    error.className="hub-form-error";error.setAttribute("role","status");
+    form.append(input,error);menuBox.append(form);
+    const save=menuRow(form,"保存",()=>{},null,"check");save.type="submit";
+    form.onsubmit=e=>{e.preventDefault();const value=input.value.trim();
+      if(!value){error.textContent="请输入"+label;return;}
+      error.textContent=commit(value)||"";
+    };
+    requestAnimationFrame(()=>{if(input.isConnected)input.focus({preventScroll:true});});
+  }
+  function hubChoices(label, entries, selected, apply) {
+    const heading=menuCopy(label);heading.className="hub-menu-label";
+    const box=document.createElement("div");box.className="hub-choices";menuBox.append(box);
+    for(const [value,name] of entries){
+      const button=document.createElement("button");button.type="button";button.textContent=name;
+      button.setAttribute("aria-pressed",String(selected(value)));
+      button.onclick=()=>{apply(value);renderHub();saveHub();renderRoomMenu();};
+      box.append(button);
+    }
+  }
+  function renderHubPanel(key) {
+    const row=historyTarget, item=hubData.get(row);
+    if(key==="hubRow"){
+      menuRow(menuBox,item.pinned?"取消置顶":"置顶",()=>{item.pinned=!item.pinned;hideRoomMenu();renderHub();saveHub();},"pin");
+      menuRow(menuBox,"调整分类",()=>{pendingCategories=new Set(item.categories);pushMenu("hubAssign");},"category");
+      menuRow(menuBox,"调整顺序",()=>{hideRoomMenu();reorderMode(true);},"reorder");
+      menuRow(menuBox,"重命名",()=>pushMenu("rename"),"rename");
+      const del=menuRow(menuBox,"删除",()=>pushMenu("delete"),"delete");del.classList.add("hub-danger");del.disabled=!canDeleteChat(row);
+    } else if(key==="hubAssign"){
+      for(const [id,name] of categories){
+        const selected=pendingCategories.has(id);
+        const b=menuRow(menuBox,name,()=>{if(selected)pendingCategories.delete(id);else pendingCategories.add(id);renderRoomMenu();},null,selected?"check":null);
+        b.setAttribute("aria-pressed",String(selected));
+      }
+      menuRow(menuBox,"新建分类",()=>{editingCategory=null;pushMenu("hubCategoryName");},"new");
+      menuRow(menuBox,"完成",()=>{item.categories=[...pendingCategories];hideRoomMenu();renderHub();saveHub();},null,"check");
+    } else if(key==="hubCategories"){
+      for(const [id,name] of categories){
+        menuRow(menuBox,name,()=>{editingCategory=id;pushMenu("hubCategoryEdit");},null,"next").dataset.categoryEntry=id;
+      }
+      menuRow(menuBox,"新建分类",()=>{editingCategory=null;pushMenu("hubCategoryName");},"new");
+    } else if(key==="hubCategoryEdit"){
+      menuCopy(categories.get(editingCategory));
+      menuRow(menuBox,"重命名",()=>pushMenu("hubCategoryName"),"rename");
+      menuRow(menuBox,"删除分类",()=>pushMenu("hubCategoryDelete"),"delete").classList.add("hub-danger");
+    } else if(key==="hubCategoryName"){
+      hubForm(categories.get(editingCategory)||"","分类名称",value=>{
+        if([...categories].some(([id,name])=>id!==editingCategory && name===value))return "已有同名分类";
+        const id=editingCategory||("cat-"+Date.now().toString(36));
+        categories.set(id,value);renderHub();saveHub();menuBack();
+      });
+    } else if(key==="hubCategoryDelete"){
+      menuCopy("删除「"+categories.get(editingCategory)+"」？对话会保留。");
+      menuRow(menuBox,"取消",menuBack);
+      menuRow(menuBox,"删除分类",()=>{
+        const id=editingCategory;
+        menuTrail.splice(-2);renderRoomMenu();
+        const exit=[...menuBox.querySelectorAll("[data-category-entry]")].find(b=>b.dataset.categoryEntry===id);
+        categories.delete(id);
+        for(const chat of historyRows())hubData.get(chat).categories=hubData.get(chat).categories.filter(x=>x!==id);
+        prefs.categories=prefs.categories.filter(x=>x!==id);pendingCategories.delete(id);
+        dissolveDeletedRow(exit);renderHub();saveHub();
+
+      },"delete");
+    } else if(key==="hubFilter"){
+      hubChoices("对话类型",["普通学习","任务学习","规划对话","老师对话","题目讨论"].map(x=>[x,x]),v=>prefs.types.includes(v),v=>{prefs.types=toggleValue(prefs.types,v);});
+      hubChoices("内容分类",[...categories],v=>prefs.categories.includes(v),v=>{prefs.categories=toggleValue(prefs.categories,v);});
+      hubChoices("聊天时间",[[0,"不限"],[1,"今天"],[7,"近7天"],[30,"近30天"]],v=>prefs.days===v,v=>{prefs.days=v;});
+      hubChoices("排序",Object.entries(sorts),v=>prefs.sort===v,v=>{
+        if (v==="manual" && !prefs.hasManual) {
+          historyRows().forEach((r,i)=>hubData.get(r).rank=i);
+          prefs.hasManual=true;
+        }
+        prefs.sort=v;
+      });
+      menuRow(menuBox,"恢复默认",()=>{Object.assign(prefs,{categories:[],types:[],days:0,sort:"recent"});renderHub();saveHub();menuBack();});
+    }
+  }
+
   function menuIcon(name, className = "room-menu-icon") {
     return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${iconPaths[name]}</svg>`;
   }
+  Object.assign(menuNames, {hubRow:"对话操作", hubAssign:"调整分类", hubCategories:"管理分类", hubCategoryName:"分类名称", hubCategoryEdit:"编辑分类", hubCategoryDelete:"删除分类", hubFilter:"筛选与排序"});
   function menuLabel(key) {
     if (menuVersion === "revised" && key === "learning" && !currentChatRow?.hasAttribute("data-result-task")) return "学习方式";
     if (menuVersion === "revised" && key === "info") return "对话详情";
-    if (menuAnchor === manageButton && key === "history") return "管理对话";
     return menuNames[key];
   }
   function menuRow(parent, label, activate, icon, endIcon) {
@@ -5153,6 +5385,17 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function positionRoomMenu() {
     if (menuLayer.hidden) return;
     const phone = phoneScreen.getBoundingClientRect(), anchor = menuAnchor.getBoundingClientRect();
+    if (state.view === "hub") {
+      const available=phone.height-80;
+      menuBox.style.maxHeight=available+"px";
+      const height=Math.min(menuBox.offsetHeight,available);
+      const below=anchor.bottom-phone.top+3;
+      const above=anchor.top-phone.top-height-3;
+      const top=below+height<=phone.height-22 ? below : (above>=45 ? above : Math.max(45,phone.height-height-22));
+      menuBox.style.top=top+"px";
+      menuBox.style.right=Math.min(phone.width-menuBox.offsetWidth-8,Math.max(12,phone.right-anchor.right))+"px";
+      return;
+    }
     const top = Math.round(anchor.bottom - phone.top + 4);
     menuBox.style.top = top + "px";
     menuBox.style.right = Math.max(10, Math.round(phone.right - anchor.right)) + "px";
@@ -5186,16 +5429,16 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function renamePreviewChat(item, name) {
     if (item === currentChatRow) roomTitleText.textContent = name;
     item.dataset.openChat = name;
-    item.querySelector("strong").textContent = name;
+    renderHub();saveHub();
   }
   function renderRoomMenu() {
     const key = menuTrail.at(-1);
     const original = menuVersion === "original";
     menuBox.replaceChildren();
     menuBox.dataset.version = menuVersion;
-    menuBox.dataset.depth = key === "root" ? "root" : "detail";
+    menuBox.dataset.depth = key === "hubRow" ? "chat-actions" : key === "root" ? "root" : "detail";
     menuBox.setAttribute("aria-label", key === "root" ? "对话操作" : menuLabel(key));
-    if (key !== "root") {
+    if (key !== "root" && key !== "hubRow") {
       const head = document.createElement("header");
       head.className = "room-menu-head";
       head.innerHTML = '<button type="button" aria-label="返回">' + menuIcon("back") + '</button><h2></h2>';
@@ -5203,7 +5446,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       head.querySelector("button").onclick = menuBack;
       menuBox.append(head);
     }
-    if (key === "root") {
+    if (key.startsWith("hub")) {
+      renderHubPanel(key);
+    } else if (key === "root") {
       const keys = original ? ["new","history","branch","learning","info"] : ["learning","branch","info"];
       keys.filter(k => k !== "branch" || currentChatRow).forEach(k => {
         if (!original && k === "info" && !(currentChatRow && roomMessages.querySelector(".ai-prose p"))) return;
@@ -5288,11 +5533,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       menuRow(menuBox,"删除对话",()=>{
         const target = historyTarget;
         const entry = target.closest("li");
+        if (state.view === "hub") {removeHubChat(target);return;}
+        const meta=hubData.get(target);
+        if(meta?.seed)fixtureRecords[meta.seed]={deleted:true};
         if (target === currentChatRow) {
           hideRoomMenu(false);
           enterPreviewChat(null, "hub");
           entry.scrollIntoView({block:"nearest"});
-          dissolveDeletedRow(entry);
+          dissolveDeletedRow(entry).then(()=>{renderHub();saveHub();});
         } else {
           const index = historyRows().indexOf(target);
           menuBack();
@@ -5301,17 +5549,17 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           entry.dataset.removing = "";
           entry.inert = true;
           dissolveDeletedRow(visibleRow).then(() => {
-            entry.remove();
+            entry.remove();renderHub();saveHub();
             if (menuTrail.at(-1) === "history" && !menuLayer.hidden && !historyRows().length) renderRoomMenu();
           });
         }
       },"delete");
     }
     menuBox.scrollTop = 0;
+    positionRoomMenu();
     menuBox.focus({preventScroll:true});
   }
   moreButton.addEventListener("click",()=>openRoomMenu(moreButton,"root"));
-  manageButton.addEventListener("click",()=>openRoomMenu(manageButton,"history"));
   menuLayer.addEventListener("click",e=>{if(e.target===menuLayer)hideRoomMenu();});
   menuLayer.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.stopPropagation();e.preventDefault();menuBack();return;}
@@ -5327,7 +5575,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   compareButtons.forEach(button=>button.addEventListener("click",()=>{
     menuVersion=button.dataset.menuVersion;
     compareButtons.forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
-    manageButton.hidden=menuVersion==="original";
     if(state.view!=="room")setView("room");
     if(state.deckOpen)closeDeck(true);
     closeAnchoredMenu();
@@ -5530,17 +5777,21 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
 
   function setView(next) {
+    if (gesture) finishHubGesture(true);
+    if (next!=="hub"){
+      closeSwipe();
+      if(hubView.classList.contains("is-reordering"))reorderMode(false);
+    }
     hideRoomMenu(false);
     closeAnchoredMenu();
     if (state.deckOpen) closeDeck(true);
     clearTimeout(toastTimer);
     phoneToast.classList.remove("is-show");
     state.view = next;
-    hubView.classList.toggle("is-hidden", next !== "hub");
-    roomView.classList.toggle("is-hidden", next !== "room");
-    typoView.classList.toggle("is-hidden", next !== "typo");
-    providersView.classList.toggle("is-hidden", next !== "providers");
-    resultView.classList.toggle("is-hidden", next !== "result");
+    for (const [name, view] of Object.entries({hub:hubView, room:roomView, typo:typoView, providers:providersView, result:resultView})) {
+      view.inert = name !== next;
+      view.classList.toggle("is-hidden", view.inert);
+    }
     resultView.hidden = next !== "result";
     syncThinkingPlayback();
     phoneScreen.classList.toggle("is-night-view", next === "typo" && state.typoNight);
@@ -5726,7 +5977,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     return THINK_SCRIPTS.generic;
   }
 
-  function appendUserBubble(text) {
+  function appendUserBubble(text, recordTime = true) {
     if (!currentChatRow) {
       currentChatRow = sampleChatRow.cloneNode(true);
       const title = text.trim().slice(0, 20);
@@ -5736,9 +5987,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       const item = document.createElement("li");
       item.className = "hub-item";
       item.append(currentChatRow);
-      document.getElementById("hubList").prepend(item);
+      hubList.prepend(item);
+      delete currentChatRow.dataset.hubKey;
+      decorateChat(currentChatRow,{type:"普通学习",categories:[],pinned:false,rank:-Date.now(),last:Date.now(),created:Date.now()});
       roomTitleText.textContent = title;
     }
+    if (recordTime) hubData.get(currentChatRow).last=Date.now();
+    renderHub();
     const art = document.createElement("article");
     art.className = "msg-user";
     art.dataset.msgId = "u" + Date.now();
@@ -6228,31 +6483,174 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       teachingMode = snapshot?.teachingMode || "沿用设置";
       if (state.activeTurn) state.activeTurn.resume();
       else if (snapshot) resumeQueuedMessage();
-      else if (row) appendUserBubble(row.dataset.openChat);
+      else if (row) appendUserBubble(row.dataset.openChat, false);
       renderQueueTray();
       autoResizeComposer();
       syncComposerActionButtons();
     }
     roomTitleText.textContent = row ? row.dataset.openChat : "新的学习对话";
     setView(destination);
+    if (destination==="room" && row?.dataset.hubKey==="rate" && !state.activeTurn && roomMessages.lastElementChild?.dataset.msgId==="u3") {
+      startThinkingTurn(roomMessages.lastElementChild.innerText,"hold",true);
+    }
     syncHeaderByScroll(true);
   }
 
-  /* Hub open chat */
-  document.getElementById("hubList").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-open-chat]");
-    if (!btn) return;
-    enterPreviewChat(btn);
-  });
-  document.getElementById("hubNewBtn").addEventListener("click", () => {
-    enterPreviewChat(null);
-  });
-  document.getElementById("hubSearchInput").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    document.querySelectorAll("#hubList .hub-item").forEach(li => {
-      li.style.display = li.textContent.toLowerCase().includes(q) ? "" : "none";
+  function startDrag(g) {
+    hideRoomMenu(false);reorderMode(true);
+    g.mode="drag"; g.listTop=hubList.scrollTop;
+    g.rows=historyRows().filter(r=>!r.closest("li").hidden && hubData.get(r).pinned===hubData.get(g.row).pinned);
+    g.positions=g.rows.map(r=>r.closest("li").getBoundingClientRect());
+    g.startIndex=g.rows.indexOf(g.row);g.target=g.row;
+    g.li.classList.add("is-dragging");
+    g.li.setAttribute("aria-grabbed","true");
+  }
+  function paintDrag(g) {
+    const shift=g.y-g.y0+hubList.scrollTop-g.listTop;
+    const origin=g.positions[g.startIndex];
+    const center=origin.top+origin.height/2+shift;
+    let target=g.startIndex;
+    g.positions.forEach((r,i)=>{
+      if(i<g.startIndex && center<r.top+r.height/2)target=Math.min(target,i);
+      if(i>g.startIndex && center>r.top+r.height/2)target=Math.max(target,i);
     });
+    g.target=g.rows[target];
+    for(let i=0;i<g.rows.length;i++){
+      const offset=i===g.startIndex ? shift : i>g.startIndex && i<=target ? -origin.height : i<g.startIndex && i>=target ? origin.height : 0;
+      g.rows[i].closest("li").style.transform='translateY('+offset+'px)';
+    }
+    const list=hubList.getBoundingClientRect();
+    const speed=g.y<list.top+35?-6:g.y>list.bottom-75?6:0;
+    if(speed&&!g.frame){
+      g.frame=requestAnimationFrame(()=>{
+        g.frame=0;
+        if(gesture!==g)return;
+        const before=hubList.scrollTop;hubList.scrollTop+=speed;
+        if(hubList.scrollTop!==before)paintDrag(g);
+      });
+    }
+  }
+  function beginHubGesture(target,x,y,id) {
+    const li=target.closest("#hubList .hub-item");
+    const row=li?.querySelector("[data-open-chat]");
+    if (!row || li.hasAttribute("data-removing") || target.closest(".hub-swipe-trash")) return;
+    if (gesture) finishHubGesture(true);
+    suppressClick=false;
+    if(revealed && revealed!==li)closeSwipe();
+    const g={row,li,id,x0:x,y0:y,x,y,mode:"tap",from:revealed===li?64:0};
+    gesture=g;
+    if(hubView.classList.contains("is-reordering")) {startDrag(g);return;}
+    g.timer=setTimeout(()=>{
+      if(gesture!==g||g.mode!=="tap")return;
+      closeSwipe();g.mode="hold";historyTarget=row;openRoomMenu(row,"hubRow");
+    },430);
+  }
+  function updateHubGesture(x,y) {
+    const g=gesture;if(!g)return false;
+    g.x=x;g.y=y;
+    const dx=x-g.x0,dy=y-g.y0;
+    if(g.mode==="hold" && Math.abs(dy)>9 && Math.abs(dy)>Math.abs(dx))startDrag(g);
+    if(g.mode==="drag"){paintDrag(g);return true;}
+    if(g.mode==="hold")return true;
+    if(g.mode==="tap"){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<7)return false;
+      clearTimeout(g.timer);
+      if(Math.abs(dx)<Math.abs(dy)*1.2 || (dx>0&&!g.from)){gesture=null;return false;}
+      if(!canDeleteChat(g.row)){gesture=null;return false;}
+      g.mode="swipe";revealed=g.li;g.li.classList.add("is-swiping");
+    }
+    const width=g.li.clientWidth;
+    g.reveal=Math.min(width,Math.max(0,g.from-dx));
+    g.li.style.setProperty("--reveal",g.reveal+"px");
+    g.li.classList.toggle("is-armed",g.reveal>=width*.56);
+    return true;
+  }
+  function finishHubGesture(cancelled=false) {
+    const g=gesture;if(!g)return false;
+    clearTimeout(g.timer);cancelAnimationFrame(g.frame);gesture=null;
+    if(g.mode==="tap")return false;
+    suppressClick=true;
+    if(g.mode==="drag"){
+      g.rows.forEach(r=>r.closest("li").style.removeProperty("transform"));
+      g.li.classList.remove("is-dragging");g.li.removeAttribute("aria-grabbed");
+      if(!cancelled && g.target!==g.row)moveRelative(g.row,g.target);
+    } else if(g.mode==="swipe"){
+      g.li.classList.remove("is-swiping");
+      if(!cancelled && g.reveal>=g.li.clientWidth*.56)removeHubChat(g.row);
+      else if(!cancelled && g.reveal>=32){
+        g.li.classList.add("is-revealed");g.li.style.setProperty("--reveal","64px");
+        const trash=g.li.querySelector(".hub-swipe-trash");
+        trash.tabIndex=0;trash.removeAttribute("aria-hidden");
+      } else closeSwipe();
+    } else if(cancelled && g.mode==="hold")hideRoomMenu(false);
+    return true;
+  }
+  // Touch tracking keeps ordinary vertical scrolling native, then claims only a swipe or a held drag.
+  hubList.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1){finishHubGesture(true);return;}
+    const t=e.changedTouches[0];beginHubGesture(e.target,t.clientX,t.clientY,"t"+t.identifier);
+  },{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(!gesture || !String(gesture.id).startsWith("t"))return;
+    if(e.touches.length!==1){finishHubGesture(true);return;}
+    const t=e.touches[0];
+    if(updateHubGesture(t.clientX,t.clientY)&&e.cancelable)e.preventDefault();
+  },{passive:false});
+  document.addEventListener("touchend",e=>{
+    if(gesture && [...e.changedTouches].some(t=>"t"+t.identifier===gesture.id)){
+      if(finishHubGesture()&&e.cancelable)e.preventDefault();
+    }
+  },{passive:false});
+  document.addEventListener("touchcancel",()=>{if(gesture)finishHubGesture(true);});
+  hubList.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch"&&e.isPrimary&&e.button===0)beginHubGesture(e.target,e.clientX,e.clientY,e.pointerId);
   });
+  window.addEventListener("pointermove",e=>{if(gesture?.id===e.pointerId && updateHubGesture(e.clientX,e.clientY))e.preventDefault();});
+  window.addEventListener("pointerup",e=>{if(gesture?.id===e.pointerId)finishHubGesture();});
+  window.addEventListener("pointercancel",e=>{if(gesture?.id===e.pointerId)finishHubGesture(true);});
+  document.addEventListener("pointerdown",e=>{
+    suppressClick=false;
+    if(revealed&&!revealed.contains(e.target))closeSwipe();
+  },true);
+  document.addEventListener("click",e=>{
+    if(suppressClick && e.detail){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
+  },true);
+  hubList.addEventListener("contextmenu",e=>{
+    const row=e.target.closest("[data-open-chat]");
+    if(!row)return;
+    e.preventDefault();
+    if(gesture)return;
+    historyTarget=row;closeSwipe();openRoomMenu(row,"hubRow");
+  });
+  hubList.addEventListener("keydown",e=>{
+    const row=e.target.closest("li")?.querySelector("[data-open-chat]");if(!row)return;
+    if(e.key==="ContextMenu" || (e.shiftKey&&e.key==="F10")){
+      e.preventDefault();historyTarget=row;openRoomMenu(row,"hubRow");
+    } else if(hubView.classList.contains("is-reordering") && ["ArrowUp","ArrowDown"].includes(e.key)){
+      e.preventDefault();const group=historyRows().filter(r=>!r.closest("li").hidden&&hubData.get(r).pinned===hubData.get(row).pinned);
+      const neighbor=group[group.indexOf(row)+(e.key==="ArrowUp"?-1:1)];
+      if(neighbor){moveRelative(row,neighbor);row.focus({preventScroll:true});}
+    }
+  });
+  hubTabs.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-hub-category]");if(!btn)return;
+    closeSwipe();prefs.categories=btn.dataset.hubCategory?[btn.dataset.hubCategory]:[];renderHub();saveHub();
+    [...hubTabs.children].find(b=>b.dataset.hubCategory===btn.dataset.hubCategory)?.scrollIntoView({block:"nearest",inline:"nearest"});
+  });
+  hubSearch.addEventListener("input",()=>{closeSwipe();renderHub();});
+  document.getElementById("hubFilter").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubFilter");};
+  document.getElementById("hubCategoryManager").onclick=e=>{closeSwipe();openRoomMenu(e.currentTarget,"hubCategories");};
+  document.getElementById("hubSortDone").onclick=()=>reorderMode(false);
+  hubUndo.querySelector("button").onclick=()=>{clearTimeout(undoTimer);hubUndo.hidden=true;undoDelete?.();undoDelete=null;};
+
+  hubList.addEventListener("click",e=>{
+    const li=e.target.closest(".hub-item"), row=li?.querySelector("[data-open-chat]");
+    if(!row || li.hasAttribute("data-removing"))return;
+    if(e.target.closest(".hub-swipe-trash")){removeHubChat(row);return;}
+    if(revealed){closeSwipe();return;}
+    if(!hubView.classList.contains("is-reordering"))enterPreviewChat(row);
+  });
+  document.getElementById("hubNewBtn").addEventListener("click",()=>enterPreviewChat(null));
 
   /* =========================================================
      #3 REAL SPRING KINEMATICS MODEL PICKER DECK + PROVIDERS
@@ -7114,6 +7512,7 @@ for h in (0.1, 0.01, 0.001):
   });
 
   /* Initial render */
+  initHub();
   renderRailModelGrid();
   syncTriggerModel(false);
   applyTypography();
@@ -7121,7 +7520,9 @@ for h in (0.1, 0.01, 0.001):
   renderThinkAnimControls();
   renderPreviewContent();
   syncTrail();
-  startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", "hold", false);
+  const roomDemo = ["#room","#menu-original","#menu-revised","#delete-motion"].includes(location.hash);
+  setView(roomDemo ? "room" : "hub");
+  if (roomDemo) startThinkingTurn("明白了，那导数其实就是把这种极限过程写成函数对吧？", "hold", false);
   requestAnimationFrame(() => {
     scrollRoomFollowBottom(false);
     syncHeaderByScroll(true);
