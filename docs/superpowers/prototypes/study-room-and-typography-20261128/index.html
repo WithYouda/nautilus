@@ -76,14 +76,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 
 .studio-rail {
-  width: 318px;
+  width: 334px;
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: calc(100vh - 52px);
+  gap: 10px;
+  max-height: calc(100vh - 36px);
   overflow-y: auto;
-  padding: 2px 2px 8px;
+  padding: 2px 2px 6px;
 }
 
 .studio-brand {
@@ -112,10 +112,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid #d5dfe8;
   border-bottom: 2px solid #becbd7;
-  padding: 12px 13px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   backdrop-filter: blur(8px);
 }
 
@@ -616,7 +616,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .room-icon-btn:active { background: #eef3f7; transform: scale(0.92); }
 
-/* Redesigned Architectural Title Frame (6 curated sharp Nautilus styles) */
+/* Redesigned Architectural Title Frame (Locked T3 双刃斜括 + refinements) */
 .room-title-wrap {
   display: flex;
   justify-content: center;
@@ -627,7 +627,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 11px;
   max-width: 100%;
   min-width: 0;
   margin: 0;
@@ -641,7 +641,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   white-space: nowrap;
   color: #161b1f;
   font: 700 18px/1.28 var(--sans-ui);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 .room-title-badge .rt-a,
 .room-title-badge .rt-b {
@@ -649,7 +649,52 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   pointer-events: none;
 }
 
-/* T1 · 开放角标 (Owner-liked baseline: open top-left vermilion + bottom-right steel L-brackets) */
+/* T3A · 双刃斜括 (Default Locked: crisp parallel vermilion & steel angled blades) */
+.room-title-badge[data-title-style="T3A"] {
+  padding: 4px 12px;
+}
+.room-title-badge[data-title-style="T3A"] .rt-a {
+  display: block;
+  flex: none;
+  width: 3px;
+  height: 18px;
+  background: var(--red-bright);
+  transform: skewX(-18deg);
+}
+.room-title-badge[data-title-style="T3A"] .rt-b {
+  display: block;
+  flex: none;
+  width: 2.2px;
+  height: 18px;
+  background: var(--slate-deep);
+  transform: skewX(-18deg);
+}
+
+/* T3B · 错落长短刃 (Staggered dynamic red/steel angled blades with vertical offset) */
+.room-title-badge[data-title-style="T3B"] {
+  padding: 4px 12px;
+  gap: 10px;
+}
+.room-title-badge[data-title-style="T3B"] .rt-a {
+  display: block;
+  flex: none;
+  width: 3.2px;
+  height: 19px;
+  background: linear-gradient(180deg, var(--red-bright), var(--red));
+  transform: translateY(-2px) skewX(-19deg);
+  box-shadow: 2px 2px 0 rgba(215, 53, 32, 0.14);
+}
+.room-title-badge[data-title-style="T3B"] .rt-b {
+  display: block;
+  flex: none;
+  width: 2.4px;
+  height: 14px;
+  background: var(--slate-deep);
+  transform: translateY(3px) skewX(-19deg);
+  box-shadow: 2px 2px 0 rgba(37, 85, 122, 0.14);
+}
+
+/* T1 · 开放角标 (Refined open L-brackets comparison) */
 .room-title-badge[data-title-style="T1"] {
   padding: 5px 15px;
 }
@@ -670,155 +715,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border-right: 2px solid var(--slate-deep);
 }
 
-/* T2 · 四维取景框 (Asymmetric 4-corner optical viewfinder reticle) */
-.room-title-badge[data-title-style="T2"] {
-  padding: 5px 16px;
-}
-.room-title-badge[data-title-style="T2"]::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0;
-  width: 12px; height: 12px;
-  border-top: 2px solid var(--red);
-  border-left: 2px solid var(--red);
-}
-.room-title-badge[data-title-style="T2"]::after {
-  content: "";
-  position: absolute;
-  bottom: 0; right: 0;
-  width: 12px; height: 12px;
-  border-bottom: 2px solid var(--slate-deep);
-  border-right: 2px solid var(--slate-deep);
-}
-.room-title-badge[data-title-style="T2"] .rt-a {
-  display: block;
-  position: absolute;
-  top: 0; right: 0;
-  width: 6px; height: 6px;
-  border-top: 1.5px solid #9eb5c7;
-  border-right: 1.5px solid #9eb5c7;
-}
-.room-title-badge[data-title-style="T2"] .rt-b {
-  display: block;
-  position: absolute;
-  bottom: 0; left: 0;
-  width: 6px; height: 6px;
-  border-bottom: 1.5px solid #9eb5c7;
-  border-left: 1.5px solid #9eb5c7;
-}
-
-/* T3 · 双刃斜切括弧 (/ Title / sharp parallel angled blades) */
-.room-title-badge[data-title-style="T3"] {
-  padding: 4px 12px;
-  gap: 11px;
-}
-.room-title-badge[data-title-style="T3"] .rt-a {
-  display: block;
-  flex: none;
-  width: 3px;
-  height: 18px;
-  background: var(--red-bright);
-  transform: skewX(-18deg);
-}
-.room-title-badge[data-title-style="T3"] .rt-b {
-  display: block;
-  flex: none;
-  width: 2px;
-  height: 18px;
-  background: var(--slate-deep);
-  transform: skewX(-18deg);
-}
-
-/* T4 · 悬浮折角底托 (Open top + vermilion-to-steel architectural bottom rail with 45° fold-up tip) */
-.room-title-badge[data-title-style="T4"] {
-  padding: 4px 14px 8px;
-}
-.room-title-badge[data-title-style="T4"]::before {
-  content: "";
-  position: absolute;
-  left: 6px; right: 8px; bottom: 0;
-  height: 1.8px;
-  background: linear-gradient(90deg, var(--red) 0%, var(--red) 24%, var(--slate-deep) 24%, var(--slate-deep) 100%);
-}
-.room-title-badge[data-title-style="T4"]::after {
-  content: "";
-  position: absolute;
-  right: 4px; bottom: 0;
-  width: 7px; height: 7px;
-  border-right: 1.8px solid var(--slate-deep);
-  transform: skewX(-32deg);
-}
-.room-title-badge[data-title-style="T4"] .rt-a {
-  display: block;
-  position: absolute;
-  left: 2px; bottom: 0;
-  width: 5px; height: 5px;
-  background: var(--red);
-  clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%);
-}
-
-/* T5 · 开放阶梯铭条 (Home-card architectural DNA: open top, 45° chamfered plate, left mast, dark step) */
-.room-title-badge[data-title-style="T5"] {
-  padding: 5px 15px 6px 13px;
-  background: #f5f9fc;
-  border-left: 3px solid var(--red);
-  border-bottom: 1.8px solid #1e3344;
-  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
-}
-.room-title-badge[data-title-style="T5"]::after {
-  content: "";
-  position: absolute;
-  top: 0; right: 0;
-  width: 10px; height: 10px;
-  background: linear-gradient(225deg, transparent 48%, #b9cbda 49%, #b9cbda 56%, transparent 57%);
-}
-
-/* T6 · 准星中轴双翼 (Centered title flanked by precision hairline wings & diamond anchors) */
-.room-title-badge[data-title-style="T6"] {
-  padding: 4px 26px;
-}
-.room-title-badge[data-title-style="T6"]::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 50%;
-  width: 16px; height: 1.5px;
-  background: linear-gradient(90deg, rgba(37, 85, 122, 0.2), var(--slate-deep));
-  transform: translateY(-50%);
-}
-.room-title-badge[data-title-style="T6"]::after {
-  content: "";
-  position: absolute;
-  right: 0; top: 50%;
-  width: 16px; height: 1.5px;
-  background: linear-gradient(270deg, rgba(37, 85, 122, 0.2), var(--slate-deep));
-  transform: translateY(-50%);
-}
-.room-title-badge[data-title-style="T6"] .rt-a {
-  display: block;
-  position: absolute;
-  left: 16px; top: 50%;
-  width: 5px; height: 5px;
-  background: var(--red-bright);
-  transform: translateY(-50%) rotate(45deg);
-}
-.room-title-badge[data-title-style="T6"] .rt-b {
-  display: block;
-  position: absolute;
-  right: 16px; top: 50%;
-  width: 5px; height: 5px;
-  background: var(--slate-deep);
-  transform: translateY(-50%) rotate(45deg);
-}
-
-/* Message stream — Claude editorial calm meets Nautilus precision */
+/* Message stream — generous bottom space so floating translucent/shadowed composer hovers gracefully */
 .room-messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 18px 18px;
+  padding: 12px 18px 132px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
   position: relative;
 }
 
@@ -830,93 +735,133 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 
 /* =========================================================
-   4 REDESIGNED SHARP ARCHITECTURAL USER MESSAGE BUBBLES
+   5 BORDERLESS / LAYERED ARCHITECTURAL USER BUBBLES (Evolved from U3)
    ========================================================= */
 .user-bubble {
   position: relative;
   isolation: isolate;
   max-width: 84%;
-  padding: 11px 15px;
-  color: #16232e;
+  padding: 12px 16px;
+  color: #182530;
   cursor: pointer;
-  transition: transform 200ms var(--spring-pop), filter 200ms ease, box-shadow 200ms ease, background 180ms ease;
+  transition: transform 200ms var(--spring-pop), filter 200ms ease, box-shadow 220ms ease, background 200ms ease;
 }
 .user-bubble.is-pressing { transform: scale(0.972); }
 .user-bubble.is-spotlight {
   z-index: 68;
   transform: scale(1.015);
-  filter: drop-shadow(0 12px 24px rgba(20, 38, 54, 0.18));
+  filter: drop-shadow(0 14px 28px rgba(18, 36, 54, 0.16));
 }
 
-/* U1 · 切角钢刃信笺 (Default Recommended: 45° bottom-left chamfer + right vermilion spine + hard bottom rim) */
-.room-messages[data-bubble-style="U1"] .user-bubble {
-  background: #f5f9fc;
-  border: 1px solid #c6d6e3;
-  border-right: 3px solid var(--red);
-  border-bottom: 2px solid #1e3344;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
-}
-.room-messages[data-bubble-style="U1"] .user-bubble::after {
-  content: "";
-  position: absolute;
-  left: 0; bottom: 0;
-  width: 12px; height: 12px;
-  background: linear-gradient(45deg, transparent 46%, #1e3344 47%, #1e3344 55%, transparent 56%);
-  pointer-events: none;
-}
-
-/* U2 · 开放直角折框 (Echoes 开放角标: airy open L-brackets top-right red & bottom-left steel) */
-.room-messages[data-bubble-style="U2"] .user-bubble {
-  background: #f4f8fb;
-  border: 1px solid rgba(37, 85, 122, 0.12);
-  padding: 12px 16px;
-}
-.room-messages[data-bubble-style="U2"] .user-bubble::before {
-  content: "";
-  position: absolute;
-  top: -1px; right: -1px;
-  width: 14px; height: 14px;
-  border-top: 2.2px solid var(--red);
-  border-right: 2.2px solid var(--red);
-  pointer-events: none;
-}
-.room-messages[data-bubble-style="U2"] .user-bubble::after {
-  content: "";
-  position: absolute;
-  bottom: -1px; left: -1px;
-  width: 14px; height: 14px;
-  border-bottom: 2.2px solid var(--slate-deep);
-  border-left: 2.2px solid var(--slate-deep);
-  pointer-events: none;
-}
-
-/* U3 · 精工错层折页 (Sleek modernized offset architectural sheet + micro vermilion right index) */
-.room-messages[data-bubble-style="U3"] .user-bubble {
+/* B1 · 素纸浮阶 (Recommended: pure white stationery over crisp cool-steel offset plinth + ambient lift + vermilion bookmark notch) */
+.room-messages[data-bubble-style="B1"] .user-bubble {
   background: #ffffff;
-  border: 1.4px solid #22384a;
-  box-shadow: 4px 4px 0 #d5e2ed;
-  padding: 11px 16px;
+  border: 1px solid rgba(37, 85, 122, 0.11);
+  border-radius: 3px;
+  box-shadow:
+    5px 5px 0 rgba(37, 85, 122, 0.12),
+    0 8px 22px rgba(22, 44, 66, 0.065),
+    0 1px 3px rgba(22, 44, 66, 0.04);
 }
-.room-messages[data-bubble-style="U3"] .user-bubble::before {
+.room-messages[data-bubble-style="B1"] .user-bubble::before {
   content: "";
   position: absolute;
-  top: -1.4px; right: -1.4px;
-  width: 3px; height: 18px;
+  top: 0; right: 0;
+  width: 3px; height: 20px;
+  background: linear-gradient(180deg, var(--red-bright) 0%, var(--red) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), 0 100%);
+  pointer-events: none;
+}
+
+/* B2 · 冰雾阶梯 (Borderless cool-mist ceramic surface + sharp steel offset step + red-blue corner tick) */
+.room-messages[data-bubble-style="B2"] .user-bubble {
+  background: linear-gradient(145deg, #f7fbfe 0%, #edf4fa 100%);
+  border: 0;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    4.5px 4.5px 0 #d8e5f0,
+    0 10px 24px rgba(24, 48, 72, 0.075);
+}
+.room-messages[data-bubble-style="B2"] .user-bubble::before {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  width: 14px; height: 2.2px;
   background: var(--red-bright);
   pointer-events: none;
 }
-
-/* U4 · 暗墨切角锐卡 (High-contrast midnight slate ink + 45° chamfer + right vermilion edge) */
-.room-messages[data-bubble-style="U4"] .user-bubble {
-  background: linear-gradient(135deg, #1b2938 0%, #15212d 100%);
-  color: #f4f8fb;
-  border-right: 3px solid var(--red-bright);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
-  box-shadow: 0 6px 18px rgba(15, 28, 42, 0.16);
+.room-messages[data-bubble-style="B2"] .user-bubble::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  width: 2.2px; height: 14px;
+  background: linear-gradient(180deg, var(--red-bright), var(--slate-deep));
+  pointer-events: none;
 }
-.room-messages[data-bubble-style="U4"] .msg-body-text.is-highlighted {
-  background: rgba(147, 197, 253, 0.25);
-  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
+
+/* B3 · 红蓝光晕错页 (Pure floating white sheet above Nautilus harmonious red-blue gradient offset backplate) */
+.room-messages[data-bubble-style="B3"] .user-bubble {
+  background: transparent;
+  border-radius: 3px;
+}
+.room-messages[data-bubble-style="B3"] .user-bubble::before {
+  content: "";
+  position: absolute;
+  inset: 5px -5px -5px 5px;
+  background: linear-gradient(130deg, rgba(239, 68, 45, 0.16) 0%, rgba(120, 134, 196, 0.18) 52%, rgba(37, 85, 122, 0.22) 100%);
+  border-radius: 3px;
+  z-index: -2;
+  pointer-events: none;
+}
+.room-messages[data-bubble-style="B3"] .user-bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  border: 1px solid rgba(37, 85, 122, 0.09);
+  border-radius: 3px;
+  box-shadow: 0 8px 22px rgba(22, 42, 64, 0.075), 0 1px 3px rgba(22, 42, 64, 0.04);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* B4 · 暖宣双层笺 (Warm Claude-like alabaster paper floating over cool steel-mist offset plinth + vermilion left stitch) */
+.room-messages[data-bubble-style="B4"] .user-bubble {
+  background: #f8f6f2;
+  border: 0;
+  border-radius: 3px;
+  color: #1d242b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    5px 5px 0 #dde6ef,
+    0 9px 22px rgba(28, 42, 58, 0.065);
+}
+.room-messages[data-bubble-style="B4"] .user-bubble::before {
+  content: "";
+  position: absolute;
+  top: 10px; bottom: 10px; left: 0;
+  width: 2.5px;
+  background: linear-gradient(180deg, var(--red) 0%, rgba(215, 53, 32, 0.35) 100%);
+  pointer-events: none;
+}
+
+/* B5 · 琉璃微切悬浮卡 (Borderless cool porcelain with 45° bottom-left cut, optical drop shadow on wrapper & split red-blue interior pin) */
+.room-messages[data-bubble-style="B5"] .msg-user {
+  filter: drop-shadow(0 6px 16px rgba(22, 46, 68, 0.09)) drop-shadow(0 1px 2px rgba(22, 46, 68, 0.06));
+}
+.room-messages[data-bubble-style="B5"] .user-bubble {
+  background: linear-gradient(145deg, #ffffff 0%, #f4f8fc 100%);
+  padding: 12px 18px 12px 16px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.room-messages[data-bubble-style="B5"] .user-bubble::after {
+  content: "";
+  position: absolute;
+  top: 11px; bottom: 11px; right: 5px;
+  width: 2.5px;
+  background: linear-gradient(180deg, var(--red-bright) 0%, var(--red-bright) 34%, var(--slate-deep) 34%, rgba(37, 85, 122, 0.28) 100%);
+  pointer-events: none;
 }
 
 .msg-body-text {
@@ -940,8 +885,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 
 /* =========================================================
-   4 REDESIGNED ARCHITECTURAL THINKING PROCESS CARDS
-   (All compact collapsed -> silky full-width expansion on tap)
+   4 BORDERLESS K3-EVOLVED THINKING PROCESS TAGS
+   (Zero black outline! Sharp architectural form + silky full-width expansion)
    ========================================================= */
 .think-card {
   position: relative;
@@ -952,7 +897,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   transition:
     max-width 340ms cubic-bezier(0.22, 1, 0.36, 1),
     background 220ms ease,
-    border-color 220ms ease,
     box-shadow 260ms ease;
 }
 .think-card.is-open {
@@ -963,7 +907,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
+  padding: 6px 11px;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -971,8 +915,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   transition: color 150ms ease, background 180ms ease;
 }
 .think-toggle .think-glyph {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   flex: none;
   display: grid;
   place-items: center;
@@ -1009,8 +953,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .think-steps {
   margin: 0 12px 11px 13px;
   padding: 8px 0 2px 12px;
-  border-top: 1px solid #e1ebf2;
-  border-left: 2px solid var(--slate-deep);
+  border-top: 1px solid rgba(37, 85, 122, 0.09);
+  border-left: 2px solid rgba(37, 85, 122, 0.36);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1020,92 +964,80 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .think-steps p { margin: 0; }
 
-/* K1 · 切角战术徽标 (Default Recommended: 45° top-right/bottom-left chamfer + vermilion-steel left spine) */
-.room-messages[data-think-style="K1"] .think-card {
-  background: #f2f6fa;
-  border: 1px solid #cddbe6;
-  border-left: 3px solid var(--slate-deep);
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
-}
-.room-messages[data-think-style="K1"] .think-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: -3px;
-  width: 3px; height: 11px;
-  background: var(--red-bright);
-  z-index: 2;
-}
-.room-messages[data-think-style="K1"] .think-toggle { color: #2a465c; }
-.room-messages[data-think-style="K1"] .think-glyph { color: var(--slate-deep); }
-.room-messages[data-think-style="K1"] .think-chev { color: #6e8aa0; }
-.room-messages[data-think-style="K1"] .think-card.is-open {
-  background: #f7fafd;
-  border-color: #b7cad9;
-}
-
-/* K2 · 开放角标引线 (Airy open architectural brackets, zero heavy fill when collapsed) */
-.room-messages[data-think-style="K2"] .think-card {
-  background: transparent;
-  border: 1px solid transparent;
-}
-.room-messages[data-think-style="K2"] .think-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0;
-  width: 7px; height: 7px;
-  border-top: 1.8px solid var(--red);
-  border-left: 1.8px solid var(--red);
-  pointer-events: none;
-}
-.room-messages[data-think-style="K2"] .think-card::after {
-  content: "";
-  position: absolute;
-  bottom: 0; right: 0;
-  width: 7px; height: 7px;
-  border-bottom: 1.8px solid var(--slate-deep);
-  border-right: 1.8px solid var(--slate-deep);
-  pointer-events: none;
-}
-.room-messages[data-think-style="K2"] .think-toggle { color: #365267; padding: 5px 10px; }
-.room-messages[data-think-style="K2"] .think-glyph { color: var(--red); }
-.room-messages[data-think-style="K2"] .think-chev { color: var(--slate); }
-.room-messages[data-think-style="K2"] .think-card.is-open {
-  background: #f7fafc;
-  border-color: rgba(37, 85, 122, 0.14);
-}
-
-/* K3 · 棱镜错层薄片 (Sharp 2px architectural plate with crisp 2.5px offset shadow) */
-.room-messages[data-think-style="K3"] .think-card {
+/* S1 · 浮纸错影标 (Recommended: K3 with ZERO black border — crisp white plate + solid steel offset plinth + soft lift) */
+.room-messages[data-think-style="S1"] .think-card {
   background: #ffffff;
-  border: 1.2px solid #284256;
-  border-radius: 2px;
-  box-shadow: 2.5px 2.5px 0 #d4e1ec;
+  border: 1px solid rgba(37, 85, 122, 0.09);
+  border-radius: 3px;
+  box-shadow:
+    3px 3px 0 #dce7f1,
+    0 5px 15px rgba(22, 44, 66, 0.06),
+    0 1px 2px rgba(22, 44, 66, 0.04);
   overflow: visible;
 }
-.room-messages[data-think-style="K3"] .think-toggle { color: #1d3446; }
-.room-messages[data-think-style="K3"] .think-glyph { color: var(--red-bright); }
-.room-messages[data-think-style="K3"] .think-chev { color: var(--slate-deep); }
-.room-messages[data-think-style="K3"] .think-card.is-open {
-  box-shadow: 3.5px 3.5px 0 #cbdbe8;
+.room-messages[data-think-style="S1"] .think-toggle { color: #2b475d; }
+.room-messages[data-think-style="S1"] .think-glyph { color: var(--red-bright); }
+.room-messages[data-think-style="S1"] .think-chev { color: #7a94a8; }
+.room-messages[data-think-style="S1"] .think-card.is-open {
+  box-shadow:
+    4px 4px 0 #d4e2ee,
+    0 10px 26px rgba(22, 44, 66, 0.08);
 }
 
-/* K4 · 暗墨微标展开 (High-contrast midnight slate compact chip -> crisp dark header + light steps) */
-.room-messages[data-think-style="K4"] .think-card {
-  background: #f6f9fc;
-  border: 1px solid #c9d8e4;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+/* S2 · 冰陶浅浮雕 (Borderless cool-ice ceramic tile + subtle offset step + vermilion left micro-bar) */
+.room-messages[data-think-style="S2"] .think-card {
+  background: linear-gradient(135deg, #f4f8fc 0%, #ebf2f8 100%);
+  border: 0;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    3px 3px 0 rgba(37, 85, 122, 0.11),
+    0 4px 12px rgba(22, 44, 66, 0.045);
 }
-.room-messages[data-think-style="K4"] .think-toggle {
-  background: #182634;
-  color: #f3f7fa;
-  border-left: 3px solid var(--red-bright);
+.room-messages[data-think-style="S2"] .think-card::before {
+  content: "";
+  position: absolute;
+  top: 6px; left: 0;
+  width: 2.5px; height: 16px;
+  background: var(--red-bright);
+  pointer-events: none;
 }
-.room-messages[data-think-style="K4"] .think-glyph { color: #8cc9f0; }
-.room-messages[data-think-style="K4"] .think-chev { color: #a7c0d4; }
-.room-messages[data-think-style="K4"] .think-steps {
-  border-top: 0;
-  margin-top: 8px;
+.room-messages[data-think-style="S2"] .think-toggle { color: #2a485f; padding-left: 12px; }
+.room-messages[data-think-style="S2"] .think-glyph { color: var(--slate-deep); }
+.room-messages[data-think-style="S2"] .think-chev { color: #6c899f; }
+
+/* S3 · 素白柔影薄片 (Borderless pure white sculpted solely by multi-layered optical elevation shadow) */
+.room-messages[data-think-style="S3"] .think-card {
+  background: #ffffff;
+  border: 0;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 2px rgba(20, 38, 54, 0.07),
+    0 6px 18px rgba(20, 38, 54, 0.085);
 }
+.room-messages[data-think-style="S3"] .think-toggle { color: #355268; }
+.room-messages[data-think-style="S3"] .think-glyph { color: var(--red-bright); }
+.room-messages[data-think-style="S3"] .think-chev { color: #839aad; }
+.room-messages[data-think-style="S3"] .think-card.is-open {
+  box-shadow:
+    0 2px 6px rgba(20, 38, 54, 0.07),
+    0 12px 30px rgba(20, 38, 54, 0.105);
+}
+
+/* S4 · 红蓝微光错底 (Pure white floating tag over subtle red-blue harmonious offset backing, zero border) */
+.room-messages[data-think-style="S4"] .think-card {
+  background: #ffffff;
+  border: 1px solid rgba(37, 85, 122, 0.08);
+  border-radius: 3px;
+  box-shadow:
+    3px 3px 0 rgba(215, 53, 32, 0.14),
+    5.5px 5.5px 0 rgba(37, 85, 122, 0.10),
+    0 6px 16px rgba(22, 44, 66, 0.055);
+  overflow: visible;
+}
+.room-messages[data-think-style="S4"] .think-toggle { color: #264359; }
+.room-messages[data-think-style="S4"] .think-glyph { color: var(--red-bright); }
+.room-messages[data-think-style="S4"] .think-chev { color: var(--slate); }
 
 .ai-prose {
   color: #1e2d38;
@@ -1128,9 +1060,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .ai-formula-card {
   margin: 10px 0 4px;
-  border: 1px solid #d7e2ea;
+  border: 0;
   border-left: 3px solid var(--slate-deep);
-  background: #f7fafc;
+  background: #f5f8fb;
   padding: 10px 13px;
   font-family: "JetBrains Mono", "Cascadia Mono", monospace;
   font-size: 12.2px;
@@ -1156,11 +1088,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 /* Inline message editor triggered from anchored long-press menu */
 .inline-editor {
   width: 88%;
-  border: 1.5px solid var(--slate-deep);
-  border-top: 3px solid var(--red);
+  border: 1px solid rgba(37, 85, 122, 0.22);
   background: #ffffff;
   padding: 10px 12px;
-  box-shadow: 0 8px 24px rgba(22, 38, 52, 0.12);
+  box-shadow: 0 10px 28px rgba(22, 38, 52, 0.12);
 }
 .inline-editor textarea {
   width: 100%;
@@ -1192,47 +1123,177 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .inline-editor-foot .btn-save { background: var(--red); color: #ffffff; }
 
 /* =========================================================
-   #4 LOCKED COMPOSER SHAPE A (Sharp 5px top + 28px concentric bottom, NO red top decor, round send)
+   #4 LOCKED SILHOUETTE (5px sharp top + 28px concentric bottom + round send)
+   5 HIGH-TASTE BORDERLESS SURFACE / COLOR / SHADOW MATERIALS
    ========================================================= */
 .composer-dock {
-  flex: none;
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 24;
-  padding: 4px 10px 16px;
-  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 18%);
+  padding: 18px 10px 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.82) 38%, rgba(255, 255, 255, 0.98) 100%);
+  pointer-events: none;
+  transition: background 240ms ease;
+}
+.composer-dock[data-composer-theme="C3"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0.72) 100%);
 }
 .composer-shell {
+  pointer-events: auto;
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 10px 12px 9px;
+  padding: 11px 13px 10px;
   border-radius: 5px 5px 28px 28px;
-  border: 1px solid #b5c7d6;
-  border-top: 1.6px solid #2b455a;
+  transition: background 240ms ease, box-shadow 260ms var(--ease-out), border-color 200ms ease, backdrop-filter 240ms ease;
+}
+.composer-c-svg { display: none; }
+
+/* C1 · 浮光白瓷 (Recommended: pure porcelain white, zero harsh stroke, 3-layer optical shadow lift) */
+.composer-dock[data-composer-theme="C1"] .composer-shell {
   background: #ffffff;
+  border: 1px solid rgba(37, 85, 122, 0.075);
   box-shadow:
-    0 2px 0 rgba(22, 27, 31, 0.86),
-    0 10px 26px rgba(24, 46, 66, 0.08);
-  transition: box-shadow 220ms var(--ease-out), border-color 180ms ease;
+    inset 0 1px 0 #ffffff,
+    0 -3px 18px rgba(22, 42, 62, 0.04),
+    0 10px 30px rgba(20, 42, 64, 0.115),
+    0 2px 6px rgba(20, 42, 64, 0.055);
 }
-.composer-shell:focus-within {
-  border-color: var(--slate-deep);
-  border-top-color: #161b1f;
+.composer-dock[data-composer-theme="C1"] .composer-shell:focus-within {
+  border-color: rgba(37, 85, 122, 0.18);
   box-shadow:
-    0 2px 0 #161b1f,
-    0 12px 30px rgba(37, 85, 122, 0.13);
+    inset 0 1px 0 #ffffff,
+    0 14px 36px rgba(20, 46, 72, 0.15),
+    0 2px 8px rgba(20, 46, 72, 0.07);
 }
+.composer-dock[data-composer-theme="C1"] .composer-send {
+  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.30);
+}
+
+/* C2 · 冷雾冰蓝舱 (Tactile soft ice-slate console, ZERO border, crisp upper specular bevel + floating white chips) */
+.composer-dock[data-composer-theme="C2"] .composer-shell {
+  background: linear-gradient(180deg, #f2f6fb 0%, #e7eff6 100%);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 -2px 14px rgba(24, 48, 72, 0.04),
+    0 12px 32px rgba(22, 46, 70, 0.13),
+    0 2px 6px rgba(22, 46, 70, 0.06);
+}
+.composer-dock[data-composer-theme="C2"] .composer-input-wrap {
+  border-bottom-color: rgba(37, 85, 122, 0.10);
+}
+.composer-dock[data-composer-theme="C2"] .model-trigger-btn {
+  background: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(22, 44, 66, 0.07);
+}
+.composer-dock[data-composer-theme="C2"] .tool-btn:hover {
+  background: rgba(255, 255, 255, 0.72);
+}
+.composer-dock[data-composer-theme="C2"] .composer-send {
+  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.28);
+}
+
+/* C3 · 雾霜毛玻璃 (Translucent architectural frosted glass hovering over scrolling messages) */
+.composer-dock[data-composer-theme="C3"] .composer-shell {
+  background: rgba(247, 251, 254, 0.76);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 34px rgba(18, 38, 58, 0.14),
+    0 2px 8px rgba(18, 38, 58, 0.06);
+}
+.composer-dock[data-composer-theme="C3"] .composer-input-wrap {
+  border-bottom-color: rgba(37, 85, 122, 0.10);
+}
+.composer-dock[data-composer-theme="C3"] .model-trigger-btn {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 6px rgba(22, 44, 66, 0.06);
+}
+.composer-dock[data-composer-theme="C3"] .composer-send {
+  box-shadow: 0 4px 14px rgba(215, 53, 32, 0.30);
+}
+
+/* C4 · 曜石暗墨舱 (Bold high-contrast midnight-slate console against pure white room, crisp top glint + deep elevation) */
+.composer-dock[data-composer-theme="C4"] .composer-shell {
+  background: linear-gradient(180deg, #1d2b3a 0%, #131e2a 100%);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 36px rgba(10, 20, 32, 0.28),
+    0 3px 10px rgba(10, 20, 32, 0.16);
+}
+.composer-dock[data-composer-theme="C4"] .composer-input-wrap {
+  border-bottom-color: rgba(180, 206, 228, 0.14);
+}
+.composer-dock[data-composer-theme="C4"] .composer-textarea {
+  color: #f3f7fb;
+}
+.composer-dock[data-composer-theme="C4"] .composer-textarea::placeholder {
+  color: #7d96ab;
+}
+.composer-dock[data-composer-theme="C4"] .tool-btn {
+  color: #a8c0d4;
+}
+.composer-dock[data-composer-theme="C4"] .tool-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+.composer-dock[data-composer-theme="C4"] .model-trigger-btn {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.composer-dock[data-composer-theme="C4"] .model-trigger-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.composer-dock[data-composer-theme="C4"] .composer-send {
+  background: var(--red-bright);
+  box-shadow: 0 4px 16px rgba(239, 68, 45, 0.42);
+}
+
+/* C5 · 暖宣双层舱 (Warm alabaster outer tray with zero border + crisp floating pure-white inner text bay) */
+.composer-dock[data-composer-theme="C5"] .composer-shell {
+  background: linear-gradient(180deg, #f6f4f0 0%, #edf1f5 100%);
+  border: 0;
+  padding: 9px 10px 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 11px 30px rgba(28, 44, 62, 0.11),
+    0 3px 8px rgba(215, 53, 32, 0.04);
+}
+.composer-dock[data-composer-theme="C5"] .composer-input-wrap {
+  background: #ffffff;
+  border: 0;
+  border-radius: 4px 4px 12px 12px;
+  padding: 7px 10px 6px;
+  margin-bottom: 3px;
+  box-shadow: 0 2px 8px rgba(24, 42, 60, 0.045);
+}
+.composer-dock[data-composer-theme="C5"] .model-trigger-btn {
+  background: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 5px rgba(22, 44, 66, 0.06);
+}
+.composer-dock[data-composer-theme="C5"] .composer-send {
+  box-shadow: 0 4px 12px rgba(215, 53, 32, 0.28);
+}
+
 .composer-send {
   border-radius: 50%;
 }
-.composer-c-svg { display: none; }
 
 .composer-input-wrap {
   position: relative;
   display: flex;
   align-items: flex-start;
-  padding-bottom: 5px;
-  border-bottom: 1px solid #e9f0f5;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #eef3f7;
 }
 .composer-textarea {
   width: 100%;
@@ -2402,67 +2463,83 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         <button type="button" class="rail-btn" id="demoSwipeBack">左滑回入口</button>
         <button type="button" class="rail-btn" id="safeToggleBtn">双倍安全区对比</button>
       </div>
-      <div class="trail-box" aria-label="返回路径状态">
-        <span class="trail-step" id="trailPlan">计划</span>
-        <span class="trail-arrow">›</span>
-        <span class="trail-step" id="trailHub">学习室入口</span>
-        <span class="trail-arrow">›</span>
-        <span class="trail-step is-here" id="trailRoom">当前对话</span>
-      </div>
-    </div>
-
-    <div class="rail-card">
-      <div class="rail-head"><span><em>02</em>顶部标题装饰</span><small>6 款凌厉建筑风对比</small></div>
       <div class="seg-pair" style="grid-template-columns:repeat(3,1fr)">
-        <button type="button" class="rail-btn is-active" data-pick-title="T1">T1 开放角标</button>
-        <button type="button" class="rail-btn" data-pick-title="T2">T2 取景四框</button>
-        <button type="button" class="rail-btn" data-pick-title="T3">T3 双刃斜括</button>
-        <button type="button" class="rail-btn" data-pick-title="T4">T4 折角底托</button>
-        <button type="button" class="rail-btn" data-pick-title="T5">T5 开放阶梯</button>
-        <button type="button" class="rail-btn" data-pick-title="T6">T6 准星双翼</button>
+        <button type="button" class="rail-btn is-active" data-pick-title="T3A">双刃斜括</button>
+        <button type="button" class="rail-btn" data-pick-title="T3B">错落双刃</button>
+        <button type="button" class="rail-btn" data-pick-title="T1">开放角标</button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>03</em>用户对话框</span><small>4 款凌厉几何气泡</small></div>
+      <div class="rail-head"><span><em>02</em>用户对话框（去黑描边）</span><small>5 款错层材质进化</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-bubble="U1">
-          <strong>U1 · 切角钢刃 <span class="badge-rec">推荐</span></strong>
-          <span>45°切角 + 右侧红脊底边</span>
+        <button type="button" class="shape-opt is-active" data-pick-bubble="B1">
+          <strong>B1 · 素纸浮阶 <span class="badge-rec">推荐</span></strong>
+          <span>白纸 + 钢蓝错阶 + 右上红标</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="U2">
-          <strong>U2 · 开放折框</strong>
-          <span>呼应开放角标 · 极简锐角</span>
+        <button type="button" class="shape-opt" data-pick-bubble="B2">
+          <strong>B2 · 冰雾阶梯</strong>
+          <span>无描边冰蓝瓷面 + 硬朗错阶</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="U3">
-          <strong>U3 · 精工错层</strong>
-          <span>白面深框 + 钢蓝实心错影</span>
+        <button type="button" class="shape-opt" data-pick-bubble="B3">
+          <strong>B3 · 红蓝光晕错页</strong>
+          <span>白卡悬浮于红蓝浅彩错页</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="U4">
-          <strong>U4 · 暗墨锐卡</strong>
-          <span>深蓝黑切角高对比气泡</span>
+        <button type="button" class="shape-opt" data-pick-bubble="B4">
+          <strong>B4 · 暖宣双层笺</strong>
+          <span>微暖宣纸 + 冷钢底板红装订</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-bubble="B5" style="grid-column:1/-1">
+          <strong>B5 · 琉璃微切悬浮卡</strong>
+          <span>左下45°切角 · 多层柔影悬浮 + 内嵌红蓝竖标</span>
         </button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>04</em>思考过程形态</span><small>点击可丝滑展开全宽</small></div>
+      <div class="rail-head"><span><em>03</em>思考过程（K3 去黑框进化）</span><small>点击丝滑展开全宽</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-think="K1">
-          <strong>K1 · 切角徽标 <span class="badge-rec">推荐</span></strong>
-          <span>45°切角 + 红蓝立柱</span>
+        <button type="button" class="shape-opt is-active" data-pick-think="S1">
+          <strong>S1 · 浮纸错影 <span class="badge-rec">推荐</span></strong>
+          <span>K3 去黑描边 + 钢蓝错底浮影</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-think="K2">
-          <strong>K2 · 角标引线</strong>
-          <span>无底框轻盈开放双角标</span>
+        <button type="button" class="shape-opt" data-pick-think="S2">
+          <strong>S2 · 冰陶浮雕</strong>
+          <span>无描边冰灰底 + 左侧红微标</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-think="K3">
-          <strong>K3 · 棱镜薄片</strong>
-          <span>锐角白卡 + 硬朗微错影</span>
+        <button type="button" class="shape-opt" data-pick-think="S3">
+          <strong>S3 · 素白柔影</strong>
+          <span>零框线纯光学多层浮空影</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-think="K4">
-          <strong>K4 · 暗墨微标</strong>
-          <span>墨色紧凑标 + 浅色展开页</span>
+        <button type="button" class="shape-opt" data-pick-think="S4">
+          <strong>S4 · 红蓝错底</strong>
+          <span>白标悬浮于红蓝双层浅彩影</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-head"><span><em>04</em>输入框材质与光影</span><small>锁形态 · 去掉生硬描边</small></div>
+      <div class="shape-grid">
+        <button type="button" class="shape-opt is-active" data-pick-composer="C1">
+          <strong>C1 · 浮光白瓷 <span class="badge-rec">推荐</span></strong>
+          <span>纯白零重描边 + 三层光学柔影</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-composer="C2">
+          <strong>C2 · 冷雾冰蓝</strong>
+          <span>冰灰蓝无框面 + 纯白内嵌键</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-composer="C3">
+          <strong>C3 · 雾霜毛玻璃</strong>
+          <span>半透磨砂玻璃悬浮于消息上</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-composer="C4">
+          <strong>C4 · 曜石暗墨</strong>
+          <span>深蓝黑高对比悬浮控制台</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-composer="C5" style="grid-column:1/-1">
+          <strong>C5 · 暖宣双层舱</strong>
+          <span>温润宣灰外座 + 纯白微浮内输入卡</span>
         </button>
       </div>
       <label class="rail-check">
@@ -2531,7 +2608,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <div class="room-title-wrap">
-            <h1 class="room-title-badge" id="roomC1Title" data-title-style="T1">
+            <h1 class="room-title-badge" id="roomC1Title" data-title-style="T3A">
               <i class="rt-a" aria-hidden="true"></i>
               <span id="roomTitleText">理解变化率</span>
               <i class="rt-b" aria-hidden="true"></i>
@@ -2546,7 +2623,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         <div class="edge-swipe-zone" id="edgeSwipeZone" title="向右拖动模拟系统左滑返回"></div>
 
         <!-- Messages -->
-        <div class="room-messages" id="roomMessages" data-bubble-style="U1" data-think-style="K1">
+        <div class="room-messages" id="roomMessages" data-bubble-style="B1" data-think-style="S1">
           <article class="msg-user" data-msg-id="u1" data-ts="2026-11-27T21:08:45">
             <div class="user-bubble">
               <div class="msg-body-text">为什么说曲线的切线斜率，就是这一瞬间的速度？</div>
@@ -2624,8 +2701,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           </article>
         </div>
 
-        <!-- Sculpted Composer (4 switchable shapes) -->
-        <div class="composer-dock" id="composerDock" data-shape="A">
+        <!-- Floating Sculpted Composer (5 borderless surface/shadow materials) -->
+        <div class="composer-dock" id="composerDock" data-composer-theme="C1">
           <form class="composer-shell" id="composerForm">
             <!-- Exact SVG frame for Shape C (45-deg dual chamfered bottom corners) -->
             <svg class="composer-c-svg" id="composerCSvg" viewBox="0 0 373 96" preserveAspectRatio="none" aria-hidden="true">
@@ -3056,9 +3133,6 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
   /* Update rail path indicator */
   function syncTrail() {
-    document.getElementById("trailPlan").classList.remove("is-here");
-    document.getElementById("trailHub").classList.toggle("is-here", state.view === "hub");
-    document.getElementById("trailRoom").classList.toggle("is-here", state.view === "room");
     document.getElementById("navToRoom").classList.toggle("is-accent", state.view === "room" || state.view === "hub");
     document.getElementById("navToProviders").classList.toggle("is-accent", state.view === "providers");
     document.getElementById("navToTypo").classList.toggle("is-accent", state.view === "typo");
@@ -3120,6 +3194,15 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     });
     if (state.view !== "room") setView("room");
     requestAnimationFrame(syncThinkCollapsedWidths);
+  }
+
+  function setComposerTheme(themeId) {
+    state.composerTheme = themeId;
+    composerDock.dataset.composerTheme = themeId;
+    document.querySelectorAll("[data-pick-composer]").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.pickComposer === themeId);
+    });
+    if (state.view !== "room") setView("room");
   }
 
   /* Auto-grow composer 1->4 lines + fullscreen expand */
@@ -3816,6 +3899,9 @@ for h in (0.1, 0.01, 0.001):
   });
   document.querySelectorAll("[data-pick-think]").forEach(btn => {
     btn.addEventListener("click", () => setThinkStyle(btn.dataset.pickThink));
+  });
+  document.querySelectorAll("[data-pick-composer]").forEach(btn => {
+    btn.addEventListener("click", () => setComposerTheme(btn.dataset.pickComposer));
   });
   document.getElementById("safeToggleBtn").addEventListener("click", () => setSafeMode(!state.oldSafeBug));
   document.getElementById("guideToggle").addEventListener("change", (e) => {
