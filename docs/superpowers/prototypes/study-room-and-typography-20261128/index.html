@@ -3498,14 +3498,88 @@ thinking-glyph {
 .br-source span,.br-pick span {flex:1;overflow-wrap:anywhere;}
 .br-pick b {color:var(--branch-purple);}
 .br-muted {margin:8px 0 12px;color:#526978;font-size:13px;}
-.br-input,.br-review textarea {width:100%;padding:9px;margin:6px 0 10px;border:1px solid #aabdc9;border-radius:4px;background:white;color:#1c3444;font:inherit;}
-.br-review {flex:1;min-height:0;overflow:auto;padding:18px 18px 24px;background:#f6f8fa;}
-.br-review-form {max-width:640px;margin:0 auto;}
-.br-review h3 {margin:0 0 14px;font:600 22px var(--read-font);}
-.br-review section {padding:14px 0;border-top:1px solid #d2dee6;}
-.br-review label {font-weight:600;font-size:14px;}
-.br-review textarea {resize:vertical;min-height:72px;font:14px/1.6 var(--read-font);}
-.br-review details {font-size:12px;color:#526978;}.br-review blockquote {margin:8px 0;padding-left:10px;border-left:2px solid #a99cbb;}
+/* Both incoming arrows have independent ports. A/B is shared by wires, sources and citations. */
+.branch-view {--branch-purple:#694b8b;}
+.br-merge {color:white;background:#514067;gap:7px;}
+.br-merge[aria-pressed="true"] {color:#415766;background:#eef2f5;}
+.br-track.is-merge {stroke:#886d9e;stroke-width:2.25;}
+.br-track.is-merge.is-active {stroke:#694b8b;stroke-width:3;}
+.br-wire-key {pointer-events:none;}
+.br-wire-key circle {fill:#fff;stroke:#72528c;stroke-width:1.25;}
+.br-wire-key text {fill:#503763;font:700 10px var(--sans-ui);text-anchor:middle;}
+.br-node.is-merged {color:#fff;}
+.br-node.is-merged::before {background:#6a4d80;}
+.br-node.is-merged::after {background:#645076;}
+.br-node.is-merged.is-selected::before,.br-node.is-merged.is-current::before {background:#493054;}
+.br-node.is-merged.is-selected::after,.br-node.is-merged.is-current::after {background:#554067;}
+.br-node.is-merged .br-node-meta,.br-node.is-merged:not(.is-current) .br-node-meta {color:#f0e7f7;}
+.br-key,.br-node .br-ticket {display:inline-grid;place-items:center;flex:none;color:#624478;background:#eae1f1;font:700 11px/1 var(--sans-ui);}
+.br-key {width:22px;height:22px;border-radius:50%;}
+.br-node .br-ticket {width:17px;height:17px;padding:0;border-radius:50%;}
+.br-source {gap:10px;padding:7px 0;}
+.br-source-copy {display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}
+.br-source-copy strong {font-size:13px;font-weight:600;color:#283f4c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.br-source-copy small {font-size:11px;line-height:1.4;font-weight:400;color:#627383;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.br-source .br-source-copy {flex:1;}
+.br-inspector .br-source:last-of-type {margin-bottom:6px;}
+.br-input {width:100%;padding:9px;margin:6px 0 10px;border:1px solid #aabdc9;border-radius:4px;background:white;color:#1c3444;font:inherit;}
+.br-review {display:flex;flex:1;min-height:0;flex-direction:column;background:#fff;color:#233744;}
+.br-document {display:flex;flex:1;min-height:0;flex-direction:column;}
+.br-doc-scroll,.br-original {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;}
+.br-paper {max-width:740px;margin:auto;}
+.br-origins {padding:14px 18px 12px;background:#f4f2f6;border-bottom:1px solid #e4dee8;}
+.br-kicker {margin:0 0 6px;font:600 12px/1.4 var(--sans-ui);color:#645c71;}
+.br-doc-sources {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+.br-doc-source {display:flex;align-items:center;gap:7px;padding:7px 4px 7px 0;text-align:left;min-width:0;}
+.br-doc-source+.br-doc-source {border-left:1px solid #d7cfde;padding-left:12px;}
+.br-doc-source svg,.br-source svg {flex:none;width:13px!important;height:13px!important;color:#776783;}
+.br-doc-source .br-key {width:21px;height:21px;}
+.br-doc-source .br-source-copy strong {font-size:12.5px;}
+.br-manuscript {padding:22px 20px 12px;}
+.br-edit-title,.br-edit-text {display:flex;align-items:flex-start;gap:8px;}
+.br-doc-title {flex:1;min-width:0;margin:0;color:#1e3646;font:650 24px/1.42 var(--read-font);overflow-wrap:anywhere;}
+.br-edit-actions {flex:none;margin-left:auto;}
+.br-edit-actions .br-icon {width:32px;height:32px;color:#657883;}
+.br-section-title {margin:19px 0 0;padding-top:15px;border-top:1px solid #dfe5e8;font-size:13px;}
+.br-idea {padding:12px 0 14px;}
+.br-idea+.br-idea {border-top:1px solid #e6ebee;}
+.br-idea-line {display:flex;align-items:flex-start;gap:5px;}
+.br-keep {display:grid;place-items:center;flex:none;width:30px;height:32px;position:relative;isolation:isolate;}
+.br-keep::before {content:"";position:absolute;z-index:-1;width:18px;height:18px;border:1.4px solid #a6b3bc;border-radius:50%;}
+.br-keep[aria-pressed="true"]::before {background:#554469;border-color:#554469;}
+.branch-view .br-keep svg {width:13px;height:13px;stroke-width:2.4;color:transparent;}
+.branch-view .br-keep[aria-pressed="true"] svg {color:white;}
+.br-idea-copy {flex:1;min-width:0;}
+.br-cite {display:inline-flex;align-items:center;gap:4px;padding:6px 3px;color:#644875;font:600 12px/20px var(--sans-ui);}
+.branch-view .br-cite svg {width:13px;height:13px;}
+.br-doc-text,.br-kept-points p,.br-original p {margin:0;font:15px/1.7 var(--read-font);color:#243846;white-space:pre-wrap;overflow-wrap:anywhere;}
+.br-doc-text {flex:1;min-width:0;}
+.br-idea-copy .br-edit-text {position:relative;display:block;}
+.br-idea-copy .br-edit-actions {position:absolute;right:0;top:-32px;}
+.br-idea.is-omitted .br-doc-text {color:#72808a;}
+.br-inline-edit {min-width:0;flex:1;box-sizing:border-box;width:100%;padding:1px 0 5px;margin:0;border:0;border-bottom:2px solid #76588c;outline:0;border-radius:0;background:#faf8fc;color:#213847;resize:vertical;font:15px/1.7 var(--read-font);}
+.br-edit-title input {font:600 22px/1.45 var(--read-font);}
+.br-doc-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:10px 18px max(8px,env(safe-area-inset-bottom));border-top:1px solid #dce3e8;background:#fff;}
+.br-kept-count {color:#526877;font-size:13px;}
+.br-doc-footer .br-primary {background:#554067;min-height:42px;}
+.br-original {width:100%;max-width:680px;margin:0 auto;padding:19px 20px;}
+.br-byline {display:flex;align-items:center;gap:7px;color:#665670;font-size:12px;}
+.br-original h3 {margin:12px 0 22px;font:650 24px/1.35 var(--read-font);overflow-wrap:anywhere;}
+.br-original h4 {margin:18px 0 5px;font-size:12px;color:#617580;}
+.br-merged-start {align-self:stretch;padding:13px 0 14px;border-block:1px solid #d9cfdf;min-width:0;color:#263b47;}
+.br-start-heading {display:flex;align-items:center;gap:7px;color:#694b8b;}
+.br-start-heading h3 {margin:0;font-size:14px;}
+.br-merged-start .br-doc-sources {margin:8px 0;padding:4px 8px;background:#f5f2f7;}
+.br-kept-points p {padding:4px 0;}
+.br-saved-cite {display:inline-grid;place-items:center;min-width:19px;min-height:19px;margin-inline-start:4px;vertical-align:2px;border-radius:50%;background:#eee7f3;color:#624478;font:600 11px var(--sans-ui);}
+.br-node strong {text-wrap:balance;}
+.br-start-toggle {padding:6px 0;color:#624b75;font-size:12px;}
+.branch-view.is-landscape .br-paper {display:grid;grid-template-columns:205px minmax(0,1fr);max-width:1030px;min-height:100%;}
+.branch-view.is-landscape .br-origins {background:white;border-bottom:0;border-right:1px solid #e5dfe9;padding:26px 14px;}
+.branch-view.is-landscape .br-doc-sources {display:flex;flex-direction:column;}
+.branch-view.is-landscape .br-doc-source+.br-doc-source {padding-left:0;border-left:none;border-top:1px solid #e9e4ec;}
+.branch-view.is-landscape .br-manuscript {padding:26px clamp(22px,4vw,56px);}
+.branch-view.is-landscape .br-doc-footer {padding-inline:max(24px,calc((100vw - 940px)/2));}
 .br-wide-dialog {width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;overflow:hidden;}
 .br-wide-dialog .branch-view {padding:10px 0 8px;}.br-wide-dialog .br-header {padding-right:22px;}
 .branch-view.is-landscape .br-layout {flex-direction:row;}
@@ -4105,7 +4179,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <div class="br-layout">
           <div class="br-canvas">
             <div class="br-legend" aria-label="连线图例"><span>分支</span><span>合并</span></div>
-            <div class="br-viewport" id="branchViewport" aria-label="对话关系画布" tabindex="0">
+            <div class="br-viewport" id="branchViewport" aria-label="对话关系画布">
               <div class="br-world" id="branchWorld"><svg class="br-tracks" id="branchTracks" aria-hidden="true"></svg><div id="branchNodes"></div></div>
             </div>
             <div class="br-canvas-tools">
@@ -5965,6 +6039,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     root:'<path d="M5 21V4m0 1c5-4 9 3 14-1v10c-5 4-9-3-14 1"/>',
     merge:'<path d="M5 4v3c0 5 7 4 7 9m7-12v3c0 5-7 4-7 9v4m-3-3 3 3 3-3"/>',
     open:'<path d="M6 18 18 6M7 6h11v11"/>',
+    check:iconPaths.check, quote:'<path d="M4 5h6v7H6c0 3 0 4-2 6m10-13h6v7h-4c0 3 0 4-2 6"/>',
     edit:iconPaths.rename, branch:iconPaths.branch, back:iconPaths.back, close:'<path d="m6 6 12 12M6 18 18 6"/>'
   };
   function branchIcon(name) {
@@ -5988,12 +6063,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     return row===currentChatRow ? Array.from(roomMessages.children) : chatSnapshots.get(row)?.messages || [];
   }
   function branchReplyList(row) {
-    return branchMessages(row).filter(m=>m.querySelector(".ai-prose p") && !m.querySelector(".is-thinking"));
+    return branchMessages(row).filter(m=>m.querySelector(".ai-prose p, .br-kept-points p") && !m.querySelector(".is-thinking"));
   }
   function branchSource(node, reply) {
     const messages=branchMessages(node.row), index=messages.indexOf(reply);
-    const question=messages.slice(0,index).reverse().find(m=>m.classList.contains("msg-user"));
-    return {node,reply,question:question?.querySelector(".msg-body-text")?.textContent.trim()||""};
+    const question=messages.slice(0,Math.max(0,index)).reverse().find(m=>m.classList.contains("msg-user"));
+    return {node,reply,question:question?.querySelector(".msg-body-text")?.textContent.trim() || (reply?.matches(".br-merged-start") ? node.row.dataset.openChat : "")};
   }
   function brAnswerView(question, answer) {
     const user=brElement("article","msg-user");user.dataset.msgId="branch-u-"+(++branchSerial);
@@ -6033,8 +6108,10 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         const make=(title,from,q,a)=>addBranch(family,title,[branchSource(root,from)],[...copyBranchPath(row,from),...brAnswerView(q,a)]);
         const curve=make("从图像看切线",first,"两点越来越近时，割线会变成什么？","把第二个点沿曲线移向第一个点，割线就逐渐贴近切线。切线的斜率给出了这一瞬间的变化率。");
         const limit=make("用极限算速度",second,"怎样用差商算出第 2 秒的速度？","把 s(t) = 5t² 代入差商，化简得 20 + 5h。让 h 趋近于 0，瞬时速度就是 20 m/s。");
-        addBranch(family,"瞬时速度的两种推导",[branchSource(curve,branchReplyList(curve.row).at(-1)),branchSource(limit,branchReplyList(limit.row).at(-1))],
-          brAnswerView("图像和公式如何指向同一个结论？","割线趋近切线，对应差商趋近导数。两种方法描述的是同一个瞬时变化率。"));
+        branchReplyList(curve.row).at(-1).dataset.mergePoint="割线随两点靠近而趋近切线。切线斜率给出这一刻的变化率。";
+        branchReplyList(limit.row).at(-1).dataset.mergePoint="差商化简为 20 + 5h。令 h 趋近于 0，第 2 秒的瞬时速度为 20 m/s。";
+        makeMergedChat(family,"瞬时速度的两种推导",[branchSource(curve,branchReplyList(curve.row).at(-1)),branchSource(limit,branchReplyList(limit.row).at(-1))],
+          [{index:0,text:"割线趋近于切线，切线的斜率就是瞬时变化率。"}, {index:1,text:"差商 20 + 5h 在 h 趋近于 0 时趋近 20，即第 2 秒的瞬时速度为 20 m/s。"}]);
         renderHub();
       }
     }
@@ -6061,6 +6138,19 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(trigger)createBranchAt(trigger.closest(".msg-ai"));
   });
 
+  function sourceLetter(i) { return i===0 ? "A" : "B"; }
+  function branchKind(n) { return n.sources.length===2 ? "合并结论" : n.sources.length ? "分支" : "起点"; }
+  function roundedBranchLine(points) {
+    const path = ["M",...points[0]];
+    for(let i=1;i<points.length-1;i++){
+      const [x,y]=points[i], [px,py]=points[i-1], [nx,ny]=points[i+1];
+      const incoming=Math.hypot(px-x,py-y), outgoing=Math.hypot(nx-x,ny-y);
+      if(!incoming || !outgoing)continue;
+      const r=Math.min(8,incoming/2,outgoing/2);
+      path.push("L",x+(px-x)*r/incoming,y+(py-y)*r/incoming,"Q",x,y,x+(nx-x)*r/outgoing,y+(ny-y)*r/outgoing);
+    }
+    return [...path,"L",...points.at(-1)].join(" ");
+  }
   function drawBranchMap() {
     const nodes=graph.filter(branchAvailable), levels=new Map();
     function level(node) {
@@ -6084,27 +6174,40 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     branchWorld.style.width=branchWidth+"px";branchWorld.style.height=branchHeight+"px";
     const tracks=document.getElementById("branchTracks"), tiles=document.getElementById("branchNodes");
     tracks.setAttribute("width",branchWidth);tracks.setAttribute("height",branchHeight);
-    tracks.innerHTML='<defs><marker id="br-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 7 4 0 8" fill="none" stroke="#796b99" stroke-width="1.5"/></marker></defs>';
+    tracks.innerHTML='<defs><marker id="br-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="m1 0 8 5-8 5 2-5z" fill="#694b8b"/></marker></defs>';
     const ancestors=new Set();
     function trace(node){if(ancestors.has(node))return;ancestors.add(node);branchInputs(node).forEach(p=>trace(p.node));}
     if(selectedBranch)trace(selectedBranch);
     tiles.replaceChildren();
     nodes.forEach(node=>{
       const pos=positions.get(node),merged=node.sources.length===2;
-      branchInputs(node).forEach(({node:parent,indirect})=>{
-        const from=positions.get(parent);
-        const a=wide?from.x+w:from.y+h, b=wide?from.y+h/2:from.x+w/2;
-        const c=(wide?pos.x:pos.y)-(merged?2:0), d=wide?pos.y+h/2:pos.x+w/2;
-        const pt=(u,v)=>wide?u+" "+v:v+" "+u;
-        const mid=(a+c)/2, bend=Math.min(7,Math.abs(d-b)/2), dir=Math.sign(d-b);
-        let path="M "+pt(a,b);
-        if(level(node)-level(parent)>1)path+=" L "+pt(a+11,b)+" L "+pt(a+11,pad/2)+" L "+pt(c-11,pad/2)+" L "+pt(c-11,d);
-        else if(bend)path+=" L "+pt(mid-bend,b)+" Q "+pt(mid,b)+" "+pt(mid,b+dir*bend)+" L "+pt(mid,d-dir*bend)+" Q "+pt(mid,d)+" "+pt(mid+bend,d);
-        path+=" L "+pt(c,d);
-        const line=document.createElementNS("http://www.w3.org/2000/svg","path");
-        line.setAttribute("d",path);line.setAttribute("class","br-track"+(merged?" is-merge":"")+(indirect?" is-indirect":"")+(ancestors.has(node)?" is-active":""));
+      const inputs=branchInputs(node);
+      const crossPos = n => wide ? positions.get(n).y : positions.get(n).x;
+      const ordered=inputs.map(input=>input.node).sort((a,b)=>crossPos(a)-crossPos(b)||level(a)-level(b)||a.id-b.id);
+      inputs.forEach(({node:parent,indirect})=>{
+        const from=positions.get(parent), span=wide?h:w;
+        const sourceIndex=node.sources.findIndex(s=>s.node===parent);
+        const side=merged ? ((ordered.length===2?ordered.indexOf(parent):sourceIndex)===0 ? -1 : 1) : 0;
+        const a=wide?from.x+w:from.y+h, c=(wide?pos.x:pos.y)-(merged?2:0);
+        const start=crossPos(parent)+span*(.5+side*.16), end=crossPos(node)+span*(.5+side*.24);
+        const xy=(u,v)=>wide?[u,v]:[v,u];
+        const rail=side>0?(wide?branchHeight:branchWidth)-8:8;
+        const mid=(a+c)/2;
+        const points=level(node)-level(parent)>1
+          ? [xy(a,start),xy(a+12,start),xy(a+12,rail),xy(c-24,rail),xy(c-24,end),xy(c,end)]
+          : [xy(a,start),xy(mid,start),xy(mid,end),xy(c,end)];
+        const svgTag=name=>document.createElementNS("http://www.w3.org/2000/svg",name);
+        const line=svgTag("path");
+        line.setAttribute("d",roundedBranchLine(points));
+        line.setAttribute("class","br-track"+(merged?" is-merge":"")+(indirect?" is-indirect":"")+(ancestors.has(node)?" is-active":""));
         if(merged)line.setAttribute("marker-end","url(#br-arrow)");
         tracks.append(line);
+        if(merged && node===selectedBranch && branchMode==="browse"){
+          const [x,y]=xy(c-16,end), badge=svgTag("g"), dot=svgTag("circle"), label=svgTag("text");
+          badge.setAttribute("class","br-wire-key");badge.setAttribute("transform",`translate(${x},${y})`);
+          dot.setAttribute("r","7.5");label.setAttribute("y","3.3");label.textContent=sourceLetter(sourceIndex);
+          badge.append(dot,label);tracks.append(badge);
+        }
       });
       const current=node.row===currentChatRow, selected=node===selectedBranch, picked=branchPicks.indexOf(node);
       const tile=brElement("button","br-node"+(current?" is-current":"")+(selected?" is-selected":"")+(merged?" is-merged":"")+(picked>=0?" is-picked":""));
@@ -6117,7 +6220,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       const kind=merged?"合并结论":node.sources.length?"分支":"起点";
       meta.innerHTML=branchIcon(merged?"merge":node.sources.length?"branch":"root");
       meta.append(document.createTextNode(current?kind+" · 当前":kind));
-      if(picked>=0)meta.append(brElement("span","br-ticket","来源 "+(picked+1)));
+      const marked=branchMode==="pick"?picked:selectedBranch?.sources.length===2?selectedBranch.sources.findIndex(s=>s.node===node):-1;
+      if(marked>=0)meta.append(brElement("span","br-ticket",sourceLetter(marked)));
       tile.append(meta,brElement("strong","",node.row.dataset.openChat));tiles.append(tile);
     });
   }
@@ -6143,18 +6247,18 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   function centerZoom(factor) {
     const r=branchViewport.getBoundingClientRect();zoomBranch(branchScale*factor,{x:r.left+r.width/2,y:r.top+r.height/2});
   }
-  function selectBranch(node) {
+  function selectBranch(node, restoreFocus = false) {
     if(branchMode==="pick"){
       if(branchPicks.includes(node))branchPicks=branchPicks.filter(n=>n!==node);
       else if(branchPicks.length<2)branchPicks.push(node);
     }else selectedBranch=node;
     renderBranchPage();
-    document.querySelector('#branchNodes [data-node="'+node.id+'"]')?.focus({preventScroll:true});
+    if(restoreFocus)document.querySelector('#branchNodes [data-node="'+node.id+'"]')?.focus({preventScroll:true});
   }
   branchViewport.addEventListener("click",e=>{
     if(ignoreBranchClick&&e.detail){e.preventDefault();return;}
     const button=e.target.closest("[data-node]");
-    if(button&&!button.disabled)selectBranch(graph.find(n=>n.id===Number(button.dataset.node)));
+    if(button&&!button.disabled)selectBranch(graph.find(n=>n.id===Number(button.dataset.node)),e.detail===0);
   });
   branchViewport.addEventListener("wheel",e=>{
     e.preventDefault();zoomBranch(branchScale*Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.003),{x:e.clientX,y:e.clientY});
@@ -6196,7 +6300,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       if(!branchPicks.length)branchDetail.append(brElement("p","br-muted","点图中的两个节点，比较它们的回答。"));
       branchPicks.forEach((n,i)=>{
         const line=brElement("div","br-pick");
-        line.append(brElement("b","",String(i+1)),brElement("span","",n.row.dataset.openChat));
+        line.append(brElement("b","br-key",sourceLetter(i)),brElement("span","",n.row.dataset.openChat+" · "+branchKind(n)));
         brButton(line,"移除来源 "+(i+1),()=>selectBranch(n),"br-icon","close");branchDetail.append(line);
       });
       const actions=brElement("div","br-actions");branchDetail.append(actions);
@@ -6221,8 +6325,12 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(edges.length===2){
       edges.forEach((s,i)=>{
         const available=branchAvailable(s.node);
-        const button=brButton(branchDetail,available?s.node.row.dataset.openChat:"来源对话已删除",()=>leaveGraph(s.node.row,s.reply),"br-source","merge");
-        button.disabled=!available;button.setAttribute("aria-label",available?"查看来源 "+(i+1)+"："+s.node.row.dataset.openChat:"来源不可用");
+        const button=brButton(branchDetail,"",()=>leaveGraph(s.node.row,s.reply),"br-source");
+        button.replaceChildren(brElement("b","br-key",sourceLetter(i)));
+        const copy=brElement("span","br-source-copy");copy.append(brElement("strong","",available?s.node.row.dataset.openChat:"来源对话已删除"));
+        if(available)copy.append(brElement("small","",branchKind(s.node)+(s.question?" · "+s.question:"")));
+        button.append(copy);button.insertAdjacentHTML("beforeend",branchIcon("open"));
+        button.disabled=!available;button.setAttribute("aria-label",available?"查看来源 "+sourceLetter(i)+"："+s.node.row.dataset.openChat:"来源不可用");
       });
     }else{
       const source=edges[0];
@@ -6234,45 +6342,192 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     brButton(actions,"打开对话",()=>leaveGraph(n.row),"br-primary","open");
     if(edges.length===1 && branchAvailable(edges[0].node))brButton(actions,"查看分出位置",()=>leaveGraph(edges[0].node.row,edges[0].reply));
   }
-  function showBranchReview() {
-    branchReview.replaceChildren();
-    const form=brElement("form","br-review-form"),fields=[];
-    form.append(brElement("h3","","合并对话"));
-    branchPicks.forEach((node,i)=>{
-      const article=brElement("section"), label=brElement("label");
-      const check=brElement("input");check.type="checkbox";check.checked=true;
-      label.append(check,document.createTextNode(" "+node.row.dataset.openChat));
-      const text=brElement("textarea"), reply=branchReplyList(node.row).at(-1);
-      const original=reply?.querySelector(".ai-prose")?.textContent.trim()||"";
-      text.value=original;text.setAttribute("aria-label","来源 "+(i+1)+" 的结论");
-      const refs=brElement("details");refs.append(brElement("summary","","查看原文"),brElement("blockquote","",original));
-      article.append(label,text,refs);form.append(article);fields.push({check,text,reply,node});
-    });
-    const label=brElement("label","","新对话标题"),input=brElement("input","br-input");input.maxLength=60;
-    input.value=branchPicks.map(n=>n.row.dataset.openChat).join("与").slice(0,60);
-    label.append(input);form.append(label);
-    const actions=brElement("div","br-actions");form.append(actions);
-    const save=brButton(actions,"创建合并对话",()=>{},"br-primary");save.type="submit";
-    brButton(actions,"返回选取",()=>{branchMode="pick";renderBranchPage();});
-    function reconcile(){save.disabled=!input.value.trim()||!fields.some(f=>f.check.checked&&f.text.value.trim());}
-    form.addEventListener("input",reconcile);reconcile();
-    form.onsubmit=e=>{
-      e.preventDefault();if(save.disabled)return;
-      const edges=fields.map(f=>branchSource(f.node,f.reply));
-      const body=fields.filter(f=>f.check.checked&&f.text.value.trim()).map(f=>f.text.value.trim()).join("\n\n");
-      const node=addBranch(graph,input.value.trim(),edges,brAnswerView(input.value.trim(),body));
-      renderHub();leaveGraph(node.row);
-    };
-    branchReview.append(form);
+  let mergeDraft = null, readingSource = 0, reviewScroll = 0;
+  function replyText(reply) {
+    const body=reply?.querySelector(".ai-prose, .br-kept-points");
+    return body ? Array.from(body.querySelectorAll("p"), p=>(p.querySelector(".br-point-text") || p).textContent.trim()).join("\n\n") : "";
   }
+  function makeMergeTitle(nodes) {
+    const [a,b]=nodes.map(n=>n.row.dataset.openChat);
+    if(a===b)return a.slice(0,53)+" · 合并笔记";
+    if([a,b].includes("从图像看切线") && [a,b].includes("用极限算速度"))return "瞬时速度的两种推导";
+    return (a+"与"+b).slice(0,60);
+  }
+  function prepareMergeDraft() {
+    if(mergeDraft && branchPicks.every((n,i)=>mergeDraft.fields[i].node===n))return;
+    const paths=branchPicks.map(n=>branchMessages(n.row).map(m=>m.querySelector(".msg-body-text")?.textContent.trim() || replyText(m)).filter(Boolean));
+    const fields=branchPicks.map((node,i)=>{
+      const replies=branchReplyList(node.row), reply=replies.at(-1);
+      const original=replyText(reply), edge=branchSource(node,reply);
+      return {node,reply,question:edge.question,original,text:reply?.dataset.mergePoint || original,keep:!!original};
+    });
+    mergeDraft={fields,title:makeMergeTitle(branchPicks),same:JSON.stringify(paths[0])===JSON.stringify(paths[1])};
+    reviewScroll=0;
+  }
+  function sourceKey(i) { return brElement("b","br-key",sourceLetter(i)); }
+  function sourceLink(edge,i,action) {
+    const button=brElement("button","br-doc-source");button.type="button";
+    const available=branchAvailable(edge.node);
+    button.append(sourceKey(i));
+    const copy=brElement("span","br-source-copy");
+    copy.append(brElement("strong","",available?edge.node.row.dataset.openChat:"来源对话已删除"),brElement("small","",available?branchKind(edge.node):""));
+    button.append(copy);button.insertAdjacentHTML("beforeend",branchIcon("open"));
+    button.disabled=!available;button.setAttribute("aria-label","查看来源 "+sourceLetter(i)+(available?"："+edge.node.row.dataset.openChat:""));
+    if(action)button.onclick=action;
+    return button;
+  }
+  function appendSourceBar(parent,fields,action) {
+    const bar=brElement("div","br-doc-sources");bar.setAttribute("aria-label","合并来源");
+    fields.forEach((edge,i)=>{
+      const link=sourceLink(edge,i,action?()=>action(i):null);
+      link.dataset.sourceIndex=i;bar.append(link);
+    });
+    parent.append(bar);
+  }
+  function readMergeSource(i) {
+    readingSource=i;
+    reviewScroll=branchReview.querySelector(".br-doc-scroll")?.scrollTop||0;
+    branchMode="source";renderBranchPage();
+    branchView.querySelector('[data-br-action="back"]').focus({preventScroll:true});
+  }
+  function showOriginal() {
+    const field=mergeDraft.fields[readingSource], article=brElement("article","br-original");
+    const by=brElement("div","br-byline");
+    by.append(sourceKey(readingSource),brElement("span","",branchKind(field.node)));
+    article.append(by,brElement("h3","",field.node.row.dataset.openChat));
+    if(field.question)article.append(brElement("h4","","原问题"),brElement("p","",field.question));
+    article.append(brElement("h4","","原回答"),brElement("p","",field.original||"没有回答正文。"));
+    branchReview.replaceChildren(article);
+  }
+  function showBranchReview() {
+    prepareMergeDraft();
+    const draft=mergeDraft;
+    const form=brElement("form","br-document"),scroll=brElement("div","br-doc-scroll"),paper=brElement("div","br-paper");
+    form.append(scroll);scroll.append(paper);
+    const origins=brElement("section","br-origins");
+    origins.append(brElement("h3","br-kicker","合并来源"));appendSourceBar(origins,draft.fields,readMergeSource);
+    paper.append(origins);
+    const body=brElement("section","br-manuscript");paper.append(body);
+    branchReview.replaceChildren(form);
+    if(draft.same||!draft.fields.some(f=>f.original)){
+      body.append(brElement("h3","br-doc-title","没有新增内容"),brElement("p","br-muted",draft.same?"两条对话的内容相同。":"所选对话还没有可保留的回答。"));
+      brButton(body,"返回选取",()=>{branchMode="pick";renderBranchPage();});return;
+    }
+    const footer=brElement("div","br-doc-footer"), counter=brElement("span","br-kept-count");
+    footer.append(counter);
+    const submit=brButton(footer,"创建合并对话",()=>{},"br-primary","merge");submit.type="submit";
+    function updateCount(){
+      const kept=draft.fields.filter(f=>f.keep&&f.text.trim());
+      counter.textContent="已保留 "+kept.length+" 项";
+      submit.disabled=!draft.title.trim()||!kept.length;
+    }
+    // Default to a readable document. Only the text the reader chooses to edit becomes a field.
+    function editable(container,record,key,title) {
+      const text=brElement(title?"h3":"p",title?"br-doc-title":"br-doc-text",record[key]);
+      const controls=brElement("div","br-edit-actions");
+      const edit=brButton(controls,title?"编辑标题":"编辑这段内容",begin,"br-icon","edit");
+      const wrap=brElement("div",title?"br-edit-title":"br-edit-text");wrap.append(text,controls);container.append(wrap);
+      function begin(){
+        const input=brElement(title?"input":"textarea","br-inline-edit");input.value=record[key];
+        if(title)input.maxLength=60;else input.rows=3;
+        input.setAttribute("aria-label",title?"新对话标题":"结论内容");
+        const original=record[key];
+        function end(revert=false) {
+          if(!input.isConnected)return;
+          if(revert || !input.value.trim())record[key]=original;
+          else record[key]=input.value.trim();
+          text.textContent=record[key];input.replaceWith(text);controls.replaceChildren(edit);edit.focus({preventScroll:true});updateCount();
+        }
+        input.oninput=()=>{record[key]=input.value;updateCount();};
+        input.onkeydown=e=>{
+          if(e.key==="Escape" || (e.key==="Enter"&&!e.isComposing&&(title||e.ctrlKey||e.metaKey))){
+            e.stopPropagation();e.preventDefault();end(e.key==="Escape");
+          }
+        };
+        text.replaceWith(input);controls.replaceChildren();
+        brButton(controls,"完成编辑",()=>end(),"br-icon","check");
+        input.focus();input.setSelectionRange(input.value.length,input.value.length);
+      }
+    }
+    body.append(brElement("p","br-kicker","新对话标题"));
+    editable(body,draft,"title",true);
+    body.append(brElement("h4","br-section-title","保留的内容"));
+    draft.fields.forEach((f,i)=>{
+      if(!f.original)return;
+      const block=brElement("section","br-idea"),line=brElement("div","br-idea-line");
+      const toggle=brElement("button","br-keep");
+      toggle.type="button";toggle.setAttribute("aria-label","保留来源 "+sourceLetter(i)+" 的内容");toggle.innerHTML=branchIcon("check");
+      function sync(){block.classList.toggle("is-omitted",!f.keep);toggle.setAttribute("aria-pressed",String(f.keep));updateCount();}
+      toggle.onclick=()=>{f.keep=!f.keep;sync();};sync();
+      const content=brElement("div","br-idea-copy");
+      const cite=brButton(content,"原文 "+sourceLetter(i),()=>readMergeSource(i),"br-cite","quote");
+      cite.setAttribute("aria-label","查看原文 "+sourceLetter(i));
+      editable(content,f,"text",false);
+      line.append(toggle,content);block.append(line);body.append(block);
+    });
+    form.append(footer);updateCount();scroll.scrollTop=reviewScroll;
+    form.onsubmit=e=>{
+      e.preventDefault();if(submit.disabled)return;submit.disabled=true;
+      const edges=draft.fields.map(f=>branchSource(f.node,f.reply));
+      const kept=draft.fields.flatMap((f,i)=>f.keep&&f.text.trim()?[{text:f.text.trim(),index:i}]:[]);
+      const n=makeMergedChat(graph,draft.title.trim(),edges,kept);
+      mergeDraft=null;renderHub();leaveGraph(n.row);
+    };
+  }
+  function makeMergedChat(family,title,edges,points) {
+    const node=addBranch(family,title,edges,[]), start=brElement("article","br-merged-start");
+    start.dataset.mergedNode=node.id;
+    const heading=brElement("header","br-start-heading");
+    heading.innerHTML=branchIcon("merge");heading.append(brElement("h3","","合并对话"));start.append(heading);
+    appendSourceBar(start,edges);
+    const body=brElement("div","br-kept-points");
+    points.forEach(point=>{
+      const p=brElement("p"), cite=brElement("button","br-saved-cite",sourceLetter(point.index));
+      cite.type="button";cite.dataset.sourceIndex=point.index;
+      cite.setAttribute("aria-label","查看这段结论的原文 "+sourceLetter(point.index));
+      p.append(brElement("span","br-point-text",point.text),cite);body.append(p);
+    });
+    const toggle=brElement("button","br-start-toggle","收起合并内容");toggle.type="button";toggle.setAttribute("aria-expanded","true");
+    start.append(body,toggle);
+    chatSnapshots.get(node.row).messages=[start];return node;
+  }
+  function collapseMergedStart(start,closed) {
+    start.querySelector(".br-kept-points").hidden=closed;
+    const toggle=start.querySelector(".br-start-toggle");
+    toggle.setAttribute("aria-expanded",String(!closed));toggle.textContent=closed?"查看合并内容":"收起合并内容";
+  }
+  function refreshMergedSources() {
+    const family=branchByRow.get(currentChatRow)?.family;
+    if(!family)return;
+    for(const start of roomMessages.querySelectorAll(".br-merged-start")){
+      const n=family.find(item=>item.id===Number(start.dataset.mergedNode));
+      if(n){
+        const old=start.querySelector(".br-doc-sources"), holder=document.createElement("div");
+        appendSourceBar(holder,n.sources);old.replaceWith(holder.firstChild);
+        start.querySelectorAll(".br-saved-cite").forEach(b=>{b.disabled=!branchAvailable(n.sources[Number(b.dataset.sourceIndex)].node);});
+      }
+    }
+  }
+  roomMessages.addEventListener("click",e=>{
+    const start=e.target.closest(".br-merged-start");if(!start)return;
+    if(e.target.closest(".br-start-toggle")){collapseMergedStart(start,!start.querySelector(".br-kept-points").hidden);return;}
+    const source=e.target.closest("[data-source-index]");if(!source)return;
+    const n=branchByRow.get(currentChatRow)?.family.find(item=>item.id===Number(start.dataset.mergedNode));
+    const edge=n?.sources[Number(source.dataset.sourceIndex)];
+    if(edge && branchAvailable(edge.node))finishGraphNav({row:edge.node.row,reply:edge.reply});
+  });
   function renderBranchPage() {
-    branchReview.hidden=branchMode!=="review";
+    const reading=branchMode==="source";
+    branchReview.hidden=branchMode!=="review" && !reading;
+    document.getElementById("branchHeading").textContent=reading?"来源原文":branchMode==="review"?"整理合并内容":"分支图";
     branchView.querySelector(".br-layout").hidden=!branchReview.hidden;
     const toggle=branchView.querySelector('[data-br-action="merge"]');
     const available=graph.filter(branchAvailable);
-    toggle.hidden=branchMode==="review" || (branchMode==="browse"&&available.length<2);
+    toggle.hidden=!branchReview.hidden || (branchMode==="browse"&&available.length<2);
+    toggle.setAttribute("aria-pressed",String(branchMode==="pick"));
     toggle.innerHTML=branchMode==="pick"?"取消选取":branchIcon("merge")+"合并对话";
-    branchView.querySelector('[data-br-action="back"]').setAttribute("aria-label",branchMode==="review"?"返回选取":branchMode==="pick"?"返回分支图":"返回学习室");
+    branchView.querySelector('[data-br-action="back"]').setAttribute("aria-label",reading?"返回合并稿":branchMode==="review"?"返回选取":branchMode==="pick"?"返回分支图":"返回学习室");
+    if(reading){showOriginal();return;}
     if(branchMode==="review"){showBranchReview();return;}
     drawBranchMap();showBranchDetail();if(autoFitBranch)fitBranchMap();
   }
@@ -6280,7 +6535,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(!row)return;
     if(row!==currentChatRow)enterPreviewChat(row);
     const node=branchNodeFor(row);
-    graph=node.family;selectedBranch=node;branchPicks=[];branchMode="browse";autoFitBranch=true;
+    graph=node.family;selectedBranch=node;branchPicks=[];mergeDraft=null;branchMode="browse";autoFitBranch=true;
     setView("branch");
     if(!history.state?.nautilusBranch)history.pushState({nautilusBranch:true},"");
     renderBranchPage();requestAnimationFrame(fitBranchMap);
@@ -6311,6 +6566,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     else {finishGraphNav(pendingBranchNav);pendingBranchNav=null;}
   }
   function backInGraph() {
+    if(branchMode==="source"){branchMode="review";renderBranchPage();return true;}
     if(branchMode==="review"){branchMode="pick";renderBranchPage();return true;}
     if(branchMode==="pick"){branchMode="browse";branchPicks=[];renderBranchPage();return true;}
     if(branchWide.open){expandGraph(false);return true;}
@@ -6331,7 +6587,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if(action==="fit")fitBranchMap();
     if(action==="expand")expandGraph(!branchWide.open);
     if(action==="merge"){
-      branchMode=branchMode==="pick"?"browse":"pick";branchPicks=[];renderBranchPage();
+      branchMode=branchMode==="pick"?"browse":"pick";mergeDraft=null;branchPicks=[];renderBranchPage();
     }
   });
   new ResizeObserver(()=>{
@@ -6343,15 +6599,23 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     }
     if(autoFitBranch)fitBranchMap();
   }).observe(branchViewport);
-  function openGraphSample() {
+  function openGraphSample(openReview=false) {
     const row=historyRows().find(r=>r.dataset.hubKey==="rate")||currentChatRow||historyRows()[0];
     if(!row){setView("hub");return;}
     if(row!==currentChatRow)enterPreviewChat(row);
     // Show an actual branch as the current conversation on the direct review route.
     const root=branchNodeFor(row);
     openGraph(root.family.find(n=>n.sources.length===1&&branchAvailable(n))?.row||row);
+    const merged=root.family.find(n=>n.sources.length===2&&branchAvailable(n));
+    if(merged){
+      selectedBranch=merged;
+      if(openReview && merged.sources.every(s=>branchAvailable(s.node))){
+        branchPicks=merged.sources.map(s=>s.node);branchMode="review";
+      }
+      renderBranchPage();
+    }
   }
-  document.getElementById("previewBranches").onclick=openGraphSample;
+  document.getElementById("previewBranches").onclick=()=>openGraphSample();
 
   /* Update rail path indicator */
   function syncTrail() {
@@ -6563,6 +6827,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   }
 
   function appendUserBubble(text, recordTime = true) {
+    if(recordTime)roomMessages.querySelectorAll(".br-merged-start").forEach(start=>collapseMergedStart(start,true));
     if (!currentChatRow) {
       currentChatRow = sampleChatRow.cloneNode(true);
       const title = text.trim().slice(0, 20);
@@ -7073,6 +7338,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       autoResizeComposer();
       syncComposerActionButtons();
     }
+    refreshMergedSources();
     roomTitleText.textContent = row ? row.dataset.openChat : "新的学习对话";
     setView(destination);
     if (destination==="room" && row?.dataset.hubKey==="rate" && !state.activeTurn && roomMessages.lastElementChild?.dataset.msgId==="u3") {
@@ -8135,7 +8401,7 @@ for h in (0.1, 0.01, 0.001):
   requestAnimationFrame(() => {
     scrollRoomFollowBottom(false);
     syncHeaderByScroll(true);
-    if (location.hash === "#branch-map") openGraphSample();
+    if (location.hash === "#branch-map" || location.hash === "#merge-review") openGraphSample(location.hash === "#merge-review");
     if (location.hash === "#delete-motion") document.getElementById("demoDissolve").click();
     if (location.hash === "#menu-original" || location.hash === "#menu-revised") {
       document.querySelector('[data-menu-version="' + location.hash.slice(6) + '"]').click();
