@@ -624,6 +624,7 @@ export type AiMessage = {
   can_continue?: boolean;
   branch_conclusion?: boolean;
   merge_sources?: MergeSource[];
+  merge_points?: MergePoint[];
   inherited_from?: { conversation_id: string; message_id: string } | null;
 };
 export type KnowledgeBaseSelection = { kind: 'obsidian_local'; connection_id: string; connection_revision: number };
@@ -736,7 +737,7 @@ export type AiConversationDetail = {
   context: AiLearningContext | null;
   messages: AiMessage[];
   active_run: AiRun | null;
-  branch_origin?: { conversation_id: string; message_id: string } | null;
+  branch_origin?: { conversation_id: string; message_id: string; title?: string; available?: boolean } | null;
   branch_source_scope?: SourceScope | null;
 };
 
@@ -2376,7 +2377,9 @@ export function chooseReturnReview(id: string, kind: 'review_card_shown' | 'cont
 
 export type QuestionFeedback = { question_id: string; feedback: string; reference_answer: string; follow_up_questions: string[]; unmet_requirements: string[] };
 export type HelpContext = { captured_at: string; user_report: string; coverage: 'same_verification'; records: Array<{ kind: 'reference_answer' | 'discussion_reply'; evaluation_id?: string; question_id?: string; turn_id?: string; discussion_id?: string; provided_at?: string | null; displayed_at?: string | null; characters?: number; partial?: boolean }>; independence: 'not_inferred' };
+export type ShownQuestionHelp = { kind: 'reference_answer' | 'hint'; text: string | null; displayed_at: string; question_id?: string };
 export type VerificationReview = {
+  shown_help?: ShownQuestionHelp[];
   verification: LearningVerification;
   submissions: Array<{ id: string; created_at: string; purged_at: string | null }>;
   selected_submission_id: string | null;
@@ -2391,13 +2394,13 @@ export type VerificationReview = {
 export type QuestionDiscussion = {
   title: string;
   id: string; identity_id?: string; verification_id: string; submission_id: string; evaluation_id?: string | null; question_id: string; purged: boolean;
-  branch_origin?: { discussion_id: string; turn_id: string } | null;
+  branch_origin?: { discussion_id: string; turn_id: string; title?: string; available?: boolean } | null;
   branch_source_scope?: SourceScope | null;
   help_displays?: Record<string, ReferenceHelpDisplay>;
   source: { question: string; answer: string; material: string; feedback: QuestionFeedback | { feedback: string; next_step: string; legacy: boolean } } | null;
   provider_protocol?: AiApiProtocol | null;
   image_model?: { provider_profile_id: string; provider_model_id: string; model: string; supports_image_input: boolean | null } | null;
-  turns: Array<{ interactive?: InteractiveDefinition[]; interactive_attempt?: InteractiveAttempt | null; branch_conclusion?: boolean; merge_sources?: MergeSource[]; model_config?: ModelRunConfig | null; teaching?: TeachingRecord | null; search_trace?: SearchTrace | null; generation_trace?: GenerationTrace | null; help_record?: HelpRecord | null; source_scope?: AppliedSourceScope | null; attachment_version_ids?: string[]; inherited_from?: { discussion_id: string; turn_id: string } | null; question_version_id?: string; question_id: string; parent_turn_id: string | null; retry_of?: string | null; can_continue?: boolean; id: string; request_key: string; user_content: string | null; assistant_content: string | null; reasoning_content: string | null; status: string; reason: string | null; created_at: string; history_searched: boolean; sources: Array<{ kind: string; excerpt: string }> }>;
+  turns: Array<{ interactive?: InteractiveDefinition[]; interactive_attempt?: InteractiveAttempt | null; branch_conclusion?: boolean; merge_sources?: MergeSource[]; merge_points?: MergePoint[]; model_config?: ModelRunConfig | null; teaching?: TeachingRecord | null; search_trace?: SearchTrace | null; generation_trace?: GenerationTrace | null; help_record?: HelpRecord | null; source_scope?: AppliedSourceScope | null; attachment_version_ids?: string[]; inherited_from?: { discussion_id: string; turn_id: string } | null; question_version_id?: string; question_id: string; parent_turn_id: string | null; retry_of?: string | null; can_continue?: boolean; id: string; request_key: string; user_content: string | null; assistant_content: string | null; reasoning_content: string | null; status: string; reason: string | null; created_at: string; history_searched: boolean; sources: Array<{ kind: string; excerpt: string }> }>;
 };
 export type LearningRecord = { id: string; outcome_id: string; status: string; action_id: string; title: string; goal_title: string; plan_title: string; created_at: string; session_id: string | null; verification_count: number };
 export type LearningRecordDetail = { sessions?: Array<{id:string;status:string;started_at:string;ended_at:string|null}>; record: LearningRecord; brief: LearningRoomBrief | null; verifications: Array<{ id: string; mode: string; status: string; session_id: string | null; created_at: string; submitted_at: string | null; purged_at: string | null }> };
@@ -2518,7 +2521,7 @@ export type Practice = {
   request: { objection?: string; recheck_id?: string; previous_id?: string; [key: string]: unknown } | null;
   contract: { version: number; criterion_id: string | null; standard_version: number | null; [key: string]: unknown } | null;
   content: { review: { status: 'supported' | 'corrected' | 'insufficient'; summary: string; basis: Array<{ source: 'question' | 'answer' | 'feedback'; quote: string }> }; exercise: { kind: PracticeKind; focus: 'required_gap' | 'optional'; reason: string; basis: Array<{ source: 'question' | 'answer' | 'feedback'; quote: string }>; prompt: string } | null } | null;
-  attempts: Array<{ id: string; answer: string | null; condition: { user_report: string; evidence_condition: 'independent' | 'with_materials'; attempt_kind: PracticeKind | 'same_question_retry'; captured_at: string; records: Array<{ run_id: string; kind: string; provided_at: string | null; displayed_at: string | null }> } | null; created_at: string; purged_at: string | null }>;
+  attempts: Array<{ id: string; answer: string | null; shown_help?: ShownQuestionHelp[]; condition: { user_report: string; evidence_condition: 'independent' | 'with_materials'; attempt_kind: PracticeKind | 'same_question_retry'; captured_at: string; records: Array<{ run_id: string; kind: string; provided_at: string | null; displayed_at: string | null }> } | null; created_at: string; purged_at: string | null }>;
   runs: Array<{ id: string; kind: 'hint' | 'evaluation'; attempt_id: string | null; status: 'running' | 'succeeded' | 'failed'; result: { text?: string; assessment?: 'meets' | 'needs_work' | 'uncertain'; feedback?: string; answer_quote?: string; remaining?: string[]; next_step?: string } | null; reason: string | null; provider_name: string | null; model: string | null; created_at: string; finished_at: string | null; displayed_at: string | null; purged_at: string | null }>;
 };
 export function listPractices(verificationId: string, submissionId: string, evaluationId: string, questionId: string): Promise<Practice[]> {
@@ -2563,7 +2566,7 @@ export async function streamDiscussionTurn(id: string, turnId: string, onUpdate:
 export type BranchMapNode = {
   id: string; title: string; parent_id: string | null; source_id: string | null;
   source_excerpt: string | null; available: boolean; created_at: string;
-  merge_sources?: { id: string; source_id: string; available: boolean }[];
+  merge_sources?: MergeSource[];
 };
 export type BranchMapData = { current_id: string; nodes: BranchMapNode[] };
 export function getBranchMap(kind: 'conversation' | 'discussion', id: string): Promise<BranchMapData> {
@@ -2587,13 +2590,16 @@ export const putConversationState = (kind: MaterialKind, id: string, value: Conv
     method: 'PUT', body: JSON.stringify({ leaf_id: value.leaf_id, paths: value.paths, source_scope: value.source_scope, search_override: value.search_override, expected_revision: revision }),
   });
 
-export type BranchComparisonCard = { id: string; topic: string; relation: 'same' | 'different' | 'complement' | 'open'; conclusion: string; references: { side: 'left' | 'right'; id: string; quote: string }[] };
-export type BranchComparisonSource = { id: string; leaf_id: string; last_question: string };
-export type MergeSource = { id: string; source_id: string; title: string; available: boolean };
+export type MergeVariant = { text: string; side: 'left' | 'right'; id: string; quote: string };
+export type MergeSelection = { id: string; text: string; choice: 'left' | 'right' | 'manual' | 'auto' };
+export type BranchComparisonCard = { id: string; topic: string; conflict: boolean; variants: MergeVariant[] };
+export type MergeTurn = { id: string; question_id: string; question: string; answer: string };
+export type BranchComparisonSource = { id: string; leaf_id: string; last_question: string; turns: MergeTurn[] };
+export type MergeSource = { id: string; source_id: string; title: string; available: boolean; question?: string | null };
+export type MergePoint = { text: string; references: (MergeSource & { side: number })[] };
 export type BranchComparison = { preview_id: string | null; empty_reason?: string; cards: BranchComparisonCard[]; sources: BranchComparisonSource[]; model_config: ModelRunConfig | null };
-export const getComparisonSources = (kind: string, id: string, other: string) => request<BranchComparisonSource[]>(`/api/branch-comparisons/${kind}/${id}/sources?other_id=${encodeURIComponent(other)}`);
-export const compareBranches = (kind: string, id: string, other: string, signal: AbortSignal) => request<BranchComparison>(`/api/branch-comparisons/${kind}/${id}/previews`, { method: 'POST', body: JSON.stringify({ other_id: other }), signal });
-export const confirmBranchComparison = (preview_id: string, title: string, selected: { id: string; text: string }[]) => request<{ id: string; kind: 'conversation' | 'discussion' }>('/api/branch-comparisons/confirm', { method: 'POST', body: JSON.stringify({ preview_id, title, selected }) });
+export const compareBranches = (kind: string, id: string, other: string, initiator: string, signal: AbortSignal) => request<BranchComparison>(`/api/branch-comparisons/${kind}/${id}/previews`, { method: 'POST', body: JSON.stringify({ other_id: other, initiator_id: initiator }), signal });
+export const confirmBranchComparison = (preview_id: string, title: string, selected: MergeSelection[]) => request<{ id: string; kind: 'conversation' | 'discussion' }>('/api/branch-comparisons/confirm', { method: 'POST', body: JSON.stringify({ preview_id, title, selected }) });
 
 export type HostedTools = {image_generation:boolean;url_context:boolean;image_model:string};
 export const getHostedTools = () => request<HostedTools>('/api/ai/hosted-tools');

@@ -94,7 +94,7 @@ test('conversation actions preserve history editing, subpages, branches and fres
   const created=await page.request.put('/api/ai/provider',{data:{display_name:'交互核对',request_timeout_seconds:15,base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,model:'mock-success',api_key:'synthetic',enabled:true}});
   expect(created.ok()).toBe(true);
   await page.reload();await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'学习室',exact:true}).click();
-  await page.getByRole('button',{name:/新的学习/}).click();
+  await page.getByRole('button',{name:/新对话/}).click();
   const more=page.getByRole('button',{name:'对话更多操作',exact:true});
   const dialog=(name:string)=>page.getByRole('dialog',{name,exact:true});
   await more.click();const menu=dialog('对话操作');
@@ -213,7 +213,7 @@ test('menu and settings motion reaches its destination and respects reduced moti
   await page.getByRole('button',{name:'回答显示',exact:true}).click();await settled(page.locator('.settings-detail'));
   await page.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
   await expect(page.locator('.app-settings-page')).toHaveCount(0);
-  await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:/新的学习/}).click();
+  await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:/新对话/}).click();
   const more=page.getByRole('button',{name:'对话更多操作'});await more.click();await settled(page.locator('.room-actions-sheet'));
   await page.keyboard.press('Escape');await expect(page.locator('.room-actions-sheet')).toHaveCount(0);
   const samples=await page.evaluate(()=>(window as any).motionSamples as {name:string;start:string;mid:string;end:string}[]);

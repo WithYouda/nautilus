@@ -7,6 +7,7 @@ from .sync_storage import SyncStorageError
 
 
 KINDS={
+    'ordinary_conversation':'ordinary_conversation', 'question_discussion':'question_discussion',
     'learning_artifact':'artifact', 'artifact':'artifact', 'verification':'verification',
     'targeted_practice':'practice', 'practice':'practice',
     'learning_completion':'completion', 'completion':'completion',
@@ -83,7 +84,10 @@ def erase_connection(coordinator,c,fence,owner):
         kind=KINDS.get(item['kind'])
         if kind is None:raise SyncStorageError('sync_purge_domain_adapter_missing')
         with coordinator._record_scope(c,fence,owner,item):
-            if learning:
+            if kind in {'ordinary_conversation','question_discussion'}:
+                from .conversation_hub_purge import erase as erase_chat
+                erase_chat(c,owner,'conversation' if kind=='ordinary_conversation' else 'discussion',item['object_id'],fence['created_at'],enrolled=True)
+            elif learning:
                 rows=[]
                 if kind in {'artifact','verification'} and columns(c,'learning_verification_submission'):
                     rows=c.execute('SELECT id,artifact_id FROM learning_verification_submission WHERE owner_id=? AND '+

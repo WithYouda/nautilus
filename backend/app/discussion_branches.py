@@ -20,7 +20,14 @@ def branch_metadata(connection, discussion_id):
                  if scope.get('mode') and not scope.get('purged') else {'mode': 'unspecified', 'version_ids': []})
     if 'selection_version_ids' in scope and not scope.get('purged'):
         selection['version_ids'] = scope['selection_version_ids']
-    return {'branch_origin': {key: origin[key] for key in ('discussion_id', 'turn_id')},
+    from .branch_maps import discussion_title
+    parent = connection.execute('''SELECT p.*, t.status AS source_status FROM learning_question_discussion p
+        JOIN learning_question_discussion child ON child.owner_id=p.owner_id AND child.id=?
+        LEFT JOIN learning_discussion_turn t ON t.id=? AND t.discussion_id=p.id WHERE p.id=?''',
+        (discussion_id, origin['turn_id'], origin['discussion_id'])).fetchone()
+    available = bool(parent and not parent['purged_at'] and parent['source_status'] in ('succeeded','failed'))
+    return {'branch_origin': dict(discussion_id=origin['discussion_id'], turn_id=origin['turn_id'], available=available,
+                                  title=discussion_title(connection, parent) if available else '来源已不可用'),
             'branch_source_scope': selection}
 
 

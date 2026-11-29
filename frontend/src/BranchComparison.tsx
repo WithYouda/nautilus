@@ -1,70 +1,393 @@
-import { useEffect, useRef, useState } from 'react';
-import { compareBranches, confirmBranchComparison, getComparisonSources, type BranchComparison as Preview, type BranchComparisonSource, type BranchMapNode } from './api';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { Check, GitMerge, Pencil } from 'lucide-react';
+import {
+  compareBranches,
+  confirmBranchComparison,
+  type BranchComparison as Preview,
+  type BranchMapNode,
+  type MergeSelection,
+  type MergeTurn,
+  type MergeVariant,
+} from './api';
+import { BranchJump } from './BranchSourceLink';
 import { ModelSummary } from './ModelControl';
+import LearningMarkdown from './LearningMarkdown';
 
-const relations = { same: '相同点', different: '差异', complement: '互补', open: '待核实' };
-export default function BranchComparison({ kind, left, right, nodes, onBack, onSaved, onBusy }: {
-  kind: 'conversation' | 'discussion'; left: string; right: string; nodes: BranchMapNode[];
-  onBack: () => void; onSaved: (id: string) => Promise<void>; onBusy: (busy: boolean) => void;
-}) {
-  const [sources, setSources] = useState<BranchComparisonSource[]>([]);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [selection, setSelection] = useState<Record<string, boolean>>({});
-  const [texts, setTexts] = useState<Record<string, string>>({});
-  const [title, setTitle] = useState('');
-  const [generating, setGenerating] = useState(false), [saving, setSaving] = useState(false);
-  const [error, setError] = useState(''), [savedId, setSavedId] = useState('');
-  const controller = useRef<AbortController | null>(null);
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; controller.current?.abort(); }; }, []);
+type Props = {
+  kind: 'conversation' | 'discussion';
+  left: string;
+  right: string;
+  initiator: string;
+  nodes: BranchMapNode[];
+  onSaved: (id: string) => Promise<void>;
+  onBusy: (busy: boolean) => void;
+  onRead: (reading: boolean) => void;
+  onBack: () => void;
+  backRef: MutableRefObject<() => void>;
+};
+export default function BranchComparison({
+  kind,
+  left,
+  right,
+  initiator,
+  nodes,
+  onSaved,
+  onBusy,
+  onRead,
+  onBack,
+  backRef,
+}: Props) {
+  const titles = [left, right].map((id) => nodes.find((n) => n.id === id)?.title ?? '所选对话');
+  const [title, setTitle] = useState(() =>
+    (titles[0] === titles[1] ? titles[0].slice(0, 53) + ' · 合并笔记' : titles.join('与')).slice(0, 60),
+  );
+  const [titleEdit, setTitleEdit] = useState(false),
+    [preview, setPreview] = useState<Preview | null>(null),
+    [retry, setRetry] = useState(0);
+  const [choices, setChoices] = useState<Record<string, MergeSelection>>({}),
+    [editing, setEditing] = useState<Record<string, string>>({});
+  const [showResult, setShowResult] = useState(false),
+    [saving, setSaving] = useState(false),
+    [saved, setSaved] = useState(''),
+    [error, setError] = useState('');
+  const [reading, setReading] = useState<{ side: number; turn: MergeTurn } | null>(null),
+    scroll = useRef<HTMLDivElement>(null),
+    scrollTop = useRef(0);
+  const alive = useRef(true),
+    savingRef = useRef(false);
   useEffect(() => {
-    let active = true;
-    setPreview(null); setSources([]); setError(''); setSelection({}); setTexts({}); setSavedId('');
-    if (left && right && left !== right) getComparisonSources(kind, left, right).then(value => { if (active) { setSources(value); void generate(); } })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : '分支暂时无法读取'); });
-    return () => { active = false; };
-  }, [kind, left, right]);
-  async function generate() {
-    const abort = new AbortController(); controller.current = abort;
-    setGenerating(true); setError(''); setPreview(null); setSelection({}); setSavedId('');
-    try {
-      const next = await compareBranches(kind, left, right, abort.signal);
-      if (!alive.current || abort.signal.aborted) return;
-      setPreview(next); setSources(next.sources); setTexts(Object.fromEntries(next.cards.map(card => [card.id, card.conclusion])));
-    } catch (reason) { if (alive.current && !abort.signal.aborted) setError(reason instanceof Error ? reason.message : '比较失败，请重试'); }
-    finally { if (alive.current) setGenerating(false); }
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setPreview(null);
+    setChoices({});
+    setEditing({});
+    setError('');
+    compareBranches(kind, left, right, initiator, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return;
+        setPreview(next);
+        setShowResult(!next.cards.some((c) => c.conflict));
+        setChoices(
+          Object.fromEntries(
+            next.cards
+              .filter((c) => !c.conflict)
+              .map((c) => [c.id, { id: c.id, choice: 'auto', text: c.variants[0].text }]),
+          ),
+        );
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '合并内容暂时无法整理');
+      });
+    return () => controller.abort();
+  }, [kind, left, right, initiator, retry]);
+  function read(side: number, id?: string) {
+    const source = preview?.sources[side];
+    const turn = source?.turns.find((t) => t.id === (id ?? source.leaf_id) || t.question_id === id);
+    if (!turn) return;
+    scrollTop.current = scroll.current?.scrollTop ?? 0;
+    setReading({ side, turn });
+    onRead(true);
   }
+  backRef.current = () => {
+    setReading(null);
+    onRead(false);
+    requestAnimationFrame(() => {
+      if (scroll.current) scroll.current.scrollTop = scrollTop.current;
+    });
+  };
+  function choose(id: string, choice: MergeSelection['choice'], text: string) {
+    setChoices((s) => ({ ...s, [id]: { id, choice, text } }));
+    setEditing((s) => {
+      const next = { ...s };
+      delete next[id];
+      return next;
+    });
+  }
+  const cards = preview?.cards ?? [],
+    selected = cards.map((c) => choices[c.id]).filter((s): s is MergeSelection => Boolean(s));
+  const unresolved = cards.filter((c) => !choices[c.id] || c.id in editing).length;
   async function save() {
-    if (!preview?.preview_id) return;
-    setSaving(true); onBusy(true); setError('');
+    if (!preview?.preview_id || unresolved || !title.trim() || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    onBusy(true);
+    setError('');
     try {
-      const result = await confirmBranchComparison(preview.preview_id, title, preview.cards.filter(card => selection[card.id]).map(card => ({ id: card.id, text: texts[card.id] })));
-      if (!alive.current) return;
-      setSavedId(result.id); onBusy(false); await onSaved(result.id);
-    } catch (reason) { if (alive.current) setError(reason instanceof Error ? reason.message : '保存失败，请重试'); }
-    finally { if (alive.current) { setSaving(false); onBusy(false); } }
+      let id = saved;
+      if (!id) {
+        id = (await confirmBranchComparison(preview.preview_id, title, selected)).id;
+        setSaved(id);
+      }
+      if (alive.current) await onSaved(id);
+    } catch (err) {
+      if (alive.current) setError(err instanceof Error ? err.message : '无法保存或打开，请重试');
+    } finally {
+      savingRef.current = false;
+      if (alive.current) {
+        setSaving(false);
+        onBusy(false);
+      }
+    }
   }
-  const blocked = generating || saving;
-  return <section className="branch-comparison" aria-label="分支比较">
-    <div className="branch-comparison-heading"><h3>合并对话</h3><button type="button" disabled={saving} onClick={onBack}>返回图中选取</button></div>
-    <div className="branch-comparison-paths">{[left, right].map((id, index) => <div key={id}>
-      <span className="branch-map-muted">来源{index + 1}</span><p>{nodes.find(node => node.id === id)?.title ?? '所选对话'}</p>
-      {sources[index] && <small>当前选中路径：{sources[index].last_question}</small>}
-    </div>)}</div>
-    <div className="branch-comparison-actions"><button type="button" disabled={blocked || sources.length !== 2} onClick={() => void generate()}>{preview ? '重新整理' : '整理合并内容'}</button>
-      {generating && <><span role="status">正在比较…</span><button type="button" onClick={() => controller.current?.abort()}>取消比较</button></>}
-    </div>
-    {preview?.empty_reason && <p role="status">{preview.empty_reason}</p>}
-    {preview?.preview_id && <><p className="branch-map-muted">勾选要保留的观点，可直接修改结论文字。</p>
-      <div className="branch-comparison-cards">{preview.cards.map(card => <article className="branch-comparison-card" key={card.id}>
-        <label className="branch-comparison-choice"><input type="checkbox" aria-label={`采用：${card.topic}`} checked={!!selection[card.id]} disabled={saving || !!savedId} onChange={event => setSelection(old => ({ ...old, [card.id]: event.target.checked }))} /><strong>{card.topic}</strong><span>{relations[card.relation]}</span></label>
-        <textarea aria-label={`结论：${card.topic}`} value={texts[card.id] ?? ''} rows={3} disabled={saving || !!savedId} onChange={event => setTexts(old => ({ ...old, [card.id]: event.target.value }))} />
-        <details><summary>查看原文依据</summary>{card.references.map((reference, index) => <blockquote key={index}><small>{reference.side === 'left' ? '来源一' : '来源二'}</small><p>{reference.quote}</p></blockquote>)}</details>
-      </article>)}</div>
-      <label className="branch-comparison-title"><span>合并后的主题</span><input aria-label="合并后的主题" value={title} placeholder="为合并后的主题命名" maxLength={60} disabled={saving || !!savedId} onChange={event => setTitle(event.target.value)} /></label>
-      <div className="branch-comparison-actions">{savedId ? <button type="button" onClick={() => void onSaved(savedId)}>打开合并对话</button> : <button type="button" disabled={saving || !title.trim() || !preview.cards.some(card => selection[card.id]) || preview.cards.some(card => selection[card.id] && !texts[card.id]?.trim())} onClick={() => void save()}>{saving ? '正在保存…' : '创建合并对话'}</button>}</div>
-      <details className="model-config-history"><summary>本次比较模型</summary>{preview.model_config && <ModelSummary value={preview.model_config} />}</details>
-    </>}
-    {error && <p className="branch-map-error" role="alert">{error}</p>}
-  </section>;
+  function citation(v: MergeVariant) {
+    const side = v.side === 'left' ? 0 : 1;
+    return (
+      <button key={v.side} type="button" className="br-cite" onClick={() => read(side, v.id)}>
+        原文 {side === 0 ? 'A' : 'B'}
+        <BranchJump />
+      </button>
+    );
+  }
+  if (reading)
+    return (
+      <article className="br-original">
+        <div className="br-byline">
+          <b className="br-key">{reading.side === 0 ? 'A' : 'B'}</b>来源原文
+        </div>
+        <h3>{titles[reading.side]}</h3>
+        <h4>原问题</h4>
+        <p>{reading.turn.question}</p>
+        <h4>原回答</h4>
+        <LearningMarkdown>{reading.turn.answer}</LearningMarkdown>
+      </article>
+    );
+  if (!preview)
+    return (
+      <section className="br-state" aria-label="分支比较">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button type="button" className="br-secondary" onClick={() => setRetry((n) => n + 1)}>
+              重新整理
+            </button>
+          </>
+        ) : (
+          <p role="status">正在比较两条对话…</p>
+        )}
+      </section>
+    );
+  return (
+    <section className="br-document" aria-label="分支比较">
+      <div className="br-doc-scroll" ref={scroll}>
+        <div className="br-paper">
+          <section className="br-origins">
+            <h3 className="br-kicker">合并来源</h3>
+            <div className="br-doc-sources">
+              {titles.map((t, i) => (
+                <button
+                  type="button"
+                  className="br-doc-source"
+                  key={i}
+                  aria-label={`查看来源 ${i ? 'B' : 'A'}：${t}`}
+                  onClick={() => read(i)}
+                >
+                  <b className="br-key">{i ? 'B' : 'A'}</b>
+                  <span className="br-source-copy">
+                    <strong>{t}</strong>
+                    <small>{preview.sources[i]?.last_question}</small>
+                  </span>
+                  <BranchJump />
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="br-manuscript">
+            {preview.empty_reason ? (
+              <>
+                <h3 className="br-doc-title">没有新增内容</h3>
+                <p className="br-muted" role="status">
+                  {preview.empty_reason}
+                </p>
+                <button type="button" className="br-secondary" onClick={onBack}>
+                  返回选取
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="br-kicker">新对话标题</p>
+                <div className="br-edit-title">
+                  {titleEdit ? (
+                    <input
+                      autoFocus
+                      aria-label="新对话标题"
+                      maxLength={60}
+                      className="br-inline-edit"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) setTitleEdit(false);
+                      }}
+                    />
+                  ) : (
+                    <h3 className="br-doc-title">{title}</h3>
+                  )}
+                  <button
+                    type="button"
+                    className="br-icon"
+                    disabled={saving || !!saved}
+                    aria-label={titleEdit ? '完成编辑' : '编辑标题'}
+                    onClick={() => setTitleEdit(!titleEdit)}
+                  >
+                    {titleEdit ? <Check /> : <Pencil />}
+                  </button>
+                </div>
+                {cards
+                  .filter((c) => c.conflict)
+                  .map((c) => (
+                    <section className="br-conflict" key={c.id}>
+                      <header className="br-conflict-head">
+                        <small>{choices[c.id] ? '已解决' : '冲突'}</small>
+                        <h4>{c.topic}</h4>
+                      </header>
+                      {c.variants.map((v) => {
+                        const key = v.side === 'left' ? 'A' : 'B',
+                          chosen = choices[c.id]?.choice === v.side;
+                        return (
+                          <div key={v.side} className="br-variant">
+                            <button
+                              type="button"
+                              className="br-variant-pick"
+                              disabled={saving || !!saved}
+                              aria-label={`采用 ${key} · ${c.topic}`}
+                              aria-pressed={chosen}
+                              onClick={() => choose(c.id, v.side, v.text)}
+                            >
+                              <span className="br-choice-mark">{chosen ? '✓' : key}</span>
+                              <span className="br-variant-text">
+                                <small>
+                                  {chosen ? '已采用' : '采用'} {key}
+                                </small>
+                                {v.text}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="br-icon"
+                              aria-label={`查看原文 ${key} · ${c.topic}`}
+                              onClick={() => read(v.side === 'left' ? 0 : 1, v.id)}
+                            >
+                              <BranchJump />
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {c.id in editing ? (
+                        <>
+                          <textarea
+                            className="br-inline-edit"
+                            autoFocus
+                            aria-label={'手动合并 · ' + c.topic}
+                            placeholder="写下最终采用的结论"
+                            rows={3}
+                            value={editing[c.id]}
+                            onChange={(e) => setEditing({ ...editing, [c.id]: e.target.value })}
+                          />
+                          <div className="br-actions">
+                            <button
+                              type="button"
+                              className="br-secondary"
+                              disabled={!editing[c.id].trim()}
+                              onClick={() => choose(c.id, 'manual', editing[c.id].trim())}
+                            >
+                              采用这段
+                            </button>
+                            <button
+                              type="button"
+                              className="br-secondary"
+                              onClick={() =>
+                                setEditing((s) => {
+                                  const n = { ...s };
+                                  delete n[c.id];
+                                  return n;
+                                })
+                              }
+                            >
+                              取消
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="br-manual"
+                            disabled={saving || !!saved}
+                            onClick={() => setEditing({ ...editing, [c.id]: choices[c.id]?.text ?? '' })}
+                          >
+                            <Pencil />
+                            {choices[c.id]?.choice === 'manual' ? '修改合写结果' : '手动合并'}
+                          </button>
+                          {choices[c.id]?.choice === 'manual' && (
+                            <p className="br-doc-text">{choices[c.id].text}</p>
+                          )}
+                        </>
+                      )}
+                    </section>
+                  ))}
+                <button
+                  type="button"
+                  className="br-results-toggle"
+                  aria-expanded={showResult}
+                  onClick={() => setShowResult(!showResult)}
+                >
+                  {showResult ? '收起结果' : '查看合并结果'} · {selected.length} 项
+                </button>
+                {showResult && (
+                  <div className="br-resolved">
+                    {cards
+                      .filter((c) => choices[c.id])
+                      .map((c) => (
+                        <div key={c.id} className="br-resolved-entry">
+                          <p className="br-doc-text">{choices[c.id].text}</p>
+                          {c.variants
+                            .filter(
+                              (v) =>
+                                !c.conflict ||
+                                choices[c.id].choice === 'manual' ||
+                                choices[c.id].choice === v.side,
+                            )
+                            .map(citation)}
+                        </div>
+                      ))}
+                  </div>
+                )}
+                {preview.model_config && (
+                  <details className="model-config-history">
+                    <summary>本次比较模型</summary>
+                    <ModelSummary value={preview.model_config} />
+                  </details>
+                )}
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </section>
+        </div>
+      </div>
+      {preview.preview_id && (
+        <footer className="br-doc-footer">
+          <span className="br-kept-count" role="status">
+            {unresolved
+              ? `待处理 ${unresolved} 处冲突`
+              : cards.some((c) => c.conflict)
+                ? '冲突已处理'
+                : '没有冲突'}
+          </span>
+          <button
+            type="button"
+            className="br-primary"
+            disabled={saving || !!unresolved || !title.trim()}
+            onClick={() => void save()}
+          >
+            <GitMerge />
+            {saving ? '正在保存…' : saved ? '打开合并对话' : '创建合并对话'}
+          </button>
+        </footer>
+      )}
+    </section>
+  );
 }

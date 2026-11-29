@@ -21,11 +21,14 @@ async def test_solution_display_is_versioned_idempotent_and_does_not_rewrite_ans
     shown = records.detail(IDENTITY, current['id'])
     assert shown['content'] == original['content']
     assert shown['content']['help_context']['records'] == []
+    assert shown['shown_help'] == []
     assert shown['help_displays']['q1'] == first
     payload = dict(responses={'q1': '另一次合成作答'}, request_key='after-help', evidence_condition='independent')
     await service.submit(IDENTITY, current['id'], payload)
     later = records.detail(IDENTITY, current['id'])
     assert later['help_displays'] == {}
+    reference = next(item['reference_answer'] for item in original['result']['question_feedback'] if item['question_id'] == 'q1')
+    assert later['shown_help'] == [dict(kind='reference_answer', text=reference, question_id='q1', displayed_at=first['at'])]
     assert later['content']['evidence_condition'] == 'with_materials'
     assert later['content']['help_context']['user_report'] == 'independent'
     assert later['content']['help_context']['records'] == [dict(kind='reference_answer',
@@ -56,9 +59,9 @@ async def test_discussion_help_snapshot_keeps_partial_body_but_not_empty_failure
     turn = answer['turns'][0]
     assert turn['help_record']['request']['kind'] == 'hint'
     assert turn['help_record']['provided']['characters'] > 0
-    record = discussions.record_help_display(IDENTITY, discussion['id'], turn['id'], len(turn['assistant_content']))
+    record = discussions.record_help_display(IDENTITY, discussion['id'], turn['id'], 2)
     assert record['display']['basis'] == 'client_report'
-    assert discussions.record_help_display(IDENTITY, discussion['id'], turn['id'], len(turn['assistant_content'])) == record
+    assert discussions.record_help_display(IDENTITY, discussion['id'], turn['id'], 2) == record
     with learning_database.transaction() as connection:
         connection.execute("UPDATE learning_discussion_turn SET status='failed',reason='cancelled' WHERE id=?", (turn['id'],))
     service.transport = response_transport(['{"history_query":null}', ''])
@@ -66,7 +69,11 @@ async def test_discussion_help_snapshot_keeps_partial_body_but_not_empty_failure
     assert empty['turns'][-1]['help_record']['provided'] is None
     payload = dict(responses={'q1': '使用提示后的答案'}, request_key='after-partial', evidence_condition='independent')
     await service.submit(IDENTITY, current['id'], payload)
-    saved = LearningRecords(service).detail(IDENTITY, current['id'])['content']['help_context']
+    discussions.record_help_display(IDENTITY, discussion['id'], turn['id'], len(turn['assistant_content']))
+    review = LearningRecords(service).detail(IDENTITY, current['id'])
+    assert review['shown_help'] == [dict(kind='hint', text=turn['assistant_content'][:2], question_id='q1',
+                                         displayed_at=record['display']['at'])]
+    saved = review['content']['help_context']
     assert len(saved['records']) == 1
     assert saved['records'][0]['turn_id'] == turn['id']
     assert saved['records'][0]['partial'] is True

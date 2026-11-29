@@ -1,0 +1,56 @@
+import {test, expect} from '@playwright/test';
+import {authorize} from './fact-helpers';
+
+test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
+test('学习室分类、排序、归档、撤销、垃圾桶和永久删除',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('nautilus.ui.theme','night'));
+  await authorize(page);
+  for(const title of ['学习会话甲','学习会话乙','学习会话丙']){
+    const result=await page.request.post('/api/ai/conversations',{data:{title,context_scope:'independent'}});
+    expect(result.ok()).toBeTruthy();
+  }
+  await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'学习室'}).click();
+  const lookup=(name:string)=>page.getByRole('button',{name,exact:true});
+  const hub=page.locator('.study-hub'),list=hub.locator('.hub-list');
+  await expect(lookup('新对话')).toBeVisible();
+  await expect(hub.locator('.hub-tabs button')).toHaveText(['全部','AI学习','数学学习','编程学习','学习安排','微积分','线性代数','物理']);
+  await expect(hub).toHaveCSS('background-color','rgb(15, 23, 34)');
+  await lookup('管理分类').click();
+  let panel=page.getByRole('dialog');
+  await expect(panel).toHaveCSS('background-color','rgb(22, 33, 48)');
+  await page.screenshot({path:test.info().outputPath('category-menu-night.png')});
+  const search=await hub.locator('.hub-search-box').boundingBox(),menu=await panel.boundingBox();
+  expect(Math.abs(menu!.x+menu!.width-search!.x-search!.width)).toBeLessThan(2);
+  expect(await panel.getByRole('button',{name:'新建分类'}).evaluate(b=>b.clientHeight)).toBeGreaterThanOrEqual(40);
+  await panel.getByRole('button',{name:'新建分类'}).click();
+  await panel.getByRole('textbox').fill('数学');
+  await panel.getByRole('button',{name:'保存'}).click();
+  await expect(panel.getByRole('button',{name:'数学',exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  const target=()=>list.locator('[data-open-chat]').filter({hasText:'学习会话甲'});
+  await target().click({button:'right'});await lookup('调整分类').click();await panel.getByRole('button',{name:'数学',exact:true}).click();
+  await expect(target()).toContainText('数学');
+  await target().click({button:'right'});await lookup('置顶').click();
+  await expect(list.locator('li').first()).toHaveClass(/is-pinned/);
+  await target().click({button:'right'});await lookup('调整顺序').click();
+  await expect(hub.locator('.hub-grip')).toHaveCount(3);
+  await list.locator('[data-open-chat]').filter({hasText:'学习会话丙'}).focus();await page.keyboard.press('ArrowDown');
+  await expect(list.locator('[data-open-chat]').last()).toContainText('学习会话丙');
+  await lookup('完成').click();
+  const bounds=(await target().boundingBox())!;
+  await page.mouse.move(bounds.x+bounds.width-8,bounds.y+20);await page.mouse.down();
+  await page.mouse.move(bounds.x+10,bounds.y+19,{steps:12});await page.mouse.up();
+  await expect(lookup('撤销')).toBeVisible();await lookup('撤销').click();
+  await expect(target()).toBeVisible();
+  await target().click({button:'right'});await lookup('归档').click();await expect(target()).toHaveCount(0);
+  await lookup('已归档').click();await expect(target()).toBeVisible();
+  await lookup('对话操作').click();await lookup('移入垃圾桶').click();
+  await expect(target()).toHaveCount(0);await lookup('垃圾桶').click();await target().click();
+  await lookup('还原到已归档').click();await expect(target()).toHaveCount(0);
+  await lookup('已归档').click();await lookup('对话操作').click();await lookup('移入垃圾桶').click();
+  await expect(target()).toHaveCount(0);await lookup('垃圾桶').click();
+  await target().click();await lookup('永久删除').click();await expect(panel).toContainText('无法还原');await lookup('取消').click();
+  await expect(target()).toBeVisible();await target().click();await lookup('永久删除').click();await lookup('永久删除').click();
+  await expect(target()).toHaveCount(0);
+  await lookup('全部').click();await expect(list.locator('[data-open-chat]')).toHaveCount(2);
+});

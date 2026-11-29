@@ -133,7 +133,7 @@ def _branch_origin(value):
 def _branch_merge(value):
     return _obj(value, {
         "parents": _array(_shape({"id": _s, "source_id": _s}, required=("id", "source_id"))),
-        "request_hash": _s, "references": _array(_shape({"side": _enum("left", "right"), "id": _s}, required=("side", "id"))),
+        "request_hash": _s, "references": _array(_shape({"side": _enum("left", "right"), "id": _s, "end": _positive}, required=("side", "id"))),
         "model_config_copy": _copy_configuration,
     }, required=("parents",), omit={"model_config_copy"})
 

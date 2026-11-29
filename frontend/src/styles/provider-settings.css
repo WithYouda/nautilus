@@ -207,3 +207,12 @@
   .provider-catalog-sheet .provider-pick-list {flex:1;min-height:0;max-height:none;margin-bottom:8px}
   .composer-drawer.probe-picker {width:100%;height:100dvh;max-height:100dvh;border-radius:0;border-top:0;padding:var(--safe-top) 8px max(8px,env(safe-area-inset-bottom))}
 }
+
+.provider-list-page .provider-title-slash {display:block;flex:0 0 4px;height:18px;transform:skewX(-15deg);background:var(--red-bright);margin-inline:2px 4px}
+.provider-list-page .provider-open {min-height:70px;padding:9px 12px;gap:12px}
+.provider-list-page .provider-open .provider-mark {width:48px;height:48px}
+.provider-list-page .provider-mark img {width:40px;height:40px;object-fit:contain}
+.provider-list-page .provider-row-copy strong {font-size:16px}
+@media(max-width:390px) {.provider-list-page .provider-head {gap:3px}.provider-list-page .provider-head>button {width:34px}}
+
+.provider-page .provider-list-page .provider-head h2::before {content:none}

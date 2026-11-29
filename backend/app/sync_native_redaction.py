@@ -144,7 +144,7 @@ def _masked(runtime, body, known):
             for key,path in safe._scope(runtime,fence).items():
                 if key in records and key not in disposed:
                     if (key[0]=='conversation' and value['source_body']['title_source']=='manual'
-                            and path[0]!=dict(kind='coach_conversation',object_id=value['id'])):
+                            and not (path[0]['kind'] in {'ordinary_conversation','coach_conversation'} and path[0]['object_id']==value['id'])):
                         continue
                     item=dict(source_table=key[0],key={'id':key[1]},fields=sorted(safe.MASKS[key[0]]),
                         purge_id=purge_id,purged_at=fence['created_at'],lineage_path=path,unavailable_fields=[])

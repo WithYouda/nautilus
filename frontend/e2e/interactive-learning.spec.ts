@@ -28,7 +28,7 @@ async function send(page: Page, text: string) {
 }
 async function reopen(page: Page) {
   await page.reload();
-  if (await page.locator('.conversation-hub').count()) await page.locator('.hub-list button').first().click();
+  if (await page.locator('.conversation-hub').count()) await page.locator('.hub-list [data-open-chat]').first().click();
   await expect(page.getByLabel('输入学习问题', { exact: true })).toBeEnabled();
 }
 async function noOverflow(page: Page) {

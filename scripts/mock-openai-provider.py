@@ -226,8 +226,11 @@ class MockOpenAIHandler(BaseHTTPRequestHandler):
         model = str(payload.get("model", "mock-success"))
         if any('比较用户选定的两条学习讨论路径' in str(m.get('content','')) for m in payload.get('messages', [])):
             sources = json.loads(payload['messages'][-1]['content'])
-            refs = [dict(side=side,id=items[-1]['id'],quote=items[-1]['text'][:80]) for side,items in sources.items()]
-            result = dict(cards=[dict(topic='方法的互补',relation='complement',conclusion='综合两条思路，先定位问题，再检查边界。',references=refs)])
+            common = sources['common_prefix_length']
+            def variant(side, wording):
+                items = sources[side][common:]
+                return dict(id=items[-1]['id'], quote=items[-1]['text'][:80], text=wording) if items else None
+            result = dict(issues=[dict(topic='学习顺序',base=None,left=variant('left', '先检查边界。'), right=variant('right', '先换一个例子。'))])
             self._json(200, {'choices':[{'finish_reason':'stop','message':{'content':json.dumps(result,ensure_ascii=False)}}]})
             return
         if any('把用户的人格描述整理为人格档案' in str(m.get('content','')) for m in payload.get('messages', [])):

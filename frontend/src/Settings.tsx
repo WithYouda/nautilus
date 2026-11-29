@@ -1,3 +1,4 @@
+import StudyRoomAppearance from './StudyRoomAppearance';
 import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
@@ -32,7 +33,7 @@ import CoachReminderSettings from './CoachReminderSettings';
 import GenerativeSettings, { generativeDraft, getGenerativeSettings, saveGenerativeSettings, type GenerativeSettingsDraft, type GenerativeSettingsValue } from './GenerativeSettings';
 
 const groups = [
-  {title:'外观与学习',items:[['appearance','显示外观',Sun],
+  {title:'外观与学习',items:[['appearance','显示外观',Sun],['roomTheme','主题',Layers],
     ['general','学习方式',BookOpen],['persona','老师人格',UserRound],['adaptive','自适应偏好',Brain],
     ['display','回答显示',MessagesSquare],['materials','资料与回答',FileText],['statistics','学习统计',ChartColumn]]},
   {title:'模型与工具',items:[
@@ -526,8 +527,8 @@ export default function Settings({ identity, onLogout, open, section, provider, 
     finally { setSaving(false); }
   };
   return <InlineChoicesContext.Provider value><ComposerDrawer open={open&&!closing} onClose={close} title={title} className="app-settings-page sp-surface" layerClassName="app-settings-layer sp-surface">
-      <header className="settings-route-head"><button type="button" aria-label={page==='index'?'返回首页':'返回上一级设置'} onClick={close}><ArrowLeft/></button><i aria-hidden="true"/><h2 tabIndex={-1} ref={heading}>{title}</h2>{page==='index'&&<small>/ SETTINGS</small>}</header>
-      {page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity} active={open && !closing} onExpandedChange={onProfileExpanded}/>
+      {page!=='roomTheme'&&<header className="settings-route-head"><button type="button" aria-label={page==='index'?'返回首页':'返回上一级设置'} onClick={close}><ArrowLeft/></button><i aria-hidden="true"/><h2 tabIndex={-1} ref={heading}>{title}</h2>{page==='index'&&<small>/ SETTINGS</small>}</header>}
+      {page==='roomTheme'?<StudyRoomAppearance onBack={close} model={provider?.model}/>:page==='index'?<div ref={directory} className="settings-directory"><ProfileCard identity={identity} active={open && !closing} onExpandedChange={onProfileExpanded}/>
         <div className="settings-directory-content">{groups.map((group,index)=><section key={group.title}><h3><b>0{index+1}</b> // {group.title}</h3>
         <div className="sp-card">{group.items.map(([key,label,Icon])=>key==='appearance'?<Appearance key={key}/>:<button className="sp-row" aria-label={label} type="button" key={key} data-page={key} onClick={()=>{scroll.current=directory.current?.scrollTop??0;lastItem.current=key;if(key==='provider')onOpenProviderSettings();else setPage(key)}}>
           <Icon size={17}/><span>{label}</span>{summary[key]&&<em>{summary[key]}</em>}<ChevronRight size={15}/></button>)}</div></section>)}

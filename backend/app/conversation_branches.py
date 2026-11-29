@@ -30,7 +30,9 @@ def branch_metadata(service, owner, conversation_id):
                  if scope.get('mode') and not scope.get('purged') else {'mode': 'unspecified', 'version_ids': []})
     if 'selection_version_ids' in scope and not scope.get('purged'):
         selection['version_ids'] = scope['selection_version_ids']
-    return {'branch_origin': {key: origin[key] for key in ('conversation_id', 'message_id')},
+    from .branch_maps import public_merge_sources
+    parent, = public_merge_sources(service.database, owner, [dict(id=origin['conversation_id'], source_id=origin['message_id'])], 'conversation', branch_origin=True)
+    return {'branch_origin': dict(conversation_id=parent['id'], message_id=parent['source_id'], title=parent['title'], available=parent['available']),
             'branch_source_scope': selection}
 
 

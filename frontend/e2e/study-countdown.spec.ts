@@ -9,7 +9,7 @@ test('approved timer controls, persistent panel, cyclic wheel and real countdown
   await page.setViewportSize({ width: 390, height: 844 });
   await authorize(page);
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: /新的学习/ }).click();
+  await page.getByRole('button', { name: /新对话/ }).click();
   const clock = page.locator('.scene-composer .room-clock');
   const entry = clock.getByLabel('学习计时', { exact: true });
   const panel = page.getByRole('dialog', { name: '计时设置', exact: true });
@@ -94,7 +94,7 @@ test('wheel focuses the selection with blur across both background layers', asyn
   await page.request.put('/api/ai/provider', { data: { display_name:'计时检查',base_url:process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL,model:'mock-success',api_key:'synthetic-clock-key',enabled:true,request_timeout_seconds:20 } });
   await page.reload();
   await page.getByRole('navigation', { name:'主导航' }).getByRole('button', { name:'学习室',exact:true }).click();
-  await page.getByRole('button', { name:/新的学习/ }).click();
+  await page.getByRole('button', { name:/新对话/ }).click();
   await page.locator('.room-clock').getByLabel('学习计时',{exact:true}).click();
   await page.getByRole('button',{name:'倒计时',exact:true}).click();
   await page.getByLabel('调整分钟').click();

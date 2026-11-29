@@ -103,9 +103,10 @@ def test_real_branch_merge_soft_delete_and_terminal_title_across_owner(tmp_path,
         fork_initial = capture(source, "conversation", bid)
         assert fork_initial[1]["title_proof"]["question_id"] == fork["messages"][-2]["id"]
         send(client, bid, "BRANCH NEW question", "branch-native")
+        send(client, cid, "PARENT NEW question", "parent-native", parent_message_id=second)
         preview = draft(client, "conversation", cid, bid)
         merged = checked(client.post("/api/branch-comparisons/confirm", json={"preview_id": preview["preview_id"], "title": "accepted conclusion",
-            "selected": [{"id": preview["cards"][0]["id"], "text": "Edited private synthesis"}]}))["id"]
+            "selected": [{"id": preview["cards"][0]["id"], "text": "Edited private synthesis", "choice": "manual"}]}))["id"]
         merge_run = source.fetchone("SELECT id FROM ai_run WHERE conversation_id=?", (merged,))[0]
         merge_packet = capture(source, "ordinary_answer", merge_run)
         assert merge_packet[1]["snapshot_schema_version"] == 0 and merge_packet[1]["snapshot"]["schema_version"] == 1

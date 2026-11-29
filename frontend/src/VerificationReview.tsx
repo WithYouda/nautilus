@@ -1,3 +1,4 @@
+import ShownHelp from './ShownHelp';
 import { confirmPurgeScope } from './sync-purge-api';
 import { useEffect, useRef, useState } from 'react';
 import QuestionFeedbackContent from './QuestionFeedbackContent';
@@ -68,12 +69,6 @@ export default function VerificationReview({ id, refreshKey, onDiscuss, onPurged
       {!review.content ? <p>{review.verification.content_purged || review.submissions.find(s => s.id === review.selected_submission_id)?.purged_at ? '本次作答在线内容已清除。完成事实仍保留；副本清除进度见下方结果。' : '尚未保存作答。'}</p> : <>
         {review.content.help_context && <div className="form-hint" aria-label="提交时帮助条件">
           <p>提交时自报：{review.content.help_context.user_report === 'independent' ? '自报独立完成' : review.content.help_context.user_report === 'with_materials' ? '自报借助资料或帮助' : '未填写'} · 截至 {new Date(review.content.help_context.captured_at).toLocaleString()}</p>
-          <p>提交时同次验证的帮助记录：{review.content.help_context.records.length ? review.content.help_context.records.map(item => {
-            const label = item.kind === 'reference_answer' ? '参考解法' : '讨论回复';
-            const generated = item.kind === 'discussion_reply' ? `已生成${item.characters ?? 0}字符${item.partial ? '（部分输出）' : ''}${item.provided_at ? `，${new Date(item.provided_at).toLocaleString()}` : ''}` : '';
-            const shown = item.displayed_at ? `页面呈现记录 ${new Date(item.displayed_at).toLocaleString()}` : '无页面呈现记录';
-            return `${label}（${[generated, shown].filter(Boolean).join('；')}）`;
-          }).join('、') : '无记录'}。无记录不证明独立完成；页面呈现不证明已阅读或理解；后续展示不会改写这次作答。</p>
         </div>}
         {questions.map((question, index) => {
           const feedback = review.result?.question_feedback?.find(item => item.question_id === question.id);
@@ -82,6 +77,7 @@ export default function VerificationReview({ id, refreshKey, onDiscuss, onPurged
             <div className="ai-markdown"><LearningMarkdown>{question.prompt}</LearningMarkdown></div>
             {review.content?.material && <details><summary>本次参考材料</summary><div className="ai-markdown"><LearningMarkdown>{review.content.material}</LearningMarkdown></div></details>}
             <h4>我当时的回答</h4><div className="ai-markdown review-answer"><LearningMarkdown>{review.content?.responses?.[question.id] ?? review.content?.learner_work ?? '没有提交本人作答'}</LearningMarkdown></div>
+            <ShownHelp items={review.shown_help?.filter(item => item.question_id === question.id)} />
             {feedback ? <QuestionFeedbackContent key={`${review.selected_evaluation_id}:${question.id}`} feedback={feedback} onReadSolution={onReadSolution} helpDisplay={review.help_displays?.[question.id]} onRecordDisplay={review.selected_evaluation_id ? async () => {
               const selectedEvaluation = review.selected_evaluation_id!;
               const value = await recordReferenceHelpDisplay(id, selectedEvaluation, question.id);

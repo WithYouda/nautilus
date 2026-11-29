@@ -47,7 +47,7 @@ test('compact room preserves readable titles and accessible clock controls', asy
   const nav = page.getByRole('navigation', { name: '主导航' });
   expect((await page.request.put('/api/ai/provider', { data: { display_name: '空间检查', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL, model: 'mock-success', api_key: 'synthetic-space-key', enabled: true, request_timeout_seconds: 20 } })).ok()).toBeTruthy();
   await page.reload(); await nav.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: /新的学习/ }).click();
+  await page.getByRole('button', { name: '新对话', exact:true }).click();
   const sent = page.waitForResponse(r => /\/api\/ai\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByLabel('输入学习问题', { exact: true }).fill('请讲解分数通分。');
   await page.getByRole('button', { name: '发送问题', exact: true }).click();
@@ -55,29 +55,29 @@ test('compact room preserves readable titles and accessible clock controls', asy
   await expect(page.getByRole('button', { name: '编辑建议' })).toBeVisible({ timeout: 25000 });
   const shortTitle = '分数通分练习方法总结';
   expect((await page.request.patch(`/api/ai/conversations/${cid}`, { data: { title: shortTitle } })).ok()).toBeTruthy();
-  await page.reload(); await expect(page.locator('.room-conversation-title')).toHaveText(shortTitle);
+  await page.reload(); await expect(page.locator('.room-title-badge')).toHaveText(shortTitle);
   await expect(page.locator('.room-context-row')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '当前对话信息' })).not.toBeVisible();
   mkdirSync('../tmp/room-space-check', { recursive: true });
   for (const width of [393, 360]) {
     await page.setViewportSize({ width, height: 825 });
-    await expect.poll(() => page.locator('.room-conversation-title > span').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBeTruthy();
-    const size = await page.locator('.room-conversation-title > span').evaluate(e => parseFloat(getComputedStyle(e).fontSize));
-    expect(size).toBeGreaterThanOrEqual(20); expect(size).toBeLessThanOrEqual(30);
+    await expect.poll(() => page.locator('.room-title-badge > span').evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBeTruthy();
+    const size = await page.locator('.room-title-badge > span').evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBe(18);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ path: `../tmp/room-space-check/room-${width}.png` });
   }
   const longTitle = '这是用户手动保留的完整长标题用于核对显示和可读下限';
   expect((await page.request.patch(`/api/ai/conversations/${cid}`, { data: { title: longTitle } })).ok()).toBeTruthy();
   await page.reload();
-  await expect.poll(() => page.locator('.room-conversation-title > span').evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
+  await expect.poll(() => page.locator('.room-title-badge > span').evaluate(e => getComputedStyle(e).fontSize)).toBe('18px');
   await page.getByLabel('对话更多操作', { exact: true }).click();
   const menu=page.getByRole('dialog',{name:'对话操作',exact:true});
   await expect(menu.getByText(longTitle,{exact:true})).toHaveCount(0);
-  await menu.getByRole('button',{name:'对话信息',exact:true}).click();
-  const info=page.getByRole('dialog',{name:'对话信息',exact:true});
-  await expect(info.getByText(longTitle,{exact:true})).toBeVisible();
-  await expect(info.getByText('独立对话',{exact:true})).toBeVisible();
+  await menu.getByRole('button',{name:'对话详情',exact:true}).click();
+  const info=page.getByRole('dialog',{name:'对话详情',exact:true});
+  await expect(info.getByText(longTitle,{exact:true})).toHaveCount(0);
+  await expect(info.getByText('独立对话',{exact:true})).toHaveCount(0);
   await info.getByRole('button',{name:'返回对话操作'}).click();
   await page.keyboard.press('Escape');
   const clock = page.locator('.scene-composer .room-clock');

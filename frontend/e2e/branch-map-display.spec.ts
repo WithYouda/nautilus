@@ -12,7 +12,7 @@ test('collapsed graph hides deleted nodes and zooms around the pointer', async (
   } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: /新的学习/ }).click();
+  await page.getByRole('button', { name: '新对话',exact:true }).click();
   await page.getByLabel('输入学习问题').fill('用于关系图的合成根问题');
   const posted = page.waitForResponse(response => response.url().endsWith('/messages') && response.request().method() === 'POST');
   await page.getByLabel('输入学习问题').press('Enter');
@@ -49,6 +49,14 @@ test('collapsed graph hides deleted nodes and zooms around the pointer', async (
   const transform = () => canvas.evaluate(node => { const m = new DOMMatrix(getComputedStyle(node).transform); return { scale: m.a, x: m.e, y: m.f }; });
   // Wait until the initial fit has settled before testing the pointer anchor.
   await dialog.getByRole('button', { name: '适应画布' }).click();
+  const tile = dialog.locator('.branch-map-node').last();
+  const tb = (await tile.boundingBox())!;
+  const wire = dialog.locator('.branch-map-lines path').first(), initial = await wire.getAttribute('d');
+  await page.mouse.move(tb.x+20,tb.y+20);await page.mouse.down();
+  await page.mouse.move(tb.x+85,tb.y+70,{steps:5});await page.mouse.up();
+  await expect(wire).not.toHaveAttribute('d',initial!);
+  await expect(dialog.locator('.branch-map-detail')).toHaveCount(0);
+  await dialog.getByRole('button',{name:'适应画布'}).click();
   const before = await transform();
   await page.mouse.move(box.x + point.x, box.y + point.y);
   await page.mouse.wheel(0, -180);
@@ -64,13 +72,15 @@ test('collapsed graph hides deleted nodes and zooms around the pointer', async (
   await expect.poll(async()=>Math.abs((await nodes.first().boundingBox())!.x-(await nodes.last().boundingBox())!.x)).toBeLessThan(2);
   await expect.poll(async()=>Math.abs((await nodes.first().boundingBox())!.y-(await nodes.last().boundingBox())!.y)).toBeGreaterThan(60);
   if(process.env.NAUTILUS_REVIEW_DIR)await page.screenshot({path:process.env.NAUTILUS_REVIEW_DIR+'/branches-mobile.png'});
-  await dialog.getByRole('button', { name: '打开对话', exact: true }).click();
+  await dialog.locator('.branch-map-node').last().dblclick();
   await expect(dialog).toBeHidden();
   expect((await page.request.delete(`/api/ai/conversations/${root}`)).status()).toBe(204);
   await page.getByRole('button', { name: '对话更多操作' }).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   await expect(dialog.locator('.branch-map-node')).toHaveCount(1);
+  await dialog.locator('.branch-map-node').click();
   await expect(dialog.locator('.branch-map-detail')).toContainText('来源对话已删除');
+  await dialog.locator('.branch-map-viewport').click({position:{x:1,y:1}});
   await expect(dialog.locator('.branch-map-lines path')).toHaveCount(0);
   await page.getByRole('button', { name: '关闭分支图' }).click();
   await expect(dialog).toHaveCount(0);

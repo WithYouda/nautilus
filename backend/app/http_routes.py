@@ -9,7 +9,7 @@ from starlette.routing import Match
 
 ROUTERS = (
     'diagnostics', 'initial_import', 'system', 'sync', 'auth', 'profiles',
-    'plans', 'layouts', 'learning', 'home', 'background_coach', 'coach_conversation',
+    'plans', 'layouts', 'learning', 'home', 'conversation_hub', 'background_coach', 'coach_conversation',
     'outcome_graph', 'plan_organization', 'learning_paths', 'commitments',
     'commitments.feedback_router', 'practice', 'delayed_follow_up', 'provider_status', 'ai',
     'conversation_state', 'model_control', 'search', 'outbound', 'materials',
@@ -92,6 +92,8 @@ def _owners_for_scope(scope) -> frozenset[str] | None:
             return frozenset(('provider_status', 'ai'))
         return frozenset(('ai',))
     if _matches_prefix(path, '/api/learning'):
+        if _matches_prefix(path, '/api/learning/home/conversation-hub'):
+            return frozenset(('conversation_hub',))
         if _matches_prefix(path, '/api/learning/home'):
             return frozenset(('home',))
         if _matches_prefix(path, '/api/learning/coach/conversations') or _matches_prefix(path, '/api/learning/coach/reminders'):

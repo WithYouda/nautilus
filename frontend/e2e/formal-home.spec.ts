@@ -79,7 +79,7 @@ test('resume opens the exact conversation and new learning stays empty; long tex
   expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nautilus.ai.learning-room')!).conversationId)).toBe(wanted);
   const nav=page.getByRole('navigation',{name:'主导航'});await expect(nav).toHaveCount(0);await shot(page,'room-360');
   await page.getByRole('button',{name:'返回工作区'}).click();
-  await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:'新的学习',exact:false}).click();await expect(page.locator('.ai-message--assistant')).toHaveCount(0);await expect(page.getByLabel('输入学习问题',{exact:true})).toBeVisible();expect(errors).toEqual([]);
+  await nav.getByRole('button',{name:'学习室',exact:true}).click();await page.getByRole('button',{name:'新对话',exact:true}).click();await expect(page.locator('.ai-message--assistant')).toHaveCount(0);await expect(page.getByLabel('输入学习问题',{exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 
 

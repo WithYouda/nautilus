@@ -1142,12 +1142,12 @@ public class LocalAppActivity extends Activity {
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
         web.evaluateJavascript(
-            "(()=>{if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}"
+            "(()=>{if(!document.dispatchEvent(new Event('nautilus:study-back',{cancelable:true})))return true;if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}"
             + "if(document.querySelector('.clock-veil')){window.dispatchEvent(new Event('nautilus:clock-back'));return true;}"
             + "const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);"
-            + "if(dialog){const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}"
+            + "if(dialog){const branch=dialog.querySelector('[data-branch-back]');if(branch){branch.click();return true;}const close=dialog.querySelector('button[aria-label^=关闭]');if(close){close.click();return true;}}"
             + "const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}"
-            + "if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}return false;})()",
+            + "if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}const back=[...document.querySelectorAll('[data-room-back]')].find(e=>e.getClientRects().length);if(back){back.click();return true;}return false;})()",
             handled -> {
                 if (!"true".equals(handled)) {
                     if (web.canGoBack()) web.goBack();

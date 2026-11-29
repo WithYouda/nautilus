@@ -1,3 +1,4 @@
+import { ThinkingGlyph } from './studyRoomTheme';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CodeXml, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import StreamingText from './StreamingText';
@@ -282,7 +283,7 @@ function CreationStep({ source, tool, streaming }: { source: ProcessPart; tool?:
   </div>;
 }
 
-function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
+function ThinkingGroup({ parts, streaming, compact = false }: { parts: ProcessPart[]; streaming: boolean; compact?: boolean }) {
   const calls = new Map(parts.filter(p => p.type === 'tool' && p.name === 'artifact_create' && p.code_ref)
     .map(p => [p.code_ref, p]));
   // v46 stored the preview before the tool without an explicit link. Only
@@ -304,6 +305,7 @@ function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: 
       if (part.type === 'code' && (part.name === 'artifact_create' || paired.has(part.id)))
         return <CreationStep key={part.id} source={part} tool={paired.get(part.id)} streaming={streaming}/>;
       if (part.type === 'activity') return <ModelActivityStep key={part.id} part={part} streaming={streaming}/>;
+      if (compact && part.type === 'reasoning') return part.text && <StreamingText key={part.id} text={part.text} offset={part.offset} active={streaming && part.status === 'running'} label="思考内容"/>;
       if (part.type === 'reasoning' || part.type === 'code') return <ReasoningStep key={part.id} part={part} streaming={streaming}/>;
       return <ToolStep key={part.id} part={part} streaming={streaming}/>;
     })}</div>
@@ -323,7 +325,45 @@ function processBlocks(parts: ProcessPart[]) {
   return blocks;
 }
 
-export default function AssistantResponse({ trace, content, reasoningContent, searchTrace, streaming }: {
+function RoomThinking({ model, active, parts, label, legacy, duration }: {
+  model?: string | null; active: boolean; parts: ProcessPart[]; label: string; duration?: number;
+  legacy?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(active);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const head = toggle.current;
+    if (!head || active) return;
+    const measure = () => {
+      const style = getComputedStyle(head);
+      const children = Array.from(head.children);
+      const width = children.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0)
+        + (children.length - 1) * parseFloat(style.columnGap) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      head.parentElement?.style.setProperty('--compact-think-width', Math.ceil(width) + 'px');
+    };
+    const observer = new ResizeObserver(measure);
+    Array.from(head.children).forEach(node => observer.observe(node));
+    measure();
+    return () => observer.disconnect();
+  }, [active]);
+  useEffect(() => { setOpen(active); }, [active]);
+  const elapsed = useElapsed({ id: parts[0]?.id ?? 'waiting', duration_ms: duration ?? 0 }, active);
+  return <div className={'room-think-card' + (open ? ' is-open' : '') + (active ? ' is-thinking' : '')}>
+    <button ref={toggle} type="button" className="room-think-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <span className="room-think-glyph"><ThinkingGlyph playing={active} model={model}/></span>
+      {active ? <><span className="think-status">{label}</span><small>{formatDuration(elapsed)}</small></>
+        : <span>{duration === undefined ? '思考过程' : '思考了 ' + formatDuration(duration)}</span>}
+      <ChevronDown size={14} className="think-chevron"/>
+    </button>
+    <div className="room-think-wrap" inert={!open}><div>{(parts.length > 0 || legacy) && <div className="room-think-steps">
+      {parts.length > 0 && <ThinkingGroup parts={parts} compact streaming={active}/>}
+      {legacy}
+    </div>}</div></div>
+  </div>;
+}
+
+export default function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming }: {
+  scene?: boolean; model?: string | null;
   trace?: GenerationTrace | null; content: string; reasoningContent?: string | null;
   searchTrace?: SearchTrace | null; streaming: boolean;
 }) {
@@ -341,6 +381,25 @@ export default function AssistantResponse({ trace, content, reasoningContent, se
     : last?.type === 'code' ? '正在编写作品代码'
     : last?.type === 'reasoning' || (!hasTrace && reasoningContent) ? '正在思考'
     : last?.type === 'text' ? '正在回复' : '等待回复';
+  if (scene) {
+    const blocks = processBlocks(parts);
+    const hasText = blocks.some(block => block.type === 'text' && block.part.text);
+    const legacy = !hasTrace && (reasoningContent || actualSearch) ? <>
+      {reasoningContent && <StreamingText text={reasoningContent} active={streaming && !content} label="思考内容"/>}
+      {actualSearch && <SearchResults trace={searchTrace} expanded showSuggestions={false}/>}
+    </> : undefined;
+    return <div className="ai-assistant-response room-response">
+      {!blocks.length && (legacy || streaming && !content) && <RoomThinking active={streaming && !content} label={liveLabel} model={model} parts={[]} legacy={legacy}/>}
+      {blocks.map((block, index) => block.type === 'text'
+        ? block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>
+        : <RoomThinking key={block.parts[0].id} model={model} parts={block.parts} active={streaming && index === blocks.length - 1}
+            label={liveLabel} duration={block.parts.reduce((total, part) => total + part.duration_ms, 0)}/>)}
+      {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
+      {trace?.parts.flatMap(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html
+        ? [<SearchSuggestions key={part.id} html={part.result.search_suggestions_html}/>] : [])}
+      {!hasTrace && actualSearch && <SearchSuggestions html={searchTrace.search_suggestions_html}/>}
+    </div>;
+  }
   const overview = (stepCount > 0 || streaming) && <button className={`ai-process-overview${streaming ? ' is-running' : ''}`} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
     <Sparkles size={16} aria-hidden="true" /><span>{streaming ? liveLabel : '思考与工具'}</span>
     <small>{!streaming && `${stepCount} 个步骤`}{streaming && (!trace || trace.status === 'running') ? <LiveTotal elapsed={trace?.elapsed_ms ?? 0} /> : trace && `${!streaming ? ' · ' : ''}${formatDuration(trace.elapsed_ms)}`}</small>

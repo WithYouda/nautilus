@@ -10,6 +10,8 @@ import ConversationStateNotice from './ConversationStateNotice';
 import { ModelControlEditor, ModelControlNotice, useModelControl } from './ModelControl';
 import ReasoningControl from './ReasoningControl';
 import BranchMap from './BranchMap';
+import BranchSourceLink from './BranchSourceLink';
+import { useRoomNavigation } from './useRoomNavigation';
 import MergedConversationContext from './MergedConversationContext';
 import useReplyHistory from './useReplyHistory';
 import { useEffect, useRef, useState } from 'react';
@@ -35,7 +37,7 @@ type FrozenDiscussionSend = { interactiveAttemptJson?: string; modelOverride: Mo
 type DiscussionDraft = { text: string; request?: { key: string; snapshot: FrozenDiscussionSend; preserveDraft: boolean } };
 
 const requestId = (): string => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: string; onBack: () => void; onNavigate: (id: string) => void }) {
+export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneNavigation = false }: { id: string; onBack: () => void; onNavigate: (id: string) => void; standaloneNavigation?: boolean }) {
   const [mapLocation, setMapLocation] = useState<{ id: string; source: string } | null>(null);
   const [discussion, setDiscussion] = useState<Discussion | null>(null);
   const modelControl = useModelControl('discussion', id);
@@ -306,11 +308,36 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
       if (generation.current === currentGeneration) { sending.current = false; setBusy(false); setContinuingTurnId(null); }
     }
   }
+  const origin=discussion?.branch_origin;
+  const navigationBusy=branchBusy || busy || running || Boolean(pending) || Boolean(editingTurnId);
+  function returnToParent() {
+    if(!origin?.available || navigationBusy)return;
+    saveDraft({text:content});setMapLocation({id:origin.discussion_id,source:origin.turn_id});onNavigate(origin.discussion_id);
+  }
+  const standaloneBack=useRoomNavigation({enabled:standaloneNavigation, parent:Boolean(origin?.available), blocked:navigationBusy,
+    back:()=>{if(!navigationBusy){if(origin?.available)returnToParent();else onBack();}},exit:onBack});
+  useEffect(()=>{
+    if(standaloneNavigation || !origin?.available)return;
+    const back=(event:Event)=>{
+      if(document.documentElement.hasAttribute('data-branch-history'))return;
+      event.preventDefault();
+      returnToParent();
+    };
+    document.addEventListener('nautilus:study-back',back);
+    return ()=>document.removeEventListener('nautilus:study-back',back);
+  });
+  const swipeOrigin=useRef<{x:number;y:number}|null>(null);
   const feedback = discussion?.source?.feedback;
-  return <section className="ai-room question-discussion" aria-label="题目学习室">
+  return <section className="ai-room question-discussion" aria-label="题目学习室"
+    onTouchStart={e=>{swipeOrigin.current=null;if(origin?.available&&!navigationBusy&&e.touches.length===1&&
+      !(e.target as Element).closest('button,input,textarea,summary,pre,[role="dialog"]'))swipeOrigin.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}}
+    onTouchCancel={()=>{swipeOrigin.current=null;}} onTouchEnd={e=>{const from=swipeOrigin.current;swipeOrigin.current=null;
+      if(!from||e.touches.length||!e.changedTouches.length)return;
+      const dx=e.changedTouches[0].clientX-from.x,dy=e.changedTouches[0].clientY-from.y;
+      if(dx < -72 && -dx > Math.abs(dy)*1.6)returnToParent();}}>
     <header className="ai-room-header">
       <div className="ai-room-heading">
-        <button className="button button--quiet button--compact button--with-icon" type="button" disabled={branchBusy} onClick={onBack} aria-label="返回验证记录"><ArrowLeft size={15} /><span>返回验证记录</span></button>
+        <button className="button button--quiet button--compact button--with-icon" type="button" disabled={navigationBusy} onClick={standaloneBack.clickBack} data-room-back aria-label={origin?.available?"返回父讨论":"返回验证记录"}><ArrowLeft size={15} /><span>{origin?.available?"返回父讨论":"返回验证记录"}</span></button>
         <h1>AI 学习室</h1>
       </div>
       <span className="question-discussion-context">题目讨论</span>
@@ -344,7 +371,6 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
     >
       {!discussion && !error && <p role="status">正在恢复题目讨论…</p>}
       {discussion?.purged ? <p>关联内容已彻底删除，讨论正文不可恢复。</p> : discussion && <>
-        {discussion.branch_origin && <p className="ai-branch-origin">从另一段题目讨论分出 · <button className="text-button" type="button" disabled={branchBusy || busy || running || Boolean(pending) || Boolean(editingTurnId)} onClick={() => onNavigate(discussion.branch_origin!.discussion_id)}>返回原讨论</button></p>}
         <details className="question-discussion-source" open={!discussion.turns.length && !pending}>
           <summary>题目、当时的回答与反馈</summary>
           <div className="question-discussion-source__body">
@@ -367,7 +393,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
           const questionIndex = questionVersions.findIndex(item => item.question_id === turn.question_id);
           const questionAttachments = discussion.turns.find(item => item.question_id === turn.question_id && item.attachment_version_ids?.length) ?? turn;
           return <div key={turn.id} className="discussion-turn" id={`turn-${turn.id}`}>
-          {turn.status === 'purged' ? <p>这轮讨论内容已删除。</p> : turn.branch_conclusion ? <MergedConversationContext content={turn.assistant_content ?? ''} sources={turn.merge_sources ?? []} continued={visibleTurns.length > turnIndex + 1 || Boolean(pending)} onNavigate={(target, source) => { saveDraft({ text: content }); setMapLocation({ id: target, source }); onNavigate(target); }} disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} config={turn.model_config} /> : <>
+          {turn.status === 'purged' ? <p>这轮讨论内容已删除。</p> : turn.branch_conclusion ? <MergedConversationContext content={turn.assistant_content ?? ''} sources={turn.merge_sources ?? []} points={turn.merge_points} continued={visibleTurns.length > turnIndex + 1 || Boolean(pending)} onNavigate={(target, source) => { saveDraft({ text: content }); setMapLocation({ id: target, source }); onNavigate(target); }} disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} config={turn.model_config} /> : <>
             <LearningUserMessage draftKey={deviceDraftKey(discussion.identity_id, 'edit-discussion', turn.id)} content={turn.user_content ?? ''}
               attachments={<MessageAttachments kind="discussion" id={id} versionIds={questionAttachments.attachment_version_ids ?? []} scope={questionAttachments.source_scope} versions={materialVersions} />}
               editing={editingTurnId === turn.id} editDisabled={Boolean(turn.branch_conclusion) || busy || branchBusy || running || Boolean(pending) || (Boolean(editingTurnId) && editingTurnId !== turn.id)} sendDisabled={busy || branchBusy || running || Boolean(pending)}
@@ -401,6 +427,8 @@ export default function QuestionDiscussion({ id, onBack, onNavigate }: { id: str
                   onNext: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) + 1].id); } }} />
             </LearningMessage>
           </>}
+          {origin && turn.inherited_from?.turn_id===origin.turn_id && turn.inherited_from.discussion_id===origin.discussion_id &&
+            <BranchSourceLink available={!!origin.available} title={origin.title??'来源讨论'} disabled={!origin.available||navigationBusy} onClick={returnToParent}/>}
         </div>; })}
         {pending && <>
           <LearningMessage role="user" state={pending.failed ? 'failed' : undefined} status={pending.failed ? '发送未确认' : '发送中'}><div className="ai-message-content">{pending.content}</div></LearningMessage>

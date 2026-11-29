@@ -60,7 +60,9 @@ class QuestionDiscussionService:
     def _owned(self, owner, discussion_id):
         row = self.db.fetchone('''SELECT q.*, v.delegation_id, v.session_id FROM learning_question_discussion q
             JOIN learning_verification v ON v.owner_id=q.owner_id AND v.id=q.verification_id
-            WHERE q.owner_id=? AND q.id=?''', (owner, discussion_id))
+            WHERE q.owner_id=? AND q.id=? AND NOT EXISTS (
+                SELECT 1 FROM learning_hub_item h WHERE h.owner_id=q.owner_id AND h.source='discussion'
+                AND h.item_id=q.id AND (h.trashed=1 OR h.purged_at IS NOT NULL))''', (owner, discussion_id))
         if row is None:
             raise DomainError('not_found', 404)
         return dict(row)
@@ -123,7 +125,9 @@ class QuestionDiscussionService:
             row = self.db.fetchone('''SELECT t.user_content, t.assistant_content FROM learning_discussion_turn t
                 JOIN learning_question_discussion q ON q.id=t.discussion_id
                 JOIN learning_verification v ON v.id=q.verification_id AND v.owner_id=q.owner_id
-                WHERE q.owner_id=? AND q.id=? AND v.delegation_id=? AND q.purged_at IS NULL AND t.id=? AND t.status='succeeded'
+                WHERE q.owner_id=? AND q.id=? AND v.delegation_id=? AND q.purged_at IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM learning_hub_item h WHERE h.owner_id=q.owner_id AND h.source='discussion'
+                    AND h.item_id=q.id AND h.trashed=1) AND t.id=? AND t.status='succeeded'
                 AND COALESCE(json_extract(t.provider_snapshot_json,'$.source_scope.mode'),'unspecified')='unspecified' ''',
                 (owner, source['discussion_id'], delegation, source['turn_id']))
             if row:
@@ -218,8 +222,9 @@ class QuestionDiscussionService:
             turn['inherited_from'] = dict(discussion_id=origin['discussion_id'], turn_id=origin['source_turn_id'])
         turn['branch_conclusion'] = bool(snapshot.get('branch_merge'))
         if snapshot.get('branch_merge'):
-            from .branch_maps import public_merge_sources
+            from .branch_maps import public_merge_sources, public_merge_points
             turn['merge_sources'] = public_merge_sources(self.db, owner, snapshot['branch_merge'].get('parents', []), 'discussion')
+            turn['merge_points'] = public_merge_points(self.db, owner, 'discussion', snapshot['branch_merge'], turn.get('assistant_content'))
         turn['history_searched'] = bool(snapshot.get('history_searched'))
         turn['source_scope'] = public_scope(snapshot.get('source_scope'), turn.get('assistant_content'))
         turn['attachment_version_ids'] = snapshot.get('attachment_version_ids', [])

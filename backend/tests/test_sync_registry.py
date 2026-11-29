@@ -42,9 +42,9 @@ def test_registry_covers_actual_migrated_schemas(databases, registry):
     main = validate_schema_coverage(databases["main"], "main", registry)
     learning = validate_schema_coverage(databases["learning"], "learning", registry)
     assert (main.tables, main.columns) == (19, 208)
-    assert (learning.tables, learning.columns) == (117, 1052)
+    assert (learning.tables, learning.columns) == (120, 1066)
     assert registry["partitions"]["main"]["migration_ceiling"] == 10
-    assert registry["partitions"]["learning"]["migration_ceiling"] == 58
+    assert registry["partitions"]["learning"]["migration_ceiling"] == 59
 
 
 @pytest.mark.parametrize("partition", ["main", "learning"])

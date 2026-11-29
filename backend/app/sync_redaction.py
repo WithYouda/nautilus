@@ -45,6 +45,7 @@ for _root in ('plan_content','module_content','path_content','graph_relation','g
 CONTENT_DESCENDANTS['plan_content'].update({'ordinary_answer','conversation','conversation_title_run'})
 CONTENT_DESCENDANTS['coach_conversation']={'ordinary_answer','conversation','conversation_title_run',
                                           'coach_conversation_role','reading_state'}
+CONTENT_DESCENDANTS['ordinary_conversation']={'ordinary_answer','conversation','conversation_title_run','reading_state'}
 for _root in ('learning_completion','learning_delayed_follow_up'):
     CONTENT_DESCENDANTS[_root]={_root,'learning_evidence_stream','learning_stream','reading_state'}
 
@@ -65,6 +66,8 @@ def fenced_root(revision, fence):
     own = revision['kind'], revision['object_id']
     if own in roots:
         return dict(kind=own[0], object_id=own[1])
+    if own[0]=='conversation' and ('ordinary_conversation',own[1]) in roots:
+        return dict(kind='ordinary_conversation',object_id=own[1])
     if own[0] in {'conversation','coach_conversation_role'} and ('coach_conversation',own[1]) in roots:
         return dict(kind='coach_conversation',object_id=own[1])
     return next((value for value in revision['lineage'] if object_key(value) in roots), None)

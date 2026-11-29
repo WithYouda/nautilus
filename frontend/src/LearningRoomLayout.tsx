@@ -1,10 +1,11 @@
+import { useStudyRoomTheme } from './studyRoomTheme';
 import { ComposerToolsContext } from './ComposerDrawer';
 import { readLocalDraft, writeLocalDraft } from './device-drafts';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react';
 import { EmbeddedInputContext, isTextInput } from './embedded-input';
 import './styles/generative-ui.css';
 import DialogPortal from './DialogPortal';
-import { ArrowUp, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
+import { ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, scrollHeader, scrollKey }: {
@@ -14,6 +15,23 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
 }) {
   const localRef = useRef<HTMLDivElement>(null);
   const ref = messagesRef ?? localRef;
+  const composerSlot = useRef<HTMLDivElement>(null);
+  const notices = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const slot = composerSlot.current, notice = notices.current, panel = slot?.parentElement;
+    if (!scrollHeader || !slot || !notice || !panel) return;
+    const measure = () => {
+      panel.style.setProperty('--room-compose-height', slot.offsetHeight + 'px');
+      panel.style.setProperty('--room-notice-height', notice.offsetHeight + 'px');
+      if (pinned.current && ref.current) {
+        ref.current.scrollTop = ref.current.scrollHeight;
+        lastScrollTop.current = ref.current.scrollTop;
+      }
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot); observer.observe(notice);
+    return () => observer.disconnect();
+  }, [!!scrollHeader,ref]);
   const pinned = useRef(true);
   const lastScrollTop = useRef(0);
   const directionDistance = useRef(0);
@@ -72,8 +90,8 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
       }} aria-live="off">
       {children}
     </div>
-    <div className="ai-chat-notice">{notice}</div>
-    <div className={`embedded-composer-slot${inputSource ? ' is-hidden' : ''}`} inert={Boolean(inputSource)} aria-hidden={Boolean(inputSource)}><div>{composer}</div></div>
+    <div ref={notices} className="ai-chat-notice">{notice}</div>
+    <div ref={composerSlot} className={`embedded-composer-slot${inputSource ? ' is-hidden' : ''}`} inert={Boolean(inputSource)} aria-hidden={Boolean(inputSource)}><div>{composer}</div></div>
   </section></EmbeddedInputContext.Provider>;
 }
 
@@ -145,7 +163,9 @@ export type ShareMessage = { id: string; role: 'user' | 'assistant'; content: st
 function messageTime(value?: string) {
   if (!value) return '发送时间未知';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '发送时间未知' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  if (Number.isNaN(date.getTime())) return '发送时间未知';
+  const prefix = date.toDateString() === new Date().toDateString() ? '今天' : date.getFullYear() + '年' + (date.getMonth()+1) + '月' + date.getDate() + '日';
+  return prefix + ' ' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
 }
 
 async function copyText(value: string) {
@@ -180,8 +200,8 @@ function ShareDialog({ items, onClose }: { items: ShareMessage[]; onClose: () =>
   </section></div></DialogPortal>;
 }
 
-export function LearningUserMessage({ draftKey, content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength, createdAt, shareItems }: {
-  draftKey?: string | null; content: string; automatic?: boolean; editing: boolean; onStartEdit: () => void; onCancelEdit: () => void;
+export function LearningUserMessage({ scene = false, draftKey, content, automatic, editing, onStartEdit, onCancelEdit, onSendEdit, editDisabled, sendDisabled, version, attachments, maxLength, createdAt, shareItems }: {
+  scene?: boolean; draftKey?: string | null; content: string; automatic?: boolean; editing: boolean; onStartEdit: () => void; onCancelEdit: () => void;
   onSendEdit: (content: string) => Promise<boolean>; editDisabled?: boolean; sendDisabled?: boolean;
   version?: MessageVersion; attachments?: ReactNode; maxLength?: number; createdAt?: string; shareItems?: ShareMessage[];
 }) {
@@ -195,6 +215,39 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
   const pressTimer = useRef<number | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const origin = useRef({x:0, y:0});
+  const menu = useRef<HTMLElement>(null);
+  function clearPress() {
+    if (pressTimer.current !== null) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  }
+  useEffect(() => clearPress, []);
+  useLayoutEffect(() => {
+    if (!mobileMenu || !scene || !bubble.current || !menu.current) return;
+    const anchor = bubble.current.getBoundingClientRect();
+    const card = menu.current;
+    const shade = card.parentElement!;
+    shade.style.setProperty('--bubble-top', (anchor.top - 2) + 'px');
+    shade.style.setProperty('--bubble-bottom', (anchor.bottom + 5) + 'px');
+    shade.style.setProperty('--bubble-left', (anchor.left - 2) + 'px');
+    shade.style.setProperty('--bubble-right', (anchor.right + 5) + 'px');
+    const top = anchor.bottom + 6 + card.offsetHeight > innerHeight - 12 ? anchor.top - card.offsetHeight - 6 : anchor.bottom + 6;
+    card.style.top = Math.max(12, Math.min(top, innerHeight - card.offsetHeight - 12)) + 'px';
+    card.style.left = Math.max(8, Math.min(anchor.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + 'px';
+    card.querySelector('button')?.focus({ preventScroll: true });
+  }, [mobileMenu, scene]);
+  useEffect(() => {
+    if (!mobileMenu && !shareOpen) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+      event.preventDefault();
+      if (shareOpen) setShareOpen(false); else setMobileMenu(false);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('nautilus:study-back', close);
+    window.addEventListener('nautilus:study-back', close);
+    return () => { document.removeEventListener('keydown', close); document.removeEventListener('nautilus:study-back', close); window.removeEventListener('nautilus:study-back', close); };
+  }, [mobileMenu, shareOpen]);
   useLayoutEffect(() => {
     if (editing) { const saved = readLocalDraft<{ text: string }>(draftKey ?? null); setDraft(typeof saved?.text === 'string' ? saved.text : content); input.current?.focus({ preventScroll: true }); }
   }, [editing, content, draftKey]);
@@ -229,7 +282,16 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
       <button className="button button--accent" type="submit" disabled={submitting || sendDisabled || !draft.trim()}>{submitting ? '发送中…' : '发送'}</button>
     </div>
   </form></div> : <>
-    <div ref={bubble} className="ai-user-bubble" onPointerDown={event => { if (event.pointerType === 'touch' || event.pointerType === 'pen') pressTimer.current = window.setTimeout(() => { setMobileMenu(true); navigator.vibrate?.(8); }, 520); }} onPointerUp={() => { if (pressTimer.current !== null) window.clearTimeout(pressTimer.current); pressTimer.current = null; }} onPointerCancel={() => { if (pressTimer.current !== null) window.clearTimeout(pressTimer.current); pressTimer.current = null; }} onContextMenu={event => { if (window.matchMedia('(pointer: coarse)').matches) { event.preventDefault(); setMobileMenu(true); } }}>{attachments}<div className="ai-message-content">{content}</div></div>
+    <div ref={bubble} className="ai-user-bubble"
+      onPointerDown={event => {
+        if (event.pointerType === 'mouse' || event.button !== 0) return;
+        clearPress(); origin.current = {x:event.clientX, y:event.clientY};
+        pressTimer.current = window.setTimeout(() => { setMobileMenu(true); navigator.vibrate?.(8); }, 480);
+      }}
+      onPointerMove={event => { if (Math.hypot(event.clientX-origin.current.x,event.clientY-origin.current.y)>9) clearPress(); }}
+      onPointerUp={clearPress} onPointerCancel={clearPress} onContextMenu={event => {
+        if (scene || window.matchMedia('(pointer: coarse)').matches) { event.preventDefault(); clearPress(); setMobileMenu(true); }
+      }}>{attachments}<div className="ai-message-content">{content}</div></div>
     <div className="ai-reply-actions ai-user-actions" role="group" aria-label="消息操作">
       <MessageVersions version={version} label="消息" />
       <CopyMessageButton content={content} />
@@ -237,24 +299,25 @@ export function LearningUserMessage({ draftKey, content, automatic, editing, onS
     </div>
   </>;
   const items = shareItems?.length ? shareItems : [{ id: 'current', role: 'user' as const, content, created_at: createdAt }];
-  const mobileLayer = mobileMenu && !editing && <DialogPortal><div className="message-menu-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenu(false); }}><section className="message-action-sheet" role="dialog" aria-modal="true" aria-label="消息操作">
+  const mobileLayer = mobileMenu && !editing && <DialogPortal><div className={scene ? "message-menu-backdrop room-message-menu" : "message-menu-backdrop"} onMouseDown={event => { if (event.target === event.currentTarget) setMobileMenu(false); }}><section ref={menu} className="message-action-sheet" role="dialog" aria-modal="true" aria-label="消息操作">
     <time>{messageTime(createdAt)}</time>
-    <button type="button" onClick={() => { void copyText(content); setMobileMenu(false); }}>复制</button>
-    <button type="button" onClick={() => { const range = document.createRange(); if (bubble.current) { range.selectNodeContents(bubble.current); const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); } setMobileMenu(false); }}>选择文本</button>
-    <button type="button" disabled={editDisabled} onClick={() => { setMobileMenu(false); onStartEdit(); }}>编辑消息</button>
-    <button type="button" onClick={() => { setMobileMenu(false); setShareOpen(true); }}><Share2 size={16} />分享提示</button>
+    <button type="button" onClick={() => { void copyText(content); setMobileMenu(false); }}><Copy size={16}/>复制</button>
+    <button type="button" onClick={() => { const range = document.createRange(); if (bubble.current) { range.selectNodeContents(bubble.current); const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); } setMobileMenu(false); }}><ScanText size={16}/>选择文本</button>
+    <button type="button" disabled={editDisabled} onClick={() => { setMobileMenu(false); onStartEdit(); }}><Pencil size={16}/>编辑消息</button>
+    <button type="button" onClick={() => { setMobileMenu(false); setShareOpen(true); }}><Share2 size={16} />分享</button>
   </section></div></DialogPortal>;
   const rendered = automatic && !editing ? <details className="ai-learning-prompt"><summary>自动发送的学习提示</summary>{body}</details> : <LearningMessage role="user" state={editing ? 'editing' : undefined}>{body}</LearningMessage>;
   return <>{rendered}{mobileLayer}{shareOpen && <ShareDialog items={items} onClose={() => setShareOpen(false)} />}</>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '' }: {
-  clock?: ReactNode; inputError?: string; collapseSignal?: number;
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, onQueue, queueTray, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '' }: {
+  queueTray?: ReactNode; onQueue?: () => void; clock?: ReactNode; inputError?: string; collapseSignal?: number;
   nextSuggestion?: string; scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
   textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode; tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
 }) {
+  const { glow } = useStudyRoomTheme();
   const localRef = useRef<HTMLTextAreaElement>(null);
   const ref = textareaRef ?? localRef;
   const suggested = !value.trim() && Boolean(nextSuggestion) && !disabled;
@@ -350,21 +413,24 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
       {suggested && <button ref={suggestionRef} className="next-suggestion-text" type="button" aria-label="编辑建议" onClick={() => { onChange(nextSuggestion); ref.current?.focus(); }}>{nextSuggestion}</button>}
       {scene && expanded && inputError && <p className="composer-error" role="alert">{inputError}</p>}
     </div>);
-  if (scene) return <ComposerToolsContext.Provider value={{ tools }}><form ref={formRef} className={`ai-composer scene-composer composer-revised${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
+  if (scene) return <ComposerToolsContext.Provider value={{ tools }}><div className={'composer-dock' + (onStop ? ' is-thinking' : '')} data-composer-theme="FINAL" data-glow={glow}>{queueTray}<form ref={formRef} className={`ai-composer scene-composer composer-shell composer-revised${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
     onKeyDown={event => {
       if (expanded && event.key === 'Escape' && !document.querySelector('[role="dialog"], .conversation-model-backdrop, .reasoning-popover, .search-picker-panel, .chat-materials-panel') && !formRef.current?.querySelector('details[open], .attachment-picker-menu')) {
         event.preventDefault(); event.stopPropagation(); toggleExpanded();
       }
     }}>
     <label htmlFor={id}>{label}</label>
+    <div className="composer-glow-layer" aria-hidden="true"><span className="mesh-orb m1"/><span className="mesh-orb m2"/><span className="mesh-orb m3"/><span className="mesh-orb m4"/></div>
     {attachments}
     {input}
     <div className="scene-composer-toolbar">
       <div className="scene-primary-tools">{modelSelector}{sendSettings}{clock}</div>
-      {onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
+      {onQueue && value.trim() && <button type="button" className="composer-queue-btn" onClick={onQueue}><Clock3 size={13}/>排队</button>}
+      {onStop && onQueue && value.trim() ? <button type="submit" className="scene-send is-interrupt-mode" aria-label="立即打断并发送"><Zap size={18}/></button>
+        : onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className={`scene-send${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
     </div>
-  </form></ComposerToolsContext.Provider>;
+  </form></div></ComposerToolsContext.Provider>;
   return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
     {suggestions && <div className="ai-composer-suggestions">{suggestions}</div>}
     <label htmlFor={id}>{label}</label>

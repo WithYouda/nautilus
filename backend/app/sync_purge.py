@@ -173,7 +173,8 @@ class PurgeCoordinator:
             if revision['kind'] in {'ordinary_answer','conversation_title_run'}:
                 table='ai_run' if revision['kind']=='ordinary_answer' else 'conversation_title_run'
                 row=self.db.fetchone('SELECT conversation_id FROM '+table+' WHERE id=?',(revision['object_id'],))
-                if row and dict(kind='coach_conversation',object_id=row[0]) in fence['target_roots']:
+                if row and any(root['kind'] in {'ordinary_conversation','coach_conversation'} and root['object_id']==row[0]
+                               for root in fence['target_roots']):
                     fail('content_purged')
         redacted=False
         identifier=revision_id(revision)
@@ -245,8 +246,8 @@ class PurgeCoordinator:
             if any(affected_inline_roots(fence,body) for fence in self.all_fences()):fail('content_purged')
         if revision['kind'] not in {'ordinary_answer','conversation_title_run'}:return
         identifier=body.get('conversation_id')
-        if identifier and any(dict(kind='coach_conversation',object_id=identifier) in fence['target_roots']
-                              for fence in self.all_fences()):fail('content_purged')
+        if identifier and any(root['kind'] in {'ordinary_conversation','coach_conversation'} and root['object_id']==identifier
+                              for fence in self.all_fences() for root in fence['target_roots']):fail('content_purged')
 
     def _proof_ancestor(self,revision):
         """A checked original revision cryptographically pins its ancestors."""
@@ -346,7 +347,14 @@ class PurgeCoordinator:
         from .managed_purge import ManagedPurge
         from .sync_purge_domains import root
         with self.runtime.access():
-            if kind=='coach_conversation':
+            if kind in {'ordinary_conversation','question_discussion'}:
+                owner=self.runtime.materials.learning.principal(identity).owner_id
+                if kind=='ordinary_conversation':
+                    row=self.runtime.databases['main'].fetchone('SELECT 1 FROM conversation WHERE identity_id=? AND id=?',(owner,identifier))
+                else:
+                    row=self.runtime.databases['learning'].fetchone('SELECT 1 FROM learning_question_discussion WHERE owner_id=? AND id=?',(owner,identifier))
+                if not row:fail('object_missing')
+            elif kind=='coach_conversation':
                 owner=self.runtime.materials.learning.principal(identity).owner_id
                 if not self.runtime.databases['learning'].fetchone('SELECT 1 FROM learning_coach_conversation WHERE owner_id=? AND conversation_id=?',(owner,identifier)):
                     fail('object_missing')

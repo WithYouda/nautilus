@@ -13,7 +13,7 @@ const labels: Record<string, string> = { ready: '待开始', active: '进行中'
 export function setReviewLocation(key: string, value: string | null) {
   const url = new URL(window.location.href);
   if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
-  window.history.replaceState(null, '', url);
+  window.history.replaceState(window.history.state, '', url);
 }
 export default function LearningRecords({ onClose, onLearning }: { onClose: () => void; onLearning?: (brief: LearningRoomBrief) => void }) {
   const query = new URLSearchParams(window.location.search);
@@ -47,7 +47,7 @@ export default function LearningRecords({ onClose, onLearning }: { onClose: () =
     setVerificationId(id); setSubmissionId(submission); setEvaluationId(evaluation);
     setReviewLocation('verification', id); setReviewLocation('submission', submission); setReviewLocation('evaluation', evaluation);
   }
-  if (discussionId) return <QuestionDiscussion id={discussionId} onNavigate={discuss} onBack={() => discuss(null)} />;
+  if (discussionId) return <QuestionDiscussion standaloneNavigation id={discussionId} onNavigate={discuss} onBack={() => discuss(null)} />;
   if (graph && !outcomeId && !verificationId) return <OutcomeGraph onBack={() => { setGraph(false); for (const key of ['graph', 'graph_plan', 'graph_node']) setReviewLocation(key, null); }} onEvidence={id => { setOutcomeId(id); setReviewLocation('outcome', id); }} />;
   return <section className="learning-records learning-page" aria-label="学习记录">
     <LearningPageHeader title="学习记录" description="查看学习对话、历次作答和 AI 反馈。记录会自动保存。">

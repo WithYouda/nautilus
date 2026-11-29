@@ -45,6 +45,10 @@ def test_embedded_first_requests_and_discovery_match_eager_api(tmp_path):
             assert edge_cases[-1][0] == edge_cases[-2][0] == 401
             token = settings.runtime_token_path.read_text()
             assert client.post('/api/auth/authorize', json={'access_token': token}).status_code == 200
+            hub = '/api/learning/home/conversation-hub'
+            assert client.post(hub + '/categories', json={'name': '数学'}).is_success
+            assert '数学' in [item['name'] for item in client.get(hub).json()['categories']]
+            assert client.get('/api/learning/home/conversations').is_success
             assert client.get('/api/plans').status_code == 200
             assert client.get('/api/ai/provider').json() == {'provider': None}
             assert client.post('/api/ai/balance-tick').json() == {'next_seconds': None, 'providers': []}

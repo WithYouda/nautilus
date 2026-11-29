@@ -245,6 +245,8 @@ def create_app(
         coach_purge=CoachConversationPurge(coach_conversations)
         coach_conversations.purge=coach_purge
         coach_purge.recover()
+        from .conversation_hub_purge import recover as recover_hub_purges
+        recover_hub_purges(database,learning_service.database)
         app.state.coach_conversations=coach_conversations
         app.state.coach_conversation_purge=coach_purge
         app.state.coach_reminders=CoachReminders(learning_service)

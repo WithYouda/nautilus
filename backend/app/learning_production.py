@@ -503,7 +503,8 @@ def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
         if receipt['status'] != 'complete':
             raise ProductionLearningDatabaseError('purged content cleanup is incomplete; finish it before restoring')
         kind, owner, object_id = (receipt[key] for key in ('kind', 'owner', 'object_id'))
-        table, key = {**COMMITMENT_PURGE_TABLES,**COACH_PURGE_TABLES,'plan_content': ('learning_plan_private', 'object_id'),
+        table, key = {**COMMITMENT_PURGE_TABLES,**COACH_PURGE_TABLES,'ordinary_conversation': ('learning_hub_item','item_id'),
+                      'question_discussion': ('learning_hub_item','item_id'),'plan_content': ('learning_plan_private', 'object_id'),
                       'path_content': ('learning_path_version','id'),
                       'module_content': ('learning_plan_private', 'object_id'),
                       'artifact': ('learning_raw_artifact', 'artifact_id'),
@@ -524,6 +525,10 @@ def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
                 (owner,item_id,kind.split('_')[0]) if suffix else (owner,item_id)).fetchall()]
             if not rows or any(not row[0] for row in rows):
                 raise ProductionLearningDatabaseError('backup would lose deletion barriers for purged content')
+            if kind in {'ordinary_conversation','question_discussion'}:
+                source='conversation' if kind=='ordinary_conversation' else 'discussion'
+                if not connection.execute('SELECT 1 FROM learning_hub_item WHERE owner_id=? AND source=? AND item_id=? AND purged_at IS NOT NULL',(owner,source,object_id)).fetchone():
+                    raise ProductionLearningDatabaseError('backup would lose deletion barriers for purged content')
             if kind == 'material':
                 for item_id in object_ids:
                     if not connection.execute('SELECT 1 FROM learning_task_material WHERE owner_id=? AND material_id=?',
@@ -613,6 +618,9 @@ def _check_purge_receipts(target_path, candidate_path, *, receipt_records=None):
                         erase_learning(connection, owner, item_id, receipt['updated_at'],
                                        receipt.get('source_message_ids', []), receipt.get('source_turn_ids', []),
                                        receipt.get('conversation_ids', []))
+                elif kind in {'ordinary_conversation','question_discussion'}:
+                    from .conversation_hub_purge import erase as erase_chat
+                    erase_chat(connection,owner,source,object_id,receipt['updated_at'])
                 else:
                     erase(connection, owner, kind, object_id, receipt['updated_at'],
                           submission_ids=receipt.get('submission_ids', []), artifact_ids=receipt.get('artifact_ids', []))

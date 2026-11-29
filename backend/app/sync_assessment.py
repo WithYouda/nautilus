@@ -117,6 +117,8 @@ def _help_record(value):
               if value.get("kind") == "reference_answer" else
               {"kind": _enum("discussion_reply"), "discussion_id": _id, "turn_id": _id,
                "question_id": _id, "provided_at": NS, "displayed_at": NS, "characters": _i, "partial": _b})
+    if value.get('kind') == 'discussion_reply':
+        return _shape(fields | {'displayed_characters': _i}, optional={'displayed_characters'})(value)
     return _shape(fields)(value)
 
 
@@ -235,7 +237,7 @@ _REQUEST = _shape({"submission_id": _id, "evaluation_id": _id, "question_id": _i
                    "operation": _enum("exercise", "recheck"), "requested_kind": _enum("redo", "new_situation"),
                    "objection": _s, "recheck_id": NS, "previous_id": NS})
 _PRACTICE_HELP = _shape({"run_id": _id, "kind": _enum("hint", "evaluation", "source_feedback", "reference_answer", "discussion_reply"),
-                         "provided_at": NS, "displayed_at": NS})
+                         "provided_at": NS, "displayed_at": NS, "displayed_characters": _i}, optional={"displayed_characters"})
 _PRACTICE_CONDITION = _shape({"user_report": _CONDITION, "evidence_condition": _CONDITION,
                              "attempt_kind": _enum("redo", "new_situation", "same_question_retry"),
                              "captured_at": _s, "records": _array(_PRACTICE_HELP)})

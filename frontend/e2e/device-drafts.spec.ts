@@ -83,7 +83,7 @@ test('an unnamed draft survives reload and follows its newly created conversatio
     model: 'mock-success', api_key: 'synthetic-key', enabled: true, request_timeout_seconds: 15 } });
   await checkDefaultTeachingSupport(page);
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   await input.fill('尚未创建对话的草稿');
   await page.reload();
@@ -104,7 +104,7 @@ test('an automatic opening question preserves the user draft restored for that e
     model: 'mock-success', api_key: 'synthetic-key', enabled: true, request_timeout_seconds: 15 } });
   await checkDefaultTeachingSupport(page);
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   await input.fill('用户尚未发送的想法');
   // Reproduce a persisted learning entry carrying an automatic opening prompt.

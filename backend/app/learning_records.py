@@ -4,6 +4,7 @@ import json
 from .learning_domain import DomainError
 from .learning_room import LearningRoomService
 from .verification_content import submission_content
+from .verification_help import shown_question_help
 
 
 class LearningRecords:
@@ -36,6 +37,11 @@ class LearningRecords:
             evaluations = [dict(r) for r in connection.execute(
                 'SELECT id, status, reason, created_at, finished_at, result_json, provider_snapshot_json FROM learning_verification_evaluation WHERE owner_id=? AND submission_id=? ORDER BY rowid DESC',
                 (owner, selected_id))]
+        shown_help = []
+        for item in ((content or {}).get('help_context') or {}).get('records', []):
+            shown = shown_question_help(connection, owner, verification_id, item.get('question_id'), item)
+            if shown:
+                shown_help.append(shown)
         for evaluation in evaluations:
             evaluation['result'] = json.loads(evaluation.pop('result_json') or 'null')
             evaluation['help_displays'] = json.loads(evaluation.pop('provider_snapshot_json') or '{}').get('help_displays', {})
@@ -43,14 +49,16 @@ class LearningRecords:
         if evaluation_id and chosen is None:
             raise DomainError('not_found', 404)
         discussions = [dict(r) for r in connection.execute(
-            'SELECT id, owner_id, verification_id, title, question_id, submission_id, created_at, purged_at FROM learning_question_discussion WHERE owner_id=? AND verification_id=? ORDER BY rowid DESC', (owner, verification_id))]
+            '''SELECT id, owner_id, verification_id, title, question_id, submission_id, created_at, purged_at FROM learning_question_discussion q
+               WHERE owner_id=? AND verification_id=? AND NOT EXISTS (SELECT 1 FROM learning_hub_item h WHERE h.owner_id=q.owner_id
+                 AND h.source='discussion' AND h.item_id=q.id AND h.trashed=1) ORDER BY rowid DESC''', (owner, verification_id))]
         from .branch_maps import discussion_title
         for discussion in discussions:
             discussion['title'] = discussion_title(connection, discussion)
             discussion.pop('owner_id')
             discussion.pop('verification_id')
         return dict(verification=public, submissions=submissions, selected_submission_id=selected_id,
-                    content=content, evaluations=evaluations, selected_evaluation_id=chosen['id'] if chosen else None,
+                    content=content, shown_help=shown_help, evaluations=evaluations, selected_evaluation_id=chosen['id'] if chosen else None,
                     result=chosen['result'] if chosen else None, discussions=discussions,
                     help_displays=chosen['help_displays'] if chosen else {},
                     purge_discussion_count=self.purge_impact(connection, owner, verification_id))

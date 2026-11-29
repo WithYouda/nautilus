@@ -12,7 +12,7 @@ test('uploaded attachment and message-edit drafts reopen without altering origin
   test.setTimeout(60_000);
   await configure(page);
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await page.getByLabel('输入学习问题', { exact: true }).fill('带附件的合成问题');
   const uploaded = page.waitForResponse(r => /\/api\/materials\/conversation\/[^/]+\/upload$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByLabel('选择上传文件').setInputFiles(file);
@@ -88,7 +88,7 @@ test('discussion drafts restore attachments and retry the same unaccepted reques
 test('the optional public search query remains a device draft before sending', async ({ page }) => {
   await configure(page);
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await page.getByRole('button', { name: '联网搜索：关闭', exact: true }).click();
   await page.getByRole('button', { name: /外部服务/ }).click();
   await expect(page.locator('.search-picker-trigger')).not.toHaveAttribute('aria-label', '联网搜索：关闭');

@@ -1,4 +1,14 @@
-## 当前试用 · 11-28 v81（恢复学习室既有 UI/UX + 去掉进入学习室前顶部多余学习计时 + Android 安全区收口 · 已交付）
+## 当前试用 · 11-30 v82 学习室正式版
+
+- **入口列表与数据。** [对话列表](../../frontend/src/ConversationHub.tsx)从正式服务读取对话。红底加号、分类横滑、归档、垃圾桶、长按整理、弹性排序与滑动删除已接入。七个默认分类按身份首次建立；已有自定义分类、改名和删除受保留。首次删除可还原，永久删除复核依赖、受管副本与同步清除状态。分类、整理顺序及主题为本机偏好。
+- **房间与设置。** [学习室](../../frontend/src/AiLearningRoom.tsx)与真实生成、排队、打断、模型选择、资料和附件共用同一对话；改进版三点菜单、跟随正文的思考条和消息时间已接入。[主题](../../frontend/src/StudyRoomAppearance.tsx)提供昼夜预览、输入框底色与光效、八款离线品牌动画、删除速度与字体排版。练习与验证按题目和提交展示当时已呈现的帮助。历史记录能还原到的范围受原始快照限制。
+- **分支与合并。** [分支图](../../frontend/src/BranchMap.tsx)保留两条合并来源，支持拖动连线、就地详情、双击打开、取消合并。来源标记随继承的最后一条回答滚动；左滑和返回定位直接父对话原回答。[比较服务](../../backend/app/branch_comparisons.py)根据真实来源和共同起点组织自动项与冲突，保留逐项决定与原文引用。
+- **试用迁移。** [059_conversation_hub](../../backend/app/migrations/059_conversation_hub.sql)已通过既有迁移工具用于授权的本地试用库，保留迁移前后备份，原表行数一致，完整性及外键检查通过。试用地址为 `http://172.17.253.105:5188/`，后端健康端口为 `8018`。普通与题目对话的清除检查均使用独立合成数据。
+- **验证范围。** 隔离 Chromium 验证列表与还原、模型选择、生成排队与打断、触摸和浏览器两级返回、冲突编辑、逐题帮助和昼夜主题。模型交互用隔离测试提供方；Android 模拟器用于签名包升级和正式界面检查。既有同步凭据访问清单的源码比对仍与基线相同（conversations.py、provider_balance.py、routers/ai.py）；本次没有变更这些凭据读取表达式。下一项是作者真机验收。
+
+- **Android 安装包。** `Downloads/Nautilus/学海无涯-20261130-v82-独立运行.apk`（135,278,692 字节，SHA‑256 `2ec8f556a72d41451c7a9990c8e30eee992a733571d67d2b8afaf76ce1a66d1f`）。与 v81 相同包名及证书，签名、ARM64、16 KB 对齐和包内 152 个 Web 文件已核对；模拟器覆盖升级可读已有对话，七个初始分类和夜间状态栏已实点核对。
+
+## 11-28 v81（恢复学习室既有 UI/UX + 去掉进入学习室前顶部多余学习计时 + Android 安全区收口 · 已交付）
 
 针对作者反馈当前 App 完全无法正常使用学习室，并要求先按此前已确认 UI/UX 恢复学习室正常使用、去掉进入学习室之前（对话列表页）最上面多余的「学习计时」，查明系 v71（`9ab9121`）重写 `scene-home.css` 时误删全部非首页共享工作区样式（含 `.formal-workspace.has-room` 视口锁高、`.conversation-hub` / `.workspace-page` / `.scene-link` / `.hub-filters` / `.hub-list`、`.formal-room-header`、`.study-clock` 等），且 `:has(.scene-home)` 命中隐藏挂载的首页节点抹去底栏留白。全程由两位 `codex/gpt-6.2-astra`（`xhigh`）worker 实施编码、Playwright 验证与 Android v81 构建实录，Lead 审阅 diff、8 张桌面移动视口截图及 Android 15 模拟器 `45.9s` 视频与复拍截图后交付 **v81**（零数据库迁移，未改动首页/设置/后端/Java 源码）：
 1. **恢复学习室与共享非首页工作区既有 UI/UX**（[scene-home.css](../../frontend/src/styles/scene-home.css)）：
@@ -23,7 +33,7 @@
 - 电脑试用：`tmp/nautilus-trial-20260919/` 在线（`127.0.0.1` 与 WSL2 `172.17.253.105` 的 `5188` 首页/新 JS/CSS 与 `frontend/dist` 逐字节一致，`8018/api/health` 返回 `200`，Schema `058` 无迁移）。
 - **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v81-独立运行.apk`（`109,970,215` 字节，SHA-256 `caf1f6aa…aae3359` 逐字节一致），旧包 `学海无涯-20261128-v80-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**当前设计与下一项（11-30）：** [学习室交互原型](../superpowers/prototypes/study-room-and-typography-20261128/index.html)的思考条和「设置 → 主题 → 思考动画」已接入八款矢量动画。打开即以 DeepSeek 持续思考，约 14.4 秒可看完旋转、转身、划水和基础摆尾。活动动画已由 19px 放大到 38px，计时靠右，结束后回到紧凑摘要。步骤正文从卡片左侧 22px 起排，与回复共用阅读字体。学习室右上角三点新增[原版与改进版对照](../superpowers/prototypes/study-room-and-typography-20261128/menu-comparison.png)，可在同一段对话中切换。改进版“对话详情”已去掉重复配置入口、对话标题和重新生成标题的行尾箭头。普通对话已移除“提示与回答记录”，按题、按次的帮助示例见练习与验证结果。取消排队和删除对话已接入[粒子消散预览](../superpowers/prototypes/study-room-and-typography-20261128/delete-dissolve.gif)。首页现直接打开学习室对话列表，已支持自定义分类、置顶、拖动排序与右侧滑删。手动调整分类点选即替换，主题内可调整删除速度并试播，图钉已对齐列表内容左缘。[分支图手机稿](../superpowers/prototypes/study-room-and-typography-20261128/branch-map-mobile.png)和[桌面稿](../superpowers/prototypes/study-room-and-typography-20261128/branch-map-desktop.png)已接入交互原型，已补同名父子合并的双端口连线与[合并稿手机预览](../superpowers/prototypes/study-room-and-typography-20261128/branch-merge-review.png)。当前稿已改为主题红蓝、节点旁详情、双击进入、拖动连线与逐层回到来源。[分支来源](../superpowers/prototypes/study-room-and-typography-20261128/branch-room-origin.png)居中跟在最后一条继承回答下方。合并可直接取消，对话和原文跳转使用黑色空心右三角，画布自动占满可用空间。[分类行](../superpowers/prototypes/study-room-and-typography-20261128/chat-collections.png)在增加分类右侧常显归档盒和垃圾桶图标；首次删除直接入桶，仅[永久删除](../superpowers/prototypes/study-room-and-typography-20261128/chat-delete-confirm.png)需要确认。右上新对话采用红底白加号，新建分类会滚入视野，可拖动或滚动浏览全部分类。[分类下拉](../superpowers/prototypes/study-room-and-typography-20261128/chat-category-menu.png)靠右并与列表共用分类色标。下一项是作者实点新版学习室原型。
+**11-29 至 11-30 学习室设计记录。** [交互原型](../superpowers/prototypes/study-room-and-typography-20261128/index.html)及同目录截图保留已审阅的图形与操作对照。正式实现见本页 v82 记录。
 
 ## 此前交付记录
 
@@ -2563,3 +2573,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-30（新对话图标、分类菜单对齐及色标）：更新学习室 HTML 和对应预览图。393px 浏览器实点新对话，核对分类管理及编辑菜单位置、44px 菜单行、列表与菜单同色和改名保色；360px 核对分类和筛选菜单与搜索框右缘对齐，并实点筛选。已同步 Windows 预览。无数据迁移；配色待作者审阅。
 
 - 2026-11-30（分类栏横滑与红底加号）：修正学习室 HTML 原型的溢出分类浏览，去掉增加分类与归档间竖线。360px 浏览器从界面新增三个分类，验证新增项自动可见且当前选择保留、触摸双向滑到首尾、鼠标拖动不误选、滚轮可达两端、固定按钮位置和加号新建。更新 Windows HTML 和四张相关预览；本轮无迁移，待作者体验。
+
+- 2026-11-30（v82 学习室正式移植）：发布学习室、主题、分支/合并与按提交回看帮助。验证中修正 Android 惰性路由 404、升级后默认分类缺失及夜间前景/背景。正式前端构建和签名包通过，授权试用迁至 059 并回到在线服务。开发检查、验证范围和安装包见页首。

@@ -7,8 +7,13 @@ import { deviceDraftKey, writeLocalDraft, acceptDraftAttachments, readDraftStora
 import { useNextSuggestion } from './useNextSuggestion';
 import AnswerInfo, { AnswerMetrics } from './AnswerInfo';
 import ConversationModelPicker from './ConversationModelPicker';
-import ConversationTitle from './ConversationTitle';
+import BranchSourceLink from './BranchSourceLink';
+import { moveHubConversation } from './conversation-hub-api';
+import { dissolveElement } from './deleteDissolve';
+import { useRoomQueue } from './RoomQueue';
+import { useRoomNavigation } from './useRoomNavigation';
 import './styles/study-room.css';
+import './styles/study-room-conversation.css';
 import { recordAiDisplayTiming, type AiRunProgress } from './api';
 import { PythonContext } from "./PythonCode";
 import { COACH_SESSION_KEY, coachKey, getCoachConversation, listCoachConversations, openCoachConversation, type CoachConversationDetail, type CoachMessageContext } from './coach-conversation-api';
@@ -26,7 +31,7 @@ import QuestionDiscussion from "./QuestionDiscussion";
 import { setReviewLocation } from "./LearningRecords";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
 import { useSyncRefresh } from './SyncUpdates';
-import { ArrowLeft, Bot, Check, ChevronRight, GitBranch, BookOpen, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Archive, ArrowLeft, Bot, Check, ChevronRight, GitBranch, BookOpen, CircleAlert, History, MoreHorizontal, ListChecks, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, Square, SlidersHorizontal, Trash2, X } from "lucide-react";
 import LearningMarkdown from "./LearningMarkdown";
 import SearchControls, { freezeSearchSelection, type SearchSelection } from "./SearchControls";
 import OutboundApproval from './OutboundApproval';
@@ -46,7 +51,6 @@ import {
   continueAiMessage,
   branchAiConversation,
   createAiConversation,
-  deleteAiConversation,
   getAiConversation,
   getAiContextPreview,
   getLearningRoom,
@@ -359,7 +363,7 @@ export default function AiLearningRoom({
   const listConversations = useCallback(async () => {
     const [ordinary, roles] = await Promise.all([listAiConversations(), listCoachConversations()]);
     const ids = new Set(roles.items.filter(item => !item.purged_at).map(item => item.conversation_id));
-    return ordinary.filter(item => coachMode ? ids.has(item.id) : !ids.has(item.id));
+    return ordinary.filter(item => coachMode ? ids.has(item.id) : item.status === 'active' && !ids.has(item.id));
   }, [coachMode]);
   const coachCreationKey = useRef<string | null>(null);
   const effectiveScope: AiContextScope = contextScope ?? (task ? "task" : "independent");
@@ -437,7 +441,6 @@ export default function AiLearningRoom({
   const historyLayerRef = useRef<HTMLDivElement | null>(null);
   const contextLayerRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef<HTMLDivElement | null>(null);
-  const deleteDialogRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   // The device-local draft retains unresolved submission metadata across process death.
   // It is never exported as a message or synchronization object.
@@ -460,7 +463,7 @@ export default function AiLearningRoom({
   const dismissLayer = useCallback(() => setOpenLayer(null), []);
   const closeHelpHistory = useCallback(() => setHelpHistoryOpen(false), []);
   useDismissibleLayer(!scene && openLayer === "config", [configLayerRef], dismissLayer);
-  useDismissibleLayer(!scene && openLayer === "history" && !historyDismissSuspended, [historyLayerRef, deleteDialogRef], dismissLayer);
+  useDismissibleLayer(!scene && openLayer === "history" && !historyDismissSuspended, [historyLayerRef], dismissLayer);
   useDismissibleLayer(!scene && openLayer === "context", [contextLayerRef], dismissLayer);
   useEffect(() => {
     if (!scene) return;
@@ -487,7 +490,8 @@ export default function AiLearningRoom({
   useEffect(() => {
     const update = () => { void listAiProviders().then(setProviders).catch(() => {}); };
     window.addEventListener('nautilus:image-settings-changed', update);
-    return () => window.removeEventListener('nautilus:image-settings-changed', update);
+    window.addEventListener('nautilus:model-settings-changed', update);
+    return () => { window.removeEventListener('nautilus:image-settings-changed', update); window.removeEventListener('nautilus:model-settings-changed', update); };
   }, []);
   const currentRun = detail?.active_run ?? null;
   useEffect(() => {
@@ -1010,10 +1014,11 @@ export default function AiLearningRoom({
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (scene && currentRun) { queueDraft(true); return; }
     await submitMessage(draft.trim() || nextSuggestion);
   }
 
-  async function submitMessage(content: string, preserveDraft = false, regenerateMessageId?: string, editMessageId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null, interactiveAttempt?: InteractiveAttempt): Promise<boolean> {
+  async function submitMessage(content: string, preserveDraft = false, regenerateMessageId?: string, editMessageId?: string, requestedHelp?: HelpRequestKind | null, requestedAction?: TeachingAction | null, interactiveAttempt?: InteractiveAttempt, queuedId?: string): Promise<boolean> {
     if (attachmentBusy || !entryReady || !content || branchBusyRef.current || sendingRef.current || status === "submitting" || status === "streaming" || status === "reconnecting") return false;
     if (!searchChoice.ready && !sharedState.blocked) return false;
     if (sharedState.blocked) { setError("请先确认或修复当前学习状态，再发送消息。"); return false; }
@@ -1054,7 +1059,7 @@ export default function AiLearningRoom({
         (!pendingContentRef.current || pendingContentRef.current === content),
       );
       const automatic = !regenerateMessageId && !editMessageId && Boolean(learningBrief && initialDraft?.trim() === content);
-      const clientMessageId = canReusePending ? savedPending!.clientMessageId : `${automatic ? LEARNING_PROMPT_ID_PREFIX : ""}${makeClientMessageId()}`;
+      const clientMessageId = canReusePending ? savedPending!.clientMessageId : queuedId ?? `${automatic ? LEARNING_PROMPT_ID_PREFIX : ""}${makeClientMessageId()}`;
       const parentMessageId = canReusePending ? savedPending!.parentMessageId : (!regenerateMessageId && !editMessageId ? replyHistory.leaf ?? undefined : undefined);
       const interactiveAttemptJson = canReusePending ? savedPending!.interactiveAttemptJson : interactiveAttempt ? JSON.stringify(interactiveAttempt) : undefined;
       const frozenSearch = coachMode ? { mode: "off" as const } : canReusePending ? savedPending!.search ?? { mode: "off" as const } : automatic ? { mode: "off" as const } : freezeSearchSelection(searchSelection);
@@ -1147,7 +1152,7 @@ export default function AiLearningRoom({
       event.altKey ||
       event.nativeEvent.isComposing ||
       event.nativeEvent.keyCode === 229 ||
-      !canSend ||
+      (!canSend && !(scene && currentRun)) ||
       (!draft.trim() && !nextSuggestion)
     ) {
       return;
@@ -1157,17 +1162,23 @@ export default function AiLearningRoom({
   }
 
   async function handleCancel() {
-    const run = detail?.active_run;
-    if (!run) return;
+    const run = currentRunRef.current;
+    if (!run) return true;
+    if (cancelRequestedRef.current) return false;
     cancelRequestedRef.current = true;
-    setStatus("canceled");
-    abortRef.current?.abort();
     try {
       await cancelAiRun(run.id);
-      await reconcile(run.conversation_id);
-    } catch (reason: unknown) {
+      if (conversationIdRef.current !== run.conversation_id || !mountedRef.current) return false;
+      const next = await reconcile(run.conversation_id);
+      if (next.active_run) return true; // its existing stream still owns the terminal event
+      if (runIdRef.current && runIdRef.current !== run.id) return true;
+      abortRef.current?.abort();
+      setStatus("canceled");
+      return true;
+    } catch (reason) {
       if (mountedRef.current) setError(reason instanceof Error ? reason.message : "取消 AI 请求失败");
-    }
+      return false;
+    } finally { cancelRequestedRef.current = false; }
   }
 
   async function handleRetry() {
@@ -1329,13 +1340,14 @@ export default function AiLearningRoom({
     }
   }
 
-  async function handleConfirmDelete() {
-    const target = deleteTarget;
-    if (!target || historyActionBusy) return;
+  async function moveHistoryItem(target: AiConversation, action: 'archive'|'trash', element: HTMLElement | null) {
+    if (historyActionBusy) return;
     setHistoryActionBusy(target.id);
     setHistoryActionError("");
     try {
-      await deleteAiConversation(target.id);
+      await moveHubConversation(target.id, action);
+      if (action === 'trash' && element) await dissolveElement(element);
+      if (!mountedRef.current) return;
       const remaining = conversations.filter((item) => item.id !== target.id);
       setConversations(remaining);
       if (target.id === conversationId) {
@@ -1352,10 +1364,9 @@ export default function AiLearningRoom({
         }
       }
     } catch (reason: unknown) {
-      setHistoryActionError(reason instanceof Error ? reason.message : "删除对话失败");
+      setHistoryActionError(reason instanceof Error ? reason.message : "对话移动失败");
     } finally {
       setHistoryActionBusy(null);
-      closeDeleteDialog();
     }
   }
 
@@ -1378,6 +1389,40 @@ export default function AiLearningRoom({
   const canSend = entryReady && !branchBusy && !sharedState.blocked && Boolean(
     pendingSubmissionRef.current || (!modelControl.busy && modelEffective?.available && modelEffective.has_api_key),
   ) && !["loading", "submitting", "streaming", "reconnecting"].includes(status);
+  const queue = useRoomQueue({
+    storageKey: scene && conversationId ? deviceDraftKey(draftOwnerId, 'room-queue', conversationId) : null,
+    active: Boolean(currentRun), report: setError, stop: handleCancel,
+    ready: Boolean(scene && canSend && !currentRun && !runIdRef.current && sharedState.ready && !sharedState.busy && searchChoice.ready && !editingMessageId && !attachmentBusy),
+    accepted: new Set(detail?.messages.flatMap(message => message.client_message_id ? [message.client_message_id] : [])),
+    send: item => submitMessage(item.text, true, undefined, undefined, undefined, undefined, undefined, item.id),
+  });
+  function queueDraft(immediate: boolean) {
+    if (!scene || !currentRun || !draft.trim()) return;
+    const item = { id: makeClientMessageId(), text: draft.trim() };
+    if (!queue.add(item, immediate)) return;
+    changeDraft('');
+    if (immediate) void queue.promote(item);
+  }
+  const origin = detail?.branch_origin;
+  const parentAvailable = origin && origin.available !== false;
+  function backFromRoom() {
+    if (branchBusy) return;
+    if (editingMessageId) { setEditingMessageId(null); return; }
+    if (scene && parentAvailable) {
+      void handleConversationSwitch(origin.conversation_id).then(() => setMapLocation({id: origin.conversation_id, source: origin.message_id}));
+    } else onBack();
+  }
+  const navigation = useRoomNavigation({
+    enabled:scene, parent:Boolean(parentAvailable), blocked:Boolean(branchBusy || sceneMap || roomPage || openLayer || editingMessageId || verificationOpen || discussionId || completionOpen),
+    exit:onBack, back:() => {
+      if (sceneMap) return;
+      if (roomPage || openLayer) { backSheet(); return; }
+      if (discussionId) { setDiscussionId(null); setVerificationOpen(true); return; }
+      if (verificationOpen) { setVerificationOpen(false); return; }
+      if (completionOpen) { setCompletionOpen(false); return; }
+      backFromRoom();
+    }
+  });
   const teaching = <TeachingState
     key={conversationId ?? 'new'} kind="conversation" scopeId={conversationId ?? ''} pathKey={teachingPath}
     entries={conversationTeachingEntries(visibleMessages)} standalone={!learningBrief && !scene} showImmediate={!learningBrief && !scene}
@@ -1446,13 +1491,19 @@ export default function AiLearningRoom({
                       </button>
                       <div className="ai-history-item-actions">
                         <button className="icon-button" type="button" aria-label={`编辑对话标题：${item.title}`} title="修改标题" disabled={Boolean(historyActionBusy)} onClick={() => handleStartRename(item)}><Pencil size={13} /></button>
+                        {!coachMode && <button type="button" className="icon-button" aria-label={`归档对话：${item.title}`}
+                          disabled={Boolean(historyActionBusy) || item.id === conversationId && Boolean(detail?.active_run)}
+                          onClick={event => void moveHistoryItem(item,'archive',event.currentTarget.closest('.ai-history-item'))}><Archive size={13}/></button>}
                         <button
                           className="icon-button ai-history-delete"
                           type="button"
                           aria-label={`${coachMode ? "清除教练内容" : "删除对话"}：${item.title}`}
                           title={coachMode ? "清除教练内容" : item.id === conversationId && Boolean(detail?.active_run) ? "请先取消当前回答" : "删除对话"}
                           disabled={Boolean(historyActionBusy) || (!coachMode && item.id === conversationId && Boolean(detail?.active_run))}
-                          onClick={() => { setHistoryActionError(""); setHistoryDismissSuspended(true); setDeleteTarget(item); }}
+                          onClick={event => {
+                            if (!coachMode) { void moveHistoryItem(item,'trash',event.currentTarget.closest('.ai-history-item')); return; }
+                            setHistoryActionError(""); setHistoryDismissSuspended(true); setDeleteTarget(item);
+                          }}
                         ><Trash2 size={13} /></button>
                       </div>
                     </>}
@@ -1517,10 +1568,10 @@ export default function AiLearningRoom({
   const roomHeader = (
       <header className="ai-room-header">
         <div className="ai-room-heading">
-          <button className="button button--quiet button--compact button--with-icon" onClick={onBack} disabled={branchBusy} aria-label="返回工作区">
+          <button data-room-back={scene || undefined} className="button button--quiet button--compact button--with-icon" onClick={navigation.clickBack} disabled={branchBusy} aria-label={parentAvailable && scene ? "返回来源对话" : "返回工作区"}>
             <ArrowLeft size={15} /><span>返回工作区</span>
           </button>
-          {scene ? <ConversationTitle title={conversationTitle}/> : <div>
+          {scene ? <h1 className="room-title-badge" title={conversationTitle}><i aria-hidden="true"/><span>{conversationTitle}</span><i aria-hidden="true"/></h1> : <div>
             <p className="eyebrow">{coachMode ? "NAUTILUS" : "LEARNING ROOM"}</p>
             <h1>{coachMode ? teacherName : "学习室"}</h1>
           </div>}
@@ -1543,11 +1594,11 @@ export default function AiLearningRoom({
   const lastPage=useRef<NonNullable<typeof sheetPage>>('menu');
   if(sheetPage)lastPage.current=sheetPage;
   const presented=sheetPage??lastPage.current;
-  const titles={menu:'对话操作',help:'提示与回答记录',history:'对话历史',learning:'学习方式与安排',context:'对话信息',config:'对话配置'};
-  function backSheet(){if(sheetPage==='menu'){setRoomPage(null);}else if(sheetPage==='config'||sheetPage==='help'){showLayer('context');}else{setOpenLayer(null);setRoomPage('menu');}}
+  const titles={menu:'对话操作',help:'提示与回答记录',history:'对话历史',learning:learningBrief?'学习方式与安排':'学习方式',context:'对话详情',config:'对话配置'};
+  function backSheet(){if(sheetPage==='menu'){setRoomPage(null);}else if(sheetPage==='config'){setOpenLayer(null);}else if(sheetPage==='help'){showLayer('context');}else{setOpenLayer(null);setRoomPage('menu');}}
   function showLayer(value:'history'|'context'|'config'){setRoomPage(null);setOpenLayer(value);}
   const sheetAction=(name:string,Icon:typeof Plus,action:()=>void,disabled=false)=>(
-    <button type="button" disabled={disabled} onClick={action}><Icon size={19}/><span>{name}</span><ChevronRight size={15}/></button>);
+    <button type="button" disabled={disabled} onClick={action}><Icon size={19}/><span>{name}</span></button>);
   useEffect(()=>{if(verificationOpen||completionOpen){setRoomPage(null);setOpenLayer(null)}},[verificationOpen,completionOpen]);
   return (
     <>
@@ -1565,7 +1616,8 @@ export default function AiLearningRoom({
       <button className="button button--quiet" type="button" onClick={() => setCompletionOpen(false)}>返回学习室</button>
       <LearningCompletion key={learningBrief.delegation_id} delegationId={learningBrief.delegation_id} onCompleted={onBack} />
     </div></div>}
-    <div ref={roomRef} className={`ai-room${coachMode ? " coach-room" : ""}${scene ? " scene-study-room" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
+    <div ref={roomRef} {...navigation.handlers} className={`ai-room${coachMode ? " coach-room" : ""}${scene ? " scene-study-room" : ""}`} style={verificationOpen || completionOpen || discussionId ? { display: "none" } : undefined}>
+      {scene && <span className="room-edge-pill" ref={navigation.pill} aria-hidden="true"><ArrowLeft size={20}/></span>}
       {!scene && roomHeader}
 
     <ModelControlNotice control={modelControl} onOpen={openModelConfig} />
@@ -1579,7 +1631,7 @@ export default function AiLearningRoom({
       <LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} scrollHeader={scene ? roomHeader : undefined} scrollKey={conversationId ?? 'new'} notice={<>
           {status==='submitting' && <p role="status">准备请求…</p>}
           <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun && detail?.messages.some(m => m.ai_run_id === currentRun.id && m.search_trace?.mode === 'external' && m.search_trace.status === 'running'))} />
-          {detail?.branch_origin && <p className="ai-branch-origin">从另一对话分出 · <button className="text-button" type="button" disabled={branchBusy} onClick={() => void handleConversationSwitch(detail.branch_origin!.conversation_id)}>返回原对话</button></p>}
+          {!scene && detail?.branch_origin && <p className="ai-branch-origin">从另一对话分出 · <button className="text-button" type="button" disabled={branchBusy} onClick={() => void handleConversationSwitch(detail.branch_origin!.conversation_id)}>返回原对话</button></p>}
           {searchChoice.error && <p role="status">{searchChoice.error}</p>}
           {error && <div className="ai-room-error" role="alert"><CircleAlert size={15} /><span>{error}</span></div>}
           {status === "failed" && pendingSubmissionRef.current?.helpRequest && pendingContentRef.current && <button className="button button--quiet ai-retry-button button--with-icon" type="button" onClick={() => void submitMessage(pendingContentRef.current!, true, undefined, undefined, pendingSubmissionRef.current!.helpRequest)}><RefreshCw size={15} />重试发送帮助请求</button>}
@@ -1587,15 +1639,15 @@ export default function AiLearningRoom({
           {status === "failed" && !pendingSubmissionRef.current && !editingMessageId && detail?.messages.some((message) => message.role === "user") && (
             <button className="button button--quiet ai-retry-button button--with-icon" onClick={() => void handleRetry()}><RefreshCw size={15} />重新生成</button>
           )}
-      </>} composer={<LearningComposer inputError={error} clock={sceneClock} collapseSignal={attachmentClearSignal} nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
+      </>} composer={<LearningComposer queueTray={queue.tray} onQueue={scene && currentRun ? () => queueDraft(false) : undefined} inputError={error} clock={sceneClock} collapseSignal={attachmentClearSignal} nextSuggestion={nextSuggestion} modelSelector={scene && <ConversationModelPicker onProviderOpen={onProviderOpen} onConfigure={openModelConfig} control={modelControl} providers={providers} disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} onPrepare={async () => (await ensureConversation()).conversation.id}/>} scene={scene} onStop={detail?.active_run ? () => void handleCancel() : undefined} id="ai-learning-question" textareaRef={composerRef}
         sendSettings={<ReasoningControl control={modelControl} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`}
           onPrepare={async () => (await ensureConversation()).conversation.id}
           disabled={!entryReady || branchBusy || sharedState.blocked || Boolean(pendingSubmissionRef.current) || ['loading', 'submitting'].includes(status) || Boolean(editingMessageId)} />}
         value={draft} onChange={changeDraft} onSubmit={handleSend} onKeyDown={handleComposerKeyDown}
         label={coachMode ? `和${teacherName}说说今天` : "输入学习问题"} sendLabel={coachMode ? "发送" : "发送问题"}
-        placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : currentRun ? "" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
+        placeholder={sharedState.busy ? "正在同步当前状态…" : sharedState.blocked ? "请先确认或修复当前学习状态" : currentRun ? "思考中也可随时输入，选择排队或立即打断…" : canSend ? coachMode ? "说说今天的时间、精力，或遇到的困难" : detail?.messages.some(item => item.branch_conclusion && !item.source_scope?.purged) ? "基于合并内容，继续提问…" : `输入关于${scopeNoun(effectiveScope)}的问题` : "请先配置 AI 提供方"}
         attachments={!coachMode && <ComposerAttachments kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} contextKey={`${effectiveScope}:${effectiveTargetId}:${attachmentContext}`} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} onEnsure={async () => (await ensureConversation()).conversation.id} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} />}
-        disabled={!canSend || Boolean(editingMessageId)} sendDisabled={attachmentBusy || !searchChoice.ready} suggestions={!coachMode && <HelpControls disabled={!canSend || attachmentBusy || Boolean(editingMessageId)} onChoose={(kind, label) => void submitMessage(label, true, undefined, undefined, kind)} />} tools={!coachMode && <><SearchControls value={searchSelection} onChange={changeSearchSelection} onReset={resetSearchSelection} overridden={searchChoice.overridden} disabled={!searchChoice.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} modelId={modelEffective?.model_id} modelDisplayName={modelEffective?.model_display_name} provider={providers.find(p => p.id === modelEffective?.provider_profile_id)} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials compact={scene} kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={(detail?.messages ?? []).flatMap(message => message.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onEnsure={async () => (await ensureConversation()).conversation.id} onPurged={async () => { if (conversationId) { const next = await readConversation(conversationId); if (conversationIdRef.current === conversationId) { setDetail(next); await sharedState.reload(); } } }} candidates={webMaterialCandidates((detail?.messages ?? []).filter(message => message.role === 'assistant').map(message => ({ runId: message.ai_run_id, trace: message.search_trace, complete: message.status === 'complete' })))} /></>} actions={detail?.active_run && <button className="button button--danger button--with-icon" type="button" onClick={() => void handleCancel()}><Square size={14} fill="currentColor" />取消生成</button>}
+        disabled={(!canSend && !(scene && currentRun && !sharedState.blocked)) || Boolean(editingMessageId)} sendDisabled={attachmentBusy || !searchChoice.ready} suggestions={!coachMode && <HelpControls disabled={!canSend || attachmentBusy || Boolean(editingMessageId)} onChoose={(kind, label) => void submitMessage(label, true, undefined, undefined, kind)} />} tools={!coachMode && <><SearchControls value={searchSelection} onChange={changeSearchSelection} onReset={resetSearchSelection} overridden={searchChoice.overridden} disabled={!searchChoice.ready || branchBusy || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} modelId={modelEffective?.model_id} modelDisplayName={modelEffective?.model_display_name} provider={providers.find(p => p.id === modelEffective?.provider_profile_id)} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials compact={scene} kind="conversation" id={conversationId} identity={detail?.conversation.identity_id ?? null} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={(detail?.messages ?? []).flatMap(message => message.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || Boolean(currentRun) || status === 'submitting' || Boolean(editingMessageId)} onEnsure={async () => (await ensureConversation()).conversation.id} onPurged={async () => { if (conversationId) { const next = await readConversation(conversationId); if (conversationIdRef.current === conversationId) { setDetail(next); await sharedState.reload(); } } }} candidates={webMaterialCandidates((detail?.messages ?? []).filter(message => message.role === 'assistant').map(message => ({ runId: message.ai_run_id, trace: message.search_trace, complete: message.status === 'complete' })))} /></>} actions={detail?.active_run && <button className="button button--danger button--with-icon" type="button" onClick={() => void handleCancel()}><Square size={14} fill="currentColor" />取消生成</button>}
       />}>
             {visibleMessages.length ? visibleMessages.map((message, index) => {
               if (message.role === 'user' && message.branch_conclusion) return null;
@@ -1608,7 +1660,7 @@ export default function AiLearningRoom({
                 attempts: visibleMessages.flatMap(m => m.interactive_attempt ? [m.interactive_attempt] : []), complete: message.status === 'complete', streaming: message.status === 'streaming',
                 disabled: !entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || ["loading", "submitting", "streaming", "reconnecting"].includes(status) || Boolean(editingMessageId), pendingAttemptId: pendingSubmissionRef.current ? pendingInteractiveId(pendingSubmissionRef.current.interactiveAttemptJson) : undefined,
                 onSubmit: (text, attempt) => submitMessage(text, true, undefined, undefined, undefined, undefined, attempt),
-              } : null}><MessageBubble editDraftKey={deviceDraftKey(draftOwnerId, 'edit-conversation', message.id)} assistantLabel={scene ? teacherName : undefined} phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
+              } : null}><MessageBubble scene={scene} editDraftKey={deviceDraftKey(draftOwnerId, 'edit-conversation', message.id)} assistantLabel={scene ? teacherName : undefined} phase={currentRun?.response_message_id===message.id && runProgress?.id===currentRun.id ? runProgress.progress.phase : undefined} coachMode={coachMode} message={message} mergeContinued={visibleMessages.length > index + 1} onMergeNavigate={async (target, source) => { try { await handleConversationSwitch(target); setMapLocation({ id: target, source }); } catch (reason) { setError(reason instanceof Error ? reason.message : "来源暂时无法打开"); } }} materialVersions={materialVersions} retryDisabled={!canSend || Boolean(editingMessageId)} branchDisabled={message.status === 'streaming' || Boolean(message.source_scope?.purged) || branchBusy || sendingRef.current || Boolean(pendingSubmissionRef.current) || Boolean(currentRun) || !entryReady || ['loading', 'submitting', 'streaming', 'reconnecting'].includes(status) || Boolean(editingMessageId)} onBranch={!coachMode && message.role === 'assistant' ? () => void handleBranch(message.id) : undefined}
                 shareItems={visibleMessages.filter(item => (item.role === 'user' || item.role === 'assistant') && Boolean(item.content)).map(item => ({ id: item.id, role: item.role === 'assistant' ? 'assistant' as const : 'user' as const, content: item.content, created_at: item.created_at }))}
                 onHelpDisplay={async characters => {
                   try {
@@ -1648,7 +1700,8 @@ export default function AiLearningRoom({
                 continuing={continuingMessageId === message.id}
                 automatic={message.role === "user" && (Boolean(message.client_message_id?.startsWith(LEARNING_PROMPT_ID_PREFIX))
                   || Boolean(learningBrief && index === 0 && message.content.startsWith("我正在执行下面这次学习安排。当前阶段只做资料整理、教学和答疑，不进入验证。")
-                    && ["学习目标：", "本次任务：", "希望形成的能力：", "学习边界：", "停止条件："].every(label => message.content.includes(label))))} /></InteractiveContext.Provider>{coachMode && conversationId && message.role === "assistant" && message.status === "complete" && message.coach?.content_available && <CoachActions conversationId={conversationId} actions={message.coach.actions} canNavigate={() => mountedRef.current && conversationIdRef.current === conversationId && creationEpoch.current === coachActionEpoch} />}</div>;
+                    && ["学习目标：", "本次任务：", "希望形成的能力：", "学习边界：", "停止条件："].every(label => message.content.includes(label))))} /></InteractiveContext.Provider>{scene && origin && message.role === 'assistant' && message.inherited_from?.message_id === origin.message_id && message.inherited_from?.conversation_id === origin.conversation_id && <BranchSourceLink available={!!origin.available} title={origin.title ?? '来源对话'} disabled={!parentAvailable || branchBusy} onClick={backFromRoom}/>}
+                {coachMode && conversationId && message.role === "assistant" && message.status === "complete" && message.coach?.content_available && <CoachActions conversationId={conversationId} actions={message.coach.actions} canNavigate={() => mountedRef.current && conversationIdRef.current === conversationId && creationEpoch.current === coachActionEpoch} />}</div>;
             }) : (
               <div className="ai-empty-chat">
                 <Bot size={24} />
@@ -1663,20 +1716,17 @@ export default function AiLearningRoom({
         {presented!=='menu'&&<header><button type="button" aria-label={presented==='config'||presented==='help'?'返回对话信息':'返回对话操作'} onClick={backSheet}><ArrowLeft size={19}/></button><h2>{titles[presented]}</h2></header>}
         <div className="room-action-content" key={presented}>
         {presented==='menu'&&<div className="room-action-list">
-          {sheetAction('新建对话',Plus,handleNewConversation,!entryReady||branchBusy)}
-          {sheetAction('对话历史',History,()=>showLayer('history'))}
+          {sheetAction(titles.learning,BookOpen,()=>setRoomPage('learning'))}
           {conversationId&&sheetAction('分支图',GitBranch,()=>{setRoomPage(null);setSceneMap(true)})}
-          {sheetAction('学习方式与安排',BookOpen,()=>setRoomPage('learning'))}
-          {sheetAction('对话信息',SlidersHorizontal,()=>showLayer('context'))}
+          {detail?.messages.some(m=>m.role==='assistant' && m.content) && sheetAction('对话详情',ListChecks,()=>showLayer('context'))}
         </div>}
         {presented==='help'&&helpView(true)}
         {presented==='history'&&historyList}
         {presented==='learning'&&<>{learningControls}{learningBrief?.action_id && learningBrief.delegation_id&&
           <button type="button" className="room-action-link" onClick={()=>setVerificationOpen(true)} disabled={branchBusy}>{verificationCompleted?'查看验证结果':'进入验证'}<ChevronRight size={15}/></button>}</>}
-        {presented==='context'&&<div className="room-info-content"><strong>{conversationTitle}</strong>{displayScope!=='independent'&&<p>{contextTitle}</p>}
+        {presented==='context'&&<div className="room-info-content">{displayScope!=='independent'&&<p>{contextTitle}</p>}
           {displayContext?<ContextFacts context={displayContext}/>:learningBrief?<LearningRoomBriefDetails brief={learningBrief}/>:null}
-          <div className="room-action-list">{sheetAction('对话配置',SlidersHorizontal,()=>{setRoomPage(null);openModelConfig()})}
-          {detail?.messages.some(m=>m.help_record)&&sheetAction('提示与回答记录',ListChecks,()=>{setOpenLayer(null);setRoomPage('help')})}
+          <div className="room-action-list">
           {conversationId&&detail?.messages.some(m=>m.status==='complete')&&sheetAction(titleBusy?'标题生成中…':'重新生成标题',Sparkles,()=>void handleRegenerateTitle(),titleBusy)}</div>
           {detail?.conversation.title_generation_status==='failed'&&<p role="status">上次标题生成失败，可重新生成。</p>}</div>}
         {presented==='config'&&<><ModelControlEditor compact control={modelControl} allowOnce disabled={!conversationId||Boolean(pendingSubmissionRef.current)||status==='submitting'}/>
@@ -1684,13 +1734,7 @@ export default function AiLearningRoom({
         </div>
       </ComposerDrawer></InlineChoicesContext.Provider></>}
       {helpHistoryOpen&&helpView(false)}
-      {deleteTarget && (coachMode ? <CoachPurgeDialog conversation={deleteTarget} onClose={closeDeleteDialog} onCleared={() => { writeDeviceDraft(conversationDraftKey(deleteTarget.id), { text: '' }); setConversations(items => items.filter(item => item.id !== deleteTarget.id)); if (deleteTarget.id === conversationId) { abortRef.current?.abort(); runIdRef.current = null; conversationIdRef.current = null; pendingSubmissionRef.current = null; pendingContentRef.current = null; draftKey.current = entryDraftKey; setDetail(null); setDraft(readDeviceDraft(entryDraftKey).text); setError(""); setStatus("idle"); persistSession({ conversationId: null, runId: null, pending: undefined, initialDraft: null }); } }} /> : <ConversationDeleteDialog
-        conversation={deleteTarget}
-        busy={historyActionBusy === deleteTarget.id}
-        dialogRef={deleteDialogRef}
-        onCancel={() => { if (!historyActionBusy) closeDeleteDialog(); }}
-        onConfirm={() => void handleConfirmDelete()}
-      />)}
+      {coachMode && deleteTarget && <CoachPurgeDialog conversation={deleteTarget} onClose={closeDeleteDialog} onCleared={() => { writeDeviceDraft(conversationDraftKey(deleteTarget.id), { text: '' }); setConversations(items => items.filter(item => item.id !== deleteTarget.id)); if (deleteTarget.id === conversationId) { abortRef.current?.abort(); runIdRef.current = null; conversationIdRef.current = null; pendingSubmissionRef.current = null; pendingContentRef.current = null; draftKey.current = entryDraftKey; setDetail(null); setDraft(readDeviceDraft(entryDraftKey).text); setError(""); setStatus("idle"); persistSession({ conversationId: null, runId: null, pending: undefined, initialDraft: null }); } }} />}
     </div>
     </>
   );
@@ -1821,60 +1865,22 @@ function emptyRoomCopy(scope: AiContextScope) {
   }[scope];
 }
 
-function ConversationDeleteDialog({
-  conversation,
-  busy,
-  dialogRef,
-  onCancel,
-  onConfirm,
-}: {
-  conversation: AiConversation;
-  busy: boolean;
-  dialogRef: RefObject<HTMLElement | null>;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  useEffect(() => {
-    function handleKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape" && !busy) onCancel();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onCancel]);
-
-  return (
-    <DialogPortal>
-      <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-        <section ref={dialogRef} className="confirm-dialog ai-conversation-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-conversation-delete-title" onMouseDown={(event) => event.stopPropagation()}>
-          <div className="confirm-icon"><Trash2 size={20} /></div>
-          <h2 id="ai-conversation-delete-title">删除“{conversation.title}”？</h2>
-          <p>删除后，这个对话将从历史记录中移除，当前无法恢复。确定继续吗？</p>
-          <div className="confirm-actions">
-            <button className="button button--quiet" type="button" disabled={busy} onClick={onCancel}>取消</button>
-            <button className="button button--danger" type="button" disabled={busy} onClick={onConfirm}>{busy ? "删除中" : "确认删除"}</button>
-          </div>
-        </section>
-      </div>
-    </DialogPortal>
-  );
-}
-
-function MessageBubble({ editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onContinue, continueDisabled, continuing = false, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions, shareItems }: {
-  editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onContinue?: () => void; continueDisabled?: boolean; continuing?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
+function MessageBubble({ scene, editDraftKey, message, assistantLabel, phase, mergeContinued = false, onMergeNavigate, coachMode = false, automatic = false, onRetry, retryDisabled, onContinue, continueDisabled, continuing = false, onBranch, branchDisabled, version, editing, editDisabled, sendDisabled, onStartEdit, onCancelEdit, onSendEdit, onHelpDisplay, materialVersions, shareItems }: {
+  scene: boolean; editDraftKey: string | null; message: AiMessage; assistantLabel?: string; phase?: AiRunProgress['phase']; mergeContinued?: boolean; onMergeNavigate: (id: string, sourceId: string) => void; coachMode?: boolean; automatic?: boolean; onRetry?: () => void; retryDisabled?: boolean; onContinue?: () => void; continueDisabled?: boolean; continuing?: boolean; onBranch?: () => void; branchDisabled?: boolean; materialVersions: MaterialVersion[];
   onHelpDisplay: (characters: number) => Promise<NonNullable<AiMessage['help_record']>>; shareItems?: import('./LearningRoomLayout').ShareMessage[];
   version?: { disabled?: boolean; index: number; count: number; onPrevious: () => void; onNext: () => void };
   editing: boolean; editDisabled: boolean; sendDisabled: boolean; onStartEdit: () => void; onCancelEdit: () => void; onSendEdit: (text: string) => Promise<boolean>;
 }) {
   const isUser = message.role === "user";
-  if (message.branch_conclusion) return isUser ? null : <div id={`answer-${message.id}`}><MergedConversationContext content={message.content} sources={message.merge_sources ?? []} continued={mergeContinued} onNavigate={onMergeNavigate} disabled={branchDisabled} config={message.model_config} purged={Boolean(message.source_scope?.purged)} /></div>;
-  if (isUser) return <LearningUserMessage draftKey={editDraftKey} content={message.content} createdAt={message.created_at} shareItems={shareItems} automatic={automatic} version={version}
+  if (message.branch_conclusion) return isUser ? null : <div id={`answer-${message.id}`}><MergedConversationContext points={message.merge_points} content={message.content} sources={message.merge_sources ?? []} continued={mergeContinued} onNavigate={onMergeNavigate} disabled={branchDisabled} config={message.model_config} purged={Boolean(message.source_scope?.purged)} /></div>;
+  if (isUser) return <LearningUserMessage scene={scene} draftKey={editDraftKey} content={message.content} createdAt={message.created_at} shareItems={shareItems} automatic={automatic} version={version}
     editing={editing} editDisabled={editDisabled || Boolean(message.branch_conclusion)} sendDisabled={sendDisabled}
     onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSendEdit={onSendEdit}
     attachments={!coachMode && <MessageAttachments kind="conversation" id={message.conversation_id} versionIds={message.attachment_version_ids ?? []} versions={materialVersions} />} />;
   return (
     <LearningMessage assistantLabel={assistantLabel ?? (coachMode ? '学习教练' : 'AI 学习伙伴')} id={`answer-${message.id}`} role="assistant" state={message.status !== "complete" ? message.status : undefined} status={message.status !== "complete" ? (message.status === "streaming" ? ({queued:'等待处理',preparing:'准备请求',waiting:'等待模型响应',reasoning:'思考中',content:'正在回答'}[phase ?? 'queued']) : message.status === "failed" ? "失败" : "已取消") : undefined}>
       {message.inherited_from && <small className="ai-inherited-answer">继承的历史回答</small>}
-      <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
+      <PythonContext.Provider value={!coachMode && message.status === "complete" && !message.inherited_from && !message.source_scope?.purged ? {kind:"conversation",id:message.conversation_id,answer_id:message.id}:null}><AssistantResponse scene={scene} model={message.model_config?.model_id} key={message.id} trace={message.generation_trace} content={message.content} reasoningContent={message.reasoning_content} searchTrace={message.search_trace} streaming={message.status === "streaming"} /></PythonContext.Provider>
       {message.failure && message.status === 'failed' && <details className="ai-run-failure">
         <summary>错误详情</summary><p>{message.failure.message}</p>
         <div>错误类型：<code>{message.failure.kind}</code></div>

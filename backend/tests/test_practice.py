@@ -54,8 +54,10 @@ async def test_practice_keeps_original_versions_answers_and_help_conditions(lear
     assert shown['runs'][0]['displayed_at']
     assert service.display(IDENTITY,practice['id'],hint['runs'][0]['id'])==shown
     assert shown['attempts'][0]['condition']['records']==[]
+    assert shown['attempts'][0]['shown_help']==[]
     second=service.submit(IDENTITY,practice['id'],PracticeAnswer(answer='合成答案乙',evidence_condition='independent',request_key='two'))
     assert second['attempts'][0]['condition']['evidence_condition']=='with_materials'
+    assert second['attempts'][0]['shown_help']==[dict(kind='hint', text='先看输入边界', displayed_at=shown['runs'][0]['displayed_at'])]
     assert second['attempts'][0]['condition']['user_report']=='independent'
     assert second['attempts'][0]['condition']['attempt_kind']=='same_question_retry'
     assert second['attempts'][1]==first['attempts'][0]

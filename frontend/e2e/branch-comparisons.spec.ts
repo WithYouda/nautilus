@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { authorize } from './fact-helpers';
 
 for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit, save, source graph and continue`, async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(90_000);page.setDefaultTimeout(9_000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   const routes = await (await page.request.get(`http://127.0.0.1:${process.env.NAUTILUS_E2E_BACKEND_PORT}/openapi.json`)).json();
   expect(routes.paths['/api/branch-comparisons/{kind}/{identifier}/previews']).toBeTruthy();
@@ -11,22 +11,19 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   await page.reload();
   if (kind === 'conversation') {
     await page.getByRole('button', { name: '学习室', exact: true }).click();
-    await page.getByRole('button', { name: /新的学习/ }).click();
+    await page.getByRole('button', { name: '新对话',exact:true }).click();
   } else {
-    await page.getByRole('button', { name: '学习首页', exact: true }).first().click();
-    if (await (await page.request.get('/api/learning/return-review')).json()) await page.getByRole('button', { name: '创建', exact: true }).click();
-    await page.getByLabel('学习目标', { exact: true }).fill('合成目标：分支比较');
-    await page.getByRole('button', { name: '我想自己安排' }).click();
-    await page.getByLabel('现在先做什么', { exact: true }).fill('合成分支结论任务');
-    await page.getByRole('button', { name: '确认这份学习安排' }).click();
-    await page.getByRole('button', { name: '进入学习室并开始这项任务' }).click();
-    await expect(page.locator('.ai-message--assistant').first()).toBeVisible();
-    await page.getByRole('button', { name: '进入验证', exact: true }).click();
-    await page.getByRole('button', { name: '开始验证', exact: true }).click();
-    await page.getByPlaceholder('写出你的判断、过程或结果').first().fill('合成作答：先定位问题。');
-    await page.getByPlaceholder('写出你的判断、过程或结果').nth(1).fill('合成作答：检查边界。');
-    await page.getByRole('button', { name: '保存作答并验证' }).click();
-    await page.getByRole('region', { name: '验证回看' }).getByRole('article', { name: '第 1 题回看' }).getByRole('button', { name: '讨论这道题' }).click();
+    async function post(url:string,data:unknown) {
+      const response=await page.request.post(url,{data});expect(response.ok(),await response.text()).toBeTruthy();return response.json();
+    }
+    const key=()=>crypto.randomUUID();
+    const setup=await post('/api/learning/setup/confirm',{original_intent:'分支比较',goal_title:'解释边界',plan_title:'合成计划',action_title:'讨论两种学习顺序',
+      context_key:'branches',object_description:'边界',behavior:'解释',outcome_context_key:'branches',stop_conditions:'说明判断',idempotency_key:key()});
+    const verification=await post('/api/learning/verifications',{action_id:setup.action_id,delegation_id:setup.delegation_id,mode:'ai_challenge',request_key:key()});
+    const questions=verification.challenge.questions as {id:string}[];
+    const submitted=await post(`/api/learning/verifications/${verification.id}/submit`,{responses:Object.fromEntries(questions.map(q=>[q.id,'合成作答'])),evidence_condition:'independent',request_key:key()});
+    const discussion=await post(`/api/learning/verifications/${verification.id}/discussions`,{submission_id:submitted.latest_submission_id,question_id:questions[0].id,request_key:key()});
+    await page.goto(`/?view=records&discussion=${discussion.id}`);
   }
   const input = page.getByLabel(kind === 'conversation' ? '输入学习问题' : '继续提问或回答拓展问题', { exact: true });
   async function send(text: string) {
@@ -59,27 +56,17 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   await graph.locator('.branch-map-node').filter({ hasText: '合成分支乙' }).click();
   await graph.getByRole('button', { name: kind === 'conversation' ? '打开对话' : '打开讨论', exact: true }).click();
   async function pickInGraph(first: string, second: string) {
-    await graph.getByRole('button', { name: '合并', exact: true }).click();
-    const selection = graph.getByRole('group', { name: '图中合并选择' });
-    await expect(selection.getByRole('status')).toContainText('已选 0/2');
-    await expect(selection.getByRole('button', { name: '整理合并内容' })).toBeDisabled();
+    await graph.getByRole('button', {name:'合并对话',exact:true}).click();
+    const compare=graph.getByRole('button',{name:'比较来源',exact:true});
+    await expect(compare).toBeDisabled();
     const firstNode = graph.locator(`.branch-map-node[data-node-id="${first}"]`);
     const secondNode = graph.locator(`.branch-map-node[data-node-id="${second}"]`);
-    await firstNode.click();
-    await expect(firstNode).toHaveAttribute('aria-pressed', 'true');
-    await expect(selection.getByRole('status')).toContainText('已选 1/2');
-    await firstNode.click();
-    await expect(selection.getByRole('status')).toContainText('已选 0/2');
-    await firstNode.click(); await secondNode.click();
-    await expect(selection.getByRole('status')).toContainText('已选 2/2');
-    await expect(graph.locator('.branch-map-pick-badge')).toHaveCount(2);
+    await firstNode.click();await expect(firstNode).toHaveAttribute('aria-pressed','true');
+    await firstNode.click();await expect(firstNode).toHaveAttribute('aria-pressed','false');
+    await firstNode.click();await secondNode.click();
+    await expect(graph.locator('.br-ticket')).toHaveText(['A','B']);
     await expect(graph.locator('.branch-map-node:not(.is-merge-selected)').first()).toBeDisabled();
-    await graph.screenshot({ path: `/tmp/nautilus-graph-pick-${kind}-desktop.png` });
-    await page.setViewportSize({ width: 390, height: 900 });
-    await expect(selection.getByRole('status')).toContainText('已选 2/2');
-    await graph.screenshot({ path: `/tmp/nautilus-graph-pick-${kind}-390.png` });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await selection.getByRole('button', { name: '整理合并内容', exact: true }).click();
+    await compare.click();
     const preview = graph.getByRole('region', { name: '分支比较' });
     await expect(preview).toBeVisible();
     await expect(preview.locator('select')).toHaveCount(0);
@@ -90,8 +77,8 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   const emptyComparison = await pickInGraph(rootId, rightId);
   await expect(emptyComparison.getByRole('status')).toContainText('内容相同，没有新增内容可合并');
   await expect(emptyComparison.getByRole('button', { name: '创建合并对话', exact: true })).toHaveCount(0);
-  await emptyComparison.getByRole('button', { name: '返回图中选取', exact: true }).click();
-  await expect(graph.getByRole('group', { name: '图中合并选择' }).getByRole('status')).toContainText('已选 2/2');
+  await graph.getByRole('button', { name: '返回图中选取', exact: true }).click();
+  await expect(graph.getByRole('heading',{name:'选择来源 2/2'})).toBeVisible();
   await graph.getByRole('button', { name: '取消合并', exact: true }).click();
   await expect(graph.locator('.branch-map-pick-badge')).toHaveCount(0);
   await graph.getByRole('button', { name: '关闭分支图', exact: true }).click();
@@ -99,13 +86,21 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   if(kind==='conversation') await page.getByRole('button',{name:'对话更多操作'}).click();
   await page.getByRole('button', { name: '分支图', exact: true }).click();
   const compare = await pickInGraph(leftId, rightId);
-  await compare.getByLabel('采用：方法的互补', { exact: true }).check();
-  await compare.getByLabel('结论：方法的互补', { exact: true }).fill('本人整理：理解问题后，补充边界例子。');
-  await compare.getByText('查看原文依据', { exact: true }).click();
-  await expect(compare.locator('blockquote')).toHaveCount(2);
-  await compare.getByLabel('合并后的主题', { exact: true }).fill('合成两路结论');
-  await compare.getByText('查看原文依据', { exact: true }).click();
-  await compare.evaluate(element => { element.scrollTop = 0; });
+  await expect(compare.getByRole('button',{name:'创建合并对话'})).toBeDisabled();
+  await compare.getByRole('button',{name:'采用 A · 学习顺序'}).click();
+  await expect(compare.getByRole('button',{name:'创建合并对话'})).toBeEnabled();
+  await compare.getByRole('button',{name:'手动合并'}).click();
+  await compare.getByLabel('手动合并 · 学习顺序').fill('本人整理：理解问题后，补充边界例子。');
+  await compare.getByRole('button',{name:'采用这段'}).click();
+  await compare.getByRole('button',{name:'查看原文 B · 学习顺序'}).click();
+  await expect(graph.getByRole('heading',{name:'原回答'})).toBeVisible();
+  await expect(graph.getByRole('button',{name:'取消合并'})).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>Boolean(history.state?.nautilusBranchMap))).toBe(true);
+  await page.goBack();
+  await expect(compare.getByText('本人整理：理解问题后，补充边界例子。')).toBeVisible();
+  await compare.getByRole('button',{name:'编辑标题'}).click();
+  await compare.getByRole('textbox',{name:'新对话标题'}).fill('合成两路结论');
+  await compare.getByRole('button',{name:'完成编辑'}).click();
   await graph.screenshot({ path: `/tmp/nautilus-e1-${kind}-desktop.png` });
   await page.setViewportSize({ width: 390, height: 900 });
   await compare.getByRole('button', { name: '创建合并对话' }).scrollIntoViewIfNeeded();
@@ -134,12 +129,20 @@ for (const kind of ['conversation', 'discussion']) test(`${kind}: compare, edit,
   const incoming = graph.locator(`.branch-map-lines path[data-target-id="${merged}"]`);
   expect(await incoming.evaluateAll(elements => elements.map(element => element.getAttribute('data-source-id')).sort())).toEqual([leftId, rightId].sort());
   await expect(graph.locator(`.branch-map-lines path[data-source-id="${rootId}"][data-target-id="${merged}"]`)).toHaveCount(0);
+  await graph.locator(`.branch-map-node[data-node-id="${merged}"]`).click();
   await expect(graph.locator('.branch-map-merge-sources button')).toHaveCount(2);
   await graph.screenshot({ path: `/tmp/nautilus-merge-graph-${kind}-desktop.png` });
   await page.setViewportSize({ width: 390, height: 900 });
   await graph.screenshot({ path: `/tmp/nautilus-merge-graph-${kind}-390.png` });
+  await graph.locator('.branch-map-viewport').click({position:{x:1,y:1}});
   await graph.getByRole('button', { name: '关闭分支图', exact: true }).click();
   await context.locator('.merged-context__sources button').last().click();
   await expect(input).toBeEnabled();
+  if(kind==='discussion'){
+    await expect.poll(()=>new URL(page.url()).searchParams.get('discussion')).toBe(rightId);
+    await page.goBack();
+    await expect.poll(()=>new URL(page.url()).searchParams.get('discussion')).toBe(rootId);
+    await expect(page.locator(`#turn-${answerId}`)).toBeInViewport();
+  }
   expect(errors).toEqual([]);
 });

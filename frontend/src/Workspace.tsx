@@ -1,3 +1,5 @@
+import { StudyRoomThemeProvider } from './studyRoomTheme';
+import './styles/study-room-motion.css';
 import { useInteractiveDraftMaintenance } from "./interactive-drafts";
 import { isAndroidClient } from './native-client';
 import { initialBoot, markVisualReady } from './boot';
@@ -78,7 +80,7 @@ function restoredRoom(): RoomEntry | null {
 function closeStoredRoom(){try{for(const key of [ROOM_KEY,COACH_SESSION_KEY]){const raw=sessionStorage.getItem(key);if(raw)sessionStorage.setItem(key,JSON.stringify({...JSON.parse(raw),open:false}));}}catch{/* Navigation works without browser storage. */}}
 
 export default function Workspace(props: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
-  return <SyncUpdates><AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider></SyncUpdates>;
+  return <StudyRoomThemeProvider key={props.identity?.id} owner={props.identity?.id??'device'}><SyncUpdates><AnswerMetricsProvider><StudyClockProvider><WorkspaceContent {...props}/></StudyClockProvider></AnswerMetricsProvider></SyncUpdates></StudyRoomThemeProvider>;
 }
 function WorkspaceContent({ identity, onLogout }: { health: Health | null; identity: Identity | null; onLogout: () => Promise<void> }) {
   const interactiveDraftError = useInteractiveDraftMaintenance(identity?.id ?? null);
@@ -126,7 +128,11 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
     window.addEventListener('nautilus:open-settings',openIndex);
     const search=()=>setSearchOpen(true),coach=settings('coach'),reminders=settings('reminders');
     window.addEventListener('nautilus:preferences-changed',preference);window.addEventListener('nautilus:open-search-settings',search);window.addEventListener('nautilus:open-coach-settings',coach);window.addEventListener('nautilus:open-coach-reminder-settings',reminders);
-    const pop=()=>{epoch.current++;closeStoredRoom();setRoom(null);setView(restoredView());setCreation(null);setPageKey(k=>k+1);};
+    const pop=(event?:Event)=>{
+      const handled=event as (PopStateEvent & {nautilusBranchHandled?:boolean;nautilusStudyRoomHandled?:boolean})|undefined;
+      if(event && (document.documentElement.hasAttribute('data-branch-history') || document.documentElement.hasAttribute('data-study-room-history') ||
+        event.defaultPrevented || handled?.nautilusBranchHandled || handled?.nautilusStudyRoomHandled))return;
+      epoch.current++;closeStoredRoom();setRoom(null);setView(restoredView());setCreation(null);setPageKey(k=>k+1);};
     const navigate=(e:Event)=>{const href=coachHref((e as CustomEvent<{href?:string}>).detail?.href);if(href){history.pushState({},'',href);pop();}};
     window.addEventListener('popstate',pop);window.addEventListener('nautilus:coach-navigate',navigate);
     return()=>{window.removeEventListener('nautilus:open-settings',openIndex);window.removeEventListener('nautilus:preferences-changed',preference);window.removeEventListener('nautilus:open-search-settings',search);window.removeEventListener('nautilus:open-coach-settings',coach);window.removeEventListener('nautilus:open-coach-reminder-settings',reminders);window.removeEventListener('popstate',pop);window.removeEventListener('nautilus:coach-navigate',navigate);};

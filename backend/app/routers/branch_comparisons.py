@@ -17,10 +17,12 @@ router = APIRouter(prefix='/api/branch-comparisons', dependencies=[Depends(priva
 
 
 class Compare(BaseModel):
+    initiator_id: str | None = Field(default=None, min_length=1, max_length=200)
     other_id: str = Field(min_length=1, max_length=200)
 
 
 class Selection(BaseModel):
+    choice: str = Field(max_length=12)
     id: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1)
 
@@ -54,7 +56,7 @@ async def preview(kind: str, identifier: str, payload: Compare, request: Request
         while True:
             if (await request.receive())['type'] == 'http.disconnect':
                 return
-    operation = asyncio.create_task(request.app.state.branch_comparisons.preview(identity, kind, identifier, payload.other_id))
+    operation = asyncio.create_task(request.app.state.branch_comparisons.preview(identity, kind, identifier, payload.other_id, payload.initiator_id))
     watcher = asyncio.create_task(disconnected())
     try:
         completed, _ = await asyncio.wait({operation, watcher}, return_when=asyncio.FIRST_COMPLETED)

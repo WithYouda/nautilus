@@ -2,6 +2,7 @@
 from copy import deepcopy
 import hashlib
 import json
+import threading
 from types import MethodType, SimpleNamespace
 
 import pytest
@@ -23,11 +24,12 @@ from test_sync_assessment import NOW, PORTABLE, TARGET, packet, seed_dependencie
 
 
 def host(db, owner, device):
-    runtime = SimpleNamespace(workspace="synthetic-workspace", device=device,
+    runtime = SimpleNamespace(workspace="synthetic-workspace", device=device, local=threading.local(),
         owner_mapping={owner: PORTABLE}, history_fences=[], assessment_scopes={}, archives={},
         learning_history_version=2, check_revision=lambda *_: None)
     runtime.stores = {"learning": SyncStore(db, PayloadCipher(Fernet.generate_key()),
         workspace_id=runtime.workspace, actor_id=device + "-actor", device_id=device, partition="learning")}
+    runtime.source_device = MethodType(CaptureRuntime.source_device, runtime)
     runtime._record = MethodType(CaptureRuntime._record, runtime)
     runtime.history_assessment_scope = lambda fence: runtime.assessment_scopes.get(fence["purge_id"], [])
     runtime.history_private_scope = lambda _: []

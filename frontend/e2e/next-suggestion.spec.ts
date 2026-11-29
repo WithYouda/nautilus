@@ -29,7 +29,7 @@ test('global auxiliary models and editable cached suggestions work in the real r
   await page.screenshot({ path: '../tmp/next-suggestion-check/settings-412.png' });
   await settings.getByRole('button',{name:'返回上一级设置'}).click();await page.getByRole('button',{name:'返回我的'}).click();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   await input.fill('为什么 words[-1] 会取到最后一项？');
   const sent = page.waitForResponse(r => /\/api\/ai\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
@@ -85,7 +85,7 @@ test.describe('touch composer', () => {
       route.fulfill({json:{status:'ready', content:suggestion}}));
     await page.reload();
     await page.getByRole('navigation', {name:'主导航'}).getByRole('button', {name:'学习室',exact:true}).click();
-    await page.getByRole('button', {name:'新的学习',exact:false}).click();
+    await page.getByRole('button', {name:'新对话',exact:true}).click();
     const input = page.getByRole('textbox', {name:'输入学习问题',exact:true});
     await input.fill('为什么俄罗斯方块越到后面越难？');
     await page.getByRole('button', {name:'发送问题',exact:true}).tap();

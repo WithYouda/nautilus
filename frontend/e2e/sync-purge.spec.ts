@@ -16,7 +16,7 @@ test('material confirmation binds displayed scope, refuses a stale scope and sho
     return route.fulfill({ json: { purge: { status: 'pending', files: [], external_limits: [], sync: { purge_id: 'synthetic', complete: false, devices: { a: 'erased', b: 'pending', c: 'unreachable' } } } } });
   });
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await page.locator('.ai-composer').getByRole('button', { name: '本次对话资料', exact: true }).click();
   const panel = page.locator('.task-materials-panel');
   await expect(panel.getByLabel(/上传资料/)).toBeEnabled();

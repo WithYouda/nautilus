@@ -17,7 +17,7 @@ test('saved process trace keeps reasoning, tools, and answer in order', async ({
   expect(provider.ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题');
   await input.fill('Synthetic process question');
   const sent = page.waitForRequest(request => request.url().endsWith('/messages') && request.method() === 'POST');
@@ -97,7 +97,7 @@ test('long live reasoning follows new text, pauses for reading, and collapses wh
   expect(provider.ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题');
   await input.fill('检查长思考的自动滚动。');
   const sent = page.waitForResponse(response => response.url().endsWith('/messages') && response.request().method() === 'POST');
@@ -157,7 +157,7 @@ test('live tool run preserves process and sources after reload', async ({ page }
   } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await page.getByRole('button', { name: '更多输入功能', exact: true }).click();
   await page.getByRole('dialog', { name: '更多输入功能' }).getByRole('button', { name: /联网搜索：/ }).click();
   await page.getByRole('dialog', { name: '联网搜索选择' }).getByRole('button', { name: /外部服务/ }).click();
@@ -218,7 +218,7 @@ test('streamed artifact arguments paint code before execution, then fold into th
   expect(provider.ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('button', {name:'学习室',exact:true}).click();
-  await page.getByRole('button', {name:'新的学习',exact:false}).click();
+  await page.getByRole('button', {name:'新对话',exact:true}).click();
   const input = page.getByLabel('输入学习问题');
   await input.fill('制作一个小作品');
   await input.press('Enter');

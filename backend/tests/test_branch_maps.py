@@ -85,6 +85,8 @@ async def test_discussion_family_title_and_purge(learning_database):
 @pytest.mark.asyncio
 async def test_033_upgrade_preserves_all_existing_business_columns(learning_database, tmp_path):
     from contextlib import closing
+    from app.config import Settings
+    from app.db import Database
     from app.learning_production import upgrade_learning_database
     verification, original = await attempt(learning_database)
     service = QuestionDiscussionService(verification)
@@ -95,37 +97,24 @@ async def test_033_upgrade_preserves_all_existing_business_columns(learning_data
     for identity in learning_database.fetchall('SELECT * FROM local_identity'):
         verification.link_legacy_submissions(dict(identity))
     legacy_path = tmp_path/'legacy-033.sqlite3'
-    with closing(sqlite3.connect(legacy_path)) as c:
-        learning_database.connection.backup(c)
-        c.execute('DROP TRIGGER learning_discussion_purge_model_config')
-        c.execute('DROP TABLE learning_model_config')
-        c.execute('DROP TRIGGER learning_material_purge_ocr')
-        c.execute('DROP TABLE learning_material_ocr')
-        c.execute('DROP TRIGGER learning_material_purge_original')
-        c.execute('DROP TABLE learning_material_original')
-        c.execute('DROP TRIGGER learning_discussion_purge_materials')
-        c.execute('DROP TABLE learning_material_link')
-        c.execute('DROP TABLE learning_material_library')
-        c.executescript('''CREATE TRIGGER learning_discussion_purge_materials
-            AFTER UPDATE OF purged_at ON learning_question_discussion
-            WHEN NEW.purged_at IS NOT NULL BEGIN
-                UPDATE learning_task_material SET title=NULL,content=NULL,url=NULL,provenance_json='{}',purged_at=NEW.purged_at
-                WHERE owner_id=NEW.owner_id AND scope_kind='discussion' AND scope_id=NEW.id AND purged_at IS NULL;
-            END;''')
-        c.execute('DROP TRIGGER learning_discussion_purge_current_state')
-        c.execute('DROP TABLE learning_conversation_current_state')
-        c.execute('DROP TRIGGER discussion_title_on_purge')
-        c.execute('DROP TRIGGER discussion_title_on_turn_purge')
-        for column in ('title', 'title_source', 'branch_parent_id', 'branch_turn_id'):
-            c.execute(f'ALTER TABLE learning_question_discussion DROP COLUMN {column}')
-        c.execute("DELETE FROM schema_migrations WHERE version >= '034'")
-        c.commit()
-        tables = [row[0] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('schema_migrations','sqlite_sequence')")]
-        columns = {t: [row[1] for row in c.execute(f'PRAGMA table_info("{t}")')] for t in tables}
-        before = {t: c.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t in tables}
+    with closing(Database(legacy_path, Settings.from_env().migrations_dir, migration_floor=11, migration_ceiling=33)) as legacy:
+        # The current services provide realistic related rows. Only the 033 schema
+        # defines which tables and columns exist in the database under test.
+        with legacy.transaction() as c:
+            c.execute('ATTACH DATABASE ? AS seed', (str(learning_database.database_path),))
+            c.execute('PRAGMA defer_foreign_keys = ON')
+            tables = [row[0] for row in c.execute(
+                "SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT IN ('schema_migrations','sqlite_sequence')")]
+            columns = {t: [row[1] for row in c.execute(f'PRAGMA main.table_info("{t}")')] for t in tables}
+            for table, fields in columns.items():
+                selection = ','.join('"'+field+'"' for field in fields)
+                c.execute(f'INSERT INTO main."{table}" ({selection}) SELECT {selection} FROM seed."{table}" ORDER BY rowid')
+        before = {t: [tuple(row) for row in legacy.fetchall(f'SELECT * FROM "{t}" ORDER BY rowid')] for t in tables}
     result = upgrade_learning_database(legacy_path, tmp_path/'backups', authorized=True)
     assert result['status'] == 'upgraded'
     assert result['preflight']['applied_migrations'][-1] == '033_task_materials'
+    assert result['post_upgrade_backup']['up_to_date']
+    assert '059_conversation_hub' in result['post_upgrade_backup']['applied_migrations']
     with closing(sqlite3.connect(legacy_path)) as c:
         for table, fields in columns.items():
             selection = ','.join('"'+field+'"' for field in fields)

@@ -10,7 +10,7 @@ async function setup(page: Page) {
   expect(result.ok()).toBeTruthy(); const { provider } = await result.json();
   const added = await page.request.post(`/api/ai/providers/${provider.id}/models/manual`, { data: { model_id: 'mock-python', display_name: 'Python 示例模型' } }); expect(added.ok()).toBeTruthy();
   const prefs = await (await page.request.get('/api/preferences')).json(); expect((await page.request.put('/api/preferences', { data: { ...prefs, show_answer_metrics: false } })).ok()).toBeTruthy();
-  await page.reload(); await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click(); await page.getByRole('button', { name: '新的学习', exact: false }).click();
+  await page.reload(); await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click(); await page.getByRole('button', { name: '新对话', exact: true }).click();
   await expect(page.getByLabel('输入学习问题', { exact: true })).toBeEnabled(); return { provider, alternate: (await added.json()).model };
 }
 async function shot(page: Page, name: string) { mkdirSync(output, { recursive: true }); await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: resolve(output, name+'.png') }); }

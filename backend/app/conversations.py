@@ -1583,13 +1583,13 @@ class ConversationService:
         return self.conversation_detail(identity_id, conversation_id)
 
     @material_guard
-    def delete_conversation(self, identity_id: str, conversation_id: str) -> None:
+    def delete_conversation(self, identity_id: str, conversation_id: str, *, retain_state: bool = False) -> None:
         if self.current_state is not None:
             with self.current_state.lock:
-                return self._delete_conversation_locked(identity_id, conversation_id)
-        return self._delete_conversation_locked(identity_id, conversation_id)
+                return self._delete_conversation_locked(identity_id, conversation_id, retain_state)
+        return self._delete_conversation_locked(identity_id, conversation_id, retain_state)
 
-    def _delete_conversation_locked(self, identity_id: str, conversation_id: str) -> None:
+    def _delete_conversation_locked(self, identity_id: str, conversation_id: str, retain_state: bool) -> None:
         self.owned_conversation(identity_id, conversation_id)
         now = _now()
         with self.database.transaction() as connection:
@@ -1625,6 +1625,8 @@ class ConversationService:
             if cursor.rowcount != 1:
                 raise ConversationError("对话不存在")
 
+            if retain_state:
+                return
             connection.execute(
                 "UPDATE ai_run SET config_snapshot_json=json_remove(config_snapshot_json, '$.learning_position') WHERE conversation_id=?",
                 (conversation_id,),
@@ -1688,8 +1690,9 @@ class ConversationService:
                 from .interactive_learning import answer_definitions
                 item['interactive'] = answer_definitions(item, snapshot)
                 if snapshot.get('branch_merge'):
-                    from .branch_maps import public_merge_sources
+                    from .branch_maps import public_merge_sources, public_merge_points
                     item['merge_sources'] = public_merge_sources(self.database, identity_id, snapshot['branch_merge'].get('parents', []), 'conversation')
+                    item['merge_points'] = public_merge_points(self.database, identity_id, 'conversation', snapshot['branch_merge'], item['content'])
                 from .model_control import public_snapshot
                 item['model_config'] = public_snapshot(snapshot)
                 if item['model_config'] is not None and self.personas:

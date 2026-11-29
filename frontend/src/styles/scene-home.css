@@ -1341,7 +1341,7 @@ html{background:#fff;background-image:none}
     left: 0;
     right: 0;
     height: var(--safe-top);
-    background: #fff;
+    background: var(--workspace-safe-surface, #fff);
     z-index: 45;
     pointer-events: none;
   }

@@ -102,6 +102,9 @@ def conversation_map(service, owner, cid):
                 question = c.execute('''SELECT m.content FROM ai_run r JOIN message m ON m.id=r.request_message_id
                     WHERE r.conversation_id=? AND r.response_message_id=?''', (parent['id'], origin.get('message_id'))).fetchone()
                 excerpt = compact_title(question[0]) if question and question[0] else None
+            elif available and not origin:
+                first = c.execute("SELECT content FROM message WHERE conversation_id=? AND role='user' ORDER BY sequence LIMIT 1", (row['id'],)).fetchone()
+                excerpt = compact_title(first[0]) if first and first[0] else None
             nodes.append(dict(id=row['id'], title=conversation_title(c, row) if available else '对话已删除',
                 parent_id=parent['id'] if parent else None, source_id=origin.get('message_id') if excerpt else None,
                 source_excerpt=excerpt, available=available, created_at=row['created_at'],
@@ -113,19 +116,23 @@ def discussion_map(service, identity, did):
     owner = service.learning.principal(identity).owner_id
     service._owned(owner, did)
     with service.db.transaction() as c:
-        rows = [dict(row) for row in c.execute('SELECT * FROM learning_question_discussion WHERE owner_id=? ORDER BY created_at,rowid', (owner,))]
+        rows = [dict(row) for row in c.execute('''SELECT q.*,COALESCE(h.trashed,0) AS trashed FROM learning_question_discussion q LEFT JOIN learning_hub_item h
+            ON h.owner_id=q.owner_id AND h.source='discussion' AND h.item_id=q.id WHERE q.owner_id=? ORDER BY q.created_at,q.rowid''', (owner,))]
         by_id = {row['id']: row for row in rows}
         nodes = []
         for row in rows:
             merged = _merge_parents(c, row['id'], discussion=True)
             parent = by_id.get(row['branch_parent_id'])
             excerpt = None
-            if not row['purged_at'] and parent and not parent['purged_at']:
+            if not row['trashed'] and not row['purged_at'] and parent and not parent['purged_at'] and not parent['trashed']:
                 turn = c.execute("SELECT user_content FROM learning_discussion_turn WHERE discussion_id=? AND id=? AND status<>'purged'", (parent['id'], row['branch_turn_id'])).fetchone()
                 excerpt = compact_title(turn[0]) if turn and turn[0] else None
-            nodes.append(dict(id=row['id'], title=discussion_title(c, row), parent_id=parent['id'] if parent else None,
+            elif not row['trashed'] and not row['purged_at'] and not parent:
+                first = c.execute("SELECT user_content FROM learning_discussion_turn WHERE discussion_id=? AND status<>'purged' ORDER BY rowid LIMIT 1", (row['id'],)).fetchone()
+                excerpt = compact_title(first[0]) if first and first[0] else None
+            nodes.append(dict(id=row['id'], title='对话已删除' if row['trashed'] else discussion_title(c,row), parent_id=parent['id'] if parent else None,
                 source_id=row['branch_turn_id'] if excerpt else None, source_excerpt=excerpt,
-                available=not bool(row['purged_at']), created_at=row['created_at'],
+                available=not bool(row['purged_at'] or row['trashed']), created_at=row['created_at'],
                 merge_sources=public_merge_sources(service.db, owner, merged, 'discussion')))
         return _family(did, nodes)
 
@@ -142,23 +149,58 @@ def rename_discussion(service, identity, did, title):
     return service.get(identity, did)
 
 
-def public_merge_sources(database, owner, parents, kind):
+def public_merge_sources(database, owner, parents, kind, *, branch_origin=False):
     """Resolve live labels only; unavailable sources must not expose old titles."""
     result = []
     for parent in parents:
         if kind == 'conversation':
-            row = database.fetchone("""SELECT c.*, m.status AS source_status,
+            row = database.fetchone("""SELECT c.*, m.status AS source_status, q.content AS source_question,
                 json_extract(r.config_snapshot_json,'$.source_scope.purged') AS source_purged
                 FROM conversation c LEFT JOIN message m ON m.conversation_id=c.id AND m.id=?
-                LEFT JOIN ai_run r ON r.response_message_id=m.id
+                LEFT JOIN ai_run r ON r.response_message_id=m.id LEFT JOIN message q ON q.id=r.request_message_id
                 WHERE c.identity_id=? AND c.id=?""", (parent['source_id'], owner, parent['id']))
-            available = bool(row and not row['deleted_at'] and row['source_status'] == 'complete' and not row['source_purged'])
+            available = bool(row and not row['deleted_at'] and (row['source_status'] in ('complete','failed','canceled') if branch_origin else row['source_status'] == 'complete') and not row['source_purged'])
             title = conversation_title(database.connection, row) if available else '来源已不可用'
         else:
-            row = database.fetchone("""SELECT q.*, t.status AS source_status FROM learning_question_discussion q
+            row = database.fetchone("""SELECT q.*, t.status AS source_status, t.user_content AS source_question FROM learning_question_discussion q
                 LEFT JOIN learning_discussion_turn t ON t.discussion_id=q.id AND t.id=?
-                WHERE q.owner_id=? AND q.id=?""", (parent['source_id'], owner, parent['id']))
+                WHERE q.owner_id=? AND q.id=? AND NOT EXISTS (SELECT 1 FROM learning_hub_item h
+                    WHERE h.owner_id=q.owner_id AND h.source='discussion' AND h.item_id=q.id AND h.trashed=1)""", (parent['source_id'], owner, parent['id']))
             available = bool(row and not row['purged_at'] and row['source_status'] == 'succeeded')
             title = discussion_title(database.connection, row) if available else '来源已不可用'
-        result.append(dict(id=parent['id'], source_id=parent['source_id'], title=title, available=available))
+        result.append(dict(id=parent['id'], source_id=parent['source_id'], title=title, available=available,
+                           question=compact_title(row['source_question']) if available and row['source_question'] else None))
     return result
+
+
+def public_merge_points(db, owner, kind, merge, content):
+    """Only expose point citations for new merges. Old seeds keep their exact text."""
+    if not content:
+        return []
+    parents, grouped = merge.get('parents', []), {}
+    for ref in merge.get('references', []):
+        end = ref.get('end')
+        if not isinstance(end, int) or not 0 < end <= len(content) or len(parents) != 2:
+            return []
+        side = 0 if ref['side'] == 'left' else 1
+        parent = parents[side]
+        source_id = ref['id']
+        if kind == 'conversation':
+            # A fact quoted from a question opens the answer on that selected path.
+            row = db.fetchone("SELECT role FROM message WHERE conversation_id=? AND id=?", (parent['id'], source_id))
+            if row and row[0] == 'user':
+                row = db.fetchone("""WITH RECURSIVE path(a,q,prev) AS (
+                    SELECT response_message_id,request_message_id,json_extract(config_snapshot_json,'$.reply.parent_answer_id')
+                    FROM ai_run WHERE conversation_id=? AND response_message_id=? UNION
+                    SELECT r.response_message_id,r.request_message_id,json_extract(r.config_snapshot_json,'$.reply.parent_answer_id')
+                    FROM ai_run r JOIN path ON r.response_message_id=path.prev WHERE r.conversation_id=?)
+                    SELECT a FROM path WHERE q=?""", (parent['id'], parent['source_id'], parent['id'], source_id))
+                if row:
+                    source_id = row[0]
+        source, = public_merge_sources(db, owner, [dict(id=parent['id'], source_id=source_id)], kind)
+        grouped.setdefault(end, []).append(dict(**source, side=side))
+    start, result = 0, []
+    for end, refs in sorted(grouped.items()):
+        result.append(dict(text=content[start:end], references=refs))
+        start = end + 2
+    return result if start == len(content) + 2 else []

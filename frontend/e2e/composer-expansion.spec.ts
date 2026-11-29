@@ -11,7 +11,7 @@ test('room draft grows to four lines and survives full-screen editing, tools and
   expect((await page.request.put('/api/ai/provider', { data: { display_name: '输入检查', base_url: process.env.NAUTILUS_E2E_MOCK_PROVIDER_URL, model: 'mock-success', api_key: 'synthetic-composer-key', enabled: true, request_timeout_seconds: 20 } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   const input = page.getByLabel('输入学习问题', { exact: true });
   const composer = page.locator('.scene-composer');
   const expand = page.getByRole('button', { name: '展开全屏输入', exact: true });

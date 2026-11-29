@@ -63,7 +63,7 @@ function ProviderPages({fallback,onClose,onChanged}:{fallback:AiProvider|null;on
   const exit=()=>{if(target)back.current?.();else if(sorting)setSorting(false);else onClose();};
   return <><ComposerDrawer open onClose={exit} title="AI 提供方设置" className="provider-page sp-surface" layerClassName="provider-page-layer sp-surface">
     <div className="provider-list-page" hidden={!!target}>
-      <header className="provider-head"><button type="button" aria-label="关闭 AI 提供方设置" onClick={onClose}><ArrowLeft/></button><h2>模型提供方</h2>
+      <header className="provider-head"><button type="button" aria-label="关闭 AI 提供方设置" onClick={onClose}><ArrowLeft/></button><i className="provider-title-slash" aria-hidden="true"/><h2>模型提供方</h2>
         <button type="button" aria-label="统一内置工具" onClick={()=>setToolsOpen(true)}><Wrench/></button>
         <button type="button" aria-label={sorting?'完成排序':'排序提供方'} onClick={()=>{setQuery('');setSorting(!sorting);}}>{sorting?<Check/>:<ListOrdered/>}</button>
         <button type="button" aria-label="导入提供方" disabled={loading} onClick={()=>setSheet('import')}><ScanLine/></button>

@@ -25,7 +25,11 @@ MASKS = {"ai_run": {"snapshot": {}, "error_message": None},
     "context_snapshot": {"summary": "", "payload": {}},
     "conversation_title_run": {"snapshot": {}, "generated_title": None, "error_message": None},
     "conversation": {"title": ""}}
-ROOTS = {"material_root", "material_version", "coach_conversation", "plan_content", "learning_plan", "ordinary_answer"}
+ROOTS = {"material_root", "material_version", "coach_conversation", "ordinary_conversation", "plan_content", "learning_plan", "ordinary_answer"}
+
+
+def whole_chat(root, identifier):
+    return root.get("kind") in {"coach_conversation","ordinary_conversation"} and root.get("object_id")==identifier
 
 
 def fail(reason):
@@ -97,8 +101,10 @@ def _metadata(snapshot):
         result["branch_merge"] = {"parents": conversation._array(conversation._shape(
             {"id": conversation._id, "source_id": conversation._id}))(merge.get("parents"))}
         if "references" in merge:
-            result["branch_merge"]["references"] = conversation._array(conversation._shape(
-                {"side": conversation._enum("left", "right"), "id": conversation._id}))(merge["references"])
+            refs = conversation._array(conversation._shape(
+                {"side": conversation._enum("left", "right"), "id": conversation._id, "end": conversation._i},
+                optional={"end"}))(merge["references"])
+            result["branch_merge"]["references"] = [{"side": ref["side"], "id": ref["id"]} for ref in refs]
     if "source_history_message_ids" in snapshot:
         result["source_history_message_ids"] = conversation._array(conversation._id)(snapshot["source_history_message_ids"])
     return result
@@ -208,7 +214,7 @@ def _safe_source(body):
         if schema == 2:
             conversation._validate(kind, source)
         item = disposed.get(("conversation", source["id"]))
-        if item and source["title_source"] == "manual" and not source.get("merges") and item["lineage_path"][0] != dict(kind="coach_conversation", object_id=source["id"]):
+        if item and source["title_source"] == "manual" and not source.get("merges") and not whole_chat(item["lineage_path"][0], source["id"]):
             fail("manual_title_scope")
         return
     if source["error_kind"] == "content_purged":
@@ -247,7 +253,7 @@ def _safe_source(body):
             required.add(("context_snapshot", context["id"]))
         root = run_mask["lineage_path"][0]
         if (root["kind"] in {"material_root", "material_version"} and source["request_message_id"] is not None
-                or root == dict(kind="coach_conversation", object_id=source["conversation_id"])):
+                or whole_chat(root, source["conversation_id"])):
             required.add(("message", question["id"]))
         if required - disposed.keys():
             fail("incomplete_closure")
@@ -375,7 +381,7 @@ def _select(runtime, kind, source, schema, fences, prior=()):
         for key, path in _scope(runtime, fence).items():
             if key in records:
                 if (key[0]=='conversation' and source['title_source']=='manual'
-                        and path[0]!=dict(kind='coach_conversation',object_id=source['id'])):
+                        and not whole_chat(path[0],source['id'])):
                     continue
                 candidates[key].append(dict(source_table=key[0], key={"id": key[1]}, fields=sorted(MASKS[key[0]]),
                     purge_id=purge_id, purged_at=fence["created_at"], lineage_path=path))
@@ -394,7 +400,7 @@ def _check_authority(body, fences):
     if kind == "ordinary_answer" and ("ai_run", source["id"]) not in _disposed(body):
         snapshot = source["snapshot"]
         scope = snapshot.get("source_scope") or {}
-        direct = {("ordinary_answer", source["id"]), ("coach_conversation", source["conversation_id"])}
+        direct = {("ordinary_answer", source["id"]), ("coach_conversation", source["conversation_id"]), ("ordinary_conversation",source["conversation_id"])}
         direct.update(("material_root", identifier) for identifier in scope.get("material_ids", []))
         direct.update(("material_version", identifier) for identifier in scope.get("version_ids", []))
         plans = (snapshot.get("coach") or {}).get("inputs", {}).get("plans", [])
@@ -623,8 +629,8 @@ def project_authorized(runtime,c,revision,body,local_owner,known,disposed):
         if item and not item.get('unavailable_fields'):
             root = item["lineage_path"][0]
             material = root["kind"] in {"material_root", "material_version"}
-            whole = root == dict(kind="coach_conversation", object_id=cid)
-            values.update(title="新的学习对话" if material else "学习教练", title_source="placeholder", title_generated_at=None,
+            whole = whole_chat(root,cid)
+            values.update(title="新的学习对话" if material or root["kind"]=="ordinary_conversation" else "学习教练", title_source="placeholder", title_generated_at=None,
                 updated_at=item["purged_at"], title_revision=source["title_revision"] + int(material or whole))
             if whole:
                 values["deleted_at"] = item["purged_at"]

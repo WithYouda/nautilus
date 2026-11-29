@@ -16,7 +16,7 @@ async function setup(page: Page) {
   expect((await page.request.put(supportPath, { data: { expected_revision: support.revision, profile_id: 'openai_gpt56', default_choice: { mode: 'effort', effort: 'high' } } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '学习室', exact: true }).click();
-  await page.getByRole('button', { name: '新的学习 ＋', exact: true }).click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await expect(page.getByLabel('输入学习问题', { exact: true })).toBeEnabled();
   mkdirSync(out, { recursive: true });
   return supportPath;

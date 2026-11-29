@@ -13,7 +13,7 @@ from .learning_domain import DomainError
 from .learning_records import LearningRecords
 from .providers import ProviderError, build_provider
 from .verification import _clean_json, _failure_code, VERIFICATION_FAILURE_MESSAGES
-from .verification_help import submission_help_context
+from .verification_help import submission_help_context, shown_question_help
 
 
 class PracticeCreate(BaseModel):
@@ -168,6 +168,24 @@ class PracticeService:
             item.update(result=json.loads(saved['result_json'] or 'null') if available else None, reason=reason_text(saved['reason']),
                         provider_name=saved['provider_name'] if available else None, model=saved['model'] if available else None)
             result['runs'].append(item)
+        runs = {item['id']: item for item in result['runs']}
+        for attempt in result['attempts']:
+            shown = []
+            for record in (attempt['condition'] or {}).get('records', []):
+                if not record.get('displayed_at'):
+                    continue
+                if record['kind'] == 'hint':
+                    run = runs.get(record['run_id'])
+                    text = (run['result'] or {}).get('text') if run and not run['purged_at'] else None
+                    if text:
+                        shown.append(dict(kind='hint', text=text, displayed_at=record['displayed_at']))
+                elif record['kind'] in ('discussion_reply', 'reference_answer'):
+                    source_id = record['run_id'].removeprefix(record['kind'] + ':')
+                    item = shown_question_help(c, owner, row['verification_id'], row['question_id'],
+                        dict(record, turn_id=source_id, evaluation_id=source_id))
+                    if item:
+                        shown.append(item)
+            attempt['shown_help'] = shown
         return result
 
     def get(self, identity, practice_id):
@@ -332,7 +350,8 @@ class PracticeService:
                 for record in observed['records']:
                     if record.get('question_id') == row['question_id']:
                         records.append(dict(run_id=record['kind'] + ':' + record.get('turn_id', record.get('evaluation_id', '')),
-                            kind=record['kind'], provided_at=record.get('provided_at'), displayed_at=record.get('displayed_at')))
+                            kind=record['kind'], provided_at=record.get('provided_at'), displayed_at=record.get('displayed_at'),
+                            **({'displayed_characters': record['displayed_characters']} if 'displayed_characters' in record else {})))
             retry = c.execute('SELECT 1 FROM learning_practice_attempt WHERE owner_id=? AND practice_id=?', (owner,practice_id)).fetchone()
             condition = dict(user_report=payload.evidence_condition, evidence_condition='with_materials' if records else payload.evidence_condition,
                 attempt_kind='same_question_retry' if retry else row['requested_kind'],captured_at=utc_timestamp(),records=records)
