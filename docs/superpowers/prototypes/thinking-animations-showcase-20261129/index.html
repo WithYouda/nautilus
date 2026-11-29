@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 思考过程标识动画专项展示</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #dde5ee;
+    --ink: #16202a;
+    --ink-2: #425466;
+    --muted: #728597;
+    --red: #d73520;
+    --red-bright: #ef442d;
+    --slate: #25557a;
+    --claude: #d97757;
+    --pill-shadow: 0 1px 2px rgba(20, 38, 54, 0.08), 0 6px 18px rgba(20, 38, 54, 0.09);
+    --card-shadow: 0 2px 6px rgba(18, 36, 54, 0.04), 0 12px 30px rgba(18, 36, 54, 0.055);
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+  }
+  body.is-night {
+    --bg: #0f1621;
+    --surface: #162130;
+    --surface-2: #111a27;
+    --border: rgba(255, 255, 255, 0.09);
+    --ink: #eef4fa;
+    --ink-2: #bfd0e0;
+    --muted: #8296aa;
+    --pill-shadow: 0 2px 8px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.34);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background 220ms ease, color 220ms ease;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 22px 64px;
+  }
+
+  /* Header & Global Toolbar */
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    padding-bottom: 20px;
+    border-bottom: 1.5px solid var(--border);
+    margin-bottom: 26px;
+  }
+  .hero-title-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .brand-slashes {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .brand-slashes i {
+    display: block;
+    width: 4.5px;
+    height: 22px;
+    transform: skewX(-16deg);
+  }
+  .brand-slashes i.r { background: var(--red-bright); }
+  .brand-slashes i.b { background: var(--slate); }
+  .hero h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 760;
+    letter-spacing: -0.015em;
+  }
+  .hero p {
+    margin: 7px 0 0;
+    font-size: 13.5px;
+    color: var(--ink-2);
+    max-width: 660px;
+    line-height: 1.6;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg-group {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg-btn {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: background 150ms, color 150ms;
+  }
+  .seg-btn.is-on {
+    background: var(--slate);
+    color: #ffffff;
+  }
+  body.is-night .seg-btn.is-on {
+    background: #2b699e;
+  }
+  .tool-pill {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 620;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 140ms, background 140ms;
+  }
+  .tool-pill:hover { border-color: var(--slate); }
+  .tool-pill.is-accent {
+    background: var(--red);
+    border-color: var(--red);
+    color: #ffffff;
+  }
+
+  /* Section Headings */
+  .sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 28px 0 14px;
+  }
+  .sec-head-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--red-bright);
+    letter-spacing: 0.06em;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 720;
+  }
+  .sec-note {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  /* Frame-Strip Anatomy Banner for Claude Classic 9-Frame Thinking */
+  .anatomy-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2.5px solid var(--claude);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+    box-shadow: var(--card-shadow);
+  }
+  .anatomy-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .anatomy-top strong {
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge-clay {
+    font-size: 11px;
+    font-weight: 650;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(217, 119, 87, 0.14);
+    color: #b85535;
+  }
+  body.is-night .badge-clay {
+    color: #f09c7e;
+    background: rgba(217, 119, 87, 0.22);
+  }
+  .frame-strip {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .frame-cell {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 140ms, transform 140ms, background 140ms;
+  }
+  .frame-cell.is-now {
+    border-color: var(--claude);
+    background: rgba(217, 119, 87, 0.09);
+    transform: translateY(-2px);
+  }
+  .frame-cell svg {
+    width: 42px;
+    height: 42px;
+    display: block;
+  }
+  .frame-cell span {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .frame-cell.is-now span {
+    color: var(--claude);
+    font-weight: 700;
+  }
+
+  /* Animation Card Grid */
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .anim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--card-shadow);
+    position: relative;
+    transition: border-color 160ms, transform 180ms ease;
+  }
+  .anim-card:hover {
+    border-color: rgba(37, 85, 122, 0.36);
+  }
+  .anim-card.is-claude {
+    border-top: 2.5px solid var(--claude);
+  }
+  .anim-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .anim-card-head h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 720;
+    color: var(--ink);
+  }
+  .anim-card-head small {
+    display: block;
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .tag-pill {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 650;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+  }
+
+  /* Hero Large 84px Inspection Stage */
+  .hero-stage {
+    height: 118px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(37, 85, 122, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(37, 85, 122, 0.045) 1px, transparent 1px);
+    background-size: 16px 16px;
+    pointer-events: none;
+  }
+  .hero-stage svg {
+    width: 78px;
+    height: 78px;
+    display: block;
+    position: relative;
+    z-index: 2;
+    overflow: visible;
+  }
+
+  /* Real 1:1 Learning Room S3 Pill Preview */
+  .pill-demo-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pill-demo-label {
+    font-size: 10.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .s3-pill {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px 6px 9px;
+    border-radius: 4px;
+    background: var(--surface);
+    box-shadow: var(--pill-shadow);
+    font-size: 12.5px;
+    font-weight: 620;
+  }
+  .s3-pill .mini-slot {
+    width: 19px;
+    height: 19px;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .s3-pill .mini-slot svg {
+    width: 19px;
+    height: 19px;
+    display: block;
+    overflow: visible;
+  }
+  .s3-pill .think-txt {
+    background: linear-gradient(105deg, #2b4a62 0%, #2b4a62 34%, #d73520 48%, #528ec2 58%, #2b4a62 72%, #2b4a62 100%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: txtSweep 2.1s linear infinite;
+  }
+  body.is-night .s3-pill .think-txt {
+    background: linear-gradient(105deg, #c2d9ec 0%, #c2d9ec 34%, #ff8268 48%, #6fc2ff 58%, #c2d9ec 72%, #c2d9ec 100%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  @keyframes txtSweep {
+    0% { background-position: 120% 0; }
+    100% { background-position: -120% 0; }
+  }
+
+  .anim-desc {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 1020px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .frame-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .grid-4 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div>
+      <div class="hero-title-row">
+        <span class="brand-slashes" aria-hidden="true"><i class="r"></i><i class="b"></i></span>
+        <h1>思考过程标识动画专项展示</h1>
+      </div>
+      <p>
+        所有动画均为<strong>真实形变与结构重构动画</strong>（射线生长/收束、星芒拆解化点环、折成 3D 旋转线球、花瓣解构编织、鲸尾跃浪等），彻底摒弃「静态图标整体打转」。下方每张卡片同时提供 <strong>78px 放大细看台</strong> 与 <strong>19px 学习室实景胶囊</strong>。
+      </p>
+    </div>
+
+    <div class="toolbar">
+      <div class="seg-group" id="claudeStepGroup" title="切换 Claude 逐帧定格质感或丝滑插值">
+        <button type="button" class="seg-btn is-on" data-cel="step">Claude 原版 90ms 定格韵律</button>
+        <button type="button" class="seg-btn" data-cel="smooth">60fps 丝滑插值</button>
+      </div>
+      <div class="seg-group" id="speedGroup">
+        <button type="button" class="seg-btn" data-speed="0.45">0.45× 慢放</button>
+        <button type="button" class="seg-btn is-on" data-speed="1">1× 原速</button>
+        <button type="button" class="seg-btn" data-speed="1.5">1.5×</button>
+      </div>
+      <button type="button" class="tool-pill" id="playToggleBtn">暂停观察</button>
+      <button type="button" class="tool-pill" id="themeToggleBtn">切换黑夜背景</button>
+    </div>
+  </header>
+
+  <!-- SECTION 1: CLAUDE REAL OFFICIAL KINETIC ANATOMY -->
+  <div class="sec-head">
+    <div class="sec-head-left">
+      <span class="sec-num">01</span>
+      <h2>Claude 官方思考动画还原（4 种真实形态机制）</h2>
+    </div>
+    <span class="sec-note">还原 Claude 经典星芒的真实结构形变：从圆籽吐出 12 道不规则有机射线、化点环、波浪伸展与折环翻转</span>
+  </div>
+
+  <!-- 9-Frame Strip Breakdown -->
+  <section class="anatomy-card" aria-label="Claude 经典 9 帧思考形变拆解">
+    <div class="anatomy-top">
+      <strong>
+        Claude 经典「思考中」9 帧形变拆解
+        <span class="badge-clay">每帧 90ms · 圆籽 → 短芒 → 全绽放 → 回收成花苞</span>
+      </strong>
+      <span class="sec-note" id="frameIndicator">当前高亮：第 1 / 9 帧</span>
+    </div>
+    <div class="frame-strip" id="claudeFrameStrip"></div>
+  </section>
+
+  <section class="grid-4" id="claudeGrid">
+    <!-- Claude 1: Classic 9-frame Thinking Bloom -->
+    <article class="anim-card is-claude" data-anim-id="claude-bloom">
+      <div class="anim-card-head">
+        <div>
+          <h3>Claude · 经典星芒绽放</h3>
+          <small>Thinking · 原版核心思考动效</small>
+        </div>
+        <span class="tag-pill">推荐</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="claude-bloom" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="claude-bloom" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">中心圆籽猛然吐出 12 道长短不一的手绘感陶红射线，完整绽放停顿一拍后再顺势收束成褶皱花苞。</p>
+    </article>
+
+    <!-- Claude 2: Shimmer Dot-Ring Detach -->
+    <article class="anim-card is-claude" data-anim-id="claude-shimmer">
+      <div class="anim-card-head">
+        <div>
+          <h3>Claude · 星芒化点环</h3>
+          <small>Shimmer · 射线脱离重组</small>
+        </div>
+        <span class="tag-pill">官方态</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="claude-shimmer" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="claude-shimmer" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">12 道射线根部脱离中心、收缩成 12 颗悬浮圆点围成空心星环闪烁流转，再同时向心射回聚拢成星芒。</p>
+    </article>
+
+    <!-- Claude 3: Writing Ray Wave -->
+    <article class="anim-card is-claude" data-anim-id="claude-wave">
+      <div class="anim-card-head">
+        <div>
+          <h3>Claude · 射线波浪律动</h3>
+          <small>Writing · 逐束独立伸展</small>
+        </div>
+        <span class="tag-pill">官方态</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="claude-wave" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="claude-wave" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">每根射线按相位沿圆周依次拉长、回缩并伴随轻微摇摆，像一朵正在呼吸吐纳的有机星火。</p>
+    </article>
+
+    <!-- Claude 4: Orbiting 3D Ring Fold -->
+    <article class="anim-card is-claude" data-anim-id="claude-orbit">
+      <div class="anim-card-head">
+        <div>
+          <h3>Claude · 星芒折环翻转</h3>
+          <small>Orbiting · 收束成 3D 线球</small>
+        </div>
+        <span class="tag-pill">官方态</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="claude-orbit" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="claude-orbit" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">放射状星芒骤然弯曲首尾相连，折成三道交错翻滚的立体手绘轨迹环，旋转一周后再次弹开成星芒。</p>
+    </article>
+  </section>
+
+  <!-- SECTION 2: OTHER MAJOR AI MODELS — TRUE STRUCTURAL MORPH ANIMATIONS -->
+  <div class="sec-head" style="margin-top:38px">
+    <div class="sec-head-left">
+      <span class="sec-num">02</span>
+      <h2>其余主流大模型原创结构形变动画（同样拒绝静态打转）</h2>
+    </div>
+    <span class="sec-note">按各模型几何基因原创逐件形变：花瓣拆解重织、鲸尾跃浪、四星裂变、三臂折纸、黑洞吸积与红蓝棱镜</span>
+  </div>
+
+  <section class="grid-4" id="modelsGrid">
+    <!-- OpenAI -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>OpenAI · 六瓣解构编织</h3>
+          <small>6 枚独立花瓣向外绽开再交错锁合</small>
+        </div>
+        <span class="tag-pill">GPT</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="openai-weave" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="openai-weave" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">六枚交织环瓣各自向外扩张并逐片沿轨迹描线编织，随后同步收紧咬合成标志性六角花结。</p>
+    </article>
+
+    <!-- DeepSeek -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>DeepSeek · 鲸尾跃浪</h3>
+          <small>鲸身弯曲破浪 + 水花与声呐</small>
+        </div>
+        <span class="tag-pill">DeepSeek</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="deepseek-leap" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="deepseek-leap" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">钴蓝鲸身沿抛物线破浪跃出、尾鳍柔性摆动，同时向上喷出三粒跃动水珠与层层扩散的声呐波弧。</p>
+    </article>
+
+    <!-- Gemini -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>Gemini · 四星裂变聚光</h3>
+          <small>四芒星液态分裂成四色星粒再聚合</small>
+        </div>
+        <span class="tag-pill">Gemini</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="gemini-split" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="gemini-split" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">四芒星尖先锐化收缩，随即裂变为蓝绿黄红四颗星芒沿弧线交错回旋，再以高光闪合回完整四芒星。</p>
+    </article>
+
+    <!-- Qwen -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>通义千问 · 三臂折纸锁合</h3>
+          <small>3 枚等距棱臂展开、翻折并咬合</small>
+        </div>
+        <span class="tag-pill">Qwen</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="qwen-fold" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="qwen-fold" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">构成六角星的三枚靛蓝棱臂同时向外散开、旋转 120° 逐层折入中心，像精密机械折纸反复开合。</p>
+    </article>
+
+    <!-- Grok -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>Grok · 视界坍缩斜刃</h3>
+          <small>引力环聚能坍缩 + 斜向光刃劈穿</small>
+        </div>
+        <span class="tag-pill">Grok</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="grok-slash" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="grok-slash" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">偏心圆环像黑洞吸积盘先向奇点蓄力收拢，紧接着一道锐利斜刃划破圆环并激起轨道光点绕行。</p>
+    </article>
+
+    <!-- Kimi -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>Kimi · 蓝星轨笔绘形</h3>
+          <small>亮蓝星点弹跳绘出折线再跃升点亮</small>
+        </div>
+        <span class="tag-pill">Kimi</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="kimi-trace" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="kimi-trace" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">一束亮蓝星点沿 K 字双折臂高速勾勒描边，在转角处弹性回弹并跃至右上角绽放星辉。</p>
+    </article>
+
+    <!-- Claude New Dots (WorkingMark style) -->
+    <article class="anim-card is-claude">
+      <div class="anim-card-head">
+        <div>
+          <h3>Claude · 陶红浮珠</h3>
+          <small>4 颗有机飘移暖橙液珠</small>
+        </div>
+        <span class="tag-pill">2026 新版</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="claude-dots" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="claude-dots" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">参考 Claude Desktop 新版散点思路：4 颗大小各异的陶红液珠在中心轻盈交错、时聚时散、柔和呼吸。</p>
+    </article>
+
+    <!-- Nautilus Signature -->
+    <article class="anim-card">
+      <div class="anim-card-head">
+        <div>
+          <h3>学海无涯 · 红蓝双刃棱镜</h3>
+          <small>品牌专属 · 双斜刃切开棱镜光核</small>
+        </div>
+        <span class="tag-pill">本品专属</span>
+      </div>
+      <div class="hero-stage"><svg data-canvas="nautilus-prism" viewBox="0 0 64 64"></svg></div>
+      <div class="pill-demo-wrap">
+        <div class="pill-demo-label"><span>学习室实景（19px）</span><span>S3 素白柔影</span></div>
+        <div class="s3-pill">
+          <span class="mini-slot"><svg data-canvas="nautilus-prism" viewBox="0 0 64 64"></svg></span>
+          <span class="think-txt">正在思考 · 4.2s</span>
+        </div>
+      </div>
+      <p class="anim-desc">朱红与钢蓝两道锐利几何斜刃向两侧滑动展开，露出中央脉动的菱形棱镜光核，再顺势剪切合拢。</p>
+    </article>
+  </section>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const CLAY = "#D97757";
+  const CX = 32, CY = 32;
+
+  /* Deterministic organic ray specs for original Claude-style 12-ray starburst
+     (slightly irregular angles, widths & outer reach for hand-drawn warmth, 100% original math) */
+  const RAYS = [
+    { a: -92, len: 24.8, w0: 2.3, w1: 1.55, ph: 0.0 },
+    { a: -61, len: 22.6, w0: 2.6, w1: 1.85, ph: 0.5 },
+    { a: -32, len: 24.0, w0: 2.2, w1: 1.45, ph: 1.1 },
+    { a: -4,  len: 21.8, w0: 2.5, w1: 1.70, ph: 1.7 },
+    { a: 26,  len: 24.6, w0: 2.4, w1: 1.60, ph: 2.3 },
+    { a: 57,  len: 23.0, w0: 2.7, w1: 1.90, ph: 2.9 },
+    { a: 88,  len: 25.0, w0: 2.2, w1: 1.50, ph: 3.5 },
+    { a: 118, len: 22.4, w0: 2.5, w1: 1.75, ph: 4.1 },
+    { a: 147, len: 24.2, w0: 2.3, w1: 1.55, ph: 4.7 },
+    { a: 176, len: 23.4, w0: 2.6, w1: 1.70, ph: 5.2 },
+    { a: 208, len: 22.8, w0: 2.2, w1: 1.45, ph: 5.7 },
+    { a: 239, len: 24.4, w0: 2.5, w1: 1.80, ph: 6.1 },
+  ];
+
+  function el(tag, attrs = {}) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  }
+
+  /* Build a single organic tapered ray polygon from inner radius rIn to outer radius rOut */
+  function rayPathD(angDeg, rIn, rOut, wIn, wOut) {
+    const rad = (angDeg * Math.PI) / 180;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const px = -s, py = c;
+    const x0 = CX + c * rIn,  y0 = CY + s * rIn;
+    const x1 = CX + c * rOut, y1 = CY + s * rOut;
+    const tipX = CX + c * (rOut + wOut * 0.65), tipY = CY + s * (rOut + wOut * 0.65);
+    return `M ${(x0 + px * wIn).toFixed(2)} ${(y0 + py * wIn).toFixed(2)} `
+         + `L ${(x1 + px * wOut).toFixed(2)} ${(y1 + py * wOut).toFixed(2)} `
+         + `Q ${tipX.toFixed(2)} ${tipY.toFixed(2)} ${(x1 - px * wOut).toFixed(2)} ${(y1 - py * wOut).toFixed(2)} `
+         + `L ${(x0 - px * wIn).toFixed(2)} ${(y0 - py * wIn).toFixed(2)} Z`;
+  }
+
+  /* Build organic slightly-imperfect central seed blob */
+  function seedBlobD(radius, ruffle = 0, rot = 0) {
+    const pts = 18;
+    let d = "";
+    for (let i = 0; i < pts; i++) {
+      const th = (i / pts) * Math.PI * 2 + rot;
+      const bump = 1 + ruffle * Math.sin(i * 4.5 + 0.6) + 0.05 * Math.cos(i * 3);
+      const r = radius * bump;
+      const x = CX + Math.cos(th) * r;
+      const y = CY + Math.sin(th) * r;
+      d += (i === 0 ? "M " : "L ") + x.toFixed(2) + " " + y.toFixed(2) + " ";
+    }
+    return d + "Z";
+  }
+
+  /* 9-frame keyframe profile matching authentic Claude thinking cadence:
+     F0: compact seed -> F1: short burst -> F2: mid bloom -> F3-4: full wide starburst -> F5-6: retracting -> F7: short stubs -> F8: ruffled berry */
+  const CLAUDE_9_FRAMES = [
+    { coreR: 6.4, ruffle: 0.04, rayReach: 0.00, rot: -6,  wScale: 0.80, jitter: 0.0 }, // 1: seed
+    { coreR: 7.4, ruffle: 0.06, rayReach: 0.56, rot: -2,  wScale: 0.94, jitter: 0.6 }, // 2: burst out
+    { coreR: 8.6, ruffle: 0.05, rayReach: 0.80, rot: 2,   wScale: 1.00, jitter: 0.9 }, // 3: expanding
+    { coreR: 9.0, ruffle: 0.04, rayReach: 1.02, rot: 5,   wScale: 1.04, jitter: 1.2 }, // 4: peak bloom
+    { coreR: 9.0, ruffle: 0.04, rayReach: 1.00, rot: 9,   wScale: 1.02, jitter: -0.9}, // 5: peak hold + subtle twist
+    { coreR: 8.4, ruffle: 0.06, rayReach: 0.78, rot: 12,  wScale: 0.98, jitter: 0.5 }, // 6: pulling in
+    { coreR: 8.2, ruffle: 0.07, rayReach: 0.72, rot: 15,  wScale: 0.96, jitter: -0.6}, // 7: retracting
+    { coreR: 7.2, ruffle: 0.09, rayReach: 0.50, rot: 18,  wScale: 0.90, jitter: 0.4 }, // 8: short stubs
+    { coreR: 7.6, ruffle: 0.16, rayReach: 0.08, rot: 20,  wScale: 0.82, jitter: 0.0 }, // 9: ruffled berry core
+  ];
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(t) { return t * t * (3 - 2 * t); }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  function drawClaudeBloomInto(svg, frameFloat, discrete = false) {
+    if (!svg._built) {
+      svg._built = true;
+      svg._core = el("path", { fill: CLAY });
+      svg._rays = RAYS.map(() => el("path", { fill: CLAY }));
+      svg.appendChild(svg._core);
+      svg._rays.forEach(p => svg.appendChild(p));
+    }
+    const n = CLAUDE_9_FRAMES.length;
+    const fWrap = ((frameFloat % n) + n) % n;
+    const i0 = Math.floor(fWrap);
+    const i1 = (i0 + 1) % n;
+    const frac = discrete ? 0 : smoothstep(fWrap - i0);
+    const a = CLAUDE_9_FRAMES[i0], b = CLAUDE_9_FRAMES[i1];
+
+    const coreR = lerp(a.coreR, b.coreR, frac);
+    const ruffle = lerp(a.ruffle, b.ruffle, frac);
+    const reach = lerp(a.rayReach, b.rayReach, frac);
+    const rot = lerp(a.rot, b.rot, frac);
+    const wScale = lerp(a.wScale, b.wScale, frac);
+    const jit = lerp(a.jitter, b.jitter, frac);
+
+    svg._core.setAttribute("d", seedBlobD(coreR, ruffle, (rot * Math.PI) / 180));
+    RAYS.forEach((r, idx) => {
+      const p = svg._rays[idx];
+      if (reach <= 0.04) {
+        p.setAttribute("opacity", "0");
+        return;
+      }
+      const rayVar = 1 + 0.10 * Math.sin(idx * 2.1 + jit);
+      const rOut = coreR * 0.72 + (r.len - coreR * 0.52) * reach * rayVar;
+      const rIn = Math.max(1.5, coreR * 0.35);
+      p.setAttribute("opacity", String(clamp01((reach - 0.04) * 3)));
+      p.setAttribute("d", rayPathD(r.a + rot + jit * (idx % 2 === 0 ? 1.4 : -1.2), rIn, rOut, r.w0 * wScale, r.w1 * wScale));
+    });
+  }
+
+  /* Render static 9-frame anatomy strip */
+  const stripEl = document.getElementById("claudeFrameStrip");
+  const stripCells = CLAUDE_9_FRAMES.map((_, idx) => {
+    const cell = document.createElement("div");
+    cell.className = "frame-cell";
+    const s = el("svg", { viewBox: "0 0 64 64" });
+    drawClaudeBloomInto(s, idx, true);
+    const lbl = document.createElement("span");
+    lbl.textContent = `F${idx + 1}`;
+    cell.appendChild(s);
+    cell.appendChild(lbl);
+    stripEl.appendChild(cell);
+    return cell;
+  });
+
+  /* =========================================================
+     12 PROCEDURAL MORPHING RENDERERS (ALL STRUCTURAL, ZERO STATIC SPIN)
+     ========================================================= */
+  const renderers = {
+    "claude-bloom"(svg, tSec, opts) {
+      // 9 frames @ 90ms = 0.81s cycle
+      const fFloat = (tSec / 0.09);
+      drawClaudeBloomInto(svg, fFloat, opts.celStep);
+    },
+
+    "claude-shimmer"(svg, tSec, opts) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._core = el("path", { fill: CLAY });
+        svg._rays = RAYS.map(() => el("path", { fill: CLAY }));
+        svg.appendChild(svg._core);
+        svg._rays.forEach(p => svg.appendChild(p));
+      }
+      // 15-frame cycle @ 105ms = 1.575s: starburst -> detach outward into 12 floating sparks -> orbit & shimmer -> shoot back in!
+      const rawPhase = (tSec / 1.575) % 1;
+      const phase = opts.celStep ? Math.floor(rawPhase * 15) / 15 : rawPhase;
+      let detach = 0;
+      if (phase < 0.22) detach = smoothstep(phase / 0.22);
+      else if (phase < 0.78) detach = 1;
+      else detach = 1 - smoothstep((phase - 0.78) / 0.22);
+
+      const coreScale = Math.max(0, 1 - detach * 1.45);
+      svg._core.setAttribute("opacity", String(clamp01(coreScale)));
+      if (coreScale > 0.01) svg._core.setAttribute("d", seedBlobD(8.4 * coreScale, 0.05, phase * 1.2));
+
+      const orbitSpin = phase * 55;
+      RAYS.forEach((r, idx) => {
+        const p = svg._rays[idx];
+        const rIn = lerp(3.0, 20.5, detach);
+        const rOut = lerp(r.len, 22.8, detach);
+        const w0 = lerp(r.w0, 1.85, detach);
+        const w1 = lerp(r.w1, 1.85, detach);
+        const waveGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 4 - idx * 0.65));
+        p.setAttribute("opacity", String(lerp(1, waveGlow, detach)));
+        p.setAttribute("d", rayPathD(r.a + orbitSpin, rIn, rOut, w0, w1));
+      });
+    },
+
+    "claude-wave"(svg, tSec, opts) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._core = el("path", { fill: CLAY });
+        svg._rays = RAYS.map(() => el("path", { fill: CLAY }));
+        svg.appendChild(svg._core);
+        svg._rays.forEach(p => svg.appendChild(p));
+      }
+      // 8-frame organic traveling wave where each ray independently stretches & shrinks
+      const rawPhase = (tSec / 0.76) % 1;
+      const phase = opts.celStep ? Math.floor(rawPhase * 8) / 8 : rawPhase;
+      const wAng = phase * Math.PI * 2;
+      svg._core.setAttribute("d", seedBlobD(8.5 + Math.sin(wAng) * 0.8, 0.07, wAng * 0.25));
+      RAYS.forEach((r, idx) => {
+        const wave = Math.sin(wAng - (idx / RAYS.length) * Math.PI * 2);
+        const wave2 = Math.cos(wAng * 2 + idx * 1.3) * 0.12;
+        const lenFactor = 0.72 + 0.34 * (0.5 + 0.5 * wave) + wave2;
+        const angWiggle = Math.cos(wAng - idx * 0.55) * 4.2;
+        const rOut = 9.5 + (r.len - 8.5) * lenFactor;
+        svg._rays[idx].setAttribute("d", rayPathD(r.a + angWiggle, 2.8, rOut, r.w0 * 0.96, r.w1 * (0.85 + 0.25 * lenFactor)));
+      });
+    },
+
+    "claude-orbit"(svg, tSec, opts) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._core = el("path", { fill: CLAY });
+        svg._rays = RAYS.map(() => el("path", { fill: CLAY }));
+        svg._outerRing = el("circle", { cx: CX, cy: CY, r: 22.5, fill: "none", stroke: CLAY, "stroke-width": 2.9 });
+        svg._hoop1 = el("ellipse", { cx: CX, cy: CY, rx: 22.5, ry: 9, fill: "none", stroke: CLAY, "stroke-width": 2.6 });
+        svg._hoop2 = el("ellipse", { cx: CX, cy: CY, rx: 22.5, ry: 9, fill: "none", stroke: CLAY, "stroke-width": 2.4 });
+        svg.appendChild(svg._core);
+        svg._rays.forEach(p => svg.appendChild(p));
+        svg.appendChild(svg._outerRing);
+        svg.appendChild(svg._hoop1);
+        svg.appendChild(svg._hoop2);
+      }
+      // 18-frame cycle @ 105ms = 1.89s: starburst curls into 3D orbital globe -> tumbles -> snaps open into starburst!
+      const rawPhase = (tSec / 1.89) % 1;
+      const phase = opts.celStep ? Math.floor(rawPhase * 18) / 18 : rawPhase;
+      let fold = 0;
+      if (phase < 0.22) fold = 0;
+      else if (phase < 0.38) fold = smoothstep((phase - 0.22) / 0.16);
+      else if (phase < 0.76) fold = 1;
+      else if (phase < 0.90) fold = 1 - smoothstep((phase - 0.76) / 0.14);
+      else fold = 0;
+
+      // Starburst retracts as hoops materialize
+      const starVis = clamp01(1 - fold * 1.15);
+      svg._core.setAttribute("opacity", String(starVis));
+      svg._core.setAttribute("d", seedBlobD(8.5 * (1 - fold * 0.45), 0.05, phase * 2));
+      RAYS.forEach((r, idx) => {
+        const p = svg._rays[idx];
+        p.setAttribute("opacity", String(starVis));
+        const rOut = lerp(r.len, 22, fold);
+        const rIn = lerp(2.8, 12, fold);
+        p.setAttribute("d", rayPathD(r.a + fold * 48, rIn, rOut, r.w0 * (1 - fold * 0.35), r.w1));
+      });
+
+      // 3D tumbling orbital hoops
+      const hoopOp = clamp01((fold - 0.12) * 1.25);
+      const tumble = (phase - 0.30) * Math.PI * 3.2;
+      svg._outerRing.setAttribute("opacity", String(hoopOp));
+      svg._outerRing.setAttribute("r", (22.2 * (0.72 + 0.28 * fold)).toFixed(2));
+      svg._hoop1.setAttribute("opacity", String(hoopOp * 0.95));
+      svg._hoop1.setAttribute("ry", Math.max(2.2, Math.abs(Math.cos(tumble)) * 21.5).toFixed(2));
+      svg._hoop1.setAttribute("transform", `rotate(${(32 + phase * 180).toFixed(1)} ${CX} ${CY})`);
+      svg._hoop2.setAttribute("opacity", String(hoopOp * 0.85));
+      svg._hoop2.setAttribute("ry", Math.max(2.2, Math.abs(Math.sin(tumble + 0.8)) * 20.5).toFixed(2));
+      svg._hoop2.setAttribute("transform", `rotate(${(-44 - phase * 140).toFixed(1)} ${CX} ${CY})`);
+    },
+
+    "openai-weave"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._g = el("g");
+        svg._petals = [];
+        for (let i = 0; i < 6; i++) {
+          const p = el("path", {
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": 3.1,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            d: "M 27 32 L 27 16.5 A 7.6 7.6 0 0 1 40.2 11.4 L 46.8 15.2 A 7.6 7.6 0 0 1 43.0 29.4 L 35.5 33.7",
+          });
+          svg._g.appendChild(p);
+          svg._petals.push(p);
+        }
+        svg._core = el("polygon", { fill: "none", stroke: "currentColor", "stroke-width": 1.6, opacity: 0.35 });
+        svg.appendChild(svg._g);
+        svg.appendChild(svg._core);
+      }
+      const p = (tSec / 2.6) % 1;
+      // Bloom outward (0..0.38), weave dash-trace sequentially (0.38..0.72), snap tight (0.72..1.0)
+      const bloom = Math.sin(p * Math.PI);
+      const twist = p * 60 + Math.sin(p * Math.PI * 2) * 14;
+      svg._g.setAttribute("transform", `rotate(${twist.toFixed(1)} ${CX} ${CY})`);
+
+      svg._petals.forEach((pt, idx) => {
+        const baseA = idx * 60;
+        const radial = bloom * 4.4 * (0.75 + 0.25 * Math.sin(p * Math.PI * 2 - idx * 0.9));
+        const rad = ((baseA - 30) * Math.PI) / 180;
+        const dx = Math.cos(rad) * radial;
+        const dy = Math.sin(rad) * radial;
+        pt.setAttribute("transform", `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${baseA} ${CX} ${CY})`);
+
+        // Sequential luminous weave along each petal
+        const seg = ((p * 2 - idx * 0.08) % 1 + 1) % 1;
+        const drawLen = 58 * (0.62 + 0.38 * Math.sin(seg * Math.PI));
+        pt.setAttribute("stroke-dasharray", `${drawLen.toFixed(1)} 18`);
+        pt.setAttribute("stroke-dashoffset", (-seg * 36).toFixed(1));
+      });
+
+      // Breathing inner hexagon
+      const hr = 5.4 + bloom * 3.8;
+      const hexPts = Array.from({ length: 6 }, (_, i) => {
+        const a = ((i * 60 + twist) * Math.PI) / 180;
+        return `${(CX + Math.cos(a) * hr).toFixed(1)},${(CY + Math.sin(a) * hr).toFixed(1)}`;
+      }).join(" ");
+      svg._core.setAttribute("points", hexPts);
+      svg._core.setAttribute("opacity", (0.2 + bloom * 0.45).toFixed(2));
+    },
+
+    "deepseek-leap"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._waveBack = el("path", { fill: "none", stroke: "rgba(77,107,254,0.28)", "stroke-width": 2.2, "stroke-linecap": "round" });
+        svg._waveFront = el("path", { fill: "none", stroke: "#4D6BFE", "stroke-width": 2.4, "stroke-linecap": "round" });
+        svg._whaleG = el("g");
+        svg._body = el("path", { fill: "#4D6BFE" });
+        svg._eye = el("circle", { r: 1.7, fill: "#ffffff" });
+        svg._whaleG.appendChild(svg._body);
+        svg._whaleG.appendChild(svg._eye);
+        svg._drops = [0, 1, 2].map(() => el("circle", { fill: "#6f8bff" }));
+        svg._sonar = el("path", { fill: "none", stroke: "#4D6BFE", "stroke-width": 1.6, "stroke-linecap": "round" });
+        svg.appendChild(svg._waveBack);
+        svg.appendChild(svg._sonar);
+        svg.appendChild(svg._whaleG);
+        svg._drops.forEach(d => svg.appendChild(d));
+        svg.appendChild(svg._waveFront);
+      }
+      const p = (tSec / 1.9) % 1;
+      const ang = p * Math.PI * 2;
+      const leapY = -Math.sin(ang) * 7.2;
+      const pitch = -Math.cos(ang) * 20;
+      const tailWag = Math.sin(ang * 2 + 0.5) * 4.5;
+
+      // Dynamic articulated whale body + flexing tail fluke
+      const ty = 34 + tailWag * 0.6;
+      const bodyD = `M 19 36 C 19 25 29 20 39 22 C 46 23.5 50 28 50 33.5 C 50 39.5 43.5 43 34 43 `
+                  + `C 26.5 43 22 40 18.5 37.5 C 14.5 39.5 11.5 ${(ty + 5).toFixed(1)} 9.5 ${(ty + 2.5).toFixed(1)} `
+                  + `C 12 ${(ty - 1).toFixed(1)} 13.5 ${(ty - 2.5).toFixed(1)} 14.5 ${(ty - 4).toFixed(1)} `
+                  + `C 11.5 ${(ty - 6.5).toFixed(1)} 11 ${(ty - 10).toFixed(1)} 14.5 ${(ty - 9).toFixed(1)} `
+                  + `C 17.5 ${(ty - 8).toFixed(1)} 18.5 34 19 36 Z`;
+      svg._body.setAttribute("d", bodyD);
+      svg._eye.setAttribute("cx", "42.5");
+      svg._eye.setAttribute("cy", "29.5");
+      svg._whaleG.setAttribute("transform", `translate(0 ${leapY.toFixed(2)}) rotate(${pitch.toFixed(1)} 33 33)`);
+
+      // Flowing dual ocean sine crests
+      const wOff = Math.sin(ang) * 3.5;
+      svg._waveBack.setAttribute("d", `M 8 ${(45 - wOff * 0.4).toFixed(1)} Q 20 ${(40 + wOff).toFixed(1)} 32 ${(45 - wOff * 0.4).toFixed(1)} T 56 ${(45 - wOff * 0.4).toFixed(1)}`);
+      svg._waveFront.setAttribute("d", `M 6 ${(48 + wOff * 0.3).toFixed(1)} Q 19 ${(43 - wOff).toFixed(1)} 32 ${(48 + wOff * 0.3).toFixed(1)} T 58 ${(48 + wOff * 0.3).toFixed(1)}`);
+
+      // 3 water spray droplets shooting up on breach
+      svg._drops.forEach((d, idx) => {
+        const dp = (p + idx * 0.14) % 1;
+        const arc = Math.sin(dp * Math.PI);
+        const dx = 36 + (idx - 1) * 7.5 * dp;
+        const dy = 21 - arc * (11 + idx * 2.2);
+        d.setAttribute("cx", dx.toFixed(1));
+        d.setAttribute("cy", dy.toFixed(1));
+        d.setAttribute("r", (2.1 * (1 - Math.abs(dp - 0.45))).toFixed(2));
+        d.setAttribute("opacity", (arc * 0.9).toFixed(2));
+      });
+
+      // Sonar pulse arc radiating above breach
+      const sp = (p * 1.0) % 1;
+      const sr = 12 + sp * 14;
+      svg._sonar.setAttribute("d", `M ${(36 - sr * 0.6).toFixed(1)} ${(22 - sr * 0.45).toFixed(1)} A ${sr.toFixed(1)} ${sr.toFixed(1)} 0 0 1 ${(36 + sr * 0.6).toFixed(1)} ${(22 - sr * 0.45).toFixed(1)}`);
+      svg._sonar.setAttribute("opacity", ((1 - sp) * 0.65).toFixed(2));
+    },
+
+    "gemini-split"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        const colors = ["#3186FF", "#08B962", "#FABC12", "#F94543"];
+        svg._sparks = colors.map(c => el("path", { fill: c }));
+        svg._center = el("path", { fill: "#3186FF" });
+        svg.appendChild(svg._center);
+        svg._sparks.forEach(s => svg.appendChild(s));
+      }
+      const p = (tSec / 2.2) % 1;
+      // 0..0.28 pinch & morph -> 0.28..0.74 split into 4 orbiting chromatic stars -> 0.74..1.0 flash-merge back!
+      let split = 0;
+      if (p < 0.20) split = 0;
+      else if (p < 0.42) split = smoothstep((p - 0.20) / 0.22);
+      else if (p < 0.74) split = 1;
+      else if (p < 0.92) split = 1 - smoothstep((p - 0.74) / 0.18);
+      else split = 0;
+
+      function astroidD(cx, cy, r, pinch, rotDeg) {
+        const k = r * pinch;
+        const pts = [0, 90, 180, 270].map(a => {
+          const rad = ((a + rotDeg) * Math.PI) / 180;
+          return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+        });
+        const mids = [45, 135, 225, 315].map(a => {
+          const rad = ((a + rotDeg) * Math.PI) / 180;
+          return [cx + Math.cos(rad) * k, cy + Math.sin(rad) * k];
+        });
+        return `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)} `
+             + `Q ${mids[0][0].toFixed(2)} ${mids[0][1].toFixed(2)} ${pts[1][0].toFixed(2)} ${pts[1][1].toFixed(2)} `
+             + `Q ${mids[1][0].toFixed(2)} ${mids[1][1].toFixed(2)} ${pts[2][0].toFixed(2)} ${pts[2][1].toFixed(2)} `
+             + `Q ${mids[2][0].toFixed(2)} ${mids[2][1].toFixed(2)} ${pts[3][0].toFixed(2)} ${pts[3][1].toFixed(2)} `
+             + `Q ${mids[3][0].toFixed(2)} ${mids[3][1].toFixed(2)} ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)} Z`;
+      }
+
+      const mainR = lerp(23.5, 7.5, split);
+      const pinch = lerp(0.18, 0.42, Math.sin(p * Math.PI));
+      svg._center.setAttribute("d", astroidD(CX, CY, mainR, pinch, p * 90));
+      svg._center.setAttribute("opacity", (1 - split * 0.85).toFixed(2));
+
+      const orbitR = split * 14.5;
+      const orbitAng = p * 270;
+      svg._sparks.forEach((sp, idx) => {
+        const a = ((idx * 90 + orbitAng) * Math.PI) / 180;
+        const x = CX + Math.cos(a) * orbitR;
+        const y = CY + Math.sin(a) * orbitR;
+        const sr = lerp(11, 9.2, split) * (0.85 + 0.15 * Math.sin(p * Math.PI * 4 + idx));
+        sp.setAttribute("d", astroidD(x, y, sr, 0.22, -orbitAng * 0.8));
+        sp.setAttribute("opacity", (0.28 + split * 0.72).toFixed(2));
+      });
+    },
+
+    "qwen-fold"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        const colors = ["#082dff", "#3854ff", "#6558ff"];
+        svg._g = el("g");
+        svg._arms = colors.map(c => el("path", {
+          fill: c,
+          d: "M 22 16 L 44 16 L 49 23.5 L 44 27 L 26.5 27 L 21.5 19.5 Z",
+        }));
+        svg._arms.forEach(a => svg._g.appendChild(a));
+        svg._hex = el("polygon", { fill: "none", stroke: "#082dff", "stroke-width": 1.6 });
+        svg.appendChild(svg._hex);
+        svg.appendChild(svg._g);
+      }
+      const p = (tSec / 2.2) % 1;
+      // 3-step origami unfold -> 120° rotate -> lock shut
+      const open = Math.pow(Math.max(0, Math.sin(p * Math.PI)), 1.3);
+      const spin = smoothstep(p) * 120;
+      svg._g.setAttribute("transform", `rotate(${spin.toFixed(1)} ${CX} ${CY})`);
+
+      svg._arms.forEach((arm, idx) => {
+        const base = idx * 120;
+        const rad = ((base - 90) * Math.PI) / 180;
+        const dist = open * 6.8;
+        const dx = Math.cos(rad) * dist;
+        const dy = Math.sin(rad) * dist;
+        const foldTilt = open * 22;
+        arm.setAttribute("transform", `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${(base + foldTilt).toFixed(1)} ${CX} ${CY})`);
+      });
+
+      const hr = 6.5 + open * 8.5;
+      const pts = Array.from({ length: 6 }, (_, i) => {
+        const a = ((i * 60 + spin) * Math.PI) / 180;
+        return `${(CX + Math.cos(a) * hr).toFixed(1)},${(CY + Math.sin(a) * hr).toFixed(1)}`;
+      }).join(" ");
+      svg._hex.setAttribute("points", pts);
+      svg._hex.setAttribute("opacity", (0.18 + open * 0.52).toFixed(2));
+    },
+
+    "grok-slash"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._ring = el("circle", { cx: CX, cy: CY, r: 19, fill: "none", stroke: "currentColor", "stroke-width": 3.4, "stroke-linecap": "round" });
+        svg._slash = el("line", { stroke: "currentColor", "stroke-width": 3.4, "stroke-linecap": "round" });
+        svg._flare = el("circle", { r: 3.1, fill: "#ef442d" });
+        svg._core = el("circle", { cx: CX, cy: CY, fill: "currentColor" });
+        svg.appendChild(svg._ring);
+        svg.appendChild(svg._core);
+        svg.appendChild(svg._slash);
+        svg.appendChild(svg._flare);
+      }
+      const p = (tSec / 1.95) % 1;
+      // Pull inward (0..0.35), slash fires diagonally across (0.35..0.68), rebound + flare orbit (0.68..1)
+      const squeeze = Math.sin(p * Math.PI * 2) * 0.5 + 0.5;
+      const r = 16.5 + squeeze * 3.8;
+      svg._ring.setAttribute("r", r.toFixed(2));
+      svg._ring.setAttribute("stroke-dasharray", `${(r * 4.8).toFixed(1)} ${(r * 1.48).toFixed(1)}`);
+      svg._ring.setAttribute("transform", `rotate(${(p * 360 - 42).toFixed(1)} ${CX} ${CY})`);
+
+      svg._core.setAttribute("r", (2.4 + (1 - squeeze) * 2.2).toFixed(2));
+      svg._core.setAttribute("opacity", (0.28 + (1 - squeeze) * 0.55).toFixed(2));
+
+      // Diagonal slash shoots cleanly from bottom-left to top-right
+      const slashProg = clamp01((p - 0.15) / 0.55);
+      const head = smoothstep(clamp01(slashProg * 1.35));
+      const tail = smoothstep(clamp01((slashProg - 0.35) * 1.4));
+      const x1 = lerp(11, 53, tail), y1 = lerp(52, 11, tail);
+      const x2 = lerp(11, 53, head), y2 = lerp(52, 11, head);
+      svg._slash.setAttribute("x1", x1.toFixed(1));
+      svg._slash.setAttribute("y1", y1.toFixed(1));
+      svg._slash.setAttribute("x2", x2.toFixed(1));
+      svg._slash.setAttribute("y2", y2.toFixed(1));
+      svg._slash.setAttribute("opacity", (head > tail + 0.02 ? 1 : 0).toString());
+
+      // Relativistic light-dot racing on tilted orbit
+      const fa = p * Math.PI * 2;
+      const fx = CX + Math.cos(fa) * 21;
+      const fy = CY + Math.sin(fa) * 9.5;
+      const rotF = -0.58;
+      const rx = CX + (fx - CX) * Math.cos(rotF) - (fy - CY) * Math.sin(rotF);
+      const ry = CY + (fx - CX) * Math.sin(rotF) + (fy - CY) * Math.cos(rotF);
+      svg._flare.setAttribute("cx", rx.toFixed(1));
+      svg._flare.setAttribute("cy", ry.toFixed(1));
+      svg._flare.setAttribute("r", (2.4 + Math.sin(fa) * 1.0).toFixed(2));
+    },
+
+    "kimi-trace"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._stem = el("line", { x1: 18, y1: 15, x2: 18, y2: 49, stroke: "currentColor", "stroke-width": 4.4, "stroke-linecap": "round" });
+        svg._chev = el("path", { d: "M 45 16 L 24 32 L 46 49", fill: "none", stroke: "currentColor", "stroke-width": 4.4, "stroke-linecap": "round", "stroke-linejoin": "round" });
+        svg._dot = el("circle", { fill: "#1783FF" });
+        svg._ring = el("circle", { fill: "none", stroke: "#1783FF", "stroke-width": 1.6 });
+        svg.appendChild(svg._stem);
+        svg.appendChild(svg._chev);
+        svg.appendChild(svg._ring);
+        svg.appendChild(svg._dot);
+      }
+      const p = (tSec / 1.85) % 1;
+      // Blue spark zips along chevron arms, then hops up to top-right crest and pulses!
+      let dx = 48, dy = 14, r = 4.2, ringR = 4.2, ringOp = 0;
+      const chevLen = 54;
+      if (p < 0.52) {
+        const t = smoothstep(p / 0.52);
+        svg._chev.setAttribute("stroke-dasharray", `${(chevLen * t).toFixed(1)} ${chevLen}`);
+        if (t < 0.5) {
+          const u = t / 0.5;
+          dx = lerp(45, 24, u); dy = lerp(16, 32, u);
+        } else {
+          const u = (t - 0.5) / 0.5;
+          dx = lerp(24, 46, u); dy = lerp(32, 49, u);
+        }
+        r = 3.6;
+      } else {
+        svg._chev.setAttribute("stroke-dasharray", `${chevLen} 0`);
+        const u = (p - 0.52) / 0.48;
+        const hop = smoothstep(clamp01(u * 1.9));
+        dx = lerp(46, 49, hop);
+        dy = lerp(49, 13, hop) - Math.sin(hop * Math.PI) * 5;
+        r = 3.8 + Math.sin(u * Math.PI) * 1.4;
+        if (u > 0.45) {
+          const rp = (u - 0.45) / 0.55;
+          ringR = 4 + rp * 8;
+          ringOp = (1 - rp) * 0.75;
+        }
+      }
+      svg._dot.setAttribute("cx", dx.toFixed(1));
+      svg._dot.setAttribute("cy", dy.toFixed(1));
+      svg._dot.setAttribute("r", r.toFixed(2));
+      svg._ring.setAttribute("cx", dx.toFixed(1));
+      svg._ring.setAttribute("cy", dy.toFixed(1));
+      svg._ring.setAttribute("r", ringR.toFixed(2));
+      svg._ring.setAttribute("opacity", ringOp.toFixed(2));
+    },
+
+    "claude-dots"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._dots = [0, 1, 2, 3].map(() => el("circle", { fill: CLAY }));
+        svg._dots.forEach(d => svg.appendChild(d));
+      }
+      // Organic 4-dot floating WorkingMark choreography
+      const specs = [
+        { rx: 14, ry: 11, fx: 1.0, fy: 1.4, ph: 0.0, br: 5.4 },
+        { rx: 13, ry: 15, fx: 1.3, fy: 0.9, ph: 1.7, br: 4.5 },
+        { rx: 16, ry: 10, fx: 0.85, fy: 1.6, ph: 3.2, br: 3.9 },
+        { rx: 10, ry: 14, fx: 1.5, fy: 1.15, ph: 4.8, br: 3.2 },
+      ];
+      const t = tSec * 1.55;
+      specs.forEach((s, i) => {
+        const x = CX + Math.cos(t * s.fx + s.ph) * s.rx;
+        const y = CY + Math.sin(t * s.fy + s.ph * 1.2) * s.ry;
+        const r = s.br * (0.76 + 0.30 * (0.5 + 0.5 * Math.sin(t * 2.1 + s.ph)));
+        const op = 0.55 + 0.45 * (0.5 + 0.5 * Math.cos(t * 1.7 + s.ph));
+        const d = svg._dots[i];
+        d.setAttribute("cx", x.toFixed(2));
+        d.setAttribute("cy", y.toFixed(2));
+        d.setAttribute("r", r.toFixed(2));
+        d.setAttribute("opacity", op.toFixed(2));
+      });
+    },
+
+    "nautilus-prism"(svg, tSec) {
+      if (!svg._built) {
+        svg._built = true;
+        svg._core = el("polygon", { fill: "#ef442d" });
+        svg._halo = el("polygon", { fill: "none", stroke: "#25557a", "stroke-width": 1.6 });
+        svg._leftBlade = el("polygon", { fill: "#ef442d" });
+        svg._rightBlade = el("polygon", { fill: "#25557a" });
+        svg.appendChild(svg._halo);
+        svg.appendChild(svg._core);
+        svg.appendChild(svg._leftBlade);
+        svg.appendChild(svg._rightBlade);
+      }
+      const p = (tSec / 1.9) % 1;
+      // Two architectural slanted blades slide apart, diamond prism pulses at center, then blades shear shut
+      const open = Math.pow(Math.max(0, Math.sin(p * Math.PI)), 1.15);
+      const shift = 4.2 + open * 11.5;
+
+      // Left vermilion slash blade
+      const lx = CX - shift;
+      svg._leftBlade.setAttribute("points", `${(lx + 1.5).toFixed(1)},14 ${(lx + 6.5).toFixed(1)},14 ${(lx - 1.5).toFixed(1)},50 ${(lx - 6.5).toFixed(1)},50`);
+      // Right steel-blue slash blade
+      const rx = CX + shift;
+      svg._rightBlade.setAttribute("points", `${(rx + 1.5).toFixed(1)},14 ${(rx + 6.5).toFixed(1)},14 ${(rx - 1.5).toFixed(1)},50 ${(rx - 6.5).toFixed(1)},50`);
+
+      // Central diamond prism blooming between blades
+      const cr = 2.5 + open * 8.2;
+      svg._core.setAttribute("points", `${CX},${(CY - cr).toFixed(1)} ${(CX + cr).toFixed(1)},${CY} ${CX},${(CY + cr).toFixed(1)} ${(CX - cr).toFixed(1)},${CY}`);
+      svg._core.setAttribute("opacity", (0.25 + open * 0.75).toFixed(2));
+
+      const hr = 5 + open * 14.5;
+      svg._halo.setAttribute("points", `${CX},${(CY - hr).toFixed(1)} ${(CX + hr).toFixed(1)},${CY} ${CX},${(CY + hr).toFixed(1)} ${(CX - hr).toFixed(1)},${CY}`);
+      svg._halo.setAttribute("opacity", ((1 - open * 0.75) * open * 1.4).toFixed(2));
+    },
+  };
+
+  /* Bind all canvases on the page */
+  const allCanvases = Array.from(document.querySelectorAll("svg[data-canvas]")).map(svg => ({
+    svg,
+    key: svg.dataset.canvas,
+  }));
+
+  const state = {
+    playing: true,
+    speed: 1,
+    celStep: true,
+    elapsed: 0,
+    lastNow: performance.now(),
+  };
+
+  const frameIndicator = document.getElementById("frameIndicator");
+
+  function tick(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - state.lastNow) / 1000));
+    state.lastNow = now;
+    if (state.playing) state.elapsed += dt * state.speed;
+
+    for (const item of allCanvases) {
+      const fn = renderers[item.key];
+      if (fn) fn(item.svg, state.elapsed, state);
+    }
+
+    // Highlight active frame in 9-frame Claude anatomy strip
+    const curFrameIdx = Math.floor((state.elapsed / 0.09) % 9);
+    stripCells.forEach((c, idx) => c.classList.toggle("is-now", idx === curFrameIdx));
+    frameIndicator.textContent = `当前高亮：第 ${curFrameIdx + 1} / 9 帧`;
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  /* Controls */
+  document.getElementById("claudeStepGroup").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-cel]");
+    if (!btn) return;
+    state.celStep = btn.dataset.cel === "step";
+    document.querySelectorAll("#claudeStepGroup .seg-btn").forEach(b => b.classList.toggle("is-on", b === btn));
+  });
+
+  document.getElementById("speedGroup").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-speed]");
+    if (!btn) return;
+    state.speed = Number(btn.dataset.speed);
+    document.querySelectorAll("#speedGroup .seg-btn").forEach(b => b.classList.toggle("is-on", b === btn));
+  });
+
+  const playToggleBtn = document.getElementById("playToggleBtn");
+  playToggleBtn.addEventListener("click", () => {
+    state.playing = !state.playing;
+    playToggleBtn.textContent = state.playing ? "暂停观察" : "继续播放";
+    playToggleBtn.classList.toggle("is-accent", !state.playing);
+  });
+
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
+  themeToggleBtn.addEventListener("click", () => {
+    const night = document.body.classList.toggle("is-night");
+    themeToggleBtn.textContent = night ? "切换白天背景" : "切换黑夜背景";
+  });
+
+  /* Click any frame cell in the 9-frame strip to jump & pause on that exact frame */
+  stripCells.forEach((cell, idx) => {
+    cell.style.cursor = "pointer";
+    cell.addEventListener("click", () => {
+      state.playing = false;
+      state.elapsed = idx * 0.09 + 0.005;
+      playToggleBtn.textContent = "继续播放";
+      playToggleBtn.classList.add("is-accent");
+    });
+  });
+})();
+</script>
+</body>
+</html>
