@@ -559,11 +559,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   letter-spacing: 0.02em;
 }
 .hub-new-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 40px; padding: 0 11px; font-size: 13px; font-weight: 600;
-  color: var(--slate-deep); background: #edf3f7; border-radius: 6px;
+  display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:8px;
+  background:var(--slate-deep);color:#fff;
 }
-.hub-new-btn:active, .hub-icon:active { background: #e1eaf0; }
+.hub-new-btn:active {background:var(--slate-ink);}
+.hub-icon:active {background:#e1eaf0;}
 .hub-head-tools { display: flex; align-items: center; gap: 5px; }
 .hub-icon { display: inline-grid; place-items: center; width: 36px; height: 40px; flex: none; color: #466077; border-radius: 5px; }
 .hub-icon[aria-pressed="true"] { background: #eaf2f7; }
@@ -598,6 +598,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-row-head strong { margin-inline-end: var(--pin-space); flex: 1; font-size: 15px; font-weight: 600; color: #182a38; }
 .hub-row-head time { flex: none; font-size: 11px; color: #617583; font-variant-numeric: tabular-nums; }
 .hub-row-tags { display: block; min-height: 16px; margin-top: 5px; color: #5b7080; font-size: 11.5px; }
+.hub-row-tags[data-swatch]::before, .room-menu-row[data-category-entry]::before {content:"";display:inline-block;flex:none;width:6px;height:6px;border-radius:2px;background:var(--category-color);}
+.hub-row-tags[data-swatch]::before {margin-inline-end:5px;vertical-align:.1em;}
 .hub-item.is-pinned .hub-row-head, .hub-item.is-pinned .hub-row-tags { padding-inline-start: var(--pin-space); }
 .hub-item.is-pinned strong { margin-inline-end: 0; }
 .hub-pin { display: none; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--slate-deep); }
@@ -3426,6 +3428,8 @@ thinking-glyph {
 .room-menu-box[data-version="revised"] { width: min(166px, calc(100% - 24px)); padding: 4px; border-radius: 6px; border: 1px solid #e0e7ec; box-shadow: 0 2px 4px #152c4010, 0 10px 25px #152c401a; }
 .room-menu-box[data-depth="detail"] { width: min(300px, calc(100% - 26px)); padding: 8px; }
 .room-menu-box[data-depth="chat-actions"] { width: min(166px, calc(100% - 24px)); }
+.room-menu-box[data-hub-panel^="hubCategor"] {width:min(198px,calc(100% - 36px));}
+.room-menu-box[data-hub-panel="hubFilter"] {width:min(248px,calc(100% - 36px));}
 .room-menu-row { min-height: 44px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 9px; border-radius: 6px; font-size: 14px; text-align: left; }
 .room-menu-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .room-menu-icon { width: 19px; height: 19px; flex: none; color: #345d80; }
@@ -3734,7 +3738,12 @@ thinking-glyph {
           <h2 class="hub-title"><i aria-hidden="true"></i>学习室</h2>
           <div class="hub-head-tools">
             <button type="button" class="hub-icon" id="hubFilter" aria-label="筛选与排序" title="筛选与排序" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2.3"/><circle cx="8" cy="17" r="2.3"/></svg></button>
-            <button type="button" class="hub-new-btn" id="hubNewBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M10 14l1-4 8-8 3 3-8 8z"/></svg>新对话</button>
+            <button type="button" class="hub-new-btn" id="hubNewBtn" aria-label="新对话" title="新对话">
+              <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.7"/>
+                <path d="m10 14 1-4 6-6 3 3-6 6z" fill="currentColor"/><path d="m18 3 1-1a1.2 1.2 0 0 1 1.7 0L22 3.3a1.2 1.2 0 0 1 0 1.7l-1 1z" fill="#ff927b"/>
+              </svg>
+            </button>
           </div>
         </header>
         <div class="hub-search-row">
@@ -5361,6 +5370,13 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   const hubUndo = document.getElementById("hubUndo");
   const hubKey = "nautilus.studyRoomPreview.organization.v1";
   const startingCategories = { ai:"AI学习", math:"数学学习", code:"编程学习", plan:"学习安排", calculus:"微积分", algebra:"线性代数", physics:"物理" };
+  // Keep each category's mark consistent in the list and its menu, including after a rename.
+  const categoryPalette=["var(--slate-deep)","var(--red)","var(--slate)","color-mix(in srgb,var(--red) 63%,var(--slate))"];
+  const seedCategoryColor={math:0,calculus:0,ai:1,code:2,plan:3,algebra:2,physics:1};
+  function categoryColor(id) {
+    const slot=seedCategoryColor[id] ?? (parseInt(id.slice(4),36)||0) % categoryPalette.length;
+    return categoryPalette[slot];
+  }
   const hubIconPaths = {
     archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/>',
     restore:'<path d="M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -3)"/><path d="m8 3-4 4 4 4"/>',
@@ -5448,7 +5464,11 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       row.querySelector("strong").textContent=row.dataset.openChat;
       const tags = item.categories.map(id=>categories.get(id)).filter(Boolean);
       const detail = [item.type==="普通学习" ? "" : item.type, ...tags].filter(Boolean).join(" · ");
-      row.querySelector("small").textContent = detail;
+      const tagLine=row.querySelector("small");
+      tagLine.textContent=detail;
+      const category=item.categories.find(id=>categories.has(id));
+      tagLine.toggleAttribute("data-swatch",Boolean(category));
+      if(category)tagLine.style.setProperty("--category-color",categoryColor(category));
       const time = new Date(item.last), today = new Date();
       row.querySelector("time").textContent = time.toDateString()===today.toDateString() ? time.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}) : time.toLocaleDateString("zh-CN",{month:"numeric",day:"numeric"});
       li.classList.toggle("is-pinned",item.pinned);
@@ -5812,7 +5832,9 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       menuRow(menuBox,"新建分类",()=>{editingCategory=null;pushMenu("hubCategoryName");},"new");
     } else if(key==="hubCategories"){
       for(const [id,name] of categories){
-        menuRow(menuBox,name,()=>{editingCategory=id;pushMenu("hubCategoryEdit");},null,"next").dataset.categoryEntry=id;
+        const entry=menuRow(menuBox,name,()=>{editingCategory=id;pushMenu("hubCategoryEdit");},null,"next");
+        entry.dataset.categoryEntry=id;
+        entry.style.setProperty("--category-color",categoryColor(id));
       }
       menuRow(menuBox,"新建分类",()=>{editingCategory=null;pushMenu("hubCategoryName");},"new");
     } else if(key==="hubCategoryEdit"){
@@ -5886,6 +5908,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (menuLayer.hidden) return;
     const phone = phoneScreen.getBoundingClientRect(), anchor = menuAnchor.getBoundingClientRect();
     if (state.view === "hub") {
+      const fromToolbar=menuTrail[0]==="hubCategories" || menuTrail[0]==="hubFilter";
+      if (fromToolbar) {
+        const top=anchor.bottom-phone.top+5;
+        menuBox.style.top=top+"px";
+        menuBox.style.right=(phone.right-hubSearch.closest("label").getBoundingClientRect().right)+"px";
+        menuBox.style.maxHeight=Math.max(0,phone.height-top-22)+"px";
+        return;
+      }
       const available=phone.height-80;
       menuBox.style.maxHeight=available+"px";
       const height=Math.min(menuBox.offsetHeight,available);
@@ -5937,6 +5967,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     const original = menuVersion === "original";
     menuBox.replaceChildren();
     menuBox.dataset.version = menuVersion;
+    menuBox.dataset.hubPanel = key;
     menuBox.dataset.depth = (key === "hubRow" || key === "hubAssign") ? "chat-actions" : key === "root" ? "root" : "detail";
     menuBox.setAttribute("aria-label", key === "root" ? "对话操作" : menuLabel(key));
     if (key !== "root" && key !== "hubRow") {
