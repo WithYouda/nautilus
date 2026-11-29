@@ -23,7 +23,7 @@
 - 电脑试用：`tmp/nautilus-trial-20260919/` 在线（`127.0.0.1` 与 WSL2 `172.17.253.105` 的 `5188` 首页/新 JS/CSS 与 `frontend/dist` 逐字节一致，`8018/api/health` 返回 `200`，Schema `058` 无迁移）。
 - **交付与清理**：已交付至 Windows `Downloads/Nautilus/学海无涯-20261128-v81-独立运行.apk`（`109,970,215` 字节，SHA-256 `caf1f6aa…aae3359` 逐字节一致），旧包 `学海无涯-20261128-v80-独立运行.apk` 已移除，保留 Windows 包与预览文件。
 
-**未验收项与精确下一项：** 作者已拍板静态视觉组合并进一步明确：将「输入框透明度」「毛玻璃效果强度」连同输入框底色、思考光效（主保留 `G1` 与按 Apple Music 流动色场重构的 `G3`）及「字体排版」「思考过程动画（支持跟随当前模型及主流大模型专属定制动效）」统一收入 **设置 → 主题**。Lead 已亲自完成 **v7 主题与模型专属思考动画交互原型** 并经 Playwright 校验与 7 组 2× 截图（含昼/夜主题设置）目视复核，覆盖交付至 `docs/superpowers/prototypes/study-room-and-typography-20261128/index.html` 与 Windows `Downloads/Nautilus/学海无涯-学习室六项改进与字体设置原型预览-20261128.html`（未改动正式 App 代码或 APK）；精确下一项：待作者审阅 v7 原型中的 **设置 → 主题**、Apple Music 风格 `G3` 红蓝流动色场以及 8 款思考动画后，按最终拍板方案拆派 `codex/gpt-6.2-astra (xhigh)` 实施正式代码并构建验收 v82。
+**当前设计与下一项（11-29）：** 学习室主原型停在 v8。已按作者意见更新[思考动画专项预览](../superpowers/prototypes/thinking-animations-showcase-20261129/index.html)，Claude 选定经典星芒、DeepSeek 采用 DSH 鲸尾、Kimi 采用 CLI 月相，Gemini 修正合体残影。下一项为作者在 19px 胶囊中审阅 OpenAI 声纹、通义千问绳结、Grok 交锋及 Gemini 收尾；确认后将选定动效接入主原型「设置 → 主题」与学习室思考条。
 
 ## 此前交付记录
 
@@ -2515,3 +2515,5 @@ Planner对R1的增量复审只确认两组剩余阻塞（C1/C2），均在既有
 - 2026-11-29（Lead 参照 Obsidian Prism 精修 v8 下半部低饱和棱镜柔光 `G3` 与柔光版 `G1`）：按作者建议实地查阅 Antigravity 开源光学插件 `RMvdesi/obsidian-prism`（`hero-light.webp` / `optics.webp` / `social-preview.png`）的下半部托起式淡雅棱镜柔光设计原则（100% 原创重写 CSS，未复用 GPL 源码），由 Lead 精修 `docs/superpowers/prototypes/study-room-and-typography-20261128/index.html`：① **`G3 棱镜底光流彩`**：移除日间过重的 `multiply` 混合并下调饱和度至清透粉彩红蓝（天蓝晨雾 + 柔珊瑚粉 + 极淡蓝紫桥接 + 切面高光），改用自下而上渐变羽化遮罩使光晕仅从输入框下半部工具区与 28px 圆底轻盈漫起（配 1.8px 底缘微光棱线），上半部文字输入区保持 100% 纯净通透，夜间同步精调为低饱和棱镜滤光；② **`G1 红蓝流光刃`**：同步柔化饱和度并收细至 `1.8px` 清透蓝粉晶刃；经 Playwright 校验与 5 组昼/夜 2× 截图目视复核后覆盖交付至 Windows `Downloads/Nautilus/学海无涯-学习室六项改进与字体设置原型预览-20261128.html`（无正式代码/迁移/APK 变更），待作者审阅确认。
 
 - 2026-11-29（Lead 查实 Claude 经典星芒逐帧动画机制并交付独立思考动画专项展示 HTML）：针对作者批评 v7 思考动画仅用静态图标旋转敷衍，同轮记录教训至 `nautilus-development-lessons.md` 与 `AGENTS.md`；查明 Claude 官方经典思考动画为 9 帧 90ms 星芒结构形变（圆籽→短芒→12 道不规则射线全绽放→回缩成花苞）及 Shimmer（射线脱离化点环）、Writing（逐束波浪伸展）、Orbiting（折成 3D 线球翻转）与 2026 新版 4 珠漂浮，在不复用版权原素材前提下由 Lead 100% 原创编写独立展示页 `docs/superpowers/prototypes/thinking-animations-showcase-20261129/index.html`，同屏展示 Claude 9 帧可点选拆解条 + Claude 5 种真实结构形变动画 + 其余主流模型 7 款原创结构形变动画（OpenAI 六瓣解构编织、DeepSeek 鲸尾跃浪水花、Gemini 四星裂变聚光、通义千问三臂折纸锁合、Grok 视界坍缩斜刃、Kimi 蓝星轨笔绘形、学海无涯红蓝双刃棱镜），支持 90ms 原版定格/60fps 丝滑切换、0.45× 慢放、暂停单帧观察、昼夜背景及 78px 放大台 + 19px 实景胶囊双尺寸预览；经 Playwright 跨帧 SVG 路径形变断言（零报错/拦截修复首帧负 `dt` `NaN`）与 4 张 2× 截图目视复核后交付至 Windows `Downloads/Nautilus/学海无涯-思考过程标识动画专项展示-20261129.html`（`55,628` 字节，SHA-256 `74712789…59d770` 逐字节一致），无正式代码/迁移/APK 变更，待作者审阅挑选后再并入主原型。
+
+- 2026-11-29（模型思考动画专项第二稿）：更新单文件预览及 Windows Downloads/Nautilus 同名副本，并同步作者选型与开发经验。Playwright 48 次采样核对放大图与胶囊同相、Kimi 八帧顺序、Gemini 分合、暂停与 393px 页面宽度。鲸尾修正嵌套 SVG 裁剪后，对昼夜各一帧的 78px 和 19px 渲染与 DSH 单帧参照做像素比对，19px 两张均完全一致。无数据库迁移，正式 App 仍为 v81；新设计的视觉验收待作者审阅。
