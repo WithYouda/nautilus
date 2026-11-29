@@ -5191,7 +5191,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       menuBox.append(node);
     } else if (key === "info") {
       menuCopy(roomTitleText.textContent);
-      menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
+      if (original) menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
       if (currentChatRow && roomMessages.querySelector("[data-help-record]")) {
         menuRow(menuBox,menuNames.records,()=>pushMenu("records"),null,"next");
       }
