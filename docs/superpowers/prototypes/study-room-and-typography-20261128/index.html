@@ -1487,7 +1487,6 @@ thinking-glyph {
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.86);
-  border-left: 2.5px solid var(--slate-deep);
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(20, 40, 62, 0.10);
   animation: queueSlideIn 260ms var(--spring-pop) both;
@@ -3400,6 +3399,27 @@ thinking-glyph {
 .share-box-acts .s-sub { border: 1px solid #cddbe6; color: var(--ink-2); }
 .share-box-acts .s-pri { background: var(--slate-deep); color: #fff; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 
+#deletionEffects { position: absolute; inset: 0; z-index: 92; overflow: hidden; pointer-events: none; }
+.delete-dust { display: block; position: absolute; left: 0; top: 0; pointer-events: none; }
+.result-view[hidden] { display: none; }
+.result-view { padding-top: 40px; }
+.result-view .hub-header { padding: 5px 12px; border-bottom: 1px solid var(--line); }
+.result-view .hub-title h2 { font-size: 18px; }
+.result-body { padding: 24px 20px; overflow-y: auto; }
+.result-body h3 { margin: 0 0 12px; font: 600 25px/1.3 var(--read-font); }
+.result-attempts { display: flex; gap: 4px; margin-bottom: 15px; }
+.result-attempts button { min-height: 36px; padding: 5px 12px; color: #536978; border-bottom: 2px solid transparent; }
+.result-attempts button[aria-pressed="true"] { color: var(--slate-deep); border-bottom-color: var(--slate-deep); }
+.result-question { border-top: 1px solid var(--line); padding: 16px 0; }
+.result-question h4 { margin: 0; font: 600 16px/1.55 var(--read-font); }
+.result-question p { font: 14px/1.65 var(--read-font); margin: 8px 0; }
+.result-answer { color: var(--slate-deep); }
+.result-question details { color: #435c6e; }
+.result-question summary { cursor: pointer; list-style: none; padding: 8px 0; font-size: 13px; }
+.result-question summary::-webkit-details-marker { display: none; }
+.result-question summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.result-question details[open] summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.result-question details p { background: var(--soft); padding: 10px 12px; margin-top: 0; }
 /* Review controls sit outside the phone. Both variants use the same conversation. */
 .room-review-device { flex: none; display: grid; gap: 8px; }
 .room-menu-compare { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: var(--slate-ink); font-size: 13px; }
@@ -3470,6 +3490,8 @@ thinking-glyph {
       <div class="seg-pair">
         <button type="button" class="rail-btn" id="jumpThemeComposer">直达：输入框与光效</button>
         <button type="button" class="rail-btn" id="jumpThemeAnim">直达：思考动画库</button>
+        <button type="button" class="rail-btn" data-open-result="practice">练习结果</button>
+        <button type="button" class="rail-btn" data-open-result="verification">验证结果</button>
         <button type="button" class="rail-btn" id="demoScrollHeader">上滑藏标题演示</button>
         <button type="button" class="rail-btn" id="demoModelDeck">打开模型弹窗</button>
         <button type="button" class="rail-btn" id="demoPressTop">长按往日消息</button>
@@ -3486,6 +3508,7 @@ thinking-glyph {
       <div class="seg-pair">
         <button type="button" class="rail-btn" id="btnFinishNow">立即完成并收起</button>
         <button type="button" class="rail-btn" id="btnDemoQueue">模拟打字排队/打断</button>
+        <button type="button" class="rail-btn" id="demoDissolve">预览删除动效</button>
       </div>
     </div>
 
@@ -3558,6 +3581,7 @@ thinking-glyph {
         </div>
         <ul class="hub-list" id="hubList">
           <li class="hub-item"><button type="button" data-open-chat="理解变化率"><div><strong>理解变化率</strong><small><span class="hub-tag">微积分</span>今天 23:18</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
+          <li class="hub-item"><button type="button" data-result-task data-open-chat="变化率随堂练习"><div><strong>变化率随堂练习</strong><small><span class="hub-tag">任务学习</span>今天</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
           <li class="hub-item"><button type="button" data-open-chat="向量的点积与投影"><div><strong>向量的点积与投影</strong><small><span class="hub-tag">线性代数</span>昨天</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
           <li class="hub-item"><button type="button" data-open-chat="Python 列表负索引"><div><strong>Python 列表负索引</strong><small>周四</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
           <li class="hub-item"><button type="button" data-open-chat="电磁感应与楞次定律"><div><strong>电磁感应与楞次定律</strong><small><span class="hub-tag">物理</span>11月24日</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8aa0b0" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></li>
@@ -3985,6 +4009,15 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       <div class="room-menu-layer" id="roomMenuLayer" hidden>
         <section class="room-menu-box" id="roomMenuBox" role="dialog" aria-modal="true" aria-label="对话操作" tabindex="-1"></section>
       </div>
+
+      <section class="app-view result-view is-hidden" id="resultView" aria-labelledby="resultHeading" hidden>
+        <header class="hub-header"><div class="hub-title">
+          <button type="button" class="room-icon-btn" id="resultBack" aria-label="返回学习室"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 5-7 7 7 7"/></svg></button>
+          <h2 id="resultHeading">练习结果</h2>
+        </div></header>
+        <div class="result-body" id="resultBody"></div>
+      </section>
+      <div id="deletionEffects" aria-hidden="true"></div>
 
       <!-- Share modal -->
       <div class="share-overlay" id="shareOverlay">
@@ -5092,7 +5125,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     return `<svg class="${className}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${iconPaths[name]}</svg>`;
   }
   function menuLabel(key) {
-    if (menuVersion === "revised" && key === "learning") return "学习方式";
+    if (menuVersion === "revised" && key === "learning" && !currentChatRow?.hasAttribute("data-result-task")) return "学习方式";
     if (menuVersion === "revised" && key === "info") return "对话详情";
     if (menuAnchor === manageButton && key === "history") return "管理对话";
     return menuNames[key];
@@ -5149,7 +5182,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     positionRoomMenu();
     renderRoomMenu();
   }
-  function historyRows() { return Array.from(document.querySelectorAll("#hubList [data-open-chat]")); }
+  function historyRows() { return Array.from(document.querySelectorAll("#hubList li:not([data-removing]) [data-open-chat]")); }
   function renamePreviewChat(item, name) {
     if (item === currentChatRow) roomTitleText.textContent = name;
     item.dataset.openChat = name;
@@ -5173,12 +5206,16 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     if (key === "root") {
       const keys = original ? ["new","history","branch","learning","info"] : ["learning","branch","info"];
       keys.filter(k => k !== "branch" || currentChatRow).forEach(k => {
-        if (!original && k === "info" && !(currentChatRow && roomMessages.querySelector("[data-help-record], .ai-prose p"))) return;
+        if (!original && k === "info" && !(currentChatRow && roomMessages.querySelector(".ai-prose p"))) return;
         const go = k === "new" ? () => { hideRoomMenu(false); document.getElementById("hubNewBtn").click(); } : () => pushMenu(k);
         const icon = !original && k === "info" ? "details" : k;
         menuRow(menuBox, menuLabel(k), go, icon, original ? "next" : null).dataset.action = k;
       });
     } else if (key === "learning") {
+      if (currentChatRow?.hasAttribute("data-result-task")) {
+        menuRow(menuBox, "查看练习结果", () => showResult("practice"), null, "next");
+        menuRow(menuBox, "查看验证结果", () => showResult("verification"), null, "next");
+      }
       for (const mode of ["沿用设置","分步讲解","提问引导","费曼复述","练习优先","项目实践","个人自适应"]) {
         const selected = mode === teachingMode;
         const row = menuRow(menuBox,mode,()=>{teachingMode=mode;renderRoomMenu();},null,selected ? "check" : null);
@@ -5195,7 +5232,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         menuCopy(roomTitleText.textContent);
         menuRow(menuBox,menuNames.config,()=>pushMenu("config"),"info","next");
       }
-      if (currentChatRow && roomMessages.querySelector("[data-help-record]")) {
+      if (original && currentChatRow && roomMessages.querySelector("[data-help-record]")) {
         menuRow(menuBox,menuNames.records,()=>pushMenu("records"),null,"next");
       }
       if (currentChatRow && roomMessages.querySelector(".ai-prose p")) {
@@ -5249,10 +5286,25 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       menuCopy("删除「"+historyTarget.dataset.openChat+"」？");
       menuRow(menuBox,"取消",menuBack);
       menuRow(menuBox,"删除对话",()=>{
-        const current=historyTarget===currentChatRow;
-        historyTarget.closest("li").remove();
-        if(current){hideRoomMenu(false);setView("hub");}
-        else menuBack();
+        const target = historyTarget;
+        const entry = target.closest("li");
+        if (target === currentChatRow) {
+          hideRoomMenu(false);
+          enterPreviewChat(null, "hub");
+          entry.scrollIntoView({block:"nearest"});
+          dissolveDeletedRow(entry);
+        } else {
+          const index = historyRows().indexOf(target);
+          menuBack();
+          const visibleRow = menuBox.querySelectorAll(".room-menu-tools")[index];
+          visibleRow?.scrollIntoView({block:"nearest"});
+          entry.dataset.removing = "";
+          entry.inert = true;
+          dissolveDeletedRow(visibleRow).then(() => {
+            entry.remove();
+            if (menuTrail.at(-1) === "history" && !menuLayer.hidden && !historyRows().length) renderRoomMenu();
+          });
+        }
       },"delete");
     }
     menuBox.scrollTop = 0;
@@ -5283,6 +5335,193 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     openRoomMenu(moreButton,"root");
   }));
 
+  // Motion reference: 吉良的日常生活「Delete-消散」, xiaoheihe.cn/app/bbs/link/22d872e4a467.
+  async function snapshotDeletedRow(element, width, height, scale) {
+    const clone = element.cloneNode(true);
+    const originals = [element, ...element.querySelectorAll("*")];
+    const copies = [clone, ...clone.querySelectorAll("*")];
+    originals.forEach((node, i) => {
+      const css = getComputedStyle(node);
+      const copy = copies[i];
+      for (const key of css) copy.style.setProperty(key, css.getPropertyValue(key));
+      copy.style.animation = "none";
+      copy.style.transition = "none";
+      copy.removeAttribute("id");
+    });
+    Object.assign(clone.style, {position:"relative", inset:"auto", transform:"none", margin:"0", width:width+"px", height:height+"px"});
+    // Render inherited paper beneath transparent rows, confined to their rounded silhouette.
+    const paper = document.createElement("div");
+    for (let parent = clone.style.backgroundColor === "rgba(0, 0, 0, 0)" ? element.parentElement : null; parent; parent = parent.parentElement) {
+      const color = getComputedStyle(parent).backgroundColor;
+      if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") { paper.style.backgroundColor = color; break; }
+    }
+    Object.assign(paper.style, {width:width+"px", height:height+"px", overflow:"hidden", borderRadius:clone.style.borderRadius});
+    paper.append(clone);
+    const bitmap = document.createElement("canvas");
+    bitmap.width = Math.ceil(width * scale);
+    bitmap.height = Math.ceil(height * scale);
+    const markup = new XMLSerializer().serializeToString(paper);
+    const source = new Image();
+    source.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${bitmap.width}" height="${bitmap.height}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}">${markup}</foreignObject></svg>`);
+    await source.decode();
+    bitmap.getContext("2d", {willReadFrequently:true}).drawImage(source, 0, 0);
+    return bitmap;
+  }
+
+  async function dissolveDeletedRow(row) {
+    if (!row || row.hasAttribute("data-removing")) return;
+    row.dataset.removing = "";
+    row.inert = true;
+    const bounds = row.getBoundingClientRect();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let canvas;
+    try {
+      if (reduced.matches || document.hidden || !bounds.width || !bounds.height) return;
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      const bitmap = await snapshotDeletedRow(row, bounds.width, bounds.height, scale);
+      if (!row.isConnected || document.hidden || reduced.matches) return;
+      const {width, height} = bitmap;
+      const pixels = bitmap.getContext("2d").getImageData(0, 0, width, height).data;
+      const step = Math.max(2, Math.ceil(Math.sqrt(width * height / 12000)));
+      const particles = [];
+      for (let sy = 0; sy < height; sy += step) {
+        for (let sx = 0; sx < width; sx += step) {
+          const w = Math.min(step, width - sx), h = Math.min(step, height - sy);
+          let visible = false;
+          for (let y = sy; y < sy+h && !visible; y++) {
+            for (let x = sx; x < sx+w; x++) if (pixels[4*(y*width+x)+3]) { visible = true; break; }
+          }
+          if (visible) particles.push({sx,sy,w,h,delay:520*sx/width+180*Math.random(),life:1100+300*Math.random(),
+            vx:12+26*Math.random(),vy:-12+20*Math.random(),ax:35+50*Math.random(),ay:-38+26*Math.random(),phase:Math.random()*Math.PI*2});
+        }
+      }
+      const pad = 180;
+      canvas = document.createElement("canvas");
+      canvas.className = "delete-dust";
+      canvas.setAttribute("aria-hidden","true");
+      canvas.width = width + Math.ceil(2*pad*scale);
+      canvas.height = height + Math.ceil(2*pad*scale);
+      canvas.style.width = canvas.width/scale + "px";
+      canvas.style.height = canvas.height/scale + "px";
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(scale,0,0,scale,0,0);
+      const layer = document.getElementById("deletionEffects");
+      function align() {
+        const origin = layer.getBoundingClientRect(), target = row.getBoundingClientRect();
+        canvas.style.transform = `translate(${target.left-origin.left-pad}px,${target.top-origin.top-pad}px)`;
+      }
+      align();
+      layer.append(canvas);
+      await new Promise(resolve => {
+        const start = performance.now();
+        let frame;
+        function finish() {
+          cancelAnimationFrame(frame);
+          document.removeEventListener("visibilitychange", finish);
+          reduced.removeEventListener("change", finish);
+          resolve();
+        }
+        function draw(now) {
+          const ms = Math.max(0, now-start);
+          if (ms >= 2100 || !row.isConnected || row.closest(".app-view.is-hidden, [hidden]")) {finish(); return;}
+          align();
+          ctx.clearRect(0,0,canvas.width/scale,canvas.height/scale);
+          // Keep the untouched portion native, including its translucent backdrop and font rasterization.
+          const untouched = Math.min(width, Math.ceil((ms/520)*width/step)*step);
+          ctx.globalAlpha = 1;
+          if (untouched >= width) row.style.visibility = "hidden";
+          else if (untouched > 0) row.style.clipPath = `inset(-32px -32px -32px ${untouched/scale}px)`;
+          for (const p of particles) {
+            if (p.sx >= untouched) continue;
+            const age = Math.max(0, ms-p.delay);
+            if (age >= p.life) continue;
+            const u = age/p.life, t = age/1000, size = 1-.65*u;
+            const dx = p.vx*t + p.ax*t*t, dy = p.vy*t + p.ay*t*t + Math.sin(5*t+p.phase)*7*t;
+            ctx.globalAlpha = 1-Math.pow(u,1.6);
+            ctx.drawImage(bitmap,p.sx,p.sy,p.w,p.h,pad+(p.sx+p.w*(1-size)/2)/scale+dx,pad+(p.sy+p.h*(1-size)/2)/scale+dy,p.w*size/scale,p.h*size/scale);
+          }
+          frame = requestAnimationFrame(draw);
+        }
+        document.addEventListener("visibilitychange", finish);
+        reduced.addEventListener("change", finish);
+        frame = requestAnimationFrame(draw);
+      });
+    } catch (error) {
+      console.warn("Unable to draw deletion effect", error);
+    } finally {
+      canvas?.remove();
+      row.remove();
+    }
+  }
+
+  // Each result freezes the help that was actually shown for its question before submission.
+  const reviewQuestion = "路程 s(t) = 5t²，求第 2 秒的瞬时速度。";
+  const slopeHint = {kind:"提示", text:"先把平均速度写成 [s(2+h) − s(2)] / h，再让 h 趋近于 0。"};
+  const resultSamples = {
+    practice: {title:"练习结果",topic:"瞬时速度", attempts:[
+      [{question:reviewQuestion, answer:"20 m/s", feedback:"正确。速度函数是 v(t) = 10t，代入 t = 2 得到 20 m/s。", help:[slopeHint]}]
+    ]},
+    verification: {title:"验证结果",topic:"变化率", attempts:[
+      [{question:reviewQuestion, answer:"10 m/s", feedback:"还差一步。求导后，还要代入题目给出的时刻。",help:[]}],
+      [{question:reviewQuestion, answer:"20 m/s", feedback:"正确。你把指定时刻代入了速度函数。", help:[{kind:"参考解法",text:"先求导得到 v(t) = 10t，再代入 t = 2，得到 20 m/s。"}]},
+       {question:"同一物体在第 3 秒的瞬时速度是多少？", answer:"30 m/s", feedback:"正确。v(3) = 10 × 3 = 30 m/s。",help:[]}]
+    ]}
+  };
+  const resultView = document.getElementById("resultView");
+  const resultBody = document.getElementById("resultBody");
+  function showResult(kind, attempt = resultSamples[kind].attempts.length - 1) {
+    const sample = resultSamples[kind];
+    document.getElementById("resultHeading").textContent = sample.title;
+    resultBody.replaceChildren();
+    const topic = document.createElement("h3");
+    topic.textContent = sample.topic;
+    resultBody.append(topic);
+    if (sample.attempts.length > 1) {
+      const choices = document.createElement("div");
+      choices.className = "result-attempts";
+      choices.setAttribute("role","group");
+      choices.setAttribute("aria-label","选择作答");
+      sample.attempts.forEach((_,i)=>{
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-pressed",String(i === attempt));
+        button.textContent = "第" + (i+1) + "次作答";
+        button.onclick = ()=>showResult(kind,i);
+        choices.append(button);
+      });
+      resultBody.append(choices);
+    }
+    sample.attempts[attempt].forEach(item=>{
+      const article = document.createElement("article");
+      article.className = "result-question";
+      const heading = document.createElement("h4");
+      heading.textContent = item.question;
+      const answer = document.createElement("p"), feedback = document.createElement("p");
+      answer.className = "result-answer";
+      answer.textContent = "你的作答　" + item.answer;
+      feedback.textContent = item.feedback;
+      article.append(heading,answer,feedback);
+      item.help.forEach(record=>{
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "提交前查看过" + record.kind;
+        const text = document.createElement("p");
+        text.textContent = record.text;
+        details.append(summary,text);
+        article.append(details);
+      });
+      resultBody.append(article);
+    });
+    setView("result");
+    resultBody.scrollTop = 0;
+    resultView.querySelector("header button").focus({preventScroll:true});
+  }
+  document.querySelectorAll("[data-open-result]").forEach(button=>{
+    button.onclick = ()=>showResult(button.dataset.openResult);
+  });
+  document.getElementById("resultBack").onclick = ()=>setView("room");
+
   /* Update rail path indicator */
   function syncTrail() {
     document.getElementById("navToRoom").classList.toggle("is-accent", state.view === "room" || state.view === "hub");
@@ -5301,6 +5540,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     roomView.classList.toggle("is-hidden", next !== "room");
     typoView.classList.toggle("is-hidden", next !== "typo");
     providersView.classList.toggle("is-hidden", next !== "providers");
+    resultView.classList.toggle("is-hidden", next !== "result");
+    resultView.hidden = next !== "result";
     syncThinkingPlayback();
     phoneScreen.classList.toggle("is-night-view", next === "typo" && state.typoNight);
     if (next === "providers") {
@@ -5543,37 +5784,38 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
 
   function renderQueueTray() {
     const wasNearBottom = (roomMessages.scrollHeight - roomMessages.scrollTop - roomMessages.clientHeight) < 140;
-    roomMessages.classList.toggle("has-queue", state.queue.length > 0);
-    if (!state.queue.length) {
-      queueTray.innerHTML = "";
-      return;
+    const activeIds = new Set(state.queue.map(item => item.id));
+    for (const row of [...queueTray.children]) {
+      if (!activeIds.has(row.dataset.queueId) && !row.hasAttribute("data-removing")) row.remove();
     }
-    if (wasNearBottom) {
-      requestAnimationFrame(() => scrollRoomFollowBottom(false));
-    }
-    queueTray.innerHTML = state.queue.map((item, idx) => `
-      <div class="queue-item" data-queue-id="${item.id}">
-        <div class="queue-item-copy">
-          <small>已排队 #${idx + 1} · 回答完成后自动发送</small>
-          <span></span>
-        </div>
-        <button type="button" class="queue-item-btn is-now" data-queue-now="${item.id}">立即插队</button>
-        <button type="button" class="queue-item-btn is-del" data-queue-del="${item.id}" aria-label="取消排队">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    `).join("");
-    state.queue.forEach((item) => {
-      const span = queueTray.querySelector(`.queue-item[data-queue-id="${item.id}"] .queue-item-copy span`);
-      if (span) span.textContent = item.text;
+    state.queue.forEach((item, idx) => {
+      let row = queueTray.querySelector(`[data-queue-id="${item.id}"]`);
+      if (!row) {
+        row = document.createElement("div");
+        row.className = "queue-item";
+        row.dataset.queueId = item.id;
+        row.innerHTML = `
+          <div class="queue-item-copy"><small></small><span></span></div>
+          <button type="button" class="queue-item-btn is-now" data-queue-now="${item.id}">立即插队</button>
+          <button type="button" class="queue-item-btn is-del" data-queue-del="${item.id}" aria-label="取消排队">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>`;
+        row.querySelector(".queue-item-copy span").textContent = item.text;
+        queueTray.append(row);
+      }
+      row.querySelector("small").textContent = `已排队 #${idx + 1} · 回答完成后自动发送`;
     });
+    roomMessages.classList.toggle("has-queue", !!queueTray.children.length);
+    if (wasNearBottom && queueTray.children.length) requestAnimationFrame(() => scrollRoomFollowBottom(false));
   }
 
   function enqueueMessage(text) {
     const clean = text.trim();
     if (!clean) return;
-    state.queue.push({ id: "q" + Date.now() + Math.random().toString(36).slice(2, 5), text: clean });
+    const item = { id: "q" + Date.now() + Math.random().toString(36).slice(2, 5), text: clean };
+    state.queue.push(item);
     renderQueueTray();
+    return item.id;
   }
 
   function clearTurnTimers(turn) {
@@ -5841,9 +6083,11 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   queueTray.addEventListener("click", (e) => {
     const delBtn = e.target.closest("[data-queue-del]");
     if (delBtn) {
+      const row = delBtn.closest(".queue-item");
+      if (row.hasAttribute("data-removing")) return;
       state.queue = state.queue.filter(q => q.id !== delBtn.dataset.queueDel);
+      dissolveDeletedRow(row).then(renderQueueTray);
       renderQueueTray();
-      showToast("已取消排队消息");
       return;
     }
     const nowBtn = e.target.closest("[data-queue-now]");
@@ -5967,13 +6211,14 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
   document.getElementById("demoSwipeBack").addEventListener("click", simulateEdgeSwipe);
 
   /* Keep the fixture messages and any typed draft with the conversation selected in history. */
-  function enterPreviewChat(row) {
+  function enterPreviewChat(row, destination = "room") {
     if (row !== currentChatRow || !row) {
       if (state.activeTurn) clearTurnTimers(state.activeTurn);
       if (currentChatRow) chatSnapshots.set(currentChatRow, {
         messages: Array.from(roomMessages.children), turn: state.activeTurn, queue: state.queue,
         draft: composerInput.value, teachingMode
       });
+      queueTray.querySelectorAll("[data-removing]").forEach(item => item.remove());
       const snapshot = row && chatSnapshots.get(row);
       roomMessages.replaceChildren(...(snapshot?.messages || []));
       currentChatRow = row;
@@ -5989,7 +6234,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       syncComposerActionButtons();
     }
     roomTitleText.textContent = row ? row.dataset.openChat : "新的学习对话";
-    setView("room");
+    setView(destination);
     syncHeaderByScroll(true);
   }
 
@@ -6826,6 +7071,14 @@ for h in (0.1, 0.01, 0.001):
       setTimeout(() => finishThinkingNow(), 420);
     }
   });
+  document.getElementById("demoDissolve").addEventListener("click", () => {
+    if (state.view !== "room") setView("room");
+    if (!state.activeTurn) startThinkingTurn("能举一个例子吗？", "hold", true);
+    const id = enqueueMessage("顺便举一个生活里加速刹车的例子");
+    const remove = queueTray.querySelector(`[data-queue-del="${id}"]`);
+    phoneScreen.scrollIntoView({block:"nearest"});
+    setTimeout(() => { if (remove.isConnected) remove.click(); }, 680);
+  });
   document.getElementById("btnDemoQueue").addEventListener("click", () => {
     if (state.view !== "room") setView("room");
     if (!state.activeTurn) {
@@ -6854,6 +7107,7 @@ for h in (0.1, 0.01, 0.001):
   /* Keyboard Escape closes active overlay */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (state.view === "result") { setView("room"); return; }
     if (shareOverlay.classList.contains("is-open")) { shareOverlay.classList.remove("is-open"); return; }
     if (anchoredMenu.classList.contains("is-open")) { closeAnchoredMenu(); return; }
     if (state.deckOpen) { closeDeck(false); return; }
@@ -6871,6 +7125,7 @@ for h in (0.1, 0.01, 0.001):
   requestAnimationFrame(() => {
     scrollRoomFollowBottom(false);
     syncHeaderByScroll(true);
+    if (location.hash === "#delete-motion") document.getElementById("demoDissolve").click();
     if (location.hash === "#menu-original" || location.hash === "#menu-revised") {
       document.querySelector('[data-menu-version="' + location.hash.slice(6) + '"]').click();
     }
