@@ -579,16 +579,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .hub-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: var(--red); }
 .hub-categories > .hub-icon { margin-left: 5px; border-radius: 0; border-left: 1px solid #e2e9ee; height: 27px; }
 .hub-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 18px 108px; list-style: none; }
-.hub-item { position: relative; margin: 0; background: white; border-bottom: 1px solid #e6ebee; }
+.hub-item { --pin-space: 21px; position: relative; margin: 0; background: white; border-bottom: 1px solid #e6ebee; }
 .hub-item[hidden], .hub-empty[hidden], .hub-sortbar[hidden], .hub-undo[hidden] { display: none; }
 .hub-item [data-open-chat] { display: block; width: 100%; padding: 15px 2px 13px; transform: translateX(calc(0px - var(--reveal, 0px))); text-align: left; background: #fff; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
 .hub-item [data-open-chat]:active { background: #f6f8fa; }
 .hub-row-head { position: relative; display: flex; align-items: baseline; gap: 8px; }
 .hub-row-head strong, .hub-row-tags { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hub-row-head strong { flex: 1; font-size: 15px; font-weight: 600; color: #182a38; }
+/* Swap the pin's space from after the title to before it when the row is pinned. */
+.hub-row-head strong { margin-inline-end: var(--pin-space); flex: 1; font-size: 15px; font-weight: 600; color: #182a38; }
 .hub-row-head time { flex: none; font-size: 11px; color: #617583; font-variant-numeric: tabular-nums; }
 .hub-row-tags { display: block; min-height: 16px; margin-top: 5px; color: #5b7080; font-size: 11.5px; }
-.hub-pin { position: absolute; right: calc(100% + 3px); top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--slate-deep); }
+.hub-item.is-pinned .hub-row-head, .hub-item.is-pinned .hub-row-tags { padding-inline-start: var(--pin-space); }
+.hub-item.is-pinned strong { margin-inline-end: 0; }
+.hub-pin { display: none; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--slate-deep); }
+.hub-item.is-pinned .hub-pin { display: block; }
 .hub-swipe-trash { position: absolute; right: 0; inset-block: 0; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; color: #fff; background: #c83a31; clip-path: inset(0 0 0 calc(100% - var(--reveal, 0px))); pointer-events: none; }
 .hub-item.is-swiping, .hub-item.is-revealed { overflow: clip; }
 .hub-item:not(.is-swiping) [data-open-chat] { transition: transform 150ms ease-out; }
@@ -2820,6 +2824,10 @@ thinking-glyph {
   color: var(--t-ink);
 }
 
+/* Use the button's contents as the disposable sample. The control keeps its size and focus. */
+.delete-speed-preview { display: grid; align-items: stretch; align-self: flex-start; min-width: 116px; height: 36px; padding: 0; }
+.delete-speed-preview > span { display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 4px; padding: 0 10px; background: var(--t-pill-bg); color: var(--t-ink); font-size: 12px; }
+
 /* Custom precision sliders (no ugly default blue knobs) */
 .slider-group-card {
   background: var(--t-card);
@@ -3463,7 +3471,7 @@ thinking-glyph {
       </div>
       <div class="seg-pair">
         <button type="button" class="rail-btn" id="jumpThemeComposer">直达：输入框与光效</button>
-        <button type="button" class="rail-btn" id="jumpThemeAnim">直达：思考动画库</button>
+        <button type="button" class="rail-btn" id="jumpThemeAnim">直达：动效设置</button>
         <button type="button" class="rail-btn" data-open-result="practice">练习结果</button>
         <button type="button" class="rail-btn" data-open-result="verification">验证结果</button>
         <button type="button" class="rail-btn" id="demoScrollHeader">上滑藏标题演示</button>
@@ -3786,7 +3794,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
         <!-- Theme Category Tabs -->
         <div class="theme-tabs-bar" id="themeTabsBar" role="tablist">
           <button type="button" class="is-on" data-theme-tab="composer">输入框与光效</button>
-          <button type="button" data-theme-tab="thinking">思考动画</button>
+          <button type="button" data-theme-tab="thinking">动效</button>
           <button type="button" data-theme-tab="typography">字体排版</button>
         </div>
 
@@ -3847,8 +3855,22 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
             </div>
           </div>
 
-          <!-- TAB 2: 思考动画 -->
+          <!-- TAB 2: 动效 -->
           <div class="theme-panel" data-theme-panel="thinking">
+            <div class="slider-group-card">
+              <div class="slider-row">
+                <div class="slider-meta">
+                  <label for="deleteSpeedRange">删除动效速度</label>
+                  <output class="slider-val" id="deleteSpeedVal" for="deleteSpeedRange"></output>
+                </div>
+                <input class="precision-range" id="deleteSpeedRange" type="range" min="0.5" max="3" step="0.25" value="1.5" />
+                <div class="slider-ends"><span>慢 · 0.5×</span><span>快 · 3×</span></div>
+                <button type="button" class="delete-speed-preview" id="deleteSpeedPreview" aria-label="试播删除动效">
+                  <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 13 8-13 8Z"/></svg>试播删除动效</span>
+                </button>
+              </div>
+            </div>
+
             <button type="button" class="follow-model-card is-on" id="followModelCard" aria-pressed="true">
               <div class="follow-model-copy">
                 <strong>跟随当前模型自动切换</strong>
@@ -3857,7 +3879,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
               <span class="follow-pill-switch" aria-hidden="true"></span>
             </button>
 
-            <div class="typo-sec-head"><span><b>01</b>选择或预览动效</span><small>点击任意卡片可固定使用</small></div>
+            <div class="typo-sec-head"><span><b>01</b>思考动画</span><small>点击任意卡片可固定使用</small></div>
             <div class="anim-gallery" id="animGallery"></div>
           </div>
 
@@ -5188,7 +5210,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
       row.querySelector("small").textContent = detail;
       const time = new Date(item.last), today = new Date();
       row.querySelector("time").textContent = time.toDateString()===today.toDateString() ? time.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}) : time.toLocaleDateString("zh-CN",{month:"numeric",day:"numeric"});
-      row.querySelector(".hub-pin").style.display = item.pinned ? "" : "none";
+      li.classList.toggle("is-pinned",item.pinned);
       row.setAttribute("aria-label", (item.pinned ? "已置顶，" : "") + row.dataset.openChat);
       li.hidden = !row.dataset.openChat.toLocaleLowerCase().includes(query)
         || (prefs.categories.length>0 && !prefs.categories.some(id=>item.categories.includes(id)))
@@ -5636,10 +5658,42 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
     return bitmap;
   }
 
+  const dissolveDurationMs = 2100;
+  const deleteSpeedKey = "nautilus.studyRoomPreview.deleteSpeed";
+  const deleteSpeedRange = document.getElementById("deleteSpeedRange");
+  const deleteSpeedVal = document.getElementById("deleteSpeedVal");
+  try {
+    const saved = Number(localStorage.getItem(deleteSpeedKey));
+    if (saved >= Number(deleteSpeedRange.min) && saved <= Number(deleteSpeedRange.max)) deleteSpeedRange.value = String(saved);
+  } catch {}
+
+  function syncDeleteSpeed() {
+    const speed = deleteSpeedRange.valueAsNumber;
+    const seconds = Number((dissolveDurationMs / speed / 1000).toFixed(2));
+    deleteSpeedVal.textContent = `${speed}× · ${seconds} 秒`;
+    deleteSpeedRange.setAttribute("aria-valuetext", `${speed} 倍，约 ${seconds} 秒`);
+    setRangeFill(deleteSpeedRange);
+  }
+  deleteSpeedRange.addEventListener("input", syncDeleteSpeed);
+  deleteSpeedRange.addEventListener("change", () => {
+    try { localStorage.setItem(deleteSpeedKey, deleteSpeedRange.value); } catch {}
+  });
+  syncDeleteSpeed();
+  document.getElementById("deleteSpeedPreview").addEventListener("click", async event => {
+    const sample = event.currentTarget.firstElementChild;
+    if (!sample || sample.hasAttribute("data-removing")) return;
+    const button = event.currentTarget;
+    const nextSample = sample.cloneNode(true);
+    await dissolveDeletedRow(sample);
+    button.append(nextSample);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) showToast("已按系统设置减少动态效果");
+  });
+
   async function dissolveDeletedRow(row) {
     if (!row || row.hasAttribute("data-removing")) return;
     row.dataset.removing = "";
     row.inert = true;
+    const speed = deleteSpeedRange.valueAsNumber;
     const bounds = row.getBoundingClientRect();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let canvas;
@@ -5690,8 +5744,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           resolve();
         }
         function draw(now) {
-          const ms = Math.max(0, now-start);
-          if (ms >= 2100 || !row.isConnected || row.closest(".app-view.is-hidden, [hidden]")) {finish(); return;}
+          const ms = Math.max(0, now-start) * speed;
+          if (ms >= dissolveDurationMs || !row.isConnected || row.closest(".app-view.is-hidden, [hidden], .theme-panel:not(.is-on)")) {finish(); return;}
           align();
           ctx.clearRect(0,0,canvas.width/scale,canvas.height/scale);
           // Keep the untouched portion native, including its translucent backdrop and font rasterization.
@@ -7406,6 +7460,9 @@ for h in (0.1, 0.01, 0.001):
   leadRange.addEventListener("input", () => { state.typo.leading = Number(leadRange.value); applyTypography(); });
 
   document.getElementById("typoResetBtn").addEventListener("click", () => {
+    deleteSpeedRange.value = deleteSpeedRange.defaultValue;
+    syncDeleteSpeed();
+    try { localStorage.removeItem(deleteSpeedKey); } catch {}
     state.typo = { fontId: "editorial-serif", size: 16, track: 0, leading: 1.78 };
     state.composerTintId = "warm-paper";
     state.composerTransparency = 78;
