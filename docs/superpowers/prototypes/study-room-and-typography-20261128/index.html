@@ -1762,43 +1762,43 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   display: none;
 }
 
-/* G1 · 红蓝环绕流光刃 (2px perimeter dual-comet orbital light + soft ambient underglow) */
+/* G1 · 红蓝流光刃 (Refined low-saturation pastel prism 1.8px perimeter orbital light) */
 .composer-dock[data-glow="G1"] .composer-glow-layer,
 .theme-composer-preview[data-glow="G1"] .composer-glow-layer {
-  padding: 2.2px;
+  padding: 1.8px;
   background: conic-gradient(
     from var(--glow-angle),
     transparent 0deg,
-    rgba(37, 99, 168, 0.16) 30deg,
-    rgba(37, 99, 168, 0.92) 76deg,
-    rgba(56, 189, 248, 0.98) 94deg,
-    transparent 126deg,
+    rgba(96, 174, 246, 0.10) 28deg,
+    rgba(96, 174, 246, 0.64) 76deg,
+    rgba(182, 228, 255, 0.88) 94deg,
+    transparent 128deg,
     transparent 180deg,
-    rgba(215, 53, 32, 0.16) 210deg,
-    rgba(215, 53, 32, 0.96) 256deg,
-    rgba(255, 138, 101, 0.98) 274deg,
-    transparent 308deg,
+    rgba(242, 118, 104, 0.10) 208deg,
+    rgba(242, 118, 104, 0.64) 256deg,
+    rgba(255, 192, 178, 0.88) 274deg,
+    transparent 310deg,
     transparent 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: glowOrbitSpin 2.8s linear infinite;
+  animation: glowOrbitSpin 3.2s linear infinite;
 }
 .composer-dock.is-thinking[data-glow="G1"] .composer-shell,
 .theme-composer-preview.is-thinking[data-glow="G1"] .composer-shell {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 12px 34px rgba(37, 85, 122, 0.17),
-    0 4px 18px rgba(215, 53, 32, 0.13);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 12px 32px rgba(72, 132, 192, 0.12),
+    0 4px 16px rgba(232, 112, 98, 0.08);
 }
 @keyframes glowOrbitSpin {
   from { --glow-angle: 0deg; }
   to { --glow-angle: 360deg; }
 }
 
-/* G3 · Apple Music 风格红蓝流动色场 (4-lobe organic counter-orbiting fluid mesh, pure GPU transforms, zero filter:blur) */
+/* G3 · 棱镜底光流彩 (Obsidian Prism × Apple Music: lower-half rising pastel red-blue optical mist, upper text zone 100% pure) */
 .composer-dock[data-glow="G3"] .composer-glow-layer,
 .theme-composer-preview[data-glow="G3"] .composer-glow-layer {
   inset: 0;
@@ -1806,11 +1806,48 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   overflow: hidden;
   z-index: 1;
   background: linear-gradient(
-    128deg,
-    rgba(36, 106, 212, 0.10) 0%,
-    rgba(118, 76, 182, 0.08) 48%,
-    rgba(235, 68, 45, 0.11) 100%
+    to top,
+    rgba(134, 196, 255, 0.13) 0%,
+    rgba(252, 174, 164, 0.08) 28%,
+    rgba(255, 255, 255, 0) 60%
   );
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    rgba(0, 0, 0, 0.94) 24%,
+    rgba(0, 0, 0, 0.44) 50%,
+    rgba(0, 0, 0, 0.07) 70%,
+    transparent 84%
+  );
+  mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    rgba(0, 0, 0, 0.94) 24%,
+    rgba(0, 0, 0, 0.44) 50%,
+    rgba(0, 0, 0, 0.07) 70%,
+    transparent 84%
+  );
+}
+/* Whisper-thin lower refractive prism bevel highlight along the bottom curved rim */
+.composer-dock[data-glow="G3"] .composer-glow-layer::after,
+.theme-composer-preview[data-glow="G3"] .composer-glow-layer::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  height: 1.8px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(110, 186, 255, 0.56) 24%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(250, 146, 134, 0.52) 76%,
+    transparent 100%
+  );
+  pointer-events: none;
+  opacity: 0.85;
 }
 .composer-dock[data-glow="G3"] .composer-glow-layer .mesh-orb,
 .theme-composer-preview[data-glow="G3"] .composer-glow-layer .mesh-orb {
@@ -1819,85 +1856,93 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border-radius: 50%;
   pointer-events: none;
   will-change: transform, opacity;
-  mix-blend-mode: multiply;
 }
 .phone-screen.is-night-view .theme-composer-preview[data-glow="G3"] .composer-glow-layer .mesh-orb {
   mix-blend-mode: screen;
 }
-/* Lobe 1: Rich Vermilion-Coral fluid cloud sweeping figure-8 */
+/* Lobe 1: Airy Daylight Sky-Cerulean Mist along lower-left arc */
 .composer-glow-layer .mesh-orb.m1 {
-  width: 265px;
-  height: 155px;
-  left: -65px;
-  bottom: -48px;
-  background: radial-gradient(ellipse at center, rgba(239, 68, 45, 0.44) 0%, rgba(247, 114, 88, 0.22) 42%, rgba(239, 68, 45, 0) 74%);
+  width: 248px;
+  height: 114px;
+  left: -38px;
+  bottom: -52px;
+  background: radial-gradient(ellipse at center, rgba(102, 184, 255, 0.29) 0%, rgba(154, 212, 255, 0.14) 44%, rgba(102, 184, 255, 0) 74%);
 }
-/* Lobe 2: Deep Cerulean-Cobalt fluid cloud counter-orbiting */
+/* Lobe 2: Soft Pastel Rose-Coral Mist along lower-right arc */
 .composer-glow-layer .mesh-orb.m2 {
-  width: 275px;
-  height: 160px;
-  right: -70px;
-  top: -54px;
-  background: radial-gradient(ellipse at center, rgba(32, 106, 218, 0.46) 0%, rgba(68, 154, 236, 0.24) 44%, rgba(32, 106, 218, 0) 74%);
+  width: 242px;
+  height: 112px;
+  right: -42px;
+  bottom: -50px;
+  background: radial-gradient(ellipse at center, rgba(250, 136, 122, 0.25) 0%, rgba(255, 180, 168, 0.12) 45%, rgba(250, 136, 122, 0) 74%);
 }
-/* Lobe 3: Apple Music harmonic Indigo-Violet confluence where Red & Blue collide */
+/* Lobe 3: Whisper Periwinkle-Lilac Prism Bridge where Sky & Rose kiss at bottom center */
 .composer-glow-layer .mesh-orb.m3 {
-  width: 230px;
-  height: 138px;
-  left: 20%;
-  top: -32px;
-  background: radial-gradient(ellipse at center, rgba(116, 78, 198, 0.34) 0%, rgba(146, 102, 214, 0.15) 48%, rgba(116, 78, 198, 0) 75%);
+  width: 215px;
+  height: 102px;
+  left: 22%;
+  bottom: -48px;
+  background: radial-gradient(ellipse at center, rgba(168, 156, 242, 0.20) 0%, rgba(196, 184, 248, 0.09) 48%, rgba(168, 156, 242, 0) 75%);
 }
-/* Lobe 4: Luminous Rose-Coral shimmer drifting across lower-right arc */
+/* Lobe 4: Cut-Crystal Luminous Highlight sweeping softly across bottom glass bevel */
 .composer-glow-layer .mesh-orb.m4 {
-  width: 205px;
-  height: 122px;
-  right: 8%;
-  bottom: -42px;
-  background: radial-gradient(ellipse at center, rgba(248, 96, 76, 0.36) 0%, rgba(215, 53, 32, 0.15) 48%, rgba(215, 53, 32, 0) 74%);
+  width: 180px;
+  height: 82px;
+  left: 28%;
+  bottom: -40px;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.44) 0%, rgba(176, 218, 255, 0.15) 48%, rgba(255, 255, 255, 0) 74%);
+}
+.phone-screen.is-night-view .theme-composer-preview[data-glow="G3"] .composer-glow-layer .mesh-orb.m1 {
+  background: radial-gradient(ellipse at center, rgba(96, 182, 255, 0.34) 0%, rgba(130, 198, 255, 0.14) 46%, transparent 74%);
+}
+.phone-screen.is-night-view .theme-composer-preview[data-glow="G3"] .composer-glow-layer .mesh-orb.m2 {
+  background: radial-gradient(ellipse at center, rgba(248, 128, 116, 0.28) 0%, rgba(255, 166, 156, 0.12) 46%, transparent 74%);
+}
+.phone-screen.is-night-view .theme-composer-preview[data-glow="G3"] .composer-glow-layer .mesh-orb.m3 {
+  background: radial-gradient(ellipse at center, rgba(158, 140, 248, 0.24) 0%, rgba(182, 168, 252, 0.10) 48%, transparent 75%);
 }
 .is-thinking[data-glow="G3"] .composer-glow-layer .mesh-orb.m1 {
-  animation: appleMeshLobe1 7.6s ease-in-out infinite;
+  animation: appleMeshLobe1 8.4s ease-in-out infinite;
 }
 .is-thinking[data-glow="G3"] .composer-glow-layer .mesh-orb.m2 {
-  animation: appleMeshLobe2 8.8s ease-in-out infinite;
+  animation: appleMeshLobe2 9.4s ease-in-out infinite;
 }
 .is-thinking[data-glow="G3"] .composer-glow-layer .mesh-orb.m3 {
-  animation: appleMeshLobe3 10.2s ease-in-out infinite;
+  animation: appleMeshLobe3 10.6s ease-in-out infinite;
 }
 .is-thinking[data-glow="G3"] .composer-glow-layer .mesh-orb.m4 {
-  animation: appleMeshLobe4 6.9s ease-in-out infinite;
+  animation: appleMeshLobe4 7.2s ease-in-out infinite;
 }
 .composer-dock.is-thinking[data-glow="G3"] .composer-shell,
 .theme-composer-preview.is-thinking[data-glow="G3"] .composer-shell {
-  border-color: rgba(255, 255, 255, 0.80);
+  border-color: rgba(255, 255, 255, 0.82);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.42),
-    0 14px 36px rgba(42, 74, 138, 0.18),
-    0 5px 20px rgba(215, 53, 32, 0.14);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.52),
+    0 12px 32px rgba(72, 134, 204, 0.12),
+    0 4px 16px rgba(235, 126, 114, 0.08);
 }
 @keyframes appleMeshLobe1 {
-  0%   { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.0); opacity: 0.86; }
-  33%  { transform: translate3d(135px, -28px, 0) rotate(22deg) scale(1.22); opacity: 1; }
-  66%  { transform: translate3d(78px, 14px, 0) rotate(-14deg) scale(0.92); opacity: 0.78; }
-  100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.0); opacity: 0.86; }
+  0%   { transform: translate3d(0px, 0px, 0) scale(0.98); opacity: 0.82; }
+  36%  { transform: translate3d(118px, -10px, 0) scale(1.14); opacity: 1; }
+  70%  { transform: translate3d(46px, 4px, 0) scale(0.94); opacity: 0.76; }
+  100% { transform: translate3d(0px, 0px, 0) scale(0.98); opacity: 0.82; }
 }
 @keyframes appleMeshLobe2 {
-  0%   { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.02); opacity: 0.88; }
-  36%  { transform: translate3d(-145px, 32px, 0) rotate(-26deg) scale(1.20); opacity: 1; }
-  70%  { transform: translate3d(-62px, -10px, 0) rotate(14deg) scale(0.90); opacity: 0.80; }
-  100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.02); opacity: 0.88; }
+  0%   { transform: translate3d(0px, 0px, 0) scale(1.0); opacity: 0.80; }
+  40%  { transform: translate3d(-124px, -12px, 0) scale(1.16); opacity: 1; }
+  74%  { transform: translate3d(-44px, 4px, 0) scale(0.92); opacity: 0.74; }
+  100% { transform: translate3d(0px, 0px, 0) scale(1.0); opacity: 0.80; }
 }
 @keyframes appleMeshLobe3 {
-  0%   { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(0.92); opacity: 0.72; }
-  50%  { transform: translate3d(-44px, 30px, 0) rotate(34deg) scale(1.24); opacity: 0.98; }
-  100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(0.92); opacity: 0.72; }
+  0%   { transform: translate3d(0px, 0px, 0) scale(0.94); opacity: 0.72; }
+  50%  { transform: translate3d(-38px, -8px, 0) scale(1.18); opacity: 0.96; }
+  100% { transform: translate3d(0px, 0px, 0) scale(0.94); opacity: 0.72; }
 }
 @keyframes appleMeshLobe4 {
-  0%   { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(0.94); opacity: 0.76; }
-  45%  { transform: translate3d(-96px, -22px, 0) rotate(-20deg) scale(1.18); opacity: 0.96; }
-  100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(0.94); opacity: 0.76; }
+  0%   { transform: translate3d(-56px, 0px, 0) scale(0.92); opacity: 0.55; }
+  50%  { transform: translate3d(76px, -6px, 0) scale(1.12); opacity: 0.92; }
+  100% { transform: translate3d(-56px, 0px, 0) scale(0.92); opacity: 0.55; }
 }
 
 /* Queue pill button shown automatically when user types during active AI thinking */
@@ -3257,17 +3302,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .glow-chip-swatch.is-g1 {
   background: #f8fafc;
   box-shadow: inset 0 0 0 2px transparent;
-  background-image: linear-gradient(#f8fafc, #f8fafc), conic-gradient(from 40deg, #2563a8, #38bdf8, transparent 45%, #d73520, #ff8a65, transparent 92%);
+  background-image: linear-gradient(#f8fafc, #f8fafc), conic-gradient(from 40deg, rgba(96, 174, 246, 0.78), rgba(182, 228, 255, 0.95), transparent 45%, rgba(242, 118, 104, 0.78), rgba(255, 192, 178, 0.95), transparent 92%);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  border: 2px solid transparent;
+  border: 1.8px solid transparent;
 }
 .glow-chip-swatch.is-g3 {
   background:
-    radial-gradient(circle at 25% 75%, rgba(239, 68, 45, 0.65), transparent 62%),
-    radial-gradient(circle at 78% 28%, rgba(34, 108, 218, 0.68), transparent 62%),
-    radial-gradient(circle at 52% 48%, rgba(124, 82, 204, 0.48), transparent 65%),
-    #f3ece1;
+    radial-gradient(ellipse at 22% 96%, rgba(102, 184, 255, 0.56), transparent 64%),
+    radial-gradient(ellipse at 78% 96%, rgba(250, 136, 122, 0.50), transparent 64%),
+    radial-gradient(ellipse at 50% 92%, rgba(168, 156, 242, 0.34), transparent 60%),
+    linear-gradient(to top, rgba(160, 206, 252, 0.18) 0%, #f8f6f2 58%, #fbfaf8 100%);
 }
 .glow-chip-swatch.is-off {
   background: #f1f5f9;
@@ -3535,12 +3580,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       <div class="rail-head"><span><em>04</em>快捷对比思考光效</span><small>与「设置 · 主题」双向同步</small></div>
       <div class="shape-grid" style="grid-template-columns:1fr">
         <button type="button" class="shape-opt is-active" data-pick-glow="G3">
-          <strong>G3 · 流彩光晕（Apple Music 风格） <span class="badge-rec">新版</span></strong>
-          <span>红蓝四团流体色场在毛玻璃内交融慢旋</span>
+          <strong>G3 · 棱镜底光流彩（低饱和下半部） <span class="badge-rec">精修</span></strong>
+          <span>极淡红蓝晨雾从下半部漫起，文字区纯净通透</span>
         </button>
         <button type="button" class="shape-opt" data-pick-glow="G1">
-          <strong>G1 · 红蓝流光刃</strong>
-          <span>沿 5px/28px 玻璃缘双彗星 2px 环绕</span>
+          <strong>G1 · 红蓝流光刃（柔光版）</strong>
+          <span>清透低饱和红蓝微光沿 5px/28px 轮廓环绕</span>
         </button>
       </div>
       <div class="seg-pair">
@@ -3842,8 +3887,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
               <button type="button" class="glow-opt-card is-selected" data-theme-glow="G3">
                 <span class="glow-chip-swatch is-g3" aria-hidden="true"></span>
                 <span class="glow-opt-copy">
-                  <strong>流彩光晕（红蓝流动色场）</strong>
-                  <small>柔和红蓝多团光影在毛玻璃内部缓缓交融旋转</small>
+                  <strong>流彩光晕（下半部棱镜柔光）</strong>
+                  <small>淡雅红蓝微光从输入框下半部轻盈漫起，文字区保持纯净</small>
                 </span>
                 <span class="glow-opt-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
               </button>
@@ -3851,7 +3896,7 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
                 <span class="glow-chip-swatch is-g1" aria-hidden="true"></span>
                 <span class="glow-opt-copy">
                   <strong>红蓝流光刃（环绕光边）</strong>
-                  <small>红蓝双色细光沿输入框外轮廓丝滑环绕</small>
+                  <small>清透低饱和红蓝微光沿输入框外轮廓丝滑环绕</small>
                 </span>
                 <span class="glow-opt-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
               </button>
