@@ -1140,6 +1140,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .composer-dock[data-composer-theme="C3"] {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0.72) 100%);
 }
+.composer-dock[data-composer-theme="FINAL"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(255, 255, 255, 0.42) 100%);
+}
 .composer-shell {
   pointer-events: auto;
   position: relative;
@@ -1282,6 +1285,46 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .composer-dock[data-composer-theme="C5"] .composer-send {
   box-shadow: 0 4px 12px rgba(215, 53, 32, 0.28);
+}
+
+/* FINAL · 暖宣高透毛玻璃 (Locked: C5 warm alabaster tint + C1 single-layer form + high-transparency C3 frosted glass + NO inner divider) */
+.composer-dock[data-composer-theme="FINAL"] .composer-shell {
+  background: linear-gradient(180deg, rgba(245, 241, 235, 0.56) 0%, rgba(238, 241, 245, 0.48) 100%);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  padding: 11px 13px 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 -3px 18px rgba(24, 42, 60, 0.045),
+    0 12px 34px rgba(20, 40, 62, 0.135),
+    0 2px 6px rgba(20, 40, 62, 0.055);
+}
+.composer-dock[data-composer-theme="FINAL"] .composer-shell:focus-within {
+  background: linear-gradient(180deg, rgba(245, 241, 235, 0.68) 0%, rgba(238, 241, 245, 0.60) 100%);
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 14px 38px rgba(20, 44, 68, 0.16),
+    0 2px 8px rgba(20, 44, 68, 0.07);
+}
+.composer-dock[data-composer-theme="FINAL"] .composer-input-wrap {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.composer-dock[data-composer-theme="FINAL"] .composer-tools {
+  padding-top: 3px;
+}
+.composer-dock[data-composer-theme="FINAL"] .model-trigger-btn {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(20, 40, 60, 0.06);
+}
+.composer-dock[data-composer-theme="FINAL"] .tool-btn:hover {
+  background: rgba(255, 255, 255, 0.62);
+}
+.composer-dock[data-composer-theme="FINAL"] .composer-send {
+  box-shadow: 0 4px 14px rgba(215, 53, 32, 0.30);
 }
 
 .composer-send {
@@ -2471,45 +2514,41 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>02</em>用户对话框（去黑描边）</span><small>5 款错层材质进化</small></div>
+      <div class="rail-head"><span><em>02</em>用户对话框</span><small>已锁定 B3 红蓝光晕错页</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-bubble="B1">
-          <strong>B1 · 素纸浮阶 <span class="badge-rec">推荐</span></strong>
+        <button type="button" class="shape-opt is-active" data-pick-bubble="B3">
+          <strong>B3 · 红蓝光晕错页 <span class="badge-rec">已定</span></strong>
+          <span>白卡悬浮于红蓝浅彩错页</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-bubble="B1">
+          <strong>B1 · 素纸浮阶</strong>
           <span>白纸 + 钢蓝错阶 + 右上红标</span>
         </button>
         <button type="button" class="shape-opt" data-pick-bubble="B2">
           <strong>B2 · 冰雾阶梯</strong>
           <span>无描边冰蓝瓷面 + 硬朗错阶</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-bubble="B3">
-          <strong>B3 · 红蓝光晕错页</strong>
-          <span>白卡悬浮于红蓝浅彩错页</span>
-        </button>
         <button type="button" class="shape-opt" data-pick-bubble="B4">
           <strong>B4 · 暖宣双层笺</strong>
           <span>微暖宣纸 + 冷钢底板红装订</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-bubble="B5" style="grid-column:1/-1">
-          <strong>B5 · 琉璃微切悬浮卡</strong>
-          <span>左下45°切角 · 多层柔影悬浮 + 内嵌红蓝竖标</span>
         </button>
       </div>
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>03</em>思考过程（K3 去黑框进化）</span><small>点击丝滑展开全宽</small></div>
+      <div class="rail-head"><span><em>03</em>思考过程</span><small>已锁定 S3 素白柔影</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-think="S1">
-          <strong>S1 · 浮纸错影 <span class="badge-rec">推荐</span></strong>
+        <button type="button" class="shape-opt is-active" data-pick-think="S3">
+          <strong>S3 · 素白柔影 <span class="badge-rec">已定</span></strong>
+          <span>零框线纯光学多层浮空影</span>
+        </button>
+        <button type="button" class="shape-opt" data-pick-think="S1">
+          <strong>S1 · 浮纸错影</strong>
           <span>K3 去黑描边 + 钢蓝错底浮影</span>
         </button>
         <button type="button" class="shape-opt" data-pick-think="S2">
           <strong>S2 · 冰陶浮雕</strong>
           <span>无描边冰灰底 + 左侧红微标</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-think="S3">
-          <strong>S3 · 素白柔影</strong>
-          <span>零框线纯光学多层浮空影</span>
         </button>
         <button type="button" class="shape-opt" data-pick-think="S4">
           <strong>S4 · 红蓝错底</strong>
@@ -2519,27 +2558,19 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     </div>
 
     <div class="rail-card">
-      <div class="rail-head"><span><em>04</em>输入框材质与光影</span><small>锁形态 · 去掉生硬描边</small></div>
+      <div class="rail-head"><span><em>04</em>输入框定稿融合</span><small>C5 色 + C1 形态 + 高透毛玻璃</small></div>
       <div class="shape-grid">
-        <button type="button" class="shape-opt is-active" data-pick-composer="C1">
-          <strong>C1 · 浮光白瓷 <span class="badge-rec">推荐</span></strong>
-          <span>纯白零重描边 + 三层光学柔影</span>
+        <button type="button" class="shape-opt is-active" data-pick-composer="FINAL" style="grid-column:1/-1">
+          <strong>终版定稿 · 暖宣高透毛玻璃 <span class="badge-rec">已定</span></strong>
+          <span>C5 暖宣底色 + C1 单层柔影 + 高透明毛玻璃 + 去分割线</span>
         </button>
-        <button type="button" class="shape-opt" data-pick-composer="C2">
-          <strong>C2 · 冷雾冰蓝</strong>
-          <span>冰灰蓝无框面 + 纯白内嵌键</span>
+        <button type="button" class="shape-opt" data-pick-composer="C1">
+          <strong>C1 · 浮光白瓷</strong>
+          <span>纯白零重描边参照</span>
         </button>
         <button type="button" class="shape-opt" data-pick-composer="C3">
           <strong>C3 · 雾霜毛玻璃</strong>
-          <span>半透磨砂玻璃悬浮于消息上</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-composer="C4">
-          <strong>C4 · 曜石暗墨</strong>
-          <span>深蓝黑高对比悬浮控制台</span>
-        </button>
-        <button type="button" class="shape-opt" data-pick-composer="C5" style="grid-column:1/-1">
-          <strong>C5 · 暖宣双层舱</strong>
-          <span>温润宣灰外座 + 纯白微浮内输入卡</span>
+          <span>原 76% 冰白毛玻璃参照</span>
         </button>
       </div>
       <label class="rail-check">
@@ -2623,7 +2654,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
         <div class="edge-swipe-zone" id="edgeSwipeZone" title="向右拖动模拟系统左滑返回"></div>
 
         <!-- Messages -->
-        <div class="room-messages" id="roomMessages" data-bubble-style="B1" data-think-style="S1">
+        <div class="room-messages" id="roomMessages" data-bubble-style="B3" data-think-style="S3">
           <article class="msg-user" data-msg-id="u1" data-ts="2026-11-27T21:08:45">
             <div class="user-bubble">
               <div class="msg-body-text">为什么说曲线的切线斜率，就是这一瞬间的速度？</div>
@@ -2701,8 +2732,8 @@ t ∈ [2, 2.01] → v = 20.05 m/s → 逼近 20 m/s</div>
           </article>
         </div>
 
-        <!-- Floating Sculpted Composer (5 borderless surface/shadow materials) -->
-        <div class="composer-dock" id="composerDock" data-composer-theme="C1">
+        <!-- Floating Sculpted Composer (Locked: C5 tint + C1 single-layer + high-transparency C3 glass + no divider) -->
+        <div class="composer-dock" id="composerDock" data-composer-theme="FINAL">
           <form class="composer-shell" id="composerForm">
             <!-- Exact SVG frame for Shape C (45-deg dual chamfered bottom corners) -->
             <svg class="composer-c-svg" id="composerCSvg" viewBox="0 0 373 96" preserveAspectRatio="none" aria-hidden="true">
