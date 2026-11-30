@@ -2,11 +2,19 @@
 
 ## 搜索预览
 
-[网页回放](../superpowers/prototypes/study-room-response-review-20261130/index.html)默认显示单摆实验的十个来源。每张卡保留网站图标、站名、网页标题及该网页的实际缩略图。手机可左右滑、桌面可拖动或用方向键，点击滑轨可以直接选第十条。当中的卡片可打开原文。小结果集同用这一套操作，结果归属于各自的查询。
+[网页回放](../superpowers/prototypes/study-room-response-review-20261130/index.html)默认显示单摆实验的十个来源。左侧以站标串起所有标题和站名，可点选或上下滑动。右侧堆叠网页保留原站截图，可以左右滑，两个区域实时联动。当前标题清晰突出，其他标题轻微模糊。长标题和站名各自单行省略。手机和桌面都可翻到第十条，当前预览可打开原文。小结果集同用这一套操作，结果归属于各自的查询。
 
-「全部 10 条」打开抽屉。列表逐条显示缩略图、站名与图标、标题和一句摘要。点整行打开对应原页，关抽屉会回到刚才看的卡片。十个真实页面的截图及站点图标已内嵌，可离线浏览回放。链接仍需联网访问。正式搜索适配器当前主要归一化标题、URL 和摘要。将此设计接入实时搜索时，还需按结果 URL 提供缩略图与图标，保留缺图回退。[横向卡片截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-cards.png) · [结果抽屉截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-sources.png)
+「全部 10 条」打开抽屉。列表逐条显示缩略图、站名与图标、标题和一句摘要。点整行打开对应原页，关抽屉会回到刚才看的卡片。十个真实页面的截图及站点图标已内嵌，可离线浏览回放。链接仍需联网访问。正式搜索适配器当前主要归一化标题、URL 和摘要。将此设计接入实时搜索时，还需按结果 URL 提供缩略图与图标，保留缺图回退。[标题和网页联动截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-cards.png) · [结果抽屉截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-sources.png)
 
 「提问与画图」演示模型如何停下来等待本人选择，以及选择怎样改变同一轮中的折线图、坐标单位和解释。预览使用小角度单摆的理论数据。页面的学习室工具目录列出本轮十五类工具。[手机操作预览](../superpowers/prototypes/study-room-response-review-20261130/index.html#phone)可查看拟写文字、选择取消或确认一次。[提问与画图](../superpowers/prototypes/study-room-response-review-20261130/index.html#practice)可从独立入口回放。预览中的选择、搜索和设备工具说明均在浏览器本地演示。
+
+## 提问、回答用量与图片标注
+
+待回答的问题固定在输入框上方，点选后卡片收起，同一轮继续生成。回答信息使用紧凑六行布局。输入显示总量和其中缓存命中的数量，速度按输出 token 数除以生成秒数计算。预览用回放数据演示，有缺失的指标保留所在行并显示「—」。[提问卡](../superpowers/prototypes/study-room-response-review-20261130/composer-question.png) · [回答信息](../superpowers/prototypes/study-room-response-review-20261130/answer-info.png) · [正式代码的用量口径](../../frontend/src/AnswerInfo.tsx#L25)
+
+点图片进入模糊背景的查看器，可双指缩放、拖动和双击，右上角为下载、编辑。长按原图或桌面右键可下载原图、选择资料区。编辑器在原图坐标上用铅笔或荧光笔作标记，支持撤销、重做，下载和保存导出当前标注版本。「放入输入框」保留已写文字，并加入待发送附件。两个保存入口共用「当前对话资料／个人资料库」弹窗。网页保存的是预览自己的浏览器数据，可从「已存图片」回看。交互位置参考了 ChatGPT 打开图片后进入编辑的做法，控件沿用学习室的红蓝与浅色样式。[标注界面](../superpowers/prototypes/study-room-response-review-20261130/image-editor.png) · [ChatGPT 官方图片交互](https://help.openai.com/en/articles/11084440-images-in-chatgpt)
+
+393×873 Chromium 触摸回放验证左侧纵滑、右侧横滑与真实双指缩放。320px 宽核对首尾可达、长标题省略及两栏边界。长按原图保存到当前对话，标注后下载的 PNG 与输入框附件、发出后的用户图片和个人资料库副本逐字节一致。已存个人图片刷新后仍可回看。正式客户端移植和真实资料库写入待审。
 
 ## 工具接入
 
