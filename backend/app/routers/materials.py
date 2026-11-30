@@ -11,9 +11,11 @@ from ..dependencies import current_identity
 from ..learning_domain import DomainError
 from ..purge_storage import receipt_path
 from ..managed_purge import EXTERNAL_LIMITS
+from .study_images import router as study_image_routes
 from ..material_files import prepare_material_file, render_material_page
 
 router = APIRouter(prefix='/api/materials')
+router.include_router(study_image_routes)
 ScopeKind = Literal['conversation', 'discussion']
 
 

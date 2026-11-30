@@ -278,11 +278,11 @@ class OpenAICompatibleProvider:
         }
         web = getattr(self.config, "web_search", False) and deepseek_flash_web(self.config)
         if web:
-            from .native_providers import _array, _object, _source, _sources, _status, collect_web_call
+            from .native_providers import _array, _object, _source, _sources, _status, collect_web_call, NativeSearchCalls
             payload["tools"] = [{"type": "deepseek_web_search"}]
             searched = failed = False
             sources = {}
-            yield _status(self.kind, "running")
+            web_calls = NativeSearchCalls(self.kind)
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         json_output = uses_json(messages)
@@ -317,7 +317,9 @@ class OpenAICompatibleProvider:
                                 calls = [event.get("call")] if event.get("type") == "call_completed" else []
                                 for step in _array(delta.get("server_tool_calls")):
                                     calls.extend(_array(_object(step).get("calls")))
-                                for call in calls:
+                                for index, call in enumerate(calls):
+                                    for event_chunk in web_calls.observe(_object(call), index):
+                                        yield event_chunk
                                     outcome = collect_web_call(_object(call), sources)
                                     searched |= outcome == "completed"
                                     failed |= outcome == "failed"

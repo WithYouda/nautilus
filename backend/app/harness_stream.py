@@ -523,6 +523,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     elif name == 'eval_javascript':
                         summary = _trim_activity_text(json.dumps(receipt['value'], ensure_ascii=False))
                     else:
+                        data['question'] = args['question']
+                        data['answer'] = {'selections': receipt['selections'], 'text': receipt['text']}
                         summary = '已收到回答'
             if name == 'generate_image' and outcome:
                 if outcome['is_error']:

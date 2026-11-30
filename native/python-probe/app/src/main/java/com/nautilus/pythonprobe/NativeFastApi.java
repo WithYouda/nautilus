@@ -824,10 +824,6 @@ final class NativeFastApi {
         if ("/api/ai/context".equals(path)) {
             return ApiResponse.json(200, "null");
         }
-        if ("/api/ai/hosted-tools".equals(path)) {
-            String raw = readFernetValue(credDir, "hosted-tools:" + owner);
-            return ApiResponse.json(200, raw != null ? raw : "{\"image_generation\":false,\"url_context\":false,\"image_model\":\"gpt-image-2.5-sunburst\"}");
-        }
         if ("/api/diagnostics/settings".equals(path)) {
             File diagFile = child(root, "runtime/diagnostics/settings.json");
             if (diagFile.isFile()) {

@@ -108,6 +108,8 @@ def test_pending_question_is_bound_to_the_live_owner_and_run(tmp_path, kind, can
             parts = [p for p in done['generation_trace']['parts'] if p['type'] == 'tool']
             assert [p['name'] for p in parts] == ['ask_user', 'eval_javascript', 'get_time_info', 'chart_display']
             assert all(p['status'] == 'succeeded' and _generation_part(p)['label'] == p['label'] for p in parts)
+            assert _generation_part(parts[0])['answer'] == {'selections':['摆长'], 'text':'用厘米'}
+            assert parts[0]['question'] == QUESTION['question']
             assert parts[-1]['chart'] == CHART
             snapshot = client.app.state.conversations.owned_run(IDENTITY['id'], run_id)['config_snapshot_json']
             assert 'model_turn' not in json.loads(snapshot)

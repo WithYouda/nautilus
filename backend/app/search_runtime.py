@@ -24,6 +24,8 @@ def apply_native_event(trace, chunk):
     update = json.loads(chunk.text)
     if chunk.kind == "search_status":
         trace.update(status=update["status"], service_name=update.get("provider"))
+        if isinstance(update.get("query"), str):
+            trace["query"] = update["query"]
         if update["status"] == "succeeded":
             trace["retrieved_at"] = now()
     elif chunk.kind == "search_sources":

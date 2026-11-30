@@ -1,26 +1,40 @@
-import {useEffect,useState} from 'react';
-import {ArrowLeft,ChevronRight,Image,Link} from 'lucide-react';
-import ComposerDrawer from './ComposerDrawer';
-import SearchSelect from './SearchSelect';
-import {getHostedTools,saveHostedTools,type HostedTools} from './api';
+import {useEffect, useState} from 'react';
+import {modelToolSettings, type HostedPrefs, type HostedStatus} from './study-tools-api';
 
-export function HostedToolSettings({onClose,onSaved}:{onClose:()=>void;onSaved?:(v:HostedTools)=>void}){
-  const [prefs,setPrefs]=useState<HostedTools|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  useEffect(()=>{let live=true;getHostedTools().then(v=>{if(live)setPrefs(v)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[]);
-  async function update(v:HostedTools){setBusy(true);setError('');try{const saved=await saveHostedTools(v);setPrefs(saved);onSaved?.(saved)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  return <ComposerDrawer open title="统一内置工具" onClose={onClose} className="pm-form sp-surface" layerClassName="provider-sheet-layer sp-surface"><header><button aria-label="返回" onClick={onClose}><ArrowLeft/></button><h2>内置工具</h2></header>
-    <div className="pm-scroll">{prefs&&<fieldset className="provider-fields" disabled={busy}>
-    <label className="provider-switch-row">图像生成<input type="checkbox" role="switch" checked={prefs.image_generation} onChange={e=>void update({...prefs,image_generation:e.target.checked})}/></label>
-    {prefs.image_generation&&<label>图像模型<SearchSelect label="图像模型" value={prefs.image_model} options={['gpt-image-2.5-sunburst','gpt-image-2.5-flare'].map(value=>({value,label:value}))} onChange={v=>void update({...prefs,image_model:v})}/></label>}
-    <label className="provider-switch-row">读取网页<input type="checkbox" role="switch" checked={prefs.url_context} onChange={e=>void update({...prefs,url_context:e.target.checked})}/></label></fieldset>}{error&&<p role="alert">{error}</p>}</div></ComposerDrawer>;
+export function ModelToolStatus({provider, model}: {provider?: string; model?: string}) {
+  return provider && model ? <BoundTools key={provider + ':' + model} provider={provider} model={model}/>
+    : <p className="pm-section">保存这个模型后即可配置它的内置工具。</p>;
 }
-export function ModelToolStatus({id,protocol}:{id:string;protocol:string}) {
-  const [manage,setManage]=useState(false),[prefs,setPrefs]=useState<HostedTools|null>(null),[error,setError]=useState('');
-  useEffect(()=>{let live=true;getHostedTools().then(v=>{if(live)setPrefs(v)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[]);
-  const image=protocol==='openai_responses'&&/^gpt-(?:6(?:[.][0-9]+)?-(?:astra|sol|terra|luna)|5[.][2456])(?:-|$)/i.test(id);
-  return <section>{image&&<p className="pm-section"><Image/>图像生成 <span>{prefs?(prefs.image_generation?'已开启':'未开启'):'…'}</span></p>}
-    {protocol==='google'&&<p className="pm-section"><Link/>读取网页 <span>{prefs?(prefs.url_context?'已开启':'未开启'):'…'}</span></p>}
-    {!image&&protocol!=='google'&&<p>当前模型暂无可用的内置工具</p>}{error&&<p role="alert">{error}</p>}
-    <button className="provider-setting-link pm-wide" onClick={()=>setManage(true)}>管理内置工具<ChevronRight size={16}/></button>
-    {manage&&<HostedToolSettings onClose={()=>setManage(false)} onSaved={setPrefs}/>}</section>;
+function BoundTools({provider, model}: {provider: string; model: string}) {
+  const [prefs, setPrefs] = useState<HostedStatus | null>(null);
+  const [toolId, setToolId] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let live = true;
+    modelToolSettings(provider, model).then(data => {
+      if (live) { setPrefs(data); setToolId(data.image_model); }
+    }).catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [provider, model]);
+  async function save(changes: Partial<HostedPrefs>) {
+    if (!prefs || saving) return;
+    setSaving(true); setError('');
+    try {
+      const next = await modelToolSettings(provider, model, {
+        image_generation: prefs.available.includes('image_generation') && prefs.image_generation,
+        url_context: prefs.available.includes('url_context') && prefs.url_context, image_model: prefs.image_model, ...changes,
+      });
+      setPrefs(next); setToolId(next.image_model);
+    } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
+  }
+  return <section className="study-tool-pane">{prefs && <fieldset disabled={saving}>
+    {prefs.available.includes('image_generation') && <>
+      <label className="study-toggle">提供方内置生图<input type="checkbox" role="switch" checked={prefs.image_generation} onChange={e=>void save({image_generation:e.target.checked})}/></label>
+      {prefs.image_generation && <label className="study-field">工具型号
+        <input value={toolId} maxLength={160} placeholder="使用提供方默认型号" onChange={e=>setToolId(e.target.value)}/>
+        {toolId !== prefs.image_model && <button type="button" onClick={()=>void save({image_model:toolId.trim()})}>保存型号</button>}
+      </label>}
+    </>}
+    {prefs.available.includes('url_context') && <label className="study-toggle">读取网页<input type="checkbox" role="switch" checked={prefs.url_context} onChange={e=>void save({url_context:e.target.checked})}/></label>}
+    {!prefs.available.length && <p>当前连接没有可配置的提供方内置工具。</p>}
+  </fieldset>}{!prefs && !error && <p role="status">正在读取…</p>}{error && <p role="alert">{error}</p>}</section>;
 }

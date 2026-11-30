@@ -54,6 +54,7 @@ async def test_search_is_only_in_enabled_chat_request(cls, kind):
         chunks = [chunk for chunk in chunks if chunk.kind != "completion"]
         assert any(chunk.kind == "content" and chunk.text == "reply" for chunk in chunks)
         if enabled:
+            assert not any(c.kind == 'tool_start' or c.kind == 'search_status' and json.loads(c.text)['status'] == 'running' for c in chunks)
             assert json.loads(chunks[-1].text)["status"] == "not_used"
         else:
             assert all(chunk.kind not in {"search_status", "search_sources"} for chunk in chunks)
@@ -169,3 +170,39 @@ async def test_model_discovery_contract(cls, kind, response, expected):
     # Gemini listModels has `name`; the other APIs use `id`.
     provider = cls(config(kind), httpx.MockTransport(lambda _: httpx.Response(200, json=response)))
     assert await provider.list_models() == expected
+
+
+@pytest.mark.asyncio
+async def test_responses_reconciles_each_public_summary_and_per_call_sources():
+    from app.generation_trace import GenerationRecorder
+    from app.search_runtime import apply_native_event
+
+    def handle(request):
+        def event(kind, **body):
+            return kind, dict(type=kind, **body)
+
+        reasoning = {'id': 'r1', 'type': 'reasoning', 'summary': [
+            {'type': 'summary_text', 'text': 'AB'}, {'type': 'summary_text', 'text': 'C'}]}
+        calls = [{'type':'web_search_call', 'id': str(i), 'status':'completed',
+                  'action':{'query':q, 'sources':[{'url':f'https://example.org/{i}', 'title':q}]}}
+                 for i, q in enumerate(['甲', '乙'])]
+        return sse(event('response.reasoning_summary_text.delta', item_id='r1', output_index=0, summary_index=0, delta='A'),
+                   event('response.reasoning_summary_text.done', item_id='r1', summary_index=0, text='AB'),
+                   event('response.output_item.done', output_index=0, item=reasoning),
+                   *(event('response.output_item.done', output_index=i+1, item=call) for i, call in enumerate(calls)),
+                   event('response.output_text.delta', delta='回复'),
+                   event('response.completed', response={'status':'completed', 'output':[reasoning,*calls]}))
+
+    provider = OpenAIResponsesProvider(config('openai_responses'), httpx.MockTransport(handle))
+    recorder = GenerationRecorder(lambda _:None)
+    aggregate = {'mode':'native','status':'queued','items':[]}
+    async for c in provider.stream_chat([{'role':'user','content':'q'}]):
+        if c.kind in {'search_status','search_sources'}:
+            apply_native_event(aggregate,c)
+            recorder.native_event(aggregate,c.kind)
+        else:
+            recorder.observe(c)
+    recorder.finish('succeeded')
+    thought, first, second, text = recorder.trace['parts']
+    assert thought['text'] == 'ABC' and text['text'] == '回复'
+    assert [(p['query'],[i['title'] for i in p['result']['items']]) for p in (first,second)] == [('甲',['甲']),('乙',['乙'])]

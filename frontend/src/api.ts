@@ -1276,20 +1276,25 @@ export function getAiConversationTitleRun(conversationId: string): Promise<{ tit
   return request<{ title_run: AiTitleRun | null }>(`/api/ai/conversations/${conversationId}/title-run`);
 }
 
+const studyToolHeaders = { "X-Nautilus-Study-Questions": "1", "X-Nautilus-Study-Charts": "1" };
+
 export function sendAiMessage(
   conversationId: string,
   content: string,
   clientMessageId: string,
   versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_message_id?: string; regenerate_message_id?: string; parent_message_id?: string; search?: SearchSelection; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {},
+  studyTools = true,
 ): Promise<AiSendResult> {
   return request<AiSendResult>(`/api/ai/conversations/${conversationId}/messages`, {
+    headers: studyTools ? studyToolHeaders : undefined,
     method: "POST",
     body: JSON.stringify({ content, client_message_id: clientMessageId, ...versions }),
   });
 }
 
-export function continueAiMessage(conversationId: string, messageId: string): Promise<AiSendResult> {
+export function continueAiMessage(conversationId: string, messageId: string, studyTools = true): Promise<AiSendResult> {
   return request<AiSendResult>(`/api/ai/conversations/${conversationId}/messages/${messageId}/continue`, {
+    headers: studyTools ? studyToolHeaders : undefined,
     method: 'POST',
   });
 }
@@ -2392,6 +2397,7 @@ export type VerificationReview = {
   purge_discussion_count: number;
 };
 export type QuestionDiscussion = {
+  continuing?: boolean;
   title: string;
   id: string; identity_id?: string; verification_id: string; submission_id: string; evaluation_id?: string | null; question_id: string; purged: boolean;
   branch_origin?: { discussion_id: string; turn_id: string; title?: string; available?: boolean } | null;
@@ -2468,13 +2474,13 @@ export function createQuestionDiscussion(id: string, submissionId: string, quest
 }
 export function getQuestionDiscussion(id: string, signal?: AbortSignal): Promise<QuestionDiscussion> { return request(`/api/learning/discussions/${id}`, { signal }); }
 export function continueDiscussionTurn(id: string, turnId: string): Promise<QuestionDiscussion> {
-  return request(`/api/learning/discussions/${id}/turns/${turnId}/continue`, { method: 'POST' });
+  return request(`/api/learning/discussions/${id}/turns/${turnId}/continue`, { headers: studyToolHeaders, method: 'POST' });
 }
 export function branchQuestionDiscussion(id: string, turnId: string, requestKey: string): Promise<QuestionDiscussion> {
   return request(`/api/learning/discussions/${id}/branches`, { method: 'POST', body: JSON.stringify({ turn_id: turnId, request_key: requestKey }) });
 }
 export function sendDiscussionMessage(id: string, content: string, requestKey: string, retry = false, versions: { interactive_attempt?: InteractiveAttempt | null; model_override?: ModelOverride | null; model_config_token?: string | null; current_state_revision?: number; edit_turn_id?: string; regenerate_turn_id?: string; parent_turn_id?: string; search?: SearchSelection; help_request?: HelpRequestKind | null; teaching_mode?: TeachingSelection | null; teaching_action?: TeachingAction | null; source_scope?: SourceScope; attachment_version_ids?: string[] } = {}): Promise<QuestionDiscussion> {
-  return request(`/api/learning/discussions/${id}/messages`, { method: 'POST', body: JSON.stringify({ content, request_key: requestKey, retry, ...versions }) });
+  return request(`/api/learning/discussions/${id}/messages`, { headers: studyToolHeaders, method: 'POST', body: JSON.stringify({ content, request_key: requestKey, retry, ...versions }) });
 }
 export function recordDiscussionHelpDisplay(discussionId: string, turnId: string, characters: number): Promise<HelpRecord> {
   return request(`/api/learning/discussions/${discussionId}/turns/${turnId}/help-display`, { method: 'POST', body: JSON.stringify({ characters }) });
@@ -2601,9 +2607,6 @@ export type BranchComparison = { preview_id: string | null; empty_reason?: strin
 export const compareBranches = (kind: string, id: string, other: string, initiator: string, signal: AbortSignal) => request<BranchComparison>(`/api/branch-comparisons/${kind}/${id}/previews`, { method: 'POST', body: JSON.stringify({ other_id: other, initiator_id: initiator }), signal });
 export const confirmBranchComparison = (preview_id: string, title: string, selected: MergeSelection[]) => request<{ id: string; kind: 'conversation' | 'discussion' }>('/api/branch-comparisons/confirm', { method: 'POST', body: JSON.stringify({ preview_id, title, selected }) });
 
-export type HostedTools = {image_generation:boolean;url_context:boolean;image_model:string};
-export const getHostedTools = () => request<HostedTools>('/api/ai/hosted-tools');
-export const saveHostedTools = (settings:HostedTools) => request<HostedTools>('/api/ai/hosted-tools',{method:'PUT',body:JSON.stringify(settings)});
 export type BalanceSnapshot = {amount:string;currency:string|null;updated_at:number};
 export type BalanceSettings = {interval_minutes:number;after_reply:boolean;method:'GET'|'POST';url:string;header:string;path:string;body:string};
 const balancePath=(provider:string)=>'/api/ai/providers/'+encodeURIComponent(provider)+'/balance';

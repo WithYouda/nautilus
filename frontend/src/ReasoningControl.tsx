@@ -92,7 +92,7 @@ export default function ReasoningControl({ control, disabled = false, contextKey
     if (disabled) return;
     if (open) { close(); return; }
     const currentEpoch = ++epoch.current; setOpen(true); setError(''); setPreviewIndex(Math.max(0, savedIndex)); setPreviewChanged(false); setBudgetDraft(effective?.reasoning ?? null);
-    if (!onPrepare) { setTarget(scope); return; }
+    if (!onPrepare || config?.scope_kind === 'conversation') { setTarget(scope); return; }
     setTarget('');
     try { const conversationId = await onPrepare(); if (epoch.current === currentEpoch) setTarget(`conversation:${conversationId}`); }
     catch (reason) { if (epoch.current === currentEpoch) setError(reason instanceof Error ? reason.message : '无法准备当前对话'); }
@@ -132,7 +132,7 @@ export default function ReasoningControl({ control, disabled = false, contextKey
         {budgetDraft?.mode === 'budget' && <ReasoningBudget value={budgetDraft} capability={capability} onChange={setBudgetDraft} disabled={!ready} />}
         <button className="button button--quiet" type="button" disabled={!ready || !budgetDraft || !choices.some(item => item.key === reasoningKey(budgetDraft))} onClick={() => { if (budgetDraft) void choose(budgetDraft); }}>保存</button>
       </> : <>
-        <div className="reasoning-hero"><div><small>思考强度</small><strong key={shownLabel}>{shownLabel}</strong></div><ReasoningRoute progress={progress} active={open}/></div>
+        <div className="reasoning-hero"><div><small>思考强度</small><strong>{shownLabel}</strong></div><ReasoningRoute progress={progress} active={open}/></div>
         <div className="reasoning-slider" style={{ '--reasoning-progress': `${choices.length > 1 ? previewIndex / (choices.length - 1) * 100 : 0}%`, '--reasoning-accent': routeColor(progress) } as CSSProperties}>
           <div className="reasoning-slider-track"/>
           <input ref={range} type="range" aria-label="思考强度" aria-valuetext={shownLabel} min={0} max={Math.max(0, choices.length - 1)} step={0.01} value={previewIndex} disabled={!ready || choices.length < 2}
@@ -142,7 +142,7 @@ export default function ReasoningControl({ control, disabled = false, contextKey
             onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); commit(event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : Math.max(0, Math.min(choices.length - 1, Math.round(previewIndex) + (['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 1)))); } }} />
         </div>
         <div className="reasoning-slider-labels">{choices.map((item, index) => <button key={item.key} type="button" aria-label={`设为${item.label}`} aria-pressed={(savedIndex >= 0 || previewChanged) && nearest === index} disabled={!ready} onClick={() => { clockTick(); commit(index); }}>{item.label}</button>)}</div>
-        <p className="reasoning-auto-hint" aria-hidden={shownChoice?.mode !== 'default'}>沿用当前模型的默认思考设置。</p>
+        <p className="reasoning-auto-hint">用于下一条回答。<span aria-hidden={shownChoice?.mode !== 'default'}>沿用模型默认设置。</span></p>
 
       </>}
       {(error || control.error) && <p className="reasoning-error" role="alert">{error || control.error}</p>}

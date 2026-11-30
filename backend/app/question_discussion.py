@@ -811,8 +811,11 @@ class QuestionDiscussionService:
                     stream = provider.stream_chat(messages)
                 reply = ''
                 reasoning = ''
+                from .model_extras import attach_discussion_tools, visible_hosted_chunks
+                attach_discussion_tools(provider, self.chats, owner, discussion_id, snapshot, frozen, check_running, messages, teaching_stream)
+                provider.hosted_image_event = recorder.observe
                 chunks = teaching_stream.filter(stream) if teaching_stream else stream
-                async for chunk in chunks:
+                async for chunk in visible_hosted_chunks(provider, chunks):
                     if chunk.kind == 'completion':
                         continue
                     if chunk.kind in {'search_status', 'search_sources'}:

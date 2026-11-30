@@ -1,4 +1,7 @@
-import { ThinkingGlyph } from './studyRoomTheme';
+import { StudyProcessHead, StudyThought, StudyTool } from './StudyProcess';
+import { StudySourceList } from './StudySearchSources';
+import StudyChart, { type StudyChartData } from './StudyChart';
+import './styles/study-process.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CodeXml, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import StreamingText from './StreamingText';
@@ -16,6 +19,7 @@ export type ProcessPart = {
   service_name?: string; result?: SearchTrace | KnowledgeToolResult; message?: string;
   check_plan?: Array<Record<string, unknown>>;
   call_args?: Record<string, unknown>;
+  chart?: StudyChartData; question?: string; answer?: {selections: string[]; text: string};
   edit_args?: EditArgs; edit_file?: string; edit_rows?: EditRow[];
   check_steps?: Array<{ index?: number; op: string; status: 'pending' | 'running' | 'succeeded' | 'failed' | 'not_run' | 'interrupted'; selector?: string; relative_to?: string; value?: string; start?: number; end?: number; feedback?: string }>;
 };
@@ -283,7 +287,7 @@ function CreationStep({ source, tool, streaming }: { source: ProcessPart; tool?:
   </div>;
 }
 
-function ThinkingGroup({ parts, streaming, compact = false }: { parts: ProcessPart[]; streaming: boolean; compact?: boolean }) {
+function creationLinks(parts: ProcessPart[]) {
   const calls = new Map(parts.filter(p => p.type === 'tool' && p.name === 'artifact_create' && p.code_ref)
     .map(p => [p.code_ref, p]));
   // v46 stored the preview before the tool without an explicit link. Only
@@ -298,14 +302,16 @@ function ThinkingGroup({ parts, streaming, compact = false }: { parts: ProcessPa
     const call = calls.get(p.call_id) ?? (legacy ? next : undefined);
     if (call) paired.set(p.id, call);
   });
-  const nested = new Set(Array.from(paired.values(), p => p.id));
+  return {paired, nested:new Set(Array.from(paired.values(), p => p.id))};
+}
+function ThinkingGroup({ parts, streaming }: { parts: ProcessPart[]; streaming: boolean }) {
+  const {paired,nested} = creationLinks(parts);
   return <div className="ai-process-group" aria-label="思考与工具调用过程">
     <div className="ai-process-timeline">{parts.map(part => {
       if (nested.has(part.id)) return null;
       if (part.type === 'code' && (part.name === 'artifact_create' || paired.has(part.id)))
         return <CreationStep key={part.id} source={part} tool={paired.get(part.id)} streaming={streaming}/>;
       if (part.type === 'activity') return <ModelActivityStep key={part.id} part={part} streaming={streaming}/>;
-      if (compact && part.type === 'reasoning') return part.text && <StreamingText key={part.id} text={part.text} offset={part.offset} active={streaming && part.status === 'running'} label="思考内容"/>;
       if (part.type === 'reasoning' || part.type === 'code') return <ReasoningStep key={part.id} part={part} streaming={streaming}/>;
       return <ToolStep key={part.id} part={part} streaming={streaming}/>;
     })}</div>
@@ -313,53 +319,50 @@ function ThinkingGroup({ parts, streaming, compact = false }: { parts: ProcessPa
 }
 
 function processBlocks(parts: ProcessPart[]) {
-  const blocks: Array<{ type: 'thinking'; parts: ProcessPart[] } | { type: 'text'; part: ProcessPart }> = [];
+  const blocks: Array<{ type: 'thinking'; parts: ProcessPart[] } | { type: 'text'; part: ProcessPart } | { type: 'chart'; part: ProcessPart }> = [];
   for (const part of parts) {
     if (part.type === 'text') blocks.push({ type: 'text', part });
     else {
       const last = blocks.at(-1);
       if (last?.type === 'thinking') last.parts.push(part);
       else blocks.push({ type: 'thinking', parts: [part] });
+      if (part.name==='chart_display' && part.status==='succeeded' && part.chart) blocks.push({type:'chart',part});
     }
   }
   return blocks;
 }
 
-function RoomThinking({ model, active, parts, label, legacy, duration }: {
-  model?: string | null; active: boolean; parts: ProcessPart[]; label: string; duration?: number;
-  legacy?: React.ReactNode;
+function RoomThinking({ model, active, parts, unknownTime = false }: {
+  model?:string | null; active:boolean; parts:ProcessPart[]; unknownTime?:boolean;
 }) {
-  const [open, setOpen] = useState(active);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const head = toggle.current;
-    if (!head || active) return;
-    const measure = () => {
-      const style = getComputedStyle(head);
-      const children = Array.from(head.children);
-      const width = children.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0)
-        + (children.length - 1) * parseFloat(style.columnGap) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-      head.parentElement?.style.setProperty('--compact-think-width', Math.ceil(width) + 'px');
-    };
-    const observer = new ResizeObserver(measure);
-    Array.from(head.children).forEach(node => observer.observe(node));
-    measure();
-    return () => observer.disconnect();
-  }, [active]);
-  useEffect(() => { setOpen(active); }, [active]);
-  const elapsed = useElapsed({ id: parts[0]?.id ?? 'waiting', duration_ms: duration ?? 0 }, active);
-  return <div className={'room-think-card' + (open ? ' is-open' : '') + (active ? ' is-thinking' : '')}>
-    <button ref={toggle} type="button" className="room-think-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
-      <span className="room-think-glyph"><ThinkingGlyph playing={active} model={model}/></span>
-      {active ? <><span className="think-status">{label}</span><small>{formatDuration(elapsed)}</small></>
-        : <span>{duration === undefined ? '思考过程' : '思考了 ' + formatDuration(duration)}</span>}
-      <ChevronDown size={14} className="think-chevron"/>
-    </button>
-    <div className="room-think-wrap" inert={!open}><div>{(parts.length > 0 || legacy) && <div className="room-think-steps">
-      {parts.length > 0 && <ThinkingGroup parts={parts} compact streaming={active}/>}
-      {legacy}
-    </div>}</div></div>
-  </div>;
+  const [early, setEarly] = useState(false);
+  const {paired,nested} = creationLinks(parts);
+  const rows = parts.filter(p => !nested.has(p.id));
+  const running = active ? parts.slice().reverse().find(p => p.status==='running') : undefined;
+  const thinking = running?.type==='reasoning';
+  const total = parts.reduce((sum,p) => sum + (p.type==='reasoning' ? p.duration_ms : 0), 0);
+  const elapsed = useElapsed({id:running?.id || 'frozen', duration_ms:total}, Boolean(thinking));
+  const visible = early?rows:rows.slice(-2);
+  const phase = !active?'done':running?.type==='tool'||running?.type==='code'?'tool':thinking?'thinking':'waiting';
+  return <StudyProcessHead model={model} phase={phase} time={unknownTime?undefined:elapsed}>
+    {rows.length>2 && <button type="button" className="study-early-toggle" aria-expanded={early} onClick={() => setEarly(!early)}>
+      <ChevronDown size={13}/>{early?'收起':'展开'}前 {rows.length-2} 步</button>}
+    <div className="study-visible-steps">{visible.map(p => {
+      if (p.type==='reasoning') return <StudyThought key={p.id} model={model} part={p} active={p===running} elapsed={unknownTime?undefined:p.duration_ms}/>;
+      if (p.type==='code' || artifactAction(p) || p.type==='activity') {
+        return <div key={p.id} className="study-step study-artifact-step">{p.type==='activity' ? <ModelActivityStep part={p} streaming={active}/>
+          : p.type==='code' && (p.name==='artifact_create' || paired.has(p.id)) ? <CreationStep source={p} tool={paired.get(p.id)} streaming={active}/>
+          : p.type==='code' ? <ReasoningStep part={p} streaming={active}/> : <ToolStep part={p} streaming={active}/>}</div>;
+      }
+      const knowledge = p.name==='search_knowledge_base'||p.name==='read_knowledge_note' ? p.result as KnowledgeToolResult : undefined;
+      const detail = knowledge && <div>{p.message && <p>{p.message}</p>}
+        <p>读到 {knowledge.count ?? knowledge.references?.length ?? 0} 条资料</p>
+        {knowledge.references?.map((r,i) => <p key={i}>{r.marker && r.marker+' · '}第 {r.start_line}–{r.end_line} 行 · {r.sha256.slice(0,12)}…</p>)}
+        {knowledge.has_more && <p>还有更多可读取的内容。</p>}
+        {(knowledge.complete===false || Boolean(knowledge.unreadable_count)) && <p>部分资料未能读取。</p>}</div>;
+      return <StudyTool key={p.id} part={p} active={active && p.status==='running'} detail={detail}/>;
+    })}</div>
+  </StudyProcessHead>;
 }
 
 export default function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming }: {
@@ -371,10 +374,16 @@ export default function AssistantResponse({ scene, model, trace, content, reason
   const [expanded, setExpanded] = useState(!completed);
   useEffect(() => { setExpanded(!completed); }, [completed, trace?.started_at]);
   // Waiting belongs in the live overview; keep explicit errors in the ordered steps.
-  const parts = trace?.parts.filter(part => part.type !== 'activity' || part.message || part.label !== '模型调用') ?? [];
+  const hasTrace = trace?.version === 1 && Boolean(trace.parts.length);
+  const parts = trace?.parts.filter(part => {
+    if (part.type === 'activity') return Boolean(part.message || part.label !== '模型调用');
+    // Older clients recorded search permission as a running tool before the provider chose to search.
+    if (part.name==='native_search' && !part.call_id && searchTrace?.status==='not_used') return false;
+    return true;
+  }) ?? [];
   const steps = parts.filter(part => part.type !== 'text');
-  const actualSearch = searchTrace && searchTrace.mode !== 'off' && !['off', 'not_used', 'queued'].includes(searchTrace.status);
-  const hasTrace = trace?.version === 1 && trace.parts.length;
+  const actualSearch = searchTrace && searchTrace.mode !== 'off' && !['off','not_used','queued'].includes(searchTrace.status)
+    && Boolean(searchTrace.status === 'succeeded' || searchTrace.items?.length || searchTrace.requests?.length || searchTrace.query);
   const stepCount = hasTrace ? steps.length : Number(Boolean(reasoningContent)) + Number(Boolean(actualSearch));
   const last = trace?.parts.at(-1);
   const liveLabel = last?.type === 'tool' ? (artifactAction(last) || toolLabels[last.name ?? ''] || '正在执行工具')
@@ -384,17 +393,30 @@ export default function AssistantResponse({ scene, model, trace, content, reason
   if (scene) {
     const blocks = processBlocks(parts);
     const hasText = blocks.some(block => block.type === 'text' && block.part.text);
-    const legacy = !hasTrace && (reasoningContent || actualSearch) ? <>
-      {reasoningContent && <StreamingText text={reasoningContent} active={streaming && !content} label="思考内容"/>}
-      {actualSearch && <SearchResults trace={searchTrace} expanded showSuggestions={false}/>}
-    </> : undefined;
+    const legacy: ProcessPart[] = [];
+    if (!hasTrace && reasoningContent) legacy.push({ id:'legacy-thinking', type:'reasoning', text:reasoningContent,
+      status:streaming&&!content&&!actualSearch?'running':'succeeded', started_at:'', duration_ms:0 });
+    const oldRequests = !hasTrace && actualSearch && (searchTrace.requests?.length ?? 0)>1 ? searchTrace.requests : undefined;
+    for (const [index,request] of (oldRequests ?? []).entries()) {
+      legacy.push({ id:'legacy-request-'+index, type:'tool', name:request.action==='search'?'search_web':'scrape_web',
+        query:request.query, url:request.url, message:request.message, started_at:'', duration_ms:0,
+        status:request.status==='failed'?'failed':request.status==='running'?'running':'succeeded' });
+    }
+    if (!hasTrace && actualSearch && !oldRequests) legacy.push({ id:'legacy-search', type:'tool',
+      name:searchTrace.mode==='native'?'native_search':'search_web', query:searchTrace.query, result:searchTrace,
+      status:searchTrace.status==='failed'?'failed':searchTrace.status==='running'?'running':'succeeded', started_at:'', duration_ms:0 });
+    const assigned = new Set(parts.flatMap(p => p.type==='tool' && p.result && 'items' in p.result ? p.result.items?.map(i => i.url) ?? [] : []));
+    const unassigned = (oldRequests || hasTrace && searchTrace?.mode==='native') && actualSearch
+      ? (searchTrace.items ?? []).filter(i => !assigned.has(i.url)) : [];
     return <div className="ai-assistant-response room-response">
-      {!blocks.length && (legacy || streaming && !content) && <RoomThinking active={streaming && !content} label={liveLabel} model={model} parts={[]} legacy={legacy}/>}
+      {!blocks.length && (legacy.length>0 || streaming && !content) && <RoomThinking key="block-0" active={streaming && !content}
+        model={model} parts={legacy} unknownTime={legacy.length>0}/>}
       {blocks.map((block, index) => block.type === 'text'
         ? block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>
-        : <RoomThinking key={block.parts[0].id} model={model} parts={block.parts} active={streaming && index === blocks.length - 1}
-            label={liveLabel} duration={block.parts.reduce((total, part) => total + part.duration_ms, 0)}/>)}
+        : block.type==='chart' ? <StudyChart key={'chart-'+block.part.id} data={block.part.chart!}/>
+        : <RoomThinking key={'block-'+index} model={model} parts={block.parts} active={streaming && index === blocks.length - 1}/>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
+      {unassigned.length>0 && <details><summary>本轮搜索来源</summary><StudySourceList hits={unassigned}/></details>}
       {trace?.parts.flatMap(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html
         ? [<SearchSuggestions key={part.id} html={part.result.search_suggestions_html}/>] : [])}
       {!hasTrace && actualSearch && <SearchSuggestions html={searchTrace.search_suggestions_html}/>}
@@ -409,6 +431,7 @@ export default function AssistantResponse({ scene, model, trace, content, reason
     const hasText = trace.parts.some(part => part.type === 'text');
     return <div className="ai-assistant-response">{overview}{processBlocks(parts).map(block => block.type === 'thinking'
       ? expanded && <ThinkingGroup key={`group-${block.parts[0].id}`} parts={block.parts} streaming={streaming} />
+      : block.type==='chart' ? <StudyChart key={'chart-'+block.part.id} data={block.part.chart!}/>
       : block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>)}
       {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
       {trace.parts.filter(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html).map(part => <SearchSuggestions key={`suggestions-${part.id}`} html={(part.result as SearchTrace).search_suggestions_html} />)}

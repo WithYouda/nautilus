@@ -1,3 +1,4 @@
+import { StudyMarkdownImage } from "./StudyImageRoom";
 import { InteractiveCode } from "./InteractiveLearning";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { memo, isValidElement, type ReactElement } from "react";
@@ -15,7 +16,11 @@ export function normalizeMathDelimiters(source: string): string {
   let result = "";
   let prose = "";
   function flush() {
-    let index = 0;
+    let index = 0, plain = '';
+    function flushPlain() {
+      result += plain.replace(/((?<![\\*])\*\*[^*\n]+[：，。！？；、）】》])\*\*(?=\p{Script=Han})/gu, '$1**\u200a');
+      plain = '';
+    }
     while (index < prose.length) {
       if (prose[index] === "`") {
         const run = /^`+/.exec(prose.slice(index))![0];
@@ -24,8 +29,19 @@ export function normalizeMathDelimiters(source: string): string {
           end = prose.indexOf(run, end + run.length);
         }
         if (end >= 0) {
+          flushPlain();
           result += prose.slice(index, end + run.length);
           index = end + run.length;
+          continue;
+        }
+      }
+      if (prose[index] === '$' && prose[index - 1] !== '\\') {
+        const token = prose[index + 1] === '$' ? '$$' : '$';
+        const end = prose.indexOf(token, index + token.length);
+        if (end >= 0 && (token === '$$' || !prose.slice(index, end).includes('\n'))) {
+          flushPlain();
+          result += prose.slice(index, end + token.length);
+          index = end + token.length;
           continue;
         }
       }
@@ -33,6 +49,7 @@ export function normalizeMathDelimiters(source: string): string {
       if (opener === "\\(" || opener === "\\[") {
         const end = prose.indexOf(opener === "\\(" ? "\\)" : "\\]", index + 2);
         if (end >= 0) {
+          flushPlain();
           const math = prose.slice(index + 2, end).trim();
           result += opener === "\\(" ? `$${math}$` : `\n\n$$\n${math}\n$$\n\n`;
           index = end + 2;
@@ -40,10 +57,11 @@ export function normalizeMathDelimiters(source: string): string {
         }
       }
       if (prose.slice(index, index + 2) === "\\\\") {
-        result += "\\\\";
+        plain += "\\\\";
         index += 2;
-      } else result += prose[index++];
+      } else plain += prose[index++];
     }
+    flushPlain();
     prose = "";
   }
   for (const line of lines) {
@@ -64,7 +82,19 @@ export function normalizeMathDelimiters(source: string): string {
   return result;
 }
 
-const markdownComponents: Components = { pre: ({children: block}) => {
+// Allow the Markdown parser to resolve fences, including those nested in lists
+// and quoted examples, before aliasing LaTeX to KaTeX's language-math handler.
+function latexFences() {
+  type MarkdownNode = { type: string; lang?: string | null; children?: MarkdownNode[] };
+  function visit(node: MarkdownNode) {
+    if (node.type === 'code' && /^(latex|math)$/i.test(node.lang ?? '')) node.lang = 'math';
+    node.children?.forEach(visit);
+  }
+  return visit;
+}
+
+const markdownComponents: Components = { img: ({ src, alt, title }) =>
+  <StudyMarkdownImage src={typeof src === 'string' ? src : ''} alt={alt ?? ''} title={title} />, pre: ({children: block}) => {
       if (isValidElement(block)) {
         const props=(block as ReactElement<{className?:string;children?:string}>).props;
         if (/^language-(nautilus-ui|open-generative-ui)$/.test(props.className ?? '') && typeof props.children === 'string') return <InteractiveCode code={props.children} />;
@@ -75,7 +105,7 @@ const markdownComponents: Components = { pre: ({children: block}) => {
 
 function LearningMarkdown({ children }: { children: string }) {
   return <ReactMarkdown
-    remarkPlugins={[remarkGfm, remarkMath]}
+    remarkPlugins={[remarkGfm, remarkMath, latexFences]}
     rehypePlugins={[[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]]}
     components={markdownComponents}
   >{normalizeMathDelimiters(children)}</ReactMarkdown>;

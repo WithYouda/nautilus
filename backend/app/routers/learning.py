@@ -528,7 +528,9 @@ def create_question_discussion(verification_id: str, payload: QuestionDiscussion
 @router.get("/discussions/{discussion_id}")
 def get_question_discussion(discussion_id: str, request: Request, identity: dict[str, Any] = Depends(current_identity)):
     try:
-        return QuestionDiscussionService(verification_service(request)).get(identity, discussion_id)
+        service = request.app.state.discussions
+        result = service.get(identity, discussion_id)
+        return {**result, 'continuing': discussion_id in service.continuation_busy}
     except DomainError as error:
         _raise_learning_error(error)
 

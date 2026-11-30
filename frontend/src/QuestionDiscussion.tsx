@@ -1,3 +1,5 @@
+import StudyQuestionDock from './StudyQuestionDock';
+import { StudyImageRoom } from './StudyImageRoom';
 import { clearUnavailableInteractiveDrafts } from "./interactive-drafts";
 import { InteractiveContext } from "./InteractiveLearning";
 import { pendingInteractiveId, type InteractionSubmission as InteractiveAttempt } from "./interactive-learning";
@@ -124,7 +126,27 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
   }, [discussion, id]);
   const runningTurn = discussion?.turns.find(turn => turn.status === 'running');
   useSyncRefresh(() => sharedState.reload(), !discussion || sharedState.busy || busy || branchBusy || !!runningTurn || !!editingTurnId);
-  const running = Boolean(runningTurn);
+  const resumedContinuation = !!discussion?.continuing && !continuingTurnId;
+  const running = Boolean(runningTurn || resumedContinuation);
+  useEffect(() => {
+    if (!resumedContinuation) return;
+    const controller = new AbortController();
+    let timer: number;
+    setConnectionLost(false);
+    async function refresh() {
+      try {
+        const next = await getQuestionDiscussion(id, controller.signal);
+        if (controller.signal.aborted) return;
+        if (next.continuing) { timer = window.setTimeout(refresh, 2000); return; }
+        setDiscussion(next); setError('');
+        void sharedState.reload(false, id, { refreshContent: false });
+      } catch {
+        if (!controller.signal.aborted) { setConnectionLost(true); setError('暂时无法恢复续接结果，请重新连接。'); }
+      }
+    }
+    timer = window.setTimeout(refresh, 1500);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [id, resumedContinuation, reconnect]);
   const previousRun = useRef<string | null>(null);
   useEffect(() => {
     const completed = previousRun.current && !runningTurn;
@@ -354,9 +376,9 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
       onNavigate={(nextId, source) => { saveDraft({ text: content }); if (source) setMapLocation({ id: nextId, source }); onNavigate(nextId); }}
       onRenamed={async () => { const version = generation.current; const next = await getQuestionDiscussion(id); if (generation.current === version) setDiscussion(next); }} />
     <details className="model-control-entry" ref={modelEntry}><summary>模型配置</summary><ModelControlEditor control={modelControl} allowOnce disabled={busy || Boolean(pending) || Boolean(editingTurnId)} /></details>
-    <LearningChatPanel title={discussion?.title ?? "讨论这道题"} autoFollow={!editingTurnId && (replyHistory.following || busy) && Boolean(discussion?.turns.length || pending)} followToken={`${id}:${(discussion?.turns.length ?? 0) + (pending ? 1 : 0)}`}
-      notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={Boolean(continuingTurnId || runningTurn?.search_trace?.mode === 'external' && runningTurn.search_trace.status === 'running')} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
-      composer={discussion && !discussion.purged && <LearningComposer nextSuggestion={nextSuggestion}
+    <StudyImageRoom kind="discussion" id={id}><LearningChatPanel title={discussion?.title ?? "讨论这道题"} autoFollow={!editingTurnId && (replyHistory.following || busy) && Boolean(discussion?.turns.length || pending)} followToken={`${id}:${(discussion?.turns.length ?? 0) + (pending ? 1 : 0)}`}
+      notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={Boolean(continuingTurnId || resumedContinuation || runningTurn?.search_trace?.mode === 'external' && runningTurn.search_trace.status === 'running')} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
+      composer={discussion && !discussion.purged && <StudyQuestionDock kind="discussion" scopeId={id} active={running || !!continuingTurnId}><LearningComposer nextSuggestion={nextSuggestion}
         sendSettings={<ReasoningControl control={modelControl} contextKey={id} disabled={sharedState.blocked || busy || branchBusy || Boolean(pending) || Boolean(editingTurnId)} />}
         id="question-discussion-input" label="继续提问或回答拓展问题" value={content}
         onChange={value => { changeContent(value); key.current = requestId(); }}
@@ -366,8 +388,8 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
         attachments={<ComposerAttachments kind="discussion" id={id} identity={discussion.identity_id ?? discussion.verification_id} scope={sourceScope} versions={materialVersions} onChange={setSourceScope} onVersions={setMaterialVersions} supportsImages={modelEffective?.supports_image_input} onDraftChange={setAttachmentDraftIds} clearSignal={attachmentClearSignal} onBusyChange={setAttachmentBusy} disabled={!sharedState.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} />}
         sendDisabled={!searchChoice.ready || attachmentBusy || modelControl.busy || !modelEffective?.available}
         suggestions={<HelpControls disabled={attachmentBusy || sharedState.blocked || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} onChoose={(kind, label) => void send(label, key.current, false, true, undefined, undefined, kind)} />} tools={<><SearchControls value={searchSelection} onChange={searchChoice.change} onReset={searchChoice.reset} overridden={searchChoice.overridden} disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !searchChoice.ready} modelId={modelEffective?.model_id} modelDisplayName={modelEffective?.model_display_name} providerKind={modelEffective?.provider_kind ?? undefined} /><TaskMaterials kind="discussion" id={id} identity={discussion.identity_id ?? discussion.verification_id} scope={sourceScope} onChange={setSourceScope} onVersions={setMaterialVersions} evidenceVersionIds={discussion.turns.flatMap(turn => turn.source_scope?.version_ids ?? [])} disabled={!sharedState.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId)} onPurged={async () => { const current = generation.current; const next = await getQuestionDiscussion(id); if (generation.current === current) { setDiscussion(next); await sharedState.reload(); } }} candidates={webMaterialCandidates(discussion.turns.map(turn => ({ runId: turn.id, trace: turn.search_trace, complete: turn.status === 'succeeded' })))} /></>}
-        actions={running && <button className="button button--danger button--with-icon" type="button" disabled={cancelling} onClick={() => void cancel()}><Square size={14} fill="currentColor" />取消生成</button>}
-      />}
+        actions={runningTurn && <button className="button button--danger button--with-icon" type="button" disabled={cancelling} onClick={() => void cancel()}><Square size={14} fill="currentColor" />取消生成</button>}
+      /></StudyQuestionDock>}
     >
       {!discussion && !error && <p role="status">正在恢复题目讨论…</p>}
       {discussion?.purged ? <p>关联内容已彻底删除，讨论正文不可恢复。</p> : discussion && <>
@@ -411,7 +433,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
                 owner: discussion.identity_id ?? null, kind: 'discussion', id, answerId: turn.id, definitions: turn.interactive, attempts: visibleTurns.flatMap(t => t.interactive_attempt ? [t.interactive_attempt] : []), complete: turn.status === 'succeeded', streaming: turn.status === 'running',
                 disabled: busy || branchBusy || running || Boolean(editingTurnId) || sharedState.blocked, pendingAttemptId: pending ? pendingInteractiveId(searchByRequestKey.current.get(pending.key)?.interactiveAttemptJson) : undefined,
                 onSubmit: (text, attempt) => send(text, requestId(), false, true, undefined, undefined, undefined, undefined, attempt),
-              } : null}><PythonContext.Provider value={turn.status === 'succeeded' && !turn.inherited_from && !turn.source_scope?.purged ? {kind:'discussion',id,answer_id:turn.id}:null}><AssistantResponse key={turn.id} trace={turn.generation_trace} content={turn.assistant_content ?? ''} reasoningContent={turn.reasoning_content} searchTrace={turn.search_trace} streaming={turn.status === 'running'} /></PythonContext.Provider></InteractiveContext.Provider>
+              } : null}><PythonContext.Provider value={turn.status === 'succeeded' && !turn.inherited_from && !turn.source_scope?.purged ? {kind:'discussion',id,answer_id:turn.id}:null}><AssistantResponse scene model={turn.model_config?.model_id} key={turn.id} trace={turn.generation_trace} content={turn.assistant_content ?? ''} reasoningContent={turn.reasoning_content} searchTrace={turn.search_trace} streaming={turn.status === 'running'} /></PythonContext.Provider></InteractiveContext.Provider>
               {turn.inherited_from ? turn.help_record && <div className="help-record"><details><summary>帮助记录（继承自原讨论）</summary><HelpRecordFacts record={turn.help_record} /></details></div> : <HelpRecord key={`help:${turn.id}`} record={turn.help_record} body={turn.assistant_content ?? ''} terminal={turn.status !== 'running'} onDisplay={characters => recordDiscussionHelpDisplay(id, turn.id, characters)} />}
               {turn.status === 'failed' && <div role="status"><p>{turn.reason === 'cancelled' ? '已取消生成，已收到的内容保留。' : '这次回复未完成，问题和已收到的内容已保存。'}</p>
                 {turn.can_continue && <><p className="form-hint">原未完成版本会保留，继续结果将作为新的回答版本。</p><button className="button button--quiet ai-retry-button" type="button" disabled={busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !sharedState.ready || sharedState.blocked} onClick={() => void continueTurn(turn.id)}>{continuingTurnId === turn.id ? '正在生成新回答版本…' : '继续并生成新回答版本'}</button></>}
@@ -435,7 +457,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
           {pending.failed ? <button className="button button--quiet ai-retry-button" type="button" disabled={branchBusy} onClick={() => void send(pending.content, pending.key, false, true, undefined, undefined, pending.helpRequest, pending.teachingAction)}>重试发送</button> : <LearningMessage role="assistant" status="生成中"><div className="ai-message-content">…</div></LearningMessage>}
         </>}
       </>}
-    </LearningChatPanel>
+    </LearningChatPanel></StudyImageRoom>
     </div>
   </section>;
 }

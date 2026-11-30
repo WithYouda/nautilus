@@ -6,8 +6,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel
-from typing import Literal
+from pydantic import BaseModel, Field
 
 from .conversations import ConversationError
 from .learning_domain import DomainError
@@ -19,17 +18,49 @@ from .schemas import BalanceSettings
 class HostedTools(BaseModel):
     image_generation: bool = False
     url_context: bool = False
-    image_model: Literal['gpt-image-2.5-sunburst', 'gpt-image-2.5-flare'] = 'gpt-image-2.5-sunburst'
+    # Empty delegates image-model selection to the Responses provider.
+    image_model: str = Field(default='', max_length=160, pattern=r'^[a-zA-Z0-9._:/-]*$')
 
 
-def read_tools(store, owner):
-    raw = store.get('hosted-tools:' + owner)
+def hosted_target(service, owner, profile_id=None, record_id=None):
+    if (profile_id is None) != (record_id is None):
+        raise ConversationError('请选择已登记的提供方和模型。')
+    if profile_id is None:
+        row = service._provider_row(owner)
+        if row is None or not row['default_model_id']:
+            return None, []
+        profile, record_id = dict(row), row['default_model_id']
+    else:
+        profile = service._provider_by_id(owner, profile_id)
+    model = service.database.fetchone(
+        'SELECT model_id FROM provider_model WHERE id=? AND provider_profile_id=?',
+        (record_id, profile['id']))
+    if model is None:
+        raise ConversationError('所选模型已不可用。')
+    name = model['model_id']
+    route = service.connection_settings(profile).get('model_options', {}).get(name, {}).get('route') or {}
+    protocol = route.get('protocol') or service._protocol(profile, name)
+    allowed = {'openai_responses': ['image_generation'], 'google': ['url_context']}
+    return record_id, allowed.get(protocol, [])
+
+
+def read_tools(store, owner, record_id):
+    raw = store.get(f'hosted-model:{owner}:{record_id}') if record_id else None
     return HostedTools.model_validate_json(raw) if raw else HostedTools()
 
 
-def image_compatible(config):
-    return (config.provider_kind == 'openai_responses' and
-            re.match(r'^gpt-(?:6(?:[.][0-9]+)?-(?:astra|sol|terra|luna)|5[.][2456])(?:-|$)', config.model, re.I))
+def hosted_settings(service, owner, profile_id=None, record_id=None, update=None):
+    with service._provider_lock:
+        record_id, available = hosted_target(service, owner, profile_id, record_id)
+        if update is None:
+            prefs = read_tools(service.credentials, owner, record_id)
+        else:
+            if not record_id or (update.image_generation and 'image_generation' not in available
+                                 or update.url_context and 'url_context' not in available):
+                raise ConversationError('此连接无法使用所选工具。')
+            prefs = update
+            service.credentials.set(f'hosted-model:{owner}:{record_id}', prefs.model_dump_json())
+        return {**prefs.model_dump(), 'available': available}
 
 
 def store_generated_image(service, identity, scope_kind, scope_id, encoded):
@@ -119,16 +150,19 @@ async def query_balance(settings, key, *, transport=None):
         raise ConversationError('响应中没有找到指定的余额数值') from error
 
 
-def attach_hosted_tools(provider, conversations, owner, scope_id, check, messages):
+def attach_hosted_tools(provider, conversations, owner, scope_id, check, messages, *, binding=None, scope_kind='conversation'):
     config = provider.config
-    prefs = read_tools(conversations.credentials, owner)
-    if prefs.image_generation and image_compatible(config):
+    record_id = binding[1] if binding else None
+    prefs = read_tools(conversations.credentials, owner, record_id)
+    if prefs.image_generation and config.provider_kind == 'openai_responses':
+        provider.hosted_image_enabled = True
         provider.image_tool_model = prefs.image_model
 
         def save(encoded):
             check()
             identity = conversations.database.fetchone('SELECT * FROM local_identity WHERE id=?', (owner,))
-            return save_generated_image(conversations.materials, dict(identity), scope_id, encoded)
+            _, link = store_generated_image(conversations.materials, dict(identity), scope_kind, scope_id, encoded)
+            return f'\n\n{link}\n\n'
 
         provider.save_hosted_image = save
     if prefs.url_context and config.provider_kind == 'google':
@@ -136,21 +170,58 @@ def attach_hosted_tools(provider, conversations, owner, scope_id, check, message
         provider.url_context = bool(re.search(r'https?://', str(latest.get('content', ''))))
 
 
+def attach_discussion_tools(provider, chats, owner, discussion_id, snapshot, scope, check, messages, decoder):
+    if (scope or {}).get('mode') == 'only' or not snapshot.get('provider_model_id'):
+        return
+    if decoder and decoder.output == 'json':
+        provider.structured_images = []
+    attach_hosted_tools(provider, chats, owner, discussion_id, check, messages,
+                        binding=(snapshot.get('provider_profile_id'), snapshot['provider_model_id']),
+                        scope_kind='discussion')
+
+
+async def visible_hosted_chunks(provider, chunks):
+    from .providers import ProviderChunk
+    async for chunk in chunks:
+        yield chunk
+    for image in getattr(provider, 'structured_images', ()):
+        yield ProviderChunk('content', image)
+
+
 async def hosted_events(provider, payload, events):
     """Convert a final image to a local material once, including completion-only streams."""
     image_model = getattr(provider, 'image_tool_model', None)
+    image_enabled = getattr(provider, 'hosted_image_enabled', False) or bool(image_model)
     google_url = getattr(provider, 'url_context', False)
     enabled = payload.get('tool_choice') != 'none' and payload.get('toolConfig', {}).get('functionCallingConfig', {}).get('mode') != 'NONE'
-    if enabled and image_model:
-        payload.setdefault('tools', []).append({'type':'image_generation', 'model':image_model, 'output_format':'png'})
+    if enabled and image_enabled:
+        payload.setdefault('tools', []).append({'type':'image_generation', **({'model':image_model} if image_model else {}), 'output_format':'png'})
     if enabled and google_url:
         payload.setdefault('tools', []).append({'urlContext':{}})
         if any('functionDeclarations' in tool for tool in payload['tools']):
             payload.setdefault('toolConfig', {})['includeServerSideToolInvocations'] = True
+    from .providers import ProviderChunk
+    from uuid import uuid4
     delivered = {}
+    image_calls = {}
+    finished = set()
+    publish = getattr(provider, 'hosted_image_event', None)
+
+    def image_event(reference, status=None):
+        if not publish or reference in finished:
+            return
+        if reference not in image_calls:
+            image_calls[reference] = f'hosted-image/{uuid4()}'
+            publish(ProviderChunk('tool_start', json.dumps({'call_id': image_calls[reference], 'name': 'generate_image',
+                'label': '内置工具生成图片'}, ensure_ascii=False)))
+        if status:
+            finished.add(reference)
+            message = ('未取得生成图片' if status == 'failed' else image_model or '已生成图片')
+            publish(ProviderChunk('tool_end', json.dumps({'call_id': image_calls[reference], 'status': status,
+                'message': message}, ensure_ascii=False)))
     async for event, body in events:
         kind = body.get('type', event)
-        if enabled and image_model and kind in ('response.output_item.added','response.output_item.done','response.completed'):
+        if enabled and image_enabled and kind in ('response.output_item.added','response.output_item.done','response.completed'):
             body = dict(body)
             if kind == 'response.completed':
                 body['response'] = dict(body.get('response') or {})
@@ -163,18 +234,29 @@ async def hosted_events(provider, payload, events):
                 if not isinstance(item, dict) or item.get('type') != 'image_generation_call':
                     continue
                 reference = item.get('id') or body.get('output_index', index)
+                image_event(reference)
                 encoded = item.pop('result', None)
                 if encoded and reference not in delivered:
                     # Keep large image payloads out of text history, tool records and journal entries.
-                    delivered[reference] = provider.save_hosted_image(encoded)
+                    try:
+                        delivered[reference] = provider.save_hosted_image(encoded)
+                    except Exception:
+                        image_event(reference, 'failed')
+                        raise
+                    image_event(reference, 'succeeded')
                     if hasattr(provider, 'structured_images'):
                         provider.structured_images.append(delivered[reference])
                     else:
                         yield 'response.output_text.delta', {'type':'response.output_text.delta','delta':delivered[reference]}
+                if item.get('status') == 'failed' or kind == 'response.completed' and reference not in delivered:
+                    image_event(reference, 'failed')
                 link = delivered.get(reference)
                 item.clear()
                 item.update(type='message', role='assistant', content=[{'type':'output_text','text':link}] if link else [])
                 # Some gateways send identity without output_index. Preserve it across stream events.
                 if isinstance(reference,str):
                     item['id'] = reference
+        if kind == 'response.completed':
+            for reference in image_calls.keys() - finished:
+                image_event(reference, 'failed')
         yield event, body

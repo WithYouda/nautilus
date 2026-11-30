@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { StudyMarkdownImage } from "./StudyImageRoom";
+import { materialPreviewUrl } from "./api";
 import type { AppliedSourceScope, MaterialKind, MaterialVersion } from './api';
 import AttachmentCard from './AttachmentCard';
 import { AttachmentPreview } from './AttachmentReview';
@@ -10,7 +12,9 @@ export default function MessageAttachments({ kind, id, versionIds, scope, versio
   useEffect(() => { setPreview(previous => previous && files.some(item => item.id === previous.id) ? previous : null); }, [versions, versionIds, scope, id]);
   if (!files.length) return null;
   return <div className="message-attachments" aria-label="这条消息的附件">
-    {files.map(version => <AttachmentCard key={version.id} kind={kind} id={id} version={version} onOpen={() => setPreview(version)} />)}
+    {files.map(version => version.attachment?.kind === 'image' ? <article key={version.id} className="composer-attachment-card composer-attachment-card--image">
+      <StudyMarkdownImage className="attachment-card-open" label={'查看附件：' + version.original?.filename} src={materialPreviewUrl(kind, id, version.id)} alt={version.original?.filename || '图片'}/>
+    </article> : <AttachmentCard key={version.id} kind={kind} id={id} version={version} onOpen={() => setPreview(version)} />)}
     {preview && <AttachmentPreview key={`${id}:${preview.id}`} kind={kind} id={id} version={preview} pageNumbers={scope?.materials.find(item => item.id === preview.id)?.page_numbers} onClose={() => setPreview(null)} />}
   </div>;
 }

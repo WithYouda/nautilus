@@ -349,7 +349,9 @@ class AiRunManager:
                         from .model_extras import attach_hosted_tools
                         if state.teaching_stream and state.teaching_stream.output == 'json':
                             provider.structured_images = []
-                        attach_hosted_tools(provider, self.conversations, state.identity_id, state.conversation_id, check_request, messages)
+                        attach_hosted_tools(provider, self.conversations, state.identity_id, state.conversation_id, check_request, messages,
+                            binding=((snapshot.get('provider') or {}).get('id'), (snapshot.get('model') or {}).get('id')))
+                        provider.hosted_image_event = state.recorder.observe
                     diagnostic.check = check_request
                     if continuation_source_run_id is None:
                         messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,

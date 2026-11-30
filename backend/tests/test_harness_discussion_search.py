@@ -273,6 +273,13 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
             return await service.checked_continuation(IDENTITY, did, tid, continue_authorized=True)
         continuation = client.portal.start_task_soon(continue_authorized)
         item = pending(client, did)
+        assert client.get(f'{BASE}/discussions/{did}').json()['continuing'] is True
+        with db.transaction() as c:
+            c.execute('INSERT INTO local_identity VALUES (?,?,?,?,?,?)',
+                      ('other', 'other-device', 'Other', 'UTC', IDENTITY['created_at'], IDENTITY['created_at']))
+        client.app.dependency_overrides[current_identity] = lambda: {**IDENTITY, 'id': 'other', 'device_id': 'other-device'}
+        assert client.get(f'{BASE}/discussions/{did}').status_code == 404
+        client.app.dependency_overrides[current_identity] = lambda: IDENTITY
         assert item['id'] != old_consent['id'] and item['digest'] != old_consent['digest']
         assert item['run_id'] == json.loads(turn['provider_snapshot_json'])['attempt_id']
         assert item['call_id'] == 'continued-search' and CONTINUED_QUERY in item['body']
@@ -280,6 +287,7 @@ async def test_discussion_search_continuation_reuses_receipt_and_requires_fresh_
         assert decide(client, old_consent, 'approve').status_code == 409
         assert decide(client, item, 'approve').status_code == 200
         result = continuation.result(timeout=10)
+        assert client.get(f'{BASE}/discussions/{did}').json()['continuing'] is False
         new_turn = next(item for item in result['turns'] if item.get('retry_of') == tid)
         assert new_turn['assistant_content'] == REPLY and new_turn['status'] == 'succeeded'
         assert len(provider.steps) == 2 and len(provider.searches) == 1

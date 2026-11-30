@@ -2,6 +2,11 @@ package com.nautilus.pythonprobe;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.webkit.CookieManager;
@@ -43,6 +48,46 @@ final class FileExport {
     void json(String name, String content) {
         Job job = new Job(); job.text = content.getBytes(StandardCharsets.UTF_8);
         choose(job, name, "application/json");
+    }
+    static boolean acceptsImage(String mime, String encoded) {
+        return mime != null && mime.matches("image/(png|jpeg|gif|webp|avif)")
+            && encoded != null && !encoded.isEmpty() && encoded.length() <= 4 * ((32 * 1024 * 1024 + 2) / 3);
+    }
+    void image(String filename, String mime, String encoded, boolean direct) {
+        if (!acceptsImage(mime, encoded)) return;
+        worker.execute(() -> {
+            Uri created = null;
+            try {
+                byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+                String ext = mime.substring("image/".length()).replace("jpeg", "jpg");
+                String base = filename.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").replaceFirst("(?i)\\.(png|jpe?g|gif|webp|avif)$", "");
+                String name = (base.trim().isEmpty() ? "图片" : base.substring(0, Math.min(170, base.length()))) + "." + ext;
+                if (!direct || Build.VERSION.SDK_INT < 29) {
+                    Job job = new Job(); job.text = bytes;
+                    activity.runOnUiThread(() -> { if (!activity.isDestroyed()) choose(job, name, mime); });
+                    return;
+                }
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                created = activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (created == null) throw new IOException("download unavailable");
+                try (OutputStream stream = activity.getContentResolver().openOutputStream(created, "w")) {
+                    if (stream == null) throw new IOException("download unavailable");
+                    stream.write(bytes);
+                }
+                values.clear(); values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                if (activity.getContentResolver().update(created, values, null, null) != 1) throw new IOException("download not published");
+                activity.runOnUiThread(() -> notice("图片已保存到下载"));
+            } catch (IOException | RuntimeException error) {
+                if (created != null) {
+                    try { activity.getContentResolver().delete(created, null, null); } catch (RuntimeException ignored) {}
+                }
+                activity.runOnUiThread(() -> notice("图片保存失败，请重试"));
+            }
+        });
     }
     private void choose(Job job, String name, String mime) {
         if (pending != null) { notice("请先完成当前保存"); return; }

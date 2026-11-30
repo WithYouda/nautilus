@@ -1,3 +1,4 @@
+import { usePictureAttachment } from "./StudyImageRoom";
 import { deviceDraftKey, readLocalDraft, writeLocalDraft, type AttachmentDraft } from './device-drafts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import UploadedPicker from './UploadedPicker';
@@ -104,7 +105,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     setUnselected(previous => previous.filter(value => !selected.some(item => item.id === value) && !known.some(item => item.id === value && materialIds.has(item.material_id)))); setError(''); return true;
   }
   async function upload(fileList: FileList | File[] | null) {
-    if (!fileList?.length || operation.current || disabled) return;
+    if (!fileList?.length || operation.current || disabled) return false;
     const chosen = [...fileList]; const expected = generation.current;
     operation.current = true; setBusy(true); setMenu(false); setError('');
     let target = id;
@@ -114,7 +115,7 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
       if (!target) {
         if (!onEnsure) throw new Error('请先打开对话。');
         creating.current = true; target = await onEnsure();
-        if (!valid()) return;
+        if (!valid()) return false;
       }
       for (const file of chosen) {
         if (!valid()) break;
@@ -134,13 +135,15 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
         } catch (reason) { if (valid()) { if (savedResult) { setUnselected(previous => [...new Set([...previous, savedResult!.id])]); failures.push(`${file.name}：已保存，可重试添加。${attachmentError(reason)}`); } else failures.push(`${file.name}：${attachmentError(reason)}`); } }
       }
       if (valid() && failures.length) setError(failures.join('\n'));
-    } catch (reason) { if (generation.current === expected) setError(attachmentError(reason)); }
+      return valid() && failures.length === 0;
+    } catch (reason) { if (generation.current === expected) setError(attachmentError(reason)); return false; }
     finally {
       creating.current = false;
       if (generation.current === expected) { operation.current = false; setBusy(false); setUploading(''); }
       if (inputFile.current) inputFile.current.value = ''; if (inputImage.current) inputImage.current.value = '';
     }
   }
+  usePictureAttachment(id && !disabled ? file => upload([file]) : null);
   async function confirmed(version: MaterialVersion) {
     const current = generation.current;
     setLocalVersions(previous => [...previous.filter(item => item.id !== version.id), version]);

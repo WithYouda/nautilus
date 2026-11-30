@@ -42,7 +42,6 @@ EXACT_CACHEABLE = frozenset({
     "/api/ai/conversations",
     "/api/ai/context",
     "/api/ai/model-ability-specs",
-    "/api/ai/hosted-tools",
     "/api/diagnostics/settings",
     "/api/generative-ui",
     "/api/search/settings",
@@ -366,9 +365,7 @@ class WarmProjection:
         capture("/api/ai/context?scope=global", lambda: state.conversations.context_preview(owner, "global", None))
 
         from .routers import ai as ai_router
-        from .model_extras import read_tools
         capture("/api/ai/model-ability-specs", lambda: ai_router.model_ability_specs(identity=identity))
-        capture("/api/ai/hosted-tools", lambda: read_tools(state.credentials, owner).model_dump())
 
         if isinstance(chats, list):
             for chat in chats[:20]:

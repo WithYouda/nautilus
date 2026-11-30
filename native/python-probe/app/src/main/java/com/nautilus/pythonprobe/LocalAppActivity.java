@@ -813,6 +813,9 @@ public class LocalAppActivity extends Activity {
         @JavascriptInterface public void setTheme(String token, String mode) { if (allowed(token)) theme.setTheme(mode); }
         @JavascriptInterface public void restartForProfile(String token, String id) { if (allowed(token)) session.restartForProfile(id); }
         @JavascriptInterface public void saveJson(String token, String name, String content) { if (allowed(token)) exporter.saveJson(name, content); }
+        @JavascriptInterface public boolean saveImage(String token, String name, String mime, String content) {
+            return allowed(token) && exporter.exportImage(name, mime, content, true);
+        }
         @JavascriptInterface public void shareProvider(String token, String content) {
             if (!allowed(token) || content == null || !content.startsWith("ai-provider:v1:") || content.length() > 250000) return;
             runOnUiThread(() -> {
@@ -846,7 +849,7 @@ public class LocalAppActivity extends Activity {
                 + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)},restartForProfile:function(id){native.restartForProfile(cap,id)}});"
                 + "expose('NautilusTheme',{setTheme:function(m){native.setTheme(cap,m)}});"
                 + "expose('NautilusProviderShare',{send:function(c){if(navigator.userActivation.isActive)native.shareProvider(cap,c)}});"
-                + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)}});"
+                + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)},saveImage:function(n,m,c){return native.saveImage(cap,n,m,c)}});"
                 + "expose('NautilusClock',{tick:function(){native.tick(cap)},notifications:function(){native.notifications(cap)}});"
                 + "expose('NautilusStartup',{mark:function(s){native.startupMark(cap,s)}});"
                 + "var last=0;document.addEventListener('click',function(e){if(e.isTrusted)last=performance.now();"
@@ -926,6 +929,14 @@ public class LocalAppActivity extends Activity {
     }
 
     private final class ExportEntry {
+        @JavascriptInterface public boolean saveImage(String name, String mime, String content) {
+            return exportImage(name, mime, content, false);
+        }
+        boolean exportImage(String name, String mime, String content, boolean direct) {
+            if (name == null || !FileExport.acceptsImage(mime, content)) return false;
+            runOnUiThread(() -> { if (onLocalPage() && exports != null) exports.image(name, mime, content, direct); });
+            return true;
+        }
         @JavascriptInterface public void saveJson(String name, String content) {
             if (name == null || content == null) return;
             runOnUiThread(() -> { if (onLocalPage()) exports.json(name, content); });

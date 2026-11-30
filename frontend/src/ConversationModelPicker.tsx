@@ -7,8 +7,8 @@ import ComposerDrawer from './ComposerDrawer';
 
 import { modelBrand } from './modelBrand';
 
-export default function ConversationModelPicker({ control, providers, disabled, contextKey, onPrepare, onProviderOpen, onConfigure }: {
-  onProviderOpen: () => void; onConfigure: () => void; control: ModelControlState; providers: AiProvider[]; disabled: boolean; contextKey: string; onPrepare: () => Promise<string>;
+export default function ConversationModelPicker({ control, providers, disabled, contextKey, onPrepare, onProviderOpen, onConfigure, runningModel }: {
+  runningModel?: string; onProviderOpen: () => void; onConfigure: () => void; control: ModelControlState; providers: AiProvider[]; disabled: boolean; contextKey: string; onPrepare: () => Promise<string>;
 }) {
   const [open, setOpen] = useState(false), [query, setQuery] = useState(''), [target, setTarget] = useState(''), [error, setError] = useState('');
   const trigger = useRef<HTMLButtonElement>(null), epoch = useRef(0);
@@ -98,6 +98,7 @@ export default function ConversationModelPicker({ control, providers, disabled, 
         {!groups.length && <p>没有匹配的可用模型</p>}
         <div className="deck-options"><button type="button" disabled={!ready} onClick={() => void choose(null, null)}>沿用上级设置{!control.saved?.override.model && <Check size={15}/>}</button>
         <button type="button" disabled={!ready} onClick={() => { close(); onConfigure(); }}>对话配置</button></div>
+        {runningModel && <p className="form-hint">当前回答由 {runningModel} 生成。切换后用于下一条回答。</p>}
         {error && <p role="alert">{error}</p>}
       </div>
     </ComposerDrawer>

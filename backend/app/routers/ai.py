@@ -845,7 +845,7 @@ def display_timing(run_id: str, payload: ClientDisplayTiming, request: Request,
     return {'recorded': True}
 
 
-from ..model_extras import HostedTools, BalanceSettings, validate_balance_settings, get_balance_settings, read_tools
+from ..model_extras import HostedTools, BalanceSettings, validate_balance_settings, get_balance_settings, hosted_settings
 from ..harness_image import ImageModelSelection, image_model_selection, save_image_model_selection
 
 
@@ -881,14 +881,22 @@ def model_ability_specs(identity=Depends(current_identity)):
 
 
 @router.get("/hosted-tools")
-def get_hosted_tools(request: Request, identity=Depends(current_identity)):
-    return read_tools(conversation_service(request).credentials, identity["id"])
+def get_hosted_tools(request: Request, response: Response, provider_profile_id: str | None = None,
+                     provider_model_id: str | None = None, identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return hosted_settings(conversation_service(request), identity['id'], provider_profile_id, provider_model_id)
+    except ConversationError as error:
+        _raise(error)
 
 
 @router.put("/hosted-tools")
-def put_hosted_tools(payload: HostedTools, request: Request, identity=Depends(current_identity)):
-    conversation_service(request).credentials.set('hosted-tools:' + identity["id"], payload.model_dump_json())
-    return payload
+def put_hosted_tools(payload: HostedTools, request: Request, provider_profile_id: str | None = None,
+                     provider_model_id: str | None = None, identity=Depends(current_identity)):
+    try:
+        return hosted_settings(conversation_service(request), identity['id'], provider_profile_id, provider_model_id, payload)
+    except ConversationError as error:
+        _raise(error)
 
 
 @router.get("/providers/{provider_id}/balance-settings")

@@ -247,6 +247,7 @@ _TEACHING = _object({
 _SEARCH_ITEM = _object({
     "title": S, "url": _web_url, "text": S, "published_date": NS, "retrieved_at": S,
     "content_kind": S, "content_truncated": B, "highlights": SS,
+    "thumbnail_url": _web_url, "favicon_url": _web_url, "site_name": S,
 })
 _SEARCH_TRACE = _object({
     "mode": S, "status": S, "service_name": NS, "items": _array(_SEARCH_ITEM),

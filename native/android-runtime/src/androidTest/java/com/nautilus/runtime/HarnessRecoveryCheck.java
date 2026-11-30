@@ -22,6 +22,11 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         Bundle report = new Bundle();
         try {
             String app = getTargetContext().getPackageName();
+            if ("study-download".equals(checkName) && app.equals("com.nautilus.homepreview.devicetoolcheck")) {
+                com.nautilus.pythonprobe.StudyDownloadCheck.run(this, report);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             if ("study-cold-send".equals(checkName) && app.equals("com.nautilus.homepreview.devicetoolcheck")) {
                 com.nautilus.pythonprobe.StudyGatewayCheck.run(this, report);
                 finish(Activity.RESULT_OK, report);

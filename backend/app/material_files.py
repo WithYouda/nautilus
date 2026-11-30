@@ -14,6 +14,8 @@ IMAGE_EXTENSIONS = {
     '.jpg': ('JPEG', 'image/jpeg'),
     '.jpeg': ('JPEG', 'image/jpeg'),
     '.webp': ('WEBP', 'image/webp'),
+    '.gif': ('GIF', 'image/gif'),
+    '.avif': ('AVIF', 'image/avif'),
 }
 DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 TEXT_MEDIA_TYPES = {

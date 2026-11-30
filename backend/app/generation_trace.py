@@ -1,6 +1,7 @@
 """Ordered, timed presentation of actual model/tool events (never synthetic reasoning)."""
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
 import time
@@ -38,6 +39,7 @@ class GenerationRecorder:
         self.publish = publish
         self.clock = clock
         self.started = clock()
+        self.pending_flush = None
         self.last_publish = -float('inf')
         self.trace = {'version': 1, 'status': 'running', 'started_at': stamp(), 'elapsed_ms': 0, 'parts': []}
         self.active = None
@@ -171,6 +173,18 @@ class GenerationRecorder:
 
     def native_event(self, trace, kind):
         status = trace.get('status')
+        explicit = [p for p in self.trace['parts'] if p.get('name') == 'native_search' and p.get('call_id')]
+        if explicit:
+            # Citations sometimes arrive with the answer. They can be assigned
+            # to a single call only when the provider made exactly one search.
+            if len(explicit) == 1 and status == 'succeeded' and trace.get('items'):
+                result = explicit[0].get('result')
+                if result and not result.get('items'):
+                    result['items'] = copy.deepcopy(trace['items'])
+                    self.flush(force=True)
+            return
+        if status == 'running' and not (trace.get('items') or trace.get('query')):
+            return
         if status in {'off', 'queued', 'not_used'}:
             return
         if self.native is None:
@@ -190,8 +204,25 @@ class GenerationRecorder:
             if part['status'] == 'running':
                 part['duration_ms'] = max(0, round((tick - self.beginnings[part['id']]) * 1000))
         if force or tick - self.last_publish >= .2:
+            if self.pending_flush is not None:
+                self.pending_flush.cancel()
+                self.pending_flush = None
             self.last_publish = tick
             self.publish(copy.deepcopy(self.trace))
+        elif self.pending_flush is None:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            self.pending_flush = loop.call_later(.2 - (tick - self.last_publish), self._publish_tail)
+
+    def _publish_tail(self):
+        self.pending_flush = None
+        if self.trace['status'] == 'running':
+            try:
+                self.flush(force=True)
+            except asyncio.CancelledError:
+                pass  # The owning request was canceled between deltas.
 
     def finish(self, status, message=None):
         if self.trace['status'] != 'running':

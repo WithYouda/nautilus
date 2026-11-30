@@ -272,7 +272,7 @@ def study_tools(chats, owner, scope_kind, scope_id, journal):
              _object({'code': string}, ['code']), check_code, calculate),
         tool('chart_display', '展示折线、柱状或散点图。分类折线与柱状用 labels；数值折线与散点用每组 x_values。'
              '每组 values 与横坐标一一对应。', chart_schema, check_chart, chart),
-        tool('ask_user', '需要用户补充信息或作出选择时提问并等待。text 可自由填写，single 或 multiple 请给出选项。',
+        tool('ask_user', '仅在需要用户补充或决定时提问并等待。第一行写清问题，后续行简要交代相关背景、条件和答案将如何使用。text 可自由填写，single 或 multiple 给出简短选项，客户端另提供自由回答。',
              _object({'question': string, 'mode': {'type': 'string', 'enum': ['text', 'single', 'multiple']},
                       'options': labels}, ['question', 'mode']), check_question, ask),
     ]

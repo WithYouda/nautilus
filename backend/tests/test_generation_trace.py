@@ -244,3 +244,18 @@ def test_failed_model_request_is_attached_to_the_live_model_activity():
     assert activity["type"] == "activity" and activity["status"] == "failed"
     assert activity["message"] == "无法连接提供方：RemoteProtocolError"
     assert published[-1]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_reasoning_tail_publishes_during_upstream_silence():
+    import asyncio
+
+    published = []
+    recorder = GenerationRecorder(published.append)
+    recorder.observe(chunk('reasoning', 'A'))
+    recorder.observe(chunk('reasoning', 'B'))
+    assert published[-1]['parts'][0]['text'] == 'A'
+    await asyncio.sleep(.24)
+    assert published[-1]['parts'][0]['text'] == 'AB'
+    recorder.finish('succeeded')
+    assert recorder.pending_flush is None

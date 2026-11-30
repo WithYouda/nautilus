@@ -27,7 +27,7 @@ export type SearchSettingsData = {
 export type SearchSettingsDraft = Omit<SearchSettingsData, 'services'> & { services: SearchServiceDraft[] };
 export type SearchResult = {
   answer?: string | null;
-  items?: Array<{ title: string; url: string; text?: string | null; published_date?: string | null }>;
+  items?: Array<{ title: string; url: string; thumbnail_url?: string; favicon_url?: string; site_name?: string; text?: string | null; published_date?: string | null }>;
   images?: Array<string | { url: string; title?: string }>;
   url?: string; content?: string; metadata?: Record<string, unknown>;
   urls?: Array<{ url: string; content: string; metadata?: Record<string, unknown> }>; retrieved_at?: string;

@@ -1,3 +1,4 @@
+import {StudyToolsPanel} from './StudyToolSettings';
 import StudyRoomAppearance from './StudyRoomAppearance';
 import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
@@ -37,7 +38,7 @@ const groups = [
     ['general','学习方式',BookOpen],['persona','老师人格',UserRound],['adaptive','自适应偏好',Brain],
     ['display','回答显示',MessagesSquare],['materials','资料与回答',FileText],['statistics','学习统计',ChartColumn]]},
   {title:'模型与工具',items:[
-    ['provider','AI 提供方',Boxes],['models','功能模型',Network],['search','联网搜索',Globe],['images','图片与 OCR',Image],
+    ['provider','AI 提供方',Boxes],['models','功能模型',Network],['tools','学习室工具',Boxes],['search','联网搜索',Globe],['images','图片与 OCR',Image],
     ['generative','交互演示',Sparkles],['python','Python 运行',Code],['obsidian','Obsidian 知识库',BookOpen]]},
   {title:'提醒与数据',items:[['reminders','学习提醒',CalendarClock],['coach','自动复盘',Compass],['sync','设备与同步',Database],['diagnostics','诊断',SlidersHorizontal]]}
 ] as const;
@@ -585,7 +586,7 @@ export default function Settings({ identity, onLogout, open, section, provider, 
           {page==='generative'&&<GenerativeSettings value={generative} disabled={saving} onChange={setGenerative} />}
 
           {page==='diagnostics'&&<section id="diagnostic-settings"><DiagnosticSettings expanded onOpen={() => { onClose();window.dispatchEvent(new Event('nautilus:open-diagnostics')); }} /></section>}
-          {page==='images'&&<ImageModelSettings />}
+          {page==='images'&&<ImageModelSettings />}{page==='tools'&&<StudyToolsPanel/>}
           {page==='obsidian'&&<ObsidianSettings />}
           {page==='adaptive'&&<AdaptiveLearningSettings/>}
           {page==='sync'&&<div className="settings-device-actions"><SyncConflicts/>{isLocalAndroid&&<InitialImport/>}{isAndroidClient&&!isLocalAndroid&&<button onClick={openServiceConnection}>连接服务</button>}</div>}

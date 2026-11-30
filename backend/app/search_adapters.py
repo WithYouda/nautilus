@@ -255,7 +255,21 @@ def _item(value, *, title="title", url="url", text="text", date="publishedDate")
     heading = value.get(title) or link
     passage = value.get(text) or ""
     highlights = value.get("highlights")
-    return {"title": str(heading), "url": link, "text": str(passage),
+    media = {}
+    for key, candidates in (
+        ("thumbnail_url", (value.get("screenshot"), value.get("thumbnail_url"), value.get("thumbnailUrl"),
+                           _get(value, "thumbnail", "src"), value.get("thumbnail"), value.get("image"))),
+        ("favicon_url", (value.get("favicon_url"), value.get("favicon"), value.get("siteIcon"),
+                         value.get("siteIconUrl"), _get(value, "profile", "img"))),
+    ):
+        for candidate in candidates:
+            if isinstance(candidate, str) and _valid_result_url(candidate):
+                media[key] = candidate
+                break
+    site = value.get("siteName") or _get(value, "profile", "name")
+    if isinstance(site, str) and site.strip():
+        media["site_name"] = site.strip()[:300]
+    return {**media, "title": str(heading), "url": link, "text": str(passage),
             "published_date": str(value[date]) if value.get(date) else None,
             "highlights": [str(x) for x in highlights if isinstance(x, str)] if isinstance(highlights, list) else []}
 

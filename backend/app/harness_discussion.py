@@ -5,6 +5,7 @@ import json
 import logging
 from uuid import uuid4
 
+from .model_extras import attach_discussion_tools, visible_hosted_chunks
 from .discussion_prompt import build_messages, history_rows
 from .generative_ui import add_prompt as generative_prompt
 from .knowledge import KnowledgeRun
@@ -132,18 +133,14 @@ def finish_journal(journal, status, reason):
         logging.getLogger('nautilus.harness').warning('Discussion journal cleanup deferred for attempt %s', journal.run_id)
 
 
-async def _continued_output(stream, decoder, snapshot):
-    # A continued discussion publishes a sibling version. A chart shown during the
-    # resumed work must travel with that answer after the private journal is retired.
+async def _continued_output(stream, decoder, provider):
     from .generation_trace import GenerationRecorder
-    from .study_tool_client import accepted_client_tools
-    record_chart = ('chart_display' in (snapshot.get('executor') or {}).get('client_tools', [])
-                    and 'chart_display' in accepted_client_tools.get())
-    recorder = GenerationRecorder(lambda _: None) if record_chart else None
+    recorder = GenerationRecorder(lambda _: None)
+    provider.hosted_image_event = recorder.observe
+    chunks = decoder.filter(stream) if decoder else stream
     text, reasoning, model_turn = [], [], None
-    async for chunk in decoder.filter(stream) if decoder else stream:
-        if recorder:
-            recorder.observe(chunk)
+    async for chunk in visible_hosted_chunks(provider, chunks):
+        recorder.observe(chunk)
         if chunk.kind == 'content':
             text.append(chunk.text)
         elif chunk.kind == 'reasoning':
@@ -151,9 +148,8 @@ async def _continued_output(stream, decoder, snapshot):
         elif chunk.kind == 'model_turn':
             model_turn = json.loads(chunk.text)
     result = {'reply': ''.join(text), 'reasoning': ''.join(reasoning), 'model_turn': model_turn}
-    if recorder and any('chart' in part for part in recorder.trace['parts']):
-        recorder.finish('succeeded')
-        result['generation_trace'] = recorder.trace
+    recorder.finish('succeeded')
+    result['generation_trace'] = recorder.trace
     return result
 
 
@@ -299,7 +295,8 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
         outbound.timeout = deadline
         stream = execution.stream(provider, messages, source_refs(discussion, snapshot, history, refs),
             toolset, search_run, continuing=False, waiting=outbound.waiting)
-        output = await _continued_output(stream, decoder, snapshot)
+        attach_discussion_tools(provider, service.chats, owner, discussion_id, snapshot, frozen, check, messages, decoder)
+        output = await _continued_output(stream, decoder, provider)
     check()
     reply = output['reply']
     if not reply.strip():
@@ -547,7 +544,8 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
                                   continuing=True,waiting=outbound.waiting)
         record = snapshot.get('teaching')
         decoder = TeachingStream(record) if record else None
-        output = await _continued_output(stream, decoder, snapshot)
+        attach_discussion_tools(provider, service.chats, owner, discussion_id, snapshot, frozen, check, messages, decoder)
+        output = await _continued_output(stream, decoder, provider)
     check()
     reply = output['reply']
     if not reply.strip():

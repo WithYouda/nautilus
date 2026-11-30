@@ -214,7 +214,7 @@ class MaterialService:
         return item
 
     def create(self, identity, kind, scope_id, *, title, content=None, material_id=None,
-               web_run_id=None, web_item_index=None, original=None, file_metadata=None):
+               web_run_id=None, web_item_index=None, original=None, file_metadata=None, save_to_library=False):
         with self.lock, self.db._lock:
             owner = self.owned_scope(identity, kind, scope_id)
             if not isinstance(title, str) or not title.strip() or len(title) > 300:
@@ -281,6 +281,9 @@ class MaterialService:
                     c.execute('''INSERT INTO learning_material_original
                         (version_id,filename,media_type,content,sha256) VALUES (?,?,?,?,?)''',
                         (result['id'], filename, media_type, raw, hashlib.sha256(raw).hexdigest()))
+                if save_to_library:
+                    c.execute('INSERT INTO learning_material_library(owner_id,material_id,created_at) VALUES (?,?,?)',
+                              (owner, material_id, result['created_at']))
             return self.with_original(result)
 
     def freeze(self, identity, kind, scope_id, selection=None, *, _read_only=False):
