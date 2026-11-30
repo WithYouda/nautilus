@@ -27,6 +27,7 @@ class DiscussionExecution:
         self.run_id = snapshot['attempt_id']
         self.turn_id = turn_id
         self.check = check
+        self.contract = snapshot['executor']['version']
         self.references = HarnessReferences({}, check=check)
         self.journal = HarnessJournal(service.db, service.chats.materials.workspace_gate, owner=self.owner,
             run_id=self.run_id, check=check, bodies_authorized=True, references=self.references)
@@ -83,11 +84,16 @@ class DiscussionExecution:
             self.restore_local_evidence()
             if toolset and toolset.knowledge:
                 toolset.knowledge.restore_registered_references(self.scope)
-        binding = {'discussion_turn':self.turn_id,'attempt':self.run_id,'discussion_contract':1}
+        binding = {'discussion_turn':self.turn_id,'attempt':self.run_id,'discussion_contract':self.contract}
+        tools = []
+        if self.contract >= 2 and self.scope.get('mode') != 'only':
+            from .harness_image import image_tool
+            tools.append(image_tool(self.service.chats, self.owner, 'discussion', self.scope_id,
+                                    self.journal, provider._transport))
         if search_run and search_run.service and toolset and any(tool['name']=='search_web' for tool in toolset.tools):
             binding['search_service'] = {'id':search_run.service['id'],'settings_revision':search_run.settings_revision}
         return harness_stream(provider, messages, executable=runtime.executable, script=runtime.script,
-            check=self.check,max_model_steps=runtime.step_budget([],toolset),toolset=toolset,
+            check=self.check,max_model_steps=runtime.step_budget(tools,toolset),tools=tools,toolset=toolset,
             journal=self.journal,scope_kind='discussion',scope_id=self.scope_id,sources=sources,
             binding=binding,prompt_reference=prompt,restore_trace=trace_reader or (lambda:self.trace),
             result_window=bool(toolset),pressure_only=True,whole_steps=bool(toolset),scoped_receipts=True,
@@ -132,7 +138,7 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
             or not snapshot.get('source_digest') or service.harness is None):
         raise HarnessJournalError('not_resumable')
     executor = snapshot.get('executor') or {}
-    if executor.get('kind') != 'deepseek_core' or executor.get('version') != 1:
+    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2):
         raise HarnessJournalError('not_resumable')
 
     from .harness_journal import digest
@@ -411,7 +417,7 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         continuation = await _continue_prepared_discussion(service, identity, discussion, turn, snapshot)
         return _publish_continued_version(service, identity, discussion, turn, continuation)
     executor = snapshot.get('executor') or {}
-    if executor.get('kind') != 'deepseek_core' or executor.get('version') != 1:
+    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2):
         raise HarnessJournalError('not_resumable')
     from .learning_domain import DomainError
     from .source_runtime import public_scope

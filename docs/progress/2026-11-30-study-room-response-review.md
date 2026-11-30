@@ -1,6 +1,16 @@
 # 学习室回答过程、搜索与生图核查
 
-核查对象是 v82（`d7f28da`）。[可操作的网页预览](../superpowers/prototypes/study-room-response-review-20261130/index.html)使用本地示例事件，可以回放生图、按需搜索和交互图。桌面从左侧切换情境，手机从对话左上角打开演示菜单。本轮仅提交预览和核查记录。
+核查对象是 v82（`d7f28da`）。[可操作的网页预览](../superpowers/prototypes/study-room-response-review-20261130/index.html)使用本地示例事件，可以回放生图、按需搜索和交互图。桌面从左侧切换情境，手机从对话左上角打开演示菜单。第一版交付为预览和核查记录；第二版新增独立生图后端，见下文。
+
+## 第二版预览 · RikkaHub 时间线及应用生图工具
+
+本次按作者提供的截图和 RikkaHub Android 源码修订。源码核对固定在 `87ab713d9ed7`，仓库许可证为 AGPL-3.0。网页用本项目的样式和事件渲染实现这套交互。没有引入上游 Kotlin 代码。[上游版本](https://github.com/rikkahub/rikkahub/tree/87ab713d9ed74907b905167a00e1df6c40ed3817)
+
+- **分组与顺序。** 上游遍历原始消息片段，把相邻思考、客户端工具、服务端工具及通知收在同一个过程块中。正文、图片等独立片段会截断过程块，空的元数据文本除外。网页首次为对照截图展示展开的多步搜索；手动收起或重播后保留最后两步，可随时展开前面的步骤。[片段分组](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/message/ChatMessageCot.kt#L49) · [两步折叠和异常需展示的步骤](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/message/ChatMessage.kt#L349)
+- **逐步交互。** 每个思考节点只显示该段时间；点击独立展开 Markdown 摘要。连接线在图标处留空，仅在时间线左侧标出步骤关系。搜索标题显示本次查询，下面的站点图标和数量对应这次回放的结果列表；点开看该次详情。未调用搜索的回答不出现搜索节点。[时间线组件](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/ui/ChainOfThought.kt#L65) · [思考行](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/message/ChatMessageReasoning.kt#L194) · [搜索摘要](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/message/tools/BuiltinToolUIs.kt#L198)
+- **图片。** 缩略图整张可点，右下角的放大镜已移除。查看器保留缩放、拖动、还原和下载原图。[上游直接点图](https://github.com/rikkahub/rikkahub/blob/87ab713d9ed74907b905167a00e1df6c40ed3817/app/src/main/java/me/rerere/rikkahub/ui/components/richtext/ZoomableAsyncImage.kt#L50)
+- **独立生图。** 新的普通对话和题目讨论 harness 可以选择 `generate_image({prompt})`。当前身份没有配置独立图像模型时，调用真实返回 `ok:false`、`image_model_not_configured` 及中文原因，进入原工具调用结果，模型可以继续生成正文。成功时返回本次图像版本、相应的模型/提供方和 Markdown 链接。配置接口为 `GET/PUT /api/ai/image-generation-model`，参数为所选提供方和模型在当前身份下的 ID。此路径使用支持返回内嵌图片数据的 Images 兼容服务，独立于已有的 Responses 托管生图配置；未知外部结果不会在恢复时盲目重发。[生图与配置](../../backend/app/harness_image.py) · [真实对话回合测试](../../backend/tests/test_harness_image.py)
+- **交付与验证。** 网页演示八个有序节点、结果与行一一对应、未配置后继续回答，以及配置后点图查看和下载。后端 12 项隔离检查通过，包含未配置、生成成功、上游失败、取消和重复请求。旧执行日志及仅资料、老师等原有专用边界保留。直接使用提供方内置搜索的非 harness 路径和 Android 冷启动暂时直发的消息不会获得独立 function 工具。未用个人凭据或发起付费生图；本轮界面在预览中，正式设置界面待审。
 
 ## 在 v82 找到的原因
 
@@ -18,6 +28,6 @@
 
    **为何“暂无工具”仍能打开生图。** 模型页通过协议和模型 ID 正则判断可用性；点“管理内置工具”却进入当前用户全局设置。生图开关在干净配置下默认关闭；打开一次会被全部匹配模型共用，并没有给每个模型分别授权。预览将可用状态和授权都放回所选模型，样例中的 Astra 已单独开启，另一条连接没有该内置能力。[模型状态与管理](../../frontend/src/ProviderExtras.tsx#L17) · [开关作用域与挂载条件](../../backend/app/model_extras.py#L19)
 
-## 本轮验证边界
+## 第一版核查的验证边界
 
 使用隔离数据、合成事件及浏览器预览。没有向用户配置的提供方发请求，也未读取用户历史消息、密钥或个人生成图片。网页交互验证覆盖生成中选下一模型、切换强度、独立工具状态、窄浮层、公式、中文标点加粗、图片缩放与下载。在作者审阅预览后再确定正式实现范围，v82 安装包和试用数据库保持原样。

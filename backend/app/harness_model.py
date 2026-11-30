@@ -37,6 +37,16 @@ class HarnessToolError(Exception):
     """A known, safe-to-display tool refusal/failure supplied by its owner."""
 
 
+class StructuredToolError(HarnessToolError):
+    def __init__(self, code, message, *, outcome_unknown=False):
+        super().__init__(message)
+        self.content = canonical({'ok': False, 'code': code, 'message': message})
+        self.outcome_unknown = outcome_unknown
+
+    def outcome(self):
+        return {'content': 'Error: ' + str(self), 'is_error': True, 'wire_content': self.content}
+
+
 @dataclass(frozen=True)
 class StopCorrection:
     tools: tuple[str, ...]
@@ -335,6 +345,9 @@ class HarnessModelSession:
                     args = json.loads(call.arguments)
                     if tool.effect != 'read':
                         outcome = self.journal.applied_effect(self._operation_key(tool, call.name, args),call.name,args)
+                        if outcome is None and tool.effect == 'external':
+                            outcome = StructuredToolError('external_outcome_unconfirmed',
+                                '此前操作没有已确认的结果，请勿重复执行。').outcome()
                     elif tool.recover_result is not None:
                         try:
                             tool.validate(args)
@@ -352,11 +365,12 @@ class HarnessModelSession:
                             pass
                         else:
                             self.retry_interrupted_read(call.name, args)
-                content = outcome['content'] if outcome else (
+                content = outcome.get('wire_content', outcome['content']) if outcome else (
                     'Error: Execution interrupted; no confirmed result. Read-only or '
                     'transactional operations may be requested again. External writes '
                     'with an unknown outcome must be verified before retrying.')
-                results.append({'call_id': call.id, 'content': content})
+                results.append({'call_id': call.id, 'content': content,
+                                'structured_error': bool(outcome and 'wire_content' in outcome)})
             self.session.append_results(self.pending, results)
             if self.window:
                 self.window.index_search_results(self.step_ref,self.pending,results,self.outcomes,len(self.session.request_history))
@@ -479,7 +493,9 @@ class HarnessModelSession:
                     self.invalid_calls[fingerprint] = self.invalid_calls.get(fingerprint, 0) + 1
                     if self.invalid_calls[fingerprint] >= 2:
                         self.tools_exhausted = True
-                results.append({"call_id": call.id, "content": content[0]["text"]})
+                wire_content = expected.get('wire_content', content[0]['text']) if expected else content[0]['text']
+                results.append({"call_id": call.id, "content": wire_content,
+                                "structured_error": bool(expected and 'wire_content' in expected)})
             self.check()
             start = len(self.session.request_history)
             self.session.append_results(self.pending, results)
@@ -685,8 +701,9 @@ class HarnessModelSession:
                 outcome = self.journal.apply_transactional(key, call.name, args, apply)
             elif tool.effect == 'external':
                 key = self._operation_key(tool, call.name, args)
-                if any(row['tool_name'] == call.name and row['state'] in {'started', 'unknown'} for row in self.journal.effects()):
-                    raise HarnessToolError('此前操作的结果尚未确认，不能再次执行')
+                if any(row['tool_name'] == call.name and row['state'] in {'started', 'unknown'}
+                       for row in self.journal.effects(results_for='')):
+                    raise StructuredToolError('external_outcome_unconfirmed', '此前操作的结果尚未确认，不能再次执行')
                 receipt = self.journal.prepare_effect(key, call.name, args)
                 if receipt['state'] == 'applied':
                     outcome = receipt['result']
@@ -697,11 +714,14 @@ class HarnessModelSession:
                         outcome = self._tool_outcome(await (tool.execute_scoped(args, receipt_id)
                             if tool.execute_scoped else tool.execute(args)))
                         self.journal.record_effect(key, outcome)
+                    except StructuredToolError as error:
+                        outcome = error.outcome()
+                        self.journal.record_effect(key, outcome, unknown=error.outcome_unknown)
                     except BaseException:
                         self.journal.record_effect(key, None, unknown=True)
                         raise
                 else:
-                    raise HarnessToolError('此前操作的结果尚未确认，不能再次执行')
+                    raise StructuredToolError('external_outcome_unconfirmed', '此前操作的结果尚未确认，不能再次执行')
             else:
                 self.tool_executions += 1
                 self.save_checkpoint('awaiting_tools')
@@ -710,11 +730,14 @@ class HarnessModelSession:
             self.check()
             self.outcomes[call_id] = outcome
             self.save_checkpoint('awaiting_tools')
+            if outcome['is_error']:
+                return {'error': outcome['content'].removeprefix('Error: ')}
             return {'content': outcome['content']}
         except HarnessToolError as error:
             self.check()
             message = str(error)
-            self.outcomes[call_id] = {"content": "Error: " + message, "is_error": True}
+            self.outcomes[call_id] = (error.outcome() if isinstance(error, StructuredToolError)
+                                      else {"content": "Error: " + message, "is_error": True})
             self.save_checkpoint('awaiting_tools')
             return {"error": message}
         finally:

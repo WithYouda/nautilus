@@ -138,6 +138,13 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         from .artifact_tool_policy import ArtifactToolPolicy
         policy = ArtifactToolPolicy(journal, tools)
         tools, available_work_tools = policy.tools, policy.available
+    if not coach and previous.get('adapter_version', 2) >= 25 and (snapshot.get('source_scope') or {}).get('mode') != 'only':
+        from .harness_image import image_tool
+        image = image_tool(chats, state.identity_id, 'conversation', state.conversation_id, journal, provider._transport)
+        tools = [*tools, image]
+        if available_work_tools:
+            available_artifacts = available_work_tools
+            available_work_tools = lambda: [*available_artifacts(), image.schema]
     if creator and not previous.get('creation_contract'):
         initial = creation_prompt(initial, compact=compact)
     if toolset and state.artifact_revision:

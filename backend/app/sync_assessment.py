@@ -156,7 +156,7 @@ def _displays(value):
 def _discussion_executor(value):
     result = _shape({"kind": _enum("deepseek_core"), "version": _i,
                      "policy_time": NS, "policy_query": NS})(value)
-    if result["version"] != 1:
+    if result["version"] not in (1, 2):
         _fail("snapshot")
     return result
 

@@ -845,6 +845,23 @@ def display_timing(run_id: str, payload: ClientDisplayTiming, request: Request,
 
 
 from ..model_extras import HostedTools, BalanceSettings, validate_balance_settings, get_balance_settings, read_tools
+from ..harness_image import ImageModelSelection, image_model_selection, save_image_model_selection
+
+
+@router.get("/image-generation-model")
+def get_image_generation_model(request: Request, identity=Depends(current_identity)):
+    try:
+        return image_model_selection(conversation_service(request), identity["id"])
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.put("/image-generation-model")
+def put_image_generation_model(payload: ImageModelSelection, request: Request, identity=Depends(current_identity)):
+    try:
+        return save_image_model_selection(conversation_service(request), identity["id"], payload)
+    except ConversationError as error:
+        _raise(error)
 
 
 @router.get("/model-ability-specs")

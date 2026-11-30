@@ -32,16 +32,24 @@ def image_compatible(config):
             re.match(r'^gpt-(?:6(?:[.][0-9]+)?-(?:astra|sol|terra|luna)|5[.][2456])(?:-|$)', config.model, re.I))
 
 
-def save_generated_image(service, identity, conversation_id, encoded):
+def store_generated_image(service, identity, scope_kind, scope_id, encoded):
     try:
+        if not isinstance(encoded, str):
+            raise ValueError()
         raw = base64.b64decode(encoded, validate=True)
-        name = '生成图片.png'
+        ext = 'jpg' if raw.startswith(b'\xff\xd8\xff') else 'webp' if raw.startswith(b'RIFF') else 'png'
+        name = '生成图片.' + ext
         meta = prepare_material_file(name, raw)
     except (TypeError, ValueError, DomainError) as error:
         raise ProviderError('提供方返回的图片无法读取', kind='protocol_error') from error
-    version = service.create(identity, 'conversation', conversation_id, title=name,
+    version = service.create(identity, scope_kind, scope_id, title=name,
                              original=(raw, name, meta['media_type']), file_metadata=meta)
-    return f"\n\n![生成图片](/api/materials/conversation/{conversation_id}/versions/{version['id']}/preview/1)\n\n"
+    return version, f"![生成图片](/api/materials/{scope_kind}/{scope_id}/versions/{version['id']}/preview/1)"
+
+
+def save_generated_image(service, identity, conversation_id, encoded):
+    _, markdown = store_generated_image(service, identity, 'conversation', conversation_id, encoded)
+    return f"\n\n{markdown}\n\n"
 
 
 def get_balance_settings(store, profile):

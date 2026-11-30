@@ -325,6 +325,7 @@ class ToolSession:
             raise ProviderError("工具结果格式不正确", kind="protocol_error")
         ensure_capacity(sum(len(result["content"].encode("utf-8")) for result in results))
         by_id = {result["call_id"]: result["content"] for result in results}
+        failures = {result["call_id"] for result in results if result.get("structured_error")}
         if self.kind == "openai_compatible":
             self._history.append(copy.deepcopy(turn.continuation))
             self._history.extend({"role": "tool", "tool_call_id": call.id, "content": by_id[call.id]} for call in turn.calls)
@@ -337,7 +338,8 @@ class ToolSession:
                 raise _bad('Google 工具调用与原始协议历史不一致')
             parts = []
             for call, native in zip(turn.calls, native_calls, strict=True):
-                response: dict[str, Any] = {"name": call.name, "response": {"result": by_id[call.id]}}
+                field = "error" if call.id in failures else "result"
+                response: dict[str, Any] = {"name": call.name, "response": {field: by_id[call.id]}}
                 if native.get('id'):
                     if native['id'] != call.id:
                         raise _bad('Google 工具调用标识与原始协议历史不一致')
@@ -346,7 +348,9 @@ class ToolSession:
             self._history.extend([copy.deepcopy(turn.continuation), {"role": "user", "parts": parts}])
         else:
             self._history.append({"role": "assistant", "content": copy.deepcopy(turn.continuation)})
-            self._history.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": call.id, "content": by_id[call.id]} for call in turn.calls]})
+            self._history.append({"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": call.id, "content": by_id[call.id],
+                 **({"is_error": True} if call.id in failures else {})} for call in turn.calls]})
         self._pending = None
 
     async def _chat_events(self, payload: dict) -> AsyncIterator[dict | None]:

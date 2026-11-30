@@ -237,7 +237,7 @@ class QuestionDiscussionService:
         turn['can_continue'] = False
         executor = snapshot.get('executor') or {}
         if (self.harness is not None and turn['status'] == 'failed' and turn.get('reason') == 'interrupted'
-                and snapshot.get('attempt_id') and executor.get('kind') == 'deepseek_core' and executor.get('version') == 1):
+                and snapshot.get('attempt_id') and executor.get('kind') == 'deepseek_core' and executor.get('version') in (1, 2)):
             from .harness_discussion import continuation_request_key
             run = self.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
                 (owner, snapshot['attempt_id']))
@@ -778,7 +778,7 @@ class QuestionDiscussionService:
                     toolset = (SearchToolset(getattr(self.chats, 'search_service', None),search_run,messages,publish_search,
                         outbound=outbound,knowledge=knowledge,strict_only=bool(frozen and frozen['mode']=='only' and knowledge))
                         if external else None)
-                    host = {'kind':'deepseek_core','version':1,'policy_time':toolset.policy_time if toolset else None,
+                    host = {'kind':'deepseek_core','version':2 if self.harness.adapter_version >= 25 else 1,'policy_time':toolset.policy_time if toolset else None,
                             'policy_query':toolset.policy_query if toolset else None}
                     with self.db.transaction(immediate=True) as c:
                         if not self._active(c, discussion_id, turn_id, attempt_id):

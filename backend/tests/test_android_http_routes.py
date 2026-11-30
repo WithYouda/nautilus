@@ -51,6 +51,9 @@ def test_embedded_first_requests_and_discovery_match_eager_api(tmp_path):
             assert client.get('/api/learning/home/conversations').is_success
             assert client.get('/api/plans').status_code == 200
             assert client.get('/api/ai/provider').json() == {'provider': None}
+            selection = {'provider_profile_id': None, 'provider_model_id': None}
+            assert client.get('/api/ai/image-generation-model').json() == selection
+            assert client.put('/api/ai/image-generation-model', json=selection).json() == selection
             assert client.post('/api/ai/balance-tick').json() == {'next_seconds': None, 'providers': []}
             return initial, edge_cases, app.url_path_for('timer_updates', task_id='synthetic'), client.get('/openapi.json').json()
 

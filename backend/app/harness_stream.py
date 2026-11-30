@@ -252,7 +252,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 24
+    adapter_version: int = 25
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -271,9 +271,10 @@ class HarnessRuntime:
             raise HarnessJournalError('not_resumable')
         messages = durable.pop('messages', messages)
         steps = self.step_budget(durable.get('tools', []), toolset)
-        if steps == 1 and durable.get('whole_steps') and any(m.get('role') == 'assistant' for m in messages):
+        image_step = int(any(tool.schema['name'] == 'generate_image' for tool in durable.get('tools', [])))
+        if steps - image_step == 1 and durable.get('whole_steps') and any(m.get('role') == 'assistant' for m in messages):
             # Plain chat can recover from a capacity rejection and read archived text once.
-            steps = 3
+            steps += 2
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
                               toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed,
@@ -375,8 +376,8 @@ class HarnessRuntime:
             # Two incorrect plan/argument attempts need not consume a browser check.
             work_steps = MAX_CHECKS + 2 + int('artifact_repair' in names)
         else:
-            work_steps = len(tools)
-        return 1 + work_steps + (toolset.budget if toolset else 0)
+            work_steps = len(names - {'generate_image'})
+        return 1 + work_steps + int('generate_image' in names) + (toolset.budget if toolset else 0)
 
 
 async def harness_stream(provider, messages, *, executable, script, check, max_model_steps,
@@ -466,6 +467,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 data['check_steps'] = _artifact_check_steps(name, args, requested=True)
             pending_starts[call_id] = data
             label = _artifact_call_label(name, args)
+            if name == 'generate_image':
+                label = '生成图片'
             if label:
                 data['label'] = label
             summary = _artifact_call_summary(name, args)
@@ -501,6 +504,12 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if label:
                 data['label'] = label
             summary = _artifact_result_summary(name, args, outcome)
+            if name == 'generate_image' and outcome:
+                if outcome['is_error']:
+                    summary = outcome['content'].removeprefix('Error: ')
+                else:
+                    image = json.loads(outcome['content'])
+                    summary = f"{image['provider']} · {image['model']}"
             if not summary and data.get('status') == 'failed' and outcome is None:
                 if name == 'artifact_commit':
                     summary = '提交请求被拒，请核对本轮可用的提交参数。'
@@ -717,7 +726,11 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     toolset.finish()
                 artifact_called = (any(item.get('name', '').startswith('artifact_') for item in pending_starts.values())
                                    or session.resuming and 'artifact_read' in session.tools)
-                if not artifact_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
+                # Image prompts and local receipts remain in this execution; the next turn uses the public reply.
+                image_called = (any(item.get('name') == 'generate_image' for item in pending_starts.values())
+                                or session.resuming and 'generate_image' in session.tools and
+                                any(row['tool_name'] == 'generate_image' for row in journal.effects(results_for='')))
+                if not artifact_called and not image_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
                     yield ProviderChunk('model_turn', json.dumps(session.session.export_turn(), ensure_ascii=False))
                 yield ProviderChunk('completion', 'complete')
                 break
