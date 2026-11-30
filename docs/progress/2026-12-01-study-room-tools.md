@@ -2,7 +2,7 @@
 
 ## 搜索预览
 
-[网页回放](../superpowers/prototypes/study-room-response-review-20261130/index.html)默认显示单摆实验的十个来源。序号贴齐左侧索引边缘，紧接站标、网页标题和站名，可点选或上下滑动。右侧堆叠网页保留原站截图，可以左右滑，两个区域实时联动。当前标题清晰突出，其他标题轻微模糊。长标题和站名各自单行省略。手机和桌面都可翻到第十条，当前预览可打开原文。小结果集同用这一套操作，结果归属于各自的查询。
+[网页回放](../superpowers/prototypes/study-room-response-review-20261130/index.html)默认显示单摆实验的十个来源。来源序号左边缘与上方思考步骤的模型图标及搜索图标左边缘对齐，紧接站标、网页标题和站名，可点选或上下滑动。右侧堆叠网页保留原站截图，可以左右滑，两个区域实时联动。当前标题清晰突出，其他标题轻微模糊。长标题和站名各自单行省略。手机和桌面都可翻到第十条，当前预览可打开原文。小结果集同用这一套操作，结果归属于各自的查询。
 
 搜索词所在行的箭头左侧显示「10 条结果」，点这一行打开抽屉。列表逐条显示缩略图、站名与图标、标题和一句摘要。点整行打开对应原页，关抽屉会回到刚才看的卡片。十个真实页面的截图及站点图标已内嵌，可离线浏览回放。链接仍需联网访问。正式搜索适配器当前主要归一化标题、URL 和摘要。网页预览和抽屉先用站标与标题占位，图片解码成功后再在原位显示。站标也取不到时使用站名首字。慢载回放的第一条延迟出图，第二条没有截图，第三条有损坏的截图和缺失的站标。正式接入还需由搜索适配器提供实际素材。[体验慢载](../superpowers/prototypes/study-room-response-review-20261130/index.html#network) · [缺图样式](../superpowers/prototypes/study-room-response-review-20261130/source-placeholder.png)[标题和网页联动截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-cards.png) · [结果抽屉截图](../superpowers/prototypes/study-room-response-review-20261130/mobile-sources.png)
 
