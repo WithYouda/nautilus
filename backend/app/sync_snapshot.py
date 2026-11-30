@@ -334,7 +334,7 @@ _RUN_SNAPSHOT = _object({
     "artifact_revision": _artifact_revision,
     "artifact_creation": _artifact_creation,
     "executor": _object({"kind": S, "adapter_version": I, "persistence": S, "prompt_schema_version": I,
-        "policy_time": NS, "policy_query": NS, "artifact_contract": S, "creation_contract": S,
+        "policy_time": NS, "policy_query": NS, "client_tools": SS, "artifact_contract": S, "creation_contract": S,
         "artifact_source": _object({"kind": S, "answer_id": S, "digest": S})}),
     "prompt_schema_version": I, "prompt_history_message_ids": SS, "prompt_replay_tools": B,
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),

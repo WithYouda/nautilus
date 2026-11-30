@@ -1,0 +1,4 @@
+<resources>
+    <string name="study_phone_name">学习室手机操作</string>
+    <string name="study_phone_description">收到学习室请求后，在你打开的目标应用中查找指定控件。你在该应用上方确认后，才会点击、滚动或输入一次。</string>
+</resources>

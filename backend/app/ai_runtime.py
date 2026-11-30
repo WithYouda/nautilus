@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from collections import OrderedDict
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from typing import Any, AsyncIterator
 
@@ -61,6 +61,7 @@ class RunState:
     teaching_stream: Any = None
     coach_stream: Any = None
     harness_journal: Any = None
+    wait_for_user: Any = nullcontext
     artifact_revision: Any = None
     artifact_publication: dict | None = None
     continuation_source_run_id: str | None = None
@@ -71,6 +72,7 @@ class RunState:
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
     def release_harness(self):
+        self.wait_for_user = nullcontext
         self.harness_journal = None
         self.artifact_revision = None
         self.artifact_publication = None
@@ -323,6 +325,7 @@ class AiRunManager:
                     outbound = RunOutbound(self.outbound, owner=state.identity_id, kind='conversation',
                         scope_id=state.conversation_id, run_id=state.run_id, active=active,
                         timeout=deadline, lease=lease)
+                    state.wait_for_user = outbound.waiting
                     knowledge = None
                     if frozen_scope and frozen_scope.get('knowledge_base'):
                         from .knowledge import KnowledgeRun
@@ -365,7 +368,7 @@ class AiRunManager:
                             source_state = RunState(run_id=continuation_source_run_id,
                                 conversation_id=state.conversation_id, identity_id=state.identity_id,
                                 response_message_id=source_run['response_message_id'],
-                                continuation_output_run_id=state.run_id)
+                                continuation_output_run_id=state.run_id, wait_for_user=outbound.waiting)
                             continuation_check, _ = self.harness._continuation_guard(provider,
                                 (self.conversations, source_state), check_request, ('persistence',))
                             continuation_check()

@@ -748,8 +748,8 @@
     },
     "learning": {
       "migration_floor": 11,
-      "migration_ceiling": 59,
-      "migrations": ["011_nautilus_learning_domain","012_learning_evidence_claims","013_learning_evidence_follow_ups","014_learning_derived_states","015_learning_review_completion","016_learning_evidence_events","017_learning_evidence_provider","018_learning_analysis_provider_snapshot","019_agent_permission_grants","020_evidence_event_schema_version","021_learning_guided_setup","022_learning_verifications","023_verification_submissions","024_verification_evidence","025_evidence_provenance","026_replay_checks","027_learning_continuity","028_verification_discussions","029_discussion_reasoning","030_learning_completion","031_targeted_practice","032_delayed_follow_up","033_task_materials","034_discussion_branch_map","035_conversation_current_state","036_material_originals","037_material_library","038_material_library_removal","039_material_ocr","040_model_control","041_reasoning_control","042_outcome_graph","043_plan_organization","044_learning_paths","045_learning_commitments","046_learning_signal_feedback","047_learning_task_removal","048_background_coach","049_coach_conversation_reminders","050_study_clock","051_execution_device","052_reminder_execution_device","053_clock_execution_device","054_learning_artifact_branches","055_delayed_source_fact","056_core_branch_private","057_study_countdown","058_harness_execution","059_conversation_hub"],
+      "migration_ceiling": 60,
+      "migrations": ["011_nautilus_learning_domain","012_learning_evidence_claims","013_learning_evidence_follow_ups","014_learning_derived_states","015_learning_review_completion","016_learning_evidence_events","017_learning_evidence_provider","018_learning_analysis_provider_snapshot","019_agent_permission_grants","020_evidence_event_schema_version","021_learning_guided_setup","022_learning_verifications","023_verification_submissions","024_verification_evidence","025_evidence_provenance","026_replay_checks","027_learning_continuity","028_verification_discussions","029_discussion_reasoning","030_learning_completion","031_targeted_practice","032_delayed_follow_up","033_task_materials","034_discussion_branch_map","035_conversation_current_state","036_material_originals","037_material_library","038_material_library_removal","039_material_ocr","040_model_control","041_reasoning_control","042_outcome_graph","043_plan_organization","044_learning_paths","045_learning_commitments","046_learning_signal_feedback","047_learning_task_removal","048_background_coach","049_coach_conversation_reminders","050_study_clock","051_execution_device","052_reminder_execution_device","053_clock_execution_device","054_learning_artifact_branches","055_delayed_source_fact","056_core_branch_private","057_study_countdown","058_harness_execution","059_conversation_hub","060_learning_tool_library"],
       "tables": {
         "learning_action": {
           "domain": "learning_organization",
@@ -2564,6 +2564,130 @@
           },
           "schema_sql_sha256": "c99e2d71b2c07ae1d67ea036986b412844796b57105b79b35f06878785d82fcb",
           "adapter_kinds": ["learning_stream"]
+        },
+        "learning_tool_file_proposal": {
+          "domain": "conversation",
+          "classification": "device_local",
+          "object_kind": "learning.learning_tool_file_proposal",
+          "stable_id": {"columns":["id"],"namespace":"workspace_and_mapped_owner","status":"not_transmitted"},
+          "owner": {"mode":"explicit_mapping","columns":["owner_id"],"status":"not_transmitted"},
+          "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+          "aggregate": {"root":"learning_tool_file_proposal","merge_boundary":"owner_local_learning_tools","status":"not_transmitted"},
+          "references": {"foreign_keys":[{"columns":["owner_id","grant_id"],"target_partition":"learning","target_table":"learning_tool_workspace","target_columns":["owner_id","grant_id"],"role":"learning_tool_owner_or_grant"}],"cross_partition":[],"status":"not_transmitted"},
+          "lineage": {"columns":[],"status":"not_transmitted"},
+          "merge_policy": {"status":"not_transmitted"},
+          "purge": {"status":"not_transmitted"},
+          "redaction": {"policy":"never_export_local_learning_tools","status":"not_transmitted"},
+          "required_capabilities": [],
+          "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+          "columns": {
+            "id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":0,"default":null,"pk":1,"hidden":0}},
+            "owner_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "grant_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "path": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "content": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}}
+          },
+          "schema_sql_sha256": "ead5f370ffa51a6e9f32d3f61c7252dd63de27a39d4b12fd1e0786c33fa86561",
+          "adapter_kinds": []
+        },
+        "learning_tool_mcp": {
+          "domain": "conversation",
+          "classification": "device_local",
+          "object_kind": "learning.learning_tool_mcp",
+          "stable_id": {"columns":["owner_id","id"],"namespace":"workspace_and_mapped_owner","status":"not_transmitted"},
+          "owner": {"mode":"explicit_mapping","columns":["owner_id"],"status":"not_transmitted"},
+          "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+          "aggregate": {"root":"learning_tool_mcp","merge_boundary":"owner_local_learning_tools","status":"not_transmitted"},
+          "references": {"foreign_keys":[{"columns":["owner_id"],"target_partition":"learning","target_table":"local_identity","target_columns":["id"],"role":"learning_tool_owner_or_grant"}],"cross_partition":[],"status":"not_transmitted"},
+          "lineage": {"columns":[],"status":"not_transmitted"},
+          "merge_policy": {"status":"not_transmitted"},
+          "purge": {"status":"not_transmitted"},
+          "redaction": {"policy":"never_export_local_learning_tools","status":"not_transmitted"},
+          "required_capabilities": [],
+          "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+          "columns": {
+            "owner_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":1,"hidden":0}},
+            "id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":2,"hidden":0}},
+            "name": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "bindings": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}}
+          },
+          "schema_sql_sha256": "6afeb7f5224ddecff13b10b12bd7c3e3c990bc43c4abd37b03ffa82bef0e4d25",
+          "adapter_kinds": []
+        },
+        "learning_tool_memory": {
+          "domain": "conversation",
+          "classification": "device_local",
+          "object_kind": "learning.learning_tool_memory",
+          "stable_id": {"columns":["owner_id","topic"],"namespace":"workspace_and_mapped_owner","status":"not_transmitted"},
+          "owner": {"mode":"explicit_mapping","columns":["owner_id"],"status":"not_transmitted"},
+          "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+          "aggregate": {"root":"learning_tool_memory","merge_boundary":"owner_local_learning_tools","status":"not_transmitted"},
+          "references": {"foreign_keys":[{"columns":["owner_id"],"target_partition":"learning","target_table":"local_identity","target_columns":["id"],"role":"learning_tool_owner_or_grant"}],"cross_partition":[],"status":"not_transmitted"},
+          "lineage": {"columns":[],"status":"not_transmitted"},
+          "merge_policy": {"status":"not_transmitted"},
+          "purge": {"status":"not_transmitted"},
+          "redaction": {"policy":"never_export_local_learning_tools","status":"not_transmitted"},
+          "required_capabilities": [],
+          "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+          "columns": {
+            "owner_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":1,"hidden":0}},
+            "topic": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":2,"hidden":0}},
+            "content": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "updated_at": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}}
+          },
+          "schema_sql_sha256": "d6af8ae68b60fa2388570b0e0b8c777e75fe46fa6fd60743a4311c519038c498",
+          "adapter_kinds": []
+        },
+        "learning_tool_skill": {
+          "domain": "conversation",
+          "classification": "device_local",
+          "object_kind": "learning.learning_tool_skill",
+          "stable_id": {"columns":["owner_id","id"],"namespace":"workspace_and_mapped_owner","status":"not_transmitted"},
+          "owner": {"mode":"explicit_mapping","columns":["owner_id"],"status":"not_transmitted"},
+          "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+          "aggregate": {"root":"learning_tool_skill","merge_boundary":"owner_local_learning_tools","status":"not_transmitted"},
+          "references": {"foreign_keys":[{"columns":["owner_id"],"target_partition":"learning","target_table":"local_identity","target_columns":["id"],"role":"learning_tool_owner_or_grant"}],"cross_partition":[],"status":"not_transmitted"},
+          "lineage": {"columns":[],"status":"not_transmitted"},
+          "merge_policy": {"status":"not_transmitted"},
+          "purge": {"status":"not_transmitted"},
+          "redaction": {"policy":"never_export_local_learning_tools","status":"not_transmitted"},
+          "required_capabilities": [],
+          "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+          "columns": {
+            "owner_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":1,"hidden":0}},
+            "id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":2,"hidden":0}},
+            "name": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "content": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "enabled": {"classification":"device_local","export_policy":"never","schema":{"type":"INTEGER","notnull":1,"default":null,"pk":0,"hidden":0}}
+          },
+          "schema_sql_sha256": "b922d8e10f1b393654e911dea4e0214cfe4b302905c9201841691e8693cb5497",
+          "adapter_kinds": []
+        },
+        "learning_tool_workspace": {
+          "domain": "conversation",
+          "classification": "device_local",
+          "object_kind": "learning.learning_tool_workspace",
+          "stable_id": {"columns":["owner_id"],"namespace":"workspace_and_mapped_owner","status":"not_transmitted"},
+          "owner": {"mode":"explicit_mapping","columns":["owner_id"],"status":"not_transmitted"},
+          "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+          "aggregate": {"root":"learning_tool_workspace","merge_boundary":"owner_local_learning_tools","status":"not_transmitted"},
+          "references": {"foreign_keys":[{"columns":["owner_id"],"target_partition":"learning","target_table":"local_identity","target_columns":["id"],"role":"learning_tool_owner_or_grant"}],"cross_partition":[],"status":"not_transmitted"},
+          "lineage": {"columns":[],"status":"not_transmitted"},
+          "merge_policy": {"status":"not_transmitted"},
+          "purge": {"status":"not_transmitted"},
+          "redaction": {"policy":"never_export_local_learning_tools","status":"not_transmitted"},
+          "required_capabilities": [],
+          "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+          "columns": {
+            "owner_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":0,"default":null,"pk":1,"hidden":0}},
+            "grant_id": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "root": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "device": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "inode": {"classification":"device_local","export_policy":"never","schema":{"type":"TEXT","notnull":1,"default":null,"pk":0,"hidden":0}},
+            "allow_proposals": {"classification":"device_local","export_policy":"never","schema":{"type":"INTEGER","notnull":1,"default":null,"pk":0,"hidden":0}}
+          },
+          "schema_sql_sha256": "1b5fc5fabb202ad551421ab17237a19e0715046eab5df254f2167817b98e479e",
+          "adapter_kinds": []
         },
         "learning_hub_category": {
           "domain": "conversation",
@@ -4863,6 +4987,29 @@
         "adapter_kinds": []
       },
       {
+        "key_pattern": "study-mcp:{owner}:{service}",
+        "classification": "device_local",
+        "domain": "device_execution",
+        "stable_id": {"source":"setting_key_and_explicit_mapped_owner","status":"not_transmitted"},
+        "owner": {"source":"key_pattern_owner","status":"not_transmitted"},
+        "workspace": {"source":"authorized_workspace_binding","status":"not_transmitted"},
+        "source": ["backend/app/harness_local_library.py","backend/app/routers/study_tools.py"],
+        "aggregate": "whole_typed_setting",
+        "merge_policy": "never_import",
+        "references": {"status":"not_transmitted"},
+        "lineage": {"status":"not_transmitted"},
+        "purge": {"status":"not_transmitted"},
+        "redaction": {"policy":"typed_allowlist_only","adapter":null,"status":"not_transmitted"},
+        "required_capabilities": [],
+        "implementation": {"capture":"not_applicable","export":"not_applicable","import":"not_applicable","project":"not_applicable","purge":"not_applicable"},
+        "fields": {
+          "url": {"classification":"device_local","export_policy":"never"},
+          "token": {"classification":"device_local","export_policy":"never"}
+        },
+        "note": "This endpoint and its optional credential are bound to one device and learner.",
+        "adapter_kinds": []
+      },
+      {
         "key_pattern": "obsidian-local:{owner}",
         "classification": "device_local",
         "domain": "device_execution",
@@ -5892,6 +6039,8 @@
   "unresolved": ["Complete host capability advertisement and production/native-device activation remain closed pending the owner-approved host boundary.","Legacy browser selections enter the validated conversation current-state migration; raw browser storage is never a payload.","Registered adapter coverage is engineering readiness, not real-device or product acceptance."],
   "source_inventory": {
     "credential_access_expressions": {
+      "backend/app/harness_local_library.py": ["mcp_key(self.owner, identifier)"],
+      "backend/app/routers/study_tools.py": ["key"],
       "backend/app/sync_pairing.py": ["KEY"],
       "backend/app/sync_host.py": ["IDENTITY_KEY","KEY"],
       "backend/app/adaptive_preferences.py": ["self._key(owner)"],

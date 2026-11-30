@@ -22,6 +22,16 @@ public final class HarnessRecoveryCheck extends Instrumentation {
         Bundle report = new Bundle();
         try {
             String app = getTargetContext().getPackageName();
+            if ("study-cold-send".equals(checkName) && app.equals("com.nautilus.homepreview.devicetoolcheck")) {
+                com.nautilus.pythonprobe.StudyGatewayCheck.run(this, report);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
+            if (("study-device-phone".equals(checkName) || "study-device-fields".equals(checkName) || "study-device-clipboard".equals(checkName) || "study-device-usage".equals(checkName) || "study-device-calendar".equals(checkName) || "study-device-data".equals(checkName)) && app.equals("com.nautilus.homepreview.devicetoolcheck")) {
+                StudyDeviceCheck.run(this, report, checkName);
+                finish(Activity.RESULT_OK, report);
+                return;
+            }
             if (!app.equals("com.nautilus.homepreview.harnesscheck")) throw new IllegalStateException("wrong target");
             if ("noarchive".equals(checkName) || "archive".equals(checkName) || "network".equals(checkName) || "repair".equals(checkName) || "range".equals(checkName)) {
                 BoardArchiveProbe.run(this, report, checkName);

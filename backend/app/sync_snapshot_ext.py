@@ -225,9 +225,16 @@ def _generation_part(value):
     if value.get("type") != "tool":
         _fail("unsupported_snapshot_section")
     name = value.get("name")
-    if name == "generate_image":
+    from .harness_study_tools import Chart, study_tool_label
+    if name == "generate_image" or study_tool_label(name):
+        def chart(value):
+            try:
+                return Chart.model_validate(value).model_dump(exclude_none=True)
+            except ValueError:
+                _fail()
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
+                            **({"chart": chart} if name == "chart_display" else {}),
                             "label": _s, "message": _s},
                     required=("id", "type", "name", "status", "started_at", "duration_ms"))
     if name in {"harness_recall", "artifact_read", "artifact_create", "artifact_repair", "artifact_propose", "artifact_inspect", "artifact_edit", "artifact_verify", "artifact_commit"}:

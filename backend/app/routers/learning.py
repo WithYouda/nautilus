@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from ..conversations import ConversationError
 from ..verification import VERIFICATION_FAILURE_MESSAGES
 from ..learning_setup import SETUP_FAILURE_MESSAGES
+from ..study_tool_client import study_tool_client
 from ..dependencies import (
     agent_runtime,
     current_identity,
@@ -532,7 +533,7 @@ def get_question_discussion(discussion_id: str, request: Request, identity: dict
         _raise_learning_error(error)
 
 
-@router.post("/discussions/{discussion_id}/messages")
+@router.post("/discussions/{discussion_id}/messages", dependencies=[Depends(study_tool_client)])
 async def send_discussion_message(discussion_id: str, payload: QuestionDiscussionMessageRequest, request: Request,
                                   identity: dict[str, Any] = Depends(current_identity)):
     try:
@@ -544,7 +545,7 @@ async def send_discussion_message(discussion_id: str, payload: QuestionDiscussio
         raise HTTPException(status_code=409 if isinstance(error, ConversationConflict) else 400, detail=str(error)) from error
 
 
-@router.post("/discussions/{discussion_id}/turns/{turn_id}/continue")
+@router.post("/discussions/{discussion_id}/turns/{turn_id}/continue", dependencies=[Depends(study_tool_client)])
 async def continue_discussion_turn(discussion_id: str, turn_id: str, request: Request,
                                    identity: dict[str, Any] = Depends(current_identity)):
     from ..harness_journal import HarnessJournalError

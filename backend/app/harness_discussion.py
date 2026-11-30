@@ -27,6 +27,7 @@ class DiscussionExecution:
         self.run_id = snapshot['attempt_id']
         self.turn_id = turn_id
         self.check = check
+        self.client_tools = snapshot['executor'].get('client_tools', [])
         self.contract = snapshot['executor']['version']
         self.references = HarnessReferences({}, check=check)
         self.journal = HarnessJournal(service.db, service.chats.materials.workspace_gate, owner=self.owner,
@@ -73,7 +74,7 @@ class DiscussionExecution:
             {'hash':digest(saved)},lambda *_:saved)
         return self.scope
 
-    def stream(self, provider, messages, sources, toolset, search_run, *, continuing=False, trace_reader=None):
+    def stream(self, provider, messages, sources, toolset, search_run, *, continuing=False, trace_reader=None, waiting):
         runtime = self.service.harness
         initial = toolset.messages if toolset else messages
         prompt = PromptReference(self.run_id,provider,lambda:initial,check=self.check,sources=sources)
@@ -90,6 +91,11 @@ class DiscussionExecution:
             from .harness_image import image_tool
             tools.append(image_tool(self.service.chats, self.owner, 'discussion', self.scope_id,
                                     self.journal, provider._transport))
+        if self.contract >= 3:
+            from .harness_study_tools import room_tools
+            tools.extend(room_tools(self.service.chats, self.owner, 'discussion', self.scope_id, self.journal,
+                                    source_only=self.scope.get('mode') == 'only', client_tools=self.client_tools,
+                                    waiting=waiting))
         if search_run and search_run.service and toolset and any(tool['name']=='search_web' for tool in toolset.tools):
             binding['search_service'] = {'id':search_run.service['id'],'settings_revision':search_run.settings_revision}
         return harness_stream(provider, messages, executable=runtime.executable, script=runtime.script,
@@ -126,6 +132,31 @@ def finish_journal(journal, status, reason):
         logging.getLogger('nautilus.harness').warning('Discussion journal cleanup deferred for attempt %s', journal.run_id)
 
 
+async def _continued_output(stream, decoder, snapshot):
+    # A continued discussion publishes a sibling version. A chart shown during the
+    # resumed work must travel with that answer after the private journal is retired.
+    from .generation_trace import GenerationRecorder
+    from .study_tool_client import accepted_client_tools
+    record_chart = ('chart_display' in (snapshot.get('executor') or {}).get('client_tools', [])
+                    and 'chart_display' in accepted_client_tools.get())
+    recorder = GenerationRecorder(lambda _: None) if record_chart else None
+    text, reasoning, model_turn = [], [], None
+    async for chunk in decoder.filter(stream) if decoder else stream:
+        if recorder:
+            recorder.observe(chunk)
+        if chunk.kind == 'content':
+            text.append(chunk.text)
+        elif chunk.kind == 'reasoning':
+            reasoning.append(chunk.text)
+        elif chunk.kind == 'model_turn':
+            model_turn = json.loads(chunk.text)
+    result = {'reply': ''.join(text), 'reasoning': ''.join(reasoning), 'model_turn': model_turn}
+    if recorder and any('chart' in part for part in recorder.trace['parts']):
+        recorder.finish('succeeded')
+        result['generation_trace'] = recorder.trace
+    return result
+
+
 async def _continue_prepared_discussion(service, identity, discussion, turn, snapshot):
     """Start the first durable answer only after revalidating a saved preparation."""
     from .learning_domain import DomainError
@@ -138,7 +169,7 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
             or not snapshot.get('source_digest') or service.harness is None):
         raise HarnessJournalError('not_resumable')
     executor = snapshot.get('executor') or {}
-    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2):
+    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2, 3):
         raise HarnessJournalError('not_resumable')
 
     from .harness_journal import digest
@@ -253,10 +284,8 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
         knowledge = KnowledgeRun(materials, identity, 'discussion', discussion_id, frozen,
             active=active, register=execution.continued_knowledge)
     external = knowledge or (search_run is not None and search_run.selection['mode'] == 'external')
-    outbound = None
-    if external:
-        outbound = RunOutbound(service.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
-            run_id=attempt, active=active, timeout=None)
+    outbound = RunOutbound(service.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
+        run_id=attempt, active=active)
     toolset = None
     if external:
         executor = snapshot.get('executor') or {}
@@ -264,32 +293,22 @@ async def _continue_prepared_discussion(service, identity, discussion, turn, sna
             outbound=outbound, knowledge=knowledge, strict_only=bool(frozen and frozen['mode'] == 'only' and knowledge),
             policy_time=executor.get('policy_time'), policy_public_query=executor.get('policy_query'))
 
-    parts, reasoning = [], []
-    model_turn = None
     record = snapshot.get('teaching')
     decoder = TeachingStream(record) if record else None
     async with asyncio.timeout(config.timeout_seconds) as deadline:
-        if outbound:
-            outbound.timeout = deadline
+        outbound.timeout = deadline
         stream = execution.stream(provider, messages, source_refs(discussion, snapshot, history, refs),
-            toolset, search_run, continuing=False)
-        chunks = decoder.filter(stream) if decoder else stream
-        async for chunk in chunks:
-            if chunk.kind == 'content':
-                parts.append(chunk.text)
-            elif chunk.kind == 'reasoning':
-                reasoning.append(chunk.text)
-            elif chunk.kind == 'model_turn':
-                model_turn = json.loads(chunk.text)
+            toolset, search_run, continuing=False, waiting=outbound.waiting)
+        output = await _continued_output(stream, decoder, snapshot)
     check()
-    reply = ''.join(parts)
+    reply = output['reply']
     if not reply.strip():
         raise ProviderError('未取得完整的讨论回答。', 'empty_response')
     completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
         (owner, attempt))
     if completed is None:
         raise HarnessJournalError('not_resumable')
-    return {'reply': reply, 'reasoning': ''.join(reasoning), 'model_turn': model_turn,
+    return {**output,
         'proposal': decoder.proposal() if decoder else None,
         'reply_start': decoder.reply_start if decoder else 0,
         'not_applied_reason': decoder.not_applied_reason if decoder else None,
@@ -338,6 +357,8 @@ def _publish_continued_version(service, identity, discussion, turn, continuation
     if continuation['model_turn'] is not None:
         snapshot['model_turn'] = continuation['model_turn']
     snapshot.pop('generation_trace', None)
+    if continuation.get('generation_trace'):
+        snapshot['generation_trace'] = continuation['generation_trace']
 
     history_ids = reply.get('history_turn_ids', [])
     remap_ids = {identifier: identifier for identifier in history_ids}
@@ -417,7 +438,7 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         continuation = await _continue_prepared_discussion(service, identity, discussion, turn, snapshot)
         return _publish_continued_version(service, identity, discussion, turn, continuation)
     executor = snapshot.get('executor') or {}
-    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2):
+    if executor.get('kind') != 'deepseek_core' or executor.get('version') not in (1, 2, 3):
         raise HarnessJournalError('not_resumable')
     from .learning_domain import DomainError
     from .source_runtime import public_scope
@@ -515,35 +536,27 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
                                  register=execution.continued_knowledge)
     async with asyncio.timeout(config.timeout_seconds) as deadline:
         toolset = None
+        # A prior runtime's leases or outbound approvals cannot authorize a new send.
+        outbound = RunOutbound(service.outbound,owner=owner,kind='discussion',scope_id=discussion_id,run_id=attempt,
+                               active=active,timeout=deadline)
         if knowledge or (search_run and search_run.selection['mode']=='external'):
-            # A prior runtime's leases or outbound approvals cannot authorize a new send.
-            outbound = RunOutbound(service.outbound,owner=owner,kind='discussion',scope_id=discussion_id,run_id=attempt,
-                                   active=active,timeout=deadline)
             toolset = SearchToolset(search_service,search_run,messages,execution.continued_trace,outbound=outbound,
                 knowledge=knowledge,strict_only=bool(frozen and frozen['mode']=='only' and knowledge),
                 policy_time=executor['policy_time'],policy_public_query=executor['policy_query'])
-        stream = execution.stream(provider,messages,source_refs(discussion,snapshot,history,refs),toolset,search_run,continuing=True)
+        stream = execution.stream(provider,messages,source_refs(discussion,snapshot,history,refs),toolset,search_run,
+                                  continuing=True,waiting=outbound.waiting)
         record = snapshot.get('teaching')
         decoder = TeachingStream(record) if record else None
-        parts, reasoning = [], []
-        model_turn = None
-        chunks = decoder.filter(stream) if decoder else stream
-        async for chunk in chunks:
-            if chunk.kind=='content':
-                parts.append(chunk.text)
-            elif chunk.kind=='reasoning':
-                reasoning.append(chunk.text)
-            elif chunk.kind=='model_turn':
-                model_turn = json.loads(chunk.text)
+        output = await _continued_output(stream, decoder, snapshot)
     check()
-    reply = ''.join(parts)
+    reply = output['reply']
     if not reply.strip():
         raise ProviderError('未取得完整的讨论回答。','empty_response')
     completed = service.db.fetchone("SELECT updated_at FROM learning_harness_run WHERE owner_id=? AND id=? AND state='succeeded'",
                                     (owner,attempt))
     if completed is None:
         raise HarnessJournalError('not_resumable')
-    continuation = {'reply':reply,'reasoning':''.join(reasoning),'model_turn':model_turn,
+    continuation = {**output,
         'proposal':decoder.proposal() if decoder else None,
         'reply_start':decoder.reply_start if decoder else 0,
         'not_applied_reason':decoder.not_applied_reason if decoder else None,

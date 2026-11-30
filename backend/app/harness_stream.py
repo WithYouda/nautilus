@@ -252,7 +252,7 @@ class HarnessRuntime:
     executable: Path
     script: Path
     checker: ArtifactChecker | None = None
-    adapter_version: int = 25
+    adapter_version: int = 26
 
     def stream(self, provider, messages, *, check, toolset=None, conversation=None, continue_authorized=False, read_completed=False):
         durable = {}
@@ -398,6 +398,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     any_content = False
     content_before_model = False
     step_content = False
+    study_called = False
 
     def publish(chunk):
         if chunk.kind in {'tool_start', 'tool_end'}:
@@ -406,7 +407,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         queue.put_nowait(('chunk', chunk))
 
     def activity(value):
-        nonlocal content_before_model
+        nonlocal content_before_model, study_called
         if session.closed:
             return
         kind = value['kind']
@@ -423,6 +424,11 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         except (TypeError, ValueError):
             args = None
         if kind == 'tool_start':
+            from .harness_study_tools import study_tool_label
+            study_label = study_tool_label(name)
+            if study_label:
+                study_called = True
+                data['label'] = study_label
             preview = getattr(session.session, 'preview', None)
             if name == 'artifact_create' and preview and call_id in preview.call_keys:
                 data['code_ref'] = f'{session.step_ref}/{preview.call_keys[call_id]}'
@@ -504,6 +510,20 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             if label:
                 data['label'] = label
             summary = _artifact_result_summary(name, args, outcome)
+            if name in {'get_time_info', 'eval_javascript', 'chart_display', 'ask_user'} and outcome:
+                if outcome['is_error']:
+                    summary = outcome['content'].removeprefix('Error: ')
+                else:
+                    receipt = json.loads(outcome['content'])
+                    if name == 'chart_display':
+                        data['chart'] = receipt['chart']
+                        summary = receipt['chart']['title']
+                    elif name == 'get_time_info':
+                        summary = f"{receipt['date']} {receipt['time']} · {receipt['timezone']}"
+                    elif name == 'eval_javascript':
+                        summary = _trim_activity_text(json.dumps(receipt['value'], ensure_ascii=False))
+                    else:
+                        summary = '已收到回答'
             if name == 'generate_image' and outcome:
                 if outcome['is_error']:
                     summary = outcome['content'].removeprefix('Error: ')
@@ -617,9 +637,14 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             raise HarnessJournalError('runtime_checkpoint_invalid')
 
     durable_tools = journal is not None and toolset is not None
+    from .study_tool_client import CLIENT_TOOLS, accepted_client_tools
+    # Recovery verifies the saved catalog. Recheck the rendering client before dispatch.
+    unavailable = {tool.schema['name'] for tool in tools} & (CLIENT_TOOLS.keys() - accepted_client_tools.get())
     def available():
         nonlocal readable_at_dispatch
         work = available_work_tools() if available_work_tools else [tool.schema for tool in tools]
+        if unavailable:
+            work = [schema for schema in work if schema['name'] not in unavailable]
         if not toolset or toolset.attempts >= toolset.budget:
             return work
         if search_sources:
@@ -639,7 +664,7 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
         whole_steps=whole_steps, pending_delivery=pending_delivery,
         search_sources=search_sources,
-        available_tools=available if toolset or available_work_tools else None,
+        available_tools=available if toolset or available_work_tools or unavailable else None,
         runtime_checkpoint=runtime_checkpoint if durable_tools else None,
         restore_runtime=restore_runtime if durable_tools else None,
         retry_interrupted_read=retry_read if durable_tools else None,
@@ -704,6 +729,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                 raise value
             else:
                 if value['status'] == 'canceled':
+                    if getattr(journal, 'study_question_canceled', False):
+                        from .outbound import OutboundCanceled
+                        raise OutboundCanceled()
                     raise asyncio.CancelledError()
                 if value['status'] != 'succeeded':
                     host_errors = value.get('host_errors')
@@ -731,7 +759,11 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                                 or session.resuming and 'generate_image' in session.tools and
                                 any(row['tool_name'] == 'generate_image' for row in journal.effects(results_for='')))
                 if not artifact_called and not image_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
-                    yield ProviderChunk('model_turn', json.dumps(session.session.export_turn(), ensure_ascii=False))
+                    if not study_called:
+                        turn = session.session.export_turn()
+                        from .harness_study_tools import used_in_native_turn
+                        if not session.resuming or not used_in_native_turn(turn['messages']):
+                            yield ProviderChunk('model_turn', json.dumps(turn, ensure_ascii=False))
                 yield ProviderChunk('completion', 'complete')
                 break
     finally:

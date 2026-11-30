@@ -14,7 +14,8 @@ ROUTERS = (
     'commitments.feedback_router', 'practice', 'delayed_follow_up', 'provider_status', 'ai',
     'conversation_state', 'model_control', 'search', 'outbound', 'materials',
     'material_ocr', 'obsidian', 'next_suggestion', 'preferences', 'generative_ui',
-    'adaptive_preferences', 'personas', 'python_execution', 'branch_comparisons',
+    'adaptive_preferences', 'personas', 'python_execution', 'branch_comparisons', 'study_questions',
+    'study_tools',
 )
 
 # Startup home endpoints remain explicitly exported for compatibility checks.
@@ -59,10 +60,12 @@ SIMPLE_PREFIX_OWNERS = (
     ('/api/conversation-state', frozenset(('conversation_state',))),
     ('/api/model-config', frozenset(('model_control',))),
     ('/api/search', frozenset(('search',))),
+    ('/api/study-questions', frozenset(('study_questions',))),
     ('/api/outbound', frozenset(('outbound',))),
     ('/api/materials', frozenset(('materials',))),
     ('/api/material-ocr', frozenset(('material_ocr',))),
     ('/api/obsidian', frozenset(('obsidian',))),
+    ('/api/study-tools', frozenset(('study_tools',))),
     ('/api/next-suggestion', frozenset(('next_suggestion',))),
     ('/api/preferences', frozenset(('preferences',))),
     ('/api/generative-ui', frozenset(('generative_ui',))),

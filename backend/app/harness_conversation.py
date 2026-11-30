@@ -1,6 +1,7 @@
 """Bind durable execution to the application's existing conversation records."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import logging
 
@@ -111,7 +112,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         if checked_work:
             # Previously started runs retain their original model tools and prompt.
             local_edits = not previous.get('artifact_contract') or previous.get('adapter_version', 2) >= 3
-            executor['adapter_version'] = previous['adapter_version'] if creator else 3 if local_edits else 2
+            executor['adapter_version'] = previous['adapter_version'] if creator or previous.get('adapter_version', 2) >= 26 else 3 if local_edits else 2
             state.artifact_revision = ArtifactRevision(artifact, journal, checker, local_edits=local_edits, creator=creator,
                                                        allow_span=allow_span, numbered_checks=typed_actions or previous.get('adapter_version') in (13, 14),
                                                        locate_source=previous.get('adapter_version') == 14, task_guidance=task_guidance,
@@ -138,13 +139,26 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         from .artifact_tool_policy import ArtifactToolPolicy
         policy = ArtifactToolPolicy(journal, tools)
         tools, available_work_tools = policy.tools, policy.available
+    extra_tools = []
     if not coach and previous.get('adapter_version', 2) >= 25 and (snapshot.get('source_scope') or {}).get('mode') != 'only':
         from .harness_image import image_tool
         image = image_tool(chats, state.identity_id, 'conversation', state.conversation_id, journal, provider._transport)
-        tools = [*tools, image]
+        extra_tools.append(image)
+    if not coach and previous.get('adapter_version', 2) >= 26:
+        from .harness_study_tools import room_tools
+        from .study_tool_client import accepted_client_tools
+        client_tools = (sorted(accepted_client_tools.get()) if previous.get('persistence') == 'memory'
+                        else previous.get('client_tools', []))
+        if client_tools:
+            executor['client_tools'] = client_tools
+        extra_tools.extend(room_tools(chats, state.identity_id, 'conversation', state.conversation_id, journal,
+                                      source_only=(snapshot.get('source_scope') or {}).get('mode') == 'only',
+                                      client_tools=client_tools, waiting=getattr(state, 'wait_for_user', nullcontext)))
+    if extra_tools:
+        tools = [*tools, *extra_tools]
         if available_work_tools:
             available_artifacts = available_work_tools
-            available_work_tools = lambda: [*available_artifacts(), image.schema]
+            available_work_tools = lambda: [*available_artifacts(), *(tool.schema for tool in extra_tools)]
     if creator and not previous.get('creation_contract'):
         initial = creation_prompt(initial, compact=compact)
     if toolset and state.artifact_revision:

@@ -344,7 +344,8 @@ class HarnessModelSession:
                 if outcome is None and tool:
                     args = json.loads(call.arguments)
                     if tool.effect != 'read':
-                        outcome = self.journal.applied_effect(self._operation_key(tool, call.name, args),call.name,args)
+                        receipt = self._receipt_id(tool, call.id, index)
+                        outcome = self.journal.applied_effect(self._operation_key(tool, call.name, args, receipt),call.name,args)
                         if outcome is None and tool.effect == 'external':
                             outcome = StructuredToolError('external_outcome_unconfirmed',
                                 '此前操作没有已确认的结果，请勿重复执行。').outcome()
@@ -394,8 +395,12 @@ class HarnessModelSession:
         # untouched in native history, tracing, and normal tool results.
         return f's{self.steps}-c{index+1}' if self.scoped_receipts and tool.step_receipt else call_id
 
-    def _operation_key(self, tool, name, args):
-        return 'harness:' + digest([self.journal.run_id, name, tool.version, tool.operation_key(args)])
+    def _operation_key(self, tool, name, args, receipt_id):
+        parts = [self.journal.run_id, name, tool.version, tool.operation_key(args)]
+        # A repeated device gesture needs fresh confirmation even if its arguments match.
+        if tool.step_receipt:
+            parts.append(receipt_id)
+        return 'harness:' + digest(parts)
 
     def save_checkpoint(self, phase, *, clear_partial=False):
         self.phase = phase
@@ -689,7 +694,7 @@ class HarnessModelSession:
             args = copy.deepcopy(request['arguments'])
             receipt_id = self._receipt_id(tool,call_id,self.pending.calls.index(call))
             if tool.effect == 'transactional':
-                key = self._operation_key(tool, call.name, args)
+                key = self._operation_key(tool, call.name, args, receipt_id)
                 receipt = self.journal.prepare_effect(key, call.name, args)
                 if receipt['state'] != 'applied':
                     self.tool_executions += 1
@@ -700,7 +705,7 @@ class HarnessModelSession:
                     return self._tool_outcome(content)
                 outcome = self.journal.apply_transactional(key, call.name, args, apply)
             elif tool.effect == 'external':
-                key = self._operation_key(tool, call.name, args)
+                key = self._operation_key(tool, call.name, args, receipt_id)
                 if any(row['tool_name'] == call.name and row['state'] in {'started', 'unknown'}
                        for row in self.journal.effects(results_for='')):
                     raise StructuredToolError('external_outcome_unconfirmed', '此前操作的结果尚未确认，不能再次执行')

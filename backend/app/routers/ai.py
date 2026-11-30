@@ -8,6 +8,7 @@ from pydantic import BaseModel, StrictBool, ConfigDict, Field
 
 from ..ai_runtime import AiRunManager
 from ..conversations import ConversationConflict, ConversationError
+from ..study_tool_client import study_tool_client
 from ..dependencies import ai_run_manager, conversation_service, current_identity
 from ..providers import ProviderError, ProviderConfig, build_provider, normalize_base_url
 from ..harness_journal import HarnessJournalError
@@ -674,7 +675,7 @@ def _public_run(run):
     return clean
 
 
-@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(study_tool_client)])
 async def send_message(
     conversation_id: str,
     payload: MessageSendRequest,
@@ -712,7 +713,7 @@ async def send_message(
     }
 
 
-@router.post("/conversations/{conversation_id}/messages/{message_id}/continue", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/conversations/{conversation_id}/messages/{message_id}/continue", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(study_tool_client)])
 async def continue_message(conversation_id: str, message_id: str, request: Request,
                           identity: dict[str, Any] = Depends(current_identity)) -> dict[str, Any]:
     manager: AiRunManager = ai_run_manager(request)

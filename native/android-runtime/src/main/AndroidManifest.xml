@@ -5,11 +5,25 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-permission android:name="android.permission.READ_CALENDAR" />
+  <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+  <queries>
+    <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+  </queries>
   <application android:label="学海无涯" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="true" android:extractNativeLibs="true">
     <activity android:name="com.nautilus.pythonprobe.LocalAppActivity" android:theme="@style/LocalWorkspace" android:hardwareAccelerated="true" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
     <activity-alias android:name="com.nautilus.homepreview.MainActivity" android:targetActivity="com.nautilus.pythonprobe.LocalAppActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity-alias>
+    <activity android:name="com.nautilus.runtime.StudyDeviceApproval" android:exported="false"
+      android:theme="@android:style/Theme.DeviceDefault.Dialog.Alert" android:excludeFromRecents="true" />
+    <service android:name="com.nautilus.runtime.StudyPhoneService" android:label="@string/study_phone_name"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/study_phone_service"/>
+    </service>
     <receiver android:name="com.nautilus.pythonprobe.StudyClockAlarm" android:exported="false" />
     <service android:name="com.nautilus.pythonprobe.LocalRuntimeService" android:exported="false" android:foregroundServiceType="dataSync" />
     <service android:name="com.nautilus.runtime.ArtifactCheckService" android:process=":artifactcheck" android:exported="false" />

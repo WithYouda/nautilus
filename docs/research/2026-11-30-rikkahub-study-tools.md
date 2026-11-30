@@ -1,5 +1,7 @@
 # RikkaHub 哪些工具值得学习室借鉴
 
+**12 月 1 日更新。** 作者已确定纳入下文讨论的十五类学习室工具。本页保留当时的源码比较和优先级建议。最新授权范围、实现和验证见[本轮记录](../progress/2026-12-01-study-room-tools.md)。
+
 对照 RikkaHub 的 Android 提交 `87ab713d9ed7` 和学海无涯提交 `32dfb6f`。比较对象是一次对话里**模型能选择调用的工具**。在 RikkaHub，聊天工具工厂会读取助手选项、模型能力、工作区和 MCP 连接，组装当次工具。工具出现在这个列表中后，还要等模型实际发起调用，界面才有这一步可展示。[上游注册入口][factory] · [学习室普通对话](../../backend/app/harness_conversation.py) · [题目讨论](../../backend/app/harness_discussion.py)
 
 ## 最值得借鉴的三项

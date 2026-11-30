@@ -1082,6 +1082,13 @@ public class LocalAppActivity extends Activity {
         super.onDestroy();
     }
 
+    /** Called on the UI thread only, by the in-process study device tools. */
+    public static Activity studyDeviceHost() {
+        LocalAppActivity activity = current.get();
+        return activity != null && !activity.isFinishing() && !activity.isDestroyed()
+                && activity.hasWindowFocus() && activity.onLocalPage() ? activity : null;
+    }
+
     public static boolean requestInventory(String token) {
         LocalAppActivity activity = current.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;

@@ -129,6 +129,12 @@ final class NativeGatewayServer {
         boolean chunked;
     }
 
+    // These clients need the Python model tool journal even if a cold native chat can accept plain text.
+    static boolean needsStudyTools(String method, String path, Map<String, String> headers) {
+        return "POST".equals(method) && path.startsWith("/api/ai/conversations/") && path.endsWith("/messages")
+                && ("1".equals(headers.get("x-nautilus-study-questions")) || "1".equals(headers.get("x-nautilus-study-charts")));
+    }
+
     private void handleClient(Socket client) {
         try (Socket sock = client) {
             sock.setSoTimeout(30000);
@@ -164,7 +170,7 @@ final class NativeGatewayServer {
 
             // 4. Before Python attaches: try NativeFastApi first (for non-huge, non-WS requests)
             byte[] bufferedBody = null;
-            if (!req.isWebSocket && (req.contentLength <= MAX_NATIVE_BODY_BYTES)) {
+            if (!req.isWebSocket && req.contentLength <= MAX_NATIVE_BODY_BYTES && !needsStudyTools(req.method, req.path, req.headers)) {
                 bufferedBody = readBodyLimited(in, req, MAX_NATIVE_BODY_BYTES);
                 NativeFastApi.ApiResponse res = fastApi.handle(req.method, req.path, req.query, req.headers, bufferedBody);
                 if (res != null) {
