@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>学海无涯 · 输入栏重排（+ 向上浮层 / 语音转文字）与黑夜思考卡预览</title>
+<style>
+  :root {
+    --page-bg: #eef2f6;
+    --page-ink: #182836;
+    --page-muted: #586f82;
+    --brand-red: #d73520;
+    --brand-blue: #25557a;
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --read-font: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+    --ui-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; background: var(--page-bg); color: var(--page-ink); font-family: var(--ui-font); }
+
+  /* 顶部审阅控制台 */
+  .review-bar {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid #d5dfe7;
+  }
+  .review-title { display: flex; align-items: center; gap: 9px; margin-right: auto; }
+  .review-title i { width: 4px; height: 18px; background: var(--brand-red); transform: skewX(-16deg); display: block; }
+  .review-title strong { font-size: 15px; font-weight: 700; color: #162634; }
+  .review-title span { font-size: 12px; color: var(--page-muted); }
+  .review-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctrl-btn {
+    border: 1px solid #cad6e0; background: #fff; color: #243b4d;
+    border-radius: 8px; padding: 6px 11px; font: 600 12px/1.3 var(--ui-font);
+    cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .ctrl-btn:hover { background: #f3f7fa; border-color: #aebfcc; }
+  .ctrl-btn.is-active { background: #1e3d56; border-color: #1e3d56; color: #fff; }
+  .ctrl-btn.is-accent { background: #d73520; border-color: #d73520; color: #fff; }
+
+  .stage-wrap {
+    max-width: 1180px; margin: 22px auto 40px; padding: 0 18px;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; align-items: flex-start;
+  }
+  .phone-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .phone-label {
+    display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #2a4356;
+  }
+  .phone-label small { font-weight: 500; color: #647b8c; }
+
+  /* 393×820 真实手机学习室画布 */
+  .phone {
+    width: 393px; height: 820px; border-radius: 34px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+    box-shadow: 0 18px 50px rgba(16, 32, 48, 0.18), 0 0 0 1px rgba(20, 40, 60, 0.10);
+    /* 白天主题变量 */
+    --room-panel: #ffffff;
+    --room-soft: #f4f8fb;
+    --room-ink: #182530;
+    --room-secondary: #3e5768;
+    --room-muted: #586f80;
+    --room-blue: #25557a;
+    --room-red: #d73520;
+    --room-line: #e1e8eb;
+    --room-line-soft: #e8edf0;
+    --proc-bg: #ffffff;
+    --proc-head-bg: #ffffff;
+    --proc-hover: #f1f5f7;
+    --proc-shadow: 0 2px 6px rgba(36, 59, 76, 0.055), 0 8px 22px rgba(36, 59, 76, 0.06);
+    --proc-closed-shadow: 0 1px 3px rgba(36, 59, 76, 0.06), 0 4px 12px rgba(36, 59, 76, 0.055);
+    --proc-axis: #d7e1e6;
+    --proc-card-bg: #ffffff;
+    --proc-card-border: #cbd9df;
+    --proc-media-bg: linear-gradient(130deg, #f9fbfc, #edf3f6);
+    --proc-badge-bg: #edf3f6;
+    --proc-badge-ring: #ffffff;
+    --proc-follow-bg: rgba(255, 255, 255, 0.96);
+    --proc-follow-border: #c6d6e2;
+    --user-bubble-bg: #ffffff;
+    --user-bubble-border: rgba(37, 85, 122, 0.09);
+    --user-bubble-shadow: 0 8px 22px rgba(22, 42, 64, 0.075), 0 1px 3px rgba(22, 42, 64, 0.04);
+    --user-bubble-plate: linear-gradient(130deg, rgba(239, 68, 45, 0.16), rgba(120, 134, 196, 0.18) 52%, rgba(37, 85, 122, 0.22));
+    --composer-bg: linear-gradient(180deg, rgba(243, 236, 225, 0.30) 0%, rgba(232, 239, 246, 0.26) 100%);
+    --composer-border: rgba(255, 255, 255, 0.85);
+    --composer-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 10px 28px rgba(18,36,56,0.12), 0 2px 6px rgba(18,36,56,0.05);
+    --send-bg: #203445;
+    --send-fg: #ffffff;
+    --mic-bg: rgba(37, 85, 122, 0.08);
+    --mic-fg: #25557a;
+    --plus-bg: rgba(37, 85, 122, 0.08);
+    --plus-fg: #25557a;
+    --popover-bg: #ffffff;
+    --popover-border: rgba(24, 44, 64, 0.10);
+    --popover-shadow: 0 14px 38px rgba(16, 34, 52, 0.16), 0 2px 8px rgba(16, 34, 52, 0.06);
+    --popover-tile-bg: #f3f7fa;
+    --popover-tile-hover: #e7f0f6;
+    --popover-row-hover: #f3f7fa;
+    --popover-divider: #e7eef3;
+    --popover-chip-bg: #eaf2f7;
+    --popover-chip-fg: #25557a;
+    --menu-bg: #ffffff;
+    --menu-border: #dbe4ea;
+    --sheet-bg: #ffffff;
+    --sheet-box: #f5f8fa;
+    --sheet-code-bg: #f0f4f7;
+    --voice-strip-bg: rgba(37, 85, 122, 0.07);
+    --voice-bar-track: rgba(37, 85, 122, 0.15);
+    --voice-active-bg: #25557a;
+    --voice-halo: rgba(37, 85, 122, 0.24);
+    background: var(--room-panel);
+    color: var(--room-ink);
+    --plus-w: 244px;
+  }
+
+  /* =========================================================
+     DN2 黑夜模式全量适配（含 .study-process 思考卡片全套！）
+     ========================================================= */
+  .phone.is-night {
+    box-shadow: 0 22px 58px rgba(5, 10, 18, 0.45), 0 0 0 1px rgba(143, 198, 235, 0.16);
+    --room-panel: #0f1722;
+    --room-soft: #172333;
+    --room-ink: #eef3f8;
+    --room-secondary: #c6d3df;
+    --room-muted: #9eb0c1;
+    --room-blue: #8fc6eb;
+    --room-red: #ff8a76;
+    --room-line: rgba(255, 255, 255, 0.13);
+    --room-line-soft: rgba(255, 255, 255, 0.09);
+    --proc-bg: #172333;
+    --proc-head-bg: #172333;
+    --proc-hover: #1e2e42;
+    --proc-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 10px 26px rgba(0, 0, 0, 0.30);
+    --proc-closed-shadow: 0 1px 4px rgba(0, 0, 0, 0.32), 0 5px 14px rgba(0, 0, 0, 0.26);
+    --proc-axis: rgba(143, 198, 235, 0.24);
+    --proc-card-bg: #1c2a3c;
+    --proc-card-border: rgba(143, 198, 235, 0.18);
+    --proc-media-bg: linear-gradient(130deg, #1b2839, #131e2c);
+    --proc-badge-bg: #233449;
+    --proc-badge-ring: #172333;
+    --proc-follow-bg: rgba(28, 42, 60, 0.96);
+    --proc-follow-border: rgba(143, 198, 235, 0.34);
+    --user-bubble-bg: #1c2a3c;
+    --user-bubble-border: rgba(255, 255, 255, 0.14);
+    --user-bubble-shadow: 0 8px 22px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.26);
+    --user-bubble-plate: linear-gradient(130deg, rgba(239, 68, 45, 0.36), rgba(120, 134, 196, 0.34) 52%, rgba(124, 186, 232, 0.35));
+    --composer-bg: linear-gradient(180deg, rgba(22, 34, 50, 0.90) 0%, rgba(28, 42, 60, 0.84) 100%);
+    --composer-border: rgba(255, 255, 255, 0.16);
+    --composer-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 32px rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.28);
+    --send-bg: #66a3d2;
+    --send-fg: #0b111a;
+    --mic-bg: rgba(143, 198, 235, 0.12);
+    --mic-fg: #8fc6eb;
+    --plus-bg: rgba(143, 198, 235, 0.12);
+    --plus-fg: #8fc6eb;
+    --popover-bg: #182536;
+    --popover-border: rgba(143, 198, 235, 0.18);
+    --popover-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 2px 10px rgba(0, 0, 0, 0.32);
+    --popover-tile-bg: #203146;
+    --popover-tile-hover: #283d57;
+    --popover-row-hover: #203146;
+    --popover-divider: rgba(255, 255, 255, 0.10);
+    --popover-chip-bg: rgba(143, 198, 235, 0.15);
+    --popover-chip-fg: #8fc6eb;
+    --menu-bg: #1a283a;
+    --menu-border: rgba(143, 198, 235, 0.18);
+    --sheet-bg: #172333;
+    --sheet-box: #1d2c40;
+    --sheet-code-bg: #131e2c;
+    --voice-strip-bg: rgba(143, 198, 235, 0.11);
+    --voice-bar-track: rgba(143, 198, 235, 0.22);
+    --voice-active-bg: #ef442d;
+    --voice-halo: rgba(255, 138, 118, 0.32);
+  }
+
+  /* 顶部栏 */
+  .room-header {
+    height: 54px; padding: 6px 12px 4px; flex: none;
+    display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 6px;
+    background: color-mix(in srgb, var(--room-panel) 92%, transparent);
+    backdrop-filter: blur(10px);
+    position: relative; z-index: 10;
+  }
+  .hdr-btn {
+    width: 38px; height: 38px; border: 0; border-radius: 10px; background: transparent;
+    color: var(--room-blue); display: grid; place-items: center; cursor: pointer;
+  }
+  .room-title-badge {
+    display: flex; justify-self: center; align-items: center; gap: 10px; max-width: 100%; min-width: 0;
+    font: 700 17px/1.25 var(--ui-font); color: var(--room-ink);
+  }
+  .room-title-badge span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-title-badge i { flex: none; width: 3px; height: 17px; background: #ef442d; transform: skewX(-18deg); }
+  .room-title-badge i:last-child { width: 2.2px; background: var(--room-blue); }
+
+  /* 聊天滚动区 */
+  .chat-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 132px;
+    scrollbar-width: none;
+  }
+  .chat-scroll::-webkit-scrollbar { display: none; }
+
+  /* 用户气泡 */
+  .user-msg { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+  .user-bubble {
+    position: relative; max-width: 82%; padding: 11px 15px; border-radius: 3px; isolation: isolate;
+    font: 400 15px/1.6 var(--read-font); color: var(--room-ink);
+  }
+  .user-bubble::before {
+    content: ""; position: absolute; inset: 5px -5px -5px 5px; z-index: -2; border-radius: 3px;
+    background: var(--user-bubble-plate);
+  }
+  .user-bubble::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 3px;
+    background: var(--user-bubble-bg); border: 1px solid var(--user-bubble-border);
+    box-shadow: var(--user-bubble-shadow);
+  }
+
+  /* =========================================================
+     思考过程卡片（完整黑夜+白天变量驱动）
+     ========================================================= */
+  .study-process {
+    --axis-width: 21px;
+    --axis-icon: 15px;
+    --open-w: 361px;
+    --closed-w: 176px;
+    width: 100%; max-width: var(--open-w); min-width: 0;
+    background: var(--proc-bg); color: var(--room-ink);
+    border: 1px solid var(--room-line); border-radius: 6px;
+    box-shadow: var(--proc-shadow); overflow: hidden; margin-bottom: 12px;
+    transition: max-width 360ms var(--ease-spring), box-shadow 260ms ease, border-color 260ms ease;
+  }
+  .study-process.is-closed { max-width: var(--closed-w); box-shadow: var(--proc-closed-shadow); }
+  .study-process-head {
+    position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 14px;
+    align-items: center; gap: 7px; width: 100%; min-height: 44px; padding: 4px 11px 4px 8px;
+    border: 0; background: var(--proc-head-bg); color: var(--room-blue); text-align: left; cursor: pointer;
+    transition: min-height 360ms var(--ease-spring), padding 360ms var(--ease-spring);
+  }
+  .study-process-head::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px;
+    background: var(--room-line-soft); transition: opacity 200ms ease;
+  }
+  .study-process.is-closed .study-process-head { min-height: 36px; padding: 2px 9px 2px 6px; gap: 5px; }
+  .study-process.is-closed .study-process-head::after { opacity: 0; }
+  .glyph-slot {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    transform: scale(1); transition: transform 360ms var(--ease-spring);
+  }
+  .study-process.is-closed .glyph-slot { transform: scale(0.72); }
+  .study-process-title { font: 650 13.5px/1.35 var(--ui-font); white-space: nowrap; }
+  .study-process-head time { font: 500 12px/1.4 var(--ui-font); color: var(--room-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .study-process-chevron { width: 14px; height: 14px; color: var(--room-muted); transform: rotate(180deg); transition: transform 320ms var(--ease-spring); }
+  .study-process.is-closed .study-process-chevron { transform: rotate(0deg); }
+
+  .study-process-wrap {
+    display: grid; grid-template-rows: 1fr; opacity: 1;
+    transition: grid-template-rows 360ms var(--ease-spring), opacity 240ms ease 40ms;
+  }
+  .study-process.is-closed .study-process-wrap { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 360ms var(--ease-spring), opacity 160ms ease; }
+  .study-process-wrap > div { min-height: 0; overflow: clip; }
+  .study-steps { width: var(--open-w); padding: 4px 10px 9px; }
+
+  .study-step { position: relative; color: var(--room-secondary); }
+  .study-step-action {
+    display: grid; grid-template-columns: var(--axis-width) minmax(0, 1fr) auto auto;
+    align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 0;
+    border: 0; background: transparent; color: inherit; text-align: left; border-radius: 4px; cursor: pointer;
+    font: 400 13px/1.45 var(--read-font);
+  }
+  .study-step-action:hover { background: var(--proc-hover); }
+  .study-step-axis { align-self: stretch; position: relative; display: grid; place-items: center; color: var(--room-blue); }
+  .study-step-axis::before, .study-step-axis::after { content: ""; position: absolute; left: 10px; width: 1px; background: var(--proc-axis); }
+  .study-step-axis::before { top: 0; bottom: calc(50% + 9px); }
+  .study-step-axis::after { top: calc(50% + 9px); bottom: 0; }
+  .study-step:first-child .study-step-axis::before, .study-step:last-child .study-step-axis::after { display: none; }
+  .study-search-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 0; }
+  .study-step-action small { font: 500 11px var(--ui-font); color: var(--room-muted); white-space: nowrap; }
+  .study-step-arrow { color: var(--room-muted); width: 13px; height: 13px; }
+
+  /* 单段思考固定视窗 + 暗色适配 */
+  .study-thought-box { position: relative; margin: 2px 2px 6px 27px; }
+  .study-thought-scroll {
+    max-height: 92px; overflow-y: auto; padding: 4px 4px 12px 0; scrollbar-width: none;
+    color: var(--room-secondary); font: 400 13px/1.64 var(--read-font);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 14px), transparent 100%);
+  }
+  .study-thought-scroll::-webkit-scrollbar { display: none; }
+  .study-thought-scroll p { margin: 0 0 4px; }
+  .follow-latest-btn {
+    position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+    padding: 3px 9px; border-radius: 99px; border: 1px solid var(--proc-follow-border);
+    background: var(--proc-follow-bg); color: var(--room-blue);
+    font: 600 11px/1.2 var(--ui-font); cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.16);
+  }
+
+  /* 搜索来源双栏预览（黑夜同样丝滑适配！） */
+  .study-linked-sources {
+    margin: 2px 0 6px 3px; display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.18fr);
+    gap: 8px; align-items: center;
+  }
+  .source-list-mini { display: grid; gap: 6px; }
+  .source-choice {
+    display: grid; grid-template-columns: 14px 15px minmax(0, 1fr); gap: 4px; align-items: center;
+    cursor: pointer; opacity: 0.72; transition: opacity 150ms ease;
+  }
+  .source-choice.is-sel { opacity: 1; }
+  .source-ord { font: 600 10px var(--ui-font); color: var(--room-muted); }
+  .source-choice.is-sel .source-ord { color: var(--room-blue); }
+  .site-badge {
+    width: 15px; height: 15px; border-radius: 3px; background: var(--proc-badge-bg); color: var(--room-blue);
+    display: grid; place-items: center; font: 700 9px var(--ui-font);
+    box-shadow: 0 0 0 2px var(--proc-badge-ring);
+  }
+  .source-copy { min-width: 0; display: grid; }
+  .source-copy strong { font: 600 11.5px/1.3 var(--ui-font); color: var(--room-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source-copy small { font: 400 10px/1.2 var(--ui-font); color: var(--room-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source-card-preview {
+    height: 82px; border-radius: 6px; border: 1px solid var(--proc-card-border);
+    background: var(--proc-media-bg); padding: 10px 11px;
+    display: flex; flex-direction: column; justify-content: center; gap: 5px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+  .source-card-preview .card-site { display: flex; align-items: center; gap: 6px; font: 600 11px var(--ui-font); color: var(--room-blue); }
+  .source-card-preview p { margin: 0; font: 600 12px/1.38 var(--ui-font); color: var(--room-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* AI 正文与回复操作栏 */
+  .ai-body { font: 400 15px/1.72 var(--read-font); color: var(--room-ink); margin-bottom: 10px; }
+  .ai-body p { margin: 0 0 8px; }
+  .reply-actions { display: flex; align-items: center; gap: 4px; position: relative; }
+  .reply-btn {
+    width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent;
+    color: var(--room-blue); display: grid; place-items: center; cursor: pointer;
+  }
+  .reply-btn:hover { background: var(--proc-hover); }
+  .sources-menu-pop {
+    position: absolute; left: 112px; top: 36px; z-index: 25;
+    width: 148px; padding: 5px; border-radius: 9px;
+    background: var(--menu-bg); border: 1px solid var(--menu-border);
+    box-shadow: var(--popover-shadow);
+  }
+  .sources-menu-pop button {
+    width: 100%; border: 0; border-radius: 6px; padding: 9px 11px; text-align: left;
+    background: transparent; color: var(--room-ink); font: 500 13px var(--ui-font); cursor: pointer;
+  }
+  .sources-menu-pop button:hover { background: var(--popover-row-hover); }
+
+  /* =========================================================
+     底部输入区 + 左下「+」ChatGPT 安卓风格向上弹出浮层 + 语音转文字
+     ========================================================= */
+  .composer-dock {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 30;
+    padding: 8px 10px 14px; pointer-events: none;
+  }
+  .composer-shell {
+    pointer-events: auto; position: relative;
+    border-radius: 8px 8px 26px 26px; padding: 9px 12px 8px;
+    background: var(--composer-bg);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    border: 1px solid var(--composer-border);
+    box-shadow: var(--composer-shadow);
+  }
+
+  /* 语音转文字状态条（复刻 DSH-Android VoiceStrip，位于文本框与底排工具之间） */
+  .voice-strip {
+    display: flex; align-items: center; gap: 8px;
+    margin: 4px 2px 6px; padding: 5px 9px; border-radius: 8px;
+    background: var(--voice-strip-bg); font: 500 12px/1.3 var(--ui-font); color: var(--room-secondary);
+  }
+  .voice-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--voice-active-bg); flex: none;
+    transition: transform 90ms linear;
+  }
+  .voice-strip .voice-msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .voice-bar {
+    flex: 1; height: 3px; border-radius: 99px; background: var(--voice-bar-track); overflow: hidden;
+  }
+  .voice-bar i { display: block; height: 100%; background: var(--room-blue); width: 100%; transform-origin: left; }
+  .voice-action {
+    border: 0; background: transparent; color: var(--room-blue); font: 600 12px var(--ui-font);
+    padding: 2px 6px; border-radius: 5px; cursor: pointer; flex: none;
+  }
+  .voice-action.is-cancel { color: var(--room-muted); }
+
+  .composer-textarea {
+    width: 100%; border: 0; outline: 0; resize: none; background: transparent;
+    color: var(--room-ink); font: 400 15px/1.45 var(--ui-font);
+    min-height: 28px; max-height: 92px; padding: 2px 4px 4px;
+  }
+  .composer-textarea::placeholder { color: var(--room-muted); }
+
+  /* 工具栏：左 [+] [模型] [思考] [计时] ── 右 [麦克风] [发送] */
+  .composer-toolbar {
+    display: flex; align-items: center; gap: 4px; padding-top: 2px;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 4px; margin-right: auto; position: relative; }
+  .toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+  .tool-icon-btn {
+    width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent;
+    color: var(--room-blue); display: grid; place-items: center; cursor: pointer;
+    transition: background 140ms ease, transform 180ms var(--ease-spring), color 140ms ease;
+    position: relative;
+  }
+  .tool-icon-btn:hover { background: var(--plus-bg); }
+  .plus-trigger {
+    background: var(--plus-bg); color: var(--plus-fg);
+  }
+  .plus-trigger svg { transition: transform 220ms var(--ease-spring); }
+  .plus-trigger[aria-expanded="true"] svg { transform: rotate(45deg); }
+  .plus-trigger[aria-expanded="true"] { background: var(--room-blue); color: var(--send-fg); }
+
+  /* 麦克风按钮（替代原加号位置，位于发送键左侧，复刻 DSH-Android 动态声波光环） */
+  .mic-wrap { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
+  .mic-halo {
+    position: absolute; inset: 0; border-radius: 50%; background: var(--voice-halo);
+    opacity: 0; transform: scale(0.76); pointer-events: none;
+    transition: opacity 150ms ease, transform 90ms linear;
+  }
+  .mic-wrap.is-listening .mic-halo { opacity: 1; }
+  .mic-btn {
+    position: relative; z-index: 1; width: 32px; height: 32px; border: 0; border-radius: 50%;
+    background: var(--mic-bg); color: var(--mic-fg);
+    display: grid; place-items: center; cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .mic-wrap.is-listening .mic-btn { background: var(--voice-active-bg); color: #ffffff; }
+
+  /* 纯圆发送键 */
+  .send-btn {
+    width: 34px; height: 34px; border: 0; border-radius: 50%;
+    background: var(--send-bg); color: var(--send-fg);
+    display: grid; place-items: center; cursor: pointer;
+    transition: opacity 140ms ease, transform 120ms ease;
+  }
+  .send-btn:active { transform: scale(0.94); }
+
+  /* =========================================================
+     ChatGPT 最新安卓版风格：「+」正上方紧凑浮层（非抽屉！）
+     ========================================================= */
+  .plus-backdrop {
+    position: absolute; inset: 0; z-index: 28; background: transparent;
+  }
+  .plus-popover {
+    position: absolute; left: 0; bottom: var(--plus-bottom, 0px); z-index: 40;
+    width: var(--plus-w); max-width: calc(393px - 24px);
+    padding: 10px; border-radius: 20px 20px 20px 26px;
+    background: var(--popover-bg);
+    border: 1px solid var(--popover-border);
+    box-shadow: var(--popover-shadow);
+    transform-origin: 22px calc(100% - 22px);
+    opacity: 0; transform: translateY(6px) scale(0.90); pointer-events: none;
+    transition: opacity 180ms ease, transform 220ms var(--ease-spring), bottom 200ms var(--ease-spring);
+  }
+  .plus-popover.is-above-btn {
+    border-radius: 20px;
+    transform-origin: 22px bottom;
+  }
+  .plus-popover.is-open {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+  }
+
+  /* 顶部三格圆角媒体快捷卡（相机 / 图片 / 文件） */
+  .plus-media-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+    margin-bottom: 9px;
+  }
+  .plus-media-tile {
+    border: 0; border-radius: 13px; padding: 11px 4px 9px;
+    background: var(--popover-tile-bg); color: var(--room-ink);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    font: 550 12px/1.2 var(--ui-font); cursor: pointer;
+    transition: background 130ms ease, transform 110ms ease;
+  }
+  .plus-media-tile:hover { background: var(--popover-tile-hover); }
+  .plus-media-tile:active { transform: scale(0.96); }
+  .plus-media-tile svg { width: 19px; height: 19px; color: var(--room-blue); }
+
+  .plus-divider { height: 1px; background: var(--popover-divider); margin: 2px 4px 6px; }
+
+  /* 下方紧凑单列菜单 */
+  .plus-menu-list { display: grid; gap: 2px; }
+  .plus-menu-row {
+    width: 100%; border: 0; border-radius: 11px; padding: 9px 10px;
+    background: transparent; color: var(--room-ink);
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    font: 520 13.5px/1.3 var(--ui-font); cursor: pointer;
+    transition: background 130ms ease;
+  }
+  .plus-menu-row:hover { background: var(--popover-row-hover); }
+  .plus-menu-row svg { width: 17px; height: 17px; color: var(--room-blue); flex: none; }
+  .plus-menu-row .row-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plus-menu-chip {
+    flex: none; padding: 2px 7px; border-radius: 99px;
+    background: var(--popover-chip-bg); color: var(--popover-chip-fg);
+    font: 600 11px/1.3 var(--ui-font);
+  }
+  .plus-menu-chip.is-off { background: transparent; color: var(--room-muted); font-weight: 500; }
+
+  /* 底部轻提示 toast */
+  .phone-toast {
+    position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 45;
+    padding: 7px 13px; border-radius: 99px; background: rgba(20, 34, 48, 0.90); color: #fff;
+    font: 500 12px/1.3 var(--ui-font); white-space: nowrap; pointer-events: none;
+    opacity: 0; transition: opacity 180ms ease;
+  }
+  .phone.is-night .phone-toast { background: rgba(143, 198, 235, 0.94); color: #0b111a; }
+  .phone-toast.is-show { opacity: 1; }
+
+  /* 说明卡片 */
+  .notes-panel {
+    max-width: 820px; margin: 0 auto 48px; padding: 16px 20px;
+    background: #fff; border: 1px solid #d5dfe7; border-radius: 14px;
+    font-size: 13px; line-height: 1.65; color: #2c4355;
+  }
+  .notes-panel h3 { margin: 0 0 8px; font-size: 14.5px; color: #162634; }
+  .notes-panel ul { margin: 0; padding-left: 18px; }
+  .notes-panel li { margin-bottom: 4px; }
+  .notes-panel code { background: #eff4f8; padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #1d4461; }
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <div class="review-title">
+    <i></i>
+    <div>
+      <strong>学海无涯 · 输入栏重排（+ 向上浮层 / 语音转文字）&amp; 黑夜思考卡预览</strong>
+      <span>393px 手机实尺 · 可直接点击「+」、麦克风、思考卡片与三点菜单体验</span>
+    </div>
+  </div>
+  <div class="review-group">
+    <button class="ctrl-btn is-active" id="btnTogglePlus">开/关「+」浮层</button>
+    <button class="ctrl-btn is-accent" id="btnSimVoice">模拟语音转文字</button>
+    <button class="ctrl-btn" id="btnToggleThink">折叠/展开思考卡</button>
+    <button class="ctrl-btn is-active" id="btnAlignFlush">底缘对齐输入框</button>
+    <button class="ctrl-btn" id="btnAlignAboveBtn">紧贴 + 按钮上方</button>
+  </div>
+</div>
+
+<div class="stage-wrap" id="stageWrap"></div>
+
+<section class="notes-panel">
+  <h3>本页审阅要点（对照你的需求）</h3>
+  <ul>
+    <li><strong>黑夜思考卡全套适配</strong>：右侧手机展示 DN2 黑夜模式（<code>#0f1722</code> 画布 + <code>#172333</code> 思考卡 + <code>#1c2a3c</code> 网页预览卡与气泡），顶行、步骤轴、思考视窗、「↓ 回到最新」、搜索双栏缩略图与三点菜单全部转为暗色，不再出现白卡刺眼。</li>
+    <li><strong>输入栏按钮重排</strong>：最左侧 <code>+</code>（浅底圆形，展开时轻转 45°）→ 模型图标 → 思考强度 → 学习计时 ── 右侧 <code>麦克风</code>（替换原加号位）→ 纯圆发送键。</li>
+    <li><strong>ChatGPT 安卓版风格「+」向上浮层</strong>：紧贴左下 <code>+</code> 上方弹性弹出（默认宽 <code>244px</code>，点上方按钮可实时比 236 / 244 / 260px），顶部 3 格圆角快捷卡（拍照 / 图片 / 文件）+ 分隔线下方紧凑单列（联网搜索 / 对话资料 / 已上传），不再弹出底部全宽抽屉。</li>
+    <li><strong>DSH-Android 语音转文字交互</strong>：点击麦克风开始听写（动态音量光环 + 顶部单行「正在听… / 取消」+ 实时逐词写入输入框），说完自动进入 1.5 秒「即将发送」进度条（点条上任意位置或打字立刻取消发送并保留文字修改）。</li>
+  </ul>
+</section>
+
+<template id="phoneTpl">
+  <div class="phone-col">
+    <div class="phone-label"><span class="col-title"></span><small class="col-sub"></small></div>
+    <div class="phone">
+      <div class="phone-toast"></div>
+      <div class="plus-backdrop" hidden></div>
+
+      <header class="room-header">
+        <button class="hdr-btn" type="button" aria-label="返回">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </button>
+        <div class="room-title-badge"><i></i><span>单摆周期公式推导</span><i></i></div>
+        <button class="hdr-btn" type="button" aria-label="更多">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+      </header>
+
+      <div class="chat-scroll">
+        <div class="user-msg">
+          <div class="user-bubble">帮我查一下单摆小角度近似误差，再总结一下推导步骤。</div>
+        </div>
+
+        <!-- 思考过程卡片 -->
+        <section class="study-process" aria-label="回答过程">
+          <button class="study-process-head" type="button" aria-expanded="true">
+            <span class="glyph-slot">
+              <!-- DeepSeek 鲸鱼品牌图标 -->
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 14.5c1.2-3.4 4.4-5.5 8.5-5.5 3.6 0 6.2 1.6 7.4 4.2.5 1.1.2 2.4-.8 3-1.6 1-4.1 1.3-6.8 1.3-4.2 0-7.2-1-8.3-3Z"/>
+                <path d="M17 9.6c1.2-1.8 2.8-2.6 4.2-2.2-.3 1.7-.9 3.1-2 4.1"/>
+                <circle cx="9.2" cy="12.8" r="1" fill="currentColor" stroke="none"/>
+              </svg>
+            </span>
+            <span class="study-process-title">思考了</span>
+            <time>8.4 秒</time>
+            <svg class="study-process-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+
+          <div class="study-process-wrap">
+            <div>
+              <div class="study-steps">
+                <!-- 思考步骤 -->
+                <div class="study-step">
+                  <button class="study-step-action" type="button">
+                    <span class="study-step-axis">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>
+                    </span>
+                    <span class="study-search-title">梳理小角度近似条件与二阶修正项</span>
+                    <small>4.1 秒</small>
+                    <svg class="study-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="study-thought-box">
+                    <div class="study-thought-scroll">
+                      <p>先从切向受力方程出发：<code>mL θ'' = -mg sin θ</code>，小角度下用泰勒展开 <code>sin θ ≈ θ - θ³/6</code>。</p>
+                      <p>当最大摆角 <code>θ₀ = 5°</code> 时，第一椭圆积分修正项 <code>(1/16)θ₀² ≈ 0.048%</code>；到 <code>15°</code> 时误差约 <code>0.43%</code>。</p>
+                      <p>接下来核对教材标准口径，再用简明三步法呈现推导，方便复习对照。</p>
+                    </div>
+                    <button class="follow-latest-btn" type="button">↓ 回到最新</button>
+                  </div>
+                </div>
+
+                <!-- 搜索网页步骤（同行省略 + 双栏预览） -->
+                <div class="study-step">
+                  <button class="study-step-action" type="button">
+                    <span class="study-step-axis">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    </span>
+                    <span class="study-search-title">搜索网页：单摆小角度近似周期误差 椭圆积分公式推导</span>
+                    <small>3 条结果</small>
+                    <svg class="study-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                  <div class="study-linked-sources">
+                    <div class="source-list-mini">
+                      <div class="source-choice is-sel" data-idx="0">
+                        <span class="source-ord">1</span><span class="site-badge">W</span>
+                        <span class="source-copy"><strong>单摆周期与小角度近似</strong><small>wikipedia.org</small></span>
+                      </div>
+                      <div class="source-choice" data-idx="1">
+                        <span class="source-ord">2</span><span class="site-badge">物</span>
+                        <span class="source-copy"><strong>大摆角椭圆积分修正</strong><small>physics.edu</small></span>
+                      </div>
+                    </div>
+                    <div class="source-card-preview">
+                      <div class="card-site"><span class="site-badge">W</span><span>Wikipedia · 经典力学</span></div>
+                      <p>当摆角 θ₀ ≤ 10° 时，T ≈ 2π√(L/g) 相对误差小于 0.2%，大角度需第一类完全椭圆积分。</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 正文回答 -->
+        <div class="ai-body">
+          <p>当最大摆角 <strong>θ₀ ≤ 5°</strong> 时，小角度近似 <code>sin θ ≈ θ</code> 的周期相对误差仅约 <strong>0.05%</strong>；即使放大到 15°，误差也仍在 0.43% 以内。</p>
+          <p>核心推导分三步：写切向恢复力 → 代入小角度线性化 → 与简谐振动方程对比直接读出角频率 ω = √(g/L)。</p>
+        </div>
+
+        <!-- 回复操作行 + 三点搜索来源弹窗 -->
+        <div class="reply-actions">
+          <button class="reply-btn" type="button" aria-label="复制">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button class="reply-btn" type="button" aria-label="重新生成">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+          <button class="reply-btn" type="button" aria-label="分支">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          </button>
+          <button class="reply-btn btn-more-dots" type="button" aria-label="更多">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+          <div class="sources-menu-pop" hidden>
+            <button type="button" class="btn-open-sources">查看搜索来源 (3)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部输入区 -->
+      <div class="composer-dock">
+        <div class="composer-shell">
+          <!-- ChatGPT 安卓版风格：「+」正上方紧凑浮层 -->
+          <div class="plus-popover" role="menu" aria-label="添加内容与工具">
+            <div class="plus-media-grid">
+              <button class="plus-media-tile" type="button" data-act="camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <span>拍照</span>
+              </button>
+              <button class="plus-media-tile" type="button" data-act="image">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                <span>图片</span>
+              </button>
+              <button class="plus-media-tile" type="button" data-act="file">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/><path d="M16 13h-2"/></svg>
+                <span>文件</span>
+              </button>
+            </div>
+            <div class="plus-divider"></div>
+            <div class="plus-menu-list">
+              <button class="plus-menu-row" type="button" data-act="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                <span class="row-label">联网搜索</span>
+                <span class="plus-menu-chip chip-search">模型内置</span>
+              </button>
+              <button class="plus-menu-row" type="button" data-act="materials">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+                <span class="row-label">对话资料</span>
+                <span class="plus-menu-chip chip-mat">2 份</span>
+              </button>
+              <button class="plus-menu-row" type="button" data-act="history">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span class="row-label">已上传附件</span>
+              </button>
+            </div>
+          </div>
+
+          <textarea class="composer-textarea" rows="1" placeholder="输入学习问题，或点右侧麦克风语音输入…"></textarea>
+
+          <!-- DSH-Android 风格语音状态条 -->
+          <div class="voice-strip" hidden></div>
+
+          <!-- 工具栏：左 [+] [模型] [思考] [计时] ── 右 [麦克风] [发送] -->
+          <div class="composer-toolbar">
+            <div class="toolbar-left">
+              <button class="tool-icon-btn plus-trigger" type="button" aria-label="添加附件与功能" aria-expanded="false">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </button>
+              <button class="tool-icon-btn" type="button" aria-label="切换模型" title="当前模型：DeepSeek">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3.5 14.5c1.2-3.4 4.4-5.5 8.5-5.5 3.6 0 6.2 1.6 7.4 4.2.5 1.1.2 2.4-.8 3-1.6 1-4.1 1.3-6.8 1.3-4.2 0-7.2-1-8.3-3Z"/>
+                  <path d="M17 9.6c1.2-1.8 2.8-2.6 4.2-2.2-.3 1.7-.9 3.1-2 4.1"/>
+                  <circle cx="9.2" cy="12.8" r="1" fill="currentColor" stroke="none"/>
+                </svg>
+              </button>
+              <button class="tool-icon-btn" type="button" aria-label="思考强度" title="思考强度：高">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+              </button>
+              <button class="tool-icon-btn" type="button" aria-label="学习计时" title="学习计时">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <div class="mic-wrap">
+                <span class="mic-halo"></span>
+                <button class="mic-btn" type="button" aria-label="语音转文字" title="语音转文字（点按开始，再点完成）">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+              </div>
+              <button class="send-btn" type="button" aria-label="发送">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+const stage = document.getElementById('stageWrap');
+const tpl = document.getElementById('phoneTpl');
+const phones = [];
+
+function createPhone(night, title, sub, defaultOpenPlus) {
+  const frag = tpl.content.cloneNode(true);
+  const col = frag.querySelector('.phone-col');
+  col.querySelector('.col-title').textContent = title;
+  col.querySelector('.col-sub').textContent = sub;
+  const phone = col.querySelector('.phone');
+  if (night) phone.classList.add('is-night');
+
+  const plusBtn = phone.querySelector('.plus-trigger');
+  const plusPop = phone.querySelector('.plus-popover');
+  const plusBg = phone.querySelector('.plus-backdrop');
+  const micWrap = phone.querySelector('.mic-wrap');
+  const micBtn = phone.querySelector('.mic-btn');
+  const micHalo = phone.querySelector('.mic-halo');
+  const strip = phone.querySelector('.voice-strip');
+  const textarea = phone.querySelector('.composer-textarea');
+  const sendBtn = phone.querySelector('.send-btn');
+  const proc = phone.querySelector('.study-process');
+  const procHead = phone.querySelector('.study-process-head');
+  const toast = phone.querySelector('.phone-toast');
+  const moreDots = phone.querySelector('.btn-more-dots');
+  const sourcesPop = phone.querySelector('.sources-menu-pop');
+  const searchChip = phone.querySelector('.chip-search');
+
+  let toastTimer = 0;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('is-show'), 2200);
+  }
+
+  function setPlus(open) {
+    plusPop.classList.toggle('is-open', open);
+    plusBtn.setAttribute('aria-expanded', String(open));
+    plusBg.hidden = !open;
+  }
+
+  plusBtn.addEventListener('click', (e) => { e.stopPropagation(); setPlus(!plusPop.classList.contains('is-open')); });
+  plusPop.addEventListener('click', (e) => e.stopPropagation());
+  plusBg.addEventListener('click', () => setPlus(false));
+  phone.addEventListener('click', () => { if (plusPop.classList.contains('is-open')) setPlus(false); });
+
+  const searchModes = ['模型内置', '外部搜索', '已关闭'];
+  let searchIdx = 0;
+  plusPop.querySelectorAll('[data-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.act;
+      if (act === 'search') {
+        searchIdx = (searchIdx + 1) % searchModes.length;
+        searchChip.textContent = searchModes[searchIdx];
+        searchChip.classList.toggle('is-off', searchIdx === 2);
+        showToast('联网搜索已切换：' + searchModes[searchIdx]);
+        return;
+      }
+      const names = { camera: '调用相机拍照', image: '打开系统相册选图', file: '打开文件选择器', materials: '打开对话资料管理', history: '打开已上传历史附件' };
+      setPlus(false);
+      showToast(names[act] || act);
+    });
+  });
+
+  // 思考卡展开/折叠
+  procHead.addEventListener('click', () => {
+    const closed = proc.classList.toggle('is-closed');
+    procHead.setAttribute('aria-expanded', String(!closed));
+  });
+
+  // 回复三点来源菜单
+  moreDots.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sourcesPop.hidden = !sourcesPop.hidden;
+  });
+  phone.addEventListener('click', () => { sourcesPop.hidden = true; });
+  sourcesPop.querySelector('.btn-open-sources').addEventListener('click', () => {
+    sourcesPop.hidden = true;
+    showToast('打开搜索来源列表（3 条）');
+  });
+
+  // 模拟 DSH-Android 语音转文字状态机：Idle -> Listening (partial stream + level halo) -> Countdown (1.5s) -> Send / Edit
+  let voiceState = 'idle'; // idle | listening | countdown
+  let voiceTimers = [];
+  let levelInt = 0;
+  let cdFrame = 0;
+  let baseDraft = '';
+
+  function stopVoice(keepText = true) {
+    voiceTimers.forEach(clearTimeout); voiceTimers = [];
+    clearInterval(levelInt); cancelAnimationFrame(cdFrame);
+    voiceState = 'idle';
+    micWrap.classList.remove('is-listening');
+    micHalo.style.transform = 'scale(0.76)';
+    strip.hidden = true;
+    strip.innerHTML = '';
+    if (!keepText) textarea.value = baseDraft;
+  }
+
+  function startCountdown(finalText) {
+    voiceTimers.forEach(clearTimeout); voiceTimers = [];
+    clearInterval(levelInt);
+    voiceState = 'countdown';
+    micWrap.classList.remove('is-listening');
+    micHalo.style.transform = 'scale(0.76)';
+    textarea.value = baseDraft ? baseDraft + finalText : finalText;
+
+    const total = 1500;
+    const start = performance.now();
+    strip.hidden = false;
+    strip.innerHTML = `
+      <span>即将发送</span>
+      <span class="voice-bar"><i></i></span>
+      <button type="button" class="voice-action">点击修改</button>
+    `;
+    const fill = strip.querySelector('.voice-bar i');
+    strip.onclick = () => {
+      stopVoice(true);
+      textarea.focus();
+      showToast('已取消自动发送，可继续修改文字');
+    };
+    function tick(now) {
+      if (voiceState !== 'countdown') return;
+      const ratio = Math.max(0, 1 - (now - start) / total);
+      fill.style.transform = `scaleX(${ratio.toFixed(3)})`;
+      if (ratio <= 0) {
+        const sent = textarea.value.trim();
+        stopVoice(true);
+        textarea.value = '';
+        showToast('已自动发送：「' + sent.slice(0, 14) + '…」');
+      } else {
+        cdFrame = requestAnimationFrame(tick);
+      }
+    }
+    cdFrame = requestAnimationFrame(tick);
+  }
+
+  function startVoice() {
+    setPlus(false);
+    if (voiceState === 'listening') {
+      startCountdown('请再帮我出一道大摆角修正的练习题');
+      return;
+    }
+    stopVoice(true);
+    voiceState = 'listening';
+    baseDraft = textarea.value.trimEnd();
+    micWrap.classList.add('is-listening');
+    strip.hidden = false;
+    strip.onclick = null;
+    strip.innerHTML = `
+      <span class="voice-dot"></span>
+      <span class="voice-msg">正在听…（系统语音识别实时转写）</span>
+      <button type="button" class="voice-action is-cancel">取消</button>
+    `;
+    const dot = strip.querySelector('.voice-dot');
+    strip.querySelector('.is-cancel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopVoice(false);
+      showToast('已取消语音输入');
+    });
+
+    levelInt = setInterval(() => {
+      const lvl = 0.2 + Math.random() * 0.8;
+      micHalo.style.transform = `scale(${(0.84 + lvl * 0.34).toFixed(2)})`;
+      dot.style.transform = `scale(${(0.75 + lvl * 0.65).toFixed(2)})`;
+    }, 95);
+
+    const partials = [
+      '请再帮我',
+      '请再帮我出一道',
+      '请再帮我出一道大摆角',
+      '请再帮我出一道大摆角修正的练习题'
+    ];
+    partials.forEach((p, idx) => {
+      voiceTimers.push(setTimeout(() => {
+        if (voiceState !== 'listening') return;
+        textarea.value = baseDraft ? baseDraft + p : p;
+      }, 380 + idx * 460));
+    });
+    voiceTimers.push(setTimeout(() => {
+      if (voiceState === 'listening') startCountdown(partials[partials.length - 1]);
+    }, 2400));
+  }
+
+  micBtn.addEventListener('click', startVoice);
+  textarea.addEventListener('input', () => {
+    if (voiceState !== 'idle') stopVoice(true);
+  });
+  sendBtn.addEventListener('click', () => {
+    const val = textarea.value.trim();
+    if (!val) { showToast('请先输入文字或点左侧麦克风说话'); return; }
+    stopVoice(true);
+    textarea.value = '';
+    showToast('已发送：「' + val.slice(0, 16) + '」');
+  });
+
+  if (defaultOpenPlus) setPlus(true);
+  stage.appendChild(col);
+  phones.push({ phone, setPlus, startVoice, proc, procHead });
+}
+
+createPhone(false, '白天模式 · 393px', '左侧「+」展开态 + 麦克风在发送左', true);
+createPhone(true, '黑夜模式 · 393px', '黑夜思考卡片全量适配 + 暗色「+」浮层', true);
+
+document.getElementById('btnTogglePlus').addEventListener('click', () => {
+  const anyOpen = phones.some(p => p.phone.querySelector('.plus-popover').classList.contains('is-open'));
+  phones.forEach(p => p.setPlus(!anyOpen));
+});
+document.getElementById('btnSimVoice').addEventListener('click', () => {
+  phones.forEach(p => p.startVoice());
+});
+document.getElementById('btnToggleThink').addEventListener('click', () => {
+  const anyOpen = phones.some(p => !p.proc.classList.contains('is-closed'));
+  phones.forEach(p => {
+    p.proc.classList.toggle('is-closed', anyOpen);
+    p.procHead.setAttribute('aria-expanded', String(!anyOpen));
+  });
+});
+
+const alignBtns = [
+  ['btnAlignFlush', '0px', false],
+  ['btnAlignAboveBtn', '50px', true],
+];
+alignBtns.forEach(([id, b, above]) => {
+  document.getElementById(id).addEventListener('click', () => {
+    alignBtns.forEach(([other]) => document.getElementById(other).classList.toggle('is-active', other === id));
+    phones.forEach(p => {
+      p.phone.style.setProperty('--plus-bottom', b);
+      p.phone.querySelector('.plus-popover').classList.toggle('is-above-btn', above);
+      p.setPlus(true);
+    });
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>学海无涯 · 学习计划 & 学习库 DN2 昼夜双模式全新 UI/UX 原型</title>
+<style>
+  :root {
+    --ui: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #edf1f5; color: #182a38; font-family: var(--ui); }
+
+  .top-bar {
+    position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 12px 20px; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid #d7e0e8;
+  }
+  .top-bar h1 { margin: 0 auto 0 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .top-bar h1 i { width: 4px; height: 17px; background: #d73520; transform: skewX(-16deg); display: block; }
+  .top-btn {
+    border: 1px solid #cad6e0; background: #fff; color: #243b4d; border-radius: 7px;
+    padding: 6px 12px; font: 600 12px var(--ui); cursor: pointer;
+  }
+  .top-btn.is-on { background: #1e3d56; border-color: #1e3d56; color: #fff; }
+
+  .grid-stage {
+    max-width: 1720px; margin: 22px auto 48px; padding: 0 20px;
+    display: grid; grid-template-columns: repeat(auto-fit, 393px); justify-content: center; gap: 26px;
+  }
+  .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  .phone-cap { font-size: 13px; font-weight: 700; color: #243e52; display: flex; gap: 8px; align-items: baseline; }
+  .phone-cap small { font-weight: 500; color: #61788a; }
+
+  /* 393×820 真实手机画布 · DN2 统一 Token */
+  .phone {
+    width: 393px; height: 820px; border-radius: 34px; overflow: hidden; position: relative;
+    display: flex; flex-direction: column;
+    box-shadow: 0 18px 48px rgba(16, 32, 48, 0.16), 0 0 0 1px rgba(20, 40, 60, 0.10);
+    /* Day DN2 */
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --card-elev: #f8fafc;
+    --ink: #182a38;
+    --ink2: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --line-strong: #c2d1dd;
+    --blue: #25557a;
+    --blue-soft: rgba(37, 85, 122, 0.10);
+    --red: #d73520;
+    --red-soft: rgba(215, 53, 32, 0.10);
+    --ok: #1e7a56;
+    --ok-soft: rgba(30, 122, 86, 0.11);
+    --warn: #b5651d;
+    --warn-soft: rgba(181, 101, 29, 0.12);
+    --shadow: 0 2px 10px rgba(20, 42, 62, 0.05);
+    --dock-bg: #151e28;
+    background: var(--bg); color: var(--ink);
+  }
+  .phone.is-night {
+    box-shadow: 0 22px 56px rgba(4, 9, 16, 0.45), 0 0 0 1px rgba(143, 198, 235, 0.16);
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --card-elev: #1c2a3c;
+    --ink: #eef3f8;
+    --ink2: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --line-strong: rgba(143, 198, 235, 0.28);
+    --blue: #8fc6eb;
+    --blue-soft: rgba(143, 198, 235, 0.15);
+    --red: #ff8a76;
+    --red-soft: rgba(255, 138, 118, 0.16);
+    --ok: #5fd1a5;
+    --ok-soft: rgba(95, 209, 165, 0.14);
+    --warn: #f0b265;
+    --warn-soft: rgba(240, 178, 101, 0.15);
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    --dock-bg: #131d29;
+  }
+
+  /* 通用品牌顶栏（完全对齐学习室列表） */
+  .pg-head {
+    flex: none; display: flex; align-items: center; justify-content: space-between;
+    min-height: 62px; padding: 14px 17px 8px 20px; background: var(--bg);
+  }
+  .pg-head h2 {
+    margin: 0; display: flex; align-items: center; gap: 9px;
+    font: 700 24px/1.1 var(--ui); letter-spacing: -0.03em; color: var(--ink);
+  }
+  .pg-head h2 i { width: 5px; height: 20px; background: #d73520; transform: skewX(-16deg); display: block; }
+  .head-acts { display: flex; align-items: center; gap: 8px; }
+  .red-plus {
+    width: 40px; height: 40px; border: 0; border-radius: 8px; background: #d73520; color: #fff;
+    display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(215, 53, 32, 0.26);
+  }
+  .ghost-pill {
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--blue);
+    border-radius: 8px; height: 36px; padding: 0 11px; display: inline-flex; align-items: center; gap: 6px;
+    font: 600 12.5px var(--ui); cursor: pointer;
+  }
+
+  /* 主滚动内容 */
+  .pg-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 104px;
+    scrollbar-width: none;
+  }
+  .pg-scroll::-webkit-scrollbar { display: none; }
+
+  /* ============ 学习计划模块 ============ */
+  /* 计划横向胶囊切换条（取代丑陋 230px 嵌套滚动盒） */
+  .plan-strip {
+    display: flex; gap: 9px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none;
+  }
+  .plan-strip::-webkit-scrollbar { display: none; }
+  .plan-chip {
+    flex: none; min-width: 152px; max-width: 210px; padding: 10px 12px; text-align: left;
+    border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: border-color 160ms ease, background 160ms ease;
+  }
+  .plan-chip[aria-pressed="true"] {
+    background: var(--card-elev); border-color: var(--blue);
+    box-shadow: inset 3px 0 0 #d73520, var(--shadow);
+  }
+  .plan-chip strong {
+    display: block; font: 650 13.5px/1.3 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .plan-chip-meta {
+    margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font: 500 11px var(--mono); color: var(--muted);
+  }
+  .mini-bar { margin-top: 6px; height: 3px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .mini-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), #d73520); }
+
+  /* DN2 目标英雄卡 */
+  .goal-hero {
+    position: relative; padding: 15px 15px 13px 17px; margin: 4px 0 14px;
+    border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .goal-hero::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: linear-gradient(180deg, #d73520 0%, var(--blue) 100%);
+  }
+  .goal-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .eyebrow-tag {
+    font: 700 10.5px/1.2 var(--mono); letter-spacing: 0.08em; color: var(--blue);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .state-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px;
+    font: 600 11px/1.4 var(--ui); background: var(--blue-soft); color: var(--blue); white-space: nowrap;
+  }
+  .state-badge.is-ok { background: var(--ok-soft); color: var(--ok); }
+  .state-badge.is-live { background: var(--red-soft); color: var(--red); }
+  .state-badge.is-warn { background: var(--warn-soft); color: var(--warn); }
+  .goal-hero h3 { margin: 0 0 5px; font: 700 17.5px/1.35 var(--ui); color: var(--ink); }
+  .goal-hero p { margin: 0 0 11px; font: 400 12.5px/1.55 var(--ui); color: var(--muted); }
+  .hero-progress-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .hero-track { flex: 1; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .hero-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), #d73520); border-radius: 99px; }
+  .hero-pct { font: 700 12px var(--mono); color: var(--ink2); white-space: nowrap; }
+  .hero-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 9px; border-top: 1px solid var(--line);
+  }
+  .hero-sub-btn {
+    border: 0; background: transparent; color: var(--blue); font: 600 12px var(--ui);
+    padding: 4px 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .hero-sub-btn:hover { background: var(--blue-soft); }
+
+  /* 轻收纳设置行（模型配置 / 自动复盘，默认折起不抢主视线） */
+  .utility-strip {
+    display: flex; gap: 8px; margin-bottom: 12px;
+  }
+  .util-pill {
+    flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink2);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font: 600 12px var(--ui); cursor: pointer;
+  }
+  .util-pill small { font: 500 11px var(--ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 三视图分段条（任务 / 路径图 / 近期安排） */
+  .seg-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 3px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .seg-tabs.is-two { grid-template-columns: repeat(2, 1fr); }
+  .seg-tabs button {
+    border: 0; border-radius: 6px; height: 34px; background: transparent; color: var(--muted);
+    font: 600 12.5px var(--ui); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .seg-tabs button[aria-pressed="true"] {
+    background: var(--card-elev); color: var(--ink);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08), inset 0 -2px 0 #d73520;
+  }
+  .seg-count {
+    font: 600 10.5px var(--mono); padding: 1px 5px; border-radius: 99px;
+    background: var(--blue-soft); color: var(--blue);
+  }
+
+  /* 区块头 */
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px;
+  }
+  .sec-head h4 { margin: 0; font: 700 14px var(--ui); color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .sec-head h4 span { font: 600 11px var(--mono); color: var(--muted); }
+  .add-sm-btn {
+    border: 0; border-radius: 6px; padding: 6px 11px; background: #d73520; color: #fff;
+    font: 600 12px var(--ui); display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  }
+
+  /* 任务分组与任务卡 */
+  .mod-group {
+    border-left: 2px solid var(--line-strong); padding-left: 11px; margin-bottom: 14px;
+  }
+  .mod-title { font: 700 13px var(--ui); color: var(--ink2); margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; }
+  .mod-title small { font: 500 11px var(--ui); color: var(--muted); }
+
+  .task-card {
+    padding: 13px 14px; margin-bottom: 10px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow);
+  }
+  .task-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .task-top h5 { margin: 0; font: 650 14.5px/1.4 var(--ui); color: var(--ink); flex: 1; min-width: 0; }
+  .task-desc { margin: 6px 0 11px; font: 400 12.5px/1.55 var(--ui); color: var(--muted); }
+  .task-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn-go {
+    border: 0; border-radius: 6px; padding: 7px 13px; background: var(--blue); color: #fff;
+    font: 600 12.5px var(--ui); cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .phone.is-night .btn-go { color: #0c141f; }
+  .btn-sub {
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 10px;
+    background: transparent; color: var(--ink2); font: 600 12px var(--ui); cursor: pointer;
+  }
+  .task-model-dot {
+    margin-left: auto; border: 0; background: var(--surface); color: var(--muted);
+    border-radius: 5px; padding: 5px 8px; font: 500 11px var(--ui); cursor: pointer;
+  }
+
+  /* 路径图简化预览 */
+  .path-box {
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px;
+    background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1px); background-size: 18px 18px;
+  }
+  .path-node {
+    padding: 11px 13px; border-radius: 6px; border: 1px solid var(--blue); background: var(--card);
+    margin-bottom: 10px; position: relative;
+  }
+  .path-node.is-cur { border-left: 4px solid #d73520; }
+  .path-node small { display: block; font: 600 10.5px var(--mono); color: var(--blue); margin-bottom: 3px; }
+  .path-node strong { font: 650 13.5px var(--ui); color: var(--ink); }
+
+  /* 近期安排卡片 */
+  .commit-hero {
+    padding: 14px; border-radius: 6px; border: 1px solid var(--line-strong);
+    border-left: 4px solid #d73520; background: var(--card); margin-bottom: 12px;
+  }
+  .commit-hero h5 { margin: 5px 0 6px; font: 700 15px var(--ui); }
+  .commit-hero p { margin: 0 0 10px; font: 400 12.5px/1.55 var(--ui); color: var(--muted); }
+
+  /* ============ 学习库模块 ============ */
+  .filter-pills {
+    display: flex; gap: 7px; overflow-x: auto; padding: 0 0 10px; scrollbar-width: none;
+  }
+  .filter-pills::-webkit-scrollbar { display: none; }
+  .f-pill {
+    flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 99px; padding: 5px 12px; font: 600 12px var(--ui); cursor: pointer;
+  }
+  .f-pill[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .phone.is-night .f-pill[aria-pressed="true"] { color: #0b131d; }
+
+  .rec-card {
+    width: 100%; text-align: left; padding: 13px 14px; margin-bottom: 10px;
+    border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    box-shadow: var(--shadow); cursor: pointer; display: grid; gap: 7px;
+  }
+  .rec-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rec-card strong { font: 650 14.5px/1.35 var(--ui); color: var(--ink); }
+  .rec-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 500 11.5px var(--ui); color: var(--muted); }
+
+  /* 二级详情卡 */
+  .detail-back {
+    border: 0; background: transparent; color: var(--blue); font: 600 13px var(--ui);
+    padding: 4px 2px 10px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .detail-panel {
+    padding: 15px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+    display: grid; gap: 12px; box-shadow: var(--shadow);
+  }
+  .detail-panel h4 { margin: 0; font: 700 16px/1.35 var(--ui); }
+  .verif-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); font: 600 12.5px var(--ui); cursor: pointer; width: 100%; text-align: left;
+  }
+
+  /* 资料库搜索与卡片 */
+  .lib-search {
+    display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin-bottom: 10px;
+    border-radius: 6px; background: var(--surface); border: 1px solid var(--line); color: var(--muted);
+  }
+  .lib-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 13px var(--ui); }
+  .mat-card {
+    border: 1px solid var(--line); border-radius: 6px; background: var(--card); margin-bottom: 10px; overflow: hidden;
+  }
+  .mat-head {
+    width: 100%; border: 0; background: transparent; color: var(--ink); padding: 12px 13px;
+    display: flex; align-items: center; gap: 11px; text-align: left; cursor: pointer;
+  }
+  .mat-thumb {
+    width: 44px; height: 44px; border-radius: 6px; flex: none; background: var(--surface);
+    border: 1px solid var(--line); display: grid; place-items: center; color: var(--blue); overflow: hidden;
+  }
+  .mat-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+  .mat-copy strong { font: 650 13.5px/1.3 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mat-copy small { font: 500 11px var(--ui); color: var(--muted); }
+  .mat-body { padding: 0 13px 13px; font: 400 12.5px/1.6 var(--ui); color: var(--ink2); border-top: 1px solid var(--line); padding-top: 10px; }
+
+  /* 底部浮岛导航（还原真实正式版） */
+  .fake-dock {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+    width: 286px; height: 52px; padding: 4px;
+    background: var(--dock-bg);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  }
+  .fake-dock span {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    font: 600 11.5px var(--ui); color: rgba(255,255,255,0.62);
+  }
+  .fake-dock span.is-cur {
+    background: #d73520; color: #fff;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <h1><i></i>学海无涯 · 学习计划 &amp; 学习库 DN2 昼夜双模式 UI/UX 原型（393px 实尺）</h1>
+  <button class="top-btn is-on" id="bPlansTasks">计划：任务</button>
+  <button class="top-btn" id="bPlansPath">计划：路径图</button>
+  <button class="top-btn" id="bPlansCommit">计划：近期安排</button>
+  <button class="top-btn is-on" id="bLibRec">学习库：成果与记录</button>
+  <button class="top-btn" id="bLibDetail">学习库：记录详情</button>
+  <button class="top-btn" id="bLibMat">学习库：资料库</button>
+</div>
+
+<div class="grid-stage" id="grid"></div>
+
+<script>
+const grid = document.getElementById('grid');
+
+function buildPlansPhone(night) {
+  const wrap = document.createElement('div');
+  wrap.className = 'phone-wrap';
+  wrap.innerHTML = `
+    <div class="phone-cap">学习计划 · ${night ? '黑夜模式' : '白天模式'} <small>393×820</small></div>
+    <div class="phone ${night ? 'is-night' : ''}" data-kind="plans">
+      <header class="pg-head">
+        <h2><i></i>学习计划</h2>
+        <div class="head-acts">
+          <button class="red-plus" type="button" aria-label="创建学习计划">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="pg-scroll">
+        <div class="plan-strip">
+          <button class="plan-chip" aria-pressed="true" type="button">
+            <strong>微积分基础冲刺</strong>
+            <div class="plan-chip-meta"><span>进行中</span><span>3 / 5</span></div>
+            <div class="mini-bar"><i style="width:60%"></i></div>
+          </button>
+          <button class="plan-chip" aria-pressed="false" type="button">
+            <strong>电磁学错题整理</strong>
+            <div class="plan-chip-meta"><span>进行中</span><span>1 / 4</span></div>
+            <div class="mini-bar"><i style="width:25%"></i></div>
+          </button>
+          <button class="plan-chip" aria-pressed="false" type="button">
+            <strong>Python 异步实践</strong>
+            <div class="plan-chip-meta"><span>已暂停</span><span>2 / 6</span></div>
+            <div class="mini-bar"><i style="width:33%"></i></div>
+          </button>
+        </div>
+
+        <section class="goal-hero">
+          <div class="goal-hero-top">
+            <span class="eyebrow-tag">学习目标</span>
+            <span class="state-badge is-live">进行中</span>
+          </div>
+          <h3>两周内攻克定积分换元与分部积分</h3>
+          <p>能独立辨认三角换元与分部优先级，完成 15 道核心变式并零计算失误。</p>
+          <div class="hero-progress-row">
+            <div class="hero-track"><i style="width:60%"></i></div>
+            <span class="hero-pct">3 / 5 · 60%</span>
+          </div>
+          <div class="hero-foot">
+            <span style="font-size:12px;color:var(--muted)">计划：微积分基础冲刺</span>
+            <button class="hero-sub-btn" type="button">调整目标状态 ›</button>
+          </div>
+        </section>
+
+        <div class="utility-strip">
+          <button class="util-pill" type="button"><span>计划模型</span><small>跟随默认 ▾</small></button>
+          <button class="util-pill" type="button"><span>自动复盘</span><small>1 条建议 ▾</small></button>
+        </div>
+
+        <nav class="seg-tabs">
+          <button type="button" data-pv="tasks" aria-pressed="true">任务 <span class="seg-count">5</span></button>
+          <button type="button" data-pv="path" aria-pressed="false">路径图</button>
+          <button type="button" data-pv="commitments" aria-pressed="false">近期安排</button>
+        </nav>
+
+        <div class="pv-panel" data-panel="tasks">
+          <div class="sec-head">
+            <h4>学习任务 <span>按模块组织</span></h4>
+            <button class="add-sm-btn" type="button">+ 添加任务</button>
+          </div>
+          <div class="mod-group">
+            <div class="mod-title"><span>01 · 换元积分法</span><small>2 项任务</small></div>
+            <article class="task-card">
+              <div class="task-top">
+                <h5>第一类换元（凑微分）典型结构识别</h5>
+                <span class="state-badge is-live">正在学习</span>
+              </div>
+              <p class="task-desc">面对复合函数被积式时，30 秒内识别外层导数并写出完整换元边界。</p>
+              <div class="task-foot">
+                <button class="btn-go" type="button">继续学习 →</button>
+                <button class="btn-sub" type="button">查看记录</button>
+                <button class="task-model-dot" type="button">模型配置 ▾</button>
+              </div>
+            </article>
+            <article class="task-card">
+              <div class="task-top">
+                <h5>三角换元与根式消去练习</h5>
+                <span class="state-badge is-ok">已完成</span>
+              </div>
+              <p class="task-desc">完成 √(a²-x²) 与 √(a²+x²) 6 道标准题，并验证回代区间符号。</p>
+              <div class="task-foot">
+                <button class="btn-sub" type="button">查看记录</button>
+                <button class="task-model-dot" type="button">模型配置 ▾</button>
+              </div>
+            </article>
+          </div>
+          <div class="mod-group">
+            <div class="mod-title"><span>02 · 分部积分技巧</span><small>1 项任务</small></div>
+            <article class="task-card">
+              <div class="task-top">
+                <h5>反对幂指三与表格法速算</h5>
+                <span class="state-badge">待开始</span>
+              </div>
+              <p class="task-desc">用 LIATE 优先级快速选定 u/dv，并独立推导 eˣsin x 循环积分。</p>
+              <div class="task-foot">
+                <button class="btn-go" type="button">开始学习 →</button>
+                <button class="btn-sub" type="button">查看记录</button>
+                <button class="task-model-dot" type="button">模型配置 ▾</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="pv-panel" data-panel="path" hidden>
+          <div class="sec-head"><h4>当前路径 <span>v2 · 3 阶段</span></h4><button class="btn-sub" type="button">调整方向</button></div>
+          <div class="path-box">
+            <div class="path-node"><small>阶段 01 · 已完成</small><strong>基础不定积分与凑微分</strong></div>
+            <div class="path-node is-cur"><small>阶段 02 · 当前所在</small><strong>定积分换元与对称区间化简</strong></div>
+            <div class="path-node"><small>阶段 03 · 待推进</small><strong>分部积分与综合真题检验</strong></div>
+          </div>
+        </div>
+
+        <div class="pv-panel" data-panel="commitments" hidden>
+          <div class="sec-head"><h4>近期安排 <span>下一步焦点</span></h4><button class="btn-sub" type="button">调整安排</button></div>
+          <div class="commit-hero">
+            <span class="state-badge is-live">下一步 · 预计 25 分钟</span>
+            <h5>今晚完成 4 道凑微分变式题</h5>
+            <p>停止条件：连续独立做对 3 道且回检微分无误，超 25 分钟先记录卡点。</p>
+            <div class="task-foot">
+              <button class="btn-go" type="button">现在开始 →</button>
+              <button class="btn-sub" type="button">缩短时长</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fake-dock"><span>首页</span><span class="is-cur">计划</span><span>学习室</span><span>学习库</span></div>
+    </div>
+  `;
+  const phone = wrap.querySelector('.phone');
+  phone.querySelectorAll('[data-pv]').forEach(btn => {
+    btn.addEventListener('click', () => setPlanView(phone, btn.dataset.pv));
+  });
+  return wrap;
+}
+
+function setPlanView(phone, v) {
+  phone.querySelectorAll('[data-pv]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pv === v)));
+  phone.querySelectorAll('.pv-panel').forEach(p => { p.hidden = p.dataset.panel !== v; });
+}
+
+function buildLibraryPhone(night) {
+  const wrap = document.createElement('div');
+  wrap.className = 'phone-wrap';
+  wrap.innerHTML = `
+    <div class="phone-cap">学习库 · ${night ? '黑夜模式' : '白天模式'} <small>393×820</small></div>
+    <div class="phone ${night ? 'is-night' : ''}" data-kind="library">
+      <header class="pg-head">
+        <h2><i></i>学习库</h2>
+        <div class="head-acts">
+          <button class="ghost-pill" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 15.5M15.5 7.5 13 15.5"/></svg>
+            成果图
+          </button>
+        </div>
+      </header>
+      <div class="pg-scroll">
+        <nav class="seg-tabs is-two">
+          <button type="button" data-lt="records" aria-pressed="true">成果与记录 <span class="seg-count">6</span></button>
+          <button type="button" data-lt="materials" aria-pressed="false">资料库 <span class="seg-count">4</span></button>
+        </nav>
+
+        <div class="lt-panel" data-lpanel="records">
+          <div class="rec-list-view">
+            <div class="filter-pills">
+              <button class="f-pill" aria-pressed="true" type="button">全部</button>
+              <button class="f-pill" aria-pressed="false" type="button">进行中</button>
+              <button class="f-pill" aria-pressed="false" type="button">已完成</button>
+              <button class="f-pill" aria-pressed="false" type="button">待补强</button>
+            </div>
+            <button class="rec-card" type="button">
+              <div class="rec-card-top">
+                <strong>第一类换元（凑微分）识别</strong>
+                <span class="state-badge is-live">进行中</span>
+              </div>
+              <div class="rec-card-foot">
+                <span>微积分基础冲刺</span>
+                <span>2 次 AI 验证 ›</span>
+              </div>
+            </button>
+            <button class="rec-card" type="button">
+              <div class="rec-card-top">
+                <strong>三角换元与根式消去练习</strong>
+                <span class="state-badge is-ok">已完成</span>
+              </div>
+              <div class="rec-card-foot">
+                <span>微积分基础冲刺</span>
+                <span>1 次 AI 验证 ›</span>
+              </div>
+            </button>
+            <button class="rec-card" type="button">
+              <div class="rec-card-top">
+                <strong>高斯定理对称性边界条件</strong>
+                <span class="state-badge is-warn">待补强</span>
+              </div>
+              <div class="rec-card-foot">
+                <span>电磁学错题整理</span>
+                <span>3 次 AI 验证 ›</span>
+              </div>
+            </button>
+            <button class="rec-card" type="button">
+              <div class="rec-card-top">
+                <strong>单摆小角度近似推导</strong>
+                <span class="state-badge is-ok">已确认完成</span>
+              </div>
+              <div class="rec-card-foot">
+                <span>独立学习</span>
+                <span>1 次 AI 验证 ›</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="rec-detail-view" hidden>
+            <button class="detail-back" type="button">← 返回记录列表</button>
+            <div class="detail-panel">
+              <div class="rec-card-top">
+                <h4>第一类换元（凑微分）识别</h4>
+                <span class="state-badge is-live">进行中</span>
+              </div>
+              <div class="task-foot">
+                <button class="btn-go" type="button">查看原学习对话</button>
+                <button class="btn-sub" type="button">查看成果依据</button>
+              </div>
+              <div style="display:grid;gap:8px;padding-top:6px;border-top:1px solid var(--line)">
+                <span class="eyebrow-tag">AI 验证记录</span>
+                <button class="verif-item" type="button"><span>验证 2 · AI 出题</span><span class="state-badge is-ok">已通过 ›</span></button>
+                <button class="verif-item" type="button"><span>验证 1 · 提交材料</span><span class="state-badge is-warn">待补强 ›</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lt-panel" data-lpanel="materials" hidden>
+          <div class="lib-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input placeholder="搜索资料标题或内容…" />
+          </div>
+          <div class="filter-pills">
+            <button class="f-pill" aria-pressed="true" type="button">全部</button>
+            <button class="f-pill" aria-pressed="false" type="button">图片</button>
+            <button class="f-pill" aria-pressed="false" type="button">文本笔记</button>
+          </div>
+          <article class="mat-card">
+            <button class="mat-head" type="button">
+              <span class="mat-thumb" style="background:linear-gradient(135deg,#1d354d,#355e82);color:#f7e8a4">◐</span>
+              <span class="mat-copy"><strong>月相变化与日地月相对位置示意图</strong><small>图片资料 · v1 · 点击查看大图</small></span>
+            </button>
+          </article>
+          <article class="mat-card">
+            <button class="mat-head" type="button">
+              <span class="mat-thumb">MD</span>
+              <span class="mat-copy"><strong>定积分常见换元公式速查表</strong><small>文本资料 · v2 · 含 8 组标准代换</small></span>
+            </button>
+            <div class="mat-body">1. √(a²-x²) 令 x = a sin t；2. √(a²+x²) 令 x = a tan t；3. √(x²-a²) 令 x = a sec t。</div>
+          </article>
+        </div>
+      </div>
+      <div class="fake-dock"><span>首页</span><span>计划</span><span>学习室</span><span class="is-cur">学习库</span></div>
+    </div>
+  `;
+  const phone = wrap.querySelector('.phone');
+  phone.querySelectorAll('[data-lt]').forEach(btn => {
+    btn.addEventListener('click', () => setLibTab(phone, btn.dataset.lt, false));
+  });
+  phone.querySelectorAll('.rec-card').forEach(card => {
+    card.addEventListener('click', () => setLibTab(phone, 'records', true));
+  });
+  phone.querySelector('.detail-back').addEventListener('click', () => setLibTab(phone, 'records', false));
+  return wrap;
+}
+
+function setLibTab(phone, tab, detail) {
+  phone.querySelectorAll('[data-lt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lt === tab)));
+  phone.querySelectorAll('.lt-panel').forEach(p => { p.hidden = p.dataset.lpanel !== tab; });
+  phone.querySelector('.rec-list-view').hidden = detail;
+  phone.querySelector('.rec-detail-view').hidden = !detail;
+}
+
+const pDay = buildPlansPhone(false);
+const pNight = buildPlansPhone(true);
+const lDay = buildLibraryPhone(false);
+const lNight = buildLibraryPhone(true);
+grid.append(pDay, pNight, lDay, lNight);
+
+const planPhones = [pDay.querySelector('.phone'), pNight.querySelector('.phone')];
+const libPhones = [lDay.querySelector('.phone'), lNight.querySelector('.phone')];
+
+[['bPlansTasks','tasks'],['bPlansPath','path'],['bPlansCommit','commitments']].forEach(([id, v]) => {
+  document.getElementById(id).onclick = () => {
+    ['bPlansTasks','bPlansPath','bPlansCommit'].forEach(k => document.getElementById(k).classList.toggle('is-on', k===id));
+    planPhones.forEach(p => setPlanView(p, v));
+  };
+});
+[['bLibRec','records',false],['bLibDetail','records',true],['bLibMat','materials',false]].forEach(([id, t, d]) => {
+  document.getElementById(id).onclick = () => {
+    ['bLibRec','bLibDetail','bLibMat'].forEach(k => document.getElementById(k).classList.toggle('is-on', k===id));
+    libPhones.forEach(p => setLibTab(p, t, d));
+  };
+});
+</script>
+</body>
+</html>

@@ -15,3 +15,13 @@
 .model-config-history { margin: .55rem 0 .25rem; }
 .model-config-history .model-control__summary { padding: .5rem 0; }
 @media (max-width: 480px) { .model-control { max-width: 100%; } .model-control select { font-size: .8rem; } }
+
+.learning-plan-utility .model-control-entry { margin: 0; }
+.learning-plan-utility .model-control-entry > summary { display: none; }
+.learning-plan-task .model-control-entry { min-width: 0; margin: 0 0 0 auto; }
+.learning-plan-task .model-control-entry[open] { flex-basis: 100%; }
+.learning-plan-task .model-control-entry > summary { margin-inline-start: auto; border-radius: 5px; padding: 6px 8px; background: var(--lp-surface); color: var(--lp-muted); font-size: 11px; list-style: none; }
+.learning-plan-task .model-control-entry > summary::-webkit-details-marker { display: none; }
+.learning-plan-task .model-control-entry > summary svg { display: none; }
+.learning-plan-task .model-control-entry > summary::after { content: ''; border: 3px solid transparent; border-top-color: currentColor; transform: translateY(2px); }
+.learning-plan-task .model-control-entry[open] > summary::after { transform: rotate(180deg) translateY(1px); }

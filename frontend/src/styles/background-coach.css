@@ -40,3 +40,6 @@
   .attachment-dialog.background-coach-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .background-coach-dialog > header, .background-coach-dialog__body { padding: 14px; }
 }
+
+.learning-plan-utility .background-coach { margin: 0; padding: 0; border: 0; }
+.learning-plan-utility .background-coach__card { border-radius: 5px; background: var(--lp-card); box-shadow: var(--lp-shadow); }

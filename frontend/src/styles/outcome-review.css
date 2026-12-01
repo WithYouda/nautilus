@@ -1,8 +1,8 @@
-.outcome-review { display: grid; gap: 22px; margin-block: 24px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 16px; background: var(--paper); min-width: 0; }
+.outcome-review { display: grid; gap: 22px; margin-block: 0; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 16px; background: var(--paper); min-width: 0; }
 .outcome-review h3, .outcome-review h4, .outcome-review h5, .outcome-review p { margin-block: 0; }
 .outcome-review section { display: grid; gap: 12px; min-width: 0; }
 .outcome-review__heading, .outcome-review__item-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.outcome-review__identity { display: grid; gap: 8px; padding: 18px; border-radius: 12px; background: var(--surface, #f4f3ef); }
+.outcome-review__identity { display: grid; gap: 8px; padding: 18px; border-radius: 12px; background: var(--surface); }
 .outcome-review__identity strong { font-size: 1.2rem; }
 .outcome-review__states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .outcome-review__states > div { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
@@ -22,6 +22,11 @@
 .practice-panel { padding: .75rem 0; }
 .practice-panel__controls, .practice-panel__versions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .65rem 0; }
 .practice-panel__versions { align-items: flex-start; flex-direction: column; }
-.practice-detail { border: 1px solid var(--border-color, #ddd); border-radius: .5rem; padding: 1rem; margin: .75rem 0; }
+.practice-detail { border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; margin: .75rem 0; }
 .practice-detail section, .practice-detail article { margin: .85rem 0; }
 .practice-detail textarea, .practice-panel textarea { width: 100%; min-height: 6rem; }
+
+.outcome-review { color: var(--lib-ink); box-shadow: var(--lib-shadow); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.outcome-review__heading h3 { font-size: 19px; }
+.outcome-review__states > div, .outcome-review__timeline article, .outcome-review__raw { background: var(--lib-card-elev); }
+.outcome-review h4 { color: var(--lib-blue); }

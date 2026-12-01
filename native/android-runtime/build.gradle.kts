@@ -17,8 +17,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 86
-        versionName = "2026.12.02.86"
+        versionCode = 87
+        versionName = "2026.12.02.87"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -56,7 +56,7 @@ chaquopy {
 }
 val copyHost by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/java") {
-        include("**/NativeLearningHome.java", "**/HomeReadModel.java", "**/StudyClockAlarm.java", "**/LocalAppActivity.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java", "**/FileExport.java", "**/FileSelection.java", "**/FernetStore.java", "**/WarmHarnessPool.java", "**/NativeFastApi.java", "**/NativeGatewayServer.java")
+        include("**/NativeLearningHome.java", "**/HomeReadModel.java", "**/StudyClockAlarm.java", "**/LocalAppActivity.java", "**/NativeVoiceInput.java", "**/LocalRuntimeService.java", "**/ProtectedCredentials.java", "**/DeviceDraftStore.java", "**/SyncPlatform.java", "**/SafVaultAccess.java", "**/PyodideExecutor.java", "**/SearchScriptExecutor.java", "**/LegacyBrowserState.java", "**/FileExport.java", "**/FileSelection.java", "**/FernetStore.java", "**/WarmHarnessPool.java", "**/NativeFastApi.java", "**/NativeGatewayServer.java")
     }
     into(layout.buildDirectory.dir("host-java"))
 }

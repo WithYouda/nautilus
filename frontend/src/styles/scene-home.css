@@ -1345,3 +1345,15 @@
     pointer-events: none;
   }
 }
+
+[data-nautilus-theme="night"] .formal-workspace {
+  --scene-paper: var(--nt-canvas, #0f1722);
+  --paper: var(--nt-canvas, #0f1722);
+  --workspace-safe-surface: var(--nt-canvas, #0f1722);
+  background: var(--nt-canvas, #0f1722);
+  color: #eef3f8;
+}
+[data-nautilus-theme="night"] .workspace-route-loading {
+  border-color: rgba(143,198,235,.22);
+  border-top-color: #8fc6eb;
+}

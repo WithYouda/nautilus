@@ -56,3 +56,18 @@
   .commitment-dialog-body input[type="datetime-local"], .session-feedback-form input[type="datetime-local"] { max-width: 100%; }
   .commitment-toolbar { align-items: flex-start; }
 }
+
+.learning-plans .commitment-item--next { padding: 14px; border-inline-start: 4px solid var(--lp-brand); border-radius: 6px; background: var(--lp-card); box-shadow: var(--lp-shadow); }
+@media (max-width: 760px) {
+  .attachment-backdrop:has(> .commitment-dialog) { place-items: end center; padding: 0; }
+  .attachment-dialog.commitment-dialog { width: 100%; max-height: 94dvh; border-radius: 8px 8px 0 0; }
+  .commitment-dialog-footer { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+
+.learning-plans .commitment-toolbar { gap: 8px; margin: 0 0 14px; }
+.learning-plans .commitment-actions { gap: 8px; }
+.learning-plans .commitment-actions button { font-size: 12px; font-weight: 600; }
+.learning-plans .commitment-actions .button { min-height: 32px; padding: 6px 11px; }
+.learning-plans .commitment-item--next .button--accent { background: var(--lp-blue); color: var(--lp-bg); }
+.learning-plans .commitment-item--next small { display: inline-block; padding: 2px 8px; border-radius: 4px; color: var(--lp-red); background: var(--lp-red-soft); }
+.learning-plans .commitment-item--next .text-button { border: 1px solid var(--lp-line-strong); border-radius: 6px; padding: 6px 9px; text-decoration: none; color: var(--lp-ink2); }

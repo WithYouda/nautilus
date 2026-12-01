@@ -62,6 +62,8 @@ public class LocalAppActivity extends Activity {
     private static volatile java.lang.ref.WeakReference<LocalAppActivity> current = new java.lang.ref.WeakReference<>(null);
 
     private WebView web;
+    private NativeVoiceInput voiceInput;
+    private boolean voiceHostStarted;
     private android.webkit.PermissionRequest pendingCamera;
     private String localOrigin;
     private String gatewayOrigin;
@@ -182,6 +184,10 @@ public class LocalAppActivity extends Activity {
         int theme = getResources().getIdentifier(themeName, "style", getPackageName());
         setTheme(theme != 0 ? theme : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(saved);
+        voiceInput = new NativeVoiceInput(this, detail -> {
+            if (onLocalPage()) web.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('nautilus-voice',{detail:" + detail + "}))", null);
+        });
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         // Set preferred high-refresh display mode ONCE before first frame so 120Hz OLED
         // devices never switch scanout modes mid-launch (which causes a visible screen flash).
@@ -690,6 +696,7 @@ public class LocalAppActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         boolean isolatedWidgets = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
         TrustedHostBridge trusted = isolatedWidgets ? new TrustedHostBridge(web) : null;
+        VoiceBridge legacyVoice = isolatedWidgets ? null : new VoiceBridge(web);
         if (trusted != null) {
             web.addJavascriptInterface(trusted, "NautilusHost");
             WebViewCompat.addDocumentStartJavaScript(web, trusted.bootstrap(), Collections.singleton(origin));
@@ -704,6 +711,7 @@ public class LocalAppActivity extends Activity {
             web.addJavascriptInterface(new ImeEntry(web), "NautilusIme");
             web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
             web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
+            web.addJavascriptInterface(legacyVoice, "NautilusVoiceHost");
         }
         web.setDownloadListener((url, userAgent, disposition, mime, length) -> {
             if (onLocalPage()) exports.download(url, disposition, mime);
@@ -718,6 +726,7 @@ public class LocalAppActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (view != web) return;
+                voiceInput.cancel();
                 setImeOverlay(false);
             }
 
@@ -730,6 +739,7 @@ public class LocalAppActivity extends Activity {
                 pushedImeInset = pushedImeSettled = -1f;
                 publishImeInsets(!imeAnimating || !imeOverlay, false);
                 view.evaluateJavascript(displayScript, null);
+                if (legacyVoice != null && onLocalPage()) view.evaluateJavascript(legacyVoice.legacyBootstrap(origin), null);
                 LocalRuntimeService.recordHostTime("page-finished", SystemClock.elapsedRealtime() - launchStartedMs);
                 // Keep splash/launch mask up until JS reports home-visual-ready / app-visual-ready;
                 // tighten fallback timer so non-home or error pages always reveal promptly.
@@ -897,9 +907,39 @@ public class LocalAppActivity extends Activity {
         }
     }
 
-    private final class TrustedHostBridge {
-        private final String capability = UUID.randomUUID().toString();
-        private final WebView boundView;
+    private class VoiceBridge {
+        final WebView boundView;
+        final String capability = UUID.randomUUID().toString();
+
+        VoiceBridge(WebView view) { boundView = view; }
+
+        @JavascriptInterface public void voiceCommand(String token, String action) {
+            if (!capability.equals(token) || action == null) return;
+            runOnUiThread(() -> {
+                if (boundView != web || !voiceHostStarted || isDestroyed() || !onLocalPage()) return;
+                switch (action) {
+                    case "start": voiceInput.start(); break;
+                    case "stop": voiceInput.stop(); break;
+                    case "cancel": voiceInput.cancel(); break;
+                    case "openSettings": voiceInput.openSettings(); break;
+                }
+            });
+        }
+
+        String voiceApi() {
+            return "{available:true,start:function(){native.voiceCommand(cap,'start')},"
+                + "stop:function(){native.voiceCommand(cap,'stop')},cancel:function(){native.voiceCommand(cap,'cancel')},"
+                + "openSettings:function(){native.voiceCommand(cap,'openSettings')}}";
+        }
+
+        String legacyBootstrap(String origin) {
+            return "(function(){if(window.top!==window||location.origin!==" + JSONObject.quote(origin)
+                + "||window.NautilusVoice)return;var native=window.NautilusVoiceHost,cap=" + JSONObject.quote(capability)
+                + ";Object.defineProperty(window,'NautilusVoice',{value:Object.freeze(" + voiceApi() + ")});})();";
+        }
+    }
+
+    private final class TrustedHostBridge extends VoiceBridge {
         private final DeviceDraftStore drafts = new DeviceDraftStore(getApplicationContext());
         private final VaultPicker vault = new VaultPicker();
         private final SessionEntry session = new SessionEntry();
@@ -910,7 +950,7 @@ public class LocalAppActivity extends Activity {
         private long fileGesture;
 
         TrustedHostBridge(WebView view) {
-            boundView = view;
+            super(view);
             ime = new ImeEntry(view);
         }
         private boolean allowed(String token) { return boundView == web && capability.equals(token); }
@@ -956,6 +996,7 @@ public class LocalAppActivity extends Activity {
             return "(function(){if(window.top!==window)return;var native=window.NautilusHost,cap=" + JSONObject.quote(capability) + ";"
                 + displayScript
                 + "function expose(name,value){Object.defineProperty(window,name,{value:Object.freeze(value),configurable:false});}"
+                + "expose('NautilusVoice'," + voiceApi() + ");"
                 + "expose('NautilusDrafts',{read:function(k){return native.readDraft(cap,k)},write:function(k,v){return native.writeDraft(cap,k,v)}});"
                 + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
                 + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)},restartForProfile:function(id){native.restartForProfile(cap,id)}});"
@@ -973,6 +1014,12 @@ public class LocalAppActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
+        if (code == NativeVoiceInput.REQUEST_MIC) {
+            if (!onLocalPage()) voiceInput.cancel();
+            voiceInput.onPermission(permissions.length > 0 && android.Manifest.permission.RECORD_AUDIO.equals(permissions[0])
+                && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
+            return;
+        }
         if (code != 54 || pendingCamera == null) return;
         android.webkit.PermissionRequest request = pendingCamera;
         pendingCamera = null;
@@ -984,6 +1031,11 @@ public class LocalAppActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == NativeVoiceInput.REQUEST_SPEECH) {
+            if (!onLocalPage()) voiceInput.cancel();
+            voiceInput.onActivityResult(result, data);
+            return;
+        }
         if (request == FileExport.SAVE_FILE && exports != null) exports.result(result, data);
         if (request == PICK_FILES) {
             ValueCallback<Uri[]> callback = files;
@@ -1185,7 +1237,19 @@ public class LocalAppActivity extends Activity {
         }
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        voiceHostStarted = true;
+    }
+
+    @Override protected void onStop() {
+        voiceHostStarted = false;
+        if (!voiceInput.awaitingSystemResult()) voiceInput.cancel();
+        super.onStop();
+    }
+
     @Override protected void onDestroy() {
+        voiceInput.release();
         if (legacyState != null) legacyState.close();
         if (current.get() == this) current.clear();
         if (files != null) files.onReceiveValue(null);

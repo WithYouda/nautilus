@@ -1,3 +1,4 @@
+import { useStudyVoice } from './useStudyVoice';
 import { useStudyRoomTheme } from './studyRoomTheme';
 import { ComposerToolsContext } from './ComposerDrawer';
 import { readLocalDraft, writeLocalDraft } from './device-drafts';
@@ -5,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { EmbeddedInputContext, isTextInput } from './embedded-input';
 import './styles/generative-ui.css';
 import DialogPortal from './DialogPortal';
-import { ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
+import { Mic, ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
 export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, followSignal, scrollHeader, scrollKey }: {
@@ -321,16 +322,24 @@ export function LearningUserMessage({ scene = false, draftKey, content, automati
   return <>{rendered}{mobileLayer}{shareOpen && <ShareDialog items={items} onClose={() => setShareOpen(false)} />}</>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, onQueue, queueTray, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '', onExpandedChange }: {
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, onQueue, queueTray, modelSelector, clock, inputError, collapseSignal = 0, voiceContext, onVoiceSend, nextSuggestion = '', onExpandedChange }: {
+  voiceContext?: string; onVoiceSend?: (text: string) => void;
   onExpandedChange?: (expanded: boolean) => void; queueTray?: ReactNode; onQueue?: () => void; clock?: ReactNode; inputError?: string; collapseSignal?: number;
   nextSuggestion?: string; scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
-  textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode; tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>; attachments?: ReactNode | ((slot: HTMLElement | null) => ReactNode); tools?: ReactNode; suggestions?: ReactNode; actions?: ReactNode; sendSettings?: ReactNode; sendLabel?: string;
 }) {
   const { glow } = useStudyRoomTheme();
   const localRef = useRef<HTMLTextAreaElement>(null);
   const ref = textareaRef ?? localRef;
+  const [triggerSlot, setTriggerSlot] = useState<HTMLSpanElement | null>(null);
+  const attachmentView = typeof attachments === 'function' ? attachments(triggerSlot) : attachments;
+  const voice = useStudyVoice({
+    enabled: scene && !!onVoiceSend && !disabled && !sendDisabled,
+    context: voiceContext, reset: collapseSignal, draft: value, onChange, onAutoSend: onVoiceSend,
+  });
+  const listening = voice.phase === 'starting' || voice.phase === 'listening';
   const suggested = !value.trim() && Boolean(nextSuggestion) && !disabled;
   const suggestionRef = useRef<HTMLButtonElement>(null);
   const touchHint = useRef<{ hint: string; tap?: { time: number; x: number; y: number } } | null>(null);
@@ -405,7 +414,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   const input = (<div className={`next-suggestion-input${scene && (overflows || expanded) ? ' has-expand-control' : ''}`}>
     {scene && (overflows || expanded) && <button className="composer-expand" type="button" aria-label={expanded ? '收起全屏输入' : '展开全屏输入'} aria-expanded={expanded} aria-controls={id}
       onPointerDown={event => event.preventDefault()} onClick={toggleExpanded}>{expanded ? <ChevronDown size={14}/> : <ChevronUp size={14}/>}</button>}
-    <textarea ref={ref} id={id} value={value} onChange={event => { touchHint.current = null; onChange(event.target.value); }}
+    <textarea ref={ref} id={id} value={value} onChange={event => { touchHint.current = null; voice.cancel(); onChange(event.target.value); }}
       onBlur={() => { touchHint.current = null; }}
       onClick={event => {
         if (!suggested || value || !event.detail || !window.matchMedia('(pointer: coarse)').matches) return;
@@ -435,7 +444,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
       {suggested && <button ref={suggestionRef} className="next-suggestion-text" type="button" aria-label="编辑建议" onClick={() => { onChange(nextSuggestion); ref.current?.focus(); }}>{nextSuggestion}</button>}
       {scene && expanded && inputError && <p className="composer-error" role="alert">{inputError}</p>}
     </div>);
-  if (scene) return <ComposerToolsContext.Provider value={{ tools }}><div className={'composer-dock' + (onStop ? ' is-thinking' : '')} data-composer-theme="FINAL" data-glow={glow}>{queueTray}<form ref={formRef} className={`ai-composer scene-composer composer-shell composer-revised${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={onSubmit}
+  if (scene) return <ComposerToolsContext.Provider value={{ tools }}><div className={'composer-dock' + (onStop ? ' is-thinking' : '')} data-composer-theme="FINAL" data-glow={glow}>{queueTray}<form ref={formRef} className={`ai-composer scene-composer composer-shell composer-revised${expanded ? ' is-expanded' : ''}`} aria-label={expanded ? '全屏输入' : undefined} onSubmit={event => { voice.cancel(); onSubmit(event); }}
     onKeyDown={event => {
       if (expanded && event.key === 'Escape' && !document.querySelector('[role="dialog"], .conversation-model-backdrop, .reasoning-popover, .search-picker-panel, .chat-materials-panel') && !formRef.current?.querySelector('details[open], .attachment-picker-menu')) {
         event.preventDefault(); event.stopPropagation(); toggleExpanded();
@@ -443,11 +452,25 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
     }}>
     <label htmlFor={id}>{label}</label>
     <div className="composer-glow-layer" aria-hidden="true"><span className="mesh-orb m1"/><span className="mesh-orb m2"/><span className="mesh-orb m3"/><span className="mesh-orb m4"/></div>
-    {attachments}
+    {attachmentView}
     {input}
+    {listening && <div className="voice-strip">
+      <span className="voice-dot" style={{ transform: `scale(${0.75 + voice.level * 0.65})` }}/>
+      <span className="voice-msg">{voice.phase === 'starting' ? '正在启动语音…' : '正在听…'}</span>
+      <button type="button" className="voice-action" onClick={voice.cancel}>取消</button>
+    </div>}
+    {voice.phase === 'countdown' && <button type="button" className="voice-strip" onClick={() => { voice.cancel(); ref.current?.focus(); }}>
+      即将发送<span className="voice-bar"><i style={{ transform: `scaleX(${voice.remaining})` }}/></span><span className="voice-action">点击修改</span>
+    </button>}
+    {voice.phase === 'error' && <button type="button" className="voice-strip voice-error" onClick={voice.retry}>{voice.message}</button>}
     <div className="scene-composer-toolbar">
-      <div className="scene-primary-tools">{modelSelector}{sendSettings}{clock}</div>
-      {onQueue && value.trim() && <button type="button" className="composer-queue-btn" onClick={onQueue}><Clock3 size={13}/>排队</button>}
+      <div className="scene-primary-tools"><span className="plus-slot" ref={setTriggerSlot}/>{modelSelector}{sendSettings}{clock}</div>
+      {onQueue && value.trim() && <button type="button" className="composer-queue-btn" onClick={() => { voice.cancel(); onQueue(); }}><Clock3 size={13}/>排队</button>}
+      <span className={'voice-mic-wrap' + (listening ? ' is-listening' : '')}>
+        <span className="voice-mic-halo" style={{ transform: `scale(${0.84 + voice.level * 0.34})` }}/>
+        <button type="button" className="voice-mic-btn" aria-label={listening ? '结束听写' : '语音转文字'} aria-pressed={listening}
+          disabled={disabled || sendDisabled} onClick={listening ? voice.stop : voice.start}><Mic size={16}/></button>
+      </span>
       {onStop && onQueue && value.trim() ? <button type="submit" className="scene-send is-interrupt-mode" aria-label="立即打断并发送"><Zap size={18}/></button>
         : onStop ? <button className="scene-send" type="button" onClick={onStop} aria-label="停止生成" title="停止生成"><Square size={17} fill="currentColor" /></button>
         : <button className={`scene-send${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested} aria-label={sendLabel} title={sendLabel}><ArrowUp size={22} /></button>}
@@ -456,7 +479,7 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   return <form className={`ai-composer${suggestions ? " ai-composer--suggestions" : ""}`} onSubmit={onSubmit}>
     {suggestions && <div className="ai-composer-suggestions">{suggestions}</div>}
     <label htmlFor={id}>{label}</label>
-    <div className={`ai-composer-input${attachments ? "" : " ai-composer-input--plain"}`}>{attachments}
+    <div className={`ai-composer-input${attachmentView ? "" : " ai-composer-input--plain"}`}>{attachmentView}
     {input}</div>
     <div className="ai-composer-actions"><span>Enter 发送 · Shift+Enter 换行</span>
       <div>{tools}{actions}{sendSettings}<button className={`button button--accent button--with-icon${suggested ? ' is-suggested' : ''}`} type="submit" disabled={disabled || sendDisabled || !value.trim() && !suggested}><Send size={14} />{sendLabel}</button></div>

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { usePictureAttachment } from "./StudyImageRoom";
 import { deviceDraftKey, readLocalDraft, writeLocalDraft, type AttachmentDraft } from './device-drafts';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -13,8 +14,8 @@ import { attachmentChanged, attachmentError, imageFileAccept, latestUploadedAtta
 import './styles/composer-attachments.css';
 import ComposerDrawer, { ComposerToolsContext } from './ComposerDrawer';
 
-export default function ComposerAttachments({ kind, id, identity, contextKey, scope, versions, onChange, onVersions, onEnsure, onDraftChange, onBusyChange, clearSignal = 0, disabled, supportsImages, discussionModel }: {
-  kind: MaterialKind; id: string | null; identity: string | null; contextKey?: string; scope: SourceScope; versions: MaterialVersion[];
+export default function ComposerAttachments({ kind, id, identity, contextKey, scope, versions, onChange, onVersions, onEnsure, onDraftChange, onBusyChange, clearSignal = 0, disabled, supportsImages, discussionModel, triggerSlot }: {
+  triggerSlot?: HTMLElement | null; kind: MaterialKind; id: string | null; identity: string | null; contextKey?: string; scope: SourceScope; versions: MaterialVersion[];
   onChange: (scope: SourceScope) => Promise<boolean> | void; onVersions: (versions: MaterialVersion[]) => void;
   onEnsure?: () => Promise<string>; onDraftChange?: (ids: string[]) => void; onBusyChange?: (busy: boolean) => void; clearSignal?: number; disabled?: boolean; supportsImages?: boolean | null; discussionModel?: boolean;
 }) {
@@ -41,6 +42,28 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
   const inputImage = useRef<HTMLInputElement>(null);
   const inputFile = useRef<HTMLInputElement>(null);
   const plus = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
+  const scene = !!composerTools;
+  useEffect(() => {
+    if (!menu || !scene) return;
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || plus.current?.contains(event.target) || popover.current?.contains(event.target)) return;
+      if (!popover.current?.querySelector('button[aria-expanded="true"]')) setMenu(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || popover.current?.querySelector('button[aria-expanded="true"]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setMenu(false);
+      plus.current?.focus();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', escape, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', escape, true);
+    };
+  }, [menu, scene]);
   const generation = useRef(0);
   const creating = useRef(false);
   const operation = useRef(false);
@@ -187,18 +210,26 @@ export default function ComposerAttachments({ kind, id, identity, contextKey, sc
     <button disabled={disabled||busy} type="button" onClick={()=>{setMenu(false);setCamera(true);}}><span><Camera/></span>拍照</button>
     <button disabled={disabled||busy} type="button" onClick={()=>{inputImage.current?.click();setMenu(false);}}><span><Image/></span>图片</button>
     <button disabled={disabled||busy} type="button" onClick={()=>{inputFile.current?.click();setMenu(false);}}><span><FileText/></span>文件</button>
-    <button disabled={disabled||busy} type="button" onClick={()=>void openHistory()}><span><History/></span>已上传</button>
+    {!composerTools && <button disabled={disabled||busy} type="button" onClick={()=>void openHistory()}><span><History/></span>已上传</button>}
   </div>;
-  return <div className="composer-attachments">
-    <div className="attachment-picker" onKeyDown={event => {
+  const picker = <div className="attachment-picker" onKeyDown={event => {
       if (event.key === 'Escape' && menu) { event.preventDefault(); event.stopPropagation(); setMenu(false); plus.current?.focus(); }
     }}><button ref={plus} className="icon-button attachment-plus" type="button" aria-label={composerTools ? "更多输入功能" : "添加图片或文件"} aria-expanded={menu} disabled={disabled || busy} onClick={() => setMenu(value => !value)}><Plus size={20} /></button>
       <input ref={inputImage} type="file" aria-label="选择上传图片" accept={imageFileAccept} multiple hidden onChange={event => void upload(event.target.files)} />
       <input ref={inputFile} type="file" aria-label="选择上传文件" accept={materialFileAccept} multiple hidden onChange={event => void upload(event.target.files)} />
-    </div>
-    <ComposerDrawer open={menu} onClose={()=>setMenu(false)} title="更多输入功能" className="composer-more-drawer">
-      {attachmentActions}{composerTools && <div className="attachment-extra-actions">{composerTools.tools}</div>}
-    </ComposerDrawer>
+    </div>;
+  return <div className="composer-attachments">
+    {triggerSlot ? createPortal(picker, triggerSlot) : picker}
+    {composerTools ? menu && <div ref={popover} className="composer-plus-popover" role="dialog" aria-label="更多输入功能">
+      {attachmentActions}
+      <div className="plus-divider" />
+      <div className="attachment-extra-actions" data-empty-materials={scope.version_ids.length === 0}>
+        {composerTools.tools}
+        <button type="button" aria-label="已上传" disabled={disabled || busy} onClick={() => void openHistory()}><History/>已上传附件</button>
+      </div>
+    </div> : <ComposerDrawer open={menu} onClose={()=>setMenu(false)} title="更多输入功能" className="composer-more-drawer">
+      {attachmentActions}
+    </ComposerDrawer>}
     {camera && <AttachmentCamera onClose={()=>{setCamera(false);setMenu(true);}} onPhoto={file=>{setCamera(false);void upload([file]);}}/>}
     {(cards.length > 0 || busy || error) && <div className="composer-attachment-cards" aria-label="待发送附件">
       {busy && !history && <p role="status">正在保存附件：{uploading || '正在打开对话…'}</p>}

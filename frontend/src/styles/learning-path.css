@@ -4,34 +4,34 @@
 .learning-path-toolbar h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .learning-path-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .learning-path-layout.has-detail { grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); }
-.learning-path-canvas { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
+.learning-path-canvas { min-width: 0; overflow: clip; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); }
 .learning-path-canvas__toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .learning-path-legend { display: flex; flex-wrap: wrap; gap: 11px; }
 .learning-path-legend > span { display: inline-flex; gap: 5px; align-items: center; font-size: 10px; color: var(--muted); }
-.learning-path-legend i { width: 17px; border-top: 2px solid var(--accent-dark, #417061); }
-.learning-path-legend i.is-history { border-color: #837768; border-top-style: dashed; }
-.learning-path-legend i.is-candidate { border-color: #74858d; border-top-style: dotted; }
+.learning-path-legend i { width: 17px; border-top: 2px solid var(--lp-blue); }
+.learning-path-legend i.is-history { border-color: var(--lp-muted); border-top-style: dashed; }
+.learning-path-legend i.is-candidate { border-color: var(--lp-blue); border-top-style: dotted; }
 .learning-path-canvas__controls { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .learning-path-canvas__controls button { display: inline-flex; gap: 4px; align-items: center; justify-content: center; min-width: 30px; min-height: 32px; padding: 5px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; font-size: 11px; cursor: pointer; }
 .learning-path-canvas__controls button:hover { background: var(--paper-soft); }
-.learning-path-canvas__viewport { position: relative; height: clamp(360px, 54vh, 600px); overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(circle, color-mix(in srgb, var(--muted) 22%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
+.learning-path-canvas__viewport { position: relative; height: clamp(360px, 54vh, 600px); overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(circle, var(--lp-line-strong) 1px, transparent 1px); background-color: var(--lp-surface); background-size: 18px 18px; }
 .learning-path-canvas__viewport.is-dragging { cursor: grabbing; }
 .learning-path-canvas__space { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
 .learning-path-canvas__lines { position: absolute; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
-.learning-path-canvas__lines > path { fill: none; stroke: var(--accent-dark, #417061); stroke-width: 2; }
-.learning-path-canvas__lines > path.is-history { stroke: #837768; stroke-dasharray: 7 5; }
-.learning-path-canvas__lines > path.is-candidate { stroke: #74858d; stroke-dasharray: 2 5; stroke-linecap: round; }
-.learning-path-canvas__lines marker path { fill: #758b82; }
-.learning-path-canvas__stage { position: absolute; box-sizing: border-box; border: 1px solid var(--accent-dark, #417061); border-radius: 5px; background: var(--paper); }
+.learning-path-canvas__lines > path { fill: none; stroke: var(--lp-blue); stroke-width: 2; }
+.learning-path-canvas__lines > path.is-history { stroke: var(--lp-muted); stroke-dasharray: 7 5; }
+.learning-path-canvas__lines > path.is-candidate { stroke: var(--lp-blue); stroke-dasharray: 2 5; stroke-linecap: round; }
+.learning-path-canvas__lines marker path { fill: var(--lp-blue); }
+.learning-path-canvas__stage { position: absolute; box-sizing: border-box; border: 1px solid var(--lp-blue); border-radius: 5px; background: var(--paper); }
 .learning-path-canvas__stage-header { position: relative; height: 102px; }
 .learning-path-canvas__node { display: flex; box-sizing: border-box; width: 100%; height: 100%; flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; padding: 11px 14px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); text-align: start; font: inherit; cursor: pointer; }
 .learning-path-canvas__stage:has(.learning-path-canvas__expand) .learning-path-canvas__node { padding-bottom: 32px; }
 .learning-path-canvas__node > small { font-size: 10px; color: var(--muted); }
 .learning-path-canvas__node > strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; line-height: 1.35; }
-.learning-path-canvas__stage.is-history { border-style: dashed; border-color: #837768; }
-.learning-path-canvas__stage.is-candidate { border-style: dotted; border-color: #74858d; }
-.learning-path-canvas__stage.is-current .learning-path-canvas__stage-header { background: var(--paper-soft); border-radius: 4px; }
-.learning-path-canvas__stage.is-current .learning-path-canvas__node > small { color: var(--accent-dark, #417061); font-weight: 700; }
+.learning-path-canvas__stage.is-history { border-style: dashed; border-color: var(--lp-muted); }
+.learning-path-canvas__stage.is-candidate { border-style: dotted; border-color: var(--lp-blue); }
+.learning-path-canvas__stage.is-current .learning-path-canvas__stage-header { box-shadow: inset 4px 0 var(--lp-brand); background: var(--lp-card-elev); border-radius: 4px; }
+.learning-path-canvas__stage.is-current .learning-path-canvas__node > small { color: var(--lp-blue); font-weight: 700; }
 .learning-path-canvas__stage.is-selected { outline: 2px solid var(--ink); outline-offset: 3px; }
 .learning-path-canvas__expand { position: absolute; bottom: 6px; left: 11px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 3px; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
 .learning-path-canvas__expand:hover { color: var(--ink); }

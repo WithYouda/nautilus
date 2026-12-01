@@ -60,3 +60,13 @@
   .attachment-backdrop:has(> .learning-organization-confirm) { place-items: center; padding: 16px; }
   .attachment-dialog.learning-organization-confirm { width: calc(100vw - 32px); border-radius: 7px; }
 }
+
+.learning-plan-tasks { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 8px; align-items: center; }
+.learning-plan-tasks > .learning-plan-detail__heading, .learning-plan-tasks > .learning-plan-organization { display: contents; }
+.learning-plan-tasks .learning-plan-detail__heading h3 { grid-row: 1; grid-column: 1; }
+.learning-plan-tasks .learning-plan-detail__heading > button { grid-row: 1; grid-column: 3; }
+.learning-plan-tasks > p, .learning-plan-tasks > .learning-plan-organization > * { grid-column: 1 / -1; }
+.learning-plan-tasks > .learning-plan-organization > .learning-organization-toolbar { grid-row: 1; grid-column: 2; margin: 0; }
+.learning-plans .learning-organization-module { border-inline-start-color: var(--lp-line-strong); padding-inline-start: 11px; }
+.learning-organization-module > header h4 { color: var(--lp-ink2); font-size: 13px; }
+.learning-organization-module__tasks { gap: 10px; }
