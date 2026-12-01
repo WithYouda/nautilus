@@ -177,11 +177,19 @@ class GenerationRecorder:
         if explicit:
             # Citations sometimes arrive with the answer. They can be assigned
             # to a single call only when the provider made exactly one search.
-            if len(explicit) == 1 and status == 'succeeded' and trace.get('items'):
-                result = explicit[0].get('result')
-                if result and not result.get('items'):
-                    result['items'] = copy.deepcopy(trace['items'])
-                    self.flush(force=True)
+            if len(explicit) == 1 and status == 'succeeded':
+                part = explicit[0]
+                result = part.get('result')
+                if result:
+                    changed = False
+                    if trace.get('items') and not result.get('items'):
+                        result['items'] = copy.deepcopy(trace['items'])
+                        changed = True
+                    if trace.get('query') and not part.get('query'):
+                        result['query'] = part['query'] = trace['query']
+                        changed = True
+                    if changed:
+                        self.flush(force=True)
             return
         if status == 'running' and not (trace.get('items') or trace.get('query')):
             return
@@ -191,6 +199,8 @@ class GenerationRecorder:
             self._close(self.active)
             self.active = None
             self.native = self._new('tool', name='native_search', service_name=trace.get('service_name'))
+        if trace.get('query'):
+            self.native['query'] = trace['query']
         self.native['result'] = copy.deepcopy(trace)
         if status in {'succeeded', 'failed'}:
             self._close(self.native, status)

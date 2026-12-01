@@ -369,7 +369,7 @@ class AiRunManager:
                             {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request,
                             transcripts=pages)
                     check_request()
-                    if self.harness is not None and not search_enabled:
+                    if self.harness is not None:
                         from .search_runtime import SearchToolset
                         toolset = SearchToolset(self.conversations.search_service, search_run, messages,
                             lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,

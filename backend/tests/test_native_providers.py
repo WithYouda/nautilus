@@ -82,7 +82,7 @@ async def test_openai_search_call_and_url_citation():
     chunks = [c async for c in OpenAIResponsesProvider(config("openai_responses"), httpx.MockTransport(handler)).stream_chat([{"role": "user", "content": "q"}])]
     chunks = [chunk for chunk in chunks if chunk.kind != "completion"]
     assert any(c.kind == "reasoning" and c.text == "provider summary" for c in chunks)
-    assert json.loads(chunks[-2].text)["items"] == [{"title": "One", "url": "https://example.com/1"}]
+    assert json.loads(chunks[-2].text)["items"] == [{"title": "One", "url": "https://example.com/1", "favicon_url": "https://example.com/favicon.ico"}]
     assert json.loads(chunks[-1].text)["status"] == "succeeded"
 
 
@@ -94,7 +94,7 @@ async def test_google_grounding_and_sources():
         return sse(("", {"candidates": [{"content": {"parts": [{"text": "answer"}]}, "finishReason": "STOP", "groundingMetadata": {"webSearchQueries": ["q"], "groundingChunks": [{"web": {"uri": "https://example.com/2", "title": "Two"}}], "searchEntryPoint": {"renderedContent": suggestion}}}]}))
     chunks = [c async for c in GoogleProvider(config("google"), httpx.MockTransport(handler)).stream_chat([{"role": "user", "content": "q"}])]
     chunks = [chunk for chunk in chunks if chunk.kind != "completion"]
-    assert json.loads(chunks[-2].text)["items"] == [{"title": "Two", "url": "https://example.com/2"}]
+    assert json.loads(chunks[-2].text)["items"] == [{"title": "Two", "url": "https://example.com/2", "favicon_url": "https://example.com/favicon.ico"}]
     assert json.loads(chunks[-2].text)["search_suggestions_html"] == suggestion
     assert json.loads(chunks[-1].text)["status"] == "succeeded"
     disabled = [c async for c in GoogleProvider(config("google", search=False), httpx.MockTransport(handler)).stream_chat([{"role": "user", "content": "q"}])]
@@ -122,7 +122,7 @@ async def test_anthropic_result_and_citation():
         )
     chunks = [c async for c in AnthropicProvider(config("anthropic"), httpx.MockTransport(handler)).stream_chat([{"role": "user", "content": "q"}])]
     chunks = [chunk for chunk in chunks if chunk.kind != "completion"]
-    assert json.loads(chunks[-2].text)["items"] == [{"title": "Three", "url": "https://example.com/3"}]
+    assert json.loads(chunks[-2].text)["items"] == [{"title": "Three", "url": "https://example.com/3", "favicon_url": "https://example.com/favicon.ico"}]
     assert json.loads(chunks[-1].text)["status"] == "succeeded"
 
 

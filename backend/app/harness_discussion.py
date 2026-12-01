@@ -428,6 +428,8 @@ async def continue_discussion(service, identity, discussion_id, turn_id, *, auth
         return row
     turn = owned_turn()
     snapshot = json.loads(turn['provider_snapshot_json'])
+    if (snapshot.get('search_request') or {}).get('mode') == 'native':
+        raise HarnessJournalError('not_resumable')
     attempt = snapshot.get('attempt_id')
     preparation = snapshot.get('preparation') or {}
     existing_run = service.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?', (owner, attempt)) if attempt else None

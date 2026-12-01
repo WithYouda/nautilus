@@ -39,11 +39,12 @@ def select_model(client):
     return selection
 
 
-@pytest.mark.parametrize(('scope', 'scenario'), [
-    ('conversation', 'unconfigured'), ('conversation', 'success'), ('discussion', 'success'),
-    ('discussion', 'provider_error'), ('conversation', 'invalid_image'),
+@pytest.mark.parametrize(('scope', 'scenario', 'search_mode'), [
+    ('conversation', 'unconfigured', 'off'), ('conversation', 'success', 'off'), ('discussion', 'success', 'off'),
+    ('conversation', 'success', 'native'), ('discussion', 'success', 'native'),
+    ('discussion', 'provider_error', 'off'), ('conversation', 'invalid_image', 'off'),
 ])
-def test_image_function_continues_into_an_answer(tmp_path, scope, scenario):
+def test_image_function_continues_into_an_answer(tmp_path, scope, scenario, search_mode):
     require_core()
     raw = image_bytes()
     outbound, receipts = [], []
@@ -60,7 +61,7 @@ def test_image_function_continues_into_an_answer(tmp_path, scope, scenario):
             if scenario == 'provider_error':
                 return httpx.Response(503, json={'error': 'sensitive upstream detail'})
             output = base64.b64encode(raw if scenario == 'success' else b'invalid').decode()
-            return httpx.Response(200, json={'data': [{'b64_json': output}]})
+            return httpx.Response(200, json={'data': [{'b64_json': output, 'revised_prompt': '修订数轴'}]})
         assert request.url.host == 'api.example.com'
         if not body.get('stream'):
             if scope == 'discussion':
@@ -74,6 +75,7 @@ def test_image_function_continues_into_an_answer(tmp_path, scope, scenario):
         results = [message for message in body['messages'] if message['role'] == 'tool']
         if not results:
             assert any(tool['function']['name'] == 'generate_image' for tool in body['tools'])
+            assert not any(tool['type'] == 'deepseek_web_search' for tool in body['tools'])
             # Repeated model calls may use different wire IDs for the same paid request.
             count = 2 if scenario in {'success', 'provider_error'} else 1
             calls = [{'index': i, 'id': f'img-{i}', 'type': 'function',
@@ -90,15 +92,19 @@ def test_image_function_continues_into_an_answer(tmp_path, scope, scenario):
         assert client.get(SETTINGS).json() == empty
         if scenario != 'unconfigured':
             select_model(client)
+        if scenario == 'success':
+            updated = client.put('/api/ai/provider', json={'display_name':'DeepSeek',
+                'base_url':'https://api.example.com/v1', 'model':'deepseek-chat', 'api_key':'synthetic-key'})
+            assert updated.is_success, updated.text
         if scope == 'conversation':
             scope_id = start_conversation(client, create_task(client))
-            run = send(client, scope_id, 'image')
+            run = send(client, scope_id, 'image', {'mode': search_mode})
             done = read_sse(client, run.json()['run']['id'])[-1][1]
             answer = client.get(f'/api/ai/conversations/{scope_id}').json()['messages'][-1]['content']
         else:
             _, scope_id = submitted_discussion(client)
             turn_id = post(client, BASE + f'/discussions/{scope_id}/messages',
-                           {'content': '请画一条数轴', 'request_key': 'image'})['turns'][-1]['id']
+                           {'content': '请画一条数轴', 'request_key': 'image', 'search': {'mode': search_mode}})['turns'][-1]['id']
             finish(client, scope_id, turn_id)
             done, _, _ = saved(client, scope_id, turn_id)
             answer = done['assistant_content']
@@ -110,6 +116,9 @@ def test_image_function_continues_into_an_answer(tmp_path, scope, scenario):
         material_path = f'/api/materials/{scope}/{scope_id}'
         versions = client.get(material_path).json()['versions']
         if scenario == 'success':
+            assert all(part['call_args'] == {'prompt': PROMPT, 'model': MODEL, 'revised_prompt': '修订数轴'} for part in parts)
+            if search_mode == 'native':
+                assert done['search_trace']['status'] == 'not_used'
             assert len(versions) == 1 and len(receipts) == 2 and receipts[0] == receipts[1]
             image = receipts[0]
             assert image['provider'] == '图像工作室' and image['model'] == MODEL

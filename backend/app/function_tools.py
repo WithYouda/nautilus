@@ -14,6 +14,8 @@ import httpx
 
 from .artifact_code_preview import CodePreview
 from .providers import ProviderChunk, ProviderError, _ThinkStreamParser, _teaching_opening
+from .native_providers import NativeSearchStream
+from .providers import deepseek_flash_web
 from .provider_network import timeout_message
 from .provider_messages import encode_message, message_images
 from .teaching_wire import apply_json_output, output_kind, uses_json
@@ -79,6 +81,7 @@ class ToolSession:
         if self.kind not in {"openai_compatible", "openai_responses", "google", "anthropic"}:
             raise ProviderError("暂不支持提供方类型", kind="config_error")
         self.messages = copy.deepcopy(messages)
+        self.web = bool(getattr(provider.config, "web_search", False))
         self._history: list[dict] | None = None
         self._initial_history_length = 0
         self._system = ""
@@ -392,6 +395,10 @@ class ToolSession:
         payload = {"model": self.provider.config.model, "messages": history, "stream": True, "stream_options": {"include_usage": True},
                    "tools": [{"type": "function", "function": t} for t in tools],
                    "tool_choice": "auto" if allow_tools else "none"}
+        search = NativeSearchStream(self.kind) if self.web else None
+        if search:
+            if deepseek_flash_web(self.provider.config):
+                payload['tools'].append({'type': 'deepseek_web_search'})
         apply_json_output(payload, self.kind, self.messages)
         apply_reasoning_parameters(payload, self.provider.config)
         json_output = uses_json(self.messages)
@@ -416,6 +423,9 @@ class ToolSession:
             delta = choice.get("delta") or {}
             if not isinstance(delta, dict):
                 raise _bad()
+            if search:
+                for chunk in search.chat(choice):
+                    yield chunk
             for field, kind in (("reasoning_content", "reasoning"), ("content", "content")):
                 value = delta.get(field)
                 if field == "reasoning_content" and isinstance(value, str):
@@ -471,6 +481,9 @@ class ToolSession:
             assistant["reasoning_content"] = reasoning
         if calls:
             assistant["tool_calls"] = [{"id": call.id, "type": "function", "function": {"name": call.name, "arguments": call.arguments}} for call in calls]
+        if search:
+            for chunk in search.finish():
+                yield chunk
         yield self._finish(calls, assistant,
                            completion="complete" if finish is not None else "unknown")
 
@@ -479,6 +492,12 @@ class ToolSession:
                    "tools": [{"type": "function", **t, "strict": False} for t in tools],
                    "tool_choice": "auto" if allow_tools else "none",
                    "include": ["reasoning.encrypted_content"]}
+        search = NativeSearchStream(self.kind) if self.web else None
+        if search:
+            flash = deepseek_flash_web(self.provider.config)
+            payload['tools'].append({'type': 'deepseek_web_search' if flash else 'web_search'})
+            if not flash:
+                payload['include'].append('web_search_call.action.sources')
         apply_json_output(payload, self.kind, self.messages)
         apply_reasoning_parameters(payload, self.provider.config)
         indexed: dict[int, dict] = {}
@@ -542,6 +561,9 @@ class ToolSession:
         completion: Literal["complete", "unknown"] = "unknown"
         async for event, body in self.provider._events(self.provider.endpoint, payload):
             kind = body.get("type") or event
+            if search:
+                for chunk in search.responses(kind, body):
+                    yield chunk
             if kind == "response.output_text.delta":
                 value = body.get("delta")
                 if isinstance(value, str) and value:
@@ -554,7 +576,8 @@ class ToolSession:
                 index, item = body.get("output_index"), body.get("item")
                 if not isinstance(item, dict):
                     raise invalid("item", kind, "缺少有效的")
-                remember(index, item.get('id'), kind, item)
+                if index is not None or item.get('id') or item.get('type') not in {'web_search_call', 'deepseek_web_search'}:
+                    remember(index, item.get('id'), kind, item)
             elif kind in {"response.function_call_arguments.delta", "response.function_call_arguments.done"}:
                 field = 'delta' if kind.endswith('.delta') else 'arguments'
                 value = body.get(field)
@@ -646,6 +669,9 @@ class ToolSession:
             output.append(item)
         if len({call.id for call in calls}) != len(calls):
             raise invalid('call_id', 'response.completed 合并后', '返回了重复的')
+        if search:
+            for chunk in search.finish():
+                yield chunk
         yield self._finish(calls, copy.deepcopy(output), completion=completion)
 
     async def _google(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
@@ -654,6 +680,10 @@ class ToolSession:
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO" if allow_tools else "NONE"}}}
         if self._system:
             payload["systemInstruction"] = {"parts": [{"text": self._system}]}
+        search = NativeSearchStream(self.kind) if self.web else None
+        if search:
+            payload['tools'].append({'googleSearch': {}})
+            payload['toolConfig']['includeServerSideToolInvocations'] = True
         apply_json_output(payload, self.kind, self.messages)
         apply_reasoning_parameters(payload, self.provider.config)
         parts: list[dict] = []
@@ -667,6 +697,9 @@ class ToolSession:
             candidate = candidates[0]
             if not isinstance(candidate, dict):
                 raise _bad()
+            if search:
+                for chunk in search.google(candidate):
+                    yield chunk
             reason = candidate.get("finishReason")
             if reason not in {None, "STOP", "MAX_TOKENS"}:
                 raise _bad("提供方未完成回复")
@@ -691,6 +724,9 @@ class ToolSession:
                 raw = json.dumps(fc.get("args", {}), ensure_ascii=False, separators=(",", ":"))
                 calls.append(_call(fc.get("id") or f"google-local-{index}", fc.get("name"), raw))
                 self.preview.bind(index, calls[-1].id)
+        if search:
+            for chunk in search.finish():
+                yield chunk
         yield self._finish(calls, {"role": "model", "parts": parts})
 
     async def _anthropic(self, tools: list[dict], allow_tools: bool, history) -> AsyncIterator[ProviderChunk | ToolTurn]:
@@ -701,6 +737,11 @@ class ToolSession:
             "tool_choice": {"type": "auto" if allow_tools else "none"}}
         if self._system:
             payload["system"] = self._system
+        search = NativeSearchStream(self.kind) if self.web else None
+        if search:
+            payload['tools'].append({'type': 'deepseek_web_search', 'name': 'deepseek_web_search'}
+                                    if deepseek_flash_web(self.provider.config) else
+                                    {'type': 'web_search_20250305', 'name': 'web_search', 'max_uses': 5})
         apply_json_output(payload, self.kind, self.messages)
         apply_reasoning_parameters(payload, self.provider.config)
         self.provider._use_model_maximum(payload, maximum)
@@ -710,6 +751,9 @@ class ToolSession:
         reason = None
         async for event, body in self.provider._events(self.provider.endpoint, payload):
             kind = body.get("type") or event
+            if search:
+                for chunk in search.anthropic(kind, body):
+                    yield chunk
             if kind == "content_block_start":
                 index, block = body.get("index"), body.get("content_block")
                 if not isinstance(index, int) or not isinstance(block, dict) or index < 0:
@@ -734,6 +778,8 @@ class ToolSession:
                         block["thinking"] = block.get("thinking", "") + value
                         if value:
                             yield ProviderChunk("reasoning", value)
+                elif dtype == 'citations_delta' and isinstance(delta.get('citation'), dict):
+                    block.setdefault('citations', []).append(copy.deepcopy(delta['citation']))
                 elif dtype == "signature_delta":
                     value = delta.get("signature")
                     if isinstance(value, str):
@@ -771,6 +817,8 @@ class ToolSession:
         calls = []
         for index in sorted(blocks):
             block = blocks[index]
+            if block.get('type') == 'server_tool_use' and index in raw_inputs:
+                block['input'] = json.loads(_args(raw_inputs[index]))
             if block.get("type") == "tool_use":
                 raw = raw_inputs.get(index)
                 if raw is None:
@@ -781,4 +829,7 @@ class ToolSession:
                 self.preview.bind(index, calls[-1].id)
         if bool(calls) != (reason == "tool_use"):
             raise _bad()
+        if search:
+            for chunk in search.finish():
+                yield chunk
         yield self._finish(calls, ordered, completion="complete" if reason is not None else "unknown")

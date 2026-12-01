@@ -28,4 +28,4 @@ async def test_flash_native_search_uses_the_declared_tool_and_actual_receipt(kin
     status = [json.loads(c.text)['status'] for c in chunks if c.kind=='search_status']
     assert status[-1] == {'completed':'succeeded','failed':'failed',None:'not_used'}[outcome]
     items = [i for c in chunks if c.kind=='search_sources' for i in json.loads(c.text)['items']]
-    assert items == ([source] if outcome=='completed' else [])
+    assert items == ([{**source,'favicon_url':'https://example.org/favicon.ico'}] if outcome=='completed' else [])

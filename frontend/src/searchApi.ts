@@ -68,3 +68,7 @@ export const testSearchService = (service: SearchServiceDraft, query: string, pa
   searchRequest<SearchTestResponse>('/api/search/test', { method: 'POST', body: JSON.stringify({ service, query, parameters, ui_locale: interfaceLocale() }) });
 export const testSearchScrape = (service: SearchServiceDraft, urls: string[], parameters?: Record<string, unknown>) =>
   searchRequest<SearchTestResponse>('/api/search/scrape', { method: 'POST', body: JSON.stringify({ service, urls, parameters }) });
+
+export type PagePreview = {url:string; favicon_url:string | null; thumbnail_url:string | null; site_name:string | null};
+export const getPagePreview = (url:string) =>
+  searchRequest<PagePreview>('/api/search/page-preview?' + new URLSearchParams({url}));

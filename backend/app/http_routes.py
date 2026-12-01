@@ -40,6 +40,7 @@ HOME_REQUESTS = {
 # map fall back to the exact desktop route order.
 EXACT_OWNERS = {
     **{key: frozenset((owner,)) for key, owner in HOME_REQUESTS.items()},
+    ('GET', '/api/search/page-preview'): frozenset(('search',)),
     ('HEAD', '/api/health'): frozenset(('system',)),
 }
 

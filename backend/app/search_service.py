@@ -212,6 +212,9 @@ class SearchService:
         if config and official_deepseek(config):
             native_allowed = (deepseek_flash_web(config) and protocol in {"openai_compatible", "openai_responses", "anthropic"}
                               or protocol == "openai_responses" and config.model == "deepseek-v4-pro")
+        if config and protocol == 'openai_compatible' and config.model in {'deepseek-chat', 'deepseek-reasoner'}:
+            # Keep the user's native preference across model switches; these routes have no hosted search.
+            native_allowed = True
         if mode == "native" and not native_allowed:
             raise SearchError("当前提供方协议没有接入模型内置搜索，请选择外部搜索服务", "native_unsupported")
         with self._lock:

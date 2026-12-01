@@ -289,7 +289,8 @@ class HarnessRuntime:
             snapshot = json.loads(run['config_snapshot_json'])
             executor = snapshot.get('executor') or {}
             if (run['conversation_id'] != state.conversation_id or run['status'] != 'failed'
-                    or run['error_kind'] != 'interrupted' or executor.get('persistence') != 'references'
+                    or run['error_kind'] != 'interrupted' or (snapshot.get('search_trace') or {}).get('mode') == 'native'
+                    or executor.get('persistence') != 'references'
                     or not any(executor.get(name) for name in contracts)
                     or (snapshot.get('source_scope') or {}).get('purged')):
                 raise HarnessJournalError('not_resumable')
@@ -426,6 +427,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         if kind == 'tool_start':
             from .harness_study_tools import study_tool_label
             study_label = study_tool_label(name)
+            if (study_label or name == 'generate_image') and isinstance(args, dict) and name in session.tools:
+                from .tool_trace_args import safe_call_args
+                fields = session.tools[name].schema['parameters'].get('properties', {})
+                data['call_args'] = safe_call_args(args, allowed=fields, secrets=(provider.config.api_key,))
             if study_label:
                 study_called = True
                 data['label'] = study_label
@@ -531,6 +536,10 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                     summary = outcome['content'].removeprefix('Error: ')
                 else:
                     image = json.loads(outcome['content'])
+                    from .tool_trace_args import safe_call_args
+                    data['call_args'] = safe_call_args({**(args or {}), 'model': image['model'],
+                        **({'revised_prompt': image['revised_prompt']} if image.get('revised_prompt') else {})},
+                        image=True, secrets=(provider.config.api_key,))
                     summary = f"{image['provider']} · {image['model']}"
             if not summary and data.get('status') == 'failed' and outcome is None:
                 if name == 'artifact_commit':
@@ -702,6 +711,9 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
             publish(ProviderChunk('artifact_code', json.dumps(info, ensure_ascii=True)))
         session.session.on_code_preview = show_code
 
+    if toolset and toolset.strict_only:
+        session.session.web = False
+    session.on_provider_event = publish
     previous_change = toolset.on_change if durable_tools else None
     if durable_tools:
         def persist_runtime():
@@ -714,12 +726,18 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         toolset.on_change = persist_runtime
 
     async def drive():
+        image_event = getattr(provider, 'hosted_image_event', None)
+        if image_event:
+            provider.hosted_image_event = publish
         try:
             result = await run_harness(session, executable=executable, script=script, cancel=cancel,
                                        on_chunk=model_chunk, on_activity=activity)
             queue.put_nowait(('done', result))
         except BaseException as error:
             queue.put_nowait(('error', error))
+        finally:
+            if image_event:
+                provider.hosted_image_event = image_event
 
     task = asyncio.create_task(drive())
     try:
@@ -761,7 +779,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                                 or session.resuming and 'generate_image' in session.tools and
                                 any(row['tool_name'] == 'generate_image' for row in journal.effects(results_for='')))
                 if not artifact_called and not image_called and (not toolset or not toolset.knowledge or not toolset.knowledge.used):
-                    if not study_called:
+                    # Native searches keep provider evidence within this run; subsequent turns use the public reply.
+                    if not study_called and not getattr(provider.config, "web_search", False):
                         turn = session.session.export_turn()
                         from .harness_study_tools import used_in_native_turn
                         if not session.resuming or not used_in_native_turn(turn['messages']):

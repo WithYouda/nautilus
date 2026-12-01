@@ -1747,7 +1747,8 @@ class ConversationService:
             return False
         source_snapshot = json.loads(source['config_snapshot_json'] or '{}')
         executor = source_snapshot.get('executor') or {}
-        if (executor.get('persistence') != 'references'
+        if ((source_snapshot.get('search_trace') or {}).get('mode') == 'native'
+                or executor.get('persistence') != 'references'
                 or (source_snapshot.get('source_scope') or {}).get('purged')):
             return False
         journal = self.materials.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
@@ -1807,7 +1808,8 @@ class ConversationService:
             raise ConversationConflict('这次回复目前无法续接，请重新提问。')
         source_snapshot = json.loads(source_run['config_snapshot_json'] or '{}')
         executor = source_snapshot.get('executor') or {}
-        if (executor.get('persistence') != 'references'
+        if ((source_snapshot.get('search_trace') or {}).get('mode') == 'native'
+                or executor.get('persistence') != 'references'
                 or (target_snapshot.get('source_scope') or {}).get('purged')
                 or (source_snapshot.get('source_scope') or {}).get('purged')):
             raise ConversationConflict('这次回复目前无法续接，请重新提问。')

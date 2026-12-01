@@ -77,10 +77,12 @@ async def request_image(config, prompt, transport, check):
     except (TimeoutError, httpx.HTTPError):
         raise StructuredToolError('image_request_unconfirmed', '未收到完整的生图回执，请勿重复生成。', outcome_unknown=True) from None
     try:
-        encoded = json.loads(data)['data'][0]['b64_json']
+        item = json.loads(data)['data'][0]
+        encoded = item['b64_json']
         if not isinstance(encoded, str) or not encoded:
             raise ValueError()
-        return encoded
+        revised = item.get('revised_prompt')
+        return encoded, revised if isinstance(revised, str) else None
     except (ValueError, KeyError, TypeError, IndexError):
         raise StructuredToolError('image_result_invalid', '提供方没有返回可读取的图片。', outcome_unknown=True) from None
 
@@ -101,7 +103,7 @@ def image_tool(chats, owner, scope_kind, scope_id, journal, transport):
             raise StructuredToolError('image_model_unavailable', '所选生图模型或凭据不可用。') from None
         identity = {'id': owner}
         chats.materials.owned_scope(identity, scope_kind, scope_id)
-        encoded = await request_image(config, args['prompt'], transport, journal.assert_live)
+        encoded, revised = await request_image(config, args['prompt'], transport, journal.assert_live)
         with chats.materials.lock:
             journal.assert_live()
             try:
@@ -113,6 +115,7 @@ def image_tool(chats, owner, scope_kind, scope_id, journal, transport):
                 raise StructuredToolError('image_save_failed', '图片未能保存。', outcome_unknown=True) from None
             journal.references.include_sources([{'kind': 'material', 'id': version['material_id']}])
         return canonical({'ok': True, 'provider': profile['display_name'], 'model': config.model,
+                          **({'revised_prompt': revised} if revised else {}),
                           'version_id': version['id'], 'markdown': markdown})
 
     schema = {'name': 'generate_image',

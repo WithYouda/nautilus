@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..credentials import CredentialError
 from ..dependencies import current_identity
 from ..search_adapters import SearchError
+from ..search_preview import UnsafePage, page_preview
 from ..search_service import SearchConflict
 
 router = APIRouter(prefix="/api/search")
@@ -73,3 +74,11 @@ async def test_search(request: Request, identity=Depends(current_identity)):
 @router.post("/scrape")
 async def test_scrape(request: Request, identity=Depends(current_identity)):
     return await _test(request, identity, True)
+
+
+@router.get("/page-preview")
+async def preview(request: Request, url: str, identity=Depends(current_identity)):
+    try:
+        return await page_preview(url, transport=getattr(request.app.state, 'search_preview_transport', None))
+    except UnsafePage:
+        raise HTTPException(400, "需要公开网页地址") from None

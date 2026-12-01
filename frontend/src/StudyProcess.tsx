@@ -41,7 +41,7 @@ export function StudyProcessHead({ model, phase, time, failed = false, children 
   return <section ref={card} className={'study-process'+(open?'':' is-closed')} aria-label="回答过程">
     <button type="button" className="study-process-head" data-phase={phase} aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
       <span className="glyph-slot"><ThinkingGlyph model={model} playing={phase!=='done'}/></span><span ref={title} className="study-process-title">{text}</span>
-      <time ref={duration} aria-label={time===undefined ? '思考时间未记录' : '累计思考 '+studyClock(time)}>{time===undefined?'—':studyClock(time)}</time>
+      <time ref={duration} aria-label={time===undefined ? '整体耗时未记录' : '整体耗时 '+studyClock(time)}>{time===undefined?'—':studyClock(time)}</time>
       <ChevronDown className="study-process-chevron" size={14}/></button>
     <div id={id} className="study-process-wrap" inert={!open}><div><div className="study-steps">{children}</div></div></div>
   </section>;
@@ -52,12 +52,28 @@ export function StudyThought({ part, model, active, elapsed }: { part: ProcessPa
   const open = chosen ?? active;
   const box = useRef<HTMLDivElement>(null);
   const lastTop = useRef(0);
+  const followingRef = useRef(true);
+  const touchYRef = useRef<number | null>(null);
+  const programmaticScrollRef = useRef(false);
   const [paused, setPaused] = useState(false);
-  useLayoutEffect(() => { setChosen(null); setPaused(false); }, [active]);
+  function pause() {
+    if (!active || !box.current || box.current.scrollHeight <= box.current.clientHeight + 2) return;
+    followingRef.current = false;
+    programmaticScrollRef.current = false;
+    setPaused(true);
+  }
   useLayoutEffect(() => {
-    if (active && open && !paused) box.current?.scrollTo({top: box.current.scrollHeight,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-  }, [active, open, paused, part.text]);
+    setChosen(null);
+    followingRef.current = true;
+    setPaused(false);
+  }, [active]);
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (!node || !active || !open || !followingRef.current) return;
+    programmaticScrollRef.current = true;
+    node.scrollTop = node.scrollHeight;
+    lastTop.current = node.scrollTop;
+  }, [active, open, part.text]);
   const brand = modelBrand(model);
   return <div className="study-step">
     <button type="button" className="study-step-action" aria-expanded={open} onClick={() => setChosen(!open)}>
@@ -67,14 +83,38 @@ export function StudyThought({ part, model, active, elapsed }: { part: ProcessPa
     <div className={'study-thought-wrap'+(open?'':' is-collapsed')} inert={!open}><div className="study-thought-clip">
       <div className="study-thought-box"><div ref={box} tabIndex={0} aria-label="思考内容"
         className={'study-thought-scroll study-thought ai-markdown '+(active?'is-live':'is-review')}
-        onWheel={e => { if (active && e.deltaY < 0 && e.currentTarget.scrollHeight > e.currentTarget.clientHeight) setPaused(true); }}
+        onTouchStart={e => { touchYRef.current = e.touches[0]?.clientY ?? null; }}
+        onTouchMove={e => {
+          const y = e.touches[0]?.clientY;
+          if (y === undefined) return;
+          if (touchYRef.current !== null && y > touchYRef.current + 2) pause();
+        }}
+        onTouchEnd={() => { touchYRef.current = null; }}
+        onWheel={e => { if (e.deltaY < 0) pause(); }}
+        onKeyDown={e => { if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) pause(); }}
         onScroll={e => {
           const node = e.currentTarget;
-          if (active && node.scrollHeight - node.clientHeight - node.scrollTop < 4) setPaused(false);
-          else if (active && node.scrollTop < lastTop.current - 1) setPaused(true);
+          const gap = node.scrollHeight - node.clientHeight - node.scrollTop;
+          const previous = lastTop.current;
           lastTop.current = node.scrollTop;
+          if (!active) return;
+          if (programmaticScrollRef.current && node.scrollTop >= previous - 1) {
+            if (gap < 6) programmaticScrollRef.current = false;
+            return;
+          }
+          if (node.scrollTop < previous - 1 && gap > 8) pause();
+          else if (node.scrollTop > previous && gap < 6) {
+            followingRef.current = true;
+            setPaused(false);
+          }
         }}><LearningMarkdown>{part.text || ''}</LearningMarkdown></div>
-        <button type="button" className="follow-latest-btn" hidden={!active || !paused} onClick={() => setPaused(false)}>↓ 回到最新</button>
+        <button type="button" className="follow-latest-btn" hidden={!active || !paused} onClick={() => {
+          followingRef.current = true;
+          programmaticScrollRef.current = true;
+          setPaused(false);
+          box.current?.scrollTo({top:box.current.scrollHeight,
+            behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+        }}>↓ 回到最新</button>
       </div></div></div>
   </div>;
 }
@@ -86,7 +126,7 @@ export function StudyTool({ part, active, detail }: {part:ProcessPart; active:bo
   const isSearch = ['native_search','search_web','scrape_web'].includes(name);
   const result = isSearch ? part.result as SearchTrace | undefined : undefined;
   const hits = result?.items || [];
-  const query = part.query || result?.query;
+  const query = part.query || result?.query || (name === 'scrape_web' ? part.url || result?.url : undefined);
   const title = isSearch ? (name==='scrape_web'?'读取网页':'搜索网页') + (query?'：'+query:'') :
     part.label || ({auto_ocr:'识别图片文字',generate_image:'生成图片', search_knowledge_base:'检索本地知识库', read_knowledge_note:'读取知识库笔记'}[name]) || '调用工具';
   const status = part.status==='running' && !active ? 'interrupted' : part.status;
@@ -94,7 +134,7 @@ export function StudyTool({ part, active, detail }: {part:ProcessPart; active:bo
   const answer = [...(part.answer?.selections ?? []), part.answer?.text].filter(Boolean).join('\n');
   return <div className="study-step">
     <button type="button" className="study-step-action" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-      <span className="study-step-axis"><Icon size={15}/></span><span>{title}</span>
+      <span className="study-step-axis"><Icon size={15}/></span><span className={isSearch ? 'study-search-title' : undefined} title={title}>{title}</span>
       {isSearch && result && status==='succeeded' ? <small>{hits.length} 条结果</small> : status!=='succeeded' && <small>{active&&name==='ask_user'?'等你回答':statusLabel[status]}</small>}
       <ChevronRight className="study-step-arrow" size={13}/>
     </button>
@@ -103,13 +143,39 @@ export function StudyTool({ part, active, detail }: {part:ProcessPart; active:bo
     {answer && <div className="study-question-receipt">{part.question && <p>{part.question}</p>}<p>你的回答：{answer}</p></div>}
     <ComposerDrawer open={open} title={isSearch?'搜索结果':'工具详情'} onClose={() => setOpen(false)} className="study-tool-sheet">
       <h3>{isSearch?'搜索结果':title}</h3>{isSearch && <div className="study-result-query">{query || part.url || '网页'} {result && <small>{hits.length} 个网页</small>}</div>}
-      {detail || <>
-        {isSearch && <StudySourceList hits={hits}/>}
-        {result?.answer && <p>{result.answer}</p>}{!part.message && result?.message && <p>{result.message}</p>}
-        {part.message && <p>{part.message}</p>}{!isSearch && !part.message && <p>{statusLabel[status]}</p>}
-        {isSearch && !hits.length && !result?.answer && !part.message && <p>{status==='succeeded'?(result?'没有找到网页':'已完成检索'):statusLabel[status]}</p>}
+      {!isSearch && <div className="study-call-details">
+        <ToolCall part={part} status={status}/>
+        {detail}
         {answer && <p className="study-question-receipt">{answer}</p>}
+      </div>}
+      {isSearch && <>
+        <StudySourceList hits={hits}/>
+        {result?.answer && <p>{result.answer}</p>}{!part.message && result?.message && <p>{result.message}</p>}
+        {part.message && <p>{part.message}</p>}
+        {!hits.length && !result?.answer && !part.message && <p>{status==='succeeded'?(result?'没有找到网页':'已完成检索'):statusLabel[status]}</p>}
       </>}
     </ComposerDrawer>
   </div>;
+}
+
+function ToolCall({part, status}: {part:ProcessPart; status:ProcessPart['status']}) {
+  const args = part.call_args;
+  const command = typeof args?.tool === 'string' && args.tool ? args.tool : part.name;
+  const start = Date.parse(part.started_at);
+  const elapsed = status === 'running' && Number.isFinite(start) ? Math.max(part.duration_ms, Date.now() - start) : part.duration_ms;
+  const fields: [string, unknown][] = [
+    ['提示词', args?.prompt],
+    ['润色后提示词', args?.revised_prompt !== args?.prompt && args?.revised_prompt],
+    ['模型', args?.model],
+  ];
+  return <>
+    <div className="study-call-head"><code>{command}</code><span>{statusLabel[status]}</span>
+      {part.started_at && <time>{studyClock(elapsed)}</time>}</div>
+    <dl>{fields.map(([label, value]) => typeof value === 'string' && value &&
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {args && <section><h4>调用参数</h4><pre tabIndex={0}><code>{command}({JSON.stringify(args, null, 2)})</code></pre></section>}
+    {(part.message || part.summary) && <section><h4>执行结果</h4>
+      {part.summary && part.summary !== part.message && <p>{part.summary}</p>}
+      {part.message && <p>{part.message}</p>}</section>}
+  </>;
 }

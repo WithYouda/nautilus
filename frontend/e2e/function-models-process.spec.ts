@@ -44,10 +44,26 @@ test('room streams reasoning and Markdown, then retains a compact, reopenable ti
     await expect(thought).toBeVisible();
     expect(await thought.evaluate(e=>e.clientHeight)).toBe(144);
     await expect.poll(()=>thought.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop)).toBeLessThan(4);
-    await thought.hover();await page.mouse.wheel(0,-150);
-    await page.getByRole('button',{name:/回到最新/}).click();
+    const touch=await page.context().newCDPSession(page);
+    const bounds=(await thought.boundingBox())!;
+    const contact={x:bounds.x+bounds.width/2, y:bounds.y+20};
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[contact]});
+    for(let dy=10;dy<=90;dy+=10) {
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...contact,y:contact.y+dy}]});
+    }
+    const latest=page.getByRole('button',{name:/回到最新/});
+    await expect(latest).toBeVisible();
+    const pausedTop=await thought.evaluate(e=>e.scrollTop);
+    send({reasoning_content:'再核对变化量。'.repeat(30)});
+    await expect(thought).toContainText('再核对变化量');
+    expect(await thought.evaluate(e=>e.scrollTop)).toBeCloseTo(pausedTop,0);
+    expect(await thought.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop)).toBeGreaterThan(20);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.screenshot({path:'../tmp/verify-20261201-fix/thought-paused.png'});
+    await latest.click();
+    await expect(latest).toBeHidden();
     await expect.poll(()=>thought.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop)).toBeLessThan(4);
-    await page.screenshot({path:shots+'reasoning-live.png'});
+    await page.screenshot({path:'../tmp/verify-20261201-fix/thought-following.png'});
     await page.evaluate(()=>{
       const w=window as Window & {flowLog?:number[]; observeFlow?:MutationObserver};
       w.flowLog=[];
@@ -77,7 +93,7 @@ test('room streams reasoning and Markdown, then retains a compact, reopenable ti
     expect(new Set(samples.map(s=>s[0])).size).toBeGreaterThan(3);
     expect(new Set(samples.map(s=>s[1])).size).toBeGreaterThan(3);
     expect(new Set(samples.map(s=>s[2])).size).toBe(1);
-    await head.click();await page.screenshot({path:shots+'room-answer.png',animations:'disabled'});
+    await head.click();await page.screenshot({path:'../tmp/verify-20261201-fix/room-answer.png',animations:'disabled'});
     await page.route('**/api/ai/conversations/'+run.conversation_id,async route=>{
       const response=await route.fetch(),data=await response.json();
       const reply=data.messages.find((m:{id:string})=>m.id===run.response_message_id);

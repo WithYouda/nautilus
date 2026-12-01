@@ -12,7 +12,7 @@ import "katex/dist/katex.min.css";
 // fenced blocks and inline code must retain their literal source.
 export function normalizeMathDelimiters(source: string): string {
   let fence: { char: string; length: number } | null = null;
-  const lines = source.split(/(?<=\n)/);
+  const lines = source.replace(/\ue200[^\ue200\ue201]*\ue201/g, "").split(/(?<=\n)/);
   let result = "";
   let prose = "";
   function flush() {
@@ -84,9 +84,13 @@ export function normalizeMathDelimiters(source: string): string {
 
 // Allow the Markdown parser to resolve fences, including those nested in lists
 // and quoted examples, before aliasing LaTeX to KaTeX's language-math handler.
-function latexFences() {
-  type MarkdownNode = { type: string; lang?: string | null; children?: MarkdownNode[] };
+function normalizeMarkdownNodes() {
+  type MarkdownNode = { type: string; value?: string; lang?: string | null; children?: MarkdownNode[] };
   function visit(node: MarkdownNode) {
+    // Markdown has already distinguished prose from code, including nested fences.
+    if (node.type === 'text' && node.value?.includes('cite')) {
+      node.value = node.value.replace(/\bcite[ \t]+turn\d+(?:search|view|news|image|fetch)\d*\b(?:\(\))?/g, '');
+    }
     if (node.type === 'code' && /^(latex|math)$/i.test(node.lang ?? '')) node.lang = 'math';
     node.children?.forEach(visit);
   }
@@ -105,7 +109,7 @@ const markdownComponents: Components = { img: ({ src, alt, title }) =>
 
 export function renderLearningMarkdown(source: string) {
   return ReactMarkdown({
-    remarkPlugins: [remarkGfm, remarkMath, latexFences],
+    remarkPlugins: [remarkGfm, remarkMath, normalizeMarkdownNodes],
     rehypePlugins: [[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]],
     components: markdownComponents, children: normalizeMathDelimiters(source),
   });

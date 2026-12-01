@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-01 · v84 小米 13 真机 8 项架构与交互缺陷复盘
+
+- **作者反馈**　① 搜索网页行应把搜索词放同一行（过长单行省略）；② 生图/Responses 正文冒出 `cite turnXXXXXview()` 内部标记；③ 调用内置生图时顶行计时停在 `0.0 秒`，且顶行秒数应为对话发出起的整体耗时而非纯思考时长；④ 内置生图工具抽屉看不到命令/提示词等工具调用细节；⑤ 带搜索回答的三点菜单弹窗背景非纯白；⑥ 搜索结果连站标和预览图都加载不出来；⑦ 思考过程手机手动上滑停止滚动与「回到最新」按钮失效；⑧ 切换 DeepSeek 模型后不知道 harness 暴露了生图工具（ChatGPT 可以）。
+- **根因与避免**　① `ai_runtime.py:372` 写了 `if self.harness is not None and not search_enabled:`，开启「模型内置搜索」时整条 `harness` 被绕过，ChatGPT 靠提供方内置生图存活而 DeepSeek 丢光所有 harness 工具；② `native_providers.py:_source` 只返回 `title/url`、不填 `favicon_url`/`thumbnail_url`，前端因此根本没发图标/预览请求；③ `native_providers.py` 与 `function_tools.py` 未清洗上游 Responses PUA `\ue200...\ue201` 与 `cite turn...` 标记；④ `StudyProcess.tsx` 的 `StudyThought` 漏写手机 `onTouchStart/onTouchMove` 且每次增量调用 `scrollTo({ behavior: 'smooth' })` 抢夺手指滚动；⑤ `AnswerSources.tsx` 通过 `<DialogPortal>` 挂在 `body` 下继承了历史暖黄 `--paper: #f8f4eb`；⑥ `model_extras.py` 与 `harness_stream.py` 未把生图 `call_args` / `prompt` / `revised_prompt` 写入事件，抽屉也未按工具调用格式渲染；⑦ 顶行只累加 `reasoning` 时长并在工具期冻结导致无推理直调生图恒为 `0.0 秒`。
+- **应做**　① 在 `function_tools.py` 合并原生搜索工具与 harness 函数工具并透传搜索事件，去掉 `not search_enabled` 互斥门控；② 顶行秒数从对话发出/运行开始连续计时为整体耗时；③ 搜索行同行显示搜索词并单行省略，新增安全限流/防 SSRF 的后端网页元信息接口补齐真实 `favicon_url` 与 `thumbnail_url`（前端异步淡入不阻塞回答）；④ 流式清洗 Responses 内部引用标记；⑤ 生图/工具事件写入完整 `call_args` 并在抽屉按工具调用格式展示；⑥ 三点弹窗显式设纯白 `#ffffff`；⑦ 思考视窗补齐触摸手势门控、同步 `followingRef` 与直接滚底，恢复上滑暂停与「回到最新」。
+- **验收**　后端 pytest 覆盖 DeepSeek 开启原生搜索仍暴露 `generate_image`、`cite turn0view0`/PUA 清洗、生图 `call_args` 透传、网页元信息解析与 SSRF 拒绝；前端 393×873 Playwright 覆盖手机触摸上滑思考窗暂停+显示「回到最新」、调用内置生图时整体耗时递增、生图抽屉显示命令/提示词/参数、搜索行同行单行省略、三点弹窗纯白背景、站标与预览图加载。
+
 ## 2026-12-01 · 功能模型缺图像生成模型、多余重复副标题与模型内置工具页签排版/逻辑错乱
 
 - **作者反馈**　① 「设置 → 功能模型」里只有建议生成模型和标题生成模型，缺少图像生成模型；② 该页顶栏大标题已是「功能模型」，页面里又重复加了丑陋的 `01 // 功能模型` 副标题，且表单 UI 过于简陋；③ 「编辑模型 → 内置工具」页签排版错乱，并且当模型类型已经选为「图像模型」时，内置工具居然还显示「提供方内置生图」开关。

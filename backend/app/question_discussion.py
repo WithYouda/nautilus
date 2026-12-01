@@ -237,6 +237,7 @@ class QuestionDiscussionService:
         turn['can_continue'] = False
         executor = snapshot.get('executor') or {}
         if (self.harness is not None and turn['status'] == 'failed' and turn.get('reason') == 'interrupted'
+                and (snapshot.get('search_request') or {}).get('mode') != 'native'
                 and snapshot.get('attempt_id') and executor.get('kind') == 'deepseek_core' and executor.get('version') in (1, 2, 3)):
             from .harness_discussion import continuation_request_key
             run = self.db.fetchone('SELECT state FROM learning_harness_run WHERE owner_id=? AND id=?',
@@ -782,8 +783,7 @@ class QuestionDiscussionService:
                 external = knowledge or (search_run is not None and search_run.selection['mode'] == 'external')
                 outbound = RunOutbound(self.outbound, owner=owner, kind='discussion', scope_id=discussion_id,
                     run_id=attempt_id, active=active, timeout=deadline)
-                durable = self.harness is not None and not native
-                if durable:
+                if self.harness is not None:
                     from .harness_discussion import DiscussionExecution, source_refs
                     toolset = (SearchToolset(getattr(self.chats, 'search_service', None),search_run,messages,publish_search,
                         outbound=outbound,knowledge=knowledge,strict_only=bool(frozen and frozen['mode']=='only' and knowledge))

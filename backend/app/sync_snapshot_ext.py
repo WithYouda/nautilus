@@ -227,6 +227,12 @@ def _generation_part(value):
     name = value.get("name")
     from .harness_study_tools import Chart, study_tool_label
     if name in {"generate_image", "auto_ocr"} or study_tool_label(name):
+        def call_args(args):
+            from .tool_trace_args import safe_call_args
+            if not isinstance(args, dict) or safe_call_args(args, image=name == 'generate_image') != args:
+                _fail()
+            return args
+
         def chart(value):
             try:
                 return Chart.model_validate(value).model_dump(exclude_none=True)
@@ -234,7 +240,7 @@ def _generation_part(value):
                 _fail()
         return _obj(value, {"id": _s, "type": _enum("tool"), "name": _s, "status": _s, "call_id": _s,
                             "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative,
-                            **({"summary": _s} if name == "auto_ocr" else {}),
+                            **({"summary": _s} if name == "auto_ocr" else {"call_args": call_args}),
                             **({"chart": chart} if name == "chart_display" else {}),
                             **({"question": _s, "answer": _shape({"selections": SS, "text": _s}, required=("selections", "text"))}
                                if name == "ask_user" else {}),

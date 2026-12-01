@@ -23,6 +23,8 @@ def now():
 def apply_native_event(trace, chunk):
     update = json.loads(chunk.text)
     if chunk.kind == "search_status":
+        if trace.get("status") in {"succeeded", "failed"} and update["status"] == "not_used":
+            return
         trace.update(status=update["status"], service_name=update.get("provider"))
         if isinstance(update.get("query"), str):
             trace["query"] = update["query"]
@@ -41,7 +43,8 @@ def apply_native_event(trace, chunk):
             except ValueError:
                 valid = False
             if valid and url not in existing:
-                trace.setdefault("items", []).append({"title": str(item.get("title") or parsed.hostname)[:300], "url": url[:4096]})
+                trace.setdefault("items", []).append({"title": str(item.get("title") or parsed.hostname)[:300], "url": url[:4096],
+                    **{k: item[k] for k in ("favicon_url", "thumbnail_url", "site_name") if item.get(k)}})
                 existing.add(url)
 
 
@@ -134,6 +137,7 @@ class SearchToolset:
         self._publish = publish
         self._outbound = outbound
         self.knowledge = knowledge
+        self.strict_only = strict_only
         self.policy_time = now() if policy_time is None else policy_time
         self.on_change = None
         self._web_denied = bool(outbound and outbound.denied)
@@ -459,6 +463,8 @@ async def external_stream(service, run, messages, provider, publish, *, outbound
     if native_after_vault:
         inputs = [*inputs, {'role': 'user', 'content': '先按当前问题查阅已选本地知识库。资料足够或无需查阅时结束工具调用，留待下一步回答。'}]
     session = ToolSession(provider, inputs)
+    if native_after_vault or strict_only:
+        session.web = False  # This legacy first stage is scoped to local sources.
     content_emitted = False
     # Invalid/repeated requests consume the same bounded attempt budget. One final
     # tool-disabled turn always lets the model explain the available evidence.

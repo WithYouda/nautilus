@@ -278,11 +278,9 @@ class OpenAICompatibleProvider:
         }
         web = getattr(self.config, "web_search", False) and deepseek_flash_web(self.config)
         if web:
-            from .native_providers import _array, _object, _source, _sources, _status, collect_web_call, NativeSearchCalls
+            from .native_providers import NativeSearchStream
             payload["tools"] = [{"type": "deepseek_web_search"}]
-            searched = failed = False
-            sources = {}
-            web_calls = NativeSearchCalls(self.kind)
+            search = NativeSearchStream(self.kind)
         apply_json_output(payload, self.kind, messages)
         apply_reasoning_parameters(payload, self.config)
         json_output = uses_json(messages)
@@ -311,23 +309,9 @@ class OpenAICompatibleProvider:
                         )
                         if web and line.strip().startswith("data:") and line.strip()[5:].strip() and not line_terminal:
                             envelope = json.loads(line.strip()[5:].strip())
-                            for choice in _array(envelope.get("choices")):
-                                delta = _object(_object(choice).get("delta"))
-                                event = _object(_object(choice).get("server_tool_event"))
-                                calls = [event.get("call")] if event.get("type") == "call_completed" else []
-                                for step in _array(delta.get("server_tool_calls")):
-                                    calls.extend(_array(_object(step).get("calls")))
-                                for index, call in enumerate(calls):
-                                    for event_chunk in web_calls.observe(_object(call), index):
-                                        yield event_chunk
-                                    outcome = collect_web_call(_object(call), sources)
-                                    searched |= outcome == "completed"
-                                    failed |= outcome == "failed"
-                                for note in _array(delta.get("annotations")):
-                                    citation = _object(_object(note).get("url_citation"))
-                                    source = _source(citation.get("title"), citation.get("url"))
-                                    if source:
-                                        sources[source["url"]] = source
+                            for choice in envelope.get("choices", []):
+                                for event_chunk in search.chat(choice):
+                                    yield event_chunk
                         for chunk in chunks:
                             normalized = (
                                 think_parser.feed(chunk.text)
@@ -364,9 +348,8 @@ class OpenAICompatibleProvider:
                     # Some compatible endpoints omit finish_reason despite [DONE].
                     # Their text remains usable, but cannot advance teaching state.
                     if web:
-                        if sources:
-                            yield _sources(list(sources.values()))
-                        yield _status(self.kind, "succeeded" if searched else "failed" if failed else "not_used")
+                        for chunk in search.finish():
+                            yield chunk
                     yield ProviderChunk("completion", "complete" if finish_reason == "stop" else "unknown")
         except httpx.TimeoutException as error:
             raise ProviderError(timeout_message(error), kind="timeout") from error

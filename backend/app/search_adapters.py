@@ -15,6 +15,8 @@ import re
 import socket
 from urllib.parse import parse_qs, urlsplit
 
+from .search_preview import fallback_icon
+
 import httpx
 
 from app.search_catalog import SEARCH_CATALOG
@@ -266,6 +268,8 @@ def _item(value, *, title="title", url="url", text="text", date="publishedDate")
             if isinstance(candidate, str) and _valid_result_url(candidate):
                 media[key] = candidate
                 break
+    if "favicon_url" not in media and (icon := fallback_icon(link)):
+        media["favicon_url"] = icon
     site = value.get("siteName") or _get(value, "profile", "name")
     if isinstance(site, str) and site.strip():
         media["site_name"] = site.strip()[:300]

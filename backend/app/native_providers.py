@@ -12,9 +12,12 @@ import json
 import time
 from typing import Any, AsyncIterator
 from urllib.parse import quote, urlsplit
+from uuid import uuid4
 
 import httpx
 
+from .search_preview import fallback_icon
+from .response_text_clean import clean_response_events, clean_text
 from .response_summaries import PublicSummaries
 from .provider_connection import request_headers
 from .providers import ProviderChunk, ProviderConfig, ProviderError, deepseek_flash_web, normalize_base_url
@@ -48,7 +51,7 @@ def _sources(items: list[dict[str, str]], *, search_suggestions_html: str | None
     return ProviderChunk("search_sources", json.dumps(payload, ensure_ascii=False))
 
 
-def _source(title: Any, url: Any) -> dict[str, str] | None:
+def _source(title: Any, url: Any, metadata=None) -> dict[str, str] | None:
     if not isinstance(url, str) or len(url) > 4096:
         return None
     try:
@@ -58,7 +61,17 @@ def _source(title: Any, url: Any) -> dict[str, str] | None:
         return None
     if parsed.scheme not in {"http", "https"} or not hostname or parsed.username or parsed.password:
         return None
-    return {"title": str(title or parsed.netloc)[:300], "url": url}
+    icon = fallback_icon(url)
+    if not icon:
+        return None
+    metadata = metadata or {}
+    page = {"title": str(title or parsed.netloc)[:300], "url": url, "favicon_url": icon}
+    for key in ('favicon_url', 'thumbnail_url'):
+        if fallback_icon(metadata.get(key)):
+            page[key] = metadata[key]
+    if isinstance(metadata.get('site_name'), str):
+        page['site_name'] = metadata['site_name'][:300]
+    return page
 
 
 def collect_web_call(call, sources):
@@ -68,7 +81,7 @@ def collect_web_call(call, sources):
         action = _object(call.get("action"))
         for entry in [*_array(action.get("sources")), *_array(call.get("sources")), call.get("page")]:
             entry = _object(entry)
-            source = _source(entry.get("title"), entry.get("url"))
+            source = _source(entry.get("title"), entry.get("url"), entry)
             if source:
                 sources[source["url"]] = source
     return call.get("status")
@@ -80,19 +93,32 @@ class NativeSearchCalls:
     def __init__(self, provider):
         self.provider = provider
         self.started = set()
-        self.ended = set()
+        self.ended = {}
+        self.queries = {}
+        self.scope = uuid4().hex
+        self.indices = {}
+        self.ids = {}
 
     def event(self, key, *, query=None, status=None, items=None):
+        prior = self.queries.get(key)
+        if query:
+            self.queries[key] = query
+        query = self.queries.get(key)
         if key in self.ended:
-            return
-        call_id = f'native-search/{key}'
+            # An authoritative final snapshot can enrich the initial receipt.
+            prior_status, prior_items = self.ended[key]
+            status = status or prior_status
+            items = items or prior_items
+            if query == prior and (status, items) == self.ended[key]:
+                return
+        call_id = f'native-search/{self.scope}/{key}'
         if key not in self.started:
             self.started.add(key)
             yield ProviderChunk('tool_start', json.dumps({'call_id': call_id, 'name': 'native_search',
                 'service_name': self.provider, 'query': query}, ensure_ascii=False))
             yield _status(self.provider, 'running')
         if status in {'completed', 'failed'}:
-            self.ended.add(key)
+            self.ended[key] = status, items
             outcome = 'succeeded' if status == 'completed' else 'failed'
             result = {'mode': 'native', 'status': outcome, 'service_name': self.provider, 'items': items or []}
             if query:
@@ -105,10 +131,145 @@ class NativeSearchCalls:
             return
         pages = {}
         status = collect_web_call(call, pages)
-        action = _object(call.get('action'))
-        query = action.get('query') or call.get('query') or '、'.join(
-            q for q in _array(action.get('queries')) if isinstance(q, str))
-        yield from self.event(call.get('id') or index, query=query or None, status=status, items=list(pages.values()))
+        query = search_query(call)
+        call_id = call.get('id')
+        key = self.indices.get(index, call_id or index)
+        if isinstance(call_id, str):
+            key = self.ids.setdefault(call_id, key if isinstance(key, int) else call_id)
+        self.indices[index] = key
+        yield from self.event(key, query=query, status=status, items=list(pages.values()))
+
+
+def search_query(call):
+    for value in (call.get('action'), call, call.get('input'), call.get('arguments')):
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except ValueError:
+                continue
+        for key in ('query', 'queries', 'url', 'pattern'):
+            field = _object(value).get(key)
+            if isinstance(field, list):
+                field = '、'.join(q for q in field if isinstance(q, str))
+            if isinstance(field, str) and field.strip():
+                return field.strip()[:2000]
+
+
+class NativeSearchStream:
+    """Observe server-side activity separately from locally executable function calls."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.calls = NativeSearchCalls(kind)
+        self.sources = {}
+        self.searched = self.failed = False
+        self.queries = []
+        self.suggestion = None
+        self.inputs = {}
+
+    def collect(self, item, index):
+        yield from self.calls.observe(item, index)
+        outcome = collect_web_call(item, self.sources)
+        self.searched |= outcome == 'completed'
+        self.failed |= outcome == 'failed'
+
+    def source(self, item):
+        page = _source(item.get('title'), item.get('url') or item.get('uri'), item)
+        if page:
+            self.sources[page['url']] = page
+        return page
+
+    def chat(self, choice):
+        delta = _object(choice.get('delta'))
+        event = _object(choice.get('server_tool_event'))
+        calls = [event['call']] if isinstance(event.get('call'), dict) else []
+        for step in _array(delta.get('server_tool_calls')):
+            calls.extend(_array(_object(step).get('calls')))
+        for index, call in enumerate(calls):
+            yield from self.collect(_object(call), index)
+        for note in _array(delta.get('annotations')):
+            self.source(_object(_object(note).get('url_citation')))
+
+    def responses(self, event, body):
+        if event not in {'response.output_item.added', 'response.output_item.done',
+                         'response.output_text.annotation.added', 'response.completed'}:
+            return
+        annotations = [_object(body.get('annotation'))]
+        output = (_array(_object(body.get('response')).get('output')) if event == 'response.completed'
+                  else [_object(body.get('item'))])
+        for index, item in enumerate(output):
+            item = _object(item)
+            if not item.get('status') and event in {'response.output_item.done', 'response.completed'}:
+                item = {**item, 'status': 'completed'}
+            yield from self.collect(item, body.get('output_index', index))
+            for part in _array(item.get('content')):
+                annotations.extend(_array(_object(part).get('annotations')))
+        for note in annotations:
+            if _object(note).get('type') == 'url_citation':
+                self.source(_object(note.get('url_citation')) or note)
+
+    def google(self, candidate):
+        grounding = _object(candidate.get('groundingMetadata'))
+        for query in _array(grounding.get('webSearchQueries')):
+            if isinstance(query, str) and query not in self.queries:
+                self.queries.append(query)
+        suggestion = _object(grounding.get('searchEntryPoint')).get('renderedContent')
+        if isinstance(suggestion, str) and len(suggestion.encode()) <= 65536:
+            self.suggestion = suggestion
+        self.searched |= bool(self.queries or grounding.get('groundingChunks') or self.suggestion)
+        for part in _array(_object(candidate.get('content')).get('parts')):
+            for field in ('toolCall', 'toolResponse'):
+                item = _object(_object(part).get(field))
+                if item.get('toolType') not in {'GOOGLE_SEARCH_WEB', 'GOOGLE_SEARCH_IMAGE'}:
+                    continue
+                key = item.get('id') or item['toolType']
+                query = search_query(_object(item.get('args')))
+                status = None
+                if field == 'toolResponse':
+                    failed = bool(_object(item.get('response')).get('error'))
+                    status = 'failed' if failed else 'completed'
+                    self.failed |= failed
+                    self.searched |= not failed
+                yield from self.calls.event(key, query=query, status=status)
+        for item in _array(grounding.get('groundingChunks')):
+            self.source(_object(_object(item).get('web')))
+
+    def anthropic(self, kind, body):
+        index = body.get('index')
+        block = _object(body.get('content_block'))
+        delta = _object(body.get('delta'))
+        if kind == 'content_block_start':
+            if block.get('type') == 'server_tool_use' and block.get('name') in {'web_search', 'deepseek_web_search'}:
+                key = block.get('id') or index
+                self.inputs[index] = {'key': key, 'json': ''}
+                yield from self.calls.event(key, query=search_query(block))
+            if block.get('type') == 'web_search_tool_result':
+                key = block.get('tool_use_id') or index
+                result = block.get('content')
+                if _object(result).get('type') == 'web_search_tool_result_error':
+                    yield from self.calls.event(key, status='failed')
+                    raise ProviderError("提供方网络搜索失败", kind="upstream_error")
+                if isinstance(result, list):
+                    self.searched = True
+                    pages = [self.source(item) for item in result if _object(item).get('type') == 'web_search_result']
+                    yield from self.calls.event(key, status='completed', items=[p for p in pages if p])
+        if delta.get('type') == 'input_json_delta' and index in self.inputs:
+            self.inputs[index]['json'] += str(delta.get('partial_json') or '')
+        if kind == 'content_block_stop' and index in self.inputs:
+            entry = self.inputs.pop(index)
+            yield from self.calls.event(entry['key'], query=search_query({'arguments': entry['json']}))
+        for note in [*_array(block.get('citations')), _object(delta.get('citation'))]:
+            if _object(note).get('type') == 'web_search_result_location':
+                self.source(note)
+
+    def finish(self):
+        if self.sources or self.suggestion is not None:
+            yield _sources(list(self.sources.values()), search_suggestions_html=self.suggestion)
+        queries = list(dict.fromkeys([*self.queries, *self.calls.queries.values()]))
+        yield ProviderChunk('search_status', json.dumps({
+            'status': 'succeeded' if self.searched else 'failed' if self.failed else 'not_used',
+            'provider': self.kind, **({'query': '、'.join(queries)} if queries else {})
+        }, ensure_ascii=False))
 
 
 class _NativeProvider:
@@ -184,8 +345,10 @@ class _NativeProvider:
         from .model_extras import hosted_events
         stream = self._wire_events(url, payload)
         try:
-            async for event in hosted_events(self, payload, stream):
-                yield event
+            async with aclosing(hosted_events(self, payload, stream)) as hosted:
+                events = clean_response_events(hosted) if self.kind == "openai_responses" else hosted
+                async for event in events:
+                    yield event
         finally:
             await stream.aclose()
 
@@ -333,6 +496,7 @@ class OpenAIResponsesProvider(_NativeProvider):
                              for p in _array(item.get("content")) if isinstance(p, dict)]
                     if response.get("status") == "completed" and not any(p.get("type") == "refusal" for p in parts):
                         final = "".join(p["text"] for p in parts if p.get("type") == "output_text" and isinstance(p.get("text"), str))
+                        final = final or (response.get("output_text") if isinstance(response.get("output_text"), str) else "")
                         prior = "".join(emitted)
                         if final.startswith(prior) and len(final) > len(prior):
                             yield "response.output_text.delta", {"type": "response.output_text.delta", "delta": final[len(prior):]}
@@ -357,56 +521,29 @@ class OpenAIResponsesProvider(_NativeProvider):
     async def stream_chat(self, messages: list[dict[str, Any]]) -> AsyncIterator[ProviderChunk]:
         enabled = bool(getattr(self.config, "web_search", False))
         seen = False
-        searched = failed = False
+        search = NativeSearchStream(self.kind)
         completed = False
-        calls = NativeSearchCalls(self.kind)
         completion = "unknown"
-        sources: dict[str, dict[str, str]] = {}
         async for event, body in self._events(self.endpoint, self._payload(messages, stream=True)):
             event = str(body.get("type") or event)
             if enabled:
-                if event in {"response.output_item.added", "response.output_item.done"}:
-                    for chunk in calls.observe(_object(body.get("item")), body.get("output_index", 0)):
-                        yield chunk
-                elif event == "response.completed":
-                    for index, item in enumerate(_array(_object(body.get("response")).get("output"))):
-                        for chunk in calls.observe(_object(item), index):
-                            yield chunk
+                for chunk in search.responses(event, body):
+                    yield chunk
             if event == "response.output_text.delta":
                 delta = body.get("delta")
                 if isinstance(delta, str) and delta:
                     seen = True
                     yield ProviderChunk("content", delta)
-            elif event in {"response.output_text.annotation.added", "response.output_item.done", "response.completed"}:
-                annotation = _object(body.get("annotation"))
-                item = _object(body.get("item"))
-                candidates = [annotation]
-                for content in _array(item.get("content")):
-                    candidates.extend(_array(_object(content).get("annotations")))
-                for output in _array(_object(body.get("response")).get("output")):
-                    for content in _array(_object(output).get("content")):
-                        candidates.extend(_array(_object(content).get("annotations")))
-                for candidate in candidates:
-                    candidate = _object(candidate)
-                    if candidate.get("type") == "url_citation":
-                        citation = _object(candidate.get("url_citation")) or candidate
-                        source = _source(citation.get("title"), citation.get("url"))
-                        if source:
-                            sources[source["url"]] = source
-                for call in [item, *_array(_object(body.get("response")).get("output"))]:
-                    outcome = collect_web_call(_object(call), sources)
-                    searched |= outcome == "completed"
-                    failed |= outcome == "failed"
-                if event == "response.completed":
-                    response = _object(body.get("response"))
-                    if response.get("status") not in {None, "completed"}:
-                        raise ProviderError("提供方回复未正常完成", kind="protocol_error")
-                    if any(_object(part).get("type") == "refusal"
-                           for output in _array(response.get("output"))
-                           for part in _array(_object(output).get("content"))):
-                        raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
-                    completed = True
-                    completion = "complete" if response.get("status") == "completed" else "unknown"
+            elif event == "response.completed":
+                response = _object(body.get("response"))
+                if response.get("status") not in {None, "completed"}:
+                    raise ProviderError("提供方回复未正常完成", kind="protocol_error")
+                if any(_object(part).get("type") == "refusal"
+                       for output in _array(response.get("output"))
+                       for part in _array(_object(output).get("content"))):
+                    raise ProviderError("提供方拒绝生成本次内容", kind="content_filtered")
+                completed = True
+                completion = "complete" if response.get("status") == "completed" else "unknown"
             elif event in {"response.reasoning_text.delta", "response.reasoning_summary_text.delta"}:
                 delta = body.get("delta")
                 if isinstance(delta, str) and delta:
@@ -420,9 +557,8 @@ class OpenAIResponsesProvider(_NativeProvider):
         if not seen:
             raise ProviderError("提供方流式响应没有正文", kind="protocol_error")
         if enabled:
-            if sources:
-                yield _sources(list(sources.values()))
-            yield _status(self.kind, "succeeded" if searched else "failed" if failed else "not_used")
+            for chunk in search.finish():
+                yield chunk
         yield ProviderChunk("completion", completion)
 
     async def generate_text(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None, json_mode: bool = False) -> str:
@@ -434,7 +570,7 @@ class OpenAIResponsesProvider(_NativeProvider):
         if body.get("status") != "completed":
             raise ProviderError("提供方未完成回复", kind="protocol_error")
         parts = [p.get("text") for item in _array(body.get("output")) if _object(item).get("type") == "message" for p in _array(_object(item).get("content")) if _object(p).get("type") == "output_text"]
-        value = "".join(part for part in parts if isinstance(part, str))
+        value = clean_text("".join(part for part in parts if isinstance(part, str)))
         if not value.strip():
             raise ProviderError("提供方没有返回最终文本", kind="protocol_error")
         return value
@@ -485,10 +621,7 @@ class GoogleProvider(_NativeProvider):
         saw = False
         got_event = False
         finished = False
-        grounded = False
-        queries = []
-        sources: dict[str, dict[str, str]] = {}
-        search_suggestions_html: str | None = None
+        search = NativeSearchStream(self.kind)
         async for event, body in self._events(self._endpoint(True), self._payload(messages, stream=True)):
             if event == "[DONE]":
                 break
@@ -521,29 +654,16 @@ class GoogleProvider(_NativeProvider):
                     yield ProviderChunk("content", value)
             if finish_reason == "MAX_TOKENS":
                 raise ProviderError("提供方输出达到长度上限，结果不完整", kind="output_truncated")
-            grounding = _object(candidate.get("groundingMetadata"))
-            for query in _array(grounding.get("webSearchQueries")):
-                if isinstance(query, str) and query not in queries:
-                    queries.append(query)
-            suggestion = _object(grounding.get("searchEntryPoint")).get("renderedContent")
-            if isinstance(suggestion, str) and len(suggestion.encode("utf-8")) <= 64 * 1024:
-                search_suggestions_html = suggestion
-            if grounding.get("webSearchQueries") or grounding.get("groundingChunks") or search_suggestions_html:
-                grounded = True
-            for chunk in _array(grounding.get("groundingChunks")):
-                web = _object(_object(chunk).get("web"))
-                source = _source(web.get("title"), web.get("uri"))
-                if source:
-                    sources[source["url"]] = source
+            if enabled:
+                for chunk in search.google(candidate):
+                    yield chunk
         if not got_event or not finished:
             raise ProviderError("提供方流式响应未正常结束", kind="protocol_error")
         if not saw:
             raise ProviderError("提供方流式响应没有正文", kind="protocol_error")
         if enabled:
-            if sources or search_suggestions_html is not None:
-                yield _sources(list(sources.values()), search_suggestions_html=search_suggestions_html)
-            yield ProviderChunk("search_status", json.dumps({"status": "succeeded" if grounded else "not_used",
-                "provider": self.kind, **({"query": "、".join(queries)} if queries else {})}, ensure_ascii=False))
+            for chunk in search.finish():
+                yield chunk
         yield ProviderChunk("completion", "complete")
 
     async def generate_text(self, messages: list[dict[str, Any]], *, max_tokens: int | None = None, json_mode: bool = False) -> str:
@@ -594,10 +714,7 @@ class AnthropicProvider(_NativeProvider):
         saw = False
         completed = False
         stop_reason = None
-        searched = False
-        sources: dict[str, dict[str, str]] = {}
-        calls = NativeSearchCalls(self.kind)
-        inputs = {}
+        search = NativeSearchStream(self.kind)
         maximum = await self._model_output_limit()
         payload = self._payload(messages, stream=True, max_tokens=maximum)
         self._use_model_maximum(payload, maximum)
@@ -605,63 +722,16 @@ class AnthropicProvider(_NativeProvider):
             kind = str(body.get("type") or event)
             if kind == "error":
                 raise ProviderError("提供方流式请求失败", kind="upstream_error")
-            if kind == "content_block_start":
-                block = _object(body.get("content_block"))
-                if enabled and block.get("type") == "server_tool_use" and block.get("name") in {"web_search", "deepseek_web_search"}:
-                    key = block.get("id") or body.get("index")
-                    query = _object(block.get("input")).get("query")
-                    inputs[body.get("index")] = {"key": key, "query": query, "json": ""}
-                    for chunk in calls.event(key, query=query):
-                        yield chunk
-                if block.get("type") == "web_search_tool_result":
-                    result = block.get("content")
-                    key = block.get("tool_use_id") or body.get("index")
-                    request = next((v for v in inputs.values() if v["key"] == key), {})
-                    query = request.get("query")
-                    if not query and request.get("json"):
-                        try:
-                            query = _object(json.loads(request["json"])).get("query")
-                        except ValueError:
-                            pass
-                    if isinstance(result, dict) and result.get("type") == "web_search_tool_result_error":
-                        if enabled:
-                            for chunk in calls.event(key, query=query, status='failed'):
-                                yield chunk
-                        raise ProviderError("提供方网络搜索失败", kind="upstream_error")
-                    if isinstance(result, list):
-                        searched = True
-                        pages = []
-                        for item in result:
-                            item = _object(item)
-                            if item.get("type") == "web_search_result":
-                                source = _source(item.get("title"), item.get("url"))
-                                if source:
-                                    sources[source["url"]] = source
-                                    pages.append(source)
-                        if enabled:
-                            for chunk in calls.event(key, query=query, status='completed', items=pages):
-                                yield chunk
-                for citation in _array(block.get("citations")):
-                    citation = _object(citation)
-                    if citation.get("type") == "web_search_result_location":
-                        source = _source(citation.get("title"), citation.get("url"))
-                        if source:
-                            sources[source["url"]] = source
-            elif kind == "content_block_delta":
+            if enabled:
+                for chunk in search.anthropic(kind, body):
+                    yield chunk
+            if kind == "content_block_delta":
                 delta = _object(body.get("delta"))
-                if delta.get("type") == "input_json_delta" and body.get("index") in inputs and isinstance(delta.get("partial_json"), str):
-                    inputs[body["index"]]["json"] += delta["partial_json"]
                 if delta.get("type") == "text_delta" and isinstance(delta.get("text"), str) and delta["text"]:
                     saw = True
                     yield ProviderChunk("content", delta["text"])
                 elif delta.get("type") == "thinking_delta" and isinstance(delta.get("thinking"), str):
                     yield ProviderChunk("reasoning", delta["thinking"])
-                elif delta.get("type") == "citations_delta":
-                    citation = _object(delta.get("citation"))
-                    if citation.get("type") == "web_search_result_location":
-                        source = _source(citation.get("title"), citation.get("url"))
-                        if source:
-                            sources[source["url"]] = source
             elif kind == "message_delta":
                 reason = _object(body.get("delta")).get("stop_reason")
                 if reason is not None:
@@ -685,9 +755,8 @@ class AnthropicProvider(_NativeProvider):
         if not saw:
             raise ProviderError("提供方流式响应没有正文", kind="protocol_error")
         if enabled:
-            if sources:
-                yield _sources(list(sources.values()))
-            yield _status(self.kind, "succeeded" if searched else "not_used")
+            for chunk in search.finish():
+                yield chunk
         yield ProviderChunk("completion", "complete" if stop_reason == "end_turn" else "unknown")
 
     async def _model_output_limit(self) -> int:

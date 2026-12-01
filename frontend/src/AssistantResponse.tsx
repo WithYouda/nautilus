@@ -332,30 +332,36 @@ function processBlocks(parts: ProcessPart[]) {
   return blocks;
 }
 
-function RoomThinking({ model, active, parts, failed, unknownTime = false }: {
-  model?:string | null; active:boolean; parts:ProcessPart[]; failed?:boolean; unknownTime?:boolean;
+function RoomThinking({ model, active, parts, failed, traceStartedAt, traceElapsedMs, nextStartedAt }: {
+  model?:string | null; active:boolean; parts:ProcessPart[]; failed?:boolean;
+  traceStartedAt?:string; traceElapsedMs?:number; nextStartedAt?:string;
 }) {
   const [early, setEarly] = useState(false);
   const {paired,nested} = creationLinks(parts);
   const rows = parts.filter(p => !nested.has(p.id));
   const running = active ? parts.slice().reverse().find(p => p.status==='running') : undefined;
   const thinking = running?.type==='reasoning';
-  const total = parts.reduce((sum,p) => sum + (p.type==='reasoning' ? p.duration_ms : 0), 0);
-  const elapsed = useElapsed({id:running?.id || 'frozen', duration_ms:total}, Boolean(thinking));
+  const start = Date.parse(traceStartedAt ?? '');
+  const end = Date.parse(nextStartedAt || parts.at(-1)?.finished_at || '');
+  const recorded = traceElapsedMs ?? 0;
+  const duration = active
+    ? Math.max(recorded, Number.isFinite(start) ? Date.now() - start : 0)
+    : Number.isFinite(end - start) ? Math.max(0, end - start) : recorded;
+  const elapsed = useElapsed({id:'room-process', duration_ms:duration}, active);
   const visible = early?rows:rows.slice(-2);
   const phase = !active?'done':running?.type==='tool'||running?.type==='code'?'tool':thinking?'thinking':'waiting';
-  return <StudyProcessHead model={model} failed={failed} phase={phase} time={unknownTime?undefined:elapsed}>
+  return <StudyProcessHead model={model} failed={failed} phase={phase} time={active || traceElapsedMs !== undefined ? elapsed : undefined}>
     {rows.length>2 && <button type="button" className="study-early-toggle" aria-expanded={early} onClick={() => setEarly(!early)}>
       <ChevronDown size={13}/>{early?'收起':'展开'}前 {rows.length-2} 步</button>}
     <div className="study-visible-steps">{visible.map(p => {
-      if (p.type==='reasoning') return <StudyThought key={p.id} model={model} part={p} active={p===running} elapsed={unknownTime?undefined:p.duration_ms}/>;
+      if (p.type==='reasoning') return <StudyThought key={p.id} model={model} part={p} active={p===running} elapsed={p.started_at ? p.duration_ms : undefined}/>;
       if (p.type==='code' || artifactAction(p) || p.type==='activity') {
         return <div key={p.id} className="study-step study-artifact-step">{p.type==='activity' ? <ModelActivityStep part={p} streaming={active}/>
           : p.type==='code' && (p.name==='artifact_create' || paired.has(p.id)) ? <CreationStep source={p} tool={paired.get(p.id)} streaming={active}/>
           : p.type==='code' ? <ReasoningStep part={p} streaming={active}/> : <ToolStep part={p} streaming={active}/>}</div>;
       }
       const knowledge = p.name==='search_knowledge_base'||p.name==='read_knowledge_note' ? p.result as KnowledgeToolResult : undefined;
-      const detail = knowledge && <div>{p.message && <p>{p.message}</p>}
+      const detail = knowledge && <div>
         <p>读到 {knowledge.count ?? knowledge.references?.length ?? 0} 条资料</p>
         {knowledge.references?.map((r,i) => <p key={i}>{r.marker && r.marker+' · '}第 {r.start_line}–{r.end_line} 行 · {r.sha256.slice(0,12)}…</p>)}
         {knowledge.has_more && <p>还有更多可读取的内容。</p>}
@@ -422,16 +428,22 @@ export default function AssistantResponse({ scene, model, trace, content, reason
       }
     }
     const blocks = processBlocks(timeline);
+    const nextStart = (index:number) => {
+      const next = blocks[index + 1];
+      return next?.type === 'text' ? next.part.started_at : undefined;
+    };
     const hasText = blocks.some(block => block.type === 'text' && block.part.text);
     const fallbackText = !hasText && Boolean(content);
     const live = streaming && !failed;
+    const timing = {traceStartedAt:trace?.started_at, traceElapsedMs:trace?.elapsed_ms};
     return <div className="ai-assistant-response room-response">
-      {!blocks.length && live && !content && <RoomThinking key="block-0" model={model} active parts={[]}/>}
+      {!blocks.length && live && !content && <RoomThinking key="block-0" model={model} active parts={[]} {...timing}/>}
       {blocks.map((block, index) => block.type === 'text'
         ? block.part.text && <StudyAnswerMarkdown key={block.part.id} text={block.part.text} live={live && index === blocks.length - 1}/>
         : block.type==='chart' ? <StudyChart key={'chart-'+block.part.id} data={block.part.chart!}/>
-        : <RoomThinking key={'block-'+index} model={model} parts={block.parts} failed={failed} unknownTime={!hasTrace}
-            active={live && index === blocks.length - 1 && !fallbackText}/>)}
+        : <RoomThinking key={'block-'+index} model={model} parts={block.parts} failed={failed} {...timing}
+            nextStartedAt={nextStart(index)}
+            active={live && (!trace || trace.status === 'running') && index === blocks.length - 1 && !fallbackText}/>)}
       {fallbackText && <StudyAnswerMarkdown text={content} live={live}/>}
       {trace?.parts.flatMap(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html
         ? [<SearchSuggestions key={part.id} html={part.result.search_suggestions_html}/>] : [])}

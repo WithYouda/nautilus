@@ -218,18 +218,22 @@ async def hosted_events(provider, payload, events):
     finished = set()
     publish = getattr(provider, 'hosted_image_event', None)
 
-    def image_event(reference, status=None):
-        if not publish or reference in finished:
+    from .tool_trace_args import safe_call_args
+    image_args = {}
+    image_options = next((t for t in payload.get('tools', []) if t.get('type') == 'image_generation'), {})
+
+    def image_event(reference, status=None, *, updated=False):
+        if not publish or reference in finished and not updated:
             return
         if reference not in image_calls:
             image_calls[reference] = f'hosted-image/{uuid4()}'
             publish(ProviderChunk('tool_start', json.dumps({'call_id': image_calls[reference], 'name': 'generate_image',
-                'label': '内置工具生成图片'}, ensure_ascii=False)))
+                'label': '内置工具生成图片', 'call_args': image_args[reference]}, ensure_ascii=False)))
         if status:
             finished.add(reference)
             message = ('未取得生成图片' if status == 'failed' else image_model or '已生成图片')
             publish(ProviderChunk('tool_end', json.dumps({'call_id': image_calls[reference], 'status': status,
-                'message': message}, ensure_ascii=False)))
+                'message': message, 'call_args': image_args[reference]}, ensure_ascii=False)))
     async for event, body in events:
         kind = body.get('type', event)
         if enabled and image_enabled and kind in ('response.output_item.added','response.output_item.done','response.completed'):
@@ -245,7 +249,15 @@ async def hosted_events(provider, payload, events):
                 if not isinstance(item, dict) or item.get('type') != 'image_generation_call':
                     continue
                 reference = item.get('id') or body.get('output_index', index)
+                previous_args = image_args.get(reference, {})
+                args = {**previous_args, 'tool': 'image_generation'}
+                for source in (image_options, item):
+                    args.update({k: v for k, v in source.items() if k not in {'result', 'type'} and v is not None and v != ''})
+                image_args[reference] = safe_call_args(args, image=True,
+                    secrets=(getattr(getattr(provider, 'config', None), 'api_key', None),))
                 image_event(reference)
+                if reference in delivered and previous_args != image_args[reference]:
+                    image_event(reference, 'succeeded', updated=True)
                 encoded = item.pop('result', None)
                 if encoded and reference not in delivered:
                     # Keep large image payloads out of text history, tool records and journal entries.

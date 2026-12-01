@@ -1,7 +1,48 @@
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { safeUrl, type SearchTrace } from './SearchResults';
 
+import { getPagePreview, type PagePreview } from './searchApi';
+
 type Hit = NonNullable<SearchTrace['items']>[number];
+const previewCache = new Map<string, Promise<PagePreview | null>>();
+const queue: Array<() => void> = [];
+let activeRequests = 0;
+
+function loadPreview(url:string) {
+  const cached = previewCache.get(url);
+  if (cached) return cached;
+  const pending = new Promise<PagePreview | null>(resolve => {
+    function start() {
+      activeRequests++;
+      getPagePreview(url).then(resolve, () => resolve(null)).finally(() => {
+        activeRequests--;
+        queue.shift()?.();
+      });
+    }
+    if (activeRequests < 4) start();
+    else queue.push(start);
+  });
+  previewCache.set(url, pending);
+  return pending;
+}
+
+function useSource(hit:Hit): Hit {
+  const pageUrl = safeUrl(hit.url);
+  const guessedIcon = pageUrl && hit.favicon_url === new URL('/favicon.ico', pageUrl).href;
+  const url = (!hit.favicon_url || guessedIcon || !hit.thumbnail_url) && pageUrl;
+  const [loaded, setLoaded] = useState<{key:string; data:PagePreview}>();
+  useEffect(() => {
+    if (!url) return;
+    let current = true;
+    void loadPreview(url).then(data => { if (data && current) setLoaded({key:url, data}); });
+    return () => { current = false; };
+  }, [url]);
+  if (!loaded || loaded.key !== url) return hit;
+  const icon = guessedIcon ? loaded.data.favicon_url || hit.favicon_url : hit.favicon_url || loaded.data.favicon_url;
+  return {...hit, favicon_url:icon || undefined,
+    thumbnail_url:hit.thumbnail_url || loaded.data.thumbnail_url || undefined,
+    site_name:hit.site_name || loaded.data.site_name || undefined};
+}
 function site(hit: Hit) {
   const link = safeUrl(hit.url);
   return hit.site_name || (link ? new URL(link).hostname.replace(/^www\./, '') : '网页');
@@ -11,10 +52,15 @@ function SiteBadge({ hit }: { hit: Hit }) {
   const icon = hit.favicon_url && safeUrl(hit.favicon_url);
   return <span aria-hidden="true" className="study-site-badge">
     {Array.from(site(hit))[0]}{icon && <img alt="" draggable={false} src={icon} referrerPolicy="no-referrer"
-      style={{opacity: loaded === icon ? 1 : 0}} onLoad={() => setLoaded(icon)} onError={() => setLoaded('')}/>}
+      style={{opacity: loaded === icon ? 1 : 0}} onLoad={event => {
+        const img = event.currentTarget;
+        const show = () => { if (img.isConnected && img.src === icon && img.naturalWidth) setLoaded(icon); };
+        void img.decode().then(show, show);
+      }} onError={() => setLoaded('')}/>}
   </span>;
 }
-function PagePhoto({ hit }: { hit: Hit }) {
+function PagePhoto({ hit:source }: { hit: Hit }) {
+  const hit = useSource(source);
   const [decoded, setDecoded] = useState('');
   const url = hit.thumbnail_url && safeUrl(hit.thumbnail_url);
   return <span className="study-source-media">
@@ -28,11 +74,15 @@ function PagePhoto({ hit }: { hit: Hit }) {
 }
 
 export function StudySourceList({ hits }: { hits: Hit[] }) {
-  return <ol className="study-source-list">{hits.map((hit, index) => <li key={index}>
+  return <ol className="study-source-list">{hits.map((hit, index) => <SourceListItem key={index} source={hit}/>)}</ol>;
+}
+function SourceListItem({source}:{source:Hit}) {
+  const hit = useSource(source);
+  return <li>
     <a href={safeUrl(hit.url) ?? undefined} target="_blank" rel="noopener noreferrer">
       <PagePhoto hit={hit}/><span className="study-hit-copy"><span><SiteBadge hit={hit}/>{site(hit)}</span>
       <strong>{hit.title || hit.url}</strong>{hit.text && <small>{hit.text}</small>}</span>
-    </a></li>)}</ol>;
+    </a></li>;
 }
 
 export default function StudySearchSources({ hits }: { hits: Hit[] }) {
@@ -98,11 +148,8 @@ export default function StudySearchSources({ hits }: { hits: Hit[] }) {
     <div className={'study-source-index' + (count <= 3 ? ' is-short' : '')} ref={rail} role="listbox" tabIndex={0}
       aria-label="网页标题，上下滚动选择" aria-activedescendant={id + selected} onKeyDown={keys}
       onScroll={e => setFraction(clamp(e.currentTarget.scrollTop / step))} {...gestures(false)}>
-      {hits.map((hit, i) => <div id={id+i} key={i} className="study-source-choice" role="option" aria-selected={selected===i}
-        title={(hit.title || hit.url) + ' · ' + site(hit)} onClick={() => { if (performance.now() >= suppress.current) go(i); }}>
-        <span className="study-source-ordinal">{i+1}</span><SiteBadge hit={hit}/><span className="study-source-title">
-          <strong>{hit.title || hit.url}</strong><small>{site(hit)}</small>
-        </span></div>)}
+      {hits.map((hit, i) => <SourceChoice key={i} id={id+i} source={hit} index={i} selected={selected===i}
+        onClick={() => { if (performance.now() >= suppress.current) go(i); }}/>)}
       {hits.map((_, i) => <i key={i} aria-hidden="true" className="study-index-snap" style={{top:i*step}}/>)}
     </div>
     <div ref={deck} className="study-source-deck" role="region" aria-label="网页预览，左右滑动切换" onKeyDown={keys}
@@ -122,4 +169,15 @@ export default function StudySearchSources({ hits }: { hits: Hit[] }) {
       })}
     </div>
   </div>;
+}
+
+function SourceChoice({id, source, index, selected, onClick}: {
+  id:string; source:Hit; index:number; selected:boolean; onClick:() => void;
+}) {
+  const hit = useSource(source);
+  return <div id={id} className="study-source-choice" role="option" aria-selected={selected}
+    title={(hit.title || hit.url) + ' · ' + site(hit)} onClick={onClick}>
+    <span className="study-source-ordinal">{index+1}</span><SiteBadge hit={hit}/><span className="study-source-title">
+      <strong>{hit.title || hit.url}</strong><small>{site(hit)}</small>
+    </span></div>;
 }

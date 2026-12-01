@@ -130,6 +130,7 @@ class HarnessModelSession:
         self.phase = 'ready'
         self.resuming = False
         self.recovery_bootstrap = False
+        self.on_provider_event = None
         self.partial = []
         self.partial_bytes = 0
         self.last_partial_flush = -float('inf')
@@ -588,6 +589,10 @@ class HarnessModelSession:
                 self.check()
                 if isinstance(item, ToolTurn):
                     turn = item
+                    continue
+                if item.kind in {'search_status', 'search_sources', 'tool_start', 'tool_end'}:
+                    if self.on_provider_event:
+                        self.on_provider_event(item)
                     continue
                 if item.kind not in {"content", "reasoning"}:
                     raise _protocol("提供方返回了未支持的模型步骤事件")
