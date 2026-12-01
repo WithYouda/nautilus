@@ -24,7 +24,7 @@ async def save_preferences(request: Request, identity=Depends(current_identity))
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
-        if len(body) > 32 * 1024:
+        if len(body) > 512 * 1024:
             raise HTTPException(413, "学习设置超过大小限制")
     try:
         import json

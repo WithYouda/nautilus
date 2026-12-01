@@ -327,7 +327,22 @@ def _artifact_creation(value):
     return dict(value)
 
 
+def _ocr_pages(value):
+    if type(value) is not dict:
+        _invalid()
+    for version, pages in value.items():
+        if not S(version) or type(pages) is not dict:
+            _invalid()
+        for number, text in pages.items():
+            if not S(number).isdecimal() or not S(text).strip():
+                _invalid()
+    return value
+
+
 _RUN_SNAPSHOT = _object({
+    "chat_prompt": NS, "auto_ocr_pages": _ocr_pages,
+    "auto_ocr_fallback": _object({"provider_profile_id": S, "provider_model_id": S, "model": S,
+                                   "protocol": S, "provider_config_version": I, "capability_source": S}),
     "schema_version": I,
     "presentation": _object({"mode": S, "revision": I,
         "decision": _object({"renderer": S, "visualization": S, "confidence": _number, "source": S})}),
@@ -365,7 +380,7 @@ _RUN_SNAPSHOT = _object({
     "model_turn": _extension('model_turn'), "python_runs": _extension('python_runs'),
     "branch_material_version_ids": _extension('branch_material_version_ids'),
     "knowledge_references": _extension('knowledge_references'),
-}, omit={"credential", "model_override", "executor", "prompt_schema_version", "prompt_history_message_ids", "prompt_replay_tools"})
+}, omit={"chat_prompt", "auto_ocr_fallback", "auto_ocr_pages", "credential", "model_override", "executor", "prompt_schema_version", "prompt_history_message_ids", "prompt_replay_tools"})
 
 
 def export_run_snapshot(snapshot: dict) -> dict:

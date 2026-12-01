@@ -1,5 +1,5 @@
 import { StudyProcessHead, StudyThought, StudyTool } from './StudyProcess';
-import { StudySourceList } from './StudySearchSources';
+import StudyAnswerMarkdown from './StudyAnswerMarkdown';
 import StudyChart, { type StudyChartData } from './StudyChart';
 import './styles/study-process.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -332,8 +332,8 @@ function processBlocks(parts: ProcessPart[]) {
   return blocks;
 }
 
-function RoomThinking({ model, active, parts, unknownTime = false }: {
-  model?:string | null; active:boolean; parts:ProcessPart[]; unknownTime?:boolean;
+function RoomThinking({ model, active, parts, failed, unknownTime = false }: {
+  model?:string | null; active:boolean; parts:ProcessPart[]; failed?:boolean; unknownTime?:boolean;
 }) {
   const [early, setEarly] = useState(false);
   const {paired,nested} = creationLinks(parts);
@@ -344,7 +344,7 @@ function RoomThinking({ model, active, parts, unknownTime = false }: {
   const elapsed = useElapsed({id:running?.id || 'frozen', duration_ms:total}, Boolean(thinking));
   const visible = early?rows:rows.slice(-2);
   const phase = !active?'done':running?.type==='tool'||running?.type==='code'?'tool':thinking?'thinking':'waiting';
-  return <StudyProcessHead model={model} phase={phase} time={unknownTime?undefined:elapsed}>
+  return <StudyProcessHead model={model} failed={failed} phase={phase} time={unknownTime?undefined:elapsed}>
     {rows.length>2 && <button type="button" className="study-early-toggle" aria-expanded={early} onClick={() => setEarly(!early)}>
       <ChevronDown size={13}/>{early?'收起':'展开'}前 {rows.length-2} 步</button>}
     <div className="study-visible-steps">{visible.map(p => {
@@ -365,10 +365,10 @@ function RoomThinking({ model, active, parts, unknownTime = false }: {
   </StudyProcessHead>;
 }
 
-export default function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming }: {
+export default function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming, unsuccessful }: {
   scene?: boolean; model?: string | null;
   trace?: GenerationTrace | null; content: string; reasoningContent?: string | null;
-  searchTrace?: SearchTrace | null; streaming: boolean;
+  searchTrace?: SearchTrace | null; streaming: boolean; unsuccessful?: boolean;
 }) {
   const completed = !streaming && (trace ? trace.status === 'succeeded' : searchTrace?.status !== 'failed');
   const [expanded, setExpanded] = useState(!completed);
@@ -391,8 +391,7 @@ export default function AssistantResponse({ scene, model, trace, content, reason
     : last?.type === 'reasoning' || (!hasTrace && reasoningContent) ? '正在思考'
     : last?.type === 'text' ? '正在回复' : '等待回复';
   if (scene) {
-    const blocks = processBlocks(parts);
-    const hasText = blocks.some(block => block.type === 'text' && block.part.text);
+    const failed = unsuccessful || !!trace && ['failed','interrupted','canceled'].includes(trace.status);
     const legacy: ProcessPart[] = [];
     if (!hasTrace && reasoningContent) legacy.push({ id:'legacy-thinking', type:'reasoning', text:reasoningContent,
       status:streaming&&!content&&!actualSearch?'running':'succeeded', started_at:'', duration_ms:0 });
@@ -405,18 +404,35 @@ export default function AssistantResponse({ scene, model, trace, content, reason
     if (!hasTrace && actualSearch && !oldRequests) legacy.push({ id:'legacy-search', type:'tool',
       name:searchTrace.mode==='native'?'native_search':'search_web', query:searchTrace.query, result:searchTrace,
       status:searchTrace.status==='failed'?'failed':searchTrace.status==='running'?'running':'succeeded', started_at:'', duration_ms:0 });
-    const assigned = new Set(parts.flatMap(p => p.type==='tool' && p.result && 'items' in p.result ? p.result.items?.map(i => i.url) ?? [] : []));
-    const unassigned = (oldRequests || hasTrace && searchTrace?.mode==='native') && actualSearch
-      ? (searchTrace.items ?? []).filter(i => !assigned.has(i.url)) : [];
+    const timeline = hasTrace ? parts : legacy;
+    if (actualSearch && searchTrace.items?.length) {
+      const assigned = new Set(timeline.flatMap(p => p.result && 'items' in p.result ? p.result.items?.map(i => i.url) ?? [] : []));
+      const extra = searchTrace.items.filter(hit => !assigned.has(hit.url));
+      if (extra.length) {
+        const step = [...timeline].reverse().find(p => p.type === 'tool' && ['native_search','search_web','scrape_web'].includes(p.name ?? ''));
+        if (step) {
+          const previous = step.result as SearchTrace | undefined;
+          timeline[timeline.indexOf(step)] = {...step, result:{...searchTrace, ...previous, items:[...previous?.items ?? [], ...extra]}};
+        } else {
+          const firstText = timeline.findIndex(p => p.type === 'text');
+          timeline.splice(firstText < 0 ? timeline.length : firstText, 0, {id:'search-sources', type:'tool',
+            name:searchTrace.mode === 'native' ? 'native_search' : 'search_web', result:searchTrace,
+            status:'succeeded', started_at:'', duration_ms:0});
+        }
+      }
+    }
+    const blocks = processBlocks(timeline);
+    const hasText = blocks.some(block => block.type === 'text' && block.part.text);
+    const fallbackText = !hasText && Boolean(content);
+    const live = streaming && !failed;
     return <div className="ai-assistant-response room-response">
-      {!blocks.length && (legacy.length>0 || streaming && !content) && <RoomThinking key="block-0" active={streaming && !content}
-        model={model} parts={legacy} unknownTime={legacy.length>0}/>}
+      {!blocks.length && live && !content && <RoomThinking key="block-0" model={model} active parts={[]}/>}
       {blocks.map((block, index) => block.type === 'text'
-        ? block.part.text && <div key={block.part.id} className="ai-message-content ai-markdown"><LearningMarkdown>{block.part.text}</LearningMarkdown></div>
+        ? block.part.text && <StudyAnswerMarkdown key={block.part.id} text={block.part.text} live={live && index === blocks.length - 1}/>
         : block.type==='chart' ? <StudyChart key={'chart-'+block.part.id} data={block.part.chart!}/>
-        : <RoomThinking key={'block-'+index} model={model} parts={block.parts} active={streaming && index === blocks.length - 1}/>)}
-      {!hasText && content && <div className="ai-message-content ai-markdown"><LearningMarkdown>{content}</LearningMarkdown></div>}
-      {unassigned.length>0 && <details><summary>本轮搜索来源</summary><StudySourceList hits={unassigned}/></details>}
+        : <RoomThinking key={'block-'+index} model={model} parts={block.parts} failed={failed} unknownTime={!hasTrace}
+            active={live && index === blocks.length - 1 && !fallbackText}/>)}
+      {fallbackText && <StudyAnswerMarkdown text={content} live={live}/>}
       {trace?.parts.flatMap(part => part.type === 'tool' && part.result && 'search_suggestions_html' in part.result && part.result.search_suggestions_html
         ? [<SearchSuggestions key={part.id} html={part.result.search_suggestions_html}/>] : [])}
       {!hasTrace && actualSearch && <SearchSuggestions html={searchTrace.search_suggestions_html}/>}

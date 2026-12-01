@@ -1,10 +1,13 @@
+import FunctionModelSettings, {noSelection,type MediaModels} from './FunctionModelSettings';
+import {loadFunctionModels,type FunctionModels} from './FunctionModelChoices';
+import {imageModel} from './study-tools-api';
 import {StudyToolsPanel} from './StudyToolSettings';
 import StudyRoomAppearance from './StudyRoomAppearance';
 import { deviceTimeZone } from './device-timezone';
 import { PythonSettings } from "./PythonCode";
 import PersonaSettings from './PersonaSettings';
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { listAiProviders, getAdaptiveLearning, getMaterialOcrSettings, getObsidianConnection, type Identity, type AiProvider, type TeachingMethod } from './api';
+import { listAiProviders, getAdaptiveLearning, getMaterialOcrSettings, saveMaterialOcrSettings, getObsidianConnection, type Identity, type AiProvider, type TeachingMethod } from './api';
 import ComposerDrawer from './ComposerDrawer';
 import SearchSelect,{InlineChoicesContext} from './SearchSelect';
 import SyncConflicts from './SyncConflicts';
@@ -23,7 +26,7 @@ import InitialImport from './InitialImport';
 import {isAndroidClient,isLocalAndroid,openServiceConnection} from './native-client';
 import {ArrowLeftRight, Check, Layers, Moon, Pencil, Plus, Sun, Volume2, ArrowLeft, BookOpen, Boxes, Brain, CalendarClock, ChartColumn, ChevronRight, Code, Compass, Database, FileText, Globe, Image, MessagesSquare, Network, SlidersHorizontal, Sparkles, UserRound} from 'lucide-react';
 import SearchControls from './SearchControls';
-import { getPreferences, savePreferences, type ConflictPolicy, type UserPreferences } from './preferences';
+import { defaultOverrides, getPreferences, savePreferences, type ConflictPolicy, type UserPreferences } from './preferences';
 import './styles/settings.css';
 import { DiagnosticSettings } from './Diagnostics';
 import ObsidianSettings from './ObsidianSettings';
@@ -38,7 +41,7 @@ const groups = [
     ['general','学习方式',BookOpen],['persona','老师人格',UserRound],['adaptive','自适应偏好',Brain],
     ['display','回答显示',MessagesSquare],['materials','资料与回答',FileText],['statistics','学习统计',ChartColumn]]},
   {title:'模型与工具',items:[
-    ['provider','AI 提供方',Boxes],['models','功能模型',Network],['tools','学习室工具',Boxes],['search','联网搜索',Globe],['images','图片与 OCR',Image],
+    ['provider','AI 提供方',Boxes],['models','默认模型和提示词',Network],['tools','学习室工具',Boxes],['search','联网搜索',Globe],['images','图片与 OCR',Image],
     ['generative','交互演示',Sparkles],['python','Python 运行',Code],['obsidian','Obsidian 知识库',BookOpen]]},
   {title:'提醒与数据',items:[['reminders','学习提醒',CalendarClock],['coach','自动复盘',Compass],['sync','设备与同步',Database],['diagnostics','诊断',SlidersHorizontal]]}
 ] as const;
@@ -433,7 +436,9 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   identity: Identity | null; onLogout: () => Promise<void>; open: boolean; section: SettingsSection; provider: AiProvider | null; onClose: () => void;
   onOpenSearchSettings: () => void; onOpenProviderSettings: () => void;
 }) {
-  const [providers, setProviders] = useState<AiProvider[]>([]);
+  const [models,setModels] = useState<FunctionModels>([]);
+  const [media,setMedia] = useState<MediaModels>({image:noSelection,ocr:noSelection});
+  const [savedMedia,setSavedMedia] = useState(media);
   const [draft, setDraft] = useState<UserPreferences>(initial);
   const [baseline, setBaseline] = useState<UserPreferences>(initial);
   const [readingPage,setReadingPage]=useState<SettingsSection|null>(null);
@@ -453,18 +458,23 @@ export default function Settings({ identity, onLogout, open, section, provider, 
       if (live) setSummary(current => ({...current, ...values}));
     };
     // Each summary can arrive independently, including on devices without sync.
+    const ocr = getMaterialOcrSettings();
     void Promise.allSettled([
       getPreferences().then(p => show({
         general: { stepwise:'分步讲解', socratic:'提问引导', feynman:'费曼复述', practice_first:'练习优先', project:'项目实践', adaptive:'个人自适应' }[p.teaching_mode],
         materials: {ask:'冲突时询问', balanced:'综合判断', materials:'以资料为准'}[p.conflict_policy],
         display: p.show_answer_metrics ? '显示生成信息' : '简洁模式', statistics: p.statistics_timezone || '跟随设备',
-        models: p.title_model || p.suggestion_model ? '已自定义' : '跟随当前对话',
         search: {off:'已关闭', external:'外部服务', native:'模型内置'}[p.search.mode],
       })),
       listAiProviders().then(v => show({provider: `${(v.find(p => p.is_default && p.enabled) || v.find(p => p.enabled))?.display_name || '未启用'} · ${v.length} 家`})),
       getPersonas().then(v => show({persona: v.profiles.find(p => p.id === v.active_id)?.versions.at(-1)?.name || '未启用'})),
       getAdaptiveLearning().then(v => show({adaptive: v.drafts.length ? v.drafts.length+' 条待确认' : v.rules.filter(r => r.enabled).length+' 条生效'})),
-      getMaterialOcrSettings().then(v => show({images: v.provider_model_id ? '已设 OCR' : '未设置'})),
+      Promise.all([getPreferences(),imageModel(),ocr]).then(([p,img,recognition])=>{
+        const n = [p.title_model,p.suggestion_model,img.provider_model_id,recognition.provider_model_id].filter(Boolean).length;
+        const count = Object.values(p.prompts ?? {}).filter(Boolean).length;
+        show({models:[n && n+' 项模型',count && count+' 项提示词'].filter(Boolean).join(' · ') || '使用默认设置'});
+      }),
+      ocr.then(v => show({images: v.provider_model_id ? '已设 OCR' : '未设置'})),
       getGenerativeSettings().then(v => show({generative: v.mode === 'model' ? '当前对话模型' : 'Jev 决策服务'})),
       getPython().then(v => show({python: v.enabled ? '已开启' : '已关闭'})),
       getObsidianConnection().then(v => show({obsidian: v.connection?.enabled ? '已连接' : '已断开'})),
@@ -496,8 +506,11 @@ export default function Settings({ identity, onLogout, open, section, provider, 
     setReadingPage(page);setLoaded(false);setLoading(true);setError('');
     async function read(){
       if(usesPrefs){
-        const [value,models]=await Promise.all([getPreferences(),page==='models'?listAiProviders():Promise.resolve([])]);
-        if(live){setDraft(value);setBaseline(value);setProviders(models);}
+        const [value,extras]=await Promise.all([getPreferences(),page==='models'
+          ? Promise.all([loadFunctionModels(),imageModel(),getMaterialOcrSettings()]) : null]);
+        if(live){setDraft(value);setBaseline(value);
+          if (extras) {const [rows,image,ocr]=extras;setModels(rows);setMedia({image,ocr});setSavedMedia({image,ocr});}
+        }
       }else if(page==='generative'){
         const value=await getGenerativeSettings();
         if(live){setGenerativeBaseline(value);setGenerative(generativeDraft(value));}
@@ -508,7 +521,9 @@ export default function Settings({ identity, onLogout, open, section, provider, 
   },[page,usesPrefs,reload]);
   const preferencesDirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const generativeDirty = generative.mode !== generativeBaseline.mode || Boolean(generative.api_key.trim()) || generative.clear_api_key;
-  const dirty = (usesPrefs && preferencesDirty) || (page==='generative' && generativeDirty);
+  const imageDirty = page==='models' && media.image.provider_model_id !== savedMedia.image.provider_model_id;
+  const ocrDirty = page==='models' && media.ocr.provider_model_id !== savedMedia.ocr.provider_model_id;
+  const dirty = imageDirty || ocrDirty || (usesPrefs && preferencesDirty) || (page==='generative' && generativeDirty);
   function close(){if(!saving){if(dirty||uncommitted)setDiscard(true);else leave();}}
   function leave(){
     setDiscard(false);setUncommitted(false);
@@ -520,7 +535,19 @@ export default function Settings({ identity, onLogout, open, section, provider, 
       if (usesPrefs && preferencesDirty) {
         // Another screen or device can save unrelated preferences while this page is open.
         const changes=Object.fromEntries(Object.entries(draft).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(baseline[key as keyof UserPreferences])));
-        const value=await savePreferences({...await getPreferences(),...changes});setDraft(value);setBaseline(value);
+        const latest = await getPreferences();
+        if (changes.prompts) {
+          const edits = Object.entries(draft.prompts ?? {}).filter(([k,v])=>v !== baseline.prompts?.[k as keyof typeof draft.prompts]);
+          changes.prompts = {...defaultOverrides,...latest.prompts,...Object.fromEntries(edits)};
+        }
+        const value=await savePreferences({...latest,...changes});setDraft(value);setBaseline(value);
+      }
+      if (imageDirty) {
+        const image=await imageModel(media.image);setSavedMedia(old=>({...old,image}));
+      }
+      if (ocrDirty) {
+        const ocr=await saveMaterialOcrSettings(media.ocr);setSavedMedia(old=>({...old,ocr}));
+        window.dispatchEvent(new Event('nautilus:image-settings-changed'));
       }
       if (page==='generative' && generativeDirty) { const value = await saveGenerativeSettings(generative); setGenerativeBaseline(value); setGenerative(generativeDraft(value)); }
     }
@@ -568,21 +595,7 @@ export default function Settings({ identity, onLogout, open, section, provider, 
             <div className="unified-search-choice"><span>默认模式</span><SearchControls value={draft.search} onChange={search => setDraft(current => ({ ...current, search }))} providerKind={provider?.api_protocol} provider={provider} modelId={provider?.default_model?.model_id || provider?.model} modelDisplayName={provider?.default_model?.display_name} onOpenSettings={onOpenSearchSettings} /></div>
             <button className="button button--quiet" type="button" onClick={onOpenSearchSettings}>管理搜索服务与高级设置</button>
           </section>}
-          {page==='models'&&<PreferenceSection title="功能模型">
-            {(['suggestion_model', 'title_model'] as const).map(key => {
-              const selected = draft[key];
-              const value = selected ? `${selected.provider_profile_id}:${selected.provider_model_id}` : '';
-              const exists = providers.some(p => p.models?.some(m => `${p.id}:${m.id}` === value));
-              return <label className="field" key={key}><span>{key === 'suggestion_model' ? '建议生成模型' : '标题生成模型'}</span>
-                <SearchSelect label={key==='suggestion_model'?'建议生成模型':'标题生成模型'} value={value} options={[
-                  {value:'',label:'跟随当前对话模型'},
-                  ...(value&&!exists?[{value,label:'原模型已不可用',disabled:true}]:[]),
-                  ...providers.flatMap(p=>(p.models??[]).map(m=>({value:p.id+':'+m.id,label:p.display_name+' · '+(m.display_name||m.model_id),disabled:!p.enabled||!p.has_api_key||!m.enabled||m.discovery_status==='unavailable'})))
-                ]} onChange={next=>{const [provider_profile_id,provider_model_id]=next.split(':');setDraft(current=>({...current,[key]:next?{provider_profile_id,provider_model_id}:null}))}}/>
-
-              </label>;
-            })}
-          </PreferenceSection>}
+          {page==='models'&&<FunctionModelSettings models={models} draft={draft} change={setDraft} media={media} setMedia={setMedia} disabled={saving}/>}
           {page==='generative'&&<GenerativeSettings value={generative} disabled={saving} onChange={setGenerative} />}
 
           {page==='diagnostics'&&<section id="diagnostic-settings"><DiagnosticSettings expanded onOpen={() => { onClose();window.dispatchEvent(new Event('nautilus:open-diagnostics')); }} /></section>}

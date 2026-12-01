@@ -103,12 +103,16 @@ const markdownComponents: Components = { img: ({ src, alt, title }) =>
       return <pre>{block}</pre>;
     }, a: ({ children: label, ...props }) => <a {...props} target="_blank" rel="noreferrer">{label}</a> };
 
+export function renderLearningMarkdown(source: string) {
+  return ReactMarkdown({
+    remarkPlugins: [remarkGfm, remarkMath, latexFences],
+    rehypePlugins: [[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]],
+    components: markdownComponents, children: normalizeMathDelimiters(source),
+  });
+}
+
 function LearningMarkdown({ children }: { children: string }) {
-  return <ReactMarkdown
-    remarkPlugins={[remarkGfm, remarkMath, latexFences]}
-    rehypePlugins={[[rehypeKatex, { trust: false, strict: "ignore", throwOnError: false, maxExpand: 1000 }]]}
-    components={markdownComponents}
-  >{normalizeMathDelimiters(children)}</ReactMarkdown>;
+  return renderLearningMarkdown(children);
 }
 
 export default memo(LearningMarkdown);

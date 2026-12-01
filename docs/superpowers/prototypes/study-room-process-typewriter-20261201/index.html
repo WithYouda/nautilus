@@ -1,0 +1,1803 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>学习室 · 思考自动折叠、固定视窗与打字机动效预览</title>
+  <style>
+    :root {
+      --bg-stage: #edf2f6;
+      --card-bg: #ffffff;
+      --ink: #182530;
+      --muted: #556b7c;
+      --blue: #25557a;
+      --blue-soft: #eef4f8;
+      --red: #d73520;
+      --line: #dce5eb;
+      --read-font: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+      --sans-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      --mono-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      --read-size: 15.5px;
+      --read-leading: 1.78;
+      --motion-scale: 1;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-stage);
+      color: var(--ink);
+      font-family: var(--sans-font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 顶部审阅工具栏（仅预览用） */
+    .review-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+    }
+    .review-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+      margin-right: 4px;
+    }
+    .review-brand .slash-r, .review-brand .slash-b {
+      display: inline-block;
+      height: 15px;
+      transform: skewX(-18deg);
+    }
+    .review-brand .slash-r { width: 4px; background: var(--red); }
+    .review-brand .slash-b { width: 2.5px; background: var(--blue); margin-left: -4px; }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .ctrl-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid #cedae2;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font: 600 12px/1.2 var(--sans-font);
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease;
+    }
+    .pill-btn:hover { background: #f3f7fa; border-color: #aac0cf; }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn.is-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    .pill-btn.is-primary:hover { background: #1d4666; }
+    .pill-btn.is-active {
+      background: #e9f2f8;
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .pill-btn.is-warn.is-active {
+      background: #fdf0ee;
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .metrics-bar {
+      margin-left: auto;
+      display: flex;
+      gap: 10px;
+      font: 500 11.5px/1.2 var(--mono-font);
+      color: var(--muted);
+      background: #f4f8fb;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+    .metrics-bar b { color: var(--blue); font-weight: 700; }
+
+    /* 主审阅舞台 */
+    .stage {
+      max-width: 1160px;
+      margin: 22px auto 40px;
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: 393px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: 1fr; justify-items: center; }
+    }
+
+    /* 手机预览壳（严格隐藏全部原生滚动条） */
+    .phone-frame {
+      width: 393px;
+      max-width: 100%;
+      height: 830px;
+      background: #fff;
+      border-radius: 34px;
+      border: 1px solid #cbd7e0;
+      box-shadow: 0 22px 54px rgba(21, 41, 61, 0.14), 0 4px 14px rgba(21, 41, 61, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .phone-frame, .phone-frame * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    .phone-frame::-webkit-scrollbar, .phone-frame *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    /* 手机状态栏 + 学习室顶栏 */
+    .phone-status {
+      height: 28px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font: 600 11.5px/1 var(--sans-font);
+      color: #243847;
+      background: #fff;
+      flex: none;
+    }
+    .room-header {
+      height: 48px;
+      padding: 4px 12px;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) 36px;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid #edf2f5;
+      flex: none;
+    }
+    .hdr-icon {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: transparent;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: #264257;
+      cursor: pointer;
+    }
+    .room-title {
+      display: flex;
+      justify-self: center;
+      align-items: center;
+      gap: 9px;
+      font: 700 16.5px/1.25 var(--sans-font);
+      color: var(--ink);
+      min-width: 0;
+    }
+    .room-title i {
+      flex: none;
+      width: 3px;
+      height: 16px;
+      background: #ef442d;
+      transform: skewX(-18deg);
+    }
+    .room-title i:last-child {
+      width: 2.2px;
+      background: #25557a;
+    }
+
+    /* 对话消息流区域 */
+    .chat-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px 16px 26px;
+      background: #fff;
+    }
+
+    /* 用户气泡（沿用正式学习室） */
+    .user-msg {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 18px;
+    }
+    .user-bubble {
+      position: relative;
+      max-width: 84%;
+      padding: 11px 15px;
+      border-radius: 4px;
+      background: #fff;
+      border: 1px solid rgba(37, 85, 122, 0.11);
+      box-shadow: 0 7px 18px rgba(22, 42, 64, 0.065), 4px 4px 0 rgba(37, 85, 122, 0.08);
+      font-family: var(--read-font);
+      font-size: var(--read-size);
+      line-height: 1.68;
+      color: var(--ink);
+    }
+
+    /* AI 回答区 */
+    .assistant-msg {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    /* =========================================================================
+       核心亮点 1：最大思考过程卡片（双轴无重排丝滑折叠/展开）
+       ========================================================================= */
+    .study-process {
+      --process-ink: #193348;
+      --process-blue: #285675;
+      --axis-width: 21px;
+      --axis-icon: 15px;
+      --open-w: 361px;
+      --closed-w: 184px;
+      --d-main: calc(380ms * var(--motion-scale));
+      --d-fade-out: calc(170ms * var(--motion-scale));
+      --d-fade-in: calc(280ms * var(--motion-scale));
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+
+      width: 100%;
+      max-width: var(--open-w);
+      min-width: 0;
+      color: var(--process-ink);
+      background: #fff;
+      border: 1px solid #e1e8eb;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(36, 59, 76, 0.055), 0 8px 22px rgba(36, 59, 76, 0.06);
+      overflow: hidden;
+      transition:
+        max-width var(--d-main) var(--ease-apple),
+        box-shadow calc(300ms * var(--motion-scale)) ease,
+        border-color calc(300ms * var(--motion-scale)) ease;
+      will-change: max-width;
+    }
+
+    .study-process.is-closed {
+      max-width: var(--closed-w);
+      box-shadow: 0 1px 3px rgba(36, 59, 76, 0.06), 0 4px 12px rgba(36, 59, 76, 0.055);
+      border-color: #dce5ea;
+    }
+
+    .study-process button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+    }
+
+    /* 顶行按钮：全程同步缓动 padding、min-height、图标缩放与箭头旋转 */
+    .study-process-head {
+      position: relative;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto 14px;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      min-height: 46px;
+      padding: 4px 11px 4px 9px;
+      background: #fff;
+      color: var(--process-blue);
+      text-align: left;
+      transition:
+        min-height var(--d-main) var(--ease-apple),
+        padding var(--d-main) var(--ease-apple),
+        gap var(--d-main) var(--ease-apple);
+    }
+    .study-process-head::after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 0;
+      height: 1px;
+      background: #e8edf0;
+      opacity: 1;
+      transition: opacity calc(220ms * var(--motion-scale)) ease;
+      pointer-events: none;
+    }
+    .study-process.is-closed .study-process-head {
+      min-height: 36px;
+      padding: 2px 9px 2px 6px;
+      gap: 5px;
+    }
+    .study-process.is-closed .study-process-head::after {
+      opacity: 0;
+    }
+
+    /* 图标用纯 GPU transform scale 过渡，绝不跳改 width/height 导致抖动 */
+    .glyph-slot {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      flex: none;
+      transform-origin: center center;
+      transform: scale(1);
+      transition: transform var(--d-main) var(--ease-apple);
+    }
+    .study-process.is-closed .study-process-head[data-phase="done"] .glyph-slot {
+      transform: scale(0.68);
+    }
+    .study-thinking-glyph, .study-thinking-glyph > svg {
+      display: block;
+      width: 36px;
+      height: 36px;
+    }
+
+    .study-process-title {
+      font: 650 13.5px/1.35 var(--sans-font);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .study-process-head[data-phase="thinking"] .study-process-title {
+      background: linear-gradient(100deg, #24475f 12%, #c03c2b 39%, #5487a6 62%, #24475f 87%);
+      background-size: 230% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: study-process-shimmer 2.2s linear infinite;
+    }
+    @keyframes study-process-shimmer {
+      to { background-position: -230% 0; }
+    }
+
+    .study-process-head time {
+      justify-self: end;
+      font: 500 12px/1.4 var(--sans-font);
+      font-variant-numeric: tabular-nums;
+      color: #586f80;
+      white-space: nowrap;
+    }
+
+    .study-process-chevron {
+      width: 14px;
+      height: 14px;
+      color: #6b8496;
+      transform: rotate(180deg);
+      transition: transform calc(340ms * var(--motion-scale)) var(--ease-apple);
+    }
+    .study-process.is-closed .study-process-chevron {
+      transform: rotate(0deg);
+    }
+
+    /* 展开/收起主体包裹：grid-template-rows + 锁定内部宽 + opacity + 微位移 */
+    .study-process-wrap {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition:
+        grid-template-rows var(--d-main) var(--ease-apple),
+        opacity var(--d-fade-in) ease calc(50ms * var(--motion-scale));
+    }
+    .study-process.is-closed .study-process-wrap {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows var(--d-main) var(--ease-apple),
+        opacity var(--d-fade-out) ease 0ms;
+    }
+    .study-process-clip {
+      min-height: 0;
+      overflow: clip;
+    }
+    /* 核心防重排秘诀：内部步骤容器锁定展开态宽度，收缩外框宽度时文字零重新换行！ */
+    .study-steps {
+      width: var(--open-w);
+      max-width: none;
+      padding: 4px 10px 8px;
+      transform: translateY(0);
+      transition: transform var(--d-main) var(--ease-apple);
+    }
+    .study-process.is-closed .study-steps {
+      transform: translateY(-6px);
+    }
+
+    /* 时间线步骤项 */
+    .study-step {
+      min-width: 0;
+      position: relative;
+      color: #3e5768;
+    }
+    .study-step-action {
+      display: grid;
+      grid-template-columns: var(--axis-width) minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 34px;
+      padding: 0 2px 0 0;
+      text-align: left;
+      border-radius: 4px;
+      font: 400 13.5px/1.45 var(--read-font);
+      transition: background 140ms ease;
+    }
+    .study-step-action:hover { background: #f1f5f7; }
+    .study-step-action > span:nth-child(2) {
+      padding: 5px 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .study-step-action > small {
+      white-space: nowrap;
+      color: #597385;
+      font: 500 11px/1.4 var(--sans-font);
+    }
+    .study-step-axis {
+      align-self: stretch;
+      position: relative;
+      display: grid;
+      place-items: center;
+      color: var(--process-blue);
+    }
+    .study-step-axis svg {
+      width: var(--axis-icon);
+      height: var(--axis-icon);
+      display: block;
+    }
+    .study-step-axis::before, .study-step-axis::after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      width: 1px;
+      background: #d7e1e6;
+    }
+    .study-step-axis::before { top: 0; bottom: calc(50% + 10px); }
+    .study-step-axis::after { top: calc(50% + 10px); bottom: 0; }
+    .study-step:first-child .study-step-axis::before,
+    .study-step:last-child .study-step-axis::after { display: none; }
+
+    .study-step-arrow {
+      grid-column: 4;
+      color: #8196a3;
+      width: 13px;
+      height: 13px;
+      transition: transform calc(260ms * var(--motion-scale)) var(--ease-apple);
+    }
+    .study-step-action[aria-expanded="true"] .study-step-arrow {
+      transform: rotate(180deg);
+    }
+
+    /* =========================================================================
+       核心亮点 2：单段思考固定窗口 + 自动滚动跟随 + 结束自动丝滑折叠
+       ========================================================================= */
+    .study-thought-wrap {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition:
+        grid-template-rows calc(300ms * var(--motion-scale)) var(--ease-apple),
+        opacity calc(220ms * var(--motion-scale)) ease;
+    }
+    .study-thought-wrap.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    .study-thought-clip {
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .study-thought-box {
+      position: relative;
+      margin: 2px 2px 7px 27px;
+    }
+    .study-thought-scroll {
+      /* 固定窗口高度上限：流式活跃态锁定 144px 固定视窗，历史回看限高 190px 内部滚动 */
+      max-height: 144px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      padding: 6px 6px 10px 0;
+      color: #486071;
+      font: 400 13.5px/1.68 var(--read-font);
+      overflow-wrap: anywhere;
+      /* 上下边缘柔雾渐隐，一眼识别窗口可滚动 */
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12px, #000 calc(100% - 14px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12px, #000 calc(100% - 14px), transparent 100%);
+    }
+    .study-thought-scroll.is-live {
+      height: 144px;
+    }
+    .study-thought-scroll.is-review {
+      max-height: 190px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+    }
+    .study-thought-scroll p { margin: 0 0 6px; }
+    .study-thought-scroll p:last-child { margin-bottom: 0; }
+
+    .follow-latest-btn {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid #c6d6e2;
+      background: rgba(255, 255, 255, 0.98);
+      box-shadow: 0 3px 10px rgba(37, 85, 122, 0.16);
+      color: var(--blue);
+      font: 600 11px/1.2 var(--sans-font);
+      cursor: pointer;
+      z-index: 3;
+    }
+    .follow-latest-btn[hidden] {
+      display: none !important;
+    }
+
+    /* 搜索步骤中的双向联动网页来源（左缘严格对齐图标列） */
+    .study-linked-sources {
+      margin-inline: calc((var(--axis-width) - var(--axis-icon)) / 2) -4px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.64fr) minmax(0, 1.26fr);
+      gap: 4px;
+      align-items: center;
+      padding: 4px 0 4px;
+    }
+    .study-source-index {
+      height: 114px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+    }
+    .study-source-choice {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.7ch 15px minmax(0, 1fr);
+      gap: 3px;
+      align-items: center;
+      height: 38px;
+      padding: 1px 2px 1px 0;
+      cursor: pointer;
+      scroll-snap-align: start;
+    }
+    .study-source-ordinal {
+      font: 500 10px/1 var(--sans-font);
+      font-variant-numeric: tabular-nums;
+      color: #748794;
+    }
+    .study-source-choice.is-selected .study-source-ordinal {
+      color: var(--blue);
+      font-weight: 700;
+    }
+    .study-site-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
+      background: #edf3f6;
+      color: #365b70;
+      font: 700 9.5px/1 var(--sans-font);
+    }
+    .study-source-title {
+      min-width: 0;
+      display: grid;
+      opacity: 0.72;
+      transform: scale(0.95);
+      transform-origin: left center;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .study-source-choice.is-selected .study-source-title {
+      opacity: 1;
+      transform: none;
+    }
+    .study-source-title strong {
+      font: 600 12px/1.35 var(--sans-font);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #1c3648;
+    }
+    .study-source-title small {
+      font: 400 10px/1.25 var(--sans-font);
+      color: #5a7283;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .study-source-deck {
+      height: 118px;
+      position: relative;
+      overflow: clip;
+    }
+    .study-source-card {
+      position: absolute;
+      inset: 4px 8%;
+      border-radius: 6px;
+      border: 1px solid #cbd9df;
+      background: linear-gradient(135deg, #f9fbfc, #ebf2f6);
+      box-shadow: 0 2px 6px rgba(36, 71, 93, 0.1);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 240ms var(--ease-apple), opacity 220ms ease;
+      cursor: pointer;
+    }
+    .study-source-card .card-host {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 600 11px/1.2 var(--sans-font);
+      color: var(--blue);
+    }
+    .study-source-card .card-title {
+      font: 650 12.5px/1.4 var(--sans-font);
+      color: #183244;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .study-source-card .card-snippet {
+      font: 400 11px/1.4 var(--sans-font);
+      color: #546d7e;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* =========================================================================
+       核心亮点 3：正文回答区 & 四款打字机动效样式
+       ========================================================================= */
+    .answer-body {
+      font-family: var(--read-font);
+      font-size: var(--read-size);
+      line-height: var(--read-leading);
+      color: var(--ink);
+      overflow-wrap: anywhere;
+      min-height: 24px;
+    }
+    .answer-body h3 {
+      margin: 14px 0 6px;
+      font: 700 16px/1.45 var(--sans-font);
+      color: #152b3b;
+    }
+    .answer-body h3:first-child { margin-top: 2px; }
+    .answer-body p { margin: 0 0 10px; }
+    .answer-body ul {
+      margin: 4px 0 12px;
+      padding-left: 20px;
+    }
+    .answer-body li { margin-bottom: 5px; }
+    .answer-body strong { font-weight: 700; color: #122737; }
+    .answer-body code.inline-code {
+      font: 500 13px/1.4 var(--mono-font);
+      background: #f1f5f8;
+      color: #1e4b6c;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+    .answer-body pre {
+      margin: 8px 0 12px;
+      padding: 10px 12px;
+      background: #f5f8fa;
+      border: 1px solid #e0e8ee;
+      border-radius: 6px;
+      overflow-x: auto;
+      font: 400 12.5px/1.55 var(--mono-font);
+      color: #1d3547;
+    }
+
+    /* 方案 A：柔雾渐显（ChatGPT 桌面端风格 · 纯 GPU opacity，零 blur 零重排） */
+    @keyframes twSoftFade {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    .tw-a-chunk {
+      animation: twSoftFade calc(230ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* 方案 B：微焦淡入（Streamdown blur-in 风格） */
+    @keyframes twBlurIn {
+      from {
+        opacity: 0;
+        filter: blur(2.6px);
+      }
+      to {
+        opacity: 1;
+        filter: blur(0px);
+      }
+    }
+    .tw-b-chunk {
+      animation: twBlurIn calc(270ms * var(--motion-scale)) cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* 方案 C：行尾光幕扫入（零 span 拆分，给活跃末尾段落施加柔雾底缘过渡） */
+    .tw-c-active {
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        #000 0%,
+        #000 calc(100% - 24px),
+        rgba(0, 0, 0, 0.72) calc(100% - 10px),
+        rgba(0, 0, 0, 0.32) 100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        #000 0%,
+        #000 calc(100% - 24px),
+        rgba(0, 0, 0, 0.72) calc(100% - 10px),
+        rgba(0, 0, 0, 0.32) 100%
+      );
+    }
+    @keyframes twLineReveal {
+      from { opacity: 0.25; }
+      to { opacity: 1; }
+    }
+    .tw-c-pulse {
+      animation: twLineReveal calc(160ms * var(--motion-scale)) ease-out both;
+    }
+
+    /* ChatGPT 风格极简呼吸圆点尾标（仅在流式活跃态显示，结束后淡出） */
+    .tw-caret {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--blue);
+      margin-left: 5px;
+      vertical-align: 1px;
+      animation: twCaretPulse 1.15s ease-in-out infinite;
+    }
+    @keyframes twCaretPulse {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 0.28; transform: scale(0.76); }
+    }
+
+    /* 回复底部操作栏（绝对没有“本轮搜索来源”） */
+    .reply-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      color: #5c7384;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 240ms ease, transform 240ms var(--ease-apple);
+    }
+    .reply-actions.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .reply-act-btn {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      color: inherit;
+      cursor: pointer;
+    }
+    .reply-act-btn:hover { background: #f1f5f7; color: var(--blue); }
+
+    /* 底部学习室输入框（仅视觉锚定） */
+    .composer-dock {
+      padding: 8px 12px 14px;
+      background: linear-gradient(to top, #fff 82%, rgba(255,255,255,0));
+      flex: none;
+    }
+    .composer-box {
+      border: 1px solid #d9e2e8;
+      border-radius: 8px 8px 24px 24px;
+      background: rgba(246, 249, 251, 0.9);
+      padding: 9px 10px 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 6px 18px rgba(24, 42, 60, 0.06);
+    }
+    .composer-placeholder {
+      font-size: 13.5px;
+      color: #7a8f9e;
+    }
+    .send-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: #203445;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    /* 右侧方案对照面板 */
+    .compare-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .info-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 4px 14px rgba(24, 42, 60, 0.04);
+    }
+    .info-card h2 {
+      margin: 0 0 10px;
+      font: 700 15px/1.35 var(--sans-font);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .info-card h2 .tag {
+      font: 600 11px/1.2 var(--sans-font);
+      background: var(--blue-soft);
+      color: var(--blue);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .check-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #31495b;
+    }
+    .check-list li {
+      position: relative;
+      padding-left: 18px;
+    }
+    .check-list li::before {
+      content: '✓';
+      position: absolute;
+      left: 0;
+      top: 0;
+      font-weight: 800;
+      color: var(--blue);
+    }
+
+    .scheme-grid {
+      display: grid;
+      gap: 9px;
+    }
+    .scheme-item {
+      border: 1px solid #dbe4ea;
+      border-radius: 8px;
+      padding: 11px 13px;
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+    }
+    .scheme-item:hover { border-color: #9cb6c8; background: #fafcfd; }
+    .scheme-item.is-selected {
+      border-color: var(--blue);
+      background: #f3f8fc;
+      box-shadow: 0 0 0 1px rgba(37, 85, 122, 0.14);
+    }
+    .scheme-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .scheme-head strong {
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    .badge-rec {
+      font: 700 10.5px/1.2 var(--sans-font);
+      color: #fff;
+      background: var(--red);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .badge-spec {
+      font: 600 10.5px/1.2 var(--sans-font);
+      color: var(--blue);
+      background: #e7f0f6;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .scheme-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #4b6374;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .study-process, .study-process *, .study-thought-wrap, .tw-a-chunk, .tw-b-chunk, .tw-c-pulse, .tw-caret {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="review-bar">
+    <div class="review-brand">
+      <span class="slash-r"></span><span class="slash-b"></span>
+      <span>学习室 · 思考折叠与打字机预览</span>
+    </div>
+
+    <div class="ctrl-group">
+      <button class="pill-btn is-primary" id="btnReplayFull">▶ 完整流程回放</button>
+      <button class="pill-btn" id="btnReplayAnswer">↻ 仅重播正文打字机</button>
+      <button class="pill-btn" id="btnToggleProcess">⇅ 测试大思考折叠/展开</button>
+      <button class="pill-btn is-warn" id="btnSlowMo" aria-pressed="false">0.3× 慢放检查</button>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">网络节奏</span>
+      <button class="pill-btn is-active" data-pace="burst">真实突发包</button>
+      <button class="pill-btn" data-pace="steady">常速</button>
+      <button class="pill-btn" data-pace="fast">极速 (110字/s)</button>
+    </div>
+
+    <div class="metrics-bar" id="metricsBar">
+      <span>方案 <b id="mScheme">A</b></span>
+      <span>积压 <b id="mBacklog">0</b> 字</span>
+      <span>活跃节点 <b id="mNodes">0</b></span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 手机学习室画布 -->
+    <section class="phone-frame" aria-label="手机学习室预览">
+      <div class="phone-status">
+        <span>20:32</span>
+        <span>5G · 94%</span>
+      </div>
+      <div class="room-header">
+        <button class="hdr-icon" type="button" aria-label="返回">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="room-title"><i></i><span>量子纠缠与贝尔不等式</span><i></i></div>
+        <button class="hdr-icon" type="button" aria-label="更多">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+        </button>
+      </div>
+
+      <div class="chat-scroll" id="chatScroll">
+        <div class="user-msg">
+          <div class="user-bubble">
+            查一下 2022 年诺贝尔物理学奖的贝尔不等式实验，再用直观的方式帮我讲清楚为什么它排除了“定域隐变量”？
+          </div>
+        </div>
+
+        <article class="assistant-msg" id="assistantMsg">
+          <!-- 最大思考过程卡片 -->
+          <section class="study-process" id="studyProcess" aria-label="回答过程">
+            <button type="button" class="study-process-head" id="processHeadBtn" data-phase="thinking" aria-expanded="true">
+              <span class="glyph-slot" id="glyphSlot">
+                <thinking-glyph data-model="deepseek" playing="" class="study-thinking-glyph"></thinking-glyph>
+              </span>
+              <span class="study-process-title" id="processTitle">正在思考</span>
+              <time id="processTime">0.0 秒</time>
+              <svg class="study-process-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+
+            <div class="study-process-wrap" id="processWrap">
+              <div class="study-process-clip">
+                <div class="study-steps" id="studySteps"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 最终正文回答区（无末尾“本轮搜索来源”） -->
+          <div class="answer-body" id="answerBody"></div>
+
+          <!-- 回复底部操作栏 -->
+          <div class="reply-actions" id="replyActions" aria-label="回答操作">
+            <button class="reply-act-btn" type="button" title="复制">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button class="reply-act-btn" type="button" title="重新生成">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <button class="reply-act-btn" type="button" title="创建分支">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+            </button>
+            <button class="reply-act-btn" type="button" title="回答信息">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
+            <button class="reply-act-btn" type="button" title="更多操作">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div class="composer-dock">
+        <div class="composer-box">
+          <span class="composer-placeholder">继续追问贝尔不等式…</span>
+          <button class="send-circle" type="button" aria-label="发送">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧审阅与打字机对比选择面板 -->
+    <aside class="compare-panel">
+      <div class="info-card">
+        <h2>本次改进核对项 <span class="tag">5 项全覆盖</span></h2>
+        <ul class="check-list">
+          <li><strong>输出正文时自动折叠大思考</strong>：第 2 段思考结束后刚进入正文，最外层思考卡片自动丝滑收起为紧凑胶囊。</li>
+          <li><strong>单段思考固定视窗 + 结束即折叠</strong>：活跃思考锁定 144px 固定窗口自动滚底（上滑暂停并显示「回到最新」），这段思考一结束立刻自动折叠。</li>
+          <li><strong>彻底去掉正文末尾「本轮搜索来源」</strong>：检索来源只留在思考过程步骤卡片与回复更多菜单里，正文下方保持干净。</li>
+          <li><strong>大思考丝滑双轴折叠动效</strong>：用实测 <code>max-width</code> + 锁定内部宽 <code>--open-w</code> + <code>grid-template-rows</code> + GPU 图标缩放，收缩宽度时内部文字零折行抖动（可点顶部「0.3× 慢放检查」细看）。</li>
+          <li><strong>四款打字机动效横向实测</strong>：在真实不均匀 SSE 突发包下对比速度、观感与移动端性能开销。</li>
+        </ul>
+      </div>
+
+      <div class="info-card">
+        <h2>打字机动效方案选择 <span class="tag">点击即重播对比</span></h2>
+        <div class="scheme-grid" id="schemeGrid">
+          <div class="scheme-item is-selected" data-scheme="A">
+            <div class="scheme-head">
+              <strong>A · 柔雾渐显流（仿 ChatGPT 桌面端）</strong>
+              <span class="badge-rec">推荐 · 最均衡</span>
+            </div>
+            <p class="scheme-desc">弹性 rAF 令牌缓冲（~110ms 追平）+ 新落墨词块 230ms 纯 GPU <code>opacity</code> 柔和浮现 + 极简呼吸圆点；动画完即合并回静态文本。零 <code>blur</code>，手机 120Hz 丝滑不掉帧，兼顾高级感与高速输出。</p>
+          </div>
+
+          <div class="scheme-item" data-scheme="B">
+            <div class="scheme-head">
+              <strong>B · 微焦淡入流（Streamdown 风格）</strong>
+              <span class="badge-spec">电影聚焦感</span>
+            </div>
+            <p class="scheme-desc">弹性 rAF 缓冲 + 新词块 270ms <code>opacity + blur(2.6px→0)</code> 光学聚焦显影。桌面观感极佳；高吞吐下已内置活跃模糊节点上限保护，防止手机 GPU 过载。</p>
+          </div>
+
+          <div class="scheme-item" data-scheme="C">
+            <div class="scheme-head">
+              <strong>C · 尾段柔光遮罩（零拆节点）</strong>
+              <span class="badge-spec">极致省开销</span>
+            </div>
+            <p class="scheme-desc">不拆任何 <code>&lt;span&gt;</code>，纯文本流配合末尾活跃段底部柔和渐变遮罩推进。DOM 节点零增长、100% 保留原始字距，但在单行末端颗粒度不如 A/B 细腻。</p>
+          </div>
+
+          <div class="scheme-item" data-scheme="D">
+            <div class="scheme-head">
+              <strong>D · 极速顺滑直出（帧节流 + 圆点）</strong>
+              <span class="badge-spec">零等待最快</span>
+            </div>
+            <p class="scheme-desc">无字块渐显，仅用弹性 rAF 把不均匀网络包平滑摊到每帧并配呼吸尾标。最跟手、适合 100+ tok/s 极速模型，但缺少柔和浮现的阅读韵律。</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./study-thinking-motion.js"></script>
+  <script>
+    const DEEPSEEK_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" xmlns="http://www.w3.org/2000/svg"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/></svg>`;
+    const SEARCH_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+    const CHEVRON_DOWN = `<svg class="study-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+    const CHEVRON_RIGHT = `<svg class="study-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+
+    const THOUGHT_1 = [
+      "用户想了解两件事：第一，确认 2022 年诺贝尔物理学奖中关于贝尔不等式实验的获奖人与代表实验；第二，用直观、无需繁琐算符推导的方式讲清楚为什么违背贝尔不等式能排除“定域隐变量”。",
+      "先快速核实 2022 年诺贝尔物理学奖三位得主（Alain Aspect、John F. Clauser、Anton Zeilinger）各自实验的时间线与核心漏洞修补：1972 年 Clauser 的 CHSH 检验、1982 年 Aspect 的快速切换偏振器修补定域性漏洞，以及 Zeilinger 团队在纠缠态操控与无漏洞实验中的贡献。",
+      "为了保证年份、获奖理由原文和 CHSH 上界数字（经典上限 2，量子力学预言 2√2 ≈ 2.828）准确无误，先执行一次网页检索核对官方颁奖词。"
+    ].join("\n\n");
+
+    const THOUGHT_2 = [
+      "已核实 2022 年诺贝尔物理学奖官方颁奖词：获奖者为 Alain Aspect、John F. Clauser 与 Anton Zeilinger，表彰“用纠缠光子开展实验，确立贝尔不等式的违背并开创量子信息科学”。",
+      "接下来组织直觉化讲解：用「拆开前就写好答案的双人密封信封（定域隐变量）」作为核心类比。如果一对光子像装进信封的硬币，提前约定好三个角度的测量答案，无论怎么配表，三个角度里至少有两个角度答案相同，因此相关度总和严格逃不出经典上限 2。",
+      "而实验室测出的关联值稳定接近 2.828，直接把“提前写好说明书且不超光速串通”的经典模型堵死。结构上先用简短一段给出来源核实的获奖脉络，再用三步类比讲透，最后给一段极简 Python 蒙特卡洛验算代码帮助理解。"
+    ].join("\n\n");
+
+    const SOURCES = [
+      { host: "nobelprize.org", badge: "N", title: "The Nobel Prize in Physics 2022 — Press Release", snippet: "Alain Aspect, John F. Clauser and Anton Zeilinger for experiments with entangled photons, establishing the violation of Bell inequalities." },
+      { host: "aps.org", badge: "A", title: "Aspect et al. (1982): Experimental Test of Bell's Inequalities Using Time-Varying Analyzers", snippet: "Switching polarizer orientation while photons are in flight closes the locality loophole." },
+      { host: "nature.com", badge: "N", title: "Loophole-free Bell inequality violation using electron spins & photons", snippet: "Simultaneously closing both the detection and locality loopholes confirms quantum predictions." },
+      { host: "plato.stanford.edu", badge: "S", title: "Bell's Theorem — Stanford Encyclopedia of Philosophy", snippet: "CHSH inequality sets a strict upper bound S ≤ 2 for any local hidden-variable theory." },
+      { host: "quantamagazine.org", badge: "Q", title: "How Bell's Theorem Proved 'Spooky Action at a Distance' Is Real", snippet: "An intuitive walkthrough of local realism, hidden instructions, and the 2√2 Tsirelson bound." },
+      { host: "zh.wikipedia.org", badge: "维", title: "贝尔定理与 CHSH 不等式", snippet: "经典定域实在论满足 |S| ≤ 2，而量子力学纠缠态在特定夹角下可达 2√2 ≈ 2.828。" }
+    ];
+
+    // 结构化正文块（模拟真实 Markdown 流式渲染：标题、段落、加粗、列表、行内代码、代码块）
+    const ANSWER_BLOCKS = [
+      { type: "h3", text: "一、2022 年诺贝尔物理学奖的三个里程碑" },
+      { type: "p", text: "2022 年诺贝尔物理学奖授予了 **John F. Clauser**、**Alain Aspect** 和 **Anton Zeilinger**，表彰他们用纠缠光子实验证实了贝尔不等式的违背，并开创了量子信息科学：" },
+      { type: "ul", items: [
+        "**Clauser（1972）**：把贝尔的理论改写成可测的 `CHSH` 不等式，首次在实验室测出违背经典上限的结果。",
+        "**Aspect（1982）**：在光子飞行的十亿分之一秒内高速随机切换偏振角度，堵上了测量装置提前“串通”的**定域性漏洞**。",
+        "**Zeilinger（1997 起）**：发展出多光子纠缠、量子隐形传态与星地级大尺度检验，让纠缠真正走向工程应用。"
+      ]},
+      { type: "h3", text: "二、用「密封信封」秒懂为何排除定域隐变量" },
+      { type: "p", text: "爱因斯坦当年怀疑：一对纠缠光子并没有什么“超距心灵感应”，而是像分开的两只手套——**早在分开那一刻，盒子里就藏好了固定答案**（也就是**隐变量**），而且一边测量时不可能超光速通知另一边（**定域性**）。" },
+      { type: "p", text: "约翰·贝尔发现，只要这俩假设同时成立，测量结果就必须遵守一道“算术天花板”。想象你给两位无法通信的队友各发一张秘密指令表，上面提前写死了在 `0° / 45° / 90°` 三个角度下各自该亮红灯还是蓝灯。无论你们怎么精心设计表格，在 CHSH 组合计分下，经典策略的得分绝不可能超过 **`S ≤ 2`**。" },
+      { type: "p", text: "但量子力学预言、并且三位诺奖得主在实验室反复测出的分数稳定落在 **`S ≈ 2.828`（即 2√2）**——远高于任何提前写好剧本所能达到的极限。这意味着：**大自然在测量之前并没有把确定答案藏在局部信封里**。" },
+      { type: "pre", text: "# 任意定域隐变量策略（提前固定 ±1 答案）的 CHSH 得分\nfor a1, a2, b1, b2 in itertools.product([-1, 1], repeat=4):\n    S = a1*b1 + a1*b2 + a2*b1 - a2*b2\n    assert abs(S) <= 2   # 永远跨不过 2，而量子实验测得 2.828" }
+    ];
+
+    /* =========================================================================
+       状态与容器引用
+       ========================================================================= */
+    const state = {
+      scheme: "A",       // A | B | C | D
+      pace: "burst",     // burst | steady | fast
+      slowMo: false,
+      runToken: 0,
+      processOpen: true,
+      userToggledProcess: false,
+      selectedSource: 0,
+      thinkingMs: 0
+    };
+
+    const $ = id => document.getElementById(id);
+    const processEl = $("studyProcess");
+    const processHeadBtn = $("processHeadBtn");
+    const glyphSlot = $("glyphSlot");
+    const processTitle = $("processTitle");
+    const processTime = $("processTime");
+    const studySteps = $("studySteps");
+    const answerBody = $("answerBody");
+    const replyActions = $("replyActions");
+    const chatScroll = $("chatScroll");
+
+    /* 动态测量展开宽与紧凑收起宽，确保 max-width 双轴平滑过渡零跳变 */
+    function syncProcessMetrics() {
+      const parentW = processEl.parentElement.clientWidth || 361;
+      processEl.style.setProperty("--open-w", parentW + "px");
+      // 计算紧凑态理想宽度（根据当前文案长度），避免任何裁剪或留白过大
+      const phase = processHeadBtn.dataset.phase;
+      const closedW = phase === "done" ? 174 : 186;
+      processEl.style.setProperty("--closed-w", Math.min(parentW, closedW) + "px");
+    }
+    new ResizeObserver(syncProcessMetrics).observe(processEl.parentElement);
+
+    function setProcessOpen(next, fromUser = false) {
+      if (fromUser) state.userToggledProcess = true;
+      state.processOpen = next;
+      syncProcessMetrics();
+      processEl.classList.toggle("is-closed", !next);
+      processHeadBtn.setAttribute("aria-expanded", String(next));
+    }
+
+    function setProcessPhase(phase, elapsedSec) {
+      processHeadBtn.dataset.phase = phase;
+      const playing = phase !== "done";
+      const glyph = glyphSlot.querySelector("thinking-glyph");
+      if (glyph) {
+        if (playing) glyph.setAttribute("playing", "");
+        else glyph.removeAttribute("playing");
+      }
+      const labels = { thinking: "正在思考", tool: "调用工具", done: "思考了" };
+      processTitle.textContent = labels[phase] || "思考了";
+      if (elapsedSec !== undefined) {
+        processTime.textContent = elapsedSec.toFixed(1) + " 秒";
+      }
+      syncProcessMetrics();
+    }
+
+    processHeadBtn.addEventListener("click", () => {
+      setProcessOpen(!state.processOpen, true);
+    });
+
+    /* 创建单段思考步骤（含固定视窗 + 自动滚底 + 上滑暂停 + 结束丝滑折叠） */
+    function createThoughtStep(stepIndex) {
+      const wrap = document.createElement("div");
+      wrap.className = "study-step";
+      wrap.innerHTML = `
+        <button type="button" class="study-step-action" aria-expanded="true">
+          <span class="study-step-axis">${DEEPSEEK_ICON}</span>
+          <span class="step-label">正在思考</span>
+          ${CHEVRON_DOWN}
+        </button>
+        <div class="study-thought-wrap">
+          <div class="study-thought-clip">
+            <div class="study-thought-box">
+              <div class="study-thought-scroll is-live" tabindex="0" aria-label="思考内容"></div>
+              <button type="button" class="follow-latest-btn" hidden>↓ 回到最新</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const btn = wrap.querySelector(".study-step-action");
+      const labelEl = wrap.querySelector(".step-label");
+      const thoughtWrap = wrap.querySelector(".study-thought-wrap");
+      const scrollEl = wrap.querySelector(".study-thought-scroll");
+      const followBtn = wrap.querySelector(".follow-latest-btn");
+
+      let open = true;
+      let live = true;
+      let following = true;
+      let lastScrollTop = 0;
+
+      function setOpen(next) {
+        open = next;
+        btn.setAttribute("aria-expanded", String(next));
+        thoughtWrap.classList.toggle("is-collapsed", !next);
+      }
+
+      btn.addEventListener("click", () => setOpen(!open));
+
+      function pauseFollow() {
+        if (!live || scrollEl.scrollHeight <= scrollEl.clientHeight + 2) return;
+        following = false;
+        followBtn.hidden = false;
+      }
+      function resumeFollow() {
+        following = true;
+        followBtn.hidden = true;
+        scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: "smooth" });
+      }
+      scrollEl.addEventListener("wheel", e => { if (e.deltaY < 0) pauseFollow(); }, { passive: true });
+      scrollEl.addEventListener("scroll", () => {
+        if (live && following && scrollEl.scrollTop < lastScrollTop - 2) pauseFollow();
+        else if (!following && scrollEl.scrollHeight - scrollEl.clientHeight - scrollEl.scrollTop < 6) {
+          following = true;
+          followBtn.hidden = true;
+        }
+        lastScrollTop = scrollEl.scrollTop;
+      }, { passive: true });
+      followBtn.addEventListener("click", resumeFollow);
+
+      studySteps.appendChild(wrap);
+
+      return {
+        appendChunk(text) {
+          // 按段落安全写入思考窗，带柔和淡入
+          const parts = text.split("\n\n");
+          let p = scrollEl.lastElementChild;
+          if (!p) { p = document.createElement("p"); scrollEl.appendChild(p); }
+          parts.forEach((seg, idx) => {
+            if (idx > 0) {
+              p = document.createElement("p");
+              scrollEl.appendChild(p);
+            }
+            if (seg) {
+              const span = document.createElement("span");
+              span.className = "tw-a-chunk";
+              span.textContent = seg;
+              p.appendChild(span);
+            }
+          });
+          if (following) {
+            scrollEl.scrollTop = scrollEl.scrollHeight;
+            lastScrollTop = scrollEl.scrollTop;
+          }
+        },
+        finish(durationSec) {
+          live = false;
+          followBtn.hidden = true;
+          scrollEl.classList.remove("is-live");
+          scrollEl.classList.add("is-review");
+          labelEl.textContent = `思考了 ${durationSec.toFixed(1)} 秒`;
+          // 单段思考一结束，立刻自动丝滑折叠！
+          setOpen(false);
+        },
+        setFullInstant(fullText, durationSec) {
+          scrollEl.innerHTML = fullText.split("\n\n").map(t => `<p>${t}</p>`).join("");
+          this.finish(durationSec);
+        }
+      };
+    }
+
+    /* 创建搜索步骤（左缘对齐编号 + 右侧堆叠卡片双向联动） */
+    function createSearchStep() {
+      const wrap = document.createElement("div");
+      wrap.className = "study-step";
+      wrap.innerHTML = `
+        <button type="button" class="study-step-action">
+          <span class="study-step-axis">${SEARCH_ICON}</span>
+          <span>搜索网页：2022 诺贝尔物理学奖 贝尔不等式 CHSH 实验</span>
+          <small>${SOURCES.length} 条结果</small>
+          ${CHEVRON_RIGHT}
+        </button>
+        <div class="study-linked-sources">
+          <div class="study-source-index" role="listbox" aria-label="网页来源列表"></div>
+          <div class="study-source-deck" aria-label="网页预览卡片"></div>
+        </div>
+      `;
+      const indexEl = wrap.querySelector(".study-source-index");
+      const deckEl = wrap.querySelector(".study-source-deck");
+
+      let selected = 0;
+      function renderSelection() {
+        indexEl.querySelectorAll(".study-source-choice").forEach((el, i) => {
+          el.classList.toggle("is-selected", i === selected);
+        });
+        deckEl.querySelectorAll(".study-source-card").forEach((card, i) => {
+          const d = i - selected;
+          const a = Math.abs(d);
+          const x = Math.sign(d) * (Math.min(a, 1) * 18 + Math.min(Math.max(0, a - 1), 1) * 8);
+          const s = 1 - Math.min(a, 2) * 0.09;
+          card.style.transform = `translateX(${x}%) scale(${s})`;
+          card.style.zIndex = String(100 - Math.round(a * 10));
+          card.style.opacity = a > 2 ? "0" : String(1 - a * 0.22);
+          card.style.pointerEvents = a === 0 ? "auto" : "auto";
+        });
+      }
+
+      SOURCES.forEach((src, i) => {
+        const choice = document.createElement("div");
+        choice.className = "study-source-choice" + (i === 0 ? " is-selected" : "");
+        choice.innerHTML = `
+          <span class="study-source-ordinal">${i + 1}</span>
+          <span class="study-site-badge">${src.badge}</span>
+          <span class="study-source-title"><strong>${src.title}</strong><small>${src.host}</small></span>
+        `;
+        choice.addEventListener("click", () => { selected = i; renderSelection(); });
+        indexEl.appendChild(choice);
+
+        const card = document.createElement("div");
+        card.className = "study-source-card";
+        card.innerHTML = `
+          <div class="card-host"><span class="study-site-badge">${src.badge}</span><span>${src.host}</span></div>
+          <div class="card-title">${src.title}</div>
+          <div class="card-snippet">${src.snippet}</div>
+        `;
+        card.addEventListener("click", () => {
+          selected = i === selected ? (selected + 1) % SOURCES.length : i;
+          renderSelection();
+          indexEl.children[selected]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+        deckEl.appendChild(card);
+      });
+
+      renderSelection();
+      studySteps.appendChild(wrap);
+      return wrap;
+    }
+
+    /* =========================================================================
+       核心亮点 4：四款打字机引擎（弹性 rAF 缓冲 + 不均匀 SSE 模拟 + Markdown 增量）
+       ========================================================================= */
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    /* 把简单行内 Markdown (**bold** / `code`) 解析为静态安全片段，供增量打字器平滑推进 */
+    function flattenBlocksToStreamOps(blocks) {
+      const ops = [];
+      blocks.forEach((b, bi) => {
+        if (b.type === "h3" || b.type === "p" || b.type === "pre") {
+          ops.push({ kind: "open", tag: b.type, blockIdx: bi });
+          ops.push(...tokenizeInline(b.text, b.type === "pre"));
+          ops.push({ kind: "close" });
+        } else if (b.type === "ul") {
+          ops.push({ kind: "open", tag: "ul", blockIdx: bi });
+          b.items.forEach(item => {
+            ops.push({ kind: "open", tag: "li" });
+            ops.push(...tokenizeInline(item, false));
+            ops.push({ kind: "close" });
+          });
+          ops.push({ kind: "close" });
+        }
+      });
+      return ops;
+    }
+
+    function tokenizeInline(str, isCode) {
+      if (isCode) {
+        // 代码按字符/行块流式输出
+        return [{ kind: "text", text: str, style: "plain" }];
+      }
+      const out = [];
+      const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      let last = 0, m;
+      while ((m = re.exec(str))) {
+        if (m.index > last) out.push({ kind: "text", text: str.slice(last, m.index), style: "plain" });
+        const raw = m[0];
+        if (raw.startsWith("**")) out.push({ kind: "text", text: raw.slice(2, -2), style: "strong" });
+        else out.push({ kind: "text", text: raw.slice(1, -1), style: "code" });
+        last = re.lastIndex;
+      }
+      if (last < str.length) out.push({ kind: "text", text: str.slice(last), style: "plain" });
+      return out;
+    }
+
+    /* 将完整流切分成模拟网络 SSE 到达事件（真实不均匀突发 / 常速 / 极速） */
+    function buildUnitQueue(blocks) {
+      const ops = flattenBlocksToStreamOps(blocks);
+      const units = [];
+      for (const op of ops) {
+        if (op.kind !== "text") {
+          units.push(op);
+          continue;
+        }
+        // 拆成自然可读原子（中文单字或英文整词，便于任意网络突发切片）
+        const chars = Array.from(op.text);
+        let i = 0;
+        while (i < chars.length) {
+          if (/[A-Za-z0-9._-]/.test(chars[i])) {
+            let w = chars[i++];
+            while (i < chars.length && /[A-Za-z0-9._-]/.test(chars[i])) w += chars[i++];
+            units.push({ kind: "atom", text: w, style: op.style });
+          } else {
+            units.push({ kind: "atom", text: chars[i++], style: op.style });
+          }
+        }
+      }
+      return units;
+    }
+
+    async function streamAnswer(token) {
+      answerBody.innerHTML = "";
+      replyActions.classList.remove("is-visible");
+      $("mScheme").textContent = state.scheme;
+
+      const units = buildUnitQueue(ANSWER_BLOCKS);
+      const arrived = [];
+      let networkDone = false;
+      let cursor = 0;
+
+      // 启动模拟 SSE 网络推送协程
+      (async () => {
+        let idx = 0;
+        while (idx < units.length && token === state.runToken) {
+          let batch = 1, delay = 22;
+          if (state.pace === "burst") {
+            // 真实大模型 SSE：偶发短卡顿 + 突发 3~14 个原子
+            const spike = Math.random() < 0.22;
+            delay = spike ? (75 + Math.random() * 95) : (16 + Math.random() * 32);
+            batch = spike ? (5 + Math.floor(Math.random() * 10)) : (1 + Math.floor(Math.random() * 4));
+          } else if (state.pace === "steady") {
+            delay = 24;
+            batch = 2;
+          } else {
+            // 极速 110+ 字/s
+            delay = 16;
+            batch = 5;
+          }
+          for (let k = 0; k < batch && idx < units.length; k++) {
+            arrived.push(units[idx++]);
+          }
+          await sleep(delay * (state.slowMo ? 2.2 : 1));
+        }
+        networkDone = true;
+      })();
+
+      // DOM 增量构建状态
+      const stack = [answerBody];
+      let activeStyleNode = null;
+      let activeStyleKey = "plain";
+      let activeBlockEl = null;
+      let caret = document.createElement("span");
+      caret.className = "tw-caret";
+      let activeAnimatedSpans = 0;
+
+      // 弹性 rAF 速率控制
+      let lastT = performance.now();
+      let credit = 0;
+      let emaRate = state.pace === "fast" ? 95 : 42;
+      let prevArrived = 0;
+
+      function placeCaret(parent) {
+        if (state.scheme === "A" || state.scheme === "D") {
+          if (caret.parentNode !== parent || parent.lastChild !== caret) {
+            parent.appendChild(caret);
+          }
+        } else if (caret.parentNode) {
+          caret.remove();
+        }
+      }
+
+      function appendTextWithScheme(parent, text) {
+        if (!text) return;
+        if (caret.parentNode === parent) caret.remove();
+
+        if (state.scheme === "A") {
+          const span = document.createElement("span");
+          span.className = "tw-a-chunk";
+          span.textContent = text;
+          activeAnimatedSpans++;
+          span.addEventListener("animationend", () => {
+            activeAnimatedSpans = Math.max(0, activeAnimatedSpans - 1);
+            // 动画完毕立即合并回静态文本节点，零 DOM 膨胀！
+            if (!span.isConnected) return;
+            const prev = span.previousSibling;
+            if (prev && prev.nodeType === Node.TEXT_NODE) {
+              prev.appendData(span.textContent || "");
+              span.remove();
+            } else {
+              span.replaceWith(document.createTextNode(span.textContent || ""));
+            }
+          }, { once: true });
+          parent.appendChild(span);
+          placeCaret(parent);
+        } else if (state.scheme === "B") {
+          const span = document.createElement("span");
+          // 并发 blur 上限保护（超过 16 个活跃节点自动退化为纯 opacity 保帧率）
+          span.className = activeAnimatedSpans < 16 ? "tw-b-chunk" : "tw-a-chunk";
+          span.textContent = text;
+          activeAnimatedSpans++;
+          span.addEventListener("animationend", () => {
+            activeAnimatedSpans = Math.max(0, activeAnimatedSpans - 1);
+            if (!span.isConnected) return;
+            const prev = span.previousSibling;
+            if (prev && prev.nodeType === Node.TEXT_NODE) {
+              prev.appendData(span.textContent || "");
+              span.remove();
+            } else {
+              span.replaceWith(document.createTextNode(span.textContent || ""));
+            }
+          }, { once: true });
+          parent.appendChild(span);
+        } else if (state.scheme === "C") {
+          // 零 span 拆分：直接追加文本节点，由活跃块底部渐变柔光遮罩表现流式推进
+          const last = parent.lastChild;
+          if (last && last.nodeType === Node.TEXT_NODE) last.appendData(text);
+          else parent.appendChild(document.createTextNode(text));
+        } else {
+          // D：极速顺滑直出 + 呼吸尾标
+          const last = parent.lastChild;
+          if (last && last.nodeType === Node.TEXT_NODE) last.appendData(text);
+          else parent.appendChild(document.createTextNode(text));
+          placeCaret(parent);
+        }
+      }
+
+      return new Promise(resolve => {
+        function frame(now) {
+          if (token !== state.runToken) return resolve();
+          const dt = Math.min(64, Math.max(4, now - lastT)) / 1000;
+          lastT = now;
+
+          const newlyArrived = arrived.length - prevArrived;
+          if (newlyArrived > 0) {
+            const inst = newlyArrived / Math.max(dt, 0.016);
+            emaRate = emaRate * 0.82 + inst * 0.18;
+            prevArrived = arrived.length;
+          }
+
+          const backlog = arrived.length - cursor;
+          $("mBacklog").textContent = String(backlog);
+          $("mNodes").textContent = String(activeAnimatedSpans);
+
+          if (backlog > 0) {
+            // 弹性缓冲目标：~110ms 延迟追平，网络结束后快速清零收尾
+            const targetLag = networkDone ? 0 : emaRate * 0.11;
+            const speed = Math.max(18, emaRate + (backlog - targetLag) / (networkDone ? 0.09 : 0.18));
+            credit += dt * speed * (state.slowMo ? 0.35 : 1);
+            const take = Math.min(backlog, Math.max(1, Math.floor(credit)));
+            credit = Math.max(0, credit - take);
+
+            let textBuf = "";
+            let bufParent = null;
+            const flushBuf = () => {
+              if (textBuf && bufParent) {
+                appendTextWithScheme(bufParent, textBuf);
+                textBuf = "";
+              }
+            };
+
+            for (let i = 0; i < take; i++) {
+              const item = arrived[cursor++];
+              if (item.kind === "open") {
+                flushBuf();
+                activeStyleNode = null;
+                activeStyleKey = "plain";
+                if (activeBlockEl && state.scheme === "C") {
+                  activeBlockEl.classList.remove("tw-c-active");
+                }
+                const el = document.createElement(item.tag);
+                if (state.scheme === "C" && item.tag !== "ul") {
+                  el.classList.add("tw-c-active", "tw-c-pulse");
+                  activeBlockEl = el;
+                }
+                stack[stack.length - 1].appendChild(el);
+                stack.push(el);
+              } else if (item.kind === "close") {
+                flushBuf();
+                activeStyleNode = null;
+                activeStyleKey = "plain";
+                const popped = stack.pop();
+                if (popped && state.scheme === "C") popped.classList.remove("tw-c-active");
+              } else if (item.kind === "atom") {
+                const container = stack[stack.length - 1];
+                if (item.style !== activeStyleKey) {
+                  flushBuf();
+                  activeStyleKey = item.style;
+                  if (item.style === "plain") {
+                    activeStyleNode = null;
+                  } else {
+                    const node = document.createElement(item.style === "strong" ? "strong" : "code");
+                    if (item.style === "code") node.className = "inline-code";
+                    container.appendChild(node);
+                    activeStyleNode = node;
+                  }
+                }
+                bufParent = activeStyleNode || container;
+                textBuf += item.text;
+              }
+            }
+            flushBuf();
+
+            // 自动温和滚动保持新行在视野内
+            const gap = chatScroll.scrollHeight - chatScroll.clientHeight - chatScroll.scrollTop;
+            if (gap > 2 && gap < 180) {
+              chatScroll.scrollTop += gap * 0.28;
+            }
+          }
+
+          if (networkDone && cursor >= arrived.length) {
+            if (caret.parentNode) caret.remove();
+            if (activeBlockEl) activeBlockEl.classList.remove("tw-c-active");
+            $("mBacklog").textContent = "0";
+            replyActions.classList.add("is-visible");
+            return resolve();
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    /* 完整一轮：思考1(固定窗) → 结束自动折叠 → 搜索网页 → 思考2(固定窗) → 结束自动折叠 → 进入正文自动折叠大思考 → 流式正文 */
+    async function replayFull() {
+      const token = ++state.runToken;
+      state.userToggledProcess = false;
+      studySteps.innerHTML = "";
+      answerBody.innerHTML = "";
+      replyActions.classList.remove("is-visible");
+      chatScroll.scrollTop = 0;
+
+      setProcessPhase("thinking", 0);
+      setProcessOpen(true, false);
+
+      // 阶段 1：第一段思考（固定 144px 窗口流式滚动）
+      const t1 = createThoughtStep(1);
+      const t1Start = performance.now();
+      const t1Chars = Array.from(THOUGHT_1);
+      let i = 0;
+      while (i < t1Chars.length && token === state.runToken) {
+        const chunkLen = 3 + Math.floor(Math.random() * 6);
+        t1.appendChunk(t1Chars.slice(i, i + chunkLen).join(""));
+        i += chunkLen;
+        const sec = (performance.now() - t1Start) / 1000;
+        setProcessPhase("thinking", sec);
+        await sleep((38 + Math.random() * 26) * (state.slowMo ? 2.2 : 1));
+      }
+      if (token !== state.runToken) return;
+      const t1Dur = Math.max(2.6, (performance.now() - t1Start) / 1000);
+      await sleep(220 * (state.slowMo ? 2 : 1));
+      if (token !== state.runToken) return;
+      // 第 1 段思考结束 → 自动丝滑折叠！
+      t1.finish(t1Dur);
+
+      // 阶段 2：调用搜索网页工具（思考总秒数冻结！）
+      setProcessPhase("tool", t1Dur);
+      await sleep(320 * (state.slowMo ? 2 : 1));
+      if (token !== state.runToken) return;
+      createSearchStep();
+      await sleep(820 * (state.slowMo ? 2 : 1));
+      if (token !== state.runToken) return;
+
+      // 阶段 3：第二段思考（固定 144px 窗口流式滚动，秒数接续累加）
+      const t2 = createThoughtStep(2);
+      const t2Start = performance.now();
+      const t2Chars = Array.from(THOUGHT_2);
+      let j = 0;
+      while (j < t2Chars.length && token === state.runToken) {
+        const chunkLen = 4 + Math.floor(Math.random() * 6);
+        t2.appendChunk(t2Chars.slice(j, j + chunkLen).join(""));
+        j += chunkLen;
+        const sec = t1Dur + (performance.now() - t2Start) / 1000;
+        setProcessPhase("thinking", sec);
+        await sleep((34 + Math.random() * 24) * (state.slowMo ? 2.2 : 1));
+      }
+      if (token !== state.runToken) return;
+      const t2Dur = Math.max(2.2, (performance.now() - t2Start) / 1000);
+      const totalSec = t1Dur + t2Dur;
+      // 第 2 段思考结束 → 自动丝滑折叠！
+      t2.finish(t2Dur);
+      setProcessPhase("done", totalSec);
+
+      await sleep(200 * (state.slowMo ? 2.2 : 1));
+      if (token !== state.runToken) return;
+
+      // 阶段 4：即将输出最终正文 → 最外层大思考卡片自动丝滑折叠收起！
+      if (!state.userToggledProcess) {
+        setProcessOpen(false, false);
+      }
+
+      // 紧接着开始流式输出正文回答（正文末尾无“本轮搜索来源”）
+      await sleep(140 * (state.slowMo ? 2 : 1));
+      if (token !== state.runToken) return;
+      await streamAnswer(token);
+    }
+
+    async function replayAnswerOnly() {
+      const token = ++state.runToken;
+      // 如果步骤还没初始化，立即填入已完成的历史步骤并保持大思考折叠
+      if (!studySteps.children.length) {
+        const t1 = createThoughtStep(1);
+        t1.setFullInstant(THOUGHT_1, 3.1);
+        createSearchStep();
+        const t2 = createThoughtStep(2);
+        t2.setFullInstant(THOUGHT_2, 2.5);
+        setProcessPhase("done", 5.6);
+        setProcessOpen(false, false);
+      } else {
+        setProcessPhase("done", 5.6);
+        setProcessOpen(false, false);
+      }
+      await streamAnswer(token);
+    }
+
+    /* 控件绑定 */
+    $("btnReplayFull").addEventListener("click", replayFull);
+    $("btnReplayAnswer").addEventListener("click", replayAnswerOnly);
+    $("btnToggleProcess").addEventListener("click", () => {
+      if (!studySteps.children.length) {
+        const t1 = createThoughtStep(1);
+        t1.setFullInstant(THOUGHT_1, 3.1);
+        createSearchStep();
+        const t2 = createThoughtStep(2);
+        t2.setFullInstant(THOUGHT_2, 2.5);
+        setProcessPhase("done", 5.6);
+      }
+      setProcessOpen(!state.processOpen, true);
+    });
+
+    $("btnSlowMo").addEventListener("click", e => {
+      state.slowMo = !state.slowMo;
+      document.documentElement.style.setProperty("--motion-scale", state.slowMo ? "3.2" : "1");
+      e.currentTarget.classList.toggle("is-active", state.slowMo);
+      e.currentTarget.setAttribute("aria-pressed", String(state.slowMo));
+    });
+
+    document.querySelectorAll("[data-pace]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.pace = btn.dataset.pace;
+        document.querySelectorAll("[data-pace]").forEach(b => b.classList.toggle("is-active", b === btn));
+        replayAnswerOnly();
+      });
+    });
+
+    document.querySelectorAll(".scheme-item").forEach(item => {
+      item.addEventListener("click", () => {
+        state.scheme = item.dataset.scheme;
+        document.querySelectorAll(".scheme-item").forEach(el => el.classList.toggle("is-selected", el === item));
+        replayAnswerOnly();
+      });
+    });
+
+    // 初次进入自动播一遍完整流程
+    syncProcessMetrics();
+    replayFull();
+  </script>
+</body>
+</html>

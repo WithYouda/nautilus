@@ -354,8 +354,20 @@ class AiRunManager:
                         provider.hosted_image_event = state.recorder.observe
                     diagnostic.check = check_request
                     if continuation_source_run_id is None:
+                        pages = None
+                        if fallback := snapshot.get('auto_ocr_fallback'):
+                            pages = await self.conversations.material_ocr.transcribe_run(
+                                {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope,
+                                fallback, state.recorder, check_request, state.run_id)
+                            with self.conversations.database.transaction() as connection:
+                                updated = connection.execute("""UPDATE ai_run
+                                    SET config_snapshot_json=json_set(config_snapshot_json,'$.auto_ocr_pages',json(?))
+                                    WHERE id=? AND status='running'""", (json.dumps(pages, ensure_ascii=False), state.run_id))
+                                if not updated.rowcount:
+                                    raise asyncio.CancelledError()
                         messages = await asyncio.to_thread(attach_material_images, self.conversations.materials,
-                            {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request)
+                            {'id': state.identity_id}, 'conversation', state.conversation_id, frozen_scope, messages, check_request,
+                            transcripts=pages)
                     check_request()
                     if self.harness is not None and not search_enabled:
                         from .search_runtime import SearchToolset
@@ -596,7 +608,7 @@ class AiRunManager:
             title_config = replace(config, timeout_seconds=max(5, min(int(config.timeout_seconds), 30)), web_search=False)
             provider = build_provider(title_config, transport=self.transport)
             provider.diagnostics = diagnostic
-            prompt = self.conversations.build_title_prompt(inputs)
+            prompt = self.conversations.build_title_prompt(inputs, self.conversations.custom_prompt(row['identity_id'], 'title'))
             async with self._provider_slots:
                 async with asyncio.timeout(float(title_config.timeout_seconds)):
                     title = await provider.generate_text(

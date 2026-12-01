@@ -38,7 +38,14 @@ def hosted_target(service, owner, profile_id=None, record_id=None):
     if model is None:
         raise ConversationError('所选模型已不可用。')
     name = model['model_id']
-    route = service.connection_settings(profile).get('model_options', {}).get(name, {}).get('route') or {}
+    options = service.connection_settings(profile).get('model_options', {}).get(name, {})
+    model_type = options.get('type')
+    if not model_type:
+        model_type = ('image' if re.match(r'^(gpt-image|dall-e)', name, re.I)
+                      else 'embedding' if 'embedding' in name.lower() else 'chat')
+    if model_type != 'chat':
+        return record_id, []
+    route = options.get('route') or {}
     protocol = route.get('protocol') or service._protocol(profile, name)
     allowed = {'openai_responses': ['image_generation'], 'google': ['url_context']}
     return record_id, allowed.get(protocol, [])
@@ -60,7 +67,8 @@ def hosted_settings(service, owner, profile_id=None, record_id=None, update=None
                 raise ConversationError('此连接无法使用所选工具。')
             prefs = update
             service.credentials.set(f'hosted-model:{owner}:{record_id}', prefs.model_dump_json())
-        return {**prefs.model_dump(), 'available': available}
+        return {**prefs.model_dump(), 'image_generation': prefs.image_generation and 'image_generation' in available,
+                'url_context': prefs.url_context and 'url_context' in available, 'available': available}
 
 
 def store_generated_image(service, identity, scope_kind, scope_id, encoded):
@@ -154,7 +162,10 @@ def attach_hosted_tools(provider, conversations, owner, scope_id, check, message
     config = provider.config
     record_id = binding[1] if binding else None
     prefs = read_tools(conversations.credentials, owner, record_id)
-    if prefs.image_generation and config.provider_kind == 'openai_responses':
+    if not (prefs.image_generation or prefs.url_context):
+        return
+    _, available = hosted_target(conversations, owner, *binding)
+    if 'image_generation' in available and prefs.image_generation and config.provider_kind == 'openai_responses':
         provider.hosted_image_enabled = True
         provider.image_tool_model = prefs.image_model
 
@@ -165,7 +176,7 @@ def attach_hosted_tools(provider, conversations, owner, scope_id, check, message
             return f'\n\n{link}\n\n'
 
         provider.save_hosted_image = save
-    if prefs.url_context and config.provider_kind == 'google':
+    if 'url_context' in available and prefs.url_context and config.provider_kind == 'google':
         latest = next((m for m in reversed(messages) if m.get('role') == 'user'), {})
         provider.url_context = bool(re.search(r'https?://', str(latest.get('content', ''))))
 

@@ -103,7 +103,7 @@ def test_field_classification_is_explicit(settings_samples):
     learning, local = split_settings("learning-preferences:" + OWNER, settings_samples["learning-preferences"])
     assert learning == {"conflict_policy": "materials", "search": {"mode": "external"},
                         "teaching_mode": "adaptive", "teacher_display_name": "合成老师", "statistics_timezone": "Asia/Shanghai"}
-    assert set(local) == {"show_answer_metrics", "suggestion_model", "title_model", "search"}
+    assert set(local) == {"prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
     search, local = split_settings("search-settings:" + OWNER, settings_samples["search-settings"])
     assert search == {"result_size": 17, "max_requests": 5, "knowledge_max_requests": 6}
     assert set(local) == {"revision", "services", "selected_service_id", "timeout_seconds"}
@@ -163,6 +163,7 @@ def test_persona_model_history_uses_existing_allowlist_and_matches_local_layers_
     key = "persona-profiles:" + OWNER
     business, local = split_settings(key, original)
     assert CANARY not in json.dumps(business) and LOCAL_PATH not in json.dumps(business)
+    assert "historical-provider" not in json.dumps(business) and "timeout_seconds" not in json.dumps(business)
     assert business["profiles"][0]["versions"][0]["model"]["model_id"] == "synthetic-model"
     assert merge_settings(key, business, local) == original
     business["profiles"].reverse()
@@ -295,6 +296,9 @@ def test_model_history_cannot_hide_unclassified_fields_or_import_device_layers(s
     with pytest.raises(SyncSettingsCodecError):
         split_settings("persona-profiles:" + OWNER, original)
     clean_business, _ = split_settings("persona-profiles:" + OWNER, settings_samples["persona-profiles"])
+    for binding in ({"api_key": CANARY}, {"model_id": "overwrite-portable-history"}, {"layers": []}):
+        with pytest.raises(SyncSettingsCodecError):
+            merge_settings("persona-profiles:" + OWNER, clean_business, {"persona_model_bindings": {"p": {"1": binding}}})
     for overlay in ({"p": {"01": []}}, {"p": {"1": [{"api_key": CANARY}]}}, {"p": {"1": {}}}):
         with pytest.raises(SyncSettingsCodecError):
             merge_settings("persona-profiles:" + OWNER, clean_business, {"persona_model_layers": overlay})

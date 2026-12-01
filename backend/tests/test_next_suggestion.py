@@ -52,6 +52,7 @@ def test_independent_global_models_cache_versions_and_owner_boundary(tmp_path):
             model = client.post(f"/api/ai/providers/{provider['id']}/models/manual", json={'model_id': name, 'display_name': name}).json()['model']
             refs.append({'provider_profile_id': provider['id'], 'provider_model_id': model['id']})
         prefs = client.get('/api/preferences').json()
+        prefs['prompts'].update(title='自定义生成简短标题', suggestion='自定义后续消息建议', chat='自定义聊天开头')
         prefs.update(suggestion_model=refs[0], title_model=refs[1])
         assert client.put('/api/preferences', json=prefs).status_code == 200
         assert client.put('/api/preferences', json={**prefs, 'suggestion_model': {**refs[0], 'provider_model_id': 'other-owner'}}).status_code == 422
@@ -62,6 +63,10 @@ def test_independent_global_models_cache_versions_and_owner_boundary(tmp_path):
         first = send(client, cid, 'first')
         url = endpoint(cid, first)
         assert wait(client, url) == {'status': 'ready', 'content': '我想试着解释行列相乘。'}
+        system = next(p['messages'][0]['content'] for p in calls if p.get('stream'))
+        assert '自定义聊天开头' in system and '本次调用没有联网搜索工具' in system and '当前学习上下文' in system
+        for model, key in [('suggest-model', 'suggestion'), ('title-model', 'title')]:
+            assert next(p for p in calls if p['model'] == model)['messages'][0]['content'] == prefs['prompts'][key]
         assert {p['model'] for p in calls if p.get('stream')} == {'gpt-4o'}
         assert [p['model'] for p in calls if '后续消息建议' in str(p['messages'])] == ['suggest-model']
         assert [p['model'] for p in calls if '生成简短标题' in str(p['messages'])] == ['title-model']
@@ -152,12 +157,14 @@ def test_suggestion_failure_does_not_fail_reply_or_retry_on_reload(tmp_path):
         assert len([p for p in calls if '后续消息建议' in str(p['messages'])]) == 1
 
 
-def test_discussion_suggestions_follow_shared_setting_and_respect_strict_sources(tmp_path):
+@pytest.mark.parametrize('transcribe', [False, True])
+def test_discussion_suggestions_follow_shared_setting_and_respect_strict_sources(tmp_path, transcribe):
     from app.core.commands import CreateLearningAction, CreateOutcome, CreateDelegation
     from test_learning_verifications import CHALLENGE, PASS, response_transport
     calls = []
     with make_client(tmp_path, handler(calls)) as client:
-        authorize(client); configure_provider(client)
+        authorize(client)
+        provider = configure_provider(client)
         app = client.app.state
         identity = dict(app.database.fetchone('SELECT * FROM local_identity LIMIT 1'))
         principal = app.learning.principal(identity)
@@ -176,7 +183,15 @@ def test_discussion_suggestions_follow_shared_setting_and_respect_strict_sources
         app.verification.transport = httpx.MockTransport(handler(calls))
         did = detail['id']
         base = f'/api/materials/discussion/{did}'
-        material = client.post(base, json={'title': '仅限资料', 'content': '合成材料'}).json()
+        if transcribe:
+            from test_material_image_runtime import choose_ocr, upload
+            choose_ocr(client, provider)
+            prefs = client.get('/api/preferences').json()
+            prefs['prompts'].update(chat='讨论开场规则', ocr='只做文字转写')
+            assert client.put('/api/preferences', json=prefs).is_success
+            material = upload(client, base)
+        else:
+            material = client.post(base, json={'title': '仅限资料', 'content': '合成材料'}).json()
         result = client.post(f'/api/learning/discussions/{did}/messages', json={'content': '解释资料', 'request_key': 'aux-discuss', 'source_scope': {'mode': 'only', 'version_ids': [material['id']]}})
         assert result.status_code == 200, result.text
         tid = result.json()['turns'][-1]['id']
@@ -186,6 +201,14 @@ def test_discussion_suggestions_follow_shared_setting_and_respect_strict_sources
                 break
             time.sleep(.01)
         assert current['turns'][-1]['status'] == 'succeeded'
+        if transcribe:
+            step = next(p for p in current['turns'][-1]['generation_trace']['parts'] if p.get('name') == 'auto_ocr')
+            assert step['status'] == 'succeeded'
+            ocr = next(p for p in calls if p.get('model') == 'synthetic-ocr')
+            assert ocr['messages'][0]['content'] == '只做文字转写'
+            chat = next(p for p in calls if p.get('stream'))
+            assert '讨论开场规则' in chat['messages'][0]['content']
+            assert '【资料1】第 1 页' in chat['messages'][-1]['content'] and 'base64' not in json.dumps(chat)
         url = f'/api/next-suggestion/discussion/{did}/{tid}'
         assert wait(client, url)['status'] == 'ready'
         assert client.post(url).json()['status'] == 'ready'

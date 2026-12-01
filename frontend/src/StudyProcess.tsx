@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { BookOpen, ChartNoAxesCombined, ChevronDown, ChevronRight, Clock3, CodeXml, Cpu, Image, MessageCircleQuestion, Search, Wrench } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { BookOpen, ChartNoAxesCombined, ChevronDown, ChevronRight, Clock3, CodeXml, Cpu, Image, ScanText, MessageCircleQuestion, Search, Wrench } from 'lucide-react';
 import type { ProcessPart } from './AssistantResponse';
 import { ThinkingGlyph } from './studyRoomTheme';
 import { modelBrand } from './modelBrand';
@@ -11,17 +11,38 @@ import StudySearchSources, { StudySourceList } from './StudySearchSources';
 const statusLabel: Record<ProcessPart['status'], string> = { running:'进行中', succeeded:'已完成', failed:'失败', canceled:'已取消', interrupted:'已中断' };
 export function studyClock(ms: number) { return (Math.max(0,ms)/1000).toFixed(1)+' 秒'; }
 
-export function StudyProcessHead({ model, phase, time, children }: {
-  model?: string | null; phase: 'thinking' | 'tool' | 'waiting' | 'done'; time?: number; children: ReactNode;
+export function StudyProcessHead({ model, phase, time, failed = false, children }: {
+  model?: string | null; phase: 'thinking' | 'tool' | 'waiting' | 'done'; time?: number; failed?: boolean; children: ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const autoOpen = phase !== 'done' || failed;
+  const [open, setOpen] = useState(autoOpen);
+  const card = useRef<HTMLElement>(null);
+  const title = useRef<HTMLSpanElement>(null);
+  const duration = useRef<HTMLTimeElement>(null);
+  useLayoutEffect(() => setOpen(autoOpen), [autoOpen]);
+  useLayoutEffect(() => {
+    const el = card.current!, parent = el.parentElement!;
+    function measure() {
+      const css = getComputedStyle(parent);
+      const available = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      // Compact grid: glyph + chevron + three gaps + inline padding + border.
+      const compact = 36 + 14 + 3 * 5 + 15 + 2 +
+        title.current!.getBoundingClientRect().width + duration.current!.getBoundingClientRect().width;
+      el.style.setProperty('--open-w', available + 'px');
+      el.style.setProperty('--closed-w', Math.min(available, Math.ceil(compact)) + 'px');
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    [parent, title.current!, duration.current!].forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
   const id = useId();
   const text = {thinking:'正在思考', tool:'调用工具', waiting:'等待回复', done:time === undefined ? '过程记录' : '思考了'}[phase];
-  return <section className={'study-process'+(open?'':' is-closed')} aria-label="回答过程">
+  return <section ref={card} className={'study-process'+(open?'':' is-closed')} aria-label="回答过程">
     <button type="button" className="study-process-head" data-phase={phase} aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
-      <ThinkingGlyph model={model} playing={phase!=='done'}/><span>{text}</span>
-      <time aria-label={time===undefined ? '思考时间未记录' : '累计思考 '+studyClock(time)}>{time===undefined?'—':studyClock(time)}</time>
-      <ChevronDown size={13}/></button>
+      <span className="glyph-slot"><ThinkingGlyph model={model} playing={phase!=='done'}/></span><span ref={title} className="study-process-title">{text}</span>
+      <time ref={duration} aria-label={time===undefined ? '思考时间未记录' : '累计思考 '+studyClock(time)}>{time===undefined?'—':studyClock(time)}</time>
+      <ChevronDown className="study-process-chevron" size={14}/></button>
     <div id={id} className="study-process-wrap" inert={!open}><div><div className="study-steps">{children}</div></div></div>
   </section>;
 }
@@ -29,17 +50,36 @@ export function StudyProcessHead({ model, phase, time, children }: {
 export function StudyThought({ part, model, active, elapsed }: { part: ProcessPart; model?: string | null; active:boolean; elapsed?:number }) {
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? active;
+  const box = useRef<HTMLDivElement>(null);
+  const lastTop = useRef(0);
+  const [paused, setPaused] = useState(false);
+  useLayoutEffect(() => { setChosen(null); setPaused(false); }, [active]);
+  useLayoutEffect(() => {
+    if (active && open && !paused) box.current?.scrollTo({top: box.current.scrollHeight,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }, [active, open, paused, part.text]);
   const brand = modelBrand(model);
   return <div className="study-step">
     <button type="button" className="study-step-action" aria-expanded={open} onClick={() => setChosen(!open)}>
       <span className="study-step-axis">{brand ? <img src={'/model-icons/'+brand+'.svg'} alt=""/> : <Cpu size={15}/>}</span>
       <span>{active?'正在思考':elapsed===undefined?'思考摘要':'思考了 '+studyClock(elapsed)}</span><ChevronDown className="study-step-arrow" size={13}/>
     </button>
-    {open && part.text && <div className="study-thought ai-markdown"><LearningMarkdown>{part.text}</LearningMarkdown></div>}
+    <div className={'study-thought-wrap'+(open?'':' is-collapsed')} inert={!open}><div className="study-thought-clip">
+      <div className="study-thought-box"><div ref={box} tabIndex={0} aria-label="思考内容"
+        className={'study-thought-scroll study-thought ai-markdown '+(active?'is-live':'is-review')}
+        onWheel={e => { if (active && e.deltaY < 0 && e.currentTarget.scrollHeight > e.currentTarget.clientHeight) setPaused(true); }}
+        onScroll={e => {
+          const node = e.currentTarget;
+          if (active && node.scrollHeight - node.clientHeight - node.scrollTop < 4) setPaused(false);
+          else if (active && node.scrollTop < lastTop.current - 1) setPaused(true);
+          lastTop.current = node.scrollTop;
+        }}><LearningMarkdown>{part.text || ''}</LearningMarkdown></div>
+        <button type="button" className="follow-latest-btn" hidden={!active || !paused} onClick={() => setPaused(false)}>↓ 回到最新</button>
+      </div></div></div>
   </div>;
 }
 
-const icons = {get_time_info:Clock3, generate_image:Image, ask_user:MessageCircleQuestion, eval_javascript:CodeXml, chart_display:ChartNoAxesCombined};
+const icons = {auto_ocr:ScanText,get_time_info:Clock3, generate_image:Image, ask_user:MessageCircleQuestion, eval_javascript:CodeXml, chart_display:ChartNoAxesCombined};
 export function StudyTool({ part, active, detail }: {part:ProcessPart; active:boolean; detail?:ReactNode}) {
   const [open, setOpen] = useState(false);
   const name = part.name || '';
@@ -48,7 +88,7 @@ export function StudyTool({ part, active, detail }: {part:ProcessPart; active:bo
   const hits = result?.items || [];
   const query = part.query || result?.query;
   const title = isSearch ? (name==='scrape_web'?'读取网页':'搜索网页') + (query?'：'+query:'') :
-    part.label || ({generate_image:'生成图片', search_knowledge_base:'检索本地知识库', read_knowledge_note:'读取知识库笔记'}[name]) || '调用工具';
+    part.label || ({auto_ocr:'识别图片文字',generate_image:'生成图片', search_knowledge_base:'检索本地知识库', read_knowledge_note:'读取知识库笔记'}[name]) || '调用工具';
   const status = part.status==='running' && !active ? 'interrupted' : part.status;
   const Icon = isSearch ? Search : icons[name as keyof typeof icons] || (detail ? BookOpen : Wrench);
   const answer = [...(part.answer?.selections ?? []), part.answer?.text].filter(Boolean).join('\n');

@@ -3,7 +3,9 @@ import type { SearchSelection } from './SearchControls';
 
 export type ConflictPolicy = 'ask' | 'balanced' | 'materials';
 export type AuxiliaryModel = { provider_profile_id: string; provider_model_id: string };
-export type UserPreferences = { suggestion_model?: AuxiliaryModel | null; title_model?: AuxiliaryModel | null; show_answer_metrics?: boolean; teacher_display_name?: string; statistics_timezone?: string | null; teaching_mode: TeachingMethod; conflict_policy: ConflictPolicy; search: Pick<SearchSelection, 'mode' | 'service_id' | 'parameters'> };
+export type PromptKey = 'title' | 'chat' | 'suggestion' | 'ocr';
+export const defaultOverrides: Record<PromptKey,string|null> = {title:null, chat:null, suggestion:null, ocr:null};
+export type UserPreferences = { prompts?:Record<PromptKey,string|null>; default_prompts?:Record<PromptKey,string>; suggestion_model?: AuxiliaryModel | null; title_model?: AuxiliaryModel | null; show_answer_metrics?: boolean; teacher_display_name?: string; statistics_timezone?: string | null; teaching_mode: TeachingMethod; conflict_policy: ConflictPolicy; search: Pick<SearchSelection, 'mode' | 'service_id' | 'parameters'> };
 
 async function preferencesRequest(init?: RequestInit): Promise<UserPreferences> {
   let response: Response;
@@ -32,7 +34,7 @@ export function getPreferences(){
   return reading;
 }
 export async function savePreferences(value: UserPreferences): Promise<UserPreferences> {
-  const saved = await preferencesRequest({ method: 'PUT', body: JSON.stringify(value) });
+  const saved = await preferencesRequest({ method: 'PUT', body: JSON.stringify({...value,default_prompts:undefined}) });
   window.dispatchEvent(new CustomEvent<UserPreferences>('nautilus:preferences-changed', { detail: saved }));
   return saved;
 }

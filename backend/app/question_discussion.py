@@ -19,7 +19,7 @@ from .content_resources import ensure_capacity
 from .outbound import OutboundApprovals, RunOutbound, OutboundCanceled
 from .help_records import public_help, record_display
 from .source_runtime import material_guard, scope_key, public_scope, compatible_scope
-from .material_images import check_image_sources, require_image_capability
+from .material_images import check_image_sources, select_image_fallback
 from .provider_network import ProviderDiagnostics
 from . import teaching_runtime as teaching
 from .coach_signals import context as coach_context
@@ -341,6 +341,7 @@ class QuestionDiscussionService:
         attached = materials.attachment_ids(frozen, attachment_version_ids) if materials else []
         if source_scope and source_scope.get('mode') != 'unspecified' and not materials:
             raise DomainError('material_scope_invalid', 422)
+        fallback = None
         image_runtime = None
         model_runtime = None
         model_snapshot = {}
@@ -350,7 +351,7 @@ class QuestionDiscussionService:
             model_runtime = (profile, config)
         if not existing_turn and any(item.get('input_mode') == 'image' for item in (frozen or {}).get('materials', [])):
             image_runtime = model_runtime or self.verification._runtime(owner, discussion['session_id'])
-            require_image_capability(self.chats, owner, image_runtime[0]['id'], image_runtime[1].model, frozen)
+            fallback = select_image_fallback(self.chats, owner, image_runtime[0]['id'], image_runtime[1].model, frozen)
         if regenerate_turn_id or edit_turn_id:
             seed = self.db.fetchone('SELECT provider_snapshot_json FROM learning_discussion_turn WHERE discussion_id=? AND id=?', (discussion_id, regenerate_turn_id or edit_turn_id))
             if seed and json.loads(seed[0] or '{}').get('branch_merge'):
@@ -391,6 +392,11 @@ class QuestionDiscussionService:
                     'discussion_prompt_schema_version': 2,
                     'model_override': normalized_model_override,
                 }
+                if fallback:
+                    runtime_snapshot['auto_ocr_fallback'] = fallback
+                if self.chats.preferences:
+                    runtime_snapshot['discussion_prompt_schema_version'] = 3
+                    runtime_snapshot['chat_prompt'] = self.chats.custom_prompt(owner, 'chat')
                 if model_snapshot:
                     runtime_snapshot['model_control'] = model_snapshot['model_control']
                     runtime_snapshot['provider_model_id'] = model_snapshot['model']['id']
@@ -703,6 +709,11 @@ class QuestionDiscussionService:
                               (json.dumps(refs), json.dumps(current, ensure_ascii=False), turn_id))
                 snapshot['history_searched'] = bool(selection['history_query'])
                 snapshot['preparation'] = preparation
+                if fallback := snapshot.get('auto_ocr_fallback'):
+                    pages = await self.chats.material_ocr.transcribe_run(
+                        identity, 'discussion', discussion_id, frozen, fallback, recorder, check_running, attempt_id)
+                    publish_value('auto_ocr_pages', pages)
+                    snapshot['auto_ocr_pages'] = pages
                 history = history_rows(self, discussion_id, snapshot)
                 messages = await build_messages(self, identity, discussion_id, snapshot, source, hits, history,
                                                 content, frozen, search_run, check_running)

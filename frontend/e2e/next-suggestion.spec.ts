@@ -15,8 +15,8 @@ test('global auxiliary models and editable cached suggestions work in the real r
   const { model } = await (await page.request.post(`/api/ai/providers/${provider.id}/models/manual`, { data: { model_id: 'mock-success', display_name: '建议专用模型' } })).json();
   await page.reload();
   await page.getByRole('navigation', { name: '主导航' }).getByRole('button', { name: '我的', exact: true }).click();
-  await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'功能模型',exact:true}).click();
-  const settings = page.getByRole('dialog', { name: '功能模型', exact: true });
+  await page.getByRole('button',{name:'设置',exact:true}).click();await page.getByRole('button',{name:'默认模型和提示词',exact:true}).click();
+  const settings = page.getByRole('dialog', { name: '默认模型和提示词', exact: true });
   await expect(settings.getByLabel('建议生成模型')).toHaveText('跟随当前对话模型');
   await expect(settings.getByLabel('标题生成模型')).toHaveText('跟随当前对话模型');
   await settings.getByLabel('建议生成模型').click();await page.getByRole('option',{name:/建议专用模型/}).click();

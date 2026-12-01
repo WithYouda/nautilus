@@ -10,6 +10,7 @@ def assemble(chats, owner, prepared):
     snapshot = json.loads(prepared['run']['config_snapshot_json'])
     search = prepared.get('search_run')
     messages = chats.build_prompt(prepared['history'], prepared['context'],
+                                 base_prompt=snapshot.get('chat_prompt'),
                                  search_enabled=bool(search and search.selection['mode'] != 'off'))
     coach = snapshot.get('coach')
     if coach:
@@ -75,7 +76,7 @@ def reload(chats, owner, run_id):
     from .search_service import SearchRun
     prepared = {'run': run, 'history': history, 'context': context,
                 'search_run': SearchRun(snapshot.get('search_request') or {'mode': 'off'}, {}),
-                'material_prompt': chats.materials.prompt(frozen) if frozen and frozen['mode'] != 'unspecified' else None,
+                'material_prompt': chats.materials.prompt(frozen, transcribed=bool(snapshot.get('auto_ocr_fallback'))) if frozen and frozen['mode'] != 'unspecified' else None,
                 'teaching_answer_texts': {identifier: by_id[identifier]['content'] for identifier in source_ids
                                           if by_id[identifier]['role'] == 'assistant'},
                 'teaching_attempt_texts': {identifier: by_id[identifier]['content'] for identifier in source_ids
@@ -88,7 +89,8 @@ def reload(chats, owner, run_id):
     from .material_images import attach_material_images
     # Use the live path's removal of attachment-placement metadata as well.
     messages = attach_material_images(chats.materials, {'id': owner}, 'conversation', run['conversation_id'],
-                                      frozen, messages)
+                                      frozen, messages, transcripts=snapshot.get('auto_ocr_pages', {})
+                                      if snapshot.get('auto_ocr_fallback') else None)
     sources = {('conversation', run['conversation_id'])}
     if snapshot.get('coach'):
         from .coach_conversation_purge import execution_sources

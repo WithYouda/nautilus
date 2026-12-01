@@ -95,7 +95,7 @@ def _request_map(value):
 
 
 _LEARNING_BUSINESS = {"conflict_policy", "teaching_mode", "teacher_display_name", "statistics_timezone", "search"}
-_LEARNING_LOCAL = {"show_answer_metrics", "suggestion_model", "title_model", "search"}
+_LEARNING_LOCAL = {"prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
 _SEARCH_BUSINESS = {"result_size", "max_requests", "knowledge_max_requests"}
 _SEARCH_LOCAL = {"revision", "selected_service_id", "timeout_seconds", "services"}
 _SEARCH_PARAMETER_FIELDS = {
@@ -171,6 +171,14 @@ def _search_parameters(value):
 
 def _learning_local(value):
     _object(value, _LEARNING_LOCAL)
+    if "prompts" in value:
+        from .preferences import DEFAULT_PROMPTS
+        _object(value["prompts"], DEFAULT_PROMPTS)
+        for prompt in value["prompts"].values():
+            if prompt is not None:
+                _string(prompt)
+                if len(prompt) > 8000:
+                    _fail()
     if "show_answer_metrics" in value:
         _boolean(value["show_answer_metrics"])
     for name in ("suggestion_model", "title_model"):
@@ -358,22 +366,25 @@ def _persona_business(value):
 
 
 def _persona_local(value):
-    _object(value, {"requests", "persona_model_layers"})
+    _object(value, {"requests", "persona_model_layers", "persona_model_bindings"})
     if "requests" in value:
         _request_map(value["requests"])
-    if "persona_model_layers" not in value:
-        return
-    if type(value["persona_model_layers"]) is not dict:
-        _fail()
-    for profile, versions in value["persona_model_layers"].items():
-        _identifier(profile)
-        if type(versions) is not dict:
+    for section in ("persona_model_layers", "persona_model_bindings"):
+        overlays = value.get(section, {})
+        if type(overlays) is not dict:
             _fail()
-        for version, layers in versions.items():
-            if type(version) is not str or not re.fullmatch(r"[1-9][0-9]*", version):
-                _fail("invalid_settings_map_key")
-            _integer(int(version), 1)
-            _snapshot_model({"layers": layers})
+        for profile, versions in overlays.items():
+            _identifier(profile)
+            if type(versions) is not dict:
+                _fail()
+            for version, item in versions.items():
+                if type(version) is not str or not re.fullmatch(r"[1-9][0-9]*", version):
+                    _fail("invalid_settings_map_key")
+                _integer(int(version), 1)
+                if section == "persona_model_layers":
+                    _snapshot_model({"layers": item})
+                elif type(item) is not dict or "layers" in item or _snapshot_model(item) != {}:
+                    _fail()
 
 
 def _local(family, value):
@@ -430,13 +441,19 @@ def split_settings(key: str, value: dict) -> tuple[dict, dict]:
         if family == "persona-profiles":
             try:
                 overlays = {}
+                bindings = {}
                 for profile in business.get("profiles", []):
                     for version in profile.get("versions", []):
                         if version.get("model") is not None:
                             original = version["model"]
                             version["model"] = _snapshot_model(original)
+                            binding = {field: original[field] for field in original.keys() - version["model"].keys() - {"layers"}}
+                            if binding:
+                                bindings.setdefault(profile["id"], {})[str(version["version"])] = binding
                             if "layers" in original:
                                 overlays.setdefault(profile["id"], {})[str(version["version"])] = original["layers"]
+                if bindings:
+                    local["persona_model_bindings"] = bindings
                 if overlays:
                     local["persona_model_layers"] = overlays
             except (ValueError, TypeError, KeyError, AttributeError):
@@ -476,7 +493,10 @@ def merge_settings(key: str, business: dict, local: dict) -> dict:
         overlays = local.get("persona_model_layers", {})
         for profile in result["profiles"]:
             versions = overlays.get(profile["id"], {})
+            bindings = local.get("persona_model_bindings", {}).get(profile["id"], {})
             for version in profile["versions"]:
+                if version.get("model") is not None:
+                    version["model"].update(copy.deepcopy(bindings.get(str(version["version"]), {})))
                 layers = versions.get(str(version["version"]))
                 if layers is not None and version.get("model") is not None:
                     version["model"]["layers"] = copy.deepcopy(layers)

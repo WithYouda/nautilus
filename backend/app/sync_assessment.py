@@ -185,7 +185,7 @@ _EXTRA_SNAPSHOT = {
 }
 _LOCAL_CONTROL = {"provider_profile_id", "provider_model_id", "provider_config_version",
                   "timeout_seconds", "idle_timeout_seconds", "timeout_policy", "sources", "layers"}
-_RUN_FIELDS = {"presentation", "interactive_attempt", "credential", "model_control", "model_override", "attachment_version_ids", "persona",
+_RUN_FIELDS = {"chat_prompt", "auto_ocr_fallback", "auto_ocr_pages", "presentation", "interactive_attempt", "credential", "model_control", "model_override", "attachment_version_ids", "persona",
     "source_request", "source_scope", "search_request", "search_trace", "teaching_mode", "teaching_action",
     "help_request", "help_display", "source_history_message_ids", "teaching", "reply",
     "teaching_attempt_corrections", "learning_observation_corrections", "learning_position", "generation_trace",

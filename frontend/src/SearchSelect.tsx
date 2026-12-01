@@ -1,11 +1,11 @@
-import { createContext,useContext,Children, isValidElement, type ReactNode, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
+import { Fragment, createContext,useContext,Children, isValidElement, type ReactNode, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
-type Option = { value: string; label: string; disabled?: boolean };
+export type SelectOption = { value: string; label: string; content?: ReactNode; selectedContent?: ReactNode; group?: string; disabled?: boolean };
 
 export default function SearchSelect({ id:buttonId, label, descriptionId, value, options, disabled, onChange }: {
-  id?:string; label: string; descriptionId?: string; value: string; options: Option[]; disabled?: boolean; onChange: (value: string) => void;
+  id?:string; label: string; descriptionId?: string; value: string; options: SelectOption[]; disabled?: boolean; onChange: (value: string) => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -57,7 +57,7 @@ export default function SearchSelect({ id:buttonId, label, descriptionId, value,
     };
   }, [expanded]);
   useEffect(() => {
-    const menu = list.current, option = menu?.children[highlight] as HTMLElement | undefined;
+    const menu = list.current, option = menu?.querySelectorAll('[role=option]')[highlight] as HTMLElement | undefined;
     if (!menu || !option) return;
     if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
     else if (option.offsetTop + option.offsetHeight > menu.scrollTop + menu.clientHeight)
@@ -74,12 +74,12 @@ export default function SearchSelect({ id:buttonId, label, descriptionId, value,
         else setHighlight(index => Math.max(0, Math.min(options.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1))));
       } else if (position && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(highlight); }
       else if (position && (event.key === 'Home' || event.key === 'End')) { event.preventDefault(); setHighlight(event.key === 'Home' ? 0 : options.length - 1); }
-    }}>{options[selected]?.label ?? value}<ChevronDown size={15} aria-hidden="true" /></button>
+    }}>{options[selected]?.selectedContent ?? options[selected]?.content ?? options[selected]?.label ?? value}<ChevronDown size={15} aria-hidden="true" /></button>
     {position && createPortal(<div ref={list} role="listbox" aria-label={label} id={id} className="search-inline-options" style={position}
       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      {options.map((option, index) => <div key={option.value} id={`${id}-${index}`} role="option" aria-disabled={option.disabled||undefined} aria-selected={index === selected}
+      {options.map((option, index) => <Fragment key={option.value}>{option.group && option.group !== options[index-1]?.group && <div className="fm-opt-group">{option.group}</div>}<div id={`${id}-${index}`} role="option" aria-disabled={option.disabled||undefined} aria-selected={index === selected}
         className={index === highlight ? 'is-highlighted' : ''} onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>
-        {option.label}{index === selected && <Check size={15} aria-hidden="true" />}</div>)}
+        {option.content ?? option.label}{index === selected && <Check size={15} aria-hidden="true" />}</div></Fragment>)}
     </div>, trigger.current?.closest('.composer-drawer-layer') ?? document.body)}</>;
 }
 

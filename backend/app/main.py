@@ -178,6 +178,7 @@ def create_app(
                     raise SyncStorageError('sync_restore_actor_mismatch')
                 finish_restore(app.state.sync_capture)
         ocr_service = MaterialOCR(material_service, credential_store, transport=provider_transport)
+        conversation_service.material_ocr = ocr_service
         ocr_service.recover()
         obsidian_service = obsidian_service_factory(credential_store, material_service)
         material_service.obsidian = obsidian_service

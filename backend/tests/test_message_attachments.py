@@ -21,7 +21,9 @@ from test_verification_review import attempt
 def test_explicit_attachments_persist_on_message_without_clearing_scope(tmp_path):
     calls = []
     def handler(request):
-        calls.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if payload.get('stream'):
+            calls.append(payload)
         return body_response('Synthetic image answer')
     with make_client(tmp_path, handler) as client:
         provider, cid, base = setup(client)

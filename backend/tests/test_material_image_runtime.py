@@ -126,11 +126,15 @@ def test_ocr_uses_separate_model_and_only_reviewed_versions_supply_text(tmp_path
         path = ocr_path(cid, saved)
         assert client.post(path).json()['detail'] == 'ocr_model_required'
         choose_ocr(client, provider)
+        prefs = client.get('/api/preferences').json()
+        prefs['prompts']['ocr'] = '手动转写提示词'
+        assert client.put('/api/preferences', json=prefs).is_success
         assert client.post(path).status_code == 200
         job = wait_job(client, path)
         assert job['status'] == 'review' and job['model']['model'] == 'synthetic-ocr'
         assert len(client.get(base).json()['versions']) == 1
         assert client.get(base).json()['versions'][0]['content'] is None
+        assert calls[0]['messages'][0]['content'] == '手动转写提示词'
         assert calls[0]['model'] == 'synthetic-ocr' and calls[0]['messages'][-1]['content'][1]['type'] == 'image_url'
         result = client.post(path + f'/{job["id"]}/confirm', json={'pages': [{'number': 1, 'text': '本人核对的文字'}]})
         assert result.status_code == 200, result.text
@@ -215,14 +219,19 @@ def test_formal_038_to_039_preserves_all_old_rows_and_original_bytes(tmp_path):
         c.execute("INSERT INTO learning_material_library(owner_id,material_id,created_at) VALUES ('owner','group','now')")
         c.execute("INSERT INTO learning_material_link(owner_id,scope_kind,scope_id,version_id,created_at) VALUES ('owner','conversation','other','v1','now')")
     before = _business_rows(db.connection)
+    old_columns = {table: ', '.join(row[1] for row in db.connection.execute(f'PRAGMA table_info({table})'))
+                   for table in before}
     db.close()
     result = upgrade_learning_database(path, tmp_path / 'backups', authorized=True)
     assert result['preflight']['applied_migrations'][-1] == '038_material_library_removal'
-    assert result['post_upgrade_backup']['applied_migrations'][-1] == '040_model_control'
+    applied = result['post_upgrade_backup']['applied_migrations']
+    assert applied == [p.stem for p in sorted(Settings.from_env().migrations_dir.glob('*.sql')) if int(p.name[:3]) >= 11]
+    assert '039_material_ocr' in applied
     with closing(sqlite3.connect(path)) as c:
         after = _business_rows(c)
-        assert {table: after[table] for table in before} == before
-        assert set(after) - set(before) == {'learning_material_ocr', 'learning_model_config'}
+        for table, columns in old_columns.items():
+            assert list(c.execute(f'SELECT {columns} FROM {table} ORDER BY rowid')) == before[table]
+        assert {'learning_material_ocr', 'learning_model_config'} <= set(after) - set(before)
         assert after['learning_material_ocr'] == []
         assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
         assert c.execute('PRAGMA foreign_key_check').fetchall() == []
@@ -329,7 +338,8 @@ def test_ocr_draft_and_reviewed_text_clear_from_managed_backups_and_cannot_resto
         result = client.post(path + f'/{job["id"]}/confirm', json={'pages': [{'number': 1, 'text': 'REVIEWED_PRIVATE_CLEAR_901'}]})
         assert result.status_code == 200
         db = client.app.state.learning.database
-        backup, _, _ = create_learning_backup(db.database_path, tmp_path / 'backups', label='ocr')
+        database_path = db.database_path
+        backup, _, _ = create_learning_backup(database_path, tmp_path / 'backups', label='ocr')
         unmanaged = tmp_path / 'unmanaged.sqlite3'
         with closing(sqlite3.connect(unmanaged)) as target:
             db.connection.backup(target)
@@ -339,16 +349,16 @@ def test_ocr_draft_and_reviewed_text_clear_from_managed_backups_and_cannot_resto
             assert b'OCR_PRIVATE_CLEAR_901' not in location.read_bytes()
             assert b'REVIEWED_PRIVATE_CLEAR_901' not in location.read_bytes()
         assert client.get(path).status_code == 404
-        with pytest.raises(ProductionLearningDatabaseError):
-            restore_learning_backup(unmanaged, db.database_path)
         stale = tmp_path / 'stale.sqlite3'
         with closing(sqlite3.connect(stale)) as target:
             db.connection.backup(target)
         with closing(sqlite3.connect(stale)) as c:
             c.execute("UPDATE learning_material_ocr SET pages_json='[{\"text\":\"STALE_DRAFT_PRIVATE\"}]' WHERE id=?", (job['id'],))
             c.commit()
-        with pytest.raises(ProductionLearningDatabaseError, match='private content'):
-            restore_learning_backup(stale, db.database_path)
+    with pytest.raises(ProductionLearningDatabaseError):
+        restore_learning_backup(unmanaged, database_path)
+    with pytest.raises(ProductionLearningDatabaseError, match='private content'):
+        restore_learning_backup(stale, database_path)
 
 
 @pytest.mark.asyncio
@@ -370,7 +380,7 @@ async def test_question_discussion_receives_real_image_and_snapshot_only_keeps_l
     # This fixture deliberately supplies a synthetic runtime, not a saved profile.
     # Inject the capability boundary while still checking the actual send path.
     from unittest.mock import patch
-    with patch('app.question_discussion.require_image_capability') as capability_check:
+    with patch('app.material_images.require_image_capability') as capability_check:
         # Give the existing synthetic profile an ID for the new capability call.
         original_runtime = verification._runtime
         verification._runtime = lambda owner, session: ({**original_runtime(owner, session)[0], 'id': 'synthetic'}, original_runtime(owner, session)[1])
@@ -432,3 +442,92 @@ async def test_source_purge_clears_ocr_or_preserves_independent_library_group(le
     if shared:
         post, _, _ = create_learning_backup(learning_database.database_path, tmp_path / 'backups', label='after-source-purge')
         restore_learning_backup(post, learning_database.database_path)
+
+
+@pytest.mark.parametrize('outcome', ['success', 'failed', 'cancel'])
+def test_auto_ocr_in_chat_run(tmp_path, outcome, monkeypatch):
+    calls = []
+    entered, release = threading.Event(), threading.Event()
+
+    async def handler(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if payload['model'] == 'synthetic-ocr':
+            entered.set()
+            while not release.is_set():
+                await asyncio.sleep(.01)
+            if outcome == 'failed':
+                return httpx.Response(401)
+            return ocr_response('页上文字' + str(len(calls)))
+        return body_response('已阅读转写') if payload.get('stream') else ocr_response('继续')
+
+    with make_client(tmp_path, handler) as client:
+        provider, cid, base = setup(client)
+        process_steps = []
+        manager = client.app.state.ai_runs
+        broadcast = manager._broadcast
+        def capture(state, frame):
+            if frame and frame.startswith('event: process'):
+                data = json.loads(frame.split('data: ', 1)[1])
+                process_steps.extend(p['status'] for p in data['trace']['parts'] if p.get('name') == 'auto_ocr')
+            broadcast(state, frame)
+        monkeypatch.setattr(manager, '_broadcast', capture)
+        source = upload(client, base, pdf_bytes('first', 'second'), 'pages.pdf')
+        message = {'content': '解释', 'client_message_id': 'fallback',
+                   'attachment_version_ids': [source['id']],
+                   'source_scope': {'mode': 'only', 'version_ids': [source['id']], 'image_version_ids': [source['id']]}}
+        endpoint = f'/api/ai/conversations/{cid}/messages'
+        denied = client.post(endpoint, json=message)
+        assert denied.status_code == 400 and '默认 OCR 模型' in denied.text
+        capability(client, provider, False)
+        model = choose_ocr(client, provider)
+        if outcome == 'success':
+            capability(client, provider, False, model['id'])
+            unavailable = client.post(endpoint, json=message)
+            assert unavailable.status_code == 400 and '默认 OCR 模型' in unavailable.text
+            capability(client, provider, True, model['id'])
+        prefs = client.get('/api/preferences').json()
+        prefs['prompts']['ocr'] = '仅转写此页'
+        assert client.put('/api/preferences', json=prefs).is_success
+        response = client.post(endpoint, json=message)
+        assert response.status_code == 202, response.text
+        rid = response.json()['run']['id']
+        def snapshot():
+            return json.loads(client.app.state.database.fetchone('SELECT config_snapshot_json FROM ai_run WHERE id=?', (rid,))[0])
+        try:
+            assert entered.wait(2)
+            assert 'running' in process_steps
+            running = snapshot()
+            assert running['auto_ocr_fallback']['provider_model_id'] == model['id']
+            step = running['generation_trace']['parts'][-1]
+            assert (step['type'], step['name'], step['label'], step['status']) == ('tool', 'auto_ocr', '识别图片文字', 'running')
+            if outcome == 'cancel':
+                assert client.post(f'/api/ai/runs/{rid}/cancel').is_success
+        finally:
+            release.set()
+        events = read_sse(client, rid)
+        saved = snapshot()
+        step = next(p for p in saved['generation_trace']['parts'] if p.get('name') == 'auto_ocr')
+        status = {'success': 'succeeded', 'failed': 'failed', 'cancel': 'canceled'}[outcome]
+        assert step['status'] == saved['generation_trace']['status'] == status
+        assert process_steps[-1] == status
+        assert step['duration_ms'] > 0
+        if outcome != 'success':
+            assert len(calls) == 1 and 'auto_ocr_pages' not in saved
+            if outcome == 'failed':
+                assert '识别失败' in step['message'] and '身份验证' in step['message']
+            return
+        assert len([call for call in calls if call['model'] == 'synthetic-ocr']) == 2
+        assert all(p['messages'][0]['content'] == '仅转写此页' and p['messages'][-1]['content'][1]['type'] == 'image_url' for p in calls[:2])
+        assert '2 张图片' in step['summary']
+        chat = next(p for p in calls if p.get('stream'))
+        text = chat['messages'][-1]['content']
+        assert '【资料1】第 1 页' in text and '页上文字1' in text and '【资料1】第 2 页' in text and '页上文字2' in text
+        assert 'base64' not in json.dumps(chat) and events[-1][0] == 'done'
+        from app.sync_conversation import export_snapshot
+        portable = export_snapshot(saved)
+        assert 'auto_ocr_pages' not in portable and 'auto_ocr_fallback' not in portable
+        from app.conversation_prompt import reload
+        app = client.app.state
+        original = reload(app.conversations, app.auth.ensure_local_identity()['id'], rid)
+        assert original['messages'][-1]['content'] == text and '_images' not in original['messages'][-1]
