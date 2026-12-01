@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-02 · v85 小米 13 真机图片查看器越界卡顿、收键盘黄底空挡与学习室性能排查
+
+- **作者反馈**　① 查看图片点开后未正确居中完整显示、右边大块不可见，缩小时无法自由向右拖动，缩放/拖动不跟手发卡；② 图片标题很长时会把右上角下载和编辑按钮挤出屏幕；③ 手机版底部不要显示「最大化」标志，且缩放按钮必须居中；④ 点击输入弹键盘再收起时输入框下滑极卡顿且露出黄底空挡；⑤ 整体性能偏慢需系统优化。
+- **根因与避免**　① `.study-picture-viewer[open]` 用了 `display: grid; grid-template-rows: auto minmax(0,1fr) auto` 却漏写 `grid-template-columns: minmax(0, 1fr)`，导致长标题 `white-space: nowrap` 把整张网格列撑宽至 700–1200px，同时炸掉右上角按钮位置、底部缩放条居中基准、图片适应宽度与拖拽边界；② `StudyPictureViewer.tsx` 在 120Hz `pointermove` 上同步读写 `clientWidth`/`getBoundingClientRect()`/`style.width`/`output.value`，触发布局抖动并迫使全屏 `backdrop-filter: blur(18px)` 逐帧重算；③ `base.css` 全局 `:root`/`html` 仍残余旧版暖黄底 `#eee9df` 与 6px 点阵图，叠加 `.formal-workspace.has-room { height: 100dvh }` 与 `LocalAppActivity.java` 仅在 `applyInsets` 一次性突改 `root.setPadding`（无 `WindowInsetsAnimation.Callback` 帧同步），导致收键盘瞬间 WebView 重排滞后露出大块黄底空挡；④ 学习室存在多项叠加性能瓶颈：`.ai-message-list` 上挂了 `transition: clip-path 320ms` 破坏 GPU 合成滚动；`.composer-shell` 对 `backdrop-filter` 和多重阴影做过渡并叠加三段滤镜；`AiLearningRoom.tsx` 把 `draft` 放在顶层导致每打一个字重渲染全部历史消息且在 `.map()` 内 `O(N²)` 重算 `shareItems`/`attempts`；`LearningComposer` 把 `value` 放进创建 `ResizeObserver` 的 `useLayoutEffect` 依赖数组导致每打一个字销毁重建 `ResizeObserver`。
+- **应做**　① 图片查看器显式设 `grid-template-columns: minmax(0, 1fr)` 与 `header strong { flex: 1 1 0; min-width: 0 }`，手机端隐藏「最大化/适应屏幕」按钮并居中底部缩放条；② 图片缩放/拖动仅在 `onLoad`/`ResizeObserver` 测尺寸，交互期零 DOM 读、零宽高写，全量走 `rAF` + GPU `translate3d`/`scale`，并用 `contain: strict` 隔离舞台避免重算背景高斯模糊；③ 全局 `html`/`body` 改纯白 `#ffffff`（黑夜 `#0f1722`）去点阵，`.formal-workspace.has-room` 改 `height: 100%`；④ Android API 30+ 在 `LocalAppActivity.java` 接入 `WindowInsetsAnimation.Callback` 与 `NautilusIme.setOverlay`，学习室内保持 WebView 恒高并由 120Hz `--nautilus-ime-inset` 驱动输入框纯 GPU `translate3d` 紧贴键盘滑行，结束时同步 `--nautilus-ime-settled`；⑤ 去掉 `.ai-message-list` 的 `clip-path` 动画与 `.composer-shell` 的 `backdrop-filter` 过渡，用 `React.memo`/`useMemo` 彻底隔离 `draft` 输入与消息列表重渲染，拆分 `ResizeObserver`，对历史已完成消息加 `content-visibility: auto`。
+- **验收**　Playwright 393×873 实测：超长 200 字图片标题下右上角下载/编辑按钮仍在屏内、手机端无最大化按钮、底部缩放条水平中心偏差 `< 1px`、图片首开完整居中不裁切、放大与缩小拖拽自由且无 `style.width` 变更、模拟键盘 `--nautilus-ime-inset` 升降零黄底露出、连续输入 20 字消息列表重渲染次数为 `0`；Android 15 模拟器保数据升 v86 复核零崩溃并直接交付 APK。
+
 ## 2026-12-01 · 手机端功能验证须直接打包 APK，不要只给电脑验证环境
 
 - **作者纠正**　完成 8 项手机端真机反馈修复后，只更新了电脑试用环境并反问“是否现在打包 v85 APK”。作者明确指示：「假设是验证手机端的功能，那么就直接打包，不要给我电脑验证环境」。

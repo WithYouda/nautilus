@@ -32,7 +32,7 @@
   background: transparent;
 
 }
-.scene-study-room .room-scroll-header { position: absolute; inset: 0 0 auto; z-index: 20; transform: translate3d(0, 0, 0); transition: transform 160ms ease-out; will-change: transform; }
+.scene-study-room .room-scroll-header { position: absolute; inset: 0 0 auto; z-index: 20; transform: translate3d(0, 0, 0); transition: transform 160ms ease-out; will-change: transform, opacity; }
 .scene-study-room .room-header-hidden .room-scroll-header { transform: translate3d(0, -100%, 0); pointer-events: none; }
 .scene-study-room .ai-room-heading { gap: 6px; min-width: 0; align-items: center; }
 .scene-study-room .ai-room-heading > button { flex: 0 0 30px; width: 30px; min-height: 44px; padding: 0; border: 0; background: none; color: #161b1f; }
@@ -65,8 +65,7 @@
 .scene-study-room .ai-chat-with-map { gap: 0; }
 .scene-study-room .ai-room-chat { display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
 .scene-study-room .ai-chat-titlebar { display: none; }
-.scene-study-room .ai-message-list { flex: 1; min-height: 0; padding: calc(var(--room-header-height) + 20px) 20px 24px; clip-path: inset(var(--room-header-height) 0 0); transition: clip-path 160ms ease-out; scrollbar-width: thin; scrollbar-color: #d8e3ea transparent; }
-.scene-study-room .room-header-hidden .ai-message-list { clip-path: inset(0 0 0); }
+.scene-study-room .ai-message-list { flex: 1; min-height: 0; padding: calc(var(--room-header-height) + 20px) 20px 24px; scrollbar-width: thin; scrollbar-color: #d8e3ea transparent; }
 .scene-study-room .ai-message { max-width: 100%; min-width: 0; padding: 0; border: 0; margin: 0 0 28px; background: none; }
 .scene-study-room .ai-message--user, .scene-study-room .scene-composer { position: relative; isolation: isolate; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .scene-study-room .ai-message--user { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin: 0 8px 24px 26px; padding: 0; color: #21323d; width: auto; max-width: calc(100% - 34px); }

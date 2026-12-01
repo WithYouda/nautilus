@@ -2,7 +2,7 @@
 .scene-study-room .ai-room-chat.tool-panel {position:relative;background:var(--room-panel)}
 .scene-study-room .room-scroll-header {transition:transform 320ms cubic-bezier(.22,1,.36,1),opacity 220ms ease}
 .scene-study-room .room-header-hidden .room-scroll-header {transform:translate3d(0,-118%,0);opacity:0}
-.scene-study-room .ai-room-header {height:50px;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;padding:4px 12px;align-items:center;background:color-mix(in srgb,var(--room-panel) 86%,transparent);backdrop-filter:blur(14px)}
+.scene-study-room .ai-room-header {height:50px;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:6px;padding:4px 12px;align-items:center;background:color-mix(in srgb,var(--room-panel) 92%,transparent);backdrop-filter:blur(10px)}
 .scene-study-room .ai-room-heading {display:contents}
 .scene-study-room .ai-room-heading>button,.scene-study-room .ai-room-header .room-menu-trigger {width:38px;min-height:38px;height:38px;padding:0;border-radius:10px;display:grid;place-items:center}
 .scene-study-room .room-title-badge {display:flex;justify-self:center;align-items:center;gap:11px;max-width:100%;min-width:0;margin:0;padding:4px 12px;color:var(--room-ink);font:700 18px/1.28 system-ui,sans-serif;letter-spacing:.03em;transition:transform 220ms ease}
@@ -10,8 +10,14 @@
 .room-title-badge i {flex:none;width:3px;height:18px;background:#ef442d;transform:skewX(-18deg)}
 .room-title-badge i:last-child {width:2.2px;background:#25557a}
 .scene-study-room .room-header-hidden .room-title-badge {transform:scale(.92)}
-.scene-study-room .ai-message-list {padding:62px 18px calc(var(--room-compose-height,115px) + var(--room-notice-height,0px) + 12px);transition:clip-path 320ms cubic-bezier(.22,1,.36,1)}
+.scene-study-room .ai-message-list {padding:62px 18px calc(var(--room-compose-height,115px) + var(--room-notice-height,0px) + var(--nautilus-ime-settled,0px) + 12px)}
 .scene-study-room .embedded-composer-slot {position:absolute;bottom:0;left:0;right:0;z-index:24;pointer-events:none}
+.scene-study-room .embedded-composer-slot:not(:has(.scene-composer.is-expanded)),
+.scene-study-room .ai-chat-notice {
+  transform:translate3d(0,calc(-1 * var(--nautilus-ime-inset,0px)),0);
+  will-change:transform;
+}
+.scene-study-room .ai-message:not(.ai-message--streaming) {content-visibility:auto;contain-intrinsic-size:auto 120px;overflow-clip-margin:16px}
 .scene-study-room .embedded-composer-slot>div {overflow:visible}
 .scene-study-room .embedded-composer-slot.is-hidden>div {overflow:hidden}
 .scene-study-room .ai-chat-notice {position:absolute;bottom:var(--room-compose-height,115px);z-index:23;left:8px;right:8px;background:var(--room-panel)}
@@ -131,8 +137,8 @@
 .room-message-menu .message-action-sheet button {display:flex;align-items:center;gap:10px;height:39px;min-height:39px;width:100%;border:0;border-radius:7px;padding:0 10px;background:none;color:inherit;font:500 13.5px system-ui;text-align:left}
 .room-message-menu .message-action-sheet button:hover {background:#eef4f8}
 .room-message-menu .message-action-sheet button svg {width:16px;height:16px;color:#25557a}
-.room-model-layer.composer-drawer-layer {padding:8px 8px max(8px,env(safe-area-inset-bottom));background:#0f192457}
-.room-model-layer .composer-drawer.room-model-deck {display:flex;flex-direction:column;overflow:hidden;width:min(100%,490px);height:min(75dvh,720px);max-height:calc(100dvh - var(--safe-top,0px) - 16px);padding:0;background:#fff;color:#182530;border:1px solid #162a3c1a;border-radius:22px 22px 36px 36px;box-shadow:0 -14px 44px #101e2c33}
+.room-model-layer.composer-drawer-layer {padding:8px 8px calc(max(8px,env(safe-area-inset-bottom)) + var(--nautilus-ime-inset,0px));background:#0f192457}
+.room-model-layer .composer-drawer.room-model-deck {display:flex;flex-direction:column;overflow:hidden;width:min(100%,490px);height:min(75dvh,720px);max-height:calc(100dvh - var(--safe-top,0px) - var(--nautilus-ime-inset,0px) - 16px);padding:0;background:#fff;color:#182530;border:1px solid #162a3c1a;border-radius:22px 22px 36px 36px;box-shadow:0 -14px 44px #101e2c33}
 .room-model-deck .deck-head {flex:none;display:flex;align-items:center;justify-content:space-between;padding:2px 16px 12px}
 .room-model-deck .deck-head h3 {display:flex;align-items:center;gap:8px;margin:0;font:700 17.5px system-ui}
 .room-model-deck .deck-head h3:before {content:"";width:4.5px;height:17px;transform:skewX(-16deg);background:#ef442d}

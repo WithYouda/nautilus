@@ -21,7 +21,7 @@
 .formal-room-header>span{white-space:nowrap;font-size:14px}
 .formal-room-header>button{margin-left:auto;border:0;background:transparent;padding:8px}
 .formal-room-header .study-clock{flex:1;background:none;gap:8px;padding:0}
-.formal-workspace.has-room{padding-bottom:env(safe-area-inset-bottom);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.formal-workspace.has-room{padding-bottom:env(safe-area-inset-bottom);height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .formal-workspace.has-room .formal-content{min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden}
 .formal-workspace.has-room .ai-room{min-height:0;flex:1}
 .workspace-page{padding:32px 24px;max-width:1040px;margin:auto}
@@ -47,8 +47,7 @@
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:370px){.scene-link{font-size:14px;min-width:130px}}
 
-:root{background:#fff;--surface:#fff;--paper:#fff;--paper-soft:#f7f7f7}
-html{background:#fff;background-image:none}
+:root{--paper:#fff;--paper-soft:#f7f7f7}
 .statistics-calendar{position:relative;margin:10px 0 0}
 .formal-workspace .stats-calendar-trigger{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;border:0;background:none;padding:8px 0;color:#555;font-size:13px;cursor:pointer}
 .stats-calendar-trigger svg{transition:transform .22s}

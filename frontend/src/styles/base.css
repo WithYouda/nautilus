@@ -1,6 +1,6 @@
 :root {
   color: #292c2d;
-  background: #eee9df;
+  background: #ffffff;
   font-family: "Bahnschrift", "Segoe UI Variable", "Segoe UI", "Noto Sans CJK SC", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -9,7 +9,7 @@
   --muted: #716958;
   --line: #cfc5b5;
   --line-strong: #a99d8b;
-  --surface: #eee9df;
+  --surface: #ffffff;
   --paper: #f8f4eb;
   --paper-soft: #e8e0d3;
   --accent: #b7553f;
@@ -28,23 +28,11 @@
 
 * { box-sizing: border-box; }
 
-html {
-  min-width: 320px;
-  height: 100%;
-  background-color: var(--surface);
-  background-image: radial-gradient(rgba(113, 105, 88, 0.075) 0.65px, transparent 0.65px);
-  background-size: 6px 6px;
-}
+:root[data-nautilus-theme="night"] { background: #0f1722; --surface: #0f1722; }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: transparent;
-}
-
-#root { min-height: 100%; }
+html, body, #root { height: 100%; background-color: var(--surface); }
+html, body { min-width: 320px; }
+body { margin: 0; }
 
 button,
 input,

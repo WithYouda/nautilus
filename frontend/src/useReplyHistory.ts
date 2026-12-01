@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Node = { id: string; parentId: string | null; groupId?: string };
 type SharedSelection = { leaf: string | null; paths: Record<string, string>; ready: boolean; select: (leaf: string, paths: Record<string, string>) => Promise<boolean> };
@@ -26,7 +26,7 @@ export default function useReplyHistory(scope: string, nodes: Node[], activeId?:
     paths.current[scope] = saved;
   }
   const remembered = { ...(shared?.paths ?? paths.current[scope] ?? {}) };
-  const byId = new Map(nodes.map(node => [node.id, node]));
+  const byId = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
   function ancestry(id: string | null) {
     const result: string[] = [];
     const seen = new Set<string>();
@@ -59,7 +59,7 @@ export default function useReplyHistory(scope: string, nodes: Node[], activeId?:
   const liveLeaf = following ? activeId ?? (!shared?.ready ? pendingLeaf : null) : null;
   let leaf: string | null = shared ? liveLeaf && byId.has(liveLeaf) ? liveLeaf : shared.leaf : activeId ?? choices[scope] ?? savedSelection(scope);
   if (!shared && (!leaf || !byId.has(leaf))) leaf = nodes.at(-1)?.id ?? null;
-  const path = ancestry(leaf);
+  const path = useMemo(() => ancestry(leaf), [leaf, byId]);
   function switchVersion(id: string) {
     setFollowing(false);
     const visited = new Set<string>();

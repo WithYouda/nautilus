@@ -2,7 +2,7 @@ import { StudyProcessHead, StudyThought, StudyTool } from './StudyProcess';
 import StudyAnswerMarkdown from './StudyAnswerMarkdown';
 import StudyChart, { type StudyChartData } from './StudyChart';
 import './styles/study-process.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CodeXml, BookOpen, Circle, CircleAlert, CircleCheck, PanelsTopLeft, ChevronDown, ChevronRight, ChevronUp, Clock3, ExternalLink, Globe2, LoaderCircle, Search, Sparkles, X } from 'lucide-react';
 import StreamingText from './StreamingText';
 import ArtifactEditDetails, { type EditArgs, type EditRow } from './ArtifactEditDetails';
@@ -371,7 +371,7 @@ function RoomThinking({ model, active, parts, failed, traceStartedAt, traceElaps
   </StudyProcessHead>;
 }
 
-export default function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming, unsuccessful }: {
+function AssistantResponse({ scene, model, trace, content, reasoningContent, searchTrace, streaming, unsuccessful }: {
   scene?: boolean; model?: string | null;
   trace?: GenerationTrace | null; content: string; reasoningContent?: string | null;
   searchTrace?: SearchTrace | null; streaming: boolean; unsuccessful?: boolean;
@@ -481,3 +481,5 @@ export default function AssistantResponse({ scene, model, trace, content, reason
 function ThinkingIndicator() {
   return <div className="ai-thinking-indicator" role="status" aria-label="正在生成回答"><i /><i /><i /></div>;
 }
+
+export default memo(AssistantResponse);

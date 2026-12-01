@@ -8,9 +8,9 @@ import DialogPortal from './DialogPortal';
 import { ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
 
 // Presentation only: both teaching and question discussions own their data and actions.
-export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, scrollHeader, scrollKey }: {
+export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, followSignal, scrollHeader, scrollKey }: {
   title: string; children: ReactNode; notice?: ReactNode; composer?: ReactNode;
-  messagesRef?: RefObject<HTMLDivElement | null>; autoFollow?: boolean; followToken?: string | number;
+  messagesRef?: RefObject<HTMLDivElement | null>; autoFollow?: boolean; followToken?: string | number; followSignal?: object | string | number | null;
   scrollHeader?: ReactNode; scrollKey?: string;
 }) {
   const localRef = useRef<HTMLDivElement>(null);
@@ -56,7 +56,18 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
       lastScrollTop.current = ref.current.scrollTop;
       directionDistance.current = 0;
     }
-  }, [children, autoFollow, ref]);
+  }, [followSignal, followToken, autoFollow, ref]);
+  useEffect(() => {
+    const settled = (event: Event) => {
+      const list = ref.current;
+      if ((event as CustomEvent<{ inset: number }>).detail?.inset > 0 && pinned.current && list) {
+        list.scrollTop = list.scrollHeight;
+        lastScrollTop.current = list.scrollTop;
+      }
+    };
+    window.addEventListener('nautilus-ime-settled', settled);
+    return () => window.removeEventListener('nautilus-ime-settled', settled);
+  }, [ref]);
   function markUserScroll(target: EventTarget) {
     if (target instanceof Element && target.closest('.room-scroll-header')) return;
     userScrollUntil.current = performance.now() + 1500;
@@ -310,8 +321,8 @@ export function LearningUserMessage({ scene = false, draftKey, content, automati
   return <>{rendered}{mobileLayer}{shareOpen && <ShareDialog items={items} onClose={() => setShareOpen(false)} />}</>;
 }
 
-export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, onQueue, queueTray, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '' }: {
-  queueTray?: ReactNode; onQueue?: () => void; clock?: ReactNode; inputError?: string; collapseSignal?: number;
+export function LearningComposer({ id, label = '输入学习问题', value, onChange, onSubmit, onKeyDown, placeholder, disabled, sendDisabled, maxLength, textareaRef, attachments, tools, suggestions, actions, sendSettings, sendLabel = '发送问题', scene = false, onStop, onQueue, queueTray, modelSelector, clock, inputError, collapseSignal = 0, nextSuggestion = '', onExpandedChange }: {
+  onExpandedChange?: (expanded: boolean) => void; queueTray?: ReactNode; onQueue?: () => void; clock?: ReactNode; inputError?: string; collapseSignal?: number;
   nextSuggestion?: string; scene?: boolean; modelSelector?: ReactNode; onStop?: () => void; id: string; label?: string; value: string; onChange: (value: string) => void;
   onSubmit: FormEventHandler<HTMLFormElement>; onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
   placeholder: string; disabled?: boolean; sendDisabled?: boolean; maxLength?: number;
@@ -329,33 +340,44 @@ export function LearningComposer({ id, label = '输入学习问题', value, onCh
   const [overflows, setOverflows] = useState(false);
   // Collapse only when the parent confirms a send; failed sends retain the editor.
   useEffect(() => { setExpanded(false); }, [collapseSignal]);
-  useLayoutEffect(() => {
+  useLayoutEffect(() => { onExpandedChange?.(expanded); }, [expanded, onExpandedChange]);
+  const textMetrics = useRef<{ padding: number; limit: number } | null>(null);
+  const resize = useCallback(() => {
     const node = ref.current;
     if (!node) return;
+    const hintHeight = suggestionRef.current?.scrollHeight ?? 0;
     if (!scene) {
       node.style.height = 'auto';
-      node.style.height = `${Math.max(node.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + 12 : 0)}px`;
+      node.style.height = Math.max(node.scrollHeight, hintHeight ? hintHeight + 12 : 0) + 'px';
       return;
     }
-    const resize = () => {
-      const scrollTop = node.scrollTop;
-      node.style.height = '0px';
+    if (!textMetrics.current) {
       const style = getComputedStyle(node);
       const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      const natural = Math.max(node.scrollHeight, suggested ? (suggestionRef.current?.scrollHeight ?? 0) + padding : 0);
-      const limit = parseFloat(style.lineHeight) * 4 + padding;
-      setOverflows(scene && natural > limit + 1);
-      node.style.height = expanded && scene ? '100%' : `${scene ? Math.min(natural, limit) : natural}px`;
-      node.scrollTop = scrollTop;
-    };
-    resize();
-    let width = node.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (node.clientWidth !== width) { width = node.clientWidth; resize(); }
+      textMetrics.current = { padding, limit: parseFloat(style.lineHeight) * 4 + padding };
+    }
+    const { padding, limit } = textMetrics.current;
+    const top = node.scrollTop;
+    node.style.height = '0px';
+    const natural = Math.max(node.scrollHeight, hintHeight ? hintHeight + padding : 0);
+    setOverflows(natural > limit + 1);
+    node.style.height = formRef.current?.classList.contains('is-expanded') ? '100%' : Math.min(natural, limit) + 'px';
+    node.scrollTop = top;
+  }, [ref, scene]);
+  useLayoutEffect(() => { resize(); }, [resize, value, nextSuggestion, suggested, expanded]);
+  useEffect(() => {
+    const node = ref.current;
+    if (!scene || !node) return;
+    let width = -1;
+    const observer = new ResizeObserver(([entry]) => {
+      if (width === entry.contentRect.width) return;
+      width = entry.contentRect.width;
+      textMetrics.current = null;
+      resize();
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [value, ref, suggested, nextSuggestion, scene, expanded]);
+  }, [ref, scene, resize]);
   useLayoutEffect(() => {
     if (!expanded || !scene) return;
     const form = formRef.current;

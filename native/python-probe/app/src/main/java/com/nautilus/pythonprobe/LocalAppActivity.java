@@ -24,6 +24,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -49,6 +50,7 @@ import androidx.webkit.WebViewFeature;
 import androidx.webkit.WebViewStartUpConfig;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -74,6 +76,9 @@ public class LocalAppActivity extends Activity {
     private long launchStartedMs;
 
     private FrameLayout root;
+    private int lastLeftInset, lastRightInset, lastNavBottom, lastImeBottom;
+    private boolean imeOverlay, imeAnimating;
+    private float pushedImeInset = -1f, pushedImeSettled = -1f;
     private View launchMask;
     private boolean night;
     private static final int NIGHT_CANVAS = 0xff0f1722;
@@ -173,7 +178,8 @@ public class LocalAppActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         launchStartedMs = SystemClock.elapsedRealtime();
         night = "night".equals(getSharedPreferences("nautilus-ui", MODE_PRIVATE).getString("theme", "day"));
-        int theme = getResources().getIdentifier("LocalWorkspace", "style", getPackageName());
+        String themeName = night && Build.VERSION.SDK_INT >= 31 ? "LocalWorkspaceNight" : "LocalWorkspace";
+        int theme = getResources().getIdentifier(themeName, "style", getPackageName());
         setTheme(theme != 0 ? theme : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
@@ -218,6 +224,7 @@ public class LocalAppActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(canvasColor());
         root.setOnApplyWindowInsetsListener(this::applyInsets);
+        if (Build.VERSION.SDK_INT >= 30) registerImeAnimation();
         // Keep an opaque themed mask over the WebView until the first pixel-final home frame
         // (real data + decoded artwork on canvas) has been uploaded to the GPU compositor.
         // On Android 8-11 (API < 31, without system SplashScreen AVD), display C4 directly on the mask.
@@ -318,17 +325,91 @@ public class LocalAppActivity extends Activity {
         }
     }
 
+    private void setImeOverlay(boolean enabled) {
+        imeOverlay = Build.VERSION.SDK_INT >= 30 && enabled;
+        root.setPadding(lastLeftInset, 0, lastRightInset,
+            imeOverlay ? lastNavBottom : Math.max(lastNavBottom, lastImeBottom));
+        publishImeInsets(true, false);
+    }
+
+    private void publishImeInsets(boolean settled, boolean notifyEnd) {
+        float cssPx = imeOverlay ? Math.max(0, lastImeBottom - lastNavBottom)
+            / getResources().getDisplayMetrics().density : 0f;
+        float value = Math.round(cssPx * 10f) / 10f;
+        boolean move = value != pushedImeInset
+            && (settled || value == 0f || Math.abs(cssPx - pushedImeInset) >= 0.25f);
+        boolean resize = settled && value != pushedImeSettled;
+        if ((!move && !resize && !notifyEnd) || !onLocalPage()) return;
+        StringBuilder script = new StringBuilder("if(document.documentElement){");
+        if (move) {
+            script.append("document.documentElement.style.setProperty('--nautilus-ime-inset','")
+                .append(value).append("px');");
+            pushedImeInset = value;
+        }
+        if (resize) {
+            script.append("document.documentElement.style.setProperty('--nautilus-ime-settled','")
+                .append(value).append("px');");
+            pushedImeSettled = value;
+        }
+        if (notifyEnd) {
+            script.append("window.dispatchEvent(new CustomEvent('nautilus-ime-settled',{detail:{inset:")
+                .append(value).append("}}));");
+        }
+        web.evaluateJavascript(script.append('}').toString(), null);
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    private void registerImeAnimation() {
+        root.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(
+                WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            private WindowInsetsAnimation currentIme;
+
+            @Override public void onPrepare(WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
+                    currentIme = animation;
+                    imeAnimating = true;
+                }
+            }
+
+            @Override public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> running) {
+                if (imeAnimating) {
+                    lastImeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                    lastNavBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                    if (imeOverlay) publishImeInsets(false, false);
+                }
+                return insets;
+            }
+
+            @Override public void onEnd(WindowInsetsAnimation animation) {
+                if (animation != currentIme) return;
+                currentIme = null;
+                imeAnimating = false;
+                WindowInsets finalInsets = root.getRootWindowInsets();
+                if (finalInsets != null) {
+                    lastImeBottom = finalInsets.getInsets(WindowInsets.Type.ime()).bottom;
+                    lastNavBottom = finalInsets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                }
+                if (imeOverlay) publishImeInsets(true, true);
+                else root.setPadding(lastLeftInset, 0, lastRightInset, Math.max(lastNavBottom, lastImeBottom));
+            }
+        });
+    }
+
     private WindowInsets applyInsets(View view, WindowInsets insets) {
         int top = insets.getSystemWindowInsetTop();
-        int bottom = insets.getSystemWindowInsetBottom();
         int left = insets.getSystemWindowInsetLeft();
         int right = insets.getSystemWindowInsetRight();
         if (Build.VERSION.SDK_INT >= 30) {
-            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime());
-            left = bars.left;
-            right = bars.right;
-            bottom = bars.bottom;
+            android.graphics.Insets nav = insets.getInsets(WindowInsets.Type.navigationBars());
+            android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            left = Math.max(nav.left, ime.left);
+            right = Math.max(nav.right, ime.right);
+            lastNavBottom = nav.bottom;
+            lastImeBottom = ime.bottom;
             top = insets.getInsets(WindowInsets.Type.statusBars()).top;
+        } else {
+            lastNavBottom = insets.getSystemWindowInsetBottom();
+            lastImeBottom = 0;
         }
         Rect cutout = null;
         if (Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) {
@@ -347,13 +428,16 @@ public class LocalAppActivity extends Activity {
                 }
             }
         }
-        view.setPadding(left, 0, right, bottom);
+        lastLeftInset = left;
+        lastRightInset = right;
+        view.setPadding(left, 0, right, imeOverlay ? lastNavBottom : Math.max(lastNavBottom, lastImeBottom));
+        if (imeOverlay && !imeAnimating) publishImeInsets(true, false);
         String script = displayScript(cutout, top, getResources().getDisplayMetrics().density, left);
         if (!script.equals(displayScript)) {
             displayScript = script;
             if (onLocalPage()) web.evaluateJavascript(script, null);
         }
-        // The root already reserves navigation and keyboard space. Leave the top available to WebView.
+        // The host handles bottom insets in both modes. Leave the top available to WebView.
         if (Build.VERSION.SDK_INT >= 30) {
             return new WindowInsets.Builder(insets)
                 .setInsets(WindowInsets.Type.ime() | WindowInsets.Type.navigationBars(), android.graphics.Insets.NONE)
@@ -617,6 +701,7 @@ public class LocalAppActivity extends Activity {
             web.addJavascriptInterface(new VaultPicker(), "NautilusVault");
             web.addJavascriptInterface(new SessionEntry(), "NautilusSession");
             web.addJavascriptInterface(new ThemeEntry(), "NautilusTheme");
+            web.addJavascriptInterface(new ImeEntry(web), "NautilusIme");
             web.addJavascriptInterface(new ExportEntry(), "NautilusFiles");
             web.addJavascriptInterface(new ClockEntry(), "NautilusClock");
         }
@@ -631,11 +716,19 @@ public class LocalAppActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (view != web) return;
+                setImeOverlay(false);
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 if (isFinishing() || isDestroyed()) return;
                 Uri uri = Uri.parse(url);
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
                 if (view != web) return;
+                // The new document may already have opted in during startup.
+                pushedImeInset = pushedImeSettled = -1f;
+                publishImeInsets(!imeAnimating || !imeOverlay, false);
                 view.evaluateJavascript(displayScript, null);
                 LocalRuntimeService.recordHostTime("page-finished", SystemClock.elapsedRealtime() - launchStartedMs);
                 // Keep splash/launch mask up until JS reports home-visual-ready / app-visual-ready;
@@ -792,6 +885,18 @@ public class LocalAppActivity extends Activity {
         return localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
     }
 
+    private final class ImeEntry {
+        private final WebView source;
+        ImeEntry(WebView source) { this.source = source; }
+        @JavascriptInterface public void setOverlay(boolean enabled) {
+            runOnUiThread(() -> {
+                if (source == web && !isDestroyed() && onLocalPage() && imeOverlay != enabled) {
+                    setImeOverlay(enabled);
+                }
+            });
+        }
+    }
+
     private final class TrustedHostBridge {
         private final String capability = UUID.randomUUID().toString();
         private final WebView boundView;
@@ -801,9 +906,13 @@ public class LocalAppActivity extends Activity {
         private final ExportEntry exporter = new ExportEntry();
         private final ClockEntry clock = new ClockEntry();
         private final ThemeEntry theme = new ThemeEntry();
+        private final ImeEntry ime;
         private long fileGesture;
 
-        TrustedHostBridge(WebView view) { boundView = view; }
+        TrustedHostBridge(WebView view) {
+            boundView = view;
+            ime = new ImeEntry(view);
+        }
         private boolean allowed(String token) { return boundView == web && capability.equals(token); }
         @JavascriptInterface public String readDraft(String token, String key) { return allowed(token) ? drafts.read(key) : null; }
         @JavascriptInterface public boolean writeDraft(String token, String key, String value) { return allowed(token) && drafts.write(key, value); }
@@ -811,6 +920,9 @@ public class LocalAppActivity extends Activity {
         @JavascriptInterface public boolean enterSession(String token, String request) { return allowed(token) && session.enter(request); }
         @JavascriptInterface public boolean restartForImport(String token, String request) { return allowed(token) && session.restartForImport(request); }
         @JavascriptInterface public void setTheme(String token, String mode) { if (allowed(token)) theme.setTheme(mode); }
+        @JavascriptInterface public void setImeOverlay(String token, boolean enabled) {
+            if (allowed(token)) ime.setOverlay(enabled);
+        }
         @JavascriptInterface public void restartForProfile(String token, String id) { if (allowed(token)) session.restartForProfile(id); }
         @JavascriptInterface public void saveJson(String token, String name, String content) { if (allowed(token)) exporter.saveJson(name, content); }
         @JavascriptInterface public boolean saveImage(String token, String name, String mime, String content) {
@@ -848,6 +960,7 @@ public class LocalAppActivity extends Activity {
                 + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
                 + "expose('NautilusSession',{enter:function(r){return native.enterSession(cap,r)},restartForImport:function(r){return native.restartForImport(cap,r)},restartForProfile:function(id){native.restartForProfile(cap,id)}});"
                 + "expose('NautilusTheme',{setTheme:function(m){native.setTheme(cap,m)}});"
+                + "expose('NautilusIme',{setOverlay:function(enabled){native.setImeOverlay(cap,Boolean(enabled))}});"
                 + "expose('NautilusProviderShare',{send:function(c){if(navigator.userActivation.isActive)native.shareProvider(cap,c)}});"
                 + "expose('NautilusFiles',{saveJson:function(n,c){native.saveJson(cap,n,c)},saveImage:function(n,m,c){return native.saveImage(cap,n,m,c)}});"
                 + "expose('NautilusClock',{tick:function(){native.tick(cap)},notifications:function(){native.notifications(cap)}});"

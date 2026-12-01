@@ -7,7 +7,7 @@
   flex-direction: column;
   padding: 11px 13px 10px;
   border-radius: 5px 5px 28px 28px;
-  transition: background 240ms ease, box-shadow 260ms var(--ease-out), border-color 200ms ease, backdrop-filter 240ms ease;
+  transition: background 180ms ease, border-color 180ms ease;
 }
 .composer-c-svg { display: none; }
 
@@ -19,8 +19,8 @@
     rgba(var(--glass-rgb-top, 243, 236, 225), var(--glass-alpha, 0.22)) 0%,
     rgba(var(--glass-rgb-bot, 232, 239, 246), calc(var(--glass-alpha, 0.22) * 0.72)) 100%
   );
-  backdrop-filter: blur(var(--glass-blur, 9px)) saturate(185%) contrast(1.04);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 9px)) saturate(185%) contrast(1.04);
+  backdrop-filter: blur(var(--glass-blur, 8px)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 8px)) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.68);
   padding: 11px 13px 10px;
   box-shadow:

@@ -43,33 +43,63 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
   const [ready, setReady] = useState(false), [broken, setBroken] = useState(false), [editing, setEditing] = useState(false);
   const [marker, setMarker] = useState(false), [color, setColor] = useState('#c64430');
   const [history, setHistory] = useState({ undo: false, redo: false });
-  const pose = useRef({ zoom: 1, x: 0, y: 0, fit: 1 });
+  const pose = useRef({ zoom: 1, x: 0, y: 0 });
   const strokes = useRef<Stroke[]>([]), undone = useRef<Stroke[]>([]), active = useRef<Stroke | null>(null);
   const pointers = useRef(new Map<number, Pointer>()), lastTap = useRef<(Point & { time: number }) | null>(null);
   const frame = useRef(0), alive = useRef(true);
   usePictureDialog(dialog);
 
+  const metricsRef = useRef({ sw: 0, sh: 0, left: 0, top: 0, w: 0, h: 0, fit: 1 });
+  const poseFrame = useRef(0);
+  const percent = useRef(100);
+
   function setPose() {
-    const wrapper = board.current, plane = stage.current, data = source.current;
-    if (!wrapper || !plane || !data?.naturalWidth) return;
-    const p = pose.current, sw = plane.clientWidth, sh = plane.clientHeight;
-    p.fit = Math.min(Math.max(1, sw - 16) / data.naturalWidth, Math.max(1, sh - 12) / data.naturalHeight, 1.5);
-    const w = data.naturalWidth * p.fit, h = data.naturalHeight * p.fit;
-    const bx = Math.max(0, (w * p.zoom - sw) / 2), by = Math.max(0, (h * p.zoom - sh) / 2);
-    p.x = Math.max(-bx, Math.min(bx, p.x)); p.y = Math.max(-by, Math.min(by, p.y));
-    wrapper.style.width = w + 'px'; wrapper.style.height = h + 'px';
-    wrapper.style.transform = 'translate(-50%, -50%) translate(' + p.x + 'px, ' + p.y + 'px) scale(' + p.zoom + ')';
-    if (output.current) output.current.value = Math.round(p.zoom * 100) + '%';
+    const { sw, sh, w, h } = metricsRef.current;
+    const p = pose.current;
+    // Large pictures pan to either edge; smaller ones move within the stage.
+    const bx = Math.abs(sw - w * p.zoom) / 2;
+    const by = Math.abs(sh - h * p.zoom) / 2;
+    p.x = Math.max(-bx, Math.min(bx, p.x));
+    p.y = Math.max(-by, Math.min(by, p.y));
+    if (poseFrame.current) return;
+    poseFrame.current = requestAnimationFrame(() => {
+      poseFrame.current = 0;
+      if (!board.current) return;
+      board.current.style.transform = `translate(-50%, -50%) translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, 0) scale(${p.zoom.toFixed(4)})`;
+      const next = Math.round(p.zoom * 100);
+      if (output.current && percent.current !== next) output.current.value = next + '%';
+      percent.current = next;
+    });
+  }
+  function measure() {
+    const wrapper = board.current, data = source.current;
+    if (!stage.current || !wrapper || !data?.naturalWidth) return;
+    const { left, top, width: sw, height: sh } = stage.current.getBoundingClientRect();
+    const fit = Math.min(Math.max(1, sw - 16) / data.naturalWidth, Math.max(1, sh - 12) / data.naturalHeight, 1.5);
+    const w = data.naturalWidth * fit, h = data.naturalHeight * fit;
+    if (metricsRef.current.w !== w || metricsRef.current.h !== h) {
+      wrapper.style.width = w + 'px';
+      wrapper.style.height = h + 'px';
+    }
+    metricsRef.current = { sw, sh, left, top, w, h, fit };
+    setPose();
   }
   function zoom(value: number, from?: Point, to = from) {
     const p = pose.current, before = p.zoom;
     p.zoom = Math.max(.25, Math.min(8, value));
-    if (from && to && stage.current) {
-      const r = stage.current.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (from && to) {
+      const m = metricsRef.current, cx = m.left + m.sw / 2, cy = m.top + m.sh / 2;
       p.x = to.x - cx - (from.x - cx - p.x) * p.zoom / before;
       p.y = to.y - cy - (from.y - cy - p.y) * p.zoom / before;
     }
     setPose();
+  }
+  function animateZoom(value: number, anchor?: Point) {
+    board.current?.classList.add('is-zooming');
+    if (value === 1) {
+      pose.current.x = pose.current.y = 0;
+      zoom(1);
+    } else zoom(value, anchor);
   }
   function paint() {
     const canvas = ink.current, ctx = canvas?.getContext('2d');
@@ -86,11 +116,16 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
     invalidate();
   }
   function position(pt: Point) {
-    const rect = board.current!.getBoundingClientRect(), data = bitmap.current!;
-    return { x: (pt.x - rect.left) * data.naturalWidth / rect.width, y: (pt.y - rect.top) * data.naturalHeight / rect.height };
+    const { left, top, sw, sh, w, h } = metricsRef.current;
+    const p = pose.current, data = bitmap.current!;
+    return {
+      x: ((pt.x - left - sw / 2 - p.x) / (w * p.zoom) + .5) * data.naturalWidth,
+      y: ((pt.y - top - sh / 2 - p.y) / (h * p.zoom) + .5) * data.naturalHeight,
+    };
   }
   function down(event: PointerEvent<HTMLDivElement>) {
     if (!ready || event.button !== 0 || busy) return;
+    board.current?.classList.remove('is-zooming');
     const pt = point(event), tracking = pointers.current;
     event.currentTarget.setPointerCapture(event.pointerId);
     tracking.set(event.pointerId, { ...pt, start: pt, multi: false, dragged: false });
@@ -100,7 +135,7 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
     if (editing && bitmap.current) {
       const start = position(pt);
       if (start.x < 0 || start.y < 0 || start.x > bitmap.current.naturalWidth || start.y > bitmap.current.naturalHeight) return;
-      active.current = { points: [start], color, marker, width: (marker ? 12 : 3) * bitmap.current.naturalWidth / board.current!.getBoundingClientRect().width };
+      active.current = { points: [start], color, marker, width: (marker ? 12 : 3) * bitmap.current.naturalWidth / (metricsRef.current.w * pose.current.zoom) };
       invalidate();
     }
   }
@@ -125,17 +160,17 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
       active.current = null; syncHistory();
     } else if (!editing && !canceled && !track.dragged && !track.multi) {
       const last = lastTap.current, now = performance.now();
-      if (last && now - last.time < 340 && distance(track, last) < 23) { zoom(pose.current.zoom > 1 ? 1 : 2.5, track); lastTap.current = null; }
+      if (last && now - last.time < 340 && distance(track, last) < 23) { animateZoom(pose.current.zoom > 1 ? 1 : 2.5, track); lastTap.current = null; }
       else lastTap.current = { x: track.x, y: track.y, time: now };
     }
   }
   useEffect(() => {
     alive.current = true;
     const plane = stage.current!;
-    const observer = new ResizeObserver(setPose); observer.observe(plane);
-    const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(pose.current.zoom * Math.exp(-e.deltaY * .002), point(e)); };
+    const observer = new ResizeObserver(measure); observer.observe(plane);
+    const wheel = (e: WheelEvent) => { e.preventDefault(); board.current?.classList.remove('is-zooming'); zoom(pose.current.zoom * Math.exp(-e.deltaY * .002), point(e)); };
     plane.addEventListener('wheel', wheel, { passive: false });
-    return () => { alive.current = false; observer.disconnect(); plane.removeEventListener('wheel', wheel); cancelAnimationFrame(frame.current); };
+    return () => { alive.current = false; observer.disconnect(); plane.removeEventListener('wheel', wheel); cancelAnimationFrame(frame.current); cancelAnimationFrame(poseFrame.current); poseFrame.current = 0; };
   }, []);
   async function loadBitmap() {
     if (!bitmap.current) {
@@ -168,7 +203,7 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
       <button type="button" aria-label="编辑图片" aria-pressed={editing} disabled={!ready || busy} onClick={() => run(async () => { if (!editing) await loadBitmap(); setEditing(!editing); })}><Pencil /></button>
     </span></header>
     <div ref={stage} className={'study-picture-stage' + (editing ? ' is-editing' : '')} onPointerDown={down} onPointerMove={move} onPointerUp={e => end(e, false)} onPointerCancel={e => end(e, true)}>
-      <div ref={board} className="study-picture-board" hidden={!ready}><img ref={source} src={picture.src} alt={picture.name} referrerPolicy="no-referrer" draggable={false} onLoad={() => { setReady(true); setPose(); }} onError={() => setBroken(true)} />
+      <div ref={board} className="study-picture-board" onTransitionEnd={event => event.currentTarget.classList.remove('is-zooming')} hidden={!ready}><img ref={source} src={picture.src} alt={picture.name} referrerPolicy="no-referrer" draggable={false} onLoad={() => { measure(); setReady(true); }} onError={() => setBroken(true)} />
         <canvas ref={ink} width="1" height="1" aria-label="图片标注" /></div>
       {broken && <p role="alert">图片读取失败。</p>}
     </div>
@@ -179,8 +214,8 @@ export default function StudyPictureViewer({ picture, original, close, canAttach
       <button type="button" aria-label="重做笔画" disabled={!history.redo || busy} onClick={() => { strokes.current.push(undone.current.pop()!); syncHistory(); }}><Redo2 /></button>
     </div><div className="picture-actions">{canAttach && <button type="button" className="picture-primary" disabled={busy} onClick={() => run(async () => attach(await resultFile(true)))}>放入输入框</button>}
       {canSave && <button type="button" disabled={busy} onClick={() => run(async () => pick(await resultFile(true)))}>保存到资料区</button>}</div></> :
-      <div className="picture-actions"><button type="button" aria-label="缩小" onClick={() => zoom(pose.current.zoom / 1.5)}><Minus /></button><output ref={output}>{Math.round(pose.current.zoom * 100)}%</output>
-        <button type="button" aria-label="放大" onClick={() => zoom(pose.current.zoom * 1.5)}><Plus /></button><button type="button" aria-label="适应屏幕" onClick={() => { pose.current.x = pose.current.y = 0; zoom(1); }}><Maximize /></button></div>}</footer>
+      <div className="picture-actions"><button type="button" aria-label="缩小" onClick={() => animateZoom(pose.current.zoom / 1.5)}><Minus /></button><output ref={output}>{Math.round(pose.current.zoom * 100)}%</output>
+        <button type="button" aria-label="放大" onClick={() => animateZoom(pose.current.zoom * 1.5)}><Plus /></button><button type="button" className="picture-fit-btn" aria-label="适应屏幕" onClick={() => animateZoom(1)}><Maximize /></button></div>}</footer>
     {message && <p className="study-picture-notice" role="status">{message}</p>}
   </dialog>;
 }
