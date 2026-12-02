@@ -1,0 +1,146 @@
+package com.nautilus.compose.data
+
+import com.google.gson.JsonParser
+import com.nautilus.compose.ports.*
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import okhttp3.mockwebserver.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+
+class GatewayRuntimeClientTest {
+    private val server = MockWebServer()
+    private val origin = server.url("/").toString().removeSuffix("/")
+    private val saved = mutableListOf<String>()
+    private val host = object : HostSessionPort {
+        override val session = MutableStateFlow(HostSessionSnapshot(origin, "a", "owner", 1, false, .22f, 9f))
+        override fun cookieForOrigin(origin: String): String {
+            assertEquals(session.value.origin, origin)
+            return "test_session=one"
+        }
+        override fun storeResponseCookies(origin: String, setCookies: List<String>) {
+            assertEquals(session.value.origin, origin)
+            saved.addAll(setCookies)
+        }
+        override fun requestRecovery() = error("An auth failure must not reauthorize automatically")
+    }
+    private val gateway = GatewayRuntimeClient(host)
+    private val message = """{"id":"m","role":"assistant","content":"答","reasoning_content":"想","status":"completed"}"""
+    private val detail = """{"conversation":{"id":"c","title":"标题","context_scope":"task"},"messages":[$message],"active_run":null}"""
+    private val run = """{"id":"r","status":"running"}"""
+
+    @After fun close() = server.shutdown()
+
+    @Test fun conversationAndMessageContracts() = runBlocking {
+        server.enqueue(MockResponse().setBody(detail).addHeader("Set-Cookie","test_session=two; Path=/"))
+        assertEquals("想", gateway.createConversation("task","t").messages.single().reasoningContent)
+        val create = server.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals("/api/ai/conversations", create.path)
+        assertEquals("test_session=one", create.getHeader("Cookie"))
+        assertEquals(JsonParser.parseString("""{"context_scope":"task","target_id":"t"}"""),
+            JsonParser.parseString(create.body.readUtf8()))
+        assertEquals(listOf("test_session=two; Path=/"), saved)
+
+        server.enqueue(MockResponse().setBody(detail))
+        assertNull(gateway.getConversation("c").activeRun)
+        assertEquals("/api/ai/conversations/c",server.takeRequest().path)
+        for (study in listOf(true, false)) {
+            server.enqueue(MockResponse().setBody("""{"run":$run,"created":true,"messages":[$message]}"""))
+            val result = gateway.sendMessage("c", "hello", "retry-id", study)
+            assertEquals("r", result.run.id)
+            val req = server.takeRequest()
+            assertEquals("/api/ai/conversations/c/messages",req.path)
+            assertEquals(JsonParser.parseString("""{"content":"hello","client_message_id":"retry-id"}"""),
+                JsonParser.parseString(req.body.readUtf8()))
+            for (header in listOf("Questions","Charts")) assertEquals(if (study) "1" else null,
+                req.getHeader("X-Nautilus-Study-$header"))
+        }
+        server.enqueue(MockResponse().setBody("""{"run":$run}"""))
+        assertEquals("running", gateway.cancelRun("r").status)
+        assertEquals("/api/ai/runs/r/cancel", server.takeRequest().path)
+    }
+
+    @Test fun visualChangesKeepSessionAndColdStreamValid() = runBlocking {
+        val original = host.session.value
+        val frames = gateway.streamRunEvents("r")
+        host.session.value = original.copy(isNight = true, composerGlassAlpha = 0f, composerGlassBlurDp = 17f)
+        host.withCurrent(original) { assertTrue(true) }
+        server.enqueue(MockResponse().addHeader("Content-Type", "text/event-stream")
+            .setBody("event: delta\ndata: {\"kind\":\"content\",\"text\":\"答\"}\n\n"))
+        assertEquals(RunEvent.Delta(RunEvent.Kind.CONTENT, "答"), frames.single())
+    }
+
+    @Test fun foreignPortNeverReceivesHttpOrStreamCookies() = runBlocking {
+        MockWebServer().use { other ->
+            val outside = other.url("/capture")
+            for (stream in listOf(false, true)) {
+                server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", outside))
+                val failure = runCatching {
+                    if (stream) gateway.streamRunEvents("r").toList() else gateway.getConversation(outside.toString())
+                }.exceptionOrNull()
+                assertEquals(307, (failure as GatewayHttpException).status)
+            }
+            assertEquals(0, other.requestCount)
+        }
+    }
+
+    @Test fun profileSwitchCancelsStalledHttpAndSseIncludingLateSubscription() = runBlocking {
+        val first = "event: delta\ndata: {\"kind\":\"content\",\"text\":\"first\"}\n\n"
+        val firstReceived = CompletableDeferred<Unit>()
+        val seen = mutableListOf<RunEvent>()
+        server.enqueue(MockResponse().addHeader("Content-Type", "text/event-stream")
+            .setBody(first + first.replace("first", "late")).throttleBody(first.length.toLong(), 2, TimeUnit.SECONDS))
+        val before = gateway.streamRunEvents("r")
+        val stream = async(Dispatchers.Default) {
+            before.collect { seen.add(it); firstReceived.complete(Unit) }
+        }
+        withTimeout(5000) { firstReceived.await() }
+        server.takeRequest()
+        server.enqueue(MockResponse().setBody(detail).addHeader("Set-Cookie", "test_session=late")
+            .setHeadersDelay(2, TimeUnit.SECONDS))
+        val http = async(Dispatchers.Default) { gateway.getConversation("c") }
+        assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+        host.session.value = host.session.value.copy(generation = 2, profileId = "b")
+        host.session.value = host.session.value.copy(generation = 3, profileId = "a")
+        withTimeout(3000) { joinAll(stream, http) }
+        assertTrue(http.isCancelled)
+        assertTrue(stream.isCancelled)
+        assertTrue(runCatching { before.toList() }.exceptionOrNull() is CancellationException)
+        assertEquals(2, server.requestCount)
+        assertEquals(listOf(RunEvent.Delta(RunEvent.Kind.CONTENT, "first")), seen)
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test fun replayAndLiveEventsUseTheBackendWireFormat() = runBlocking {
+        val state = """{"status":"running","run_id":"r","message_id":"m","content":"答","reasoning_content":"想"}"""
+        val frames = listOf(
+            "start" to state,
+            "progress" to """{"run_id":"r","message_id":"m","progress":{"phase":"waiting","timings":{}}}""",
+            "delta" to """{"kind":"reasoning","text":"想"}""",
+            "delta" to """{"kind":"content","text":"答"}""",
+            "search" to """{"run_id":"r","message_id":"m","trace":{"status":"completed"}}""",
+            "process" to """{"run_id":"r","message_id":"m","trace":{"steps":[]}}""",
+            "done" to state.replace("running","succeeded"),
+        )
+        fun serve(frames: List<Pair<String,String>>) {
+            server.enqueue(MockResponse().addHeader("Content-Type", "text/event-stream")
+                .setChunkedBody(": keep-alive\r\n\r\n" + frames.joinToString("") { (event, data) ->
+                    "event: $event\r\ndata: $data\r\n\r\n"
+                }, 7))
+        }
+        serve(frames)
+        val events = gateway.streamRunEvents("r").toList()
+        assertEquals("/api/ai/runs/r/stream", server.takeRequest().path)
+        assertEquals("答", (events[0] as RunEvent.Start).state.content)
+        assertEquals("waiting", (events[1] as RunEvent.Progress).progress.get("phase").asString)
+        assertEquals(RunEvent.Delta(RunEvent.Kind.REASONING,"想"),events[2])
+        assertEquals(RunEvent.Delta(RunEvent.Kind.CONTENT,"答"),events[3])
+        assertTrue(events[4] is RunEvent.Search && events[5] is RunEvent.Process)
+        assertEquals("succeeded", (events[6] as RunEvent.Done).state.status)
+        serve(listOf("error" to (state.replace("running","failed").dropLast(1) + ""","kind":null,"message":"失败"}""")))
+        assertEquals("失败", (gateway.streamRunEvents("r").single() as RunEvent.Error).message)
+    }
+}

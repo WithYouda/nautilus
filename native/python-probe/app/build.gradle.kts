@@ -1,11 +1,21 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.chaquo.python")
 }
-dependencies { implementation("androidx.webkit:webkit:1.14.0") }
+dependencies {
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation(project(":compose-ui"))
+}
 repositories { google(); mavenCentral() }
 android {
+    sourceSets.getByName("main").kotlin.srcDir("../../android-runtime/src/main/kotlin")
     namespace = "com.nautilus.pythonprobe"
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     compileSdk = 37
     defaultConfig {
         applicationId = "com.nautilus.pythonprobe"

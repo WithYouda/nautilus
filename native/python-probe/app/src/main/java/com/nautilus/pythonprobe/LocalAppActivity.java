@@ -59,7 +59,7 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 /** Single hardware-accelerated Android host for the shared React interface (Route B). */
-public class LocalAppActivity extends Activity {
+public class LocalAppActivity extends androidx.activity.ComponentActivity {
     private static boolean notificationsAsked;
     private static volatile java.lang.ref.WeakReference<LocalAppActivity> current = new java.lang.ref.WeakReference<>(null);
 
@@ -86,6 +86,21 @@ public class LocalAppActivity extends Activity {
     private long launchStartedMs;
 
     private FrameLayout root;
+    private ComposeHostBridge nativeRoom;
+
+    private void nativeSessionReady() {
+        if (pythonAttached && !documentFailed && profileRequest == null && importRequest == null
+                && sessionRequest == null && !isFinishing() && !isDestroyed()) nativeRoom.ready(localOrigin);
+    }
+
+    void recoverNativeRoom() { runtimeFailed(); }
+
+    void restoreWebInsets() {
+        pushedImeInset = pushedImeSettled = -1f;
+        setImeOverlay(imeOverlay);
+        root.requestApplyInsets();
+    }
+
     private int lastLeftInset, lastRightInset, lastNavBottom, lastImeBottom;
     private boolean imeOverlay, imeAnimating;
     private float pushedImeInset = -1f, pushedImeSettled = -1f;
@@ -239,6 +254,18 @@ public class LocalAppActivity extends Activity {
             });
         }
         root = new FrameLayout(this);
+        nativeRoom = new ComposeHostBridge(this, root, night);
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (nativeRoom.getVisible()) nativeRoom.closeNativeRoom(false);
+                else if (web != null) handleWebBack();
+                else {
+                    setEnabled(false);
+                    try { getOnBackPressedDispatcher().onBackPressed(); }
+                    finally { setEnabled(true); }
+                }
+            }
+        });
         root.setBackgroundColor(canvasColor());
         root.setOnApplyWindowInsetsListener(this::applyInsets);
         if (Build.VERSION.SDK_INT >= 30) registerImeAnimation();
@@ -332,6 +359,7 @@ public class LocalAppActivity extends Activity {
             runOnUiThread(() -> {
                 if (!onLocalPage() || isDestroyed()) return;
                 night = "night".equals(mode);
+                nativeRoom.theme(night);
                 getSharedPreferences("nautilus-ui", MODE_PRIVATE).edit().putString("theme", mode).apply();
                 if (Build.VERSION.SDK_INT >= 31) {
                     int splash = night ? getResources().getIdentifier("LocalWorkspaceNight", "style", getPackageName()) : 0;
@@ -344,12 +372,14 @@ public class LocalAppActivity extends Activity {
 
     private void setImeOverlay(boolean enabled) {
         imeOverlay = Build.VERSION.SDK_INT >= 30 && enabled;
+        if (nativeRoom.getVisible()) return;
         root.setPadding(lastLeftInset, 0, lastRightInset,
             imeOverlay ? lastNavBottom : Math.max(lastNavBottom, lastImeBottom));
         publishImeInsets(true, false);
     }
 
     private void publishImeInsets(boolean settled, boolean notifyEnd) {
+        if (nativeRoom.getVisible()) return;
         float cssPx = imeOverlay ? Math.max(0, lastImeBottom - lastNavBottom)
             / getResources().getDisplayMetrics().density : 0f;
         float value = Math.round(cssPx * 10f) / 10f;
@@ -383,7 +413,7 @@ public class LocalAppActivity extends Activity {
             private WindowInsetsAnimation currentIme;
 
             @Override public void onPrepare(WindowInsetsAnimation animation) {
-                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
+                if (!nativeRoom.getVisible() && (animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
                     currentIme = animation;
                     imeAnimating = true;
                 }
@@ -402,6 +432,7 @@ public class LocalAppActivity extends Activity {
                 if (animation != currentIme) return;
                 currentIme = null;
                 imeAnimating = false;
+                if (nativeRoom.getVisible()) return;
                 WindowInsets finalInsets = root.getRootWindowInsets();
                 if (finalInsets != null) {
                     lastImeBottom = finalInsets.getInsets(WindowInsets.Type.ime()).bottom;
@@ -414,6 +445,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private WindowInsets applyInsets(View view, WindowInsets insets) {
+        if (nativeRoom.getVisible()) return insets;
         int top = insets.getSystemWindowInsetTop();
         int left = insets.getSystemWindowInsetLeft();
         int right = insets.getSystemWindowInsetRight();
@@ -724,6 +756,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private void runtimeFailed() {
+        nativeRoom.invalidate();
         startRequest = null;
         pythonAttached = false;
         if (awaitingRecoveryPage) documentFailed = true;
@@ -793,17 +826,20 @@ public class LocalAppActivity extends Activity {
         if (web == null || !origin.equals(localOrigin)) return;
         if (!hadCookieAtOpen && cookie != null && !cookie.isEmpty()) {
             WebView target = web;
+            final long epoch = nativeRoom.getBindingEpoch();
             CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
                 if (isFinishing() || isDestroyed() || web != target || documentFailed) return;
                 if (accepted) {
                     hadCookieAtOpen = true;
                     rememberHomeSession(cookie);
+                    if (epoch == nativeRoom.getBindingEpoch()) nativeSessionReady();
                     CookieManager.getInstance().flush();
                 }
                 deliverClientInventory();
                 web.reload();
             });
         } else {
+            nativeSessionReady();
             deliverClientInventory();
             web.evaluateJavascript("window.dispatchEvent(new Event('nautilus:runtime-ready'))", null);
         }
@@ -823,6 +859,8 @@ public class LocalAppActivity extends Activity {
     }
 
     private void open(String origin, String cookie) {
+        nativeRoom.invalidate();
+        final long epoch = nativeRoom.getBindingEpoch();
         documentFailed = false;
         localOrigin = origin;
         advanceLaunch("打开学习首页");
@@ -884,6 +922,7 @@ public class LocalAppActivity extends Activity {
 
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view == web) {
+                    nativeRoom.invalidate();
                     web = null;
                     root.removeView(view);
                     view.destroy();
@@ -917,6 +956,10 @@ public class LocalAppActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if ("POST".equals(request.getMethod()) && "/api/auth/logout".equals(uri.getPath())
+                        && origin.equals(uri.getScheme() + "://" + uri.getAuthority())) {
+                    runOnUiThread(() -> { if (web == view) nativeRoom.invalidate(); });
+                }
                 if (request.isForMainFrame() || !"GET".equals(request.getMethod())
                         || !origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return null;
                 String path = uri.getEncodedPath();
@@ -1017,11 +1060,13 @@ public class LocalAppActivity extends Activity {
                 if (!accepted) { launchError("本机服务暂时无法授权。"); return; }
                 CookieManager.getInstance().flush();
                 rememberHomeSession(cookie);
+                if (epoch == nativeRoom.getBindingEpoch()) nativeSessionReady();
                 web.loadUrl(entryUrl(origin));
             });
         } else {
             String existing = CookieManager.getInstance().getCookie(origin);
             hadCookieAtOpen = existing != null && existing.contains("nautilus_session=");
+            if (hadCookieAtOpen) nativeSessionReady();
             web.loadUrl(entryUrl(origin));
         }
     }
@@ -1095,6 +1140,24 @@ public class LocalAppActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void openNativeRoom(String token, String json, float alpha, float blur) {
+            if (!capability.equals(token) || json == null) return;
+            runOnUiThread(() -> {
+                if (boundView == web && onLocalPage() && !isDestroyed() && !isFinishing())
+                    nativeRoom.open(boundView, json, alpha, blur);
+            });
+        }
+
+        @JavascriptInterface public boolean nativeRoomReady(String token) {
+            return capability.equals(token) && nativeRoom.getSession().getValue().getOwnerId() != null;
+        }
+
+        String roomApi() {
+            return "{get available(){return native.nativeRoomReady(cap)},open:function(json){var s=getComputedStyle(document.documentElement);"
+                + "native.openNativeRoom(cap,typeof json==='string'?json:JSON.stringify(json||{}),"
+                + "parseFloat(s.getPropertyValue('--glass-alpha')||'0.22'),parseFloat(s.getPropertyValue('--glass-blur'))||9)}}";
+        }
+
         String voiceApi() {
             return "{available:true,start:function(){native.voiceCommand(cap,'start')},"
                 + "stop:function(){native.voiceCommand(cap,'stop')},cancel:function(){native.voiceCommand(cap,'cancel')},"
@@ -1104,7 +1167,8 @@ public class LocalAppActivity extends Activity {
         String legacyBootstrap(String origin) {
             return "(function(){if(window.top!==window||location.origin!==" + JSONObject.quote(origin)
                 + "||window.NautilusVoice)return;var native=window.NautilusVoiceHost,cap=" + JSONObject.quote(capability)
-                + ";Object.defineProperty(window,'NautilusVoice',{value:Object.freeze(" + voiceApi() + ")});})();";
+                + ";Object.defineProperty(window,'NautilusNativeRoom',{value:Object.freeze(" + roomApi() + ")});"
+                + "Object.defineProperty(window,'NautilusVoice',{value:Object.freeze(" + voiceApi() + ")});})();";
         }
     }
 
@@ -1165,6 +1229,7 @@ public class LocalAppActivity extends Activity {
             return "(function(){if(window.top!==window)return;var native=window.NautilusHost,cap=" + JSONObject.quote(capability) + ";"
                 + displayScript
                 + "function expose(name,value){Object.defineProperty(window,name,{value:Object.freeze(value),configurable:false});}"
+                + "expose('NautilusNativeRoom'," + roomApi() + ");"
                 + "expose('NautilusVoice'," + voiceApi() + ");"
                 + "expose('NautilusDrafts',{read:function(k){return native.readDraft(cap,k)},write:function(k,v){return native.writeDraft(cap,k,v)}});"
                 + "expose('NautilusVault',{choose:function(r){return native.chooseVault(cap,r)}});"
@@ -1253,6 +1318,7 @@ public class LocalAppActivity extends Activity {
     private synchronized void finishSessionEntry(String token, boolean ready) {
         if (!token.equals(sessionRequest)) return;
         sessionRequest = null;
+        if (ready) nativeSessionReady();
         if (isFinishing() || isDestroyed() || !onLocalPage()) return;
         try {
             JSONObject detail = new JSONObject().put("requestId", token).put("ready", ready);
@@ -1316,6 +1382,7 @@ public class LocalAppActivity extends Activity {
                     profileSwitchFailed();
                     return;
                 }
+                nativeRoom.invalidate();
                 profileRequest = UUID.randomUUID().toString();
                 try {
                     Message request = Message.obtain(null, 5);
@@ -1340,6 +1407,7 @@ public class LocalAppActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (runtime == null || !onLocalPage()) throw new IllegalStateException();
+                    nativeRoom.invalidate();
                     Message request = Message.obtain(null, 3);
                     request.replyTo = replies;
                     Bundle data = new Bundle();
@@ -1362,6 +1430,7 @@ public class LocalAppActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (runtime == null || !onLocalPage()) throw new IllegalStateException();
+                    nativeRoom.invalidate();
                     Message request = Message.obtain(null, 2);
                     request.replyTo = replies;
                     Bundle data = new Bundle();
@@ -1416,6 +1485,7 @@ public class LocalAppActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        nativeRoom.destroy();
         mainHandler.removeCallbacks(recoveryTimeout);
         mainHandler.removeCallbacks(retryRuntime);
         voiceInput.release();
@@ -1504,8 +1574,7 @@ public class LocalAppActivity extends Activity {
         if (LocalRuntimeService.generating()) getWindow().getDecorView().post(LocalAppActivity::requestGenerationNotifications);
     }
 
-    @Override public void onBackPressed() {
-        if (web == null) { super.onBackPressed(); return; }
+    private void handleWebBack() {
         WebView target = web;
         target.evaluateJavascript(
             "(()=>{if(!document.dispatchEvent(new Event('nautilus:study-back',{cancelable:true})))return true;if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}"

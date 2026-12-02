@@ -1,8 +1,12 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.chaquo.python")
 }
-dependencies { implementation("androidx.webkit:webkit:1.14.0") }
+dependencies {
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation(project(":compose-ui"))
+}
 repositories {
     maven { url = uri(System.getProperty("user.home") + "/.local/share/nautilus-toolchains/maven-http-cache/google") }
     maven { url = uri(System.getProperty("user.home") + "/.local/share/nautilus-toolchains/maven-http-cache/central") }
@@ -11,14 +15,19 @@ repositories {
 }
 android {
     namespace = "com.nautilus.runtime"
+    buildFeatures { compose = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     compileSdk = 37
     defaultConfig {
         applicationId = "com.nautilus.homepreview"
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 89
-        versionName = "2026.12.02.89"
+        versionCode = 90
+        versionName = "2026.12.03.90"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -136,5 +145,5 @@ val copySearch by tasks.registering(Sync::class) {
 tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide, copySearch, copyHarnessNotices) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
-    if (name.startsWith("compile") && name.endsWith("JavaWithJavac")) dependsOn(copyHost)
+    if (name.startsWith("compile") && (name.endsWith("JavaWithJavac") || name.endsWith("Kotlin"))) dependsOn(copyHost)
 }

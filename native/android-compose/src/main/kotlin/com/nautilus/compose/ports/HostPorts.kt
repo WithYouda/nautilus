@@ -1,0 +1,52 @@
+package com.nautilus.compose.ports
+
+import kotlinx.coroutines.flow.StateFlow
+
+data class HostSessionSnapshot(
+    val origin: String,
+    val profileId: String?,
+    val ownerId: String?,
+    val generation: Long,
+    val isNight: Boolean,
+    val composerGlassAlpha: Float,
+    val composerGlassBlurDp: Float,
+)
+
+fun HostSessionSnapshot.sameIdentity(other: HostSessionSnapshot) =
+    origin == other.origin && profileId == other.profileId && ownerId == other.ownerId && generation == other.generation
+
+interface HostSessionPort {
+    val session: StateFlow<HostSessionSnapshot>
+    fun cookieForOrigin(origin: String): String?
+    fun storeResponseCookies(origin: String, setCookies: List<String>)
+    fun requestRecovery()
+
+    /** Implementations publish session transitions under this same monitor. */
+    fun <T> withCurrent(snapshot: HostSessionSnapshot, action: () -> T): T = synchronized(this) {
+        if (!session.value.sameIdentity(snapshot)) throw kotlinx.coroutines.CancellationException("Session changed")
+        action()
+    }
+}
+
+interface HostDraftPort {
+    fun readDraft(key: String): String?
+    fun writeDraft(key: String, value: String): Boolean
+}
+
+interface HostNavigationPort {
+    fun closeNativeRoom(refreshWeb: Boolean)
+    fun openInWebRoom(conversationId: String?, scope: String, targetId: String?, newConversation: Boolean)
+}
+
+interface HostClipboardPort {
+    fun copyText(label: String, text: String)
+}
+
+data class NativeRoomRequest(
+    val conversationId: String?,
+    val title: String?,
+    val scope: String,
+    val targetId: String?,
+    val newConversation: Boolean,
+    val initialDraft: String?,
+)

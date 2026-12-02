@@ -2,6 +2,7 @@ import { StudyRoomThemeProvider } from './studyRoomTheme';
 import './styles/study-room-motion.css';
 import { useInteractiveDraftMaintenance } from "./interactive-drafts";
 import { isAndroidClient } from './native-client';
+import { readDraftStorage } from './device-drafts';
 import { initialBoot, markVisualReady } from './boot';
 import { AnswerMetricsProvider } from './AnswerInfo';
 import { SyncUpdates } from './SyncUpdates';
@@ -146,7 +147,41 @@ function WorkspaceContent({ identity, onLogout }: { health: Health | null; ident
     epoch.current++;closeStoredRoom();setRoom(null);setView(next);setCreation(null);setPageKey(k=>k+1);setError('');
     const url=new URL(location.href);url.search=new URLSearchParams({view:next,...extra}).toString();history.pushState({},'',url);
   }
-  function openRoom(entry:RoomEntry){
+  useEffect(() => {
+    const openWeb = (event: Event) => {
+      const entry = (event as CustomEvent<RoomEntry>).detail;
+      if (entry) openRoom(entry, true);
+    };
+    const refresh = () => {
+      if (view === 'room' && !room) setPageKey(k => k + 1);
+      window.dispatchEvent(new Event('focus'));
+    };
+    window.addEventListener('nautilus:open-web-room', openWeb);
+    window.addEventListener('nautilus:sync-refresh', refresh);
+    return () => {
+      window.removeEventListener('nautilus:open-web-room', openWeb);
+      window.removeEventListener('nautilus:sync-refresh', refresh);
+    };
+  }, [view, room]);
+  function openRoom(entry:RoomEntry, forceWeb = false){
+    const native = (window as Window & { NautilusNativeRoom?: {available: boolean; open(json: string): void} }).NautilusNativeRoom;
+    if (!forceWeb && !entry.coach && !entry.learningBrief &&
+        (entry.scope === 'independent' || Boolean(entry.conversationId)) && native?.available) {
+      try {
+        // First native visit can precede the Web composer's migration of a legacy draft.
+        const parts = entry.conversationId && !entry.newConversation
+          ? [identity?.id, 'conversation', entry.conversationId]
+          : [identity?.id, 'entry', false, entry.scope, entry.targetId, null];
+        const key = 'nautilus.device-draft:' + JSON.stringify(parts);
+        const existing = identity && readDraftStorage(key);
+        if (!existing || window.NautilusDrafts?.read(key) != null) {
+          epoch.current++;
+          native.open(JSON.stringify({ conversationId: entry.conversationId ?? null, scope: entry.scope,
+            targetId: entry.targetId ?? null, newConversation: Boolean(entry.newConversation), initialDraft: entry.initialDraft ?? null }));
+          return;
+        }
+      } catch { /* Keep the Web room available if the device bridge is unavailable. */ }
+    }
     epoch.current++;closeStoredRoom();
     try{const key=entry.coach?COACH_SESSION_KEY:ROOM_KEY;const previous=JSON.parse(sessionStorage.getItem(key)??'{}');const same=previous.contextScope===entry.scope&&previous.targetId===entry.targetId&&previous.learningBrief?.delegation_id===entry.learningBrief?.delegation_id;
       sessionStorage.setItem(key,JSON.stringify({...previous,contextScope:entry.scope,targetId:entry.targetId,taskId:entry.scope==='task'?entry.targetId:null,conversationId:entry.conversationId??(!entry.newConversation&&same?previous.conversationId:null),runId:entry.conversationId===previous.conversationId?previous.runId:null,learningBrief:entry.learningBrief,initialDraft:entry.initialDraft,open:true,pending:undefined,draftConfig:null}));

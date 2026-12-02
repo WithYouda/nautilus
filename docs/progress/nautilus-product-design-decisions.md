@@ -1,6 +1,6 @@
 **12-02 生成中隐藏回复操作栏、后台切回自愈（已交付 v89）与 Android 原生 Jetpack Compose 方向确认。**
 - **v89 止血交付（保留毛玻璃）**：作者要求回答生成过程中不显示底部回复操作栏、保留输入框毛玻璃不变（因后续转向原生重构），并修复后台放置切回前台报「本机服务启动失败」的问题；现已全部落实并交付 v89。
-- **下一步架构方向（作者确认）**：保留仓库现有 `frontend/` 网页版源码与 8.4 万行 Python/SQLite/Sync V3 内核不动（供后续桌面与跨平台移植），Android 端转向 **Kotlin + Jetpack Compose 原生 UI 重构**，以彻底获得真 120Hz 键盘与交互手感；具体分期规划、字体/Pyodide/Node 瘦身边界待下一轮正式立项展开。
+- **下一步架构方向（作者已批准启动 Phase 0 + Phase 1A）**：经 Lead 起草与 Astra 6.2 源码级评审修订，作者正式批准按 [android-compose-refactor-plan.md](../../docs/progress/nautilus-development-status.md) v2 路线开工：① 完整保留 `frontend/` 与 8.4 万行 Python/SQLite/Sync V3 内核；② 首批实施 **Phase 0（`:compose-ui` 模块、宿主接口倒置、单权威会话与 Sync 清单保护）+ Phase 1A（原生学习室真机 120Hz 最小闭环：原生键盘联动 + Haze 真实背景毛玻璃 + Gemini 置顶/停留滚动 + 流式收发/取消/恢复，保留旧入口兜底）**，最快在小米 13 上与 v89 对照验证；③ 离线字体（25.1 MB）与 Pyodide（23.4 MB）延后至 Phase 4/5 结合离线承诺单独处理；④ `libnode.so`（37.6 MB）现阶段保留，不与 UI 重构混做。
 
 **12-02 学习室软键盘消息列表同帧 GPU 联动与 Gemini 手机版发送置顶/长回答原地停留（作者要求并已打包交付 v88）。**
 - **软键盘升降消息与输入框同帧 1:1 滑行**：禁止键盘动画期仅移动输入框、结束时才突变 `padding-bottom` 与 `scrollTop` 导致消息整块跳动；改为 Android `publishImeInsets` 同句调用 `window.__nautilusImeFrame(value, settled)` 驱动内层 `.ai-message-track` 纯 GPU `translate3d`（帧内零 DOM 读、仅动画期启用 `will-change: transform`），按实际遮挡量与输入栏 1:1 滑行并在 `onEnd` 同帧 `< 0.5px` 无缝交接（短对话与上滑阅读态零误推）。

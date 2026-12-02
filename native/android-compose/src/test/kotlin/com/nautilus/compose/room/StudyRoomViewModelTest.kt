@@ -1,0 +1,188 @@
+package com.nautilus.compose.room
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.nautilus.compose.data.*
+import com.nautilus.compose.ports.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.test.*
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class StudyRoomViewModelTest {
+    private val host = object : HostSessionPort, HostDraftPort {
+        val entries = mutableMapOf<String, String>()
+        override val session = MutableStateFlow(HostSessionSnapshot("local","p","owner",1,false,.22f,9f))
+        override fun readDraft(key: String) = entries[key]
+        override fun writeDraft(key: String, value: String): Boolean { entries[key] = value; return true }
+        override fun cookieForOrigin(origin: String) = null
+        override fun storeResponseCookies(origin: String, setCookies: List<String>) {}
+        override fun requestRecovery() {}
+    }
+
+    private class Api : RoomGateway {
+        val conv = Conversation("c", "单摆", "independent", JsonObject())
+        val run = RoomRun("r", "running", JsonObject().apply { addProperty("response_message_id", "a") })
+        var question = RoomMessage("u", "user", "为什么？", "", "complete", JsonObject())
+        var answer = RoomMessage("a", "assistant", "原回答", "", "complete", JsonObject().apply { addProperty("parent_message_id", "u") })
+        var active: RoomRun? = null
+        val events = Channel<RunEvent>(Channel.UNLIMITED)
+        var sentId = ""
+        var retryOf: String? = null
+        var creates = 0
+        var cancels = 0
+        var reads = 0
+        var sendFailure = false
+        val attempts = mutableListOf<String>()
+        override suspend fun getConversation(id: String): ConversationDetail {
+            reads++
+            return ConversationDetail(conv, listOf(question, answer), active, JsonObject())
+        }
+        override suspend fun getSelection(id: String) = JsonObject().apply {
+            addProperty("revision", 2); addProperty("leaf_id", "a")
+        }
+        override suspend fun createConversation(scope: String, targetId: String?): ConversationDetail {
+            creates++
+            return ConversationDetail(conv, emptyList(), null, JsonObject())
+        }
+        override suspend fun sendMessage(conversationId: String, content: String, clientMessageId: String, withStudyHeaders: Boolean,
+                                         regenerateMessageId: String?, selection: JsonObject?): SendResult {
+            assertEquals("c", conversationId)
+            assertTrue(withStudyHeaders)
+            attempts.add(clientMessageId)
+            if (sendFailure) throw java.io.IOException("offline")
+            sentId = clientMessageId
+            retryOf = regenerateMessageId
+            active = run
+            question = question.copy(content = content)
+            answer = answer.copy(status = "streaming", content = "")
+            return SendResult(run, true, listOf(question, answer))
+        }
+        override fun streamRunEvents(runId: String) = events.receiveAsFlow()
+        override suspend fun cancelRun(runId: String): RoomRun {
+            assertEquals("r", runId)
+            cancels++
+            active = null
+            answer = answer.copy(status = "canceled", content = "保留")
+            return run.copy(status = "canceled")
+        }
+    }
+    private val api = Api()
+    private fun room(scope: CoroutineScope, id: String? = "c") = StudyRoomViewModel(
+        NativeRoomRequest(id, null, "independent", null, id == null, null), api, host, host, scope, scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher)
+    private val entry = """nautilus.device-draft:["owner","entry",false,"independent",null,null]"""
+    private val draft = """nautilus.device-draft:["owner","conversation","c"]"""
+
+    @Test fun historyRestoresSelectedTurnAndWebDraft() = runTest {
+        host.entries[draft] = """{"text":"下一个问题","searchSelection":{"mode":"native"}}"""
+        val vm = room(backgroundScope)
+        runCurrent()
+        val state = vm.state.value
+        assertTrue(state.ready)
+        assertEquals(listOf("u", "a"), state.messages.map { it.id })
+        assertEquals("下一个问题", state.draft)
+        assertEquals(0, state.pinTurnNonce)
+        vm.edit("修改")
+        advanceTimeBy(181)
+        val saved = JsonParser.parseString(host.entries[draft]).asJsonObject
+        assertEquals("修改", saved["text"].asString)
+        assertEquals("native", saved.getAsJsonObject("searchSelection")["mode"].asString)
+    }
+
+    @Test fun newSendPinsImmediatelyBatchesDeltasAndReconciles() = runTest {
+        val vm = room(backgroundScope, null)
+        assertTrue(vm.state.value.messages.isEmpty())
+        assertEquals(0, api.creates)
+        vm.edit("问题")
+        vm.send()
+        val queued = vm.state.value
+        assertEquals("问题", queued.messages.first().content)
+        assertEquals(1, queued.pinTurnNonce)
+        assertFalse(queued.messages.last().showsActions)
+        runCurrent()
+        assertEquals(1, api.creates)
+        assertNotNull(java.util.UUID.fromString(api.sentId))
+        assertEquals("", vm.state.value.draft)
+        assertEquals("null", host.entries[entry])
+        assertEquals("null", host.entries[draft])
+        api.events.send(RunEvent.Delta(RunEvent.Kind.REASONING, "先想"))
+        api.events.send(RunEvent.Delta(RunEvent.Kind.CONTENT, "答"))
+        api.events.send(RunEvent.Delta(RunEvent.Kind.CONTENT, "案"))
+        runCurrent()
+        assertEquals("", vm.state.value.messages.last().content)
+        advanceTimeBy(33)
+        val live = vm.state.value.messages.last()
+        assertEquals("答案", live.content)
+        assertEquals("先想", live.reasoningContent)
+        assertFalse(live.showsActions)
+        api.active = null
+        api.answer = api.answer.copy(status = "complete", content = "最终答案")
+        api.events.send(RunEvent.Done(RunState("r", "succeeded", "a", "答案", "先想", JsonObject())))
+        runCurrent()
+        val final = vm.state.value
+        assertTrue(final.messages.last().showsActions)
+        assertEquals("最终答案", final.messages.last().content)
+        assertEquals(1, final.pinTurnNonce)
+        assertNull(final.runId)
+    }
+
+    @Test fun reopeningAttachesActiveRunAndCancelKeepsPartialReply() = runTest {
+        api.active = api.run
+        api.answer = api.answer.copy(status = "streaming")
+        val vm = room(backgroundScope)
+        runCurrent()
+        api.events.send(RunEvent.Start(RunState("r","running","a","保留","",JsonObject())))
+        advanceTimeBy(33)
+        assertEquals("保留", vm.state.value.messages.last().content)
+        vm.stopGeneration()
+        runCurrent()
+        assertEquals(1, api.cancels)
+        assertEquals("canceled", vm.state.value.messages.last().status)
+        assertEquals("保留", vm.state.value.messages.last().content)
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test fun stopTappedBeforeAcknowledgementCancelsAcceptedRun() = runTest {
+        val vm = room(backgroundScope, null)
+        vm.edit("测试")
+        vm.send()
+        vm.stopGeneration()
+        runCurrent()
+        assertEquals(1, api.cancels)
+        assertFalse(vm.state.value.busy)
+        assertEquals("canceled", vm.state.value.messages.last().status)
+    }
+
+    @Test fun regenerateTargetsExistingAnswerAndPreservesUnsentDraft() = runTest {
+        val vm = room(backgroundScope)
+        runCurrent()
+        vm.edit("未发送")
+        vm.regenerate()
+        runCurrent()
+        assertEquals("a", api.retryOf)
+        assertEquals("为什么？", api.question.content)
+        assertEquals("未发送", vm.state.value.draft)
+        assertEquals(1, vm.state.value.messages.count { it.role == "user" })
+        assertEquals(0, vm.state.value.pinTurnNonce)
+    }
+
+    @Test fun uncertainSubmissionRetriesSameKeyAndKeepsEditedDraft() = runTest {
+        val vm = room(backgroundScope, null)
+        api.sendFailure = true
+        vm.edit("第一题")
+        vm.send()
+        runCurrent()
+        assertNotNull(vm.state.value.error)
+        vm.edit("下一题")
+        api.sendFailure = false
+        vm.retry()
+        runCurrent()
+        assertEquals(2, api.attempts.size)
+        assertEquals(api.attempts.first(), api.attempts.last())
+        assertEquals(1, api.creates)
+        assertEquals("下一题", vm.state.value.draft)
+    }
+}

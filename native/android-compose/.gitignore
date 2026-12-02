@@ -1,0 +1,4 @@
+build/
+.gradle/
+!src/main/kotlin/com/nautilus/compose/data/
+!src/test/kotlin/com/nautilus/compose/data/
