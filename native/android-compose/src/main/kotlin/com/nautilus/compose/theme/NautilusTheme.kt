@@ -27,8 +27,29 @@ val LocalNautilusColors = staticCompositionLocalOf { day }
 fun NautilusTheme(isNight: Boolean, content: @Composable () -> Unit) {
     val c = if (isNight) night else day
     val base = if (isNight) darkColorScheme() else lightColorScheme()
-    CompositionLocalProvider(LocalNautilusColors provides c) {
-        MaterialTheme(colorScheme = base.copy(primary = c.blue, background = c.bg, surface = c.surface,
-            onBackground = c.ink, onSurface = c.ink, error = c.red, outline = c.line), content = content)
+    MaterialTheme(
+        colorScheme = base.copy(
+            primary = c.blue,
+            onPrimary = if (isNight) c.bg else Color.White,
+            background = c.bg,
+            onBackground = c.ink,
+            surface = c.surface,
+            onSurface = c.ink,
+            surfaceVariant = c.surface,
+            onSurfaceVariant = c.inkSecondary,
+            surfaceContainer = c.card,
+            surfaceContainerLow = c.card,
+            surfaceContainerLowest = c.bg,
+            surfaceContainerHigh = c.cardElevated,
+            surfaceContainerHighest = c.cardElevated,
+            error = c.red,
+            outline = c.line,
+        ),
+    ) {
+        CompositionLocalProvider(
+            LocalNautilusColors provides c,
+            LocalContentColor provides c.ink,
+            content = content,
+        )
     }
 }

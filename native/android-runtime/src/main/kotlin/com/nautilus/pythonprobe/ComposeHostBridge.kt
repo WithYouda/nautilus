@@ -20,7 +20,30 @@ internal class ComposeHostBridge(
     private val activity: LocalAppActivity,
     private val root: FrameLayout,
     night: Boolean,
-) : HostSessionPort, HostDraftPort, HostNavigationPort, HostClipboardPort {
+) : HostSessionPort, HostDraftPort, HostNavigationPort, HostClipboardPort, HostVoicePort, HostBrowserPort {
+    private val files = ComposeFilePicker(activity)
+    private val inputEvents = MutableSharedFlow<VoiceEvent>(extraBufferCapacity = 32,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    override val events = inputEvents.asSharedFlow()
+    override val available get() = visible
+    fun voiceEvent(e: JSONObject) {
+        inputEvents.tryEmit(VoiceEvent(e.optString("type"), e.optString("text"), e.optDouble("level", 0.0).toFloat(),
+            e.optString("code"), e.optString("message")))
+    }
+    override fun start() { if (visible) activity.studyVoice().start() }
+    override fun stop() { if (visible) activity.studyVoice().stop() }
+    override fun cancel() { if (visible) activity.studyVoice().cancel() }
+    override fun openSettings() { if (visible) activity.studyVoice().openSettings() }
+    override fun openExternal(url: String) {
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return
+        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) return
+        try {
+            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uri.toASCIIString()))
+                .addCategory(android.content.Intent.CATEGORY_BROWSABLE))
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(activity, "没有可用的浏览器", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     private val current = MutableStateFlow(HostSessionSnapshot("", null, null, 0, night, .22f, 9f))
     override val session = current.asStateFlow()
     private val lifecycle = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -109,9 +132,10 @@ internal class ComposeHostBridge(
                 composerGlassBlurDp = blur.takeIf { it.isFinite() }?.coerceIn(2f,22f) ?: 9f)
         }
         val view = ComposeView(activity)
+        activity.studyVoice().cancel()
         overlay = view
         page = web
-        view.setContent { NativeRoomPanel(request, this, this, this, this) }
+        view.setContent { NativeRoomPanel(request, this, this, this, this, this, files, this) }
         web.visibility = View.INVISIBLE
         root.setPadding(0, 0, 0, 0)
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
@@ -120,6 +144,7 @@ internal class ComposeHostBridge(
 
     override fun closeNativeRoom(refreshWeb: Boolean) {
         val view = overlay ?: return
+        activity.studyVoice().cancel()
         overlay = null
         root.removeView(view)
         view.disposeComposition()

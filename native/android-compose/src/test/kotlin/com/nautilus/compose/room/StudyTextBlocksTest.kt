@@ -1,33 +1,64 @@
 package com.nautilus.compose.room
 
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import org.commonmark.node.*
+import org.commonmark.ext.gfm.strikethrough.Strikethrough
+import org.commonmark.ext.gfm.tables.*
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class StudyTextBlocksTest {
-    @Test fun separatesProseListsAndFencedCodeIncludingPartialStream() {
-        val blocks = studyBlocks("# 标题\n第一段\n续行\n\n- 一\n2. 二\n```kotlin\nval x = 3\n# 原样")
-        assertEquals(listOf(BlockKind.Heading, BlockKind.Paragraph, BlockKind.ListRow, BlockKind.ListRow, BlockKind.Code),
-            blocks.map { it.kind })
-        assertEquals("第一段\n续行", blocks[1].text)
-        assertEquals("2.", blocks[3].label)
-        assertEquals("kotlin", blocks.last().label)
-        assertEquals("val x = 3\n# 原样", blocks.last().text)
-        assertEquals("后文", studyBlocks("~~~\n- code\n~~~\n后文").last().text)
+    private fun all(n: Node): List<Node> = listOf(n) + n.children().flatMap { all(it) }
+    @Test fun rendersCommonMarkBlocksAndNestedInlineStructure() {
+        val src = "# 标题\n\n> **强调** 和 *斜体*、~~过时~~ [链接](https://example.org)\n\n1. ![图](/api/pic)\n   - 子项\n\n---"
+        val types = all(studyDocument(src).root).map { it.javaClass }.toSet()
+        for (type in listOf(Heading::class.java,BlockQuote::class.java,StrongEmphasis::class.java,Emphasis::class.java,
+            Strikethrough::class.java,Link::class.java,Image::class.java,OrderedList::class.java,BulletList::class.java,ThematicBreak::class.java))
+            assertTrue(type.name,type in types)
+    }
+
+    @Test fun distinguishesGfmCellsFromFencesEvenBeforeFenceCloses() {
+        val doc = studyDocument("| 日期 | 值 |\n| -- | -- |\n| 今天 | 24 |\n\n~~~kotlin\nval x = \"| cell |\"")
+        val nodes = all(doc.root)
+        assertEquals(4,nodes.filterIsInstance<TableCell>().size)
+        assertEquals(1,nodes.filterIsInstance<TableHead>().size)
+        assertEquals("kotlin",nodes.filterIsInstance<FencedCodeBlock>().single().info)
+        assertTrue(nodes.filterIsInstance<FencedCodeBlock>().single().literal.contains("| cell |"))
+    }
+
+    @Test fun preservesAllMathDelimitersAndCodeLiterals() {
+        val dollar = '$'
+        val source = "${dollar}x_1^2${dollar} 和 \\(\\alpha\\)\n\n${dollar}${dollar}\\frac{a}{\\sqrt{x}}${dollar}${dollar}\n\n\\[\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}\\]\n\n" +
+            "\u0060${dollar}code_x${dollar}\u0060\n\n~~~tex\n\\(literal\\)\n~~~"
+        val doc = studyDocument(source)
+        assertEquals(listOf(false,false,true,true),doc.expressions.values.map { it.block })
+        val ast = doc.expressions.values.map { (parseFormula(it.source) as MathExpr.Row).items }
+        assertTrue(ast[0].single() is MathExpr.Script)
+        assertEquals(MathExpr.Glyph("α"),ast[1].single())
+        assertTrue(ast[2].single() is MathExpr.Fraction)
+        assertEquals(2,ast[3].filterIsInstance<MathExpr.Matrix>().single().rows.size)
+        assertEquals("${dollar}code_x${dollar}",all(doc.root).filterIsInstance<Code>().single().literal)
+        assertEquals("\\(literal\\)\n",all(doc.root).filterIsInstance<FencedCodeBlock>().single().literal)
     }
 
     @Test fun longUnbrokenParagraphRetainsFormattingAndUnicodeAcrossLayouts() {
         val paragraph = "字".repeat(1535) + "🎓" + "文".repeat(2000)
-        val slices = textSlices(styledText("**$paragraph**", Color.Gray))
-        assertEquals(paragraph, slices.joinToString("") { it.text })
+        val slices = textSlices(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(paragraph) } })
+        assertEquals(paragraph,slices.joinToString("") { it.text })
         assertTrue(slices.all { it.length <= 1536 && !it.last().isHighSurrogate() && it.spanStyles.size == 1 })
     }
 
-    @Test fun stripsControlFramesAndCitationGroupsWithoutDamagingChineseOrInlineFormatting() {
-        assertEquals("甲乙丙", cleanResponse("甲\ue200cite\ue202turn0search1\ue201乙cite turn2view1 turn3search2()丙"))
-        assertEquals("已有", cleanResponse("已有\ue200cite\ue202turn"))
-        val styled = styledText("**加粗** *强调* `code`", Color.Gray)
-        assertEquals("加粗 强调 code", styled.text)
-        assertEquals(3, styled.spanStyles.size)
+    @Test fun stripsControlFramesAndCitationGroups() {
+        assertEquals("甲乙丙",cleanResponse("甲\ue200cite\ue202turn0search1\ue201乙cite turn2view1 turn3search2()丙"))
+        assertEquals("已有",cleanResponse("已有\ue200cite\ue202turn"))
+    }
+
+    @Test fun messageListUsesOnlyTheSharedImeInsetBoundary() {
+        val source = File("src/main/kotlin/com/nautilus/compose/room/StudyRoomScreen.kt").readText()
+        assertTrue(source.contains("LazyColumn("))
+        assertTrue(source.contains(".imePadding()"))
+        assertFalse(source.contains("imeNestedScroll"))
     }
 }

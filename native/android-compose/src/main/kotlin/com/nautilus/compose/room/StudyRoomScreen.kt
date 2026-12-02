@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -17,12 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -30,12 +25,8 @@ import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.ports.HostSessionSnapshot
 import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
-import java.time.Instant
-import java.util.Locale
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, close: () -> Unit,
                              full: () -> Unit, copy: (String) -> Unit) {
@@ -70,8 +61,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                 LaunchedEffect(state.pinTurnNonce) {
                     if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
                 }
-                val imeGesture = if (Build.VERSION.SDK_INT >= 30) Modifier.imeNestedScroll() else Modifier
-                LazyColumn(Modifier.fillMaxSize().then(imeGesture).hazeSource(haze), state = list,
+                LazyColumn(Modifier.fillMaxSize().hazeSource(haze), state = list,
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = dock)) {
                     itemsIndexed(state.messages, key = { _, m -> m.fields.stringOrNull("client_message_id") ?: m.id }) { index, m ->
                         Box(Modifier.fillMaxWidth().onSizeChanged {
@@ -110,7 +100,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                             else TextButton(onClick = model::retry) { Text("重试") }
                         }
                     }
-                    RoomComposer(state, session, haze, model::edit, model::send, model::stopGeneration, full)
+                    StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,full) }
                 }
             }
         }
@@ -125,57 +115,16 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, 
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.ink) }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text("/", Modifier.rotate(-18f), color = c.red, fontSize = 23.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.size(3.dp, 17.dp).rotate(18f).background(c.red))
             Text(title, Modifier.weight(1f, fill = false).padding(horizontal = 10.dp), color = c.ink, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("/", Modifier.rotate(-18f), color = c.blue, fontSize = 23.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.size(2.2.dp, 17.dp).rotate(18f).background(c.blue))
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreHoriz, "更多", tint = c.ink) }
             DropdownMenu(menu, { menu = false }, containerColor = c.card) {
                 DropdownMenuItem(text = { Text("在完整版打开") }, onClick = { menu = false; full() })
                 DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoomComposer(state: RoomState, session: HostSessionSnapshot, haze: HazeState, edit: (String) -> Unit,
-                         send: () -> Unit, cancel: () -> Unit, full: () -> Unit) {
-    val c = LocalNautilusColors.current
-    val shape = RoundedCornerShape(8.dp, 8.dp, 26.dp, 26.dp)
-    val alpha = session.composerGlassAlpha
-    val brush = Brush.verticalGradient(listOf(c.composerGlassTop.copy(alpha = alpha), c.composerGlassBot.copy(alpha = alpha * .72f)))
-    val glass = if (Build.VERSION.SDK_INT >= 31)
-        Modifier.hazeEffect(haze, style = HazeStyle(backgroundColor = c.bg, tint = HazeTint(brush),
-            blurRadius = session.composerGlassBlurDp.dp, noiseFactor = 0f))
-        else Modifier.background(c.surface.copy(alpha = .76f)).background(brush)
-    var tools by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(shape).then(glass).border(1.dp, c.line, shape).padding(horizontal = 12.dp, vertical = 5.dp)) {
-        BasicTextField(state.draft, edit, Modifier.fillMaxWidth().padding(6.dp).semantics { contentDescription = "消息" },
-            textStyle = TextStyle(color = c.ink, fontSize = 16.sp, lineHeight = 23.sp), maxLines = 5,
-            cursorBrush = SolidColor(c.blue), decorationBox = { field ->
-                Box { if (state.draft.isEmpty()) Text("输入消息", color = c.muted); field() }
-            })
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                IconButton(onClick = { tools = true }) { Icon(Icons.Default.Add, "更多工具", Modifier.background(c.surface, CircleShape).padding(4.dp)) }
-                DropdownMenu(tools, { tools = false }, containerColor = c.card) {
-                    Text("附件、语音、模型与分支功能正在原生迁移中", Modifier.widthIn(max = 240.dp).padding(14.dp), color = c.inkSecondary)
-                    DropdownMenuItem(text = { Text("在完整版打开") }, onClick = { tools = false; full() })
-                }
-            }
-            val model = state.messages.lastOrNull { it.role == "assistant" }?.fields?.obj("model_config")
-            Text(if (state.busy) "正在生成" else model?.stringOrNull("model_display_name") ?: "学习助手",
-                Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = c.muted, fontSize = 12.sp)
-            val enabled = if (state.busy) true else state.ready && state.draft.isNotBlank() && state.error == null
-            IconButton(if (state.busy) cancel else send, enabled = enabled) {
-                Box(Modifier.size(36.dp).background(if (state.busy) Color(0xFFD73520) else if (enabled) c.blue else c.line,
-                    CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(if (state.busy) Icons.Default.Stop else Icons.Default.ArrowUpward,
-                        if (state.busy) "停止生成" else "发送", tint = if (state.busy || !session.isNight) Color.White else c.bg)
-                }
             }
         }
     }
@@ -199,64 +148,13 @@ private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit
         }
     } else Column(Modifier.fillMaxWidth()) {
         StudyProcessCard(message)
-        if (message.content.isNotEmpty()) StudyTextBlocks(message.content, copy)
+        if (message.content.isNotEmpty()) StudyMarkdown(message.content, copy)
         if (message.showsActions) {
             when (message.status) {
                 "failed" -> Text("这次回答未能完成。", color = c.red)
                 "canceled", "interrupted" -> Text("生成已停止。", color = c.muted)
             }
-            Row {
-                CopyAction(cleanResponse(message.content), copy)
-                if (latest) TextButton(retry) { Text("重新生成") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudyProcessCard(message: RoomMessage) {
-    val c = LocalNautilusColors.current
-    val trace = message.fields.obj("generation_trace")
-    val steps = remember(trace, message.reasoningContent.isBlank()) {
-        trace?.getAsJsonArray("parts")?.mapNotNull { p ->
-            val part = p.asJsonObject
-            when (part.stringOrNull("type")) {
-                "tool" -> if (part.stringOrNull("name")?.contains("search") == true) "搜索网页" else "调用工具"
-                "reasoning" -> part.stringOrNull("text")?.takeIf { message.reasoningContent.isBlank() }
-                "activity" -> part.stringOrNull("message")
-                "code" -> "编写代码"
-                else -> null
-            }
-        }.orEmpty()
-    }
-    val thinking = message.status == "streaming" && message.content.isEmpty()
-    if (!thinking && message.reasoningContent.isBlank() && steps.isEmpty()) return
-    var expanded by remember(thinking) { mutableStateOf(thinking) }
-    val started = remember(message.id) { runCatching { Instant.parse(message.fields.stringOrNull("created_at")).toEpochMilli() }
-        .getOrDefault(System.currentTimeMillis()) }
-    var elapsed by remember(message.id) { mutableLongStateOf(0L) }
-    LaunchedEffect(thinking) {
-        while (thinking) { elapsed = (System.currentTimeMillis() - started).coerceAtLeast(0); delay(100) }
-    }
-    val duration = if (thinking || elapsed > 0) elapsed else trace?.get("elapsed_ms")?.takeIf { it.isJsonPrimitive }?.asLong ?: 0L
-    val label = (if (thinking) "正在思考…" else "思考了") + " " + String.format(Locale.ROOT, "%.1f 秒", duration / 1000.0)
-    Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(6.dp)).background(c.surface).animateContentSize()) {
-        Text("$label  ${if (expanded) "⌃" else "∨"}", Modifier.clickable { expanded = !expanded }.padding(10.dp),
-            color = c.inkSecondary, fontSize = 13.sp)
-        if (expanded && (message.reasoningContent.isNotBlank() || steps.isNotEmpty())) {
-            val scroll = rememberScrollState()
-            var reading by remember { mutableStateOf(false) }
-            val gesture = remember { object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (source == NestedScrollSource.UserInput && available.y > 0f) reading = true
-                    return Offset.Zero
-                }
-            } }
-            LaunchedEffect(scroll.maxValue, reading) { if (thinking && !reading) scroll.scrollTo(scroll.maxValue) }
-            Text(cleanResponse((listOf(message.reasoningContent) + steps).filter(String::isNotBlank).joinToString("\n")),
-                Modifier.fillMaxWidth().then(if (thinking) Modifier.height(144.dp) else Modifier.heightIn(max = 144.dp))
-                    .nestedScroll(gesture).verticalScroll(scroll).padding(10.dp), color = c.inkSecondary)
-            if (reading && thinking) TextButton(onClick = { reading = false }) { Text("回到最新") }
+            ReplyActions(message,latest,retry,copy)
         }
     }
 }

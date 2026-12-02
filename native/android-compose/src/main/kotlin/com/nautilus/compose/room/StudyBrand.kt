@@ -1,0 +1,90 @@
+package com.nautilus.compose.room
+
+import android.content.Context
+import android.graphics.*
+import android.provider.Settings
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import androidx.core.graphics.PathParser
+import com.google.gson.JsonParser
+import com.nautilus.compose.theme.LocalNautilusColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private data class Shape(val path: android.graphics.Path,val paint: android.graphics.Paint,val tinted: Boolean)
+private data class Motion(val duration: Int,val still: Int,val frames: List<List<Shape>>)
+private val motions = mutableMapOf<String,Motion>()
+
+// Paths are sampled from frontend/src/study-thinking-motion.js in its original viewboxes.
+// Transform geometry once while decoding. The draw loop allocates no paths or matrices.
+@Synchronized private fun loadMotion(ctx: Context,brand: String): Motion = motions.getOrPut(brand) {
+    val doc = ctx.assets.open("study-motion/$brand.json").bufferedReader().use { JsonParser.parseReader(it).asJsonObject }
+    Motion(doc["duration"].asInt,doc["still"].asInt,doc["frames"].asJsonArray.map { frame ->
+        frame.asJsonArray.map { item ->
+            val s = item.asJsonObject
+            val path = PathParser.createPathFromPathData(s["d"].asString)
+            val values = s["m"].asJsonArray.map { it.asFloat }.toFloatArray()
+            path.transform(android.graphics.Matrix().apply { setValues(values) })
+            if (s["even"].asBoolean) path.fillType = android.graphics.Path.FillType.EVEN_ODD
+            val rgb = s["color"].asInt
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = (0xff shl 24) or rgb
+                alpha = (255*s["alpha"].asFloat).toInt().coerceIn(0,255)
+                if (s["stroke"].asFloat > 0f) {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = s["stroke"].asFloat*kotlin.math.hypot(values[0],values[3])
+                }
+            }
+            Shape(path,paint,rgb == 0)
+        }
+    })
+}
+
+@Composable internal fun StudyBrand(model: String?, playing: Boolean, modifier: Modifier = Modifier.size(30.dp)) {
+    val id = model.orEmpty().lowercase()
+    val brand = when {
+        "deepseek" in id -> "deepseek"
+        "claude" in id || "anthropic" in id -> "claude"
+        "gemini" in id || "gemma" in id -> "gemini"
+        "kimi" in id || "moonshot" in id -> "kimi"
+        "gpt" in id || "openai" in id || Regex("^o[134]").containsMatchIn(id) -> "openai"
+        else -> "nautilus"
+    }
+    val ctx = LocalContext.current.applicationContext
+    val motion by produceState<Motion?>(null,brand) {
+        value = if (brand == "kimi") null else withContext(Dispatchers.Default) { loadMotion(ctx,brand) }
+    }
+    val reduce = Settings.Global.getFloat(ctx.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f) == 0f
+    val progress = if (playing && !reduce) rememberInfiniteTransition(label = "思考").animateFloat(0f,1f,
+        infiniteRepeatable(tween(motion?.duration ?: 960,easing = LinearEasing)),label = "帧") else null
+    val ink = LocalNautilusColors.current.ink.toArgb()
+    val moonPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 48f; textAlign = android.graphics.Paint.Align.CENTER
+    } }
+    Canvas(modifier) {
+        drawIntoCanvas { target ->
+            val canvas = target.nativeCanvas
+            canvas.save()
+            canvas.scale(size.width/64f,size.height/64f)
+            if (brand == "kimi") {
+                val frame = progress?.let { (it.value*8).toInt()%8 } ?: 4
+                canvas.drawText(moons[frame],32f,50f,moonPaint)
+            } else motion?.let { m ->
+                val frame = progress?.let { (it.value*m.frames.size).toInt()%m.frames.size } ?: m.still
+                for (s in m.frames[frame]) {
+                    if (s.tinted) s.paint.color = ink
+                    canvas.drawPath(s.path,s.paint)
+                }
+            }
+            canvas.restore()
+        }
+    }
+}
+private val moons = listOf("🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘")

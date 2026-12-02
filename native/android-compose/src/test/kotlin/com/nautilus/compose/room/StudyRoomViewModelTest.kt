@@ -30,6 +30,7 @@ class StudyRoomViewModelTest {
         var answer = RoomMessage("a", "assistant", "原回答", "", "complete", JsonObject().apply { addProperty("parent_message_id", "u") })
         var active: RoomRun? = null
         val events = Channel<RunEvent>(Channel.UNLIMITED)
+        var sentOptions: JsonObject? = null
         var sentId = ""
         var retryOf: String? = null
         var creates = 0
@@ -41,6 +42,7 @@ class StudyRoomViewModelTest {
             reads++
             return ConversationDetail(conv, listOf(question, answer), active, JsonObject())
         }
+        override suspend fun defaultSearch() = JsonObject().apply { addProperty("mode","off") }
         override suspend fun getSelection(id: String) = JsonObject().apply {
             addProperty("revision", 2); addProperty("leaf_id", "a")
         }
@@ -54,6 +56,7 @@ class StudyRoomViewModelTest {
             assertTrue(withStudyHeaders)
             attempts.add(clientMessageId)
             if (sendFailure) throw java.io.IOException("offline")
+            sentOptions = selection
             sentId = clientMessageId
             retryOf = regenerateMessageId
             active = run
@@ -184,5 +187,40 @@ class StudyRoomViewModelTest {
         assertEquals(api.attempts.first(), api.attempts.last())
         assertEquals(1, api.creates)
         assertEquals("下一题", vm.state.value.draft)
+    }
+
+    @Test fun uploadedFileSurvivesReopenAndCannotSendUntilSelectionIsSaved() = runTest {
+        val key = """nautilus.device-draft:["owner","attachments-conversation","c"]"""
+        val first = room(backgroundScope)
+        runCurrent()
+        first.attachment("v","notes.pdf",pending = true)
+        first.edit("请总结")
+        first.flushDraft()
+        val vm = room(backgroundScope)
+        runCurrent()
+        assertEquals(setOf("v"),vm.state.value.unselectedAttachments)
+        vm.send(); runCurrent()
+        assertTrue(api.attempts.isEmpty())
+        val selection = api.getSelection("c").apply { add("source_scope",fields("mode" to "reference").apply {
+            add("version_ids",listOf("v").jsonArray())
+        }) }
+        vm.selected(selection)
+        vm.attachment("v","notes.pdf")
+        vm.send(); runCurrent()
+        assertEquals(listOf("v"),api.sentOptions?.strings("attachment_version_ids"))
+        assertEquals("null",host.entries[key])
+    }
+
+    @Test fun processRetainsStepOrderAndMergesLateSearchSourcesWithoutDuplication() {
+        val fields = JsonParser.parseString("""{"generation_trace":{"parts":[
+            {"id":"first","type":"reasoning","text":"推导","status":"succeeded"},
+            {"id":"search","type":"tool","name":"search_web","result":{"items":[{"url":"https://a.example"}]}},
+            {"id":"second","type":"reasoning","text":"核对","status":"succeeded"}]},
+            "search_trace":{"status":"succeeded","items":[{"url":"https://a.example"},{"url":"https://b.example"}]}}""").asJsonObject
+        val message = RoomMessage("a","assistant","答","推导核对","complete",fields)
+        val rows = processRows(message)
+        assertEquals(listOf("first","search","second"),rows.map { it["id"].asString })
+        assertEquals(2,rows[1].obj("result")?.rows("items")?.size)
+        assertEquals(1,fields.obj("generation_trace")!!.rows("parts")[1].obj("result")?.rows("items")?.size)
     }
 }

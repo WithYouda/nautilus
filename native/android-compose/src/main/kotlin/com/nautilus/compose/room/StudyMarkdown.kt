@@ -1,0 +1,206 @@
+package com.nautilus.compose.room
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import com.nautilus.compose.theme.LocalNautilusColors
+import org.commonmark.node.*
+import androidx.compose.material3.Text
+import org.commonmark.node.Text as Literal
+import org.commonmark.ext.gfm.tables.*
+import org.commonmark.ext.gfm.strikethrough.*
+import org.commonmark.parser.Parser
+import kotlinx.coroutines.flow.conflate
+
+private val markdownParser = Parser.builder().extensions(listOf(TablesExtension.create(), StrikethroughExtension.create())).build()
+internal data class Formula(val source: String, val block: Boolean)
+internal data class StudyDocument(val root: Node, val expressions: Map<String,Formula>, val markers: Regex)
+internal fun Node.children() = generateSequence(firstChild) { it.next }
+
+// Tokenize fenced/inline code and escapes before recognizing math. Select a marker prefix
+// absent from this document so literal model output can never alias another expression.
+private val protected = Regex("""(?m)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\x60~]*[ \t]*(?=\n|$)|\z)|(\x60+)[\s\S]*?\2(?!\x60)|^ {4}[^\n]*|\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
+internal fun studyDocument(raw: String): StudyDocument {
+    val source = cleanResponse(raw)
+    var prefix = "\uE500"
+    while (prefix in source) prefix += "\uE500"
+    val expressions = mutableMapOf<String,Formula>()
+    val safe = protected.replace(source) { hit ->
+        val group = (3..6).firstOrNull { hit.groups[it] != null }
+        if (group == null) hit.value else {
+            val token = prefix + expressions.size + "\uE501"
+            val block = group <= 4
+            expressions[token] = Formula(hit.groupValues[group].trim(),block)
+            if (block) "\n\n$token\n\n" else token
+        }
+    }
+    return StudyDocument(markdownParser.parse(safe),expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
+}
+
+@Composable internal fun StudyMarkdown(content: String, copy: (String) -> Unit) {
+    var document by remember { mutableStateOf<StudyDocument?>(null) }
+    val latest by rememberUpdatedState(content)
+    LaunchedEffect(Unit) {
+        snapshotFlow { latest }.conflate().collect { snapshot ->
+            document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
+        }
+    }
+    val doc = document ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        doc.root.children().forEach { MarkdownBlock(it,doc,copy) }
+    }
+}
+
+@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, copy: (String) -> Unit) {
+    val c = LocalNautilusColors.current
+    when (node) {
+        is FencedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), node.info.orEmpty(), copy)
+        is IndentedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), "", copy)
+        is org.commonmark.node.Paragraph, is Heading -> {
+            val only = node.firstChild?.takeIf { it.next == null }
+            val formula = (only as? Literal)?.let { doc.expressions[it.literal] }
+            if (only is Image) ZoomableImage(only.destination,only.children().filterIsInstance<Literal>().joinToString("") { it.literal },
+                Modifier.fillMaxWidth().heightIn(min = 96.dp,max = 360.dp))
+            else if (formula?.block == true) {
+                val box = mathBox(formula,19.sp)
+                Box(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(6.dp)).padding(10.dp)
+                    .horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+                    FormulaCanvas(box,formula.source)
+                }
+            } else InlineMarkdown(node,doc,if (node is Heading) (27-node.level*1.6f).sp else 16.sp,node is Heading)
+        }
+        is ThematicBreak -> HorizontalDivider(color = c.line)
+        is BlockQuote -> Row(Modifier.height(IntrinsicSize.Min)) {
+            Spacer(Modifier.fillMaxHeight().width(3.dp).background(c.blue))
+            Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,copy) } }
+        }
+        is ListBlock -> Column {
+            node.children().forEachIndexed { i, item ->
+                Row {
+                    Text(if (node is OrderedList) "%d%s".format(node.markerStartNumber + i, node.markerDelimiter) else "•",
+                        Modifier.padding(end = 6.dp),color = c.blue)
+                    Column { item.children().forEach { MarkdownBlock(it,doc,copy) } }
+                }
+            }
+        }
+        is TableBlock -> Column(Modifier.horizontalScroll(rememberScrollState()).border(1.dp,c.line)) {
+            node.children().forEach { section -> section.children().forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min).background(if (section is TableHead) c.surface else c.card)) {
+                    row.children().forEach { cell ->
+                        Box(Modifier.width(140.dp).fillMaxHeight().border(.5.dp,c.line).padding(8.dp)) {
+                            InlineMarkdown(cell,doc,14.sp,section is TableHead)
+                        }
+                    }
+                }
+            } }
+        }
+        is HtmlBlock -> Text(node.literal,color = c.ink)
+    }
+}
+
+@Composable private fun mathBox(formula: Formula, font: TextUnit): MathBox {
+    val px = with(LocalDensity.current) { font.toPx() }; val ink = LocalNautilusColors.current.ink.toArgb()
+    return remember(formula,px,ink) { layoutFormula(parseFormula(formula.source),px,ink) }
+}
+
+@Composable private fun FormulaCanvas(box: MathBox, label: String) {
+    val density = LocalDensity.current
+    Canvas(Modifier.size(with(density){ box.width.toDp() },with(density){ (box.above+box.below).toDp() })
+        .semantics { contentDescription = label }) { drawIntoCanvas { box.draw(it.nativeCanvas,0f,box.above) } }
+}
+
+private sealed interface InlineObject {
+    data class Math(val expr: Formula) : InlineObject
+    data class Photo(val image: Image) : InlineObject
+}
+
+@Composable private fun InlineMarkdown(node: Node, doc: StudyDocument, size: TextUnit, strong: Boolean) {
+    val c = LocalNautilusColors.current; val browser = LocalBrowser.current
+    val (text,objects) = remember(node,c,browser) {
+        val objects = mutableMapOf<String,InlineObject>()
+        val text = buildAnnotatedString {
+            fun obj(value: InlineObject, label: String) {
+                val key = objects.size.toString(); objects[key] = value
+                appendInlineContent(key,label.ifEmpty { "图片" })
+            }
+            fun visit(n: Node) {
+                when(n) {
+                    is Literal -> {
+                        var start = 0
+                        for (match in doc.markers.findAll(n.literal)) {
+                            append(n.literal.substring(start,match.range.first))
+                            val f = doc.expressions.getValue(match.value)
+                            obj(InlineObject.Math(f),"\uFFFC")
+                            start = match.range.last+1
+                        }
+                        append(n.literal.substring(start))
+                    }
+                    is Image -> obj(InlineObject.Photo(n),"\uFFFC")
+                    is SoftLineBreak -> append(" ")
+                    is HardLineBreak -> append("\n")
+                    is Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = c.surface)) { append(n.literal) }
+                    is HtmlInline -> append(n.literal)
+                    is Link -> withLink(LinkAnnotation.Clickable(n.destination,
+                        TextLinkStyles(SpanStyle(color = c.blue,textDecoration = TextDecoration.Underline)), { browser.openExternal(n.destination) })) {
+                        n.children().forEach(::visit)
+                    }
+                    else -> withStyle(when(n) {
+                        is StrongEmphasis -> SpanStyle(fontWeight = FontWeight.Bold)
+                        is Emphasis -> SpanStyle(fontStyle = FontStyle.Italic)
+                        is Strikethrough -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+                        else -> SpanStyle()
+                    }) { n.children().forEach(::visit) }
+                }
+            }
+            node.children().forEach(::visit)
+        }
+        text to objects
+    }
+    val inline = mutableMapOf<String,InlineTextContent>()
+    for ((key,obj) in objects) when (obj) {
+        is InlineObject.Math -> {
+            val b = mathBox(obj.expr,size)
+            val placeholder = with(LocalDensity.current) { Placeholder(b.width.coerceAtLeast(1f).toSp(),(b.above+b.below).toSp(),PlaceholderVerticalAlign.TextCenter) }
+            inline[key] = InlineTextContent(placeholder) { FormulaCanvas(b,obj.expr.source) }
+        }
+        is InlineObject.Photo -> inline[key] = InlineTextContent(Placeholder(8.em,5.em,PlaceholderVerticalAlign.Center)) {
+            ZoomableImage(obj.image.destination,obj.image.children().filterIsInstance<Literal>().joinToString("") { it.literal },Modifier.fillMaxSize())
+        }
+    }
+    for (slice in remember(text) { textSlices(text) }) Text(slice,inlineContent = inline,color = c.ink,fontSize = size,
+        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size*1.48f)
+}
+
+private val syntax = Regex("""(?m)//[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:val|var|fun|class|import|return|def|if|else|for|while|function|const|let|true|false|null|from|public|private|new)\b""")
+@Composable private fun CodeCard(code: String, language: String, copy: (String) -> Unit) {
+    val c = LocalNautilusColors.current
+    Column(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(6.dp)).padding(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(language.ifBlank { "代码" },Modifier.weight(1f),fontSize = 12.sp,color = c.muted)
+            CopyAction(code,copy)
+        }
+        val styled = remember(code,c) { buildAnnotatedString {
+            append(code)
+            for (m in syntax.findAll(code)) addStyle(SpanStyle(color = when(m.value.first()) {
+                '#','/' -> c.muted
+                '"','\'' -> c.red
+                else -> c.blue
+            }),m.range.first,m.range.last+1)
+        } }
+        Text(styled,Modifier.horizontalScroll(rememberScrollState()),fontFamily = FontFamily.Monospace,
+            color = c.ink,fontSize = 14.sp,softWrap = false)
+    }
+}

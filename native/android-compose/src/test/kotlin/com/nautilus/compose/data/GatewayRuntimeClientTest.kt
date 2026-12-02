@@ -2,6 +2,7 @@ package com.nautilus.compose.data
 
 import com.google.gson.JsonParser
 import com.nautilus.compose.ports.*
+import com.nautilus.compose.room.*
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -142,5 +143,103 @@ class GatewayRuntimeClientTest {
         assertEquals("succeeded", (events[6] as RunEvent.Done).state.status)
         serve(listOf("error" to (state.replace("running","failed").dropLast(1) + ""","kind":null,"message":"失败"}""")))
         assertEquals("失败", (gateway.streamRunEvents("r").single() as RunEvent.Error).message)
+    }
+
+    private val tools = StudyRoomTools(gateway)
+    private fun reply(json: String) = server.enqueue(MockResponse().setBody(json))
+    private fun objectOf(json: String) = JsonParser.parseString(json).asJsonObject
+
+    @Test fun modelAndReasoningWritesKeepTimeoutAndRevision() = runBlocking {
+        reply("""[{"id":"p","display_name":"我的提供方","models":[]}]""")
+        assertEquals("我的提供方",tools.providers().single()["display_name"].asString)
+        assertEquals("/api/ai/providers",server.takeRequest().path)
+        reply("""{"config":{"timeout_override_seconds":40}}""")
+        reply("""{"config":{}}""")
+        tools.model("c","p","m")
+        assertEquals("GET",server.takeRequest().method)
+        val model = server.takeRequest()
+        assertEquals("/api/ai/conversations/c/config",model.path)
+        assertEquals("PUT",model.method)
+        assertEquals(objectOf("""{"provider_profile_id":"p","provider_model_id":"m","timeout_override_seconds":40}"""),objectOf(model.body.readUtf8()))
+        reply("""{"revision":"abc","override":{"timeout_seconds":40},"effective":{"provider_profile_id":"p","provider_model_id":"m"}}""")
+        val config = tools.config("c")
+        assertEquals("/api/model-config/conversation/c",server.takeRequest().path)
+        reply("{}")
+        val choice = fields("mode" to "effort","effort" to "high")
+        tools.reasoning("c",config,choice,false)
+        val saved = server.takeRequest()
+        assertEquals("PUT",saved.method)
+        val body = objectOf(saved.body.readUtf8())
+        assertEquals("abc",body["expected_revision"].asString)
+        assertEquals(40,body.obj("override")!!["timeout_seconds"].asInt)
+        assertEquals(choice,body.obj("override")?.obj("reasoning"))
+        reply("""{"revision":"support-rev","configured_profile_id":null}"""); reply("{}")
+        tools.reasoning("c",config,choice,true)
+        assertEquals("/api/ai/providers/p/models/m/reasoning-support",server.takeRequest().path)
+        assertEquals(choice,objectOf(server.takeRequest().body.readUtf8()).obj("default_choice"))
+    }
+
+    @Test fun searchAndMaterialsShareStateWithoutLosingTheBranchOrRevision() = runBlocking {
+        val snapshot = objectOf("""{"leaf_id":"a","paths":{"a":"b"},"source_scope":{"mode":"reference","version_ids":["v"]},"search_override":null,"revision":8}""")
+        val choice = fields("mode" to "external","service_id" to "s")
+        reply(snapshot.toString())
+        tools.selection("c","search_override",choice,snapshot)
+        val req = server.takeRequest()
+        assertEquals("/api/conversation-state/conversation/c",req.path)
+        assertEquals("PUT",req.method)
+        val data = objectOf(req.body.readUtf8())
+        assertEquals(8,data["expected_revision"].asInt)
+        assertEquals(choice,data["search_override"])
+        assertEquals(snapshot["paths"],data["paths"])
+        assertEquals(listOf("v","w"),materialScope(snapshot,"w",true).strings("version_ids"))
+        assertEquals("unspecified",materialScope(snapshot,"v",false)["mode"].asString)
+    }
+
+    @Test fun uploadStreamsOriginalBytesAndEscapesFilename() = runBlocking {
+        reply("""{"id":"v","title":"图 1.png"}""")
+        val bytes = byteArrayOf(0,1,42,-1)
+        assertEquals("v",tools.upload("c",PickedFile("图 1.png") { bytes.inputStream() })["id"].asString)
+        val req = server.takeRequest()
+        assertEquals("/api/materials/conversation/c/upload",req.path)
+        assertEquals("%E5%9B%BE%201.png",req.getHeader("X-Filename"))
+        assertArrayEquals(bytes,req.body.readByteArray())
+    }
+
+    @Test fun pendingQuestionAndAnswerUseScopeAndRequestIdentifiers() = runBlocking {
+        reply("""{"items":[{"id":"request","run_id":"r","mode":"multiple","options":["A","B"]}]}""")
+        val question = tools.questions("c").single()
+        assertEquals("/api/study-questions?kind=conversation&scope_id=c",server.takeRequest().path)
+        reply("""{"status":"answered"}""")
+        tools.answer(question["id"].asString,listOf("B")," 补充 ")
+        val answer = server.takeRequest()
+        assertEquals("POST",answer.method)
+        assertEquals("/api/study-questions/request/answer",answer.path)
+        assertEquals(objectOf("""{"selections":["B"],"text":"补充"}"""),objectOf(answer.body.readUtf8()))
+    }
+
+    @Test fun privateImageChecksApiPathExactOriginAndRefusesRedirects() {
+        MockWebServer().use { other ->
+            val client = privateImageClient(host,host.session.value)
+            fun request(url: okhttp3.HttpUrl) = client.newCall(okhttp3.Request.Builder().url(url).build()).execute()
+            other.start()
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location",other.url("/outside")))
+            request(server.url("/api/image")).use { assertEquals(302,it.code) }
+            assertEquals("test_session=one",server.takeRequest().getHeader("Cookie"))
+            assertThrows(java.io.IOException::class.java) { request(other.url("/api/image")).close() }
+            assertThrows(java.io.IOException::class.java) { request(server.url("/untrusted")).close() }
+            assertEquals(0,other.requestCount)
+        }
+    }
+
+    @Test fun privateImageDiscardsLateResponseAfterSessionChange() = runBlocking {
+        val client = privateImageClient(host,host.session.value)
+        server.enqueue(MockResponse().setHeadersDelay(200,TimeUnit.MILLISECONDS).addHeader("Set-Cookie","late=1").setBody("old"))
+        val result = async(Dispatchers.IO) {
+            runCatching { client.newCall(okhttp3.Request.Builder().url(server.url("/api/image")).build()).execute().use { it.code } }
+        }
+        assertNotNull(server.takeRequest(2,TimeUnit.SECONDS))
+        host.session.value = host.session.value.copy(generation = 2)
+        assertTrue(result.await().exceptionOrNull() is java.io.IOException)
+        assertTrue(saved.isEmpty())
     }
 }

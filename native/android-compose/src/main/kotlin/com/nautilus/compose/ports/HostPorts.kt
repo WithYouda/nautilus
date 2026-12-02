@@ -50,3 +50,21 @@ data class NativeRoomRequest(
     val newConversation: Boolean,
     val initialDraft: String?,
 )
+
+data class VoiceEvent(val type: String, val text: String = "", val level: Float = 0f,
+                      val code: String = "", val message: String = "")
+interface HostVoicePort {
+    val available: Boolean
+    val events: kotlinx.coroutines.flow.Flow<VoiceEvent>
+    fun start()
+    fun stop()
+    fun cancel()
+    fun openSettings()
+}
+
+enum class FileKind { Camera, Photos, Document }
+data class PickedFile(val name: String, val openStream: () -> java.io.InputStream)
+interface HostFilePort {
+    suspend fun select(kind: FileKind, consume: suspend (PickedFile) -> Unit)
+}
+interface HostBrowserPort { fun openExternal(url: String) }

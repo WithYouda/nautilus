@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-03 · v90 小米 13 原生 Compose 学习室真机验证：120Hz 丝滑通过，禁用 `imeNestedScroll()` 误拉键盘
+
+- **作者反馈**　v90 原生 Jetpack Compose + Haze 真实背景毛玻璃在小米 13 真机上整体很丝滑，但向下/滑动浏览消息列表时会自动展开软键盘，要求禁止此行为并直接进入 Phase 1B。
+- **根因与避免**　[StudyRoomScreen.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyRoomScreen.kt) 在 `LazyColumn` 上挂了 `Modifier.imeNestedScroll()`。Android Compose 的 `imeNestedScroll()` 是双向嵌套滚动控制器，在列表触底或拖动过滚时会主动唤起系统输入法。严禁在聊天消息列表上无条件挂载会主动拉起键盘的 `Modifier.imeNestedScroll()`。
+- **应做**　移除 `LazyColumn` 上的 `Modifier.imeNestedScroll()`，仅保留 `WindowInsets.ime` + `Modifier.imePadding()`，确保软键盘只在用户显式点击输入框时以原生 120Hz 展开，滚动消息列表绝不误弹键盘。
+- **验收**　原生学习室列表上下滑动、触底回弹均不拉起软键盘；点击输入框正常 120Hz 唤起键盘，返回/收起正常归位。
+
 ## 2026-12-02 · v88 真机反馈：生成中隐藏回复操作栏、透明毛玻璃键盘掉帧与 WebView/三运行时架构瓶颈
 
 - **作者反馈**　① 学习室 AI 回答生成过程中不应显示底部的复制/重试/分支/信息等一排操作按钮；② v88 在文字滑到底部时键盘升降仍达不到 120Hz，文字未滑到底部时弹出与折叠键盘更卡，怀疑与输入框透明毛玻璃有关；③ 后台放置一段时间切回前台会报「启动失败」、体验像网页，且安装包 135 MB 过大，要求讲清真实架构并制定性能与体积优化方向。

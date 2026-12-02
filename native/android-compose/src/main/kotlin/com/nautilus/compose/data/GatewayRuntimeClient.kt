@@ -3,6 +3,7 @@ package com.nautilus.compose.data
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.nautilus.compose.ports.*
+import okio.source
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -37,6 +38,8 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
 
     override suspend fun getConversation(id: String) = request("conversations", id).detail()
 
+    override suspend fun defaultSearch() = request(api = "preferences").getAsJsonObject("search")
+
     override suspend fun getSelection(id: String) =
         request("conversation", id, api = "conversation-state")
 
@@ -50,10 +53,13 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
         request("conversations", conversationId, "messages", study = withStudyHeaders, body = JsonObject().apply {
             selection?.let {
                 add("current_state_revision", it["revision"])
-                if (regenerateMessageId == null) add("parent_message_id", it["leaf_id"])
+                if (regenerateMessageId == null) {
+                    add("parent_message_id", it["leaf_id"])
+                    it["attachment_version_ids"]?.let { ids -> add("attachment_version_ids", ids) }
+                }
                 add("source_scope", it["source_scope"])
                 it["search_override"]?.takeUnless { search -> search.isJsonNull || search.asJsonObject["mode"].asString == "off" }
-                    ?.let { search -> add("search", search) }
+                    ?.let { search -> add("search", search.deepCopy().asJsonObject.apply { if (get("mode").asString == "external") addProperty("ui_locale", "zh-CN") }) }
             }
             if (regenerateMessageId != null) addProperty("regenerate_message_id", regenerateMessageId)
             addProperty("content", content)
@@ -99,10 +105,27 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
     }
 
     private suspend fun request(vararg segments: String, api: String = "ai", study: Boolean = false, body: JsonObject? = null): JsonObject {
+        return exchange(api, *segments, method = if (body == null) "GET" else "POST", json = body, study = study).asJsonObject
+    }
+
+    internal suspend fun exchange(api: String, vararg segments: String, method: String = "GET",
+                                  query: Map<String, String> = emptyMap(), json: JsonObject? = null,
+                                  file: PickedFile? = null, study: Boolean = false): com.google.gson.JsonElement {
         val snapshot = host.session.value
         return bound(snapshot) {
             val request = builder(snapshot, segments, api).apply {
-                if (body != null) post(body.toString().toRequestBody("application/json".toMediaType()))
+                val url = build().url.newBuilder()
+                query.forEach { (key, value) -> url.addQueryParameter(key, value) }
+                url(url.build())
+                val payload = if (file == null) json?.toString()?.toRequestBody("application/json".toMediaType())
+                    else object : RequestBody() {
+                        override fun contentType() = "application/octet-stream".toMediaType()
+                        override fun writeTo(sink: okio.BufferedSink) {
+                            file.openStream().source().use { sink.writeAll(it) }
+                        }
+                    }
+                if (file != null) header("X-Filename", java.net.URLEncoder.encode(file.name, "UTF-8").replace("+", "%20"))
+                method(method, payload)
                 if (study) {
                     header("X-Nautilus-Study-Questions", "1")
                     header("X-Nautilus-Study-Charts", "1")
@@ -117,7 +140,7 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
                         try {
                             val data = response.use {
                                 accept(snapshot, it)
-                                JsonParser.parseReader(checkNotNull(it.body).charStream()).asJsonObject
+                                JsonParser.parseReader(checkNotNull(it.body).charStream())
                             }
                             host.withCurrent(snapshot) { continuation.resume(data) }
                         } catch (e: Exception) { continuation.resumeWithException(e) }

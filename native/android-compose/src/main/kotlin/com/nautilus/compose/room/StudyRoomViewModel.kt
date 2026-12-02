@@ -10,6 +10,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
 
 internal fun JsonObject.stringOrNull(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
 internal fun JsonObject.obj(key: String) = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
@@ -17,6 +18,8 @@ internal val RoomMessage.showsActions get() = role == "assistant" && status != "
 
 internal data class RoomState(
     val id: String?, val title: String, val draft: String, val messages: List<RoomMessage> = emptyList(),
+    val selectionState: JsonObject? = null, val attachments: Map<String,String> = emptyMap(),
+    val unselectedAttachments: Set<String> = emptySet(),
     val ready: Boolean = false, val busy: Boolean = false, val runId: String? = null,
     val pendingInWeb: Boolean = false, val pinTurnNonce: Int = 0, val changed: Boolean = false, val error: String? = null,
 )
@@ -56,7 +59,36 @@ internal class StudyRoomViewModel(
         stored.stringOrNull("text") ?: request.initialDraft.orEmpty(), ready = initialId == null))
     val state = mutable.asStateFlow()
     private val now get() = mutable.value
-    private var selection: JsonObject? = null
+    private var selection: JsonObject?
+        get() = now.selectionState
+        set(value) { mutable.value = now.copy(selectionState = value) }
+
+    fun selected(value: JsonObject) { mutable.value = now.copy(selectionState = value, changed = true) }
+    fun markChanged() { mutable.value = now.copy(changed = true) }
+    private fun attachmentKey(id: String) = "nautilus.device-draft:" + listOf(identity.ownerId.orEmpty(),"attachments-conversation",id).jsonArray()
+    private fun persistAttachments(id: String, ids: Set<String>, unselected: Set<String>) = host.withCurrent(identity) {
+        val key = attachmentKey(id)
+        val data = document(key)
+        data.add("ids",ids.filterNot(unselected::contains).jsonArray())
+        data.add("unselected",unselected.jsonArray())
+        if (!drafts.writeDraft(key,if (ids.isEmpty() && unselected.isEmpty()) "null" else data.toString()))
+            throw IOException("附件草稿保存失败")
+    }
+    fun attachment(id: String, title: String?, pending: Boolean = false) {
+        val items = if (title == null) now.attachments - id else now.attachments + (id to title)
+        val unselected = if (pending) now.unselectedAttachments + id else now.unselectedAttachments - id
+        now.id?.let { persistAttachments(it,items.keys,unselected) }
+        mutable.value = now.copy(attachments = items,unselectedAttachments = unselected)
+    }
+    private val creation = kotlinx.coroutines.sync.Mutex()
+    suspend fun ensureId(): String = creation.withLock {
+        now.id ?: gateway.createConversation(request.scope, request.targetId).conversation.let {
+            mutable.value = now.copy(id = it.id, title = it.title, changed = true)
+            draftVersion++
+            if (storeText(draftKey(it.id), now.draft)) storeText(draftKey(null), "")
+            it.id
+        }
+    }
     private var operation: Job? = null
     private var draftWrite: Job? = null
     @Volatile private var draftVersion = 0L
@@ -131,11 +163,19 @@ internal class StudyRoomViewModel(
         if (confirmed) {
             if (doc["clearOnAccept"]?.asBoolean == true && now.draft.trim() == doc.stringOrNull("pendingText"))
                 mutable.value = now.copy(draft = "")
-            finishPending(key)
         }
+        val attachmentDoc = document(attachmentKey(id))
+        val savedIds = attachmentDoc.strings("ids")
+        val acceptedIds = if (confirmed) pending?.strings("attachmentVersionIds").orEmpty() else emptyList()
+        val enabled = selection?.obj("source_scope")?.strings("version_ids").orEmpty()
+        val waiting = attachmentDoc.strings("unselected").filterNot { it in acceptedIds }.toSet()
+        val retained = savedIds.filter { it !in acceptedIds && it in enabled }.toSet() + waiting
+        val unselected = waiting.filterNot { it in enabled }.toSet()
+        if (acceptedIds.isNotEmpty() || unselected != waiting) persistAttachments(id,retained,unselected)
+        if (confirmed) finishPending(key)
         val unresolved = pending != null && !confirmed
         val run = detail.activeRun
-        mutable.value = now.copy(id = id, title = detail.conversation.title, ready = true,
+        mutable.value = now.copy(id = id, title = detail.conversation.title, ready = true, unselectedAttachments = unselected, attachments = retained.associateWith { now.attachments[it] ?: "附件" },
             messages = pathTo(detail.messages, run?.fields?.stringOrNull("response_message_id") ?: selection?.stringOrNull("leaf_id")),
             busy = run != null, runId = run?.id, pendingInWeb = unresolved,
             error = if (unresolved) "上次发送尚未确认，请在完整版中继续。" else null)
@@ -159,7 +199,7 @@ internal class StudyRoomViewModel(
     }
 
     private fun submit(content: String, answer: String?) {
-        if (content.isBlank() || !now.ready || now.busy || now.error != null) return
+        if (content.isBlank() || now.unselectedAttachments.isNotEmpty() || !now.ready || now.busy || now.error != null) return
         stopWhenAccepted = false
         val before = now.messages
         val token = UUID.randomUUID().toString()
@@ -172,17 +212,19 @@ internal class StudyRoomViewModel(
         val queued = now.copy(messages = optimistic, draft = originalDraft,
             pinTurnNonce = now.pinTurnNonce + if (answer == null) 1 else 0, busy = true, changed = true)
         mutable.value = queued
+        var frozenSelection: JsonObject? = null
         fun transmit() {
             mutable.value = now.copy(error = null, busy = true, messages = optimistic)
             operation = scope.launch {
                 var accepted = false
                 guarded({ if (accepted) refresh() else transmit() }) {
-                    val id = now.id ?: gateway.createConversation(request.scope, request.targetId).conversation.let {
-                        mutable.value = now.copy(id = it.id, title = it.title)
-                        draftVersion++
-                        if (storeText(draftKey(it.id), now.draft)) storeText(draftKey(null), "")
-                        it.id
+                    val id = ensureId()
+                    val sendState = frozenSelection ?: (queued.selectionState ?: gateway.getSelection(id)).deepCopy().apply {
+                        if (obj("search_override") == null) add("search_override",gateway.defaultSearch())
+                        if (answer == null && queued.attachments.isNotEmpty())
+                            add("attachment_version_ids", JsonArray().apply { queued.attachments.keys.forEach { add(it) } })
                     }
+                    frozenSelection = sendState
                     val key = draftKey(id)
                     val pending = JsonObject().apply {
                         addProperty("conversationId", id)
@@ -190,9 +232,10 @@ internal class StudyRoomViewModel(
                         addProperty("targetId", request.targetId)
                         addProperty("clientMessageId", token)
                         if (answer != null) addProperty("regenerateMessageId", answer)
-                        else selection?.get("leaf_id")?.let { add("parentMessageId", it) }
-                        selection?.get("source_scope")?.let { add("sourceScope", it) }
-                        selection?.get("search_override")?.let { add("search", it) }
+                        else sendState.get("leaf_id")?.let { add("parentMessageId", it) }
+                        sendState.get("attachment_version_ids")?.let { add("attachmentVersionIds", it) }
+                        sendState.get("source_scope")?.let { add("sourceScope", it) }
+                        sendState.get("search_override")?.let { add("search", it) }
                     }
                     host.withCurrent(identity) {
                         draftVersion++
@@ -204,11 +247,12 @@ internal class StudyRoomViewModel(
                         if (!drafts.writeDraft(key, doc.toString())) throw IOException("Draft write failed")
                     }
                     try {
-                        val result = gateway.sendMessage(id, content, token, true, answer, selection)
+                        val result = gateway.sendMessage(id, content, token, true, answer, sendState)
                         accepted = true
                         val run = result.run
                         mutable.value = now.copy(messages = pathTo(result.messages, run.fields.stringOrNull("response_message_id")),
-                            runId = run.id, draft = if (answer == null && now.draft == originalDraft) "" else now.draft)
+                            runId = run.id, attachments = if (answer == null) emptyMap() else now.attachments, draft = if (answer == null && now.draft == originalDraft) "" else now.draft)
+                        if (answer == null && queued.attachments.isNotEmpty()) persistAttachments(id,emptySet(),emptySet())
                         finishPending(key)
                         if (stopWhenAccepted) stopGeneration()
                         follow(id, run)
@@ -269,6 +313,7 @@ internal class StudyRoomViewModel(
                     when (event) {
                         is RunEvent.Start -> snapshot(event.state)
                         is RunEvent.Delta -> (if (event.kind == RunEvent.Kind.CONTENT) content else reasoning).append(event.text)
+                        is RunEvent.Search -> message = message.copy(fields = message.fields.deepCopy().apply { add("search_trace", event.trace) })
                         is RunEvent.Process -> message = message.copy(fields = message.fields.deepCopy().apply { add("generation_trace", event.trace) })
                         is RunEvent.Done -> { snapshot(event.state); terminal = true }
                         is RunEvent.Error -> { snapshot(event.state); terminal = true }

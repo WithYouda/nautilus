@@ -203,6 +203,8 @@ public class LocalAppActivity extends androidx.activity.ComponentActivity {
         retryLaunch.setVisibility(View.VISIBLE);
     }
 
+    NativeVoiceInput studyVoice() { return voiceInput; }
+
     @Override public void onCreate(Bundle saved) {
         launchStartedMs = SystemClock.elapsedRealtime();
         night = "night".equals(getSharedPreferences("nautilus-ui", MODE_PRIVATE).getString("theme", "day"));
@@ -211,6 +213,7 @@ public class LocalAppActivity extends androidx.activity.ComponentActivity {
         setTheme(theme != 0 ? theme : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(saved);
         voiceInput = new NativeVoiceInput(this, detail -> {
+            if (nativeRoom != null && nativeRoom.getVisible()) { nativeRoom.voiceEvent(detail); return; }
             if (onLocalPage()) web.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('nautilus-voice',{detail:" + detail + "}))", null);
         });
@@ -1130,7 +1133,7 @@ public class LocalAppActivity extends androidx.activity.ComponentActivity {
         @JavascriptInterface public void voiceCommand(String token, String action) {
             if (!capability.equals(token) || action == null) return;
             runOnUiThread(() -> {
-                if (boundView != web || !voiceHostStarted || isDestroyed() || !onLocalPage()) return;
+                if ((nativeRoom != null && nativeRoom.getVisible()) || boundView != web || !voiceHostStarted || isDestroyed() || !onLocalPage()) return;
                 switch (action) {
                     case "start": voiceInput.start(); break;
                     case "stop": voiceInput.stop(); break;
