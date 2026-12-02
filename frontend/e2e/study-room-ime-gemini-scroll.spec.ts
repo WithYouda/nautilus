@@ -131,7 +131,10 @@ test('键盘逐帧联动、短对话与回看、发送置顶和流式长回答',
     await expect(page.locator('.room-scroll-header')).toBeInViewport();
     const pinned = await list.evaluate(el => el.scrollTop);
     await expect.poll(() => Boolean(stream)).toBe(true);
-    await page.screenshot({ path: output + 'gemini-pinned-top.png' });
+    const streaming = list.locator('.ai-message--assistant.ai-message--streaming');
+    await expect(streaming).toContainText('我们先从观测时间说起');
+    await expect(streaming.locator('.ai-reply-actions')).toHaveCount(0);
+    await page.screenshot({ path: '../tmp/verify-20261202-v89/streaming-no-actions.png' });
     const paragraph = '把月亮在天空中的位置和亮面的大小分开记录，再对照太阳落下的方向，就能从连续几天的观察中看出变化。';
     const reply = list.locator('.ai-message--assistant').last();
     for (let batch = 0; batch < 3; batch++) {
@@ -142,6 +145,7 @@ test('键盘逐帧联动、短对话与回看、发送置顶和流式长回答',
     }
     stream!.end('data: [DONE]\n\n');
     await expect(reply).not.toHaveClass(/streaming/);
+    await expect(reply.locator('.ai-reply-actions')).toHaveCount(1);
     expect(await reply.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(873 * 2.5);
     expect(Math.abs(await anchorTop() - 62)).toBeLessThan(1);
     expect(Math.abs((await list.evaluate(el => el.scrollTop)) - pinned)).toBeLessThan(1);

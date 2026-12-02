@@ -78,6 +78,17 @@ final class NativeGatewayServer {
 
     String origin() { return origin; }
     int port() { return port; }
+    boolean isRunning() { return !stopped && !server.isClosed(); }
+    boolean hasBackendFailure() { return backendFailure != null; }
+    int backendPort() { return backendPort; }
+
+    synchronized void prepareRetry() {
+        if (backendFailure != null) {
+            backendFailure = null;
+            if (backendPort <= 0) backendReady = new CountDownLatch(1);
+        }
+    }
+
     boolean isBackendAttached() { return backendPort > 0; }
 
     synchronized void attachBackend(int internalPort) {

@@ -24,6 +24,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.StandardCopyOption;
@@ -48,8 +50,11 @@ public class LocalRuntimeService extends Service {
     private boolean foreground;
     private volatile boolean pythonServing;
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    // Service instances share one embedded interpreter. Finish a previous instance's
+    // queued stop before a replacement instance attaches a new listener.
+    private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
+        if (instance != this) return true;
         Messenger reply = message.replyTo;
         int kind = message.what;
         if (kind != 1 && kind != 2 && kind != 3 && kind != 5) return true;
@@ -63,7 +68,12 @@ public class LocalRuntimeService extends Service {
             try {
                 boolean useGateway = !getPackageName().equals("com.nautilus.pythonprobe");
                 NativeGatewayServer gw = useGateway ? ensureGatewayInstance(this) : null;
-                if (kind == 5) {
+                if (kind == 1 && gw != null) gw.prepareRetry();
+                if (kind == 1 && pythonServing && gw != null && gw.isBackendAttached()
+                        && loopbackAlive(gw.backendPort())) {
+                    stage = "existing-host";
+                    data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("reauthorize").toString());
+                } else if (kind == 5) {
                     stage = "profile-switch";
                     File assets = prepareBundledAssets(this);
                     // A kill between changing the registry and installing the new cookie must wait for Python.
@@ -102,6 +112,11 @@ public class LocalRuntimeService extends Service {
                     if (!Python.isStarted()) throw new IllegalStateException();
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
                 } else {
+                    boolean lostListener = gw != null && pythonServing && gw.isBackendAttached();
+                    if (lostListener) {
+                        gw.detachBackend();
+                        pythonServing = false;
+                    }
                     // Keep Python startup at background priority during cold boot so Chromium UI,
                     // NativeGatewayServer, and libharness_runner.so get uncontended foreground CPU.
                     try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
@@ -119,9 +134,16 @@ public class LocalRuntimeService extends Service {
                     stage = "host";
                     com.chaquo.python.PyObject host = Python.getInstance().getModule(hostModule());
                     started = recordStartupTime("host-module", started);
+                    if (lostListener) host.callAttr("stop");
                     String launchJson = gw != null
                         ? host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), null, gw.origin()).toString()
                         : host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString();
+                    if (gw != null && !gw.origin().equals(new JSONObject(launchJson).getString("origin"))) {
+                        // Python can outlive a replaced gateway and retain its former public origin.
+                        host.callAttr("stop");
+                        launchJson = host.callAttr("start", getFilesDir().getAbsolutePath(),
+                            assets.getAbsolutePath(), null, gw.origin()).toString();
+                    }
                     recordStartupTime("host-start-total", started);
                     attachPythonBackend(gw, launchJson, launchEpoch);
                     data.putString("launch", launchJson);
@@ -178,7 +200,7 @@ public class LocalRuntimeService extends Service {
     static void notifyFastRunFinished(NativeFastApi.FastRun run) {
         LocalRuntimeService svc = instance;
         if (svc == null || !svc.pythonServing || !Python.isStarted()) return;
-        svc.worker.execute(() -> {
+        worker.execute(() -> {
             if (!svc.pythonServing || !NativeFastApi.ownsRun(run) || run.committed) return;
             try {
                 com.chaquo.python.PyObject mod = Python.getInstance().getModule("local_runtime");
@@ -195,10 +217,39 @@ public class LocalRuntimeService extends Service {
 
     private static NativeGatewayServer ensureGatewayInstance(Context context) throws IOException {
         NativeGatewayServer current = gateway;
-        if (current != null) return current;
+        if (current != null && current.isRunning()) return current;
         synchronized (GATEWAY_LOCK) {
-            if (gateway == null) gateway = new NativeGatewayServer(context);
+            if (gateway == null || !gateway.isRunning()) {
+                if (gateway != null) gateway.close();
+                gateway = new NativeGatewayServer(context);
+            }
             return gateway;
+        }
+    }
+
+    static boolean isPythonServing() {
+        LocalRuntimeService service = instance;
+        return service != null && service.pythonServing;
+    }
+
+    static boolean needsRecovery() {
+        NativeGatewayServer gw = gateway;
+        return gw == null || !gw.isRunning() || gw.hasBackendFailure()
+            || !gw.isBackendAttached() || !isPythonServing();
+    }
+
+    static boolean isBackendLoopbackAlive() {
+        NativeGatewayServer gw = gateway;
+        return gw != null && loopbackAlive(gw.backendPort());
+    }
+
+    private static boolean loopbackAlive(int port) {
+        if (port <= 0) return false;
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress("127.0.0.1", port), 300);
+            return true;
+        } catch (IOException unavailable) {
+            return false;
         }
     }
 
@@ -496,7 +547,6 @@ public class LocalRuntimeService extends Service {
                 catch (Exception ignored) {}
             }
         });
-        worker.shutdown();
         super.onDestroy();
     }
 }

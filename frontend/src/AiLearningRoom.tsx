@@ -1950,7 +1950,7 @@ const MessageBubble = memo(function MessageBubble({ scene, editDraftKey, message
       </div>}
       {!coachMode && !message.inherited_from && <HelpRecord key={`help:${message.id}`} record={message.help_record} body={message.content} terminal={message.status !== 'streaming'} showDetails={false} onDisplay={onHelpDisplay} />}
       <AnswerMetrics trace={message.generation_trace} />
-      <LearningReplyActions info={<AnswerInfo config={message.model_config} trace={message.generation_trace}/>} hideBranch={coachMode} version={version} content={message.content} onRetry={onRetry} retryDisabled={retryDisabled || Boolean(message.branch_conclusion) || message.status === 'streaming'} onBranch={onBranch} branchDisabled={branchDisabled} more={!coachMode && <MaterialUse search={scene ? message.search_trace : undefined} process={scene ? message.generation_trace : undefined} scope={message.source_scope} versions={materialVersions} kind="conversation" scopeId={message.conversation_id} />} />
+      {message.status !== 'streaming' && <LearningReplyActions info={<AnswerInfo config={message.model_config} trace={message.generation_trace}/>} hideBranch={coachMode} version={version} content={message.content} onRetry={onRetry} retryDisabled={retryDisabled || Boolean(message.branch_conclusion)} onBranch={onBranch} branchDisabled={branchDisabled} more={!coachMode && <MaterialUse search={scene ? message.search_trace : undefined} process={scene ? message.generation_trace : undefined} scope={message.source_scope} versions={materialVersions} kind="conversation" scopeId={message.conversation_id} />} />}
     </LearningMessage>
   );
 });

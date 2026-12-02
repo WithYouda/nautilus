@@ -33,6 +33,8 @@ import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -74,6 +76,12 @@ public class LocalAppActivity extends Activity {
     private boolean pythonAttached;
     private boolean hadCookieAtOpen;
     private String hostProblem;
+    private boolean hasPausedOnce, canBindRuntime, checkingHealth;
+    private boolean documentFailed, awaitingRecoveryPage;
+    private int recoveryAttempts;
+    private String startRequest;
+    private final Runnable retryRuntime = this::retryRuntime;
+    private final Runnable recoveryTimeout = this::runtimeFailed;
     private Runnable waitingForRenderer;
     private long launchStartedMs;
 
@@ -152,9 +160,9 @@ public class LocalAppActivity extends Activity {
         launchPhase.setText("打开本机服务");
         launchPanel.addView(launchPhase);
         retryLaunch = new Button(this);
-        retryLaunch.setText("重新打开");
+        retryLaunch.setText("重新启动");
         retryLaunch.setVisibility(View.GONE);
-        retryLaunch.setOnClickListener(v -> recreate());
+        retryLaunch.setOnClickListener(v -> restartAfterError());
         launchPanel.addView(retryLaunch);
         root.addView(launchPanel, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -166,7 +174,10 @@ public class LocalAppActivity extends Activity {
     }
 
     private void launchError(String message) {
+        mainHandler.removeCallbacks(retryRuntime);
+        mainHandler.removeCallbacks(recoveryTimeout);
         waitingForRenderer = null;
+        startRequest = null;
         hostProblem = message;
         if (launchPanel == null) showLaunch();
         if (orbit != null) orbit.stop();
@@ -526,7 +537,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private void revealFirstContent() {
-        if (firstContentRevealed || isFinishing() || isDestroyed()) return;
+        if (documentFailed || awaitingRecoveryPage || hostProblem != null || firstContentRevealed || isFinishing() || isDestroyed()) return;
         firstContentRevealed = true;
         if (revealWatchdog != null) {
             mainHandler.removeCallbacks(revealWatchdog);
@@ -595,52 +606,54 @@ public class LocalAppActivity extends Activity {
             if (message.what == 2) { acceptSession(message.getData()); return true; }
             if (message.what == 5) { acceptProfileSwitch(message.getData()); return true; }
             if (message.what == 3) { acceptImport(message.getData()); return true; }
+            if (startRequest == null || !startRequest.equals(message.getData().getString("requestId"))) return true;
+            startRequest = null;
             try {
                 if (message.getData().containsKey("error")) {
-                    if (web == null) launchError(message.getData().getString("error"));
-                    else Toast.makeText(this, message.getData().getString("error"), Toast.LENGTH_LONG).show();
+                    runtimeFailed();
                 } else {
                     JSONObject launch = new JSONObject(message.getData().getString("launch"));
                     String origin = launch.getString("origin");
                     String cookie = launch.getString("cookie");
                     pythonAttached = true;
-                    if (web == null) {
+                    if (web == null || documentFailed || !origin.equals(localOrigin)
+                            || (recoveryAttempts > 0 && !onLocalPage())) {
+                        awaitingRecoveryPage = recoveryAttempts > 0 || documentFailed;
+                        if (awaitingRecoveryPage) showRecoveryPanel();
                         whenRendererReady(() -> {
                             try { open(origin, cookie); }
-                            catch (RuntimeException | LinkageError failure) { launchError("本机页面暂时无法打开。"); return; }
+                            catch (RuntimeException | LinkageError failure) { runtimeFailed(); return; }
                             if (!launch.isNull("notice")) Toast.makeText(this, launch.optString("notice"), Toast.LENGTH_LONG).show();
                         });
                     } else {
                         onPythonAttachedToLiveWebView(origin, cookie, launch.isNull("notice") ? null : launch.optString("notice"));
+                        if (recoveryAttempts > 0) finishRecovery();
                     }
                 }
             } catch (Exception error) {
-                if (web == null) launchError("本机服务暂时无法打开。");
+                runtimeFailed();
             }
             return true;
         }));
         connection = new ServiceConnection() {
             @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                mainHandler.removeCallbacks(retryRuntime);
                 runtime = new Messenger(binder);
-                try {
-                    Message request = Message.obtain(null, 1);
-                    request.replyTo = replies;
-                    Bundle b = new Bundle();
-                    b.putLong("launchEpoch", launchStartedMs);
-                    request.setData(b);
-                    runtime.send(request);
-                } catch (Exception error) {
-                    if (web == null) launchError("本机服务暂时无法打开。");
-                }
+                requestRuntime();
             }
+            @Override public void onBindingDied(ComponentName name) { onServiceDisconnected(name); }
+
             @Override public void onServiceDisconnected(ComponentName name) {
                 runtime = null;
-                pythonAttached = false;
-                if (profileRequest != null) {
+                if (profileRequest != null || importRequest != null) {
+                    // The identity or imported data may already have changed.
+                    // Reopen with the active host's cookie after reconnection.
                     profileRequest = null;
-                    profileSwitchFailed();
+                    importRequest = null;
+                    documentFailed = true;
+                    showRecoveryPanel();
                 }
-                if (web == null) launchError("本机服务已停止，请重新打开应用。");
+                runtimeFailed();
             }
         };
 
@@ -648,17 +661,142 @@ public class LocalAppActivity extends Activity {
         legacyState.preserve(this::whenRendererReady, savedState -> {
             if (isFinishing() || isDestroyed()) return;
             if (!savedState) { launchError("旧草稿暂时无法保存，请重新打开应用重试。"); return; }
-            bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
-            if (!bound) { launchError("本机服务暂时无法打开。"); }
+            canBindRuntime = true;
+            bindRuntime();
+        });
+    }
+
+    private void bindRuntime() {
+        if (bound) {
+            try { unbindService(connection); } catch (IllegalArgumentException alreadyUnbound) { }
+            bound = false;
+        }
+        bound = bindService(new Intent(this, LocalRuntimeService.class), connection, BIND_AUTO_CREATE);
+        if (!bound) runtimeFailed();
+    }
+
+    private void requestRuntime() {
+        if (startRequest != null || isFinishing() || isDestroyed() || hostProblem != null) return;
+        startRequest = UUID.randomUUID().toString();
+        Message request = Message.obtain(null, 1);
+        request.replyTo = replies;
+        Bundle data = new Bundle();
+        data.putString("requestId", startRequest);
+        data.putLong("launchEpoch", launchStartedMs);
+        request.setData(data);
+        try {
+            runtime.send(request);
+        } catch (android.os.RemoteException disconnected) {
+            runtime = null;
+            runtimeFailed();
+        }
+    }
+
+    private void showRecoveryPanel() {
+        showLaunch();
+        if (launchPanel.getParent() == null) root.addView(launchPanel, new FrameLayout.LayoutParams(-1, -1));
+        launchPanel.setBackgroundColor(canvasColor());
+        launchPanel.setClickable(true);
+        launchPanel.bringToFront();
+        launchText.setText("学海无涯");
+        launchText.setTextColor(night ? Color.WHITE : 0xff20303b);
+        launchPhase.setText("正在重新连接");
+        launchPhase.setTextColor(night ? 0xffb6c9d6 : 0xff596e7c);
+        launchPhase.setVisibility(View.VISIBLE);
+        retryLaunch.setVisibility(View.GONE);
+    }
+
+    private void restartAfterError() {
+        // Repeat legacy draft preservation / renderer startup if either prerequisite failed.
+        if (!canBindRuntime || !rendererReady) { recreate(); return; }
+        hostProblem = null;
+        recoveryAttempts = 0;
+        showRecoveryPanel();
+        scheduleRecovery();
+    }
+
+    private void finishRecovery() {
+        mainHandler.removeCallbacks(recoveryTimeout);
+        mainHandler.removeCallbacks(retryRuntime);
+        awaitingRecoveryPage = false;
+        recoveryAttempts = 0;
+        if (firstContentRevealed && launchPanel != null) root.removeView(launchPanel);
+    }
+
+    private void runtimeFailed() {
+        startRequest = null;
+        pythonAttached = false;
+        if (awaitingRecoveryPage) documentFailed = true;
+        awaitingRecoveryPage = false;
+        mainHandler.removeCallbacks(recoveryTimeout);
+        scheduleRecovery();
+    }
+
+    private void scheduleRecovery() {
+        if (isFinishing() || isDestroyed() || hostProblem != null || !canBindRuntime) return;
+        if (!voiceHostStarted && hasPausedOnce) return;
+        if (recoveryAttempts >= 3) {
+            launchError("本机服务暂时无法连接。");
+            return;
+        }
+        mainHandler.removeCallbacks(retryRuntime);
+        mainHandler.postDelayed(retryRuntime, 250L << recoveryAttempts);
+    }
+
+    private void retryRuntime() {
+        if (isFinishing() || isDestroyed() || hostProblem != null || !voiceHostStarted || startRequest != null) return;
+        recoveryAttempts++;
+        // Python allows up to 120s for a first install or a large data upgrade.
+        mainHandler.removeCallbacks(recoveryTimeout);
+        mainHandler.postDelayed(recoveryTimeout, 130000);
+        if (runtime == null || !runtime.getBinder().isBinderAlive()) {
+            runtime = null;
+            bindRuntime();
+        } else {
+            requestRuntime();
+        }
+    }
+
+    private void checkResumedRuntime() {
+        if (hostProblem != null) { restartAfterError(); return; }
+        if (!canBindRuntime || checkingHealth || startRequest != null || awaitingRecoveryPage
+                || profileRequest != null || importRequest != null) return;
+        if (getPackageName().equals("com.nautilus.pythonprobe")) {
+            if (runtime == null || documentFailed || web == null) scheduleRecovery();
+            return;
+        }
+        checkingHealth = true;
+        startupWorker.execute(() -> {
+            String origin = null;
+            boolean healthy = false;
+            try {
+                origin = LocalRuntimeService.ensureGateway(getApplicationContext());
+                healthy = !LocalRuntimeService.needsRecovery() && LocalRuntimeService.isBackendLoopbackAlive();
+            } catch (IOException unavailable) { /* Retry through the bound service. */ }
+            final String liveOrigin = origin;
+            final boolean backendAlive = healthy;
+            runOnUiThread(() -> {
+                checkingHealth = false;
+                if (isFinishing() || isDestroyed() || !voiceHostStarted || startRequest != null
+                        || awaitingRecoveryPage || profileRequest != null || importRequest != null) return;
+                if (hostProblem != null) return;
+                if (liveOrigin == null || !liveOrigin.equals(localOrigin) || !onLocalPage() || documentFailed) {
+                    documentFailed = true;
+                    showRecoveryPanel();
+                }
+                if (documentFailed || runtime == null || !pythonAttached || !backendAlive) scheduleRecovery();
+            });
         });
     }
 
     private void onPythonAttachedToLiveWebView(String origin, String cookie, String notice) {
         if (web == null || !origin.equals(localOrigin)) return;
         if (!hadCookieAtOpen && cookie != null && !cookie.isEmpty()) {
+            WebView target = web;
             CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
-                if (isFinishing() || isDestroyed() || web == null) return;
+                if (isFinishing() || isDestroyed() || web != target || documentFailed) return;
                 if (accepted) {
+                    hadCookieAtOpen = true;
                     rememberHomeSession(cookie);
                     CookieManager.getInstance().flush();
                 }
@@ -685,6 +823,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private void open(String origin, String cookie) {
+        documentFailed = false;
         localOrigin = origin;
         advanceLaunch("打开学习首页");
         if (web != null) { root.removeView(web); web.destroy(); }
@@ -731,11 +870,39 @@ public class LocalAppActivity extends Activity {
                 setImeOverlay(false);
             }
 
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (view != web || !request.isForMainFrame() || !trustedDocument(request.getUrl().toString())
+                        || !"127.0.0.1".equals(request.getUrl().getHost())) return;
+                int code = error.getErrorCode();
+                if (code != ERROR_CONNECT && code != ERROR_HOST_LOOKUP && code != ERROR_IO && code != ERROR_TIMEOUT) return;
+                if (hostProblem != null || documentFailed) return;
+                documentFailed = true;
+                awaitingRecoveryPage = false;
+                showRecoveryPanel();
+                if (startRequest == null) scheduleRecovery();
+            }
+
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web) {
+                    web = null;
+                    root.removeView(view);
+                    view.destroy();
+                    documentFailed = true;
+                    awaitingRecoveryPage = false;
+                    if (!isFinishing() && !isDestroyed() && hostProblem == null) {
+                        showRecoveryPanel();
+                        if (startRequest == null) scheduleRecovery();
+                    }
+                }
+                return true;
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 if (isFinishing() || isDestroyed()) return;
                 Uri uri = Uri.parse(url);
                 if (!origin.equals(uri.getScheme() + "://" + uri.getAuthority())) return;
-                if (view != web) return;
+                if (view != web || documentFailed || hostProblem != null) return;
+                if (awaitingRecoveryPage) finishRecovery();
                 // The new document may already have opted in during startup.
                 pushedImeInset = pushedImeSettled = -1f;
                 publishImeInsets(!imeAnimating || !imeOverlay, false);
@@ -811,7 +978,7 @@ public class LocalAppActivity extends Activity {
                 return true;
             }
             @Override public void onPermissionRequest(android.webkit.PermissionRequest request) {
-                if (!trustedDocument(request.getOrigin().toString()) || !trustedDocument(web.getUrl())
+                if (!trustedDocument(request.getOrigin().toString()) || !onLocalPage()
                         || !java.util.Arrays.asList(request.getResources()).contains(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
                     request.deny();
                     return;
@@ -843,9 +1010,10 @@ public class LocalAppActivity extends Activity {
         });
         root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
         if (cookie != null && !cookie.isEmpty()) {
+            WebView target = web;
             hadCookieAtOpen = true;
             CookieManager.getInstance().setCookie(origin, cookie, accepted -> {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || web != target) return;
                 if (!accepted) { launchError("本机服务暂时无法授权。"); return; }
                 CookieManager.getInstance().flush();
                 rememberHomeSession(cookie);
@@ -891,7 +1059,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private boolean trustedDocument(String url) {
-        if (url == null || localOrigin == null) return false;
+        if (url == null || localOrigin == null || documentFailed) return false;
         Uri uri = Uri.parse(url);
         return localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
     }
@@ -1064,9 +1232,7 @@ public class LocalAppActivity extends Activity {
     }
 
     private boolean onLocalPage() {
-        String url = web == null ? null : web.getUrl();
-        Uri uri = url == null ? null : Uri.parse(url);
-        return uri != null && localOrigin != null && localOrigin.equals(uri.getScheme() + "://" + uri.getAuthority());
+        return web != null && trustedDocument(web.getUrl());
     }
 
     private synchronized void acceptSession(Bundle data) {
@@ -1250,6 +1416,8 @@ public class LocalAppActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        mainHandler.removeCallbacks(recoveryTimeout);
+        mainHandler.removeCallbacks(retryRuntime);
         voiceInput.release();
         if (legacyState != null) legacyState.close();
         if (current.get() == this) current.clear();
@@ -1332,12 +1500,14 @@ public class LocalAppActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (hasPausedOnce) checkResumedRuntime();
         if (LocalRuntimeService.generating()) getWindow().getDecorView().post(LocalAppActivity::requestGenerationNotifications);
     }
 
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
-        web.evaluateJavascript(
+        WebView target = web;
+        target.evaluateJavascript(
             "(()=>{if(!document.dispatchEvent(new Event('nautilus:study-back',{cancelable:true})))return true;if(document.querySelector('.composer-drawer-layer:not(.is-closing)')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}"
             + "if(document.querySelector('.clock-veil')){window.dispatchEvent(new Event('nautilus:clock-back'));return true;}"
             + "const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(e=>e.getClientRects().length);const dialog=dialogs.at(-1);"
@@ -1345,6 +1515,7 @@ public class LocalAppActivity extends Activity {
             + "const editor=document.querySelector('.scene-composer.is-expanded .composer-expand');if(editor){editor.click();return true;}"
             + "if(document.querySelector('.scene-detail')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;}const back=[...document.querySelectorAll('[data-room-back]')].find(e=>e.getClientRects().length);if(back){back.click();return true;}return false;})()",
             handled -> {
+                if (target != web) return;
                 if (!"true".equals(handled)) {
                     if (web.canGoBack()) web.goBack();
                     else if (!isTaskRoot() || !moveTaskToBack(false)) finish();
@@ -1353,6 +1524,7 @@ public class LocalAppActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        hasPausedOnce = true;
         if (web != null) CookieManager.getInstance().flush();
         super.onPause();
     }

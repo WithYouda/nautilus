@@ -2,6 +2,12 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-02 · v88 真机反馈：生成中隐藏回复操作栏、透明毛玻璃键盘掉帧与 WebView/三运行时架构瓶颈
+
+- **作者反馈**　① 学习室 AI 回答生成过程中不应显示底部的复制/重试/分支/信息等一排操作按钮；② v88 在文字滑到底部时键盘升降仍达不到 120Hz，文字未滑到底部时弹出与折叠键盘更卡，怀疑与输入框透明毛玻璃有关；③ 后台放置一段时间切回前台会报「启动失败」、体验像网页，且安装包 135 MB 过大，要求讲清真实架构并制定性能与体积优化方向。
+- **根因核实**　① [AiLearningRoom.tsx](../../frontend/src/AiLearningRoom.tsx) 第 1953 行无条件渲染 `<LearningReplyActions>`，未在 `message.status === 'streaming'` 时隐藏；② [study-room-motion.css](../../frontend/src/styles/study-room-motion.css) 第 22 行给 `.composer-shell` 加了 `backdrop-filter: blur(var(--glass-blur, 8px)) saturate(140%)`，当未滚到底部、正文位于输入框正下方时，键盘升降每一帧毛玻璃滑过文字都要触发 Chromium 整块回读帧缓冲与高斯模糊重算，严重掉帧；且 `WindowInsetsAnimation` → `evaluateJavascript` 跨进程异步本身存在 1–3 帧延迟，存在 WebView 架构天花板；③ 后台切回「本机服务启动失败」源于 `LocalRuntimeService`（本机 Python/FastAPI 服务）被系统后台冻结/回收后，WebView 仍请求已失效的本机端口；④ 实测拆包 135.6 MB APK 体积构成：`libnode.so` 35.9 MB（解压 111.9 MB）+ 三套离线字体 24 MB + 内置 Chaquopy Python 3.13 约 30 MB + Pyodide Wasm Python 23.1 MB + Rust Sync 6.1 MB，而 Android 原生代码仅 1.04 MB。
+- **已实施与后续规划**　① 已在 v89 落地：生成期间隐藏普通学习室与题目讨论的回复底部操作栏（回答完成/失败/取消后再出现）、严格保留输入框毛玻璃不动、补齐 Android 后台切回自愈链路（网关失败复位、后台 300ms 端口探活、旧停/新启串行队列、网关换端口同步修正 Python 公开地址、`onResume`/`onServiceDisconnected`/`onReceivedError`/`onRenderProcessGone` 自动静默恢复 + 兜底「重新启动」按钮）；② 作者确认下一步转向 **Android 原生 Jetpack Compose 重构**（保留原 `frontend/` 供后续桌面/跨平台移植，复用现有 Python 后端与 SQLite/Sync 内核）。
+
 ## 2026-12-02 · v87 小米 13 真机软键盘升降消息列表瞬跳卡顿与 Gemini 手机版发送置顶/长回答原地停留
 
 - **作者反馈**　① 学习室点击输入框弹起与收回软键盘时，输入框本身滑动丝滑，但上方回答正文文字没有跟手平滑移动，而是在键盘停下瞬间直接瞬跳上去/掉下来，观感极卡；② 借鉴 Gemini 手机版滚动体验：用户每发出去一条新消息，自动把刚发出的消息放到最上面（像第一条消息一样），且 AI 生成与回答完毕后若回答很长，严禁自动跳转到最末尾，必须停留在原地。

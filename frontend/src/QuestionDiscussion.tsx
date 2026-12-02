@@ -448,12 +448,12 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
               {!turn.branch_conclusion && turn.status === 'succeeded' && turn.sources.length === 0 && <p className="form-hint">{turn.history_searched ? '本轮检索没有找到匹配的历史记录。' : '本轮依据这道题和当前讨论回答，未检索其他历史。'}</p>}
               {turn.sources.length > 0 && <DiscussionSources sources={turn.sources} />}
               <AnswerMetrics trace={turn.generation_trace} />
-              <LearningReplyActions info={<AnswerInfo config={turn.model_config} trace={turn.generation_trace}/>} more={<MaterialUse scope={turn.source_scope} versions={materialVersions} kind="discussion" scopeId={id} />} content={turn.assistant_content ?? ''} retryDisabled={Boolean(turn.branch_conclusion) || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !turn.user_content}
+              {turn.status !== 'running' && <LearningReplyActions info={<AnswerInfo config={turn.model_config} trace={turn.generation_trace}/>} more={<MaterialUse scope={turn.source_scope} versions={materialVersions} kind="discussion" scopeId={id} />} content={turn.assistant_content ?? ''} retryDisabled={Boolean(turn.branch_conclusion) || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || !turn.user_content}
                 onRetry={() => void send(turn.user_content ?? '', requestId(), false, true, turn.id)}
-                onBranch={() => void branch(turn.id)} branchDisabled={!searchChoice.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || turn.status === 'running' || Boolean(turn.source_scope?.purged)}
+                onBranch={() => void branch(turn.id)} branchDisabled={!searchChoice.ready || busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId) || Boolean(turn.source_scope?.purged)}
                 version={{ disabled: busy || branchBusy || running || Boolean(pending) || Boolean(editingTurnId), index: discussion.turns.filter(item => item.question_id === turn.question_id).findIndex(item => item.id === turn.id), count: discussion.turns.filter(item => item.question_id === turn.question_id).length,
                   onPrevious: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) - 1].id); },
-                  onNext: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) + 1].id); } }} />
+                  onNext: () => { const versions = discussion.turns.filter(item => item.question_id === turn.question_id); replyHistory.switchVersion(versions[versions.findIndex(item => item.id === turn.id) + 1].id); } }} />}
             </LearningMessage>
           </>}
           {origin && turn.inherited_from?.turn_id===origin.turn_id && turn.inherited_from.discussion_id===origin.discussion_id &&
