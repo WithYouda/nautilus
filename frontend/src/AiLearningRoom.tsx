@@ -472,6 +472,7 @@ export default function AiLearningRoom({
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [materialVersions, setMaterialVersions] = useState<MaterialVersion[]>([]);
   const [attachmentDraftIds, setAttachmentDraftIds] = useState<string[]>([]);
+  const [pinTurn, setPinTurn] = useState({ nonce: 0, messageId: null as string | null });
   const [attachmentClearSignal, setAttachmentClearSignal] = useState(0);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [selectedTeachingMode, setSelectedTeachingMode] = useState<TeachingSelection | null>(null);
@@ -1111,6 +1112,7 @@ export default function AiLearningRoom({
       const result = await sendAiMessage(conversation.conversation.id, content, clientMessageId, { ...frozenModel, ...(interactiveAttemptJson ? { interactive_attempt: JSON.parse(interactiveAttemptJson) as InteractiveAttempt } : {}), current_state_revision: sharedState.revisionFor(conversation.conversation.id), regenerate_message_id: regenerateMessageId, edit_message_id: editMessageId, parent_message_id: parentMessageId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== "off" ? { search: frozenSearch } : {}) }, !coachMode);
       if (!stillCurrent() || conversationIdRef.current !== conversation.conversation.id) return false;
       if (sendMetrics.current) {sendMetrics.current.runId=result.run.id;sendMetrics.current.accepted=performance.now()-sendMetrics.current.started;}
+      setPinTurn(previous => ({ nonce: previous.nonce + 1, messageId: result.run.request_message_id }));
       setRunProgress({id:result.run.id,progress:{phase:'queued',timings:{}}});
       if (!regenerateMessageId && !editMessageId && !automatic && !interactiveAttemptJson) setAttachmentClearSignal(value => value + 1);
       if (initialDraft?.trim() === content) { initialDraftSentRef.current = content; persistSession({ initialDraft: null }); }
@@ -1654,7 +1656,7 @@ export default function AiLearningRoom({
         ? detail!.messages.filter(item => item.role === 'user' && (item.question_version_id ?? item.id) === (message.question_version_id ?? message.id))
         : detail!.messages.filter(item => item.role === 'assistant' && item.parent_message_id === message.parent_message_id);
       const versionIndex = versions.findIndex(item => item.id === message.id);
-      return <div key={message.id}><InteractiveContext.Provider value={!coachMode && message.role === 'assistant' && !message.source_scope?.purged ? {
+      return <div key={message.id} data-message-id={message.id}><InteractiveContext.Provider value={!coachMode && message.role === 'assistant' && !message.source_scope?.purged ? {
         owner: draftOwnerId, kind: 'conversation', id: message.conversation_id, answerId: message.id, definitions: message.interactive,
         attempts: interactiveAttempts, complete: message.status === 'complete', streaming: message.status === 'streaming',
         disabled: !entryReady || branchBusy || sharedState.blocked || Boolean(currentRun) || ["loading", "submitting", "streaming", "reconnecting"].includes(status) || Boolean(editingMessageId), pendingAttemptId: pendingSubmission ? pendingInteractiveId(pendingSubmission.interactiveAttemptJson) : undefined,
@@ -1740,7 +1742,7 @@ export default function AiLearningRoom({
       <ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: detail?.messages.filter(message => !message.source_scope?.purged).at(-1)?.id ?? null, paths: {} }); }} />
       {anchorRestoreFailed && <button className="text-button" type="button" disabled={sharedState.busy} onClick={() => {void sharedState.reload().then(()=>{setError('');setAnchorRetry(value=>value+1);});}}>重试恢复原位置</button>}
       {!scene && branchMap}
-      <StudyImageRoom kind="conversation" id={coachMode ? null : conversationId}><LearningChatPanel title={conversationTitle} autoFollow={!editingMessageId && (replyHistory.following || status === "submitting")} followSignal={lastAnswer} followToken={`${conversationId}:${detail?.messages.filter(message => message.role === "user").length ?? 0}`} scrollHeader={scene ? roomHeader : undefined} scrollKey={conversationId ?? 'new'} notice={<>
+      <StudyImageRoom kind="conversation" id={coachMode ? null : conversationId}><LearningChatPanel title={conversationTitle} pinTurnNonce={pinTurn.nonce} pinMessageId={pinTurn.messageId} followSignal={lastAnswer} scrollHeader={scene ? roomHeader : undefined} scrollKey={conversationId ?? 'new'} notice={<>
           {status==='submitting' && <p role="status">准备请求…</p>}
           <OutboundApproval kind="conversation" scopeId={conversationId} active={Boolean(currentRun && detail?.messages.some(m => m.ai_run_id === currentRun.id && m.search_trace?.mode === 'external' && m.search_trace.status === 'running'))} />
           {!scene && detail?.branch_origin && <p className="ai-branch-origin">从另一对话分出 · <button className="text-button" type="button" disabled={branchBusy} onClick={() => void handleConversationSwitch(detail.branch_origin!.conversation_id)}>返回原对话</button></p>}

@@ -67,10 +67,13 @@ test('mobile picture geometry, history updates and native keyboard contract', as
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
+    localStorage.setItem('nautilus.ui.theme', 'night');
+    Object.assign(window, { NautilusTheme: { setTheme(theme: string) { document.documentElement.dataset.nativeTheme = theme; } } });
     window.NautilusIme = { setOverlay(enabled) { document.documentElement.dataset.testOverlay = String(enabled); } };
   });
   await seedRoom(page);
   const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-native-theme', 'night');
   await expect(root).toHaveAttribute('data-test-overlay', 'true');
   const input = page.getByLabel('输入学习问题', { exact: true });
   await expect(input).toBeEnabled();

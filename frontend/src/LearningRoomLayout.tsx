@@ -6,34 +6,39 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { EmbeddedInputContext, isTextInput } from './embedded-input';
 import './styles/generative-ui.css';
 import DialogPortal from './DialogPortal';
-import { Mic, ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
+import { Mic, ArrowDown, ArrowUp, Clock3, ScanText, Zap, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GitBranch, Pencil, RefreshCw, Send, Share2, Square, UserRound } from 'lucide-react';
 
-// Presentation only: both teaching and question discussions own their data and actions.
-export function LearningChatPanel({ title, children, notice, composer, messagesRef, autoFollow = true, followToken, followSignal, scrollHeader, scrollKey }: {
+declare global {
+  interface Window { __nautilusImeFrame?: (inset: number, settled: boolean) => void }
+}
+
+type ImeSnapshot = {
+  startScrollTop: number; clientHeight: number; topInset: number;
+  basePad: number; realContentHeight: number; wasPinned: boolean; latestTurnHeight: number | null;
+};
+
+export function LearningChatPanel({ title, children, notice, composer, messagesRef, pinTurnNonce, pinMessageId, followSignal, scrollHeader, scrollKey }: {
   title: string; children: ReactNode; notice?: ReactNode; composer?: ReactNode;
-  messagesRef?: RefObject<HTMLDivElement | null>; autoFollow?: boolean; followToken?: string | number; followSignal?: object | string | number | null;
-  scrollHeader?: ReactNode; scrollKey?: string;
+  messagesRef?: RefObject<HTMLDivElement | null>; pinTurnNonce: number; pinMessageId?: string | null; followSignal?: object | null;
+  scrollHeader?: ReactNode; scrollKey: string;
 }) {
   const localRef = useRef<HTMLDivElement>(null);
   const ref = messagesRef ?? localRef;
   const composerSlot = useRef<HTMLDivElement>(null);
   const notices = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const slot = composerSlot.current, notice = notices.current, panel = slot?.parentElement;
-    if (!scrollHeader || !slot || !notice || !panel) return;
-    const measure = () => {
-      panel.style.setProperty('--room-compose-height', slot.offsetHeight + 'px');
-      panel.style.setProperty('--room-notice-height', notice.offsetHeight + 'px');
-      if (pinned.current && ref.current) {
-        ref.current.scrollTop = ref.current.scrollHeight;
-        lastScrollTop.current = ref.current.scrollTop;
-      }
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(slot); observer.observe(notice);
-    return () => observer.disconnect();
-  }, [!!scrollHeader,ref]);
-  const pinned = useRef(true);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const settledImeRef = useRef(0);
+  const imeAnimRef = useRef<ImeSnapshot | null>(null);
+  const turnPinnedRef = useRef(false);
+  const initialScroll = useRef(true);
+  const entryFrame = useRef(0);
+  const previousKey = useRef(scrollKey);
+  const consumedNonce = useRef(pinTurnNonce);
+  const pendingPin = useRef<{ messageId?: string | null } | null>(null);
+  const bottomTarget = useRef(0);
+  const [showBottom, setShowBottom] = useState(false);
+  const scene = Boolean(scrollHeader);
   const lastScrollTop = useRef(0);
   const directionDistance = useRef(0);
   const userScrollUntil = useRef(0);
@@ -49,26 +54,149 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
     userScrollUntil.current = 0;
     setInputSource(null);
   }, [scrollKey]);
-  useLayoutEffect(() => { pinned.current = true; }, [followToken]);
-  useLayoutEffect(() => {
-    if (autoFollow && pinned.current && ref.current) {
-      ref.current.scrollTop = ref.current.scrollHeight;
-      // Record the actual clamped position now, so follow scrolling has no direction.
-      lastScrollTop.current = ref.current.scrollTop;
-      directionDistance.current = 0;
-    }
-  }, [followSignal, followToken, autoFollow, ref]);
-  useEffect(() => {
-    const settled = (event: Event) => {
-      const list = ref.current;
-      if ((event as CustomEvent<{ inset: number }>).detail?.inset > 0 && pinned.current && list) {
-        list.scrollTop = list.scrollHeight;
-        lastScrollTop.current = list.scrollTop;
+  // The spacer starts exactly at the end of the real content, including its last margin.
+  // Its position also works for short conversations where scrollHeight floors at clientHeight.
+  const refresh = useCallback(() => {
+    const list = ref.current, track = trackRef.current, spacer = spacerRef.current;
+    if (!list || !track || !spacer || imeAnimRef.current) return;
+    const style = getComputedStyle(list);
+    const pad = parseFloat(style.paddingBottom);
+    const top = parseFloat(style.paddingTop);
+    const contentEnd = top + spacer.offsetTop;
+    if (pendingPin.current || turnPinnedRef.current) {
+      const users = track.getElementsByClassName('ai-message--user');
+      const user = users.item(users.length - 1);
+      const pin = pendingPin.current;
+      if (user && (!pin?.messageId || user.closest<HTMLElement>('[data-message-id]')?.dataset.messageId === pin.messageId)) {
+        const anchorY = user.getBoundingClientRect().top - track.getBoundingClientRect().top;
+        const height = Math.max(0, list.clientHeight - top - pad - (spacer.offsetTop - anchorY));
+        if (spacer.style.height !== height + 'px') spacer.style.height = height + 'px';
+        if (pin) {
+          pendingPin.current = null;
+          turnPinnedRef.current = true;
+          userScrollUntil.current = directionDistance.current = 0;
+          setHeaderHidden(false);
+          list.scrollTo({ top: Math.max(0, anchorY), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        }
       }
-    };
-    window.addEventListener('nautilus-ime-settled', settled);
-    return () => window.removeEventListener('nautilus-ime-settled', settled);
+    }
+    bottomTarget.current = Math.max(0, contentEnd + pad - list.clientHeight);
+    setShowBottom(bottomTarget.current - list.scrollTop > 120);
   }, [ref]);
+
+  useLayoutEffect(() => {
+    const list = ref.current!, track = trackRef.current!, spacer = spacerRef.current!;
+    const slot = composerSlot.current!, notice = notices.current!, panel = slot.parentElement!;
+    const measureComposer = () => {
+      if (imeAnimRef.current) return;
+      panel.style.setProperty('--room-compose-height', slot.offsetHeight + 'px');
+      panel.style.setProperty('--room-notice-height', notice.offsetHeight + 'px');
+      refresh();
+    };
+    measureComposer();
+    const dockObserver = new ResizeObserver(measureComposer);
+    dockObserver.observe(slot); dockObserver.observe(notice);
+    const observer = new ResizeObserver(() => refresh());
+    observer.observe(track); observer.observe(list);
+    if (!scene) return () => { observer.disconnect(); dockObserver.disconnect(); };
+
+    const root = document.documentElement;
+    settledImeRef.current = parseFloat(getComputedStyle(root).getPropertyValue('--nautilus-ime-settled')) || 0;
+    function frame(inset: number, settled: boolean) {
+      const startSettled = settledImeRef.current;
+      let snapshot = imeAnimRef.current;
+      if (!snapshot) {
+        if (settled && inset === startSettled) return;
+        // Some hosts publish only the final event. Measure its old layout before handoff.
+        if (settled) root.style.setProperty('--nautilus-ime-settled', startSettled + 'px');
+        const style = getComputedStyle(list);
+        const pad = parseFloat(style.paddingBottom);
+        const topInset = parseFloat(style.paddingTop);
+        const clientHeight = list.clientHeight, startScrollTop = list.scrollTop;
+        const users = track.getElementsByClassName('ai-message--user');
+        const anchor = turnPinnedRef.current ? users.item(users.length - 1) : null;
+        snapshot = imeAnimRef.current = {
+          startScrollTop, clientHeight, topInset, basePad: Math.max(0, pad - startSettled),
+          wasPinned: list.scrollHeight - clientHeight - startScrollTop < 48,
+          realContentHeight: topInset + spacer.offsetTop,
+          latestTurnHeight: anchor ? spacer.getBoundingClientRect().top - anchor.getBoundingClientRect().top : null,
+        };
+        track.style.willChange = 'transform';
+      }
+      const { startScrollTop, clientHeight, topInset, basePad, realContentHeight, wasPinned, latestTurnHeight } = snapshot;
+      const bottomPad = basePad + inset;
+      const spacerHeight = latestTurnHeight === null ? 0 : Math.max(0, clientHeight - topInset - bottomPad - latestTurnHeight);
+      const maxScroll = Math.max(0, realContentHeight + spacerHeight + bottomPad - clientHeight);
+      const shift = inset > startSettled
+        ? (wasPinned ? -Math.max(0, Math.min(inset - startSettled, realContentHeight - startScrollTop - clientHeight + bottomPad)) : 0)
+        : Math.max(0, startScrollTop - maxScroll);
+      if (!settled) {
+        track.style.transform = Math.abs(shift) < .05 ? '' : 'translate3d(0,' + shift.toFixed(2) + 'px,0)';
+        return;
+      }
+      root.style.setProperty('--nautilus-ime-settled', inset + 'px');
+      if (turnPinnedRef.current) spacer.style.height = spacerHeight + 'px';
+      track.style.transform = '';
+      track.style.willChange = '';
+      list.scrollTop = Math.max(0, startScrollTop - shift);
+      lastScrollTop.current = list.scrollTop;
+      settledImeRef.current = inset;
+      imeAnimRef.current = null;
+      measureComposer();
+    }
+    const end = (event: Event) => {
+      const inset = (event as CustomEvent<{ inset: number }>).detail?.inset;
+      if (Number.isFinite(inset)) frame(inset, true);
+    };
+    window.__nautilusImeFrame = frame;
+    window.addEventListener('nautilus-ime-settled', end);
+    return () => {
+      observer.disconnect(); dockObserver.disconnect();
+      if (window.__nautilusImeFrame === frame) delete window.__nautilusImeFrame;
+      window.removeEventListener('nautilus-ime-settled', end);
+      imeAnimRef.current = null;
+      track.style.transform = track.style.willChange = '';
+    };
+  }, [ref, scene, refresh]);
+
+  useLayoutEffect(() => {
+    const list = ref.current!;
+    return () => {
+      cancelAnimationFrame(entryFrame.current);
+      delete list.dataset.entering;
+    };
+  }, [ref, scrollKey]);
+  useLayoutEffect(() => {
+    const list = ref.current!, track = trackRef.current!, spacer = spacerRef.current!;
+    if (previousKey.current !== scrollKey) {
+      if (!(previousKey.current === 'new' && (turnPinnedRef.current || pendingPin.current))) {
+        pendingPin.current = null;
+        initialScroll.current = true;
+        turnPinnedRef.current = false;
+        spacer.style.height = '0px';
+      }
+      previousKey.current = scrollKey;
+    }
+    if (consumedNonce.current !== pinTurnNonce) {
+      delete list.dataset.entering;
+      consumedNonce.current = pinTurnNonce;
+      pendingPin.current = { messageId: pinMessageId };
+      initialScroll.current = false;
+      refresh();
+    } else if (initialScroll.current && track.querySelector('.ai-message')) {
+      initialScroll.current = false;
+      // Initial history can still have content-visibility placeholders. Keep the
+      // tail aligned across their first paint without following later updates.
+      list.dataset.entering = '';
+      list.style.setProperty('--entry-bottom-pad', getComputedStyle(list).paddingBottom);
+      list.scrollTop = list.scrollHeight;
+      entryFrame.current = requestAnimationFrame(() => {
+        entryFrame.current = requestAnimationFrame(() => { delete list.dataset.entering; });
+      });
+      lastScrollTop.current = list.scrollTop;
+      refresh();
+    } else refresh();
+  }, [scrollKey, pinTurnNonce, pinMessageId, followSignal, refresh, ref]);
   function markUserScroll(target: EventTarget) {
     if (target instanceof Element && target.closest('.room-scroll-header')) return;
     userScrollUntil.current = performance.now() + 1500;
@@ -85,9 +213,10 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
       onPointerDown={event => markUserScroll(event.target)}
       onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) markUserScroll(event.target); }}
       onScroll={event => {
+        if (imeAnimRef.current) return;
         const node = event.currentTarget;
         const next = Math.max(0, node.scrollTop);
-        pinned.current = node.scrollHeight - next - node.clientHeight < 48;
+        setShowBottom(bottomTarget.current - next > 120);
         const delta = next - lastScrollTop.current;
         lastScrollTop.current = next;
         if (!scrollHeader) return;
@@ -100,8 +229,9 @@ export function LearningChatPanel({ title, children, notice, composer, messagesR
           directionDistance.current = 0;
         }
       }} aria-live="off">
-      {children}
+      <div className="ai-message-track" ref={trackRef}>{children}<div className="ai-turn-spacer" ref={spacerRef} aria-hidden="true" /></div>
     </div>
+    <button type="button" className="room-scroll-bottom-btn" data-visible={showBottom} inert={!showBottom} aria-hidden={!showBottom} aria-label="回到底部" onClick={() => ref.current?.scrollTo({ top: bottomTarget.current, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><ArrowDown size={18}/></button>
     <div ref={notices} className="ai-chat-notice">{notice}</div>
     <div ref={composerSlot} className={`embedded-composer-slot${inputSource ? ' is-hidden' : ''}`} inert={Boolean(inputSource)} aria-hidden={Boolean(inputSource)}><div>{composer}</div></div>
   </section></EmbeddedInputContext.Provider>;

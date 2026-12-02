@@ -342,8 +342,7 @@ public class LocalAppActivity extends Activity {
         float cssPx = imeOverlay ? Math.max(0, lastImeBottom - lastNavBottom)
             / getResources().getDisplayMetrics().density : 0f;
         float value = Math.round(cssPx * 10f) / 10f;
-        boolean move = value != pushedImeInset
-            && (settled || value == 0f || Math.abs(cssPx - pushedImeInset) >= 0.25f);
+        boolean move = value != pushedImeInset;
         boolean resize = settled && value != pushedImeSettled;
         if ((!move && !resize && !notifyEnd) || !onLocalPage()) return;
         StringBuilder script = new StringBuilder("if(document.documentElement){");
@@ -357,6 +356,8 @@ public class LocalAppActivity extends Activity {
                 .append(value).append("px');");
             pushedImeSettled = value;
         }
+        script.append("if(window.__nautilusImeFrame)window.__nautilusImeFrame(")
+            .append(value).append(',').append(settled).append(");");
         if (notifyEnd) {
             script.append("window.dispatchEvent(new CustomEvent('nautilus-ime-settled',{detail:{inset:")
                 .append(value).append("}}));");

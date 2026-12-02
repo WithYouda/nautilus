@@ -18,6 +18,8 @@
   will-change:transform;
 }
 .scene-study-room .ai-message:not(.ai-message--streaming) {content-visibility:auto;contain-intrinsic-size:auto 120px;overflow-clip-margin:16px}
+/* The current answer must retain its measured height when streaming ends. */
+.scene-study-room .ai-message-track > :nth-last-child(2) .ai-message--assistant {content-visibility:visible}
 .scene-study-room .embedded-composer-slot>div {overflow:visible}
 .scene-study-room .embedded-composer-slot.is-hidden>div {overflow:hidden}
 .scene-study-room .ai-chat-notice {position:absolute;bottom:var(--room-compose-height,115px);z-index:23;left:8px;right:8px;background:var(--room-panel)}
@@ -348,3 +350,18 @@
   --voice-strip-bg: rgba(143,198,235,.11);
   --voice-track: rgba(143,198,235,.22);
 }
+
+.ai-message-list {overflow-anchor:none}
+.ai-message-list[data-entering] {scroll-snap-type:y mandatory;scroll-padding-bottom:var(--entry-bottom-pad)}
+.ai-message-list[data-entering] .ai-turn-spacer {scroll-snap-align:end}
+.ai-message-track {position:relative;display:block;min-width:0}
+.ai-turn-spacer {height:0;pointer-events:none;flex:none}
+.room-scroll-bottom-btn {
+  position:absolute;right:16px;bottom:calc(var(--room-compose-height,112px) + var(--room-notice-height,0px) + 12px);
+  z-index:23;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;
+  background:var(--room-panel,#fff);color:var(--room-ink,#182530);border:1px solid color-mix(in srgb,currentColor 17%,transparent);
+  box-shadow:0 3px 12px #10223420;transform:translate3d(0,calc(-1 * var(--nautilus-ime-inset,0px)),0);
+  visibility:hidden;opacity:0;transition:opacity .16s ease,visibility 0s .16s;
+}
+.room-scroll-bottom-btn[data-visible="true"] {visibility:visible;opacity:1;transition-delay:0s}
+@media (prefers-reduced-motion:reduce) {.room-scroll-bottom-btn {transition:none}}

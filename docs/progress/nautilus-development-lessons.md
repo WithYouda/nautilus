@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-02 · v87 小米 13 真机软键盘升降消息列表瞬跳卡顿与 Gemini 手机版发送置顶/长回答原地停留
+
+- **作者反馈**　① 学习室点击输入框弹起与收回软键盘时，输入框本身滑动丝滑，但上方回答正文文字没有跟手平滑移动，而是在键盘停下瞬间直接瞬跳上去/掉下来，观感极卡；② 借鉴 Gemini 手机版滚动体验：用户每发出去一条新消息，自动把刚发出的消息放到最上面（像第一条消息一样），且 AI 生成与回答完毕后若回答很长，严禁自动跳转到最末尾，必须停留在原地。
+- **根因与避免**　① v86 虽给输入框做了 120Hz `--nautilus-ime-inset` GPU `translate3d`，但 `.ai-message-list` 只绑定了 `onEnd` 才突变的 `--nautilus-ime-settled` 并在 `nautilus-ime-settled` 事件里一次性写 `list.scrollTop = list.scrollHeight`——导致动画 250ms 期间消息纹丝不动，动画结束瞬间整块消息瞬移 300px（收起时反向瞬掉 300px），且旧 Playwright 测试只直接跳变 `0→300` 未测中间帧；② `LearningRoomLayout.tsx` 把 `followSignal={lastAnswer}` 与 `composerSlot`/`notices` 的 `ResizeObserver` 都绑成 `ref.current.scrollTop = ref.current.scrollHeight`，导致流式生成和回答完毕时强制把用户拉到最底端，也没有动态尾部占位把新发消息顶到首屏顶部。
+- **应做**　① `LocalAppActivity.java` 在每次 `onProgress`/`onEnd` 更新 `--nautilus-ime-inset` 的同一条 `evaluateJavascript` 内直接同步调用 `window.__nautilusImeFrame(value, settled)`（去掉 `>= 0.25f` 粗阈值），前端在 `.ai-message-list` 内层包 `.ai-message-track`（仅动画期间设 `will-change: transform`、结束即清，避免长对话常驻巨型纹理，且严禁平移滚动容器本身造成收起顶部漏空），帧内零 DOM 读、按真实内容遮挡量与输入栏 1:1 同帧 GPU 滑行，`onEnd` 同帧同步切换 `--nautilus-ime-settled`、`scrollTop` 并清零 `transform` 实现 `< 0.5px` 无缝交接（短对话/未贴底阅读时不误推内容）；② 实现 Gemini 手机版滚动模型：首次打开旧对话落地底部一次；每次用户发出新消息/重试/语音发送/打断发送时，计算尾部 `.ai-turn-spacer` 动态高度并平滑将刚发出的 `.ai-message--user` 滚至视口顶部（保持顶栏可见）；流式思考、长回答展开及生成完毕全程**严禁自动拉底**，仅随内容增长动态收窄 `.ai-turn-spacer` 至 `0px` 并让视口停留在原地，真实内容超出视口下方时显示轻浮「↓ 回到底部」圆钮。
+- **验收**　Playwright 393×873 逐帧模拟 `0→60→120→180→240→300→settled` 及反向收起，断言每帧消息底部与输入框顶部 1:1 联动且 `onEnd` 交接跳变 `< 1px`、短对话与上滑阅读态消息零误移；多轮对话发新消息后新气泡平滑置顶至视口顶部（`y ≈ topInset`），长回答流式输出及完成后 `scrollTop` 保持原地不自动滚底，点击「↓ 回到底部」平滑达底；Android 15 模拟器保数据升 v88 实测键盘升降全帧平滑并交付 APK。
+
 ## 2026-12-02 · v85 小米 13 真机图片查看器越界卡顿、收键盘黄底空挡与学习室性能排查
 
 - **作者反馈**　① 查看图片点开后未正确居中完整显示、右边大块不可见，缩小时无法自由向右拖动，缩放/拖动不跟手发卡；② 图片标题很长时会把右上角下载和编辑按钮挤出屏幕；③ 手机版底部不要显示「最大化」标志，且缩放按钮必须居中；④ 点击输入弹键盘再收起时输入框下滑极卡顿且露出黄底空挡；⑤ 整体性能偏慢需系统优化。

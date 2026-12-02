@@ -51,6 +51,8 @@ function syncNativeTheme(theme: Theme) {
     /* bridge is optional */
   }
 }
+syncNativeTheme(getTheme());
+
 function applyTheme(theme: Theme, syncNative = true) {
   root.dataset.nautilusTheme = theme;
   document

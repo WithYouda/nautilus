@@ -63,6 +63,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
   const [selectedTeachingMode, setSelectedTeachingMode] = useState<TeachingSelection | null>(null);
   const [materialVersions, setMaterialVersions] = useState<MaterialVersion[]>([]);
   const [attachmentDraftIds, setAttachmentDraftIds] = useState<string[]>([]);
+  const [pinTurnNonce, setPinTurnNonce] = useState(0);
   const [attachmentClearSignal, setAttachmentClearSignal] = useState(0);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [reconnect, setReconnect] = useState(0);
@@ -238,7 +239,12 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
     const interactiveAttemptJson = searchByRequestKey.current.get(requestKey)?.interactiveAttemptJson ?? (interactiveAttempt ? JSON.stringify(interactiveAttempt) : undefined);
     const frozenScope = searchByRequestKey.current.get(requestKey)?.sourceScope ?? sourceScope;
     const frozenAttachments = interactiveAttemptJson ? [] : searchByRequestKey.current.get(requestKey)?.attachmentVersionIds ?? (regenerateTurnId || editTurnId ? [] : attachmentDraftIds.filter(id => frozenScope.version_ids.includes(id)));
-    if (!retry && !regenerateTurnId && !editTurnId) { setPending({ attachmentVersionIds: frozenAttachments, content: text, key: requestKey, failed: false, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope }); if (!preserveDraft) { setContent(''); } }
+    const showsPending = !retry && !regenerateTurnId && !editTurnId;
+    if (showsPending) {
+      setPinTurnNonce(value => value + 1);
+      setPending({ attachmentVersionIds: frozenAttachments, content: text, key: requestKey, failed: false, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope });
+      if (!preserveDraft) setContent('');
+    }
     try {
       const frozenSearch = searchByRequestKey.current.get(requestKey)?.search ?? freezeSearchSelection(searchSelection);
       const priorModel = searchByRequestKey.current.get(requestKey);
@@ -250,6 +256,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
       saveDraft({ text: preserveDraft ? content : text, request: { key: requestKey, snapshot: frozen, preserveDraft } });
       const saved = await sendDiscussionMessage(id, text, requestKey, frozen.retry, { ...frozenModel, ...(frozen.interactiveAttemptJson ? { interactive_attempt: JSON.parse(frozen.interactiveAttemptJson) as InteractiveAttempt } : {}), current_state_revision: sharedState.revisionFor(id), regenerate_turn_id: frozen.regenerateTurnId, edit_turn_id: frozen.editTurnId, parent_turn_id: frozen.parentTurnId, help_request: frozenHelp, teaching_mode: frozenTeachingMode, teaching_action: frozenTeachingAction, source_scope: frozenScope, attachment_version_ids: frozenAttachments, ...(frozenSearch.mode !== 'off' ? { search: frozenSearch } : {}) });
       if (generation.current !== currentGeneration) return false;
+      if (!showsPending) setPinTurnNonce(value => value + 1);
       if (!regenerateTurnId && !editTurnId && !interactiveAttemptJson) setAttachmentClearSignal(value => value + 1);
       modelControl.clearOnce();
       searchByRequestKey.current.delete(requestKey);
@@ -268,7 +275,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
         if (reason instanceof ApiError && reason.status === 409) void modelControl.reload().catch(() => {});
         if (editRequest.current?.key === requestKey) editRequest.current = null;
         if (key.current === requestKey) key.current = requestId();
-        if (!retry && !regenerateTurnId && !editTurnId) { setPending(null); if (!preserveDraft) { setContent(text); } }
+        if (showsPending) { setPending(null); if (!preserveDraft) setContent(text); }
       } else if (!retry && !regenerateTurnId && !editTurnId) setPending({ attachmentVersionIds: frozenAttachments, content: text, key: requestKey, failed: true, helpRequest: frozenHelp, teachingMode: frozenTeachingMode, teachingAction: frozenTeachingAction, sourceScope: frozenScope });
       setError(stateRejected ? '消息未发送，请核对最新状态后重新发送。' : attachmentError(reason));
       return false;
@@ -376,7 +383,7 @@ export default function QuestionDiscussion({ id, onBack, onNavigate, standaloneN
       onNavigate={(nextId, source) => { saveDraft({ text: content }); if (source) setMapLocation({ id: nextId, source }); onNavigate(nextId); }}
       onRenamed={async () => { const version = generation.current; const next = await getQuestionDiscussion(id); if (generation.current === version) setDiscussion(next); }} />
     <details className="model-control-entry" ref={modelEntry}><summary>模型配置</summary><ModelControlEditor control={modelControl} allowOnce disabled={busy || Boolean(pending) || Boolean(editingTurnId)} /></details>
-    <StudyImageRoom kind="discussion" id={id}><LearningChatPanel title={discussion?.title ?? "讨论这道题"} autoFollow={!editingTurnId && (replyHistory.following || busy) && Boolean(discussion?.turns.length || pending)} followSignal={pending ?? visibleTurns.at(-1)} followToken={`${id}:${(discussion?.turns.length ?? 0) + (pending ? 1 : 0)}`}
+    <StudyImageRoom kind="discussion" id={id}><LearningChatPanel title={discussion?.title ?? "讨论这道题"} pinTurnNonce={pinTurnNonce} followSignal={pending ?? lastAnswer} scrollKey={id}
       notice={<><ModelControlNotice control={modelControl} onOpen={() => { if (modelEntry.current) modelEntry.current.open = true; }} /><ConversationStateNotice state={sharedState} onSelectPath={() => { void sharedState.save({ leaf_id: discussion?.turns.filter(turn => turn.status !== 'purged').at(-1)?.id ?? null, paths: {} }); }} /><OutboundApproval kind="discussion" scopeId={id} active={Boolean(continuingTurnId || resumedContinuation || runningTurn?.search_trace?.mode === 'external' && runningTurn.search_trace.status === 'running')} />{searchChoice.error && <p role="status">{searchChoice.error}</p>}{error && <p className="ai-room-error" role="alert">{error}</p>}{connectionLost && running && <button type="button" className="button button--quiet ai-retry-button" onClick={() => setReconnect(value => value + 1)}>重新连接回复</button>}</>}
       composer={discussion && !discussion.purged && <StudyQuestionDock kind="discussion" scopeId={id} active={running || !!continuingTurnId}><LearningComposer nextSuggestion={nextSuggestion}
         sendSettings={<ReasoningControl control={modelControl} contextKey={id} disabled={sharedState.blocked || busy || branchBusy || Boolean(pending) || Boolean(editingTurnId)} />}

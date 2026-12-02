@@ -1,3 +1,7 @@
+**12-02 学习室软键盘消息列表同帧 GPU 联动与 Gemini 手机版发送置顶/长回答原地停留（作者要求并已打包交付 v88）。**
+- **软键盘升降消息与输入框同帧 1:1 滑行**：禁止键盘动画期仅移动输入框、结束时才突变 `padding-bottom` 与 `scrollTop` 导致消息整块跳动；改为 Android `publishImeInsets` 同句调用 `window.__nautilusImeFrame(value, settled)` 驱动内层 `.ai-message-track` 纯 GPU `translate3d`（帧内零 DOM 读、仅动画期启用 `will-change: transform`），按实际遮挡量与输入栏 1:1 滑行并在 `onEnd` 同帧 `< 0.5px` 无缝交接（短对话与上滑阅读态零误推）。
+- **Gemini 手机版对话滚动模型**：首次打开旧对话落地底部一次；每次发出新消息（普通发送/语音自动发送/插队打断/重试/题目讨论）通过动态尾部 `.ai-turn-spacer` 将刚发出的用户气泡平滑置顶至视口顶部（形同首条消息，保持顶栏可见）；思考、长回答流式展开及回答完毕后全程**停留在原地、严禁自动滚到底部**，同时固定最新回答的 `content-visibility: visible` 防结束瞬间阅读位置跳变，真实正文超出视口下方时提供轻浮圆形「↓ 回到底部」按钮。
+
 **12-02 学习室黑夜思考卡、贴底「＋」浮层、DSH 原生语音转文字与「学习计划 / 学习库」DN2 昼夜重构（作者确认并已打包交付 v87）。**
 - **学习室黑夜模式与输入栏重排（作者审阅原型并修正浮层高度后拍板）：** ① 黑夜模式下 `.study-process` 思考卡、思考步骤、双栏网页预览、工具/来源抽屉及回复三点菜单全面切换为 DN2 深海蓝暗色体系，并同步为 `.formal-workspace` 懒加载过渡补齐黑夜底色，根除深色切换白闪；② 输入栏工具行左侧依次为 `[+] [模型] [思考强度] [计时]`，麦克风按钮置发送键左侧；③ 点左下 `+` 改为 244px 宽、底缘与 `.composer-shell` 底缘平齐（`bottom: 0; left: 0`）的 ChatGPT Android 风格向上浮层（顶部 `拍照 / 图片 / 文件` 三瓷砖 + 分隔线 + `联网搜索 / 对话资料 / 已上传附件` 三列表项），替代旧版全宽底抽屉。[输入栏与黑夜原型](../superpowers/prototypes/composer-plus-voice-dark-20261202/index.html)
 - **DSH-Android 原生系统语音转文字（Apache-2.0 参考移植）：** 参考 `jackwener/DSH-Android`，在 Android 原生层通过 `NativeVoiceInput` 实现 API 31+ 设备端识别 → 系统最优 `RecognitionService`（自动兼容小米小爱/讯飞/Google 等系统语音服务）→ `RECOGNIZE_SPEECH` Activity 兜底三级链路，经 `window.NautilusVoice` + `nautilus-voice` 事件实时回传音量与转写结果，支持中英文智能拼接与 1.5 秒可撤销自动发送倒计时（点击状态条或手动编辑草稿即取消发送并保留文字）。
