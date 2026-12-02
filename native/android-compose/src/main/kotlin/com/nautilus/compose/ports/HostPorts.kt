@@ -10,6 +10,7 @@ data class HostSessionSnapshot(
     val isNight: Boolean,
     val composerGlassAlpha: Float,
     val composerGlassBlurDp: Float,
+    val deleteSpeed: Float = 1f,
 )
 
 fun HostSessionSnapshot.sameIdentity(other: HostSessionSnapshot) =
@@ -68,3 +69,22 @@ interface HostFilePort {
     suspend fun select(kind: FileKind, consume: suspend (PickedFile) -> Unit)
 }
 interface HostBrowserPort { fun openExternal(url: String) }
+
+interface HostExportPort {
+    suspend fun saveBytes(fileName: String, mimeType: String, bytes: ByteArray): Boolean
+}
+
+interface HostHomePort {
+    suspend fun readHomeSnapshotJson(): String?
+}
+
+interface HostAppControlPort {
+    fun setTheme(isNight: Boolean)
+    fun switchProfile(profileId: String)
+    fun restartRuntime()
+    fun openSystemSettings(section: String)
+    fun scanQrCode(onResult: (String?) -> Unit)
+    fun pickSafDirectory(onResult: (String?) -> Unit)
+    fun readNativePreference(key: String): String?
+    fun writeNativePreference(key: String, value: String?)
+}

@@ -1,6 +1,7 @@
 package com.nautilus.compose.data
 
 import com.google.gson.JsonParser
+import com.nautilus.compose.branch.BranchApi
 import com.nautilus.compose.ports.*
 import com.nautilus.compose.room.*
 import java.util.concurrent.TimeUnit
@@ -62,6 +63,43 @@ class GatewayRuntimeClientTest {
         server.enqueue(MockResponse().setBody("""{"run":$run}"""))
         assertEquals("running", gateway.cancelRun("r").status)
         assertEquals("/api/ai/runs/r/cancel", server.takeRequest().path)
+    }
+
+    @Test fun purgeHeadersCannotReplaceTheBoundHostOrCookie() = runBlocking {
+        server.enqueue(MockResponse().setBody("{}"))
+        gateway.exchange("sync", headers = mapOf("hOsT" to "other", "cOoKiE" to "other",
+            "X-Nautilus-Purge-Scope" to "confirmed"), readTimeoutSeconds = 90)
+        val req = server.takeRequest()
+        assertEquals("confirmed", req.getHeader("X-Nautilus-Purge-Scope"))
+        assertEquals("test_session=one", req.getHeader("Cookie"))
+        assertEquals(origin.substringAfter("://"), req.getHeader("Host"))
+    }
+
+    @Test fun branchRetryPreservesTheAlreadyInitializedSelection() = runBlocking {
+        val inherited = """{"mode":"reference","version_ids":["version"]}"""
+        val fork = detail.dropLast(1) + ""","branch_source_scope":$inherited}"""
+        val initial = """{"initialized":false,"revision":0,"leaf_id":"m","paths":{},"source_scope":{},"search_override":null}"""
+        val search = JsonParser.parseString("""{"mode":"auto"}""")
+        val api = BranchApi(gateway)
+        for (initialized in listOf(false, true)) {
+            server.enqueue(MockResponse().setBody(fork))
+            server.enqueue(MockResponse().setBody(initial.replace("false", initialized.toString())))
+            if (!initialized) server.enqueue(MockResponse().setBody("{}"))
+            assertEquals("c", api.createBranch("parent", "answer", "key", search).conversation.id)
+            val create = server.takeRequest()
+            assertEquals("/api/ai/conversations/parent/branches", create.path)
+            assertEquals("key", JsonParser.parseString(create.body.readUtf8()).asJsonObject["request_key"].asString)
+            assertEquals("GET", server.takeRequest().method)
+            if (!initialized) {
+                val save = server.takeRequest()
+                assertEquals("PUT", save.method)
+                val body = JsonParser.parseString(save.body.readUtf8()).asJsonObject
+                assertEquals(JsonParser.parseString(inherited), body["source_scope"])
+                assertEquals(search, body["search_override"])
+                assertEquals(0, body["expected_revision"].asInt)
+            }
+        }
+        assertEquals(5, server.requestCount)
     }
 
     @Test fun visualChangesKeepSessionAndColdStreamValid() = runBlocking {

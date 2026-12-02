@@ -15,7 +15,8 @@ import java.util.Locale
 @Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true,action: () -> Unit) {
     IconButton(action,Modifier.size(40.dp),enabled = enabled) { Icon(icon,label,Modifier.size(19.dp)) }
 }
-@Composable internal fun ReplyActions(message: RoomMessage,latest: Boolean,retry: () -> Unit,copy: (String) -> Unit) {
+@Composable internal fun ReplyActions(message: RoomMessage,latest: Boolean,retry: () -> Unit,copy: (String) -> Unit,
+                                      canBranch: Boolean, createBranch: () -> Unit) {
     val c = LocalNautilusColors.current
     val hits = remember(message) { processRows(message).flatMap { it.obj("result")?.rows("items").orEmpty() }.distinctBy { it.stringOrNull("url") } }
     var info by remember { mutableStateOf(false) }
@@ -44,10 +45,11 @@ import java.util.Locale
                 } }
             }
         }
-        if (hits.isNotEmpty()) Box {
+        Box {
             CompactAction(Icons.Default.MoreHoriz,"更多") { more = true }
             DropdownMenu(more,{ more = false },containerColor = c.card) {
-                DropdownMenuItem(text = { Text("搜索来源") },onClick = { more = false; sources = true })
+                DropdownMenuItem(text = { Text("创建分支") }, enabled = canBranch, onClick = { more = false; createBranch() })
+                if (hits.isNotEmpty()) DropdownMenuItem(text = { Text("搜索来源") },onClick = { more = false; sources = true })
             }
         }
     }

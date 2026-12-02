@@ -16,6 +16,9 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.nautilus.compose.LocalClipboard
+import com.nautilus.compose.data.RoomMessage
+import com.nautilus.compose.media.*
 import com.nautilus.compose.theme.LocalNautilusColors
 import org.commonmark.node.*
 import androidx.compose.material3.Text
@@ -50,9 +53,9 @@ internal fun studyDocument(raw: String): StudyDocument {
     return StudyDocument(markdownParser.parse(safe),expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
 }
 
-@Composable internal fun StudyMarkdown(content: String, copy: (String) -> Unit) {
+@Composable internal fun StudyMarkdown(message: RoomMessage, copy: (String) -> Unit) {
     var document by remember { mutableStateOf<StudyDocument?>(null) }
-    val latest by rememberUpdatedState(content)
+    val latest by rememberUpdatedState(message.content)
     LaunchedEffect(Unit) {
         snapshotFlow { latest }.conflate().collect { snapshot ->
             document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
@@ -60,14 +63,26 @@ internal fun studyDocument(raw: String): StudyDocument {
     }
     val doc = document ?: return
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        doc.root.children().forEach { MarkdownBlock(it,doc,copy) }
+        doc.root.children().forEach { MarkdownBlock(it,doc,message,copy) }
     }
 }
 
-@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, copy: (String) -> Unit) {
+internal fun publishedArtifact(message: RoomMessage, language: String, code: String): InteractiveArtifact? {
+    if (message.role != "assistant" || message.status != "complete") return null
+    val definition = message.fields.rows("interactive").firstOrNull { it.stringOrNull("code") == code.trim() } ?: return null
+    val published = definition.obj("spec") ?: return null
+    return parseInteractiveArtifactBlock(language, code)?.takeIf { it.spec == published }
+}
+
+@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage, copy: (String) -> Unit) {
     val c = LocalNautilusColors.current
     when (node) {
-        is FencedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), node.info.orEmpty(), copy)
+        is FencedCodeBlock -> {
+            val code = node.literal.removeSuffix("\n")
+            val artifact = remember(node, message.status, message.fields) { publishedArtifact(message, node.info.orEmpty(), code) }
+            if (artifact == null) CodeCard(code, node.info.orEmpty(), copy)
+            else ArtifactSandboxView(artifact, LocalClipboard.current)
+        }
         is IndentedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), "", copy)
         is org.commonmark.node.Paragraph, is Heading -> {
             val only = node.firstChild?.takeIf { it.next == null }
@@ -85,14 +100,14 @@ internal fun studyDocument(raw: String): StudyDocument {
         is ThematicBreak -> HorizontalDivider(color = c.line)
         is BlockQuote -> Row(Modifier.height(IntrinsicSize.Min)) {
             Spacer(Modifier.fillMaxHeight().width(3.dp).background(c.blue))
-            Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,copy) } }
+            Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,message,copy) } }
         }
         is ListBlock -> Column {
             node.children().forEachIndexed { i, item ->
                 Row {
                     Text(if (node is OrderedList) "%d%s".format(node.markerStartNumber + i, node.markerDelimiter) else "•",
                         Modifier.padding(end = 6.dp),color = c.blue)
-                    Column { item.children().forEach { MarkdownBlock(it,doc,copy) } }
+                    Column { item.children().forEach { MarkdownBlock(it,doc,message,copy) } }
                 }
             }
         }

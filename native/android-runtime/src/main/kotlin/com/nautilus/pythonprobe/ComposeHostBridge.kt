@@ -2,25 +2,36 @@ package com.nautilus.pythonprobe
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.view.View
 import android.widget.FrameLayout
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.ui.platform.ComposeView
 import com.nautilus.compose.NativeRoomPanel
 import com.nautilus.compose.ports.*
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
-import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
+import java.util.UUID
+import kotlin.coroutines.resume
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.json.JSONObject
 
 internal class ComposeHostBridge(
     private val activity: LocalAppActivity,
     private val root: FrameLayout,
     night: Boolean,
-) : HostSessionPort, HostDraftPort, HostNavigationPort, HostClipboardPort, HostVoicePort, HostBrowserPort {
+) : HostSessionPort, HostDraftPort, HostNavigationPort, HostClipboardPort, HostVoicePort, HostBrowserPort, HostExportPort {
     private val files = ComposeFilePicker(activity)
     private val inputEvents = MutableSharedFlow<VoiceEvent>(extraBufferCapacity = 32,
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
@@ -120,6 +131,51 @@ internal class ComposeHostBridge(
         activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
+    private suspend fun chooseExport(name: String, mime: String): Uri? = withContext(Dispatchers.Main.immediate) {
+        suspendCancellableCoroutine { pending ->
+            lateinit var launcher: ActivityResultLauncher<String>
+            launcher = activity.activityResultRegistry.register(UUID.randomUUID().toString(), CreateDocument(mime)) { uri ->
+                launcher.unregister()
+                if (pending.isActive) pending.resume(uri)
+            }
+            pending.invokeOnCancellation { activity.runOnUiThread { launcher.unregister() } }
+            try { launcher.launch(name) } catch (e: Exception) { launcher.unregister(); throw e }
+        }
+    }
+
+    override suspend fun saveBytes(fileName: String, mimeType: String, bytes: ByteArray): Boolean {
+        val name = fileName.map { if (it.isISOControl() || it in "/\\:*?\"<>|") '_' else it }
+            .joinToString("").trim().take(180).ifBlank { "Nautilus-export" }
+        val resolver = activity.contentResolver
+        val legacyUri = if (Build.VERSION.SDK_INT < 29) chooseExport(name, mimeType) ?: return false else null
+        return withContext(Dispatchers.IO) {
+            val uri = if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("下载目录不可用")
+            } else requireNotNull(legacyUri)
+            try {
+                val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("无法写入文件")
+                stream.use { it.write(bytes) }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    if (resolver.update(uri, ready, null, null) != 1) throw IOException("文件保存失败")
+                }
+                true
+            } catch (e: Exception) {
+                runCatching {
+                    if (legacyUri != null) DocumentsContract.deleteDocument(resolver, uri)
+                    else resolver.delete(uri, null, null)
+                }
+                throw e
+            }
+        }
+    }
+
     fun open(web: WebView, json: String, alpha: Float, blur: Float) {
         if (visible || session.value.ownerId == null) return
         val obj = runCatching { JSONObject(json) }.getOrNull() ?: return
@@ -135,7 +191,7 @@ internal class ComposeHostBridge(
         activity.studyVoice().cancel()
         overlay = view
         page = web
-        view.setContent { NativeRoomPanel(request, this, this, this, this, this, files, this) }
+        view.setContent { NativeRoomPanel(request, this, this, this, this, this, files, this, this) }
         web.visibility = View.INVISIBLE
         root.setPadding(0, 0, 0, 0)
         root.addView(view, FrameLayout.LayoutParams(-1, -1))

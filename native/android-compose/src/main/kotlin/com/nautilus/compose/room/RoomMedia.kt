@@ -1,19 +1,12 @@
 package com.nautilus.compose.room
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
+import com.nautilus.compose.LocalExport
+import com.nautilus.compose.media.StudyPictureViewer
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -79,19 +72,24 @@ internal fun privateImageClient(host: HostSessionPort, identity: HostSessionSnap
 @Composable internal fun ZoomableImage(url: String, alt: String, modifier: Modifier) {
     var expanded by remember(url) { mutableStateOf(false) }
     RoomImage(url,alt,modifier.clickable { expanded = true })
-    if (expanded) Dialog({ expanded = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        var scale by remember { mutableFloatStateOf(1f) }
-        var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            RoomImage(url,alt,Modifier.fillMaxSize().pointerInput(url) {
-                detectTapGestures(onDoubleTap = { scale = 1f; offset = androidx.compose.ui.geometry.Offset.Zero })
-            }.transformable(rememberTransformableState { zoom, pan, _ ->
-                scale = (scale * zoom).coerceIn(1f,8f)
-                offset = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else offset + pan
-            }).graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y })
-            IconButton({ expanded = false },Modifier.align(Alignment.TopEnd).statusBarsPadding()) {
-                Icon(Icons.Default.Close,"关闭",tint = Color.White)
-            }
-        }
+    if (expanded) {
+        val model = LocalPictureRoom.current
+        val room by model.state.collectAsState()
+        val gateway = LocalGateway.current
+        StudyPictureViewer(url, alt.ifBlank { "图片" }, room.id, LocalHost.current, LocalExport.current,
+            onDismiss = { expanded = false },
+            onAttachAnnotated = if (!room.ready || room.busy || room.error != null) null else { file ->
+                val id = model.ensureId()
+                val api = StudyRoomTools(gateway)
+                val version = api.upload(id, file)
+                val versionId = version["id"].asString
+                val title = version.stringOrNull("title") ?: file.name
+                model.attachment(versionId, title, pending = true)
+                val state = model.state.value.selectionState ?: gateway.getSelection(id)
+                model.selected(api.selection(id, "source_scope", materialScope(state, versionId, true), state))
+                model.attachment(versionId, title)
+            })
     }
 }
+
+internal val LocalPictureRoom = staticCompositionLocalOf<StudyRoomViewModel> { error("Missing active room") }

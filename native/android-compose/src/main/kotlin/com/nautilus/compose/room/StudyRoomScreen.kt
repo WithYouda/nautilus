@@ -21,22 +21,51 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import com.nautilus.compose.branch.BranchApi
+import com.nautilus.compose.branch.BranchMapScreen
+import com.nautilus.compose.branch.BranchOriginBanner
+import com.nautilus.compose.data.ConversationDetail
 import com.nautilus.compose.data.RoomMessage
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import com.nautilus.compose.ports.HostSessionSnapshot
 import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, close: () -> Unit,
+internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, detail: ConversationDetail?,
+                             targetMessage: String?, navigate: (String, String?, String?) -> Unit, close: () -> Unit,
                              full: () -> Unit, copy: (String) -> Unit) {
     val state by model.state.collectAsState()
     val c = LocalNautilusColors.current
     val haze = rememberHazeState(blurEnabled = Build.VERSION.SDK_INT >= 31)
+    val gateway = LocalGateway.current
+    val branch = remember(gateway) { BranchApi(gateway) }
+    val roomScope = rememberCoroutineScope()
+    val requestKeys = remember { mutableMapOf<String, String>() }
+    var branching by remember { mutableStateOf(false) }
+    var branchError by remember { mutableStateOf(false) }
+    var mapOpen by remember { mutableStateOf(false) }
+    fun fork(message: RoomMessage) {
+        val id = state.id ?: return
+        if (branching || state.busy || !state.ready || state.error != null) return
+        branching = true
+        branchError = false
+        roomScope.launch {
+            try {
+                val requestKey = requestKeys.getOrPut(message.id) { UUID.randomUUID().toString() }
+                val created = branch.createBranch(id, message.id, requestKey, state.selectionState?.get("search_override"))
+                navigate(created.conversation.id, null, message.id)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { branchError = true }
+            finally { branching = false }
+        }
+    }
     BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            StudyRoomTopBar(state.title, close, full, model::refresh)
+            StudyRoomTopBar(state.title, close, full, model::refresh, state.id != null) { mapOpen = true }
             // Shared inset boundary moves both siblings in the same IME layout frame.
             BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 val density = LocalDensity.current
@@ -52,10 +81,14 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     (viewport - dock - with(density) { (userPx + answerPx).toDp() }).coerceAtLeast(0.dp)
                 var opened by remember { mutableStateOf(false) }
                 val count = state.messages.size
-                LaunchedEffect(state.ready, dockPx > 0) {
+                val targetIndex = remember(state.messages, targetMessage, opened) {
+                    if (opened || targetMessage == null) -1 else state.messages.indexOfFirst { it.id == targetMessage }
+                }
+                LaunchedEffect(state.ready, dockPx > 0, targetIndex, state.busy) {
                     if (!opened && state.ready && dockPx > 0) {
+                        if (targetMessage != null && targetIndex < 0 && state.busy) return@LaunchedEffect
+                        if (count > 0 && state.pinTurnNonce == 0) list.scrollToItem(targetIndex.takeIf { it >= 0 } ?: count)
                         opened = true
-                        if (count > 0 && state.pinTurnNonce == 0) list.scrollToItem(count)
                     }
                 }
                 LaunchedEffect(state.pinTurnNonce) {
@@ -64,11 +97,13 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                 LazyColumn(Modifier.fillMaxSize().hazeSource(haze), state = list,
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = dock)) {
                     itemsIndexed(state.messages, key = { _, m -> m.fields.stringOrNull("client_message_id") ?: m.id }) { index, m ->
-                        Box(Modifier.fillMaxWidth().onSizeChanged {
+                        Column(Modifier.fillMaxWidth().onSizeChanged {
                             if (index == userIndex) userPx = it.height
                             if (index == userIndex + 1) answerPx = it.height
                         }.padding(vertical = 8.dp)) {
-                            MessageCard(m, index == count - 1 && !state.busy && state.ready, model::regenerate, copy)
+                            MessageCard(m, index == count - 1 && !state.busy && state.ready, model::regenerate, copy,
+                                state.ready && !branching && !state.busy && state.error == null, { fork(m) })
+                            if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
                         }
                     }
                     item(key = "gemini_turn_spacer") { Spacer(Modifier.height(spacer)) }
@@ -93,6 +128,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                 }
                 Column(Modifier.align(Alignment.BottomCenter).onSizeChanged { dockPx = it.height }
                     .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
+                    if (branchError) Text("分支创建失败，可在该回答的菜单中重试。", color = c.red)
                     state.error?.let { message ->
                         Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
                             Text(message, Modifier.weight(1f).padding(start = 8.dp), color = c.red)
@@ -105,10 +141,20 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
             }
         }
     }
+    val id = state.id
+    if (mapOpen && id != null) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { mapOpen = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BranchMapScreen(gateway, id, onNavigate = { destination, message ->
+            mapOpen = false
+            navigate(destination, message, null)
+        }, onBack = { mapOpen = false })
+    }
 }
 
 @Composable
-private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, refresh: () -> Unit) {
+private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, refresh: () -> Unit, hasConversation: Boolean, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(52.dp).background(c.bg.copy(alpha = .94f)),
@@ -123,6 +169,7 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, 
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreHoriz, "更多", tint = c.ink) }
             DropdownMenu(menu, { menu = false }, containerColor = c.card) {
+                if (hasConversation) DropdownMenuItem(text = { Text("分支图") }, onClick = { menu = false; showMap() })
                 DropdownMenuItem(text = { Text("在完整版打开") }, onClick = { menu = false; full() })
                 DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })
             }
@@ -131,7 +178,8 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, 
 }
 
 @Composable
-private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit, copy: (String) -> Unit) {
+private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit, copy: (String) -> Unit,
+                        canBranch: Boolean, createBranch: () -> Unit) {
     val c = LocalNautilusColors.current
     if (message.role == "user") {
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -148,13 +196,13 @@ private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit
         }
     } else Column(Modifier.fillMaxWidth()) {
         StudyProcessCard(message)
-        if (message.content.isNotEmpty()) StudyMarkdown(message.content, copy)
+        if (message.content.isNotEmpty()) StudyMarkdown(message, copy)
         if (message.showsActions) {
             when (message.status) {
                 "failed" -> Text("这次回答未能完成。", color = c.red)
                 "canceled", "interrupted" -> Text("生成已停止。", color = c.muted)
             }
-            ReplyActions(message,latest,retry,copy)
+            ReplyActions(message, latest, retry, copy, canBranch, createBranch)
         }
     }
 }

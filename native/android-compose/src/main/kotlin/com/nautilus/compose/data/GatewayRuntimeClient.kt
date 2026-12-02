@@ -110,13 +110,17 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
 
     internal suspend fun exchange(api: String, vararg segments: String, method: String = "GET",
                                   query: Map<String, String> = emptyMap(), json: JsonObject? = null,
-                                  file: PickedFile? = null, study: Boolean = false): com.google.gson.JsonElement {
+                                  file: PickedFile? = null, study: Boolean = false,
+                                  headers: Map<String, String> = emptyMap(), readTimeoutSeconds: Long? = null): com.google.gson.JsonElement {
         val snapshot = host.session.value
         return bound(snapshot) {
             val request = builder(snapshot, segments, api).apply {
                 val url = build().url.newBuilder()
                 query.forEach { (key, value) -> url.addQueryParameter(key, value) }
                 url(url.build())
+                headers.forEach { (name, value) ->
+                    if (!name.equals("Cookie", true) && !name.equals("Host", true)) header(name, value)
+                }
                 val payload = if (file == null) json?.toString()?.toRequestBody("application/json".toMediaType())
                     else object : RequestBody() {
                         override fun contentType() = "application/octet-stream".toMediaType()
@@ -132,7 +136,8 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
                 }
             }.build()
             suspendCancellableCoroutine { continuation ->
-                val call = http.newCall(request)
+                val client = readTimeoutSeconds?.let { http.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: http
+                val call = client.newCall(request)
                 continuation.invokeOnCancellation { call.cancel() }
                 call.enqueue(object : Callback {
                     override fun onFailure(call: Call, e: IOException) { continuation.resumeWithException(e) }
