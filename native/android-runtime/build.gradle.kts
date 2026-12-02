@@ -20,6 +20,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Older builds can leave both outputs under shared-assets on incremental builds.
+    androidResources.ignoreAssetsPatterns.addAll(listOf("web", "sync-inventory.js"))
     compileSdk = 37
     defaultConfig {
         applicationId = "com.nautilus.homepreview"
@@ -122,14 +124,11 @@ val copyBusiness by tasks.registering(Sync::class) {
     from("../python-probe/app/src/main/python/android_artifact_view.py")
     into(layout.buildDirectory.dir("business-python"))
 }
-val copyWeb by tasks.registering(Sync::class) {
-    from(providers.gradleProperty("runtimeWeb").orNull ?: "../python-probe/app/build/shared-assets/web")
-    into(layout.buildDirectory.dir("shared-assets/web"))
-    doFirst { require(source.files.any { it.name == "index.html" }) { "Build the shared React UI before packaging Android." } }
-}
-val copyInventory by tasks.registering(Copy::class) {
-    from("../python-probe/app/src/main/assets/sync-inventory.js")
-    into(layout.buildDirectory.dir("shared-assets"))
+val copyGenerativeLibraries by tasks.registering(Sync::class) {
+    val libraries = setOf("three.js", "orbit-controls.js", "d3.js", "chart-js.js", "gsap.js")
+    from("../../frontend/public/generative-libraries") { include(libraries) }
+    into(layout.buildDirectory.dir("shared-assets/generative-libraries"))
+    doFirst { require(source.files.map { it.name }.toSet() == libraries) { "Missing offline generative libraries." } }
 }
 val copyPyodide by tasks.registering(Sync::class) {
     from("../../tmp/nautilus-pyodide-probe/runtime")
@@ -142,7 +141,7 @@ val copySearch by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("shared-assets/search-runtime"))
     doFirst { require(source.files.any { it.name == "quickjs.js" }) { "Build the pinned search runtime first." } }
 }
-tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyWeb, copyInventory, copyPyodide, copySearch, copyHarnessNotices) }
+tasks.named("preBuild") { dependsOn(copyHost, copyBusiness, copyGenerativeLibraries, copyPyodide, copySearch, copyHarnessNotices) }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn(copyBusiness)
     if (name.startsWith("compile") && (name.endsWith("JavaWithJavac") || name.endsWith("Kotlin"))) dependsOn(copyHost)

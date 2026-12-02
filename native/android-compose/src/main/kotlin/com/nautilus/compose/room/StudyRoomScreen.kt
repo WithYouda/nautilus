@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
@@ -36,7 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, detail: ConversationDetail?,
                              targetMessage: String?, navigate: (String, String?, String?) -> Unit, close: () -> Unit,
-                             full: () -> Unit, copy: (String) -> Unit) {
+                             openProviders: () -> Unit, copy: (String) -> Unit) {
     val state by model.state.collectAsState()
     val c = LocalNautilusColors.current
     val haze = rememberHazeState(blurEnabled = Build.VERSION.SDK_INT >= 31)
@@ -65,7 +66,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
     BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            StudyRoomTopBar(state.title, close, full, model::refresh, state.id != null) { mapOpen = true }
+            StudyRoomTopBar(state.title, close, model::refresh, state.id != null) { mapOpen = true }
             // Shared inset boundary moves both siblings in the same IME layout frame.
             BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 val density = LocalDensity.current
@@ -79,7 +80,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                 var answerPx by remember(state.pinTurnNonce) { mutableIntStateOf(0) }
                 val spacer = if (state.pinTurnNonce == 0) 0.dp else
                     (viewport - dock - with(density) { (userPx + answerPx).toDp() }).coerceAtLeast(0.dp)
-                var opened by remember { mutableStateOf(false) }
+                var opened by rememberSaveable { mutableStateOf(false) }
                 val count = state.messages.size
                 val targetIndex = remember(state.messages, targetMessage, opened) {
                     if (opened || targetMessage == null) -1 else state.messages.indexOfFirst { it.id == targetMessage }
@@ -131,12 +132,14 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     if (branchError) Text("分支创建失败，可在该回答的菜单中重试。", color = c.red)
                     state.error?.let { message ->
                         Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
-                            Text(message, Modifier.weight(1f).padding(start = 8.dp), color = c.red)
-                            if (state.pendingInWeb) TextButton(onClick = full) { Text("在完整版打开") }
+                            val pending = state.pendingInWeb && state.ready
+                            Text(if (pending) "上次发送尚未确认。" else message,
+                                Modifier.weight(1f).padding(start = 8.dp), color = c.red)
+                            if (pending) TextButton(onClick = model::refresh) { Text("重新核对") }
                             else TextButton(onClick = model::retry) { Text("重试") }
                         }
                     }
-                    StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,full) }
+                    StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
                 }
             }
         }
@@ -154,7 +157,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
 }
 
 @Composable
-private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, refresh: () -> Unit, hasConversation: Boolean, showMap: () -> Unit) {
+private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Unit, hasConversation: Boolean, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(52.dp).background(c.bg.copy(alpha = .94f)),
@@ -170,7 +173,6 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, full: () -> Unit, 
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreHoriz, "更多", tint = c.ink) }
             DropdownMenu(menu, { menu = false }, containerColor = c.card) {
                 if (hasConversation) DropdownMenuItem(text = { Text("分支图") }, onClick = { menu = false; showMap() })
-                DropdownMenuItem(text = { Text("在完整版打开") }, onClick = { menu = false; full() })
                 DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })
             }
         }

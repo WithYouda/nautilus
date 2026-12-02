@@ -8,7 +8,7 @@ import com.google.gson.JsonPrimitive
 import com.nautilus.compose.data.*
 import com.nautilus.compose.ports.*
 import com.nautilus.compose.room.*
-import com.nautilus.compose.theme.NautilusTheme
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 internal val LocalExport = staticCompositionLocalOf<HostExportPort> { error("Missing export port") }
 internal val LocalClipboard = staticCompositionLocalOf<HostClipboardPort> { error("Missing clipboard") }
@@ -43,33 +43,25 @@ private class DestinationGateway(private val client: GatewayRuntimeClient, priva
 }
 
 @Composable
-fun NativeRoomPanel(request: NativeRoomRequest, host: HostSessionPort, navigation: HostNavigationPort,
-                    drafts: HostDraftPort, clipboard: HostClipboardPort, voice: HostVoicePort, files: HostFilePort,
-                    browser: HostBrowserPort, export: HostExportPort) {
-    val session by host.session.collectAsState()
-    val gateway = remember(host, session.generation) { GatewayRuntimeClient(host) }
+internal fun NativeRoomPanel(request: NativeRoomRequest, initialMessage: String?, gateway: GatewayRuntimeClient,
+                             host: HostSessionPort, drafts: HostDraftPort, session: HostSessionSnapshot,
+                             visible: Boolean, onClose: () -> Unit, openProviders: () -> Unit) {
     key(request, gateway) {
         val history = remember { mutableStateListOf<RoomDestination>() }
-        var current by remember { mutableStateOf(RoomDestination(request)) }
-        var changed by remember { mutableStateOf(false) }
+        var current by remember { mutableStateOf(RoomDestination(request, initialMessage)) }
         key(current) {
             val scope = rememberCoroutineScope()
             val source = remember { DestinationGateway(gateway, current.messageId) }
             val model = remember { StudyRoomViewModel(current.request, source, host, drafts, scope) }
             LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { model.flushDraft() }
-            fun leave() {
-                model.flushDraft()
-                changed = changed || model.state.value.changed
-            }
             fun close() {
-                leave()
-                if (history.isEmpty()) navigation.closeNativeRoom(changed)
+                model.flushDraft()
+                if (history.isEmpty()) onClose()
                 else current = history.removeAt(history.lastIndex)
             }
             fun navigate(id: String, message: String?, returnMessage: String?) {
                 val old = model.state.value
-                leave()
-                changed = true
+                model.flushDraft()
                 val next = current.request.copy(conversationId = id, title = null, newConversation = false, initialDraft = null)
                 val previous = history.indexOfLast { it.request.conversationId == id }
                 if (previous >= 0) {
@@ -80,19 +72,13 @@ fun NativeRoomPanel(request: NativeRoomRequest, host: HostSessionPort, navigatio
                 }
                 current = RoomDestination(next, message)
             }
-            val full = {
-                leave()
-                val id = model.state.value.id
-                navigation.openInWebRoom(id, source.detail?.conversation?.scope ?: current.request.scope, current.request.targetId, id == null)
-            }
-            NautilusTheme(session.isNight) {
-                CompositionLocalProvider(LocalGateway provides gateway, LocalHost provides host, LocalBrowser provides browser,
-                    LocalExport provides export, LocalClipboard provides clipboard, LocalVoice provides voice, LocalFiles provides files,
-                    LocalPreviews provides remember { PagePreviews(gateway, scope) }, LocalPrivateLoader provides privateLoader(host, session),
-                    LocalPictureRoom provides model) {
-                    StudyRoomScreen(model, session, source.detail, current.messageId, ::navigate, ::close, full) {
-                        clipboard.copyText("学习室", it)
-                    }
+            val holder = rememberSaveableStateHolder()
+            if (visible) holder.SaveableStateProvider("room") {
+                val clipboard = LocalClipboard.current
+                CompositionLocalProvider(LocalPictureRoom provides model) {
+                    StudyRoomScreen(model, session, source.detail, current.messageId, ::navigate, ::close,
+                        openProviders = { model.flushDraft(); openProviders() },
+                        copy = { clipboard.copyText("学习室", it) })
                 }
             }
         }

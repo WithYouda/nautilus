@@ -20,6 +20,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import com.google.gson.JsonObject
+import android.os.SystemClock
+import java.util.Locale
+import java.util.UUID
+import com.nautilus.compose.data.GatewayRuntimeClient
 import com.nautilus.compose.data.GatewayHttpException
 import com.nautilus.compose.ports.*
 import com.nautilus.compose.theme.LocalNautilusColors
@@ -29,7 +33,7 @@ import kotlinx.coroutines.*
 private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
 
 @Composable internal fun RoomComposer(state: RoomState,session: HostSessionSnapshot,haze: HazeState,
-                                      model: StudyRoomViewModel,visible: Boolean,full: () -> Unit) {
+                                      model: StudyRoomViewModel,visible: Boolean,openProviders: () -> Unit) {
     val c = LocalNautilusColors.current
     val gateway = LocalGateway.current; val files = LocalFiles.current; val mic = LocalVoice.current
     val api = remember(gateway) { StudyRoomTools(gateway) }; val scope = rememberCoroutineScope()
@@ -146,7 +150,7 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                     Icon(Icons.Default.Psychology,"思考强度",Modifier.size(18.dp))
                     Text(reasoningLabel(effective?.obj("reasoning")),maxLines = 1,fontSize = 11.sp,overflow = TextOverflow.Ellipsis)
                 }
-                CompactAction(Icons.Default.Timer,"计时",enabled) { show(Panel.Clock) }
+                CompactAction(Icons.Default.Timer,"计时",visible) { show(Panel.Clock) }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.drawBehind {
                     if (voiceState.phase == VoicePhase.Listening) drawCircle(c.blue.copy(alpha = .14f + .24f*voiceState.level),
@@ -178,11 +182,13 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp),color = c.line)
                         PlusRow("联网搜索",searchLabel(chosen?.stringOrNull("mode")),enabled) { show(Panel.Search) }
                         PlusRow("对话资料","已选 "+selected.size+" 份",enabled) { show(Panel.Materials) }
-                        PlusRow("在完整版打开","",true,full)
                     }
                 }
             }
-            Panel.Model -> ModelPickerSheet(api,effective,saving,{ panel = null }) { provider,id -> work {
+            Panel.Model -> RoomModelPicker(api, effective, saving, { panel = null }, {
+                panel = null
+                openProviders()
+            }) { provider,id -> work {
                 val conv = model.ensureId()
                 api.model(conv,provider,id); model.markChanged(); reload++
             } }
@@ -199,7 +205,7 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
             Panel.Materials -> ConversationMaterialsSheet(versions,selected,saving,{ panel = null }) { item,on -> work(false) {
                 setMaterial(model.ensureId(),item,on,item.stringOrNull("id") in state.unselectedAttachments)
             } }
-            Panel.Clock -> StudySheet("学习计时",{ panel = null }) { TextButton(full) { Text("在完整版打开计时器") } }
+            Panel.Clock -> StudyClockSheet(gateway) { panel = null }
             null -> Unit
         } }
     }
@@ -235,6 +241,164 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
             val progress = remember { Animatable(1f) }
             LaunchedEffect(Unit) { progress.animateTo(0f,tween(1500,easing = LinearEasing)) }
             LinearProgressIndicator(progress = { progress.value },modifier = Modifier.fillMaxWidth().height(2.dp))
+        }
+    }
+}
+
+internal data class ClockChange(
+    val operation: String,
+    val revision: Long,
+    val durationSeconds: Int? = null,
+    val requestKey: String = UUID.randomUUID().toString(),
+)
+
+internal data class ClockReading(val revision: Long, val status: String?, val seconds: Double, val durationSeconds: Int?)
+
+internal suspend fun studyClock(gateway: GatewayRuntimeClient, change: ClockChange? = null): ClockReading {
+    val result = if (change == null) gateway.exchange("learning/home", "clock")
+    else gateway.exchange("learning/home", "clock", method = "POST", json = JsonObject().apply {
+        addProperty("operation", change.operation)
+        addProperty("expected_revision", change.revision)
+        addProperty("request_key", change.requestKey)
+        change.durationSeconds?.let { addProperty("duration_seconds", it) }
+    })
+    val state = result.asJsonObject
+    val period = state.obj("period")
+    return ClockReading(state["revision"].asLong, period?.stringOrNull("status"),
+        period?.get("seconds")?.asDouble ?: 0.0, period?.stringOrNull("duration_seconds")?.toInt())
+}
+
+@Composable
+private fun StudyClockSheet(gateway: GatewayRuntimeClient, close: () -> Unit) {
+    var reading by remember { mutableStateOf<ClockReading?>(null) }
+    var receivedAt by remember { mutableLongStateOf(0L) }
+    var tick by remember { mutableLongStateOf(0L) }
+    var busy by remember { mutableStateOf(true) }
+    var pending by remember { mutableStateOf<ClockChange?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var countdown by remember { mutableStateOf(false) }
+    var minutes by remember { mutableStateOf("25") }
+    fun retry() { busy = true; attempt++ }
+    fun accept(result: ClockReading) {
+        receivedAt = SystemClock.elapsedRealtime()
+        tick = receivedAt
+        reading = result
+    }
+    LaunchedEffect(gateway, attempt) {
+        error = null
+        try {
+            accept(studyClock(gateway, pending))
+            pending = null
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            if (e is GatewayHttpException && e.status == 409) {
+                pending = null
+                reading = null
+                try {
+                    accept(studyClock(gateway))
+                    error = "计时状态已更新，请重新选择。"
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { error = "暂时无法读取计时。" }
+            } else if (pending == null) {
+                reading = null
+                error = "暂时无法读取计时。"
+            } else error = "操作尚未确认，请重试。"
+        } finally { busy = false }
+    }
+    val state = reading
+    LaunchedEffect(state, receivedAt, busy, pending) {
+        if (state?.status != "running" || busy || pending != null) return@LaunchedEffect
+        while (true) {
+            tick = SystemClock.elapsedRealtime()
+            val duration = state.durationSeconds
+            if (duration != null && state.seconds + (tick - receivedAt) / 1000.0 >= duration) {
+                // Only the server closes a countdown and records the completed interval.
+                retry()
+                return@LaunchedEffect
+            }
+            delay(1000)
+        }
+    }
+    fun change(operation: String, duration: Int? = null) {
+        if (state == null || busy || pending != null) return
+        pending = ClockChange(operation, state.revision, duration)
+        retry()
+    }
+    StudySheet("学习计时", close) {
+        if (busy && state == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state != null) {
+            val elapsed = state.seconds + if (state.status == "running") (tick - receivedAt) / 1000.0 else 0.0
+            val seconds = state.durationSeconds?.let { kotlin.math.ceil(it - elapsed) } ?: elapsed
+            val s = seconds.toLong().coerceAtLeast(0)
+            Text(String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60),
+                style = MaterialTheme.typography.headlineMedium)
+            val enabled = !busy && pending == null
+            if (state.status == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!countdown, { countdown = false }, { Text("正计时") }, enabled = enabled)
+                    FilterChip(countdown, { countdown = true }, { Text("倒计时") }, enabled = enabled)
+                }
+                val duration = minutes.toIntOrNull()?.takeIf { it in 1..1439 }?.times(60)
+                if (countdown) OutlinedTextField(minutes, { if (it.length <= 4 && it.all(Char::isDigit)) minutes = it },
+                    singleLine = true, enabled = enabled, label = { Text("时长（分钟）") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                Button({ change("start", duration.takeIf { countdown }) }, enabled = enabled && (!countdown || duration != null)) {
+                    Text("开始计时")
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.status == "running") Button({ change("pause") }, enabled = enabled) { Text("暂停") }
+                    else Button({ change("resume") }, enabled = enabled) { Text("继续") }
+                    OutlinedButton({ change("finish") }, enabled = enabled) { Text("结束计时") }
+                }
+            }
+        }
+        error?.let { message ->
+            Text(message, color = LocalNautilusColors.current.red)
+            if (pending != null || state == null) TextButton(::retry, enabled = !busy) { Text("重试") }
+        }
+    }
+}
+
+@Composable private fun RoomModelPicker(api: StudyRoomTools,config: JsonObject?,busy: Boolean,
+                                         close: () -> Unit, openProviders: () -> Unit, select: (String,String) -> Unit) {
+    var providers by remember { mutableStateOf(emptyList<JsonObject>()) }
+    var error by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableStateOf("") }
+    val c = LocalNautilusColors.current
+    LaunchedEffect(attempt) {
+        try { providers = api.providers(); error = false }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { error = true }
+    }
+    StudySheet("选择模型",close) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(filter, { filter = it }, Modifier.weight(1f), singleLine = true, label = { Text("搜索模型") })
+            IconButton(openProviders, enabled = !busy) { Icon(Icons.Default.Settings, "模型提供方", tint = c.blue) }
+        }
+        if (error) TextButton({ attempt++ }) { Text("读取失败，重试") }
+        for (p in providers.filter { it["enabled"]?.asBoolean == true }) {
+            val name = p["display_name"].asString
+            val models = p.rows("models").filter { it["enabled"]?.asBoolean == true &&
+                (filter.isBlank() || listOf(name,it.stringOrNull("display_name"),it.stringOrNull("model_id")).any { v -> v?.contains(filter,true) == true }) }
+            if (models.isNotEmpty()) Text(name,color = c.muted,fontSize = 12.sp)
+            for (m in models) {
+                val selected = config?.stringOrNull("provider_profile_id") == p.stringOrNull("id") && config?.stringOrNull("provider_model_id") == m.stringOrNull("id")
+                Row(Modifier.fillMaxWidth().clickable(!busy) { if (selected) close() else select(p["id"].asString,m["id"].asString) }.padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StudyBrand(m.stringOrNull("model_id"),false,Modifier.size(24.dp))
+                    Text(m.stringOrNull("display_name") ?: m["model_id"].asString,Modifier.weight(1f),overflow = TextOverflow.Ellipsis,maxLines = 2)
+                    val caps = m.obj("capabilities")
+                    for ((key,icon,label) in listOf(Triple("supports_reasoning",Icons.Default.Psychology,"思考"),
+                        Triple("supports_image_input",Icons.Default.Image,"图片"),Triple("supports_file_input",Icons.Default.AttachFile,"文件"),
+                        Triple("supports_web_search",Icons.Default.Language,"联网"))) {
+                        if (caps?.stringOrNull(key) == "true") Icon(icon,label,Modifier.size(16.dp),tint = c.blue)
+                    }
+                    if (selected) Icon(Icons.Default.Check,"当前模型",Modifier.size(17.dp))
+                }
+            }
         }
     }
 }

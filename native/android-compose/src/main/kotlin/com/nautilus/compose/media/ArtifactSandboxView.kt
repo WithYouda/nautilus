@@ -86,7 +86,7 @@ fun ArtifactSandboxView(artifact: InteractiveArtifact, clipboard: HostClipboardP
                 val document = withContext(Dispatchers.IO) {
                     val modules = packagedModules.filterKeys { artifact.code.contains("\"$it\"") ||
                         artifact.code.contains("'$it'") || artifact.code.contains("\\\"$it\\\"") }.mapValues { (_, file) ->
-                        context.assets.open("web/generative-libraries/$file.js").bufferedReader().use { it.readText() }
+                        context.assets.open("generative-libraries/$file.js").bufferedReader().use { it.readText() }
                     }
                     artifactDocument(artifact, modules)
                 }

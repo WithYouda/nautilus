@@ -76,7 +76,7 @@ public final class ArtifactView implements AutoCloseable {
                 String path = request.getUrl().getPath();
                 if (path != null && url.equals(origin + path) &&
                     path.matches("/generative-libraries/(three|orbit-controls|d3|chart-js|gsap)\\.js")) {
-                    name = "web" + path; type = "text/javascript";
+                    name = path.substring(1); type = "text/javascript";
                 }
                 if (name != null && request.getMethod().equals("GET")) {
                     try { return new WebResourceResponse(type,"UTF-8",context.getAssets().open(name)); }
