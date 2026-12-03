@@ -141,8 +141,21 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         tools, available_work_tools = policy.tools, policy.available
     extra_tools = []
     if not coach and previous.get('adapter_version', 2) >= 25 and (snapshot.get('source_scope') or {}).get('mode') != 'only':
-        from .harness_image import image_tool
-        image = image_tool(chats, state.identity_id, 'conversation', state.conversation_id, journal, provider._transport)
+        from .harness_image import has_image_model, image_tool
+        fresh = previous.get('persistence') == 'memory'
+        hosted = getattr(provider, 'hosted_image_enabled', False)
+        fallback = hosted and has_image_model(chats, state.identity_id) if fresh else previous.get('hosted_image_fallback', False)
+        if fallback:
+            # Keep the original step budget when resuming, even if device preferences changed.
+            executor['hosted_image_fallback'] = True
+            if hosted:
+                provider.hosted_image_fallback = True
+                provider.hosted_image_enabled = not fresh and any(
+                    effect['tool_name'] == 'generate_image' and (effect['state'] == 'unknown'
+                    or effect['result_json'] and json.loads(effect['result_json']).get('is_error'))
+                    for effect in journal.effects(results_for='generate_image'))
+        image = image_tool(chats, state.identity_id, 'conversation', state.conversation_id, journal,
+                           provider._transport, provider=provider)
         extra_tools.append(image)
     if not coach and previous.get('adapter_version', 2) >= 26:
         from .harness_study_tools import room_tools
@@ -180,6 +193,7 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
         title = chats.owned_conversation(state.identity_id, state.conversation_id)['title'] or '作品'
         file_name = title if title.lower().endswith('.html') else title + '.html'
     return {'edit_file_name': file_name, 'messages': initial, 'tools': tools, 'available_work_tools':available_work_tools,
+            'hosted_image_fallback': executor.get('hosted_image_fallback', False),
             'result_window':window_enabled, 'pressure_only':previous.get('adapter_version',2) >= 6,
             'scoped_receipts':previous.get('adapter_version',2)>=8,
             'whole_steps':not coach and previous.get('adapter_version',2)>=9,

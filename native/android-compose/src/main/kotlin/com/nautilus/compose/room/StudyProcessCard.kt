@@ -453,6 +453,9 @@ private fun questionAnswer(part: JsonObject): String {
     }
 }
 
+internal fun waitingForImagePrompt(name: String, status: String, prompt: String?, revised: String?) =
+    name == "generate_image" && status == "running" && prompt.isNullOrBlank() && revised.isNullOrBlank()
+
 @Composable private fun ToolDetailSheet(part: JsonObject, live: Boolean, message: RoomMessage, steps: List<JsonObject>, close: () -> Unit) {
     val c = LocalNautilusColors.current
     val name = part.value("name").orEmpty()
@@ -515,10 +518,15 @@ private fun questionAnswer(part: JsonObject): String {
                     fontSize = 11.8.sp, lineHeight = 18.3.sp, color = c.inkSecondary)
             }
         }
-        if (prompt != null || revised != null) DetailSection("生图提示词") {
+        val waiting = waitingForImagePrompt(name, status, prompt, revised)
+        if (waiting || prompt != null || revised != null) DetailSection("生图提示词") {
             val shape = RoundedCornerShape(9.dp)
             Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (waiting) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    CircularProgressIndicator(Modifier.size(12.dp), color = c.blue, strokeWidth = 1.5.dp)
+                    Text("正在生成图片，等待模型返回本次提示词…", fontSize = 12.5.sp, color = c.muted)
+                }
                 if (prompt != null) Text(prompt, fontFamily = FontFamily.Serif, fontSize = 13.sp, lineHeight = 20.8.sp, color = c.ink)
                 if (revised != null) {
                     if (prompt != null) HorizontalDivider(color = c.line)

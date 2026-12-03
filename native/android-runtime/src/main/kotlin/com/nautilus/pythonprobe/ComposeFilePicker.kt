@@ -37,7 +37,7 @@ internal class ComposeFilePicker(private val activity: LocalAppActivity) : HostF
             val photo = File.createTempFile("photo-", ".jpg", dir)
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".study-camera", photo)
             try {
-                if (launch(TakePicture(), uri)) consume(PickedFile(photo.name, photo::inputStream))
+                if (launch(TakePicture(), uri)) consume(PickedFile(photo.name, photo::inputStream, photo.length(), uri.toString(), true))
             } finally { activity.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); photo.delete() }
             return
         }
@@ -47,12 +47,19 @@ internal class ComposeFilePicker(private val activity: LocalAppActivity) : HostF
         val files = FileSelection.result(result.resultCode, result.data) ?: throw IOException("无法读取文件")
         for (uri in files) {
             val resolver = activity.contentResolver
-            val name = withContext(Dispatchers.IO) {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                } ?: "附件"
+            val file = withContext(Dispatchers.IO) {
+                val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+                val metadata = resolver.query(uri, columns, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0) to (if (cursor.isNull(1)) -1L else cursor.getLong(1))
+                    } else null
+                }
+                val image = kind == FileKind.Photos || resolver.getType(uri)?.startsWith("image/") == true
+                PickedFile(metadata?.first ?: "附件", {
+                    resolver.openInputStream(uri) ?: throw IOException("无法读取文件")
+                }, metadata?.second ?: -1L, uri.toString().takeIf { image }, image)
             }
-            consume(PickedFile(name) { resolver.openInputStream(uri) ?: throw IOException("无法读取文件") })
+            consume(file)
         }
     }
 }

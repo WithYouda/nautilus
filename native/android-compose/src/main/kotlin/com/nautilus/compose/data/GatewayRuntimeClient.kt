@@ -124,6 +124,7 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
                 val payload = if (file == null) json?.toString()?.toRequestBody("application/json".toMediaType())
                     else object : RequestBody() {
                         override fun contentType() = "application/octet-stream".toMediaType()
+                        override fun contentLength() = file.sizeBytes
                         override fun writeTo(sink: okio.BufferedSink) {
                             file.openStream().source().use { sink.writeAll(it) }
                         }

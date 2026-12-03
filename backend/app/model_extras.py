@@ -202,7 +202,7 @@ async def visible_hosted_chunks(provider, chunks):
 async def hosted_events(provider, payload, events):
     """Convert a final image to a local material once, including completion-only streams."""
     image_model = getattr(provider, 'image_tool_model', None)
-    image_enabled = getattr(provider, 'hosted_image_enabled', False) or bool(image_model)
+    image_enabled = getattr(provider, 'hosted_image_enabled', bool(image_model))
     google_url = getattr(provider, 'url_context', False)
     enabled = payload.get('tool_choice') != 'none' and payload.get('toolConfig', {}).get('functionCallingConfig', {}).get('mode') != 'NONE'
     if enabled and image_enabled:
@@ -221,6 +221,26 @@ async def hosted_events(provider, payload, events):
     from .tool_trace_args import safe_call_args
     image_args = {}
     image_options = next((t for t in payload.get('tools', []) if t.get('type') == 'image_generation'), {})
+    indexed_calls = {}
+    identified_calls = {}
+
+    def call_reference(item_id, output_index):
+        # Gateways may omit the ID on progress frames or first provide it at completion.
+        reference = identified_calls.get(item_id, indexed_calls.get(output_index, item_id or output_index))
+        if item_id:
+            identified_calls[item_id] = reference
+        if output_index is not None:
+            indexed_calls[output_index] = reference
+        return reference
+
+    def record_args(reference, *sources):
+        previous = image_args.get(reference, {})
+        args = {**image_options, **previous, 'tool': 'image_generation'}
+        for source in sources:
+            args.update({k: v for k, v in source.items() if k not in {'result', 'type'} and v is not None and v != ''})
+        image_args[reference] = safe_call_args(args, image=True,
+            secrets=(getattr(getattr(provider, 'config', None), 'api_key', None),))
+        return previous != image_args[reference]
 
     def image_event(reference, status=None, *, updated=False):
         if not publish or reference in finished and not updated:
@@ -236,6 +256,18 @@ async def hosted_events(provider, payload, events):
                 'message': message, 'call_args': image_args[reference]}, ensure_ascii=False)))
     async for event, body in events:
         kind = body.get('type', event)
+        if enabled and image_enabled and kind in ('response.image_generation_call.in_progress',
+                'response.image_generation_call.generating', 'response.image_generation_call.partial_image'):
+            item = body.get('item') if isinstance(body.get('item'), dict) else {}
+            reference = call_reference(body.get('item_id') or item.get('id'), body.get('output_index'))
+            if reference is not None:
+                changed = record_args(reference, body, item)
+                image_event(reference)
+                if (publish and changed and reference not in finished
+                        and ('prompt' in image_args[reference] or 'revised_prompt' in image_args[reference])):
+                    publish(ProviderChunk('tool_progress', json.dumps({'call_id': image_calls[reference],
+                        'call_args': image_args[reference]}, ensure_ascii=False)))
+            continue
         if enabled and image_enabled and kind in ('response.output_item.added','response.output_item.done','response.completed'):
             body = dict(body)
             if kind == 'response.completed':
@@ -248,15 +280,12 @@ async def hosted_events(provider, payload, events):
             for index, item in enumerate(output):
                 if not isinstance(item, dict) or item.get('type') != 'image_generation_call':
                     continue
-                reference = item.get('id') or body.get('output_index', index)
-                previous_args = image_args.get(reference, {})
-                args = {**previous_args, 'tool': 'image_generation'}
-                for source in (image_options, item):
-                    args.update({k: v for k, v in source.items() if k not in {'result', 'type'} and v is not None and v != ''})
-                image_args[reference] = safe_call_args(args, image=True,
-                    secrets=(getattr(getattr(provider, 'config', None), 'api_key', None),))
+                reference = call_reference(item.get('id'), body.get('output_index', index if kind == 'response.completed' else None))
+                if reference is None:
+                    reference = index
+                changed = record_args(reference, item)
                 image_event(reference)
-                if reference in delivered and previous_args != image_args[reference]:
+                if reference in delivered and changed:
                     image_event(reference, 'succeeded', updated=True)
                 encoded = item.pop('result', None)
                 if encoded and reference not in delivered:
@@ -274,11 +303,12 @@ async def hosted_events(provider, payload, events):
                 if item.get('status') == 'failed' or kind == 'response.completed' and reference not in delivered:
                     image_event(reference, 'failed')
                 link = delivered.get(reference)
+                item_id = item.get('id') or reference
                 item.clear()
                 item.update(type='message', role='assistant', content=[{'type':'output_text','text':link}] if link else [])
                 # Some gateways send identity without output_index. Preserve it across stream events.
-                if isinstance(reference,str):
-                    item['id'] = reference
+                if isinstance(item_id,str):
+                    item['id'] = item_id
         if kind == 'response.completed':
             for reference in image_calls.keys() - finished:
                 image_event(reference, 'failed')

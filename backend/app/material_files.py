@@ -66,10 +66,27 @@ def prepare_material_file(filename: str, raw: bytes) -> dict:
     }
 
 
-def render_material_page(raw: bytes, media_type: str, page_number: int = 1) -> tuple[bytes, str]:
-    """Render one original page as PNG without replacing or modifying ``raw``."""
+def _thumbnail(image, max_edge: int) -> tuple[bytes, str]:
+    from PIL import Image
+    image.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+    output = BytesIO()
+    if 'A' in image.getbands() or 'transparency' in image.info:
+        with image.convert('RGBA') as rgba:
+            if rgba.getextrema()[3][0] < 255:
+                rgba.save(output, format='PNG', compress_level=1)
+                return output.getvalue(), 'image/png'
+    with image.convert('RGB') as rgb:
+        rgb.save(output, format='JPEG', quality=82)
+    return output.getvalue(), 'image/jpeg'
+
+
+def render_material_page(raw: bytes, media_type: str, page_number: int = 1,
+                         max_edge: int | None = None) -> tuple[bytes, str]:
+    """Render a full PNG page or a bounded thumbnail without changing the original bytes."""
     if type(page_number) is not int or page_number < 1:
         raise DomainError('material_file_page_invalid', 422)
+    if max_edge is not None and (type(max_edge) is not int or not 64 <= max_edge <= 4096):
+        raise DomainError('material_preview_size_invalid', 422)
     image_formats = {value[1]: value[0] for value in IMAGE_EXTENSIONS.values()}
     if media_type in image_formats:
         from PIL import Image, ImageOps
@@ -77,12 +94,14 @@ def render_material_page(raw: bytes, media_type: str, page_number: int = 1) -> t
             raise DomainError('material_file_page_not_found', 404)
         with _validated_image(raw, image_formats[media_type]) as original:
             try:
-                with ImageOps.exif_transpose(original) as oriented:
-                    # PNG cannot encode JPEG CMYK pixels; preserve alpha when present.
-                    with oriented.convert('RGBA' if 'A' in oriented.getbands() or 'transparency' in oriented.info else 'RGB') as image:
-                        output = BytesIO()
-                        image.save(output, format='PNG')
-                        return output.getvalue(), 'image/png'
+                ImageOps.exif_transpose(original, in_place=True)
+                if max_edge is not None:
+                    return _thumbnail(original, max_edge)
+                # PNG cannot encode JPEG CMYK pixels; preserve alpha when present.
+                with original.convert('RGBA' if 'A' in original.getbands() or 'transparency' in original.info else 'RGB') as image:
+                    output = BytesIO()
+                    image.save(output, format='PNG')
+                    return output.getvalue(), 'image/png'
             except (OSError, ValueError, SyntaxError, EOFError, Image.DecompressionBombError):
                 raise DomainError('material_file_unreadable', 422) from None
     if media_type != 'application/pdf':
@@ -101,8 +120,11 @@ def render_material_page(raw: bytes, media_type: str, page_number: int = 1) -> t
                 if page_number > len(document):
                     raise DomainError('material_file_page_not_found', 404)
                 with closing(document.get_page(page_number - 1)) as page:
-                    with closing(page.render(scale=2)) as bitmap:
+                    scale = min(2, max_edge / max(page.get_size())) if max_edge is not None else 2
+                    with closing(page.render(scale=scale)) as bitmap:
                         with bitmap.to_pil() as image:
+                            if max_edge is not None:
+                                return _thumbnail(image, max_edge)
                             output = BytesIO()
                             image.save(output, format='PNG')
                             return output.getvalue(), 'image/png'

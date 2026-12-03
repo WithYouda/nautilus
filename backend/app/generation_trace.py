@@ -142,6 +142,10 @@ class GenerationRecorder:
         elif chunk.kind == 'tool_progress':
             info = json.loads(chunk.text)
             part = next((part for part in reversed(self.trace['parts']) if part.get('call_id') == info.get('call_id')), None)
+            if part and part.get('name') == 'generate_image' and part.get('status') == 'running' and isinstance(info.get('call_args'), dict):
+                part.setdefault('call_args', {}).update(info['call_args'])
+                self.flush(force=True)
+                return
             if part and part.get('name') == 'artifact_edit' and part.get('status') == 'running' and 'edit_rows' in info:
                 part['edit_rows'] = info['edit_rows']
                 self.flush(force=True)

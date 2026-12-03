@@ -87,12 +87,20 @@ async def request_image(config, prompt, transport, check):
         raise StructuredToolError('image_result_invalid', '提供方没有返回可读取的图片。', outcome_unknown=True) from None
 
 
-def image_tool(chats, owner, scope_kind, scope_id, journal, transport):
+def has_image_model(chats, owner):
+    try:
+        selection = image_model_selection(chats, owner)
+    except (ConversationError, CredentialError):
+        return False
+    return bool(selection.provider_profile_id and selection.provider_model_id)
+
+
+def image_tool(chats, owner, scope_kind, scope_id, journal, transport, *, provider=None):
     def validate(args):
         if set(args) != {'prompt'} or not isinstance(args['prompt'], str) or not args['prompt'].strip():
             raise StructuredToolError('image_prompt_invalid', '请提供图片描述。')
 
-    async def execute(args):
+    async def generate(args):
         journal.assert_live()
         try:
             selection = image_model_selection(chats, owner)
@@ -117,6 +125,17 @@ def image_tool(chats, owner, scope_kind, scope_id, journal, transport):
         return canonical({'ok': True, 'provider': profile['display_name'], 'model': config.model,
                           **({'revised_prompt': revised} if revised else {}),
                           'version_id': version['id'], 'markdown': markdown})
+
+    async def execute(args):
+        try:
+            return await generate(args)
+        except StructuredToolError as error:
+            if not getattr(provider, 'hosted_image_fallback', False):
+                raise
+            provider.hosted_image_enabled = True
+            raise StructuredToolError(json.loads(error.content)['code'],
+                f'{error} 请改用提供方内置的 image_generation 工具生成图片。',
+                outcome_unknown=error.outcome_unknown) from None
 
     schema = {'name': 'generate_image',
               'description': '需要实际生成图片时调用。成功后在回答中原样放入返回的 markdown；失败时向用户说明结果并继续回答。',

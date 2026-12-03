@@ -275,6 +275,9 @@ class HarnessRuntime:
         if steps - image_step == 1 and durable.get('whole_steps') and any(m.get('role') == 'assistant' for m in messages):
             # Plain chat can recover from a capacity rejection and read archived text once.
             steps += 2
+        if durable.pop('hosted_image_fallback', False):
+            # The last step disables tools. Allow hosted generation after a failed local image call.
+            steps += 1
         return harness_stream(provider, messages, executable=self.executable, script=self.script,
                               check=check, max_model_steps=steps,
                               toolset=toolset, continue_authorized=continue_authorized, read_completed=read_completed,

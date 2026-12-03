@@ -28,6 +28,7 @@ class StudyRoomViewModelTest {
         val run = RoomRun("r", "running", JsonObject().apply { addProperty("response_message_id", "a") })
         var question = RoomMessage("u", "user", "为什么？", "", "complete", JsonObject())
         var answer = RoomMessage("a", "assistant", "原回答", "", "complete", JsonObject().apply { addProperty("parent_message_id", "u") })
+        var laterMessages = emptyList<RoomMessage>()
         var active: RoomRun? = null
         val events = Channel<RunEvent>(Channel.UNLIMITED)
         var sentOptions: JsonObject? = null
@@ -40,7 +41,7 @@ class StudyRoomViewModelTest {
         val attempts = mutableListOf<String>()
         override suspend fun getConversation(id: String): ConversationDetail {
             reads++
-            return ConversationDetail(conv, listOf(question, answer), active, JsonObject())
+            return ConversationDetail(conv, listOf(question, answer) + laterMessages, active, JsonObject())
         }
         var preferences: suspend () -> JsonObject = { fields("mode" to "off") }
         var selection: suspend () -> JsonObject = {
@@ -262,7 +263,47 @@ class StudyRoomViewModelTest {
         assertEquals("为什么？", api.question.content)
         assertEquals("未发送", vm.state.value.draft)
         assertEquals(1, vm.state.value.messages.count { it.role == "user" })
-        assertEquals(0, vm.state.value.pinTurnNonce)
+        assertEquals(1, vm.state.value.pinTurnNonce)
+    }
+
+    @Test fun regeneratingEarlierAnswerPinsItsQuestionOnTheNewPath() = runTest {
+        val laterQuestion = api.question.copy(id = "u2", fields = fields("parent_message_id" to "a"))
+        val laterAnswer = api.answer.copy(id = "a2", fields = fields("parent_message_id" to "u2"))
+        api.laterMessages = listOf(laterQuestion, laterAnswer)
+        api.selection = { fields("leaf_id" to "a2") }
+        val vm = room(backgroundScope)
+        runCurrent()
+        assertEquals(4, vm.state.value.messages.size)
+        vm.regenerate("a")
+        assertEquals("u", vm.state.value.messages.last { it.role == "user" }.id)
+        assertEquals(1, vm.state.value.pinTurnNonce)
+        runCurrent()
+        assertEquals("a", api.retryOf)
+    }
+
+    @Test fun nextTurnConfigurationWaitsForAcceptanceAndLeavesCurrentStreamActive() = runTest {
+        val vm = room(backgroundScope)
+        runCurrent()
+        vm.edit("开始")
+        vm.send()
+        val queued = vm.state.value
+        assertTrue(queued.busy)
+        assertTrue(queued.canConfigure(true))
+        assertFalse(queued.canConfigure(false))
+        val writes = RoomSettingWrites()
+        val applied = mutableListOf<String>()
+        for (setting in listOf("model", "reasoning", "search")) {
+            writes.enqueue(backgroundScope) {
+                vm.awaitRunSubmission()
+                applied += setting
+            }
+        }
+        assertTrue(applied.isEmpty())
+        runCurrent()
+        assertEquals(listOf("model", "reasoning", "search"), applied)
+        assertTrue(vm.state.value.busy)
+        assertEquals(api.run.id, vm.state.value.runId)
+        assertEquals(0, api.cancels)
     }
 
     @Test fun uncertainSubmissionRetriesSameKeyAndKeepsEditedDraft() = runTest {

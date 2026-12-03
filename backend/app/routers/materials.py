@@ -3,7 +3,7 @@ import json
 from urllib.parse import unquote, quote
 from pathlib import PurePath
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -134,12 +134,14 @@ async def upload_material(scope_kind: ScopeKind, scope_id: str, request: Request
 
 @router.get('/{scope_kind}/{scope_id}/versions/{version_id}/preview/{page_number}')
 async def material_preview(scope_kind: ScopeKind, scope_id: str, version_id: str, page_number: int,
-                           request: Request, identity=Depends(current_identity)):
+                           request: Request, max_edge: int | None = Query(None, ge=64, le=4096),
+                           identity=Depends(current_identity)):
     try:
         service = request.app.state.materials
         with service.lock:
             original = service.original(identity, scope_kind, scope_id, version_id)
-        raw, media_type = await run_in_threadpool(render_material_page, original['content'], original['media_type'], page_number)
+        raw, media_type = await run_in_threadpool(render_material_page, original['content'], original['media_type'],
+                                                 page_number, max_edge)
         with service.lock:
             service.original(identity, scope_kind, scope_id, version_id)
         return Response(raw, media_type=media_type, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})

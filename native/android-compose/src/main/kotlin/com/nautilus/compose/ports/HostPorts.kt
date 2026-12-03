@@ -65,7 +65,12 @@ interface HostVoicePort {
 }
 
 enum class FileKind { Camera, Photos, Document }
-data class PickedFile(val name: String, val openStream: () -> java.io.InputStream)
+data class PickedFile(
+    val name: String, val openStream: () -> java.io.InputStream, val sizeBytes: Long = -1L,
+    val previewUri: String? = null, val isImage: Boolean = false,
+) {
+    constructor(name: String, openStream: () -> java.io.InputStream) : this(name, openStream, -1L)
+}
 interface HostFilePort {
     suspend fun select(kind: FileKind, consume: suspend (PickedFile) -> Unit)
 }

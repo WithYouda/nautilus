@@ -76,9 +76,10 @@ internal fun materialPreviewUrl(convId: String, id: String): String {
 
 @Composable internal fun ZoomableImage(
     url: String, alt: String, modifier: Modifier, crop: Boolean = false, pagePreview: Boolean = false,
+    materialThumbnail: Boolean = false,
 ) {
     var expanded by remember(url) { mutableStateOf(false) }
-    RoomImage(url, alt, modifier.clickable { expanded = true }, crop = crop)
+    RoomImage(if (materialThumbnail) "$url?max_edge=320" else url, alt, modifier.clickable { expanded = true }, crop = crop)
     if (expanded) {
         val model = LocalPictureRoom.current
         val room by model.state.collectAsState()

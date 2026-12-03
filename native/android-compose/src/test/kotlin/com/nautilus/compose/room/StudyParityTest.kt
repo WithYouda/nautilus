@@ -22,6 +22,17 @@ class StudyParityTest {
             assertEquals(mapOf("常用" to listOf(a)), modelPickerGroups(rows, query))
     }
 
+    @Test fun externalSearchParametersPreserveSchemaTypesAndClearToDefault() {
+        val age = JsonParser.parseString("""{"type":"integer","minimum":-1,"maximum":720}""").asJsonObject
+        assertTrue(parseSearchParameter(age, "720")!!.asJsonPrimitive.isNumber)
+        assertNull(parseSearchParameter(age, "721"))
+        assertNull(parseSearchParameter(age, "1.5"))
+        assertTrue(parseSearchParameter(age, "")!!.isJsonNull)
+        val sources = JsonParser.parseString("""{"type":"array","items":{"type":"string","enum":["web","news"]}}""").asJsonObject
+        assertEquals(listOf("web", "news"), parseSearchParameter(sources, " web,\nnews ")!!.asJsonArray.map { it.asString })
+        assertNull(parseSearchParameter(sources, "unsupported"))
+    }
+
     @Test fun reasoningSheetSavesRepeatedAdjustmentsInOrder() = kotlinx.coroutines.test.runTest {
         val writes = RoomSettingWrites()
         val firstSave = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -35,6 +46,14 @@ class StudyParityTest {
         testScheduler.advanceUntilIdle()
         assertFalse(writes.saving)
         assertEquals(listOf("low", "high", "medium"), applied)
+    }
+
+    @Test fun hostedImagePromptWaitsOnlyWhileRunningWithoutPromptText() {
+        assertTrue(waitingForImagePrompt("generate_image", "running", null, null))
+        assertFalse(waitingForImagePrompt("generate_image", "running", null, "返回的提示词"))
+        assertFalse(waitingForImagePrompt("generate_image", "running", "原始提示词", null))
+        assertFalse(waitingForImagePrompt("generate_image", "failed", null, null))
+        assertFalse(waitingForImagePrompt("search_web", "running", null, null))
     }
 
     @Test fun parsesInlineMathAndAllMatrixDelimiters() {
@@ -67,7 +86,7 @@ class StudyParityTest {
 
     @Test fun everyToolbarGlyphHasDrawableGeometry() {
         val icons = StudyIcons::class.java.methods.filter { it.returnType == ImageVector::class.java }
-        assertEquals(61,icons.size)
+        assertEquals(65,icons.size)
         for (getter in icons) {
             val vector = getter.invoke(StudyIcons) as ImageVector
             assertEquals(24f,vector.viewportWidth,0f)

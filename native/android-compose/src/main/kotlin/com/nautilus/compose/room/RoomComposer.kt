@@ -16,6 +16,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
+import com.google.gson.JsonElement
+import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.nautilus.compose.data.GatewayHttpException
 import com.nautilus.compose.ports.*
@@ -25,6 +27,10 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal val LocalOpenSearchSettings = staticCompositionLocalOf<() -> Unit> { error("Missing settings navigation") }
+
+internal fun RoomState.canConfigure(visible: Boolean) = visible && ready && error == null
+
 private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, Clock }
 
 // A second reasoning tick can arrive while the previous choice is still being saved.
@@ -32,6 +38,8 @@ internal class RoomSettingWrites {
     private val mutex = Mutex()
     private var pending by mutableIntStateOf(0)
     val saving get() = pending > 0
+
+    suspend fun bindAttachment(action: suspend () -> Unit) = mutex.withLock { action() }
 
     fun enqueue(scope: CoroutineScope, action: suspend () -> Unit) {
         pending++
@@ -58,6 +66,8 @@ internal class RoomSettingWrites {
     var versions by remember(api,state.id) { mutableStateOf<List<JsonObject>?>(if (state.id == null) emptyList() else null) }
     var versionsRefresh by remember(api,model) { mutableIntStateOf(0) }
     val writes = remember(model) { RoomSettingWrites() }
+    val openSearchSettings = LocalOpenSearchSettings.current
+    val uploadingAttachments = remember(model) { mutableStateListOf<PickedFile>() }
     val saving = writes.saving
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -100,18 +110,20 @@ internal class RoomSettingWrites {
         }
     }
     val selected = state.selectionState?.obj("source_scope")?.strings("version_ids").orEmpty()
-    val enabled = visible && state.ready && !state.busy && !saving && state.error == null
+    val canConfigure = state.canConfigure(visible)
+    val enabled = canConfigure && !state.busy && !saving && uploadingAttachments.isEmpty()
     val voice = remember(mic,model) { StudyVoice(mic,scope,model::edit,model::send) }
     val voiceState by voice.state.collectAsState()
     LaunchedEffect(voice) { mic.events.collect(voice::receive) }
     LaunchedEffect(enabled) { if (!enabled) voice.cancel() }
     DisposableEffect(voice) { onDispose { voice.cancel() } }
-    fun work(close: Boolean = true, queue: Boolean = false, action: suspend () -> Unit) {
-        if (!visible || !state.ready || state.busy || state.error != null || (!queue && writes.saving)) return
+    fun work(close: Boolean = true, queue: Boolean = false, allowWhileBusy: Boolean = false, action: suspend () -> Unit) {
+        if (!canConfigure || (!allowWhileBusy && state.busy) || (!queue && writes.saving)) return
         voice.cancel()
         writes.enqueue(scope) {
             error = null
             try {
+                if (allowWhileBusy) model.awaitRunSubmission()
                 action()
                 if (close) panel = null
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
@@ -121,7 +133,10 @@ internal class RoomSettingWrites {
                     e is SecurityException -> "未取得读取权限，请重选"
                     else -> "操作未完成，请重试"
                 }
-                if (e is GatewayHttpException && e.status == 409) { model.refresh(); reload++ }
+                if (e is GatewayHttpException && e.status == 409) {
+                    if (!model.state.value.busy) model.refresh()
+                    reload++
+                }
             }
         }
     }
@@ -133,16 +148,43 @@ internal class RoomSettingWrites {
     }
     fun pick(kind: FileKind) {
         panel = null
-        work {
-            files.select(kind) { file ->
-                val id = model.ensureId()
-                val v = api.upload(id,file)
-                model.attachment(v["id"].asString,v.stringOrNull("title") ?: file.name,pending = true)
-                versions = listOf(v) + versions.orEmpty().filter { it.stringOrNull("id") != v.stringOrNull("id") }
-                versionsRefresh++
-                setMaterial(id,v,true,true)
+        voice.cancel()
+        scope.launch {
+            error = null
+            try {
+                files.select(kind) { file ->
+                    uploadingAttachments.add(file)
+                    try {
+                        val id = model.ensureId()
+                        val version = withContext(Dispatchers.IO) { api.upload(id, file) }
+                        val versionId = version["id"].asString
+                        versions = listOf(version) + versions.orEmpty().filterNot { it.stringOrNull("id") == versionId }
+                        writes.bindAttachment {
+                            try {
+                                setMaterial(id, version, true, true)
+                            } catch (e: Exception) {
+                                model.attachment(versionId, version.stringOrNull("title") ?: file.name, pending = true)
+                                throw e
+                            }
+                        }
+                        versionsRefresh++
+                    } finally {
+                        uploadingAttachments.remove(file)
+                    }
+                }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                error = when {
+                    model.state.value.unselectedAttachments.isNotEmpty() -> "文件已上传，点附件即可加入本次消息"
+                    e is SecurityException -> "未取得读取权限，请重选"
+                    else -> "附件未能加入，请重试"
+                }
             }
         }
+    }
+    fun setSearch(choice: JsonElement) = work(close = false, allowWhileBusy = true) {
+        val id = model.ensureId()
+        val snapshot = gateway.getSelection(id)
+        model.selected(api.selection(id, "search_override", choice, snapshot))
     }
     val clock = rememberRoomClock(gateway, onStarted = { panel = null }, onError = { panel = Panel.Clock })
     val shape = RoundedCornerShape(5.dp,5.dp,28.dp,28.dp)
@@ -164,8 +206,20 @@ internal class RoomSettingWrites {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp,vertical = 5.dp)) {
                 if (error != null) Text(error.orEmpty()+" · 重试",Modifier.clickable { reload++; error = null },color = c.red,fontSize = 13.sp)
                 if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.attachments.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+                if (state.attachments.isNotEmpty() || uploadingAttachments.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for (file in uploadingAttachments) {
+                        Row(Modifier.clip(RoundedCornerShape(9.dp)).background(c.surface).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                                if (file.previewUri != null) coil3.compose.AsyncImage(file.previewUri, null, Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                else Icon(if (file.isImage) StudyIcons.Image else StudyIcons.FileText, null, Modifier.size(16.dp))
+                                CircularProgressIndicator(Modifier.size(14.dp), color = c.blue, strokeWidth = 1.5.dp)
+                            }
+                            Text(file.name, Modifier.widthIn(max = 150.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                        }
+                    }
                     for ((id,label) in state.attachments) {
                         val v = versions.orEmpty().firstOrNull { it.stringOrNull("id") == id }
                         val pending = id in state.unselectedAttachments
@@ -175,7 +229,7 @@ internal class RoomSettingWrites {
                                 work(false) { setMaterial(model.ensureId(),item,true,true) }
                             }.padding(start = 7.dp),verticalAlignment = Alignment.CenterVertically) {
                                 if (v?.obj("attachment")?.stringOrNull("kind") == "image")
-                                    RoomImage("/api/materials/conversation/"+state.id+"/versions/"+id+"/preview/1","",Modifier.size(26.dp))
+                                    RoomImage("/api/materials/conversation/"+state.id+"/versions/"+id+"/preview/1?max_edge=320","",Modifier.size(26.dp))
                                 else Icon(StudyIcons.FileText,null,Modifier.size(16.dp))
                                 Text((if (pending) "点此加入 · " else "")+(v?.stringOrNull("title") ?: label),maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,modifier = Modifier.widthIn(max = 150.dp),fontSize = 12.sp)
@@ -206,11 +260,11 @@ internal class RoomSettingWrites {
                         if (previous != null && previous != modelId) { turn.snapTo(0f); turn.animateTo(360f,tween(450)) }
                         previous = modelId
                     }
-                    Box(Modifier.size(34.dp).clickable(enabled) { show(Panel.Model) }.semantics { contentDescription = "选择模型" },
+                    Box(Modifier.size(34.dp).clickable(canConfigure) { show(Panel.Model) }.semantics { contentDescription = "选择模型" },
                         contentAlignment = Alignment.Center) {
                         StaticBrandIcon(modelId,Modifier.size(21.dp).graphicsLayer { rotationY = turn.value })
                     }
-                    Box(Modifier.size(34.dp).clickable(enabled) { show(Panel.Reasoning) }.semantics { contentDescription = "思考强度" },
+                    Box(Modifier.size(34.dp).clickable(canConfigure) { show(Panel.Reasoning) }.semantics { contentDescription = "思考强度" },
                         contentAlignment = Alignment.Center) { ReasoningDial(effective?.obj("reasoning")) }
                     ClockToolbar(clock) { show(Panel.Clock) }
                     Spacer(Modifier.weight(1f))
@@ -221,7 +275,8 @@ internal class RoomSettingWrites {
                         if (voiceState.phase in setOf(VoicePhase.Starting,VoicePhase.Listening)) voice.stop() else voice.start(state.draft)
                     },contentAlignment = Alignment.Center) { Icon(StudyIcons.Mic,"语音输入",Modifier.size(16.dp),tint = c.blue) }
                     val canSend = visible && (state.busy || enabled && state.unselectedAttachments.isEmpty() && state.draft.isNotBlank())
-                    val interrupt = state.busy && state.draft.isNotBlank() && state.runId != null
+                    val interrupt = state.busy && state.draft.isNotBlank() && state.runId != null &&
+                        !saving && uploadingAttachments.isEmpty() && state.unselectedAttachments.isEmpty()
                     val color = if (interrupt) Color(0xFFD73520) else if (session.isNight) Color(0xFF66A3D2) else Color(0xFF203445)
                     Box(Modifier.size(34.dp).alpha(if (canSend) 1f else .48f).clip(CircleShape).background(color).clickable(canSend) {
                         voice.cancel()
@@ -249,7 +304,7 @@ internal class RoomSettingWrites {
                         }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp),color = c.line)
                         PlusRow(when (chosen?.stringOrNull("mode")) { "native" -> StudyIcons.Sparkles; "external" -> StudyIcons.Globe2; else -> StudyIcons.Search },
-                            "联网搜索",serviceName ?: searchLabel(chosen?.stringOrNull("mode")),enabled) { show(Panel.Search) }
+                            "联网搜索",serviceName ?: searchLabel(chosen?.stringOrNull("mode")),canConfigure) { show(Panel.Search) }
                         PlusRow(StudyIcons.Files,"对话资料",if (selected.isEmpty()) "0 份" else "已选 ${selected.size} 份",enabled) { show(Panel.Materials) }
                         PlusRow(StudyIcons.History,"已上传附件","",enabled) { show(Panel.Uploaded) }
                     }
@@ -258,11 +313,11 @@ internal class RoomSettingWrites {
             Panel.Model -> RoomModelPicker(catalog, config, saving, { panel = null }, {
                 panel = null
                 openProviders()
-            }) { provider,id -> work {
+            }) { provider,id -> work(allowWhileBusy = true) {
                 val conv = model.ensureId()
                 api.model(conv,provider,id, config?.takeIf { it.stringOrNull("scope_id") == conv } ?: api.config(conv)); model.markChanged(); reload++
             } }
-            Panel.Reasoning -> ReasoningSheet(effective,state.busy,{ panel = null }) { choice,asDefault -> work(close = false, queue = true) {
+            Panel.Reasoning -> ReasoningSheet(effective,false,{ panel = null }) { choice,asDefault -> work(close = false, queue = true, allowWhileBusy = true) {
                 val conv = model.ensureId()
                 val current = api.config(conv)
                 check(listOf("provider_profile_id", "provider_model_id").all {
@@ -270,10 +325,9 @@ internal class RoomSettingWrites {
                 })
                 api.reasoning(conv,current,choice,asDefault); model.markChanged(); reload++
             } }
-            Panel.Search -> SearchModeSheet(api,chosen,effective,saving,{ panel = null }) { choice -> work {
-                val id = model.ensureId(); val snapshot = model.state.value.selectionState ?: gateway.getSelection(id)
-                model.selected(api.selection(id,"search_override",choice,snapshot))
-            } }
+            Panel.Search -> SearchModeSheet(api, chosen, effective, saving, state.selectionState?.obj("search_override") != null,
+                { panel = null }, { panel = null; model.flushDraft(); openSearchSettings() },
+                { setSearch(JsonNull.INSTANCE) }, ::setSearch)
             Panel.Materials, Panel.Uploaded -> {
                 val uploaded = panel == Panel.Uploaded
                 val items = remember(versions,uploaded) {

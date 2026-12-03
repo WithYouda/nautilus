@@ -25,7 +25,7 @@ import java.util.Locale
     Box(Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).clickable(enabled = enabled,onClick = action),
         contentAlignment = Alignment.Center) { Icon(icon,label,Modifier.size(iconSize),tint = color.copy(alpha = if (enabled) 1f else .45f)) }
 }
-@Composable internal fun ReplyActions(message: RoomMessage,latest: Boolean,retry: () -> Unit,copy: (String) -> Unit,
+@Composable internal fun ReplyActions(message: RoomMessage,canRegenerate: Boolean,retry: () -> Unit,copy: (String) -> Unit,
                                       canBranch: Boolean, createBranch: () -> Unit) {
     val c = LocalNautilusColors.current
     val hits = remember(message) { processRows(message).flatMap { it.obj("result")?.rows("items").orEmpty() }.distinctBy { it.stringOrNull("url") } }
@@ -36,7 +36,7 @@ import java.util.Locale
     var materials by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         CopyAction(cleanResponse(message.content),copy)
-        if (latest) CompactAction(StudyIcons.RefreshCw,"重新生成",action = retry)
+        if (canRegenerate) CompactAction(StudyIcons.RefreshCw,"重新生成",action = retry)
         CompactAction(StudyIcons.GitBranch,"创建分支",canBranch,action = createBranch)
         Box {
             CompactAction(StudyIcons.CircleAlert,"回答信息",iconSize = 18.dp) { info = true }
@@ -104,7 +104,7 @@ import java.util.Locale
                 ) {
                     if (visual && !unavailable && convId != null && id != null) {
                         ZoomableImage(materialPreviewUrl(convId, id), title, Modifier.size(68.dp).clip(RoundedCornerShape(8.dp)),
-                            crop = true, pagePreview = kind != "image")
+                            crop = true, materialThumbnail = true, pagePreview = kind != "image")
                     } else {
                         Box(Modifier.size(52.dp).background(c.card, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                             Icon(StudyIcons.FileText, null, Modifier.size(20.dp), tint = c.blue)

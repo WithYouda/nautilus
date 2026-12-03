@@ -5,9 +5,11 @@ import sqlite3
 import threading
 import time
 from contextlib import closing
+from io import BytesIO
 
 import httpx
 import pytest
+from PIL import Image
 
 from app.learning_production import create_learning_backup, restore_learning_backup, upgrade_learning_database, ProductionLearningDatabaseError
 from app.materials import MaterialService
@@ -70,6 +72,32 @@ def wait_job(client, path):
 
 def ocr_response(text):
     return httpx.Response(200, json={'choices': [{'message': {'content': text}, 'finish_reason': 'stop'}]})
+
+
+@pytest.mark.parametrize('name,raw,full_size,thumb_size,thumb_format', [
+    ('photo.jpg', image_bytes('JPEG', size=(320, 160), orientation=6), (160, 320), (32, 64), 'JPEG'),
+    ('alpha.png', image_bytes(size=(48, 32), mode='RGBA', color=(240, 20, 10, 80)), (48, 32), (48, 32), 'PNG'),
+    ('sheet.pdf', pdf_bytes('page'), (240, 160), (64, 43), 'JPEG'),
+], ids=['oriented-jpeg', 'small-transparent-png', 'pdf'])
+def test_preview_thumbnail_preserves_full_page_and_original(tmp_path, name, raw, full_size, thumb_size, thumb_format):
+    with make_client(tmp_path, lambda _: pytest.fail('preview must be local')) as client:
+        _, _, base = setup(client)
+        saved = upload(client, base, raw, name)
+        version_path = f'{base}/versions/{saved["id"]}'
+        path = version_path + '/preview/1'
+        for max_edge in (63, 4097):
+            assert client.get(path, params={'max_edge': max_edge}).status_code == 422
+        thumb = client.get(path, params={'max_edge': 64})
+        assert thumb.status_code == 200
+        assert thumb.headers['content-type'] == Image.MIME[thumb_format]
+        with Image.open(BytesIO(thumb.content)) as image:
+            assert (image.format, image.size) == (thumb_format, thumb_size)
+            if name == 'alpha.png':
+                assert image.getpixel((0, 0))[3] == 80
+        full = client.get(path)
+        with Image.open(BytesIO(full.content)) as image:
+            assert (image.format, image.size) == ('PNG', full_size)
+        assert client.get(version_path + '/original').content == raw
 
 
 def test_upload_keeps_original_and_direct_image_requires_explicit_model_capability(tmp_path):

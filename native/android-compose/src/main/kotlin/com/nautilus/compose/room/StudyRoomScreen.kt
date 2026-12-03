@@ -106,7 +106,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                                 if (index == userIndex) userPx = it.height
                                 if (index == userIndex + 1) answerPx = it.height
                             }.padding(vertical = 8.dp)) {
-                                MessageCard(m, index == count - 1 && !state.busy && state.ready, model::regenerate, copy,
+                                MessageCard(m, !state.busy && state.ready && state.error == null, { model.regenerate(m.id) }, copy,
                                     state.ready && !branching && !state.busy && state.error == null, { fork(m) })
                                 if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
                             }
@@ -185,7 +185,7 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
 }
 
 @Composable
-private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit, copy: (String) -> Unit,
+private fun MessageCard(message: RoomMessage, canRegenerate: Boolean, retry: () -> Unit, copy: (String) -> Unit,
                         canBranch: Boolean, createBranch: () -> Unit) {
     val c = LocalNautilusColors.current
     if (message.role == "user") {
@@ -207,9 +207,16 @@ private fun MessageCard(message: RoomMessage, latest: Boolean, retry: () -> Unit
         if (message.showsActions) {
             when (message.status) {
                 "failed" -> Text("这次回答未能完成。", color = c.red)
-                "canceled", "interrupted" -> Text("生成已停止。", color = c.muted)
+                "canceled", "interrupted" -> Row(
+                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(StudyIcons.Hand, null, Modifier.size(17.dp), tint = c.red)
+                    Text("生成已停止", color = c.red, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
-            ReplyActions(message, latest, retry, copy, canBranch, createBranch)
+            ReplyActions(message, canRegenerate, retry, copy, canBranch, createBranch)
         }
     }
 }

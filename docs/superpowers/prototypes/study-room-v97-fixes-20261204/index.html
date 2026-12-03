@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · v97 六项交互与原版联网搜索预览</title>
+<link rel="icon" href="data:," />
+<script type="module" src="./study-thinking-motion.js"></script>
+<style>
+:root {
+  --studio-bg: #eef2f6;
+  --studio-card: #ffffff;
+  --studio-border: #d8e1e8;
+  --studio-ink: #172b3a;
+  --studio-muted: #5a7082;
+  --read-font: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "MiSans", "Noto Sans SC", system-ui, sans-serif;
+  --mono-font: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--studio-bg);
+  color: var(--studio-ink);
+  font-family: var(--ui-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== Top Review Bar ===== */
+.studio-bar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  padding: 10px 18px;
+  background: rgba(255,255,255,0.94);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--studio-border);
+}
+.studio-brand {
+  display: flex; align-items: center; gap: 9px;
+  font-weight: 700; font-size: 14.5px; color: #163246;
+  margin-right: 4px;
+}
+.studio-slash {
+  display: inline-block; width: 4px; height: 16px;
+  background: #d93829; transform: skewX(-16deg); border-radius: 1px;
+}
+.seg-group {
+  display: inline-flex; padding: 3px; border-radius: 10px;
+  background: #e6edf3; gap: 2px;
+}
+.seg-btn {
+  border: 0; background: transparent; color: #476072;
+  font: 600 12.5px/1.2 var(--ui-font);
+  padding: 6px 11px; border-radius: 7px; cursor: pointer;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+  white-space: nowrap;
+}
+.seg-btn.is-active {
+  background: #fff; color: #163246;
+  box-shadow: 0 1px 3px rgba(22,50,70,0.12);
+}
+.pill-btn {
+  border: 1px solid #cbd7e0; background: #fff; color: #1f3c52;
+  font: 600 12.5px/1.2 var(--ui-font);
+  padding: 6px 11px; border-radius: 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.pill-btn:hover { background: #f3f7fa; border-color: #9fb5c5; }
+.pill-btn.is-primary { background: #214a66; color: #fff; border-color: #214a66; }
+
+/* ===== Main Split Layout ===== */
+.studio-main {
+  max-width: 1280px; margin: 0 auto;
+  padding: 20px 20px 36px;
+  display: grid; grid-template-columns: 413px minmax(0, 1fr);
+  gap: 24px; align-items: start;
+}
+@media (max-width: 960px) {
+  .studio-main { grid-template-columns: 1fr; justify-items: center; }
+}
+
+/* ===== Phone Bezel (393x852) ===== */
+.phone-shell {
+  width: 413px; padding: 10px;
+  background: #141b24; border-radius: 44px;
+  box-shadow: 0 22px 54px rgba(15, 29, 44, 0.24), 0 0 0 1px rgba(255,255,255,0.08) inset;
+}
+.phone-frame {
+  --bg: #ffffff;
+  --surface: #f4f7f9;
+  --card: #ffffff;
+  --ink: #193348;
+  --ink-2: #435c6e;
+  --muted: #5d7384;
+  --line: #dfe7ec;
+  --line-soft: #e8edf0;
+  --blue: #285675;
+  --blue-soft: rgba(40, 86, 117, 0.09);
+  --red: #c03c2b;
+  --red-soft: #fef2f1;
+  --red-border: #f3c4be;
+  --green: #157a4c;
+  --green-soft: #effaf4;
+  --green-border: #bce6ce;
+  --axis-line: #d7e1e6;
+  --scrim: rgba(15, 26, 38, 0.42);
+  --code-bg: #f6f9fb;
+  --code-border: #dde6ec;
+  /* Original SearchControls.tsx / search.css tokens */
+  --search-red: #d73520;
+  --search-blue: #397cb7;
+  --search-blend: #7a617d;
+  --search-selected: linear-gradient(110deg, #fff8f5, #f6f7fd 85%);
+  --search-selected-border: #d7cddd;
+  --search-track: #f3f6fa;
+  --search-track-border: #edf1f7;
+  --search-hero-bg: linear-gradient(108deg, #eef4ff, #f0edfa);
+  --search-hero-border: #dce3f1;
+  --search-card-border: #e1e9f3;
+
+  position: relative;
+  width: 393px; height: 852px;
+  border-radius: 34px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex; flex-direction: column;
+  user-select: none;
+}
+.phone-frame[data-theme="night"] {
+  --bg: #0f1722;
+  --surface: #182536;
+  --card: #172333;
+  --ink: #eef3f8;
+  --ink-2: #c6d3df;
+  --muted: #93a7ba;
+  --line: rgba(255,255,255,0.12);
+  --line-soft: rgba(255,255,255,0.08);
+  --blue: #8fc6eb;
+  --blue-soft: rgba(143, 198, 235, 0.13);
+  --red: #ff8a76;
+  --red-soft: rgba(235, 77, 61, 0.14);
+  --red-border: rgba(255, 138, 118, 0.34);
+  --green: #5ce0a0;
+  --green-soft: rgba(34, 197, 94, 0.12);
+  --green-border: rgba(92, 224, 160, 0.28);
+  --axis-line: rgba(143, 198, 235, 0.24);
+  --scrim: rgba(4, 8, 14, 0.62);
+  --code-bg: #121c2a;
+  --code-border: rgba(255,255,255,0.10);
+  --search-blue: #8fc6eb;
+  --search-blend: #d290a0;
+  --search-selected: linear-gradient(110deg, rgba(215, 53, 32, 0.14), rgba(102, 163, 210, 0.16) 85%);
+  --search-selected-border: rgba(143, 198, 235, 0.36);
+  --search-track: #121c2a;
+  --search-track-border: rgba(255,255,255,0.09);
+  --search-hero-bg: linear-gradient(108deg, rgba(40, 86, 117, 0.28), rgba(114, 72, 108, 0.24));
+  --search-hero-border: rgba(143, 198, 235, 0.22);
+  --search-card-border: rgba(255,255,255,0.11);
+}
+.phone-frame * { scrollbar-width: none; }
+.phone-frame *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.phone-frame[data-theme="night"] img.mono-invert { filter: invert(1); }
+
+/* Status bar + Room Header */
+.status-bar {
+  height: 36px; padding: 10px 22px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  font: 600 12px/1 var(--ui-font); color: var(--ink); flex: none;
+}
+.room-header {
+  height: 46px; padding: 0 12px;
+  display: flex; align-items: center; gap: 6px;
+  border-bottom: 1px solid var(--line-soft); flex: none;
+}
+.hdr-btn {
+  width: 34px; height: 34px; border: 0; background: transparent;
+  color: var(--ink); border-radius: 10px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.hdr-btn:hover { background: var(--surface); }
+.room-title {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 15.5px/1.2 var(--ui-font); color: var(--ink);
+}
+.room-title .sl-red { color: #d93829; font-weight: 800; }
+.room-title .sl-blue { color: var(--blue); font-weight: 800; }
+
+/* Room Body */
+.room-body {
+  position: relative;
+  flex: 1; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 12px 14px 136px;
+  scroll-behavior: smooth;
+}
+.turn-block { margin-bottom: 18px; }
+.user-bubble-wrap { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.user-bubble {
+  max-width: 82%;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 rgba(192, 60, 43, 0.14);
+  font: 400 14.5px/1.62 var(--read-font);
+  color: var(--ink);
+}
+.phone-frame[data-theme="night"] .user-bubble {
+  background: #1b2a3d;
+  border-color: rgba(143, 198, 235, 0.16);
+}
+.pin-banner {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin-bottom: 8px; padding: 3px 9px; border-radius: 99px;
+  background: var(--blue-soft); color: var(--blue);
+  font: 600 11px/1.2 var(--ui-font);
+}
+
+/* Process Card */
+.study-process {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; margin: 6px 0 10px; overflow: hidden;
+  box-shadow: 0 2px 10px rgba(25, 51, 72, 0.06);
+}
+.study-process-head {
+  display: grid; grid-template-columns: 36px minmax(0,1fr) auto 14px;
+  align-items: center; gap: 7px; width: 100%; min-height: 44px;
+  padding: 4px 11px 4px 9px; border: 0; background: transparent;
+  color: var(--blue); text-align: left; cursor: pointer;
+  border-bottom: 1px solid var(--line-soft);
+}
+.study-thinking-glyph, .study-thinking-glyph > svg { display: block; width: 34px; height: 34px; }
+.study-process-title { font: 650 13.5px/1.3 var(--ui-font); }
+.study-process-title.is-live {
+  background: linear-gradient(100deg, #24475f 12%, #c03c2b 39%, #5487a6 62%, #24475f 87%);
+  background-size: 230% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: study-shimmer 2.2s linear infinite;
+}
+.phone-frame[data-theme="night"] .study-process-title.is-live {
+  background-image: linear-gradient(100deg, #c6d3df 12%, #ff8a76 39%, #8fc6eb 62%, #c6d3df 87%);
+}
+@keyframes study-shimmer { to { background-position: -230% 0; } }
+.study-process-head time { font: 500 12px/1.2 var(--ui-font); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.study-steps { padding: 4px 10px 8px; }
+.study-step-action {
+  display: grid; grid-template-columns: 21px minmax(0,1fr) auto auto auto;
+  align-items: center; gap: 6px; width: 100%; min-height: 35px;
+  border: 0; background: transparent; color: var(--ink);
+  text-align: left; cursor: pointer; padding: 0; border-radius: 5px;
+  font: 400 13.5px/1.4 var(--read-font);
+}
+.study-step-action:hover { background: var(--surface); }
+.study-step-axis { display: grid; place-items: center; color: var(--blue); }
+.step-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-time { font: 500 11.5px/1.2 var(--ui-font); font-variant-numeric: tabular-nums; color: var(--muted); }
+.mini-spin {
+  width: 12px; height: 12px; flex: none; border-radius: 50%;
+  border: 1.7px solid var(--blue-soft); border-top-color: var(--blue);
+  animation: spin .8s linear infinite; display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Answer Prose */
+.answer-prose {
+  font: 400 15px/1.74 var(--read-font); color: var(--ink);
+  margin-top: 6px;
+}
+.answer-prose p { margin: 0 0 8px; }
+
+/* ===== ISSUE #6: Centered Red Hand + Red "生成已停止" Notice ===== */
+.stopped-notice {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  width: 100%;
+  margin: 12px 0 8px;
+  padding: 6px 12px;
+  color: var(--red);
+  font: 600 13.5px/1.3 var(--ui-font);
+  letter-spacing: 0.01em;
+}
+.stopped-notice svg { flex: none; color: var(--red); }
+
+/* Reply Action Bar */
+.answer-actions { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
+.ans-act-btn {
+  width: 32px; height: 32px; border: 0; background: transparent;
+  color: var(--muted); border-radius: 8px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.ans-act-btn:hover { background: var(--surface); color: var(--ink); }
+.ans-act-btn.is-highlight { color: var(--blue); background: var(--blue-soft); }
+
+/* Dynamic Gemini Spacer for Pin-to-Top */
+.gemini-spacer { height: 0; transition: height .2s ease; }
+
+/* ===== Composer Dock + G3 Glow + Instant Attachment Chip (NO top progress bar!) ===== */
+.composer-dock {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 15;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 8px 10px 8px;
+  box-shadow: 0 6px 22px rgba(25, 51, 72, 0.11);
+  transition: box-shadow .28s ease, border-color .28s ease;
+}
+.phone-frame[data-theme="night"] .composer-dock {
+  background: rgba(23, 35, 51, 0.88);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+.composer-dock.is-streaming {
+  border-color: rgba(192, 60, 43, 0.36);
+  box-shadow: 0 0 0 1px rgba(40, 86, 117, 0.18), 0 8px 26px rgba(192, 60, 43, 0.14);
+}
+.att-strip {
+  display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 7px;
+}
+.att-chip {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 7px 4px 5px; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--line);
+  flex: none;
+}
+.att-thumb {
+  position: relative; width: 32px; height: 32px; border-radius: 7px;
+  overflow: hidden; background: linear-gradient(135deg, #d7e6f2, #f1dce0);
+  display: grid; place-items: center; flex: none;
+}
+.att-thumb-badge {
+  position: absolute; inset: 0;
+  background: rgba(15, 23, 34, 0.38);
+  display: grid; place-items: center;
+}
+.att-meta { display: grid; gap: 1px; max-width: 116px; }
+.att-name {
+  font: 600 11.5px/1.2 var(--ui-font); color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.att-sub { font: 500 10px/1.2 var(--ui-font); color: var(--muted); }
+.att-sub.is-ok { color: var(--green); }
+.att-rm {
+  width: 20px; height: 20px; border: 0; background: transparent;
+  color: var(--muted); display: grid; place-items: center; cursor: pointer;
+  transform: rotate(45deg);
+}
+
+.composer-input {
+  width: 100%; border: 0; background: transparent; outline: none;
+  color: var(--ink); font: 400 15px/1.45 var(--ui-font);
+  padding: 2px 6px 7px;
+}
+.composer-input::placeholder { color: var(--muted); }
+.composer-row { display: flex; align-items: center; gap: 5px; }
+.comp-btn {
+  width: 34px; height: 34px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--blue);
+  display: grid; place-items: center; cursor: pointer;
+  position: relative;
+}
+.comp-btn.is-pale { background: var(--blue-soft); }
+.comp-btn.is-send { background: #203445; color: #fff; }
+.phone-frame[data-theme="night"] .comp-btn.is-send { background: #66a3d2; color: #0f1722; }
+.comp-btn.is-stop { background: #203445; color: #fff; }
+.phone-frame[data-theme="night"] .comp-btn.is-stop { background: #66a3d2; color: #0f1722; }
+.comp-btn img { width: 21px; height: 21px; display: block; }
+.comp-spacer { flex: 1; }
+.live-edit-dot {
+  position: absolute; top: 3px; right: 3px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+}
+
+/* Plus Menu Popup */
+.plus-popup {
+  position: absolute; left: 10px; bottom: 10px; z-index: 26;
+  width: 244px; padding: 10px;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 20px 24px;
+  box-shadow: 0 10px 30px rgba(15, 29, 44, 0.22);
+  display: none;
+}
+.plus-popup.is-open { display: block; }
+.plus-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.plus-tile {
+  border: 0; border-radius: 13px; background: var(--surface);
+  color: var(--ink); padding: 9px 4px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font: 550 12.5px/1.2 var(--ui-font);
+}
+.plus-tile:hover { background: var(--blue-soft); }
+.plus-tile svg { color: var(--blue); }
+.plus-div { height: 1px; background: var(--line-soft); margin: 8px 0; }
+.plus-row {
+  width: 100%; border: 0; background: transparent; color: var(--ink);
+  display: flex; align-items: center; gap: 9px; padding: 8px 6px;
+  border-radius: 9px; cursor: pointer; font: 550 13.5px/1.2 var(--ui-font);
+}
+.plus-row:hover { background: var(--surface); }
+.plus-row svg { color: var(--blue); }
+.plus-row small { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* ===== Bottom Sheet System ===== */
+.sheet-backdrop {
+  position: absolute; inset: 0; z-index: 30;
+  background: var(--scrim);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  opacity: 0; pointer-events: none; transition: opacity .22s ease;
+}
+.sheet-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.sheet-panel {
+  margin: 0 8px 8px;
+  border-radius: 22px 22px 28px 28px;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 -8px 34px rgba(10, 22, 34, 0.24);
+  display: flex; flex-direction: column;
+  transform: translateY(100%);
+  transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.sheet-backdrop.is-open .sheet-panel { transform: translateY(0); }
+.sheet-panel.is-half { max-height: 62%; min-height: 42%; }
+.sheet-panel.is-model { height: 74%; }
+.sheet-handle {
+  width: 34px; height: 4px; border-radius: 99px;
+  background: var(--line); margin: 9px auto 6px; flex: none;
+}
+.sheet-handle.is-search {
+  width: 34px; height: 4px;
+  background: var(--line);
+  margin: 9px auto 6px;
+}
+.sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 18px; }
+
+/* ==========================================================================
+   ISSUE #5: 1:1 ORIGINAL WEB SEARCH SHEET (SearchControls.tsx + SearchModeArt)
+   ========================================================================== */
+.search-sheet-inner { padding: 0 20px 22px; overflow-y: auto; }
+.sp-header {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 -6px 10px;
+}
+.sp-header h2 {
+  flex: 1; margin: 0;
+  font: 640 19px/1.35 var(--ui-font); color: var(--ink);
+  letter-spacing: -0.3px;
+}
+.sp-icon-btn {
+  width: 38px; height: 38px; flex: none;
+  border: 0; border-radius: 12px; background: transparent;
+  color: var(--search-blue);
+  display: grid; place-items: center; cursor: pointer;
+}
+.sp-icon-btn.is-gear { color: var(--search-blend); }
+.sp-icon-btn:hover { background: var(--surface); }
+.sp-icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* 3-Segment Capsule */
+.sp-options {
+  display: flex; gap: 4px; padding: 4px;
+  border-radius: 17px;
+  background: var(--search-track);
+  border: 1px solid var(--search-track-border);
+}
+.sp-opt-btn {
+  flex: 1; min-height: 44px; padding: 8px 4px;
+  border: 1px solid transparent; border-radius: 12px;
+  background: transparent; color: var(--ink);
+  font: 580 13.5px/1.2 var(--ui-font);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.sp-opt-btn.is-active {
+  background: var(--search-selected);
+  border-color: var(--search-selected-border);
+  box-shadow: 0 3px 8px rgba(215, 53, 32, 0.06);
+  font-weight: 680;
+}
+
+/* Hero Banner Card with Exact Original SearchModeArt */
+.sp-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: 100px; padding: 8px 18px;
+  margin: 12px 0 16px;
+  border: 1px solid var(--search-hero-border);
+  border-radius: 12px;
+  background: var(--search-hero-bg);
+}
+.sp-hero h3 {
+  margin: 0; font: 660 23px/1.35 var(--ui-font);
+  letter-spacing: -0.6px; color: var(--ink);
+}
+.sp-hero-sub {
+  margin: 4px 0 0; font: 450 12px/1.4 var(--ui-font); color: var(--muted);
+}
+.search-mode-art { width: 92px; height: 80px; flex: none; }
+.search-model-brand { width: 58px; height: 58px; margin-inline: 14px; object-fit: contain; flex: none; }
+
+/* 3-Column Service Grid (External mode) */
+.sp-sec-title {
+  font: 620 13px/1.3 var(--ui-font); color: var(--ink);
+  margin: 0 0 11px;
+}
+.sp-service-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+.sp-service-card {
+  position: relative;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 55px; padding: 10px 6px;
+  border: 1px solid var(--search-card-border);
+  border-radius: 13px; background: var(--card); color: var(--ink);
+  cursor: pointer; transition: background .18s, border-color .18s, transform .14s;
+}
+.sp-service-card:active { transform: scale(0.97); }
+.sp-service-card.is-active {
+  border-color: var(--search-selected-border);
+  background: var(--search-selected);
+}
+.sp-service-mark {
+  display: grid; place-items: center; flex: none;
+  color: #638eb8; font: 600 20px/1 Georgia, serif;
+}
+.phone-frame[data-theme="night"] .sp-service-mark { color: #8fc6eb; }
+.sp-service-card strong { font: 580 13px/1.2 var(--ui-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-service-check {
+  position: absolute; top: 5px; right: 5px;
+  color: var(--search-blue);
+}
+
+/* Advanced Params Disclosure */
+.sp-adv {
+  margin-top: 16px; border-top: 1px solid var(--line-soft);
+}
+.sp-adv-toggle {
+  width: 100%; border: 0; background: transparent; color: var(--ink);
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 2px; cursor: pointer;
+  font: 580 13.5px/1.2 var(--ui-font);
+}
+.sp-adv-toggle .ic { color: var(--search-blend); display: grid; place-items: center; }
+.sp-adv-toggle .arr { margin-left: auto; color: var(--muted); transition: transform .2s ease; }
+.sp-adv.is-open .sp-adv-toggle .arr { transform: rotate(180deg); }
+.sp-adv-body {
+  display: none; padding: 0 2px 10px;
+  gap: 10px;
+}
+.sp-adv.is-open .sp-adv-body { display: grid; }
+.sp-field label { display: block; font: 550 12px/1.3 var(--ui-font); color: var(--muted); margin-bottom: 5px; }
+.sp-field select, .sp-field input {
+  width: 100%; height: 38px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: 450 12.5px var(--ui-font);
+}
+
+/* Tool Drawer (Astra 6.2 Prompt Pending vs Received) */
+.td-header { display: flex; align-items: flex-start; gap: 11px; padding: 4px 0 12px; border-bottom: 1px solid var(--line-soft); }
+.td-icon-badge { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); flex: none; }
+.td-icon-badge.is-succeeded { background: var(--green-soft); color: var(--green); }
+.td-title-col { flex: 1; min-width: 0; }
+.td-title-row { display: flex; align-items: center; gap: 7px; }
+.td-title { font: 700 16px/1.3 var(--ui-font); color: var(--ink); }
+.td-duration { margin-left: auto; font: 600 12px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--muted); }
+.td-sub-row { display: flex; align-items: center; gap: 7px; margin-top: 5px; }
+.td-cmd-chip { font: 550 11.5px var(--mono-font); background: var(--code-bg); border: 1px solid var(--code-border); color: var(--blue); padding: 2px 7px; border-radius: 5px; }
+.td-status-pill { display: inline-flex; align-items: center; gap: 4px; font: 650 11.5px var(--ui-font); padding: 2px 8px; border-radius: 99px; background: var(--blue-soft); color: var(--blue); border: 1px solid var(--line); }
+.td-status-pill.is-succeeded { background: var(--green-soft); color: var(--green); border-color: var(--green-border); }
+.td-section { margin-top: 13px; }
+.td-sec-label { font: 650 12px var(--ui-font); color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+.td-params-box { background: var(--code-bg); border: 1px solid var(--code-border); border-radius: 9px; overflow: hidden; }
+.td-cmd-line { padding: 7px 10px; border-bottom: 1px solid var(--code-border); font: 600 11.5px var(--mono-font); color: var(--blue); display: flex; align-items: center; gap: 6px; }
+.td-json-pre { margin: 0; padding: 9px 11px; font: 450 11.8px/1.5 var(--mono-font); color: var(--ink-2); white-space: pre-wrap; }
+.td-prompt-card { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font: 450 13px/1.58 var(--read-font); color: var(--ink); }
+.td-prompt-waiting { display: flex; align-items: center; gap: 8px; color: var(--muted); font-family: var(--ui-font); font-size: 12.5px; }
+.td-result-box { border-radius: 10px; padding: 11px 12px; border: 1px solid var(--line); background: var(--blue-soft); }
+.td-result-box.is-succeeded { background: var(--green-soft); border-color: var(--green-border); }
+.td-result-head { display: flex; align-items: center; gap: 6px; font: 700 13px var(--ui-font); color: var(--blue); margin-bottom: 5px; }
+.td-result-box.is-succeeded .td-result-head { color: var(--green); }
+.td-result-body { font: 450 12.8px/1.5 var(--ui-font); color: var(--ink); }
+
+/* Simplified Model Picker & Reasoning Sheet (for live switching while streaming!) */
+.mp-top-row { display: flex; align-items: center; gap: 8px; padding: 2px 15px 10px; flex: none; }
+.mp-search-box { flex: 1; height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line); }
+.mp-search-box input { flex: 1; border: 0; background: transparent; outline: none; color: var(--ink); font: 400 14px var(--ui-font); }
+.mp-gear-btn { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line); background: var(--card); color: var(--blue); display: grid; place-items: center; cursor: pointer; }
+.mp-row { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 11px; margin-bottom: 7px; cursor: pointer; background: var(--card); }
+.mp-row.is-active { border-color: var(--red); background: var(--red-soft); }
+.mp-row img { width: 22px; height: 22px; }
+.mp-row-name { font: 650 14px var(--ui-font); flex: 1; }
+.rs-body { padding: 0 18px 18px; }
+.rs-hero { display: flex; align-items: center; gap: 10px; }
+.rs-kicker { font: 650 15px/1.25 var(--ui-font); color: var(--ink); }
+.rs-value { font: 750 31px/1.15 var(--ui-font); color: var(--ink); margin-top: 3px; }
+.rs-ticks { display: flex; justify-content: space-between; margin: 10px -4px 12px; }
+.rs-tick { border: 0; background: transparent; padding: 5px 8px; border-radius: 7px; cursor: pointer; font: 580 12.5px var(--ui-font); color: var(--muted); }
+.rs-tick.is-active { color: var(--red); font-weight: 700; }
+.rs-default-row { display: flex; align-items: center; justify-content: space-between; padding-top: 11px; border-top: 1px solid var(--line-soft); font: 550 13.5px var(--ui-font); }
+
+/* Right Spec Panel */
+.spec-panel { display: flex; flex-direction: column; gap: 13px; }
+.spec-card {
+  background: var(--studio-card); border: 1px solid var(--studio-border);
+  border-radius: 14px; padding: 15px 17px;
+  box-shadow: 0 2px 10px rgba(23, 43, 58, 0.04);
+}
+.spec-card h2 {
+  margin: 0 0 9px; font: 700 14.5px/1.3 var(--ui-font); color: #163246;
+  display: flex; align-items: center; gap: 8px;
+}
+.spec-badge { font: 650 11px var(--ui-font); padding: 2px 7px; border-radius: 99px; background: #e6eff6; color: #245373; }
+.spec-badge.is-red { background: #fdecea; color: #b83324; }
+.spec-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.spec-item { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; font: 450 12.8px/1.55 var(--ui-font); color: #364e60; }
+.spec-item strong { color: #172b3a; }
+.spec-item code { font: 550 11.5px var(--mono-font); background: #eff4f8; color: #1e4d6c; padding: 1px 5px; border-radius: 4px; }
+.quick-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.quick-chip {
+  border: 1px solid #cedae3; background: #f8fbfd; color: #1f425a;
+  font: 600 12px var(--ui-font); padding: 6px 10px; border-radius: 8px; cursor: pointer;
+}
+.quick-chip:hover { background: #eaf2f8; border-color: #93b2c7; }
+.quick-chip.is-red { border-color: #f0b8b1; background: #fff6f5; color: #b53223; }
+</style>
+</head>
+<body>
+
+<header class="studio-bar">
+  <div class="studio-brand"><span class="studio-slash"></span>学海无涯 · v97 六项优化预览</div>
+  <div class="seg-group" id="sceneTabs">
+    <button class="seg-btn is-active" data-scene="room">1. 重新生成置顶 / 停止态 / 生成中切模</button>
+    <button class="seg-btn" data-scene="search">2. 原版联网搜索抽屉</button>
+    <button class="seg-btn" data-scene="upload">3. 选图瞬时上屏（无顶条阻塞）</button>
+  </div>
+  <div class="seg-group" id="themeTabs">
+    <button class="seg-btn is-active" data-theme="day">白天</button>
+    <button class="seg-btn" data-theme="night">黑夜</button>
+  </div>
+  <button class="pill-btn is-primary" id="btnTriggerRegen">↻ 演示重新生成置顶</button>
+  <button class="pill-btn" id="btnTriggerStop">✋ 演示红色手掌停止态</button>
+</header>
+
+<main class="studio-main">
+  <!-- 393 x 852 Mobile Frame -->
+  <div class="phone-shell">
+    <div class="phone-frame" id="phone" data-theme="day">
+      <div class="status-bar"><span>01:32</span><span>5G · 92%</span></div>
+      <div class="room-header">
+        <button class="hdr-btn" id="hdrBack" aria-label="返回"></button>
+        <div class="room-title">
+          <span class="sl-red">/</span>
+          <span>大模型开山论文辨析</span>
+          <span class="sl-blue">/</span>
+        </div>
+        <button class="hdr-btn" id="hdrMore" aria-label="更多"></button>
+      </div>
+
+      <div class="room-body" id="roomBody"></div>
+
+      <!-- Plus Popup -->
+      <div class="plus-popup" id="plusPopup">
+        <div class="plus-tiles">
+          <button class="plus-tile" id="tileCamera"></button>
+          <button class="plus-tile" id="tilePhoto"></button>
+          <button class="plus-tile" id="tileFile"></button>
+        </div>
+        <div class="plus-div"></div>
+        <button class="plus-row" id="plusSearch"></button>
+        <button class="plus-row" id="plusMaterials"></button>
+        <button class="plus-row" id="plusUploaded"></button>
+      </div>
+
+      <!-- Composer Dock (NO LinearProgressIndicator at top!) -->
+      <div class="composer-dock" id="composerDock">
+        <div class="att-strip" id="attStrip" hidden></div>
+        <input class="composer-input" type="text" placeholder="输入消息" />
+        <div class="composer-row">
+          <button class="comp-btn is-pale" id="btnPlus" title="更多工具"></button>
+          <button class="comp-btn" id="btnModel" title="切换下一条回答的模型（生成中也可直接点！）">
+            <img id="btnModelImg" src="./model-icons/openai.svg" class="mono-invert" alt="" />
+          </button>
+          <button class="comp-btn" id="btnReason" title="调节思考强度（生成中也可直接点！）"></button>
+          <button class="comp-btn" id="btnClock" title="计时器"></button>
+          <div class="comp-spacer"></div>
+          <button class="comp-btn is-pale" id="btnMic" title="语音输入"></button>
+          <button class="comp-btn is-send" id="btnSend" title="发送 / 停止"></button>
+        </div>
+      </div>
+
+      <!-- 1:1 Original Web Search Sheet -->
+      <div class="sheet-backdrop" id="searchBackdrop">
+        <div class="sheet-panel" id="searchSheet" role="dialog" aria-modal="true" aria-label="联网搜索选择">
+          <div class="sheet-handle is-search"></div>
+          <div class="search-sheet-inner" id="searchSheetBody"></div>
+        </div>
+      </div>
+
+      <!-- Half-Screen Astra 6.2 Hosted Image Drawer -->
+      <div class="sheet-backdrop" id="toolBackdrop">
+        <div class="sheet-panel is-half" id="toolSheet" role="dialog" aria-modal="true" aria-label="工具详情">
+          <div class="sheet-handle"></div>
+          <div class="sheet-scroll" id="toolSheetBody"></div>
+        </div>
+      </div>
+
+      <!-- Live-Switchable Model Picker -->
+      <div class="sheet-backdrop" id="modelBackdrop">
+        <div class="sheet-panel is-model" id="modelSheet" role="dialog" aria-modal="true" aria-label="模型列表">
+          <div class="sheet-handle"></div>
+          <div class="mp-top-row">
+            <div class="mp-search-box">
+              <span id="mpSearchIcon"></span>
+              <input type="text" placeholder="搜索模型或提供方（回答生成中也可随时切下一轮）" readonly />
+            </div>
+            <button class="mp-gear-btn" id="mpGearBtn" title="模型提供方"></button>
+          </div>
+          <div class="sheet-scroll" id="modelSheetBody"></div>
+        </div>
+      </div>
+
+      <!-- Live-Switchable Reasoning Sheet (Zero redundant footer!) -->
+      <div class="sheet-backdrop" id="reasonBackdrop">
+        <div class="sheet-panel" id="reasonSheet" role="dialog" aria-modal="true" aria-label="思考强度">
+          <div class="sheet-handle"></div>
+          <div class="rs-body" id="reasonSheetBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Diagnosis & Interactive Guide -->
+  <aside class="spec-panel">
+    <section class="spec-card">
+      <h2>6 项问题代码根因 &amp; 修复方案 <span class="spec-badge">全部定位到精确代码行</span></h2>
+      <ul class="spec-list">
+        <li class="spec-item"><span>1</span><div><strong>重新生成未置顶用户气泡</strong>：<code>StudyRoomViewModel.kt:238</code> 写了 <code>pinTurnNonce + if (answer == null) 1 else 0</code>，重新生成时刻意跳过了置顶。改为统一 <code>+ 1</code>，重新生成立即平滑把对应用户气泡顶到视口最上方。</div></li>
+        <li class="spec-item"><span>2</span><div><strong>Astra 6.2 改为优先调用本地生图工具，失败才回退服务器内置工具</strong>：此前 <code>model_extras.py:209</code> 在首轮把服务端 <code>image_generation</code> 与本地 <code>generate_image</code> 同时塞进 <code>tools</code>，导致 Astra 6.2 总是抢先选服务端内置工具（无法控制自定义生图参数且开始时看不到提示词）。改为首轮仅提供本地 <code>generate_image</code>（完全掌控参数 + 第 0 秒立显提示词）；仅当本地生图调用出错时，自动激活服务端内置 <code>image_generation</code> 兜底（同时补齐中途事件监听）。</div></li>
+        <li class="spec-item"><span>3</span><div><strong>生成中不能切换模型和思考强度</strong>：<code>RoomComposer.kt:103,110</code> 把模型与思考入口绑死了 <code>!state.busy</code>。后端运行中会话已冻结快照，切下一轮完全安全！解耦后生成中随时可点底部模型标与思考表盘自由切换。</div></li>
+        <li class="spec-item"><span>4</span><div><strong>拍照/选图/选文件偏慢且顶栏亮进度条</strong>：① <code>RoomComposer.kt:136</code> 把系统拉起相机/相册的 <code>files.select()</code> 塞进了 <code>work{}</code>，导致还没选完图就提前亮起顶栏进度条；② 上传未带 <code>contentLength</code> 走 <code>chunked</code> 拆包；③ <code>/preview/1</code> 把小米 13 的 1200 万像素原图用 Python Pillow 强行无损重编码成巨型 PNG（耗时 2–5 秒）。修复：系统选图直起零阻塞、选完用本地图瞬时出芯片并去掉顶栏进度条、上传带长度、缩略图按需缩放直出。</div></li>
+        <li class="spec-item"><span>5</span><div><strong>恢复原版联网搜索抽屉（常规色把手 + 去卡片冗余小字）</strong>：1:1 复刻原 <code>SearchControls.tsx</code> + <code>SearchModeArt.tsx</code>：常规中性色顶部把手、顶栏四键、三段胶囊、简洁纯净的三态矢量/品牌 Hero 横幅（仅保留大标题 + 插画，无冗余说明小字）、3 列圆角服务网格与高级参数折叠。</div></li>
+        <li class="spec-item"><span>6</span><div><strong>「生成已停止」改为红色居中 + 左侧红色手掌图标</strong>：替换原左对齐灰字，改为居中红字 <code>生成已停止</code> 配左侧 Lucide 红色 <code>Hand</code> 手掌线框图标。</div></li>
+      </ul>
+      <div class="quick-grid">
+        <button class="quick-chip" id="qRegen">1. 试重新生成置顶</button>
+        <button class="quick-chip" id="qAstraWait">2. 看 Astra 优先本地生图 / 失败回退</button>
+        <button class="quick-chip" id="qLiveSwitch">3. 生成中切模型/调思考</button>
+        <button class="quick-chip" id="qUpload">4. 试选图瞬时上屏</button>
+        <button class="quick-chip" id="qSearchOff">5a. 搜索·关闭</button>
+        <button class="quick-chip" id="qSearchNative">5b. 搜索·模型内置</button>
+        <button class="quick-chip" id="qSearchExt">5c. 搜索·外部服务</button>
+        <button class="quick-chip is-red" id="qStopped">6. 看红色手掌停止态</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+let ICONS = {};
+const EXTRA_ICONS = {
+  // Official Lucide 24x24 paths
+  'hand': '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  'settings-2': '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  'code-2': '<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>',
+  'terminal': '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'
+};
+
+function iconSvg(name, size = 16, cls = '', sw = 1.9) {
+  const inner = ICONS[name] || EXTRA_ICONS[name] || '';
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+
+const MODELS = [
+  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', icon: 'openai.svg', mono: true, motion: 'openai' },
+  { id: 'deepseek-reasoner', name: 'DeepSeek-R1（思考）', icon: 'deepseek-color.svg', mono: false, motion: 'deepseek' },
+  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', icon: 'gemini-color.svg', mono: false, motion: 'gemini' },
+  { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', icon: 'claude-color.svg', mono: false, motion: 'claude' }
+];
+const REASON_LEVELS = [
+  { label: '关闭', progress: 0 },
+  { label: '自动', progress: 0.2 },
+  { label: '低', progress: 0.42 },
+  { label: '中', progress: 0.65 },
+  { label: '高', progress: 0.85 },
+  { label: '极高', progress: 1.0 }
+];
+const SEARCH_SERVICES = [
+  { id: 'bing', kind: 'bing', name: 'Bing' },
+  { id: 'tavily', kind: 'tavily', name: 'Tavily' },
+  { id: 'exa', kind: 'exa', name: 'Exa' },
+  { id: 'custom', kind: 'custom_js', name: '自定义脚本' }
+];
+
+const state = {
+  scene: 'room',
+  theme: 'day',
+  streaming: false,
+  stopped: true,
+  pinnedRegen: false,
+  localImgFailed: false,
+  astraPromptReady: false,
+  activeModelId: 'gpt-6.2-astra',
+  reasonIndex: 4,
+  reasonDefault: false,
+  searchMode: 'external', // 'off' | 'native' | 'external'
+  searchServiceId: 'tavily',
+  searchAdvOpen: false,
+  attachments: [],
+  streamTimer: null
+};
+
+function activeModel() {
+  return MODELS.find(m => m.id === state.activeModelId) || MODELS[0];
+}
+
+function renderDialSvg(progress) {
+  const angle = -202.5 + progress * 225;
+  const rad = angle * Math.PI / 180;
+  const nx = 12 + Math.cos(rad) * 6.5;
+  const ny = 12.5 + Math.sin(rad) * 6.5;
+  const col = progress > 0.7 ? '#c03c2b' : 'currentColor';
+  return `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M5.6 18.4A9 9 0 1 1 18.4 18.4" opacity="0.32"/>
+    <path d="M5.6 18.4A9 9 0 0 1 18.4 6.2" stroke="${col}" stroke-dasharray="${Math.round(progress*38)} 60"/>
+    <line x1="12" y1="12.5" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${col}" stroke-width="2.1"/>
+    <circle cx="12" cy="12.5" r="1.8" fill="${col}" stroke="none"/>
+  </svg>`;
+}
+
+function renderRouteSvg(progress) {
+  const col = progress < 0.35 ? '#4c7996' : progress < 0.72 ? '#285675' : '#c03c2b';
+  const t = Math.max(0.02, Math.min(1, progress));
+  const bx = (1-t)*(1-t)*12 + 2*(1-t)*t*80 + t*t*146;
+  const by = (1-t)*(1-t)*42 + 2*(1-t)*t*6 + t*t*38;
+  return `<svg viewBox="0 0 158 54" width="158" height="54" fill="none">
+    <path d="M12 42 Q80 6 146 38" stroke="var(--line)" stroke-width="2.4" stroke-dasharray="4 4" stroke-linecap="round"/>
+    <path d="M12 42 Q80 6 146 38" stroke="${col}" stroke-width="2.8" stroke-linecap="round" pathLength="100" stroke-dasharray="${(t*100).toFixed(1)} 100"/>
+    <circle cx="12" cy="42" r="3.5" fill="var(--line)"/>
+    <circle cx="146" cy="38" r="3.5" fill="var(--line)"/>
+    <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="7" fill="${col}" opacity="0.18"/>
+    <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.2" fill="${col}" stroke="#fff" stroke-width="1.6"/>
+  </svg>`;
+}
+
+// Exact 1:1 original SearchModeArt.tsx vector illustrations!
+function renderSearchModeArt(mode) {
+  if (mode === 'native') {
+    const m = activeModel();
+    return `<img class="search-model-brand ${m.mono ? 'mono-invert' : ''}" src="./model-icons/${m.icon}" alt="${m.name}" />`;
+  }
+  if (mode === 'off') {
+    return `<svg class="search-mode-art" viewBox="0 0 80 72" aria-hidden="true">
+      <g transform="rotate(-34 41 35)" stroke="#3b526f" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 36h12" fill="none" stroke-width="3"/>
+        <path d="M21 26h13v20H21q-5 0-5-6v-8q0-6 5-6Z" fill="#d9e4f2" stroke-width="2.4"/>
+        <path d="M34 30h8m-8 10h8" stroke-width="3.3"/>
+        <path d="M55 24h8q5 0 5 6v12q0 6-5 6h-8Z" fill="#efe2e9" stroke-width="2.4"/>
+        <path d="M68 36h7" stroke-width="3"/>
+      </g>
+      <path d="m46 17 1-6m9 11 5-3" fill="none" stroke="#be5368" stroke-linecap="round" stroke-width="2.6"/>
+    </svg>`;
+  }
+  return `<svg class="search-mode-art" viewBox="0 0 80 72" aria-hidden="true">
+    <rect x="12" y="25" width="41" height="30" rx="4" fill="#ccd8ef" stroke="#506a98" stroke-width="2.3"/>
+    <rect x="19" y="17" width="43" height="30" rx="4" fill="#f8faff" stroke="#455e8e" stroke-width="2.3"/>
+    <path d="M20 25h40" stroke="#778cb5" stroke-width="1.9"/>
+    <circle cx="25" cy="21" r="1.3" fill="#a3637e"/>
+    <circle cx="30" cy="21" r="1.3" fill="#8999b8"/>
+    <path d="M32 38h9" stroke="#8496b7" stroke-width="2" stroke-linecap="round"/>
+    <path d="m48 38 19-19m-13 0h13v13" fill="none" stroke="#f5f7fd" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m48 38 19-19m-13 0h13v13" fill="none" stroke="#b04e6b" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderRoomBody() {
+  const body = document.getElementById('roomBody');
+  const m = activeModel();
+  const playingAttr = state.streaming ? ' playing' : '';
+
+  body.innerHTML = `
+    <div class="turn-block" id="turn1">
+      <div class="user-bubble-wrap">
+        <div class="user-bubble">Transformer 为什么可以彻底抛弃 RNN 的循环结构？</div>
+      </div>
+      <div class="answer-prose">
+        <p>核心在于<strong>自注意力机制</strong>把任意两个词元之间的路径长度压缩为 <strong>O(1)</strong>，从而允许整条序列完全并行训练，同时缓解长距离依赖下的梯度消失问题。</p>
+      </div>
+    </div>
+
+    <div class="turn-block" id="turn2">
+      ${state.pinnedRegen ? `<div class="pin-banner">${iconSvg('refresh-cw', 11)} 重新生成已将用户气泡置顶至视口最上方</div>` : ''}
+      <div class="user-bubble-wrap">
+        <div class="user-bubble">请用 Astra 6.2 帮我画一张多头注意力机制示意图，并解释缩放点积的几何意义。</div>
+      </div>
+
+      <section class="study-process">
+        <button type="button" class="study-process-head">
+          <thinking-glyph class="study-thinking-glyph" data-model="${m.motion}"${playingAttr}></thinking-glyph>
+          <span class="study-process-title ${state.streaming ? 'is-live' : ''}">${state.streaming ? '调用工具' : '思考了'}</span>
+          <time>${state.streaming ? '3.4 秒' : '4.8 秒'}</time>
+          <span>${iconSvg('chevron-down', 14)}</span>
+        </button>
+        <div class="study-steps">
+          <button type="button" class="study-step-action ${state.localImgFailed ? 'is-failed' : ''}" id="openLocalImgBtn" style="${state.localImgFailed ? 'color:var(--red)' : ''}">
+            <span class="study-step-axis" style="${state.localImgFailed ? 'color:var(--red)' : ''}">${iconSvg('image', 15)}</span>
+            <span class="step-label">生成图片（优先本地工具）</span>
+            <span class="step-time" style="${state.localImgFailed ? 'color:var(--red)' : ''}">${state.localImgFailed ? '2.1 秒' : (state.streaming ? '2.4 秒' : '4.8 秒')}</span>
+            <span>${state.localImgFailed ? `<span style="color:var(--red);display:inline-flex">${iconSvg('circle-alert', 15, '', 2.1)}</span>` : state.streaming ? '<span class="mini-spin"></span>' : `<span style="color:var(--green)">${iconSvg('circle-check', 13)}</span>`}</span>
+            <span style="color:${state.localImgFailed ? 'var(--red)' : 'var(--muted)'}">${iconSvg('chevron-right', 13)}</span>
+          </button>
+          ${state.localImgFailed ? `
+            <button type="button" class="study-step-action" id="openAstraFallbackBtn">
+              <span class="study-step-axis">${iconSvg('image', 15)}</span>
+              <span class="step-label">内置工具生成图片（失败回退）</span>
+              <span class="step-time">${state.streaming ? '3.4 秒' : '5.1 秒'}</span>
+              <span>${state.streaming ? '<span class="mini-spin"></span>' : `<span style="color:var(--green)">${iconSvg('circle-check', 13)}</span>`}</span>
+              <span style="color:var(--muted)">${iconSvg('chevron-right', 13)}</span>
+            </button>
+          ` : ''}
+        </div>
+      </section>
+
+      <div class="answer-prose">
+        <p>从几何角度看，查询向量 <strong>q</strong> 与键向量 <strong>k</strong> 的点积衡量的是两者在投影子空间里的方向一致性。当维度增大时，点积的方差按维度线性放大……</p>
+      </div>
+
+      ${state.stopped ? `
+        <div class="stopped-notice" id="stoppedNotice">
+          ${iconSvg('hand', 17, '', 2.0)}
+          <span>生成已停止</span>
+        </div>
+      ` : ''}
+
+      ${!state.streaming ? `
+        <div class="answer-actions">
+          <button class="ans-act-btn" title="复制">${iconSvg('copy', 15)}</button>
+          <button class="ans-act-btn is-highlight" id="inlineRegenBtn" title="重新生成（点此看置顶效果）">${iconSvg('refresh-cw', 15)}</button>
+          <button class="ans-act-btn" title="创建分支">${iconSvg('git-branch', 15)}</button>
+          <button class="ans-act-btn" title="回答信息">${iconSvg('circle-alert', 15)}</button>
+          <button class="ans-act-btn" title="更多">${iconSvg('ellipsis', 15)}</button>
+        </div>
+      ` : ''}
+    </div>
+
+    <div class="gemini-spacer" id="geminiSpacer" style="height:${state.pinnedRegen ? '420px' : '0px'}"></div>
+  `;
+
+  document.getElementById('openLocalImgBtn')?.addEventListener('click', () => openLocalImageDrawer());
+  document.getElementById('openAstraFallbackBtn')?.addEventListener('click', () => openAstraToolDrawer());
+  document.getElementById('inlineRegenBtn')?.addEventListener('click', triggerRegenerate);
+  renderComposer();
+}
+
+function renderComposer() {
+  const dock = document.getElementById('composerDock');
+  dock.classList.toggle('is-streaming', state.streaming);
+
+  const m = activeModel();
+  const img = document.getElementById('btnModelImg');
+  img.src = './model-icons/' + m.icon;
+  img.className = m.mono ? 'mono-invert' : '';
+
+  document.getElementById('btnReason').innerHTML = renderDialSvg(REASON_LEVELS[state.reasonIndex].progress);
+
+  // Notice: BOTH btnModel and btnReason stay 100% enabled during streaming!
+  const sendBtn = document.getElementById('btnSend');
+  sendBtn.className = 'comp-btn ' + (state.streaming ? 'is-stop' : 'is-send');
+  sendBtn.innerHTML = state.streaming ? iconSvg('square', 14, '', 2.2) : iconSvg('arrow-up', 19);
+
+  // Attachments strip (instant local thumb chips — ZERO top LinearProgressIndicator!)
+  const strip = document.getElementById('attStrip');
+  if (!state.attachments.length) {
+    strip.hidden = true;
+    strip.innerHTML = '';
+  } else {
+    strip.hidden = false;
+    strip.innerHTML = state.attachments.map((a, idx) => `
+      <div class="att-chip">
+        <div class="att-thumb">
+          ${iconSvg(a.kind === 'file' ? 'file-text' : 'image', 16)}
+          ${a.uploading ? '<div class="att-thumb-badge"><span class="mini-spin" style="border-color:rgba(255,255,255,.3);border-top-color:#fff"></span></div>' : ''}
+        </div>
+        <div class="att-meta">
+          <span class="att-name">${a.name}</span>
+          <span class="att-sub ${a.uploading ? '' : 'is-ok'}">${a.uploading ? '后台上传中…' : '已就绪 · ' + a.size}</span>
+        </div>
+        <button class="att-rm" data-rm-att="${idx}" title="移除">${iconSvg('plus', 14)}</button>
+      </div>
+    `).join('');
+    strip.querySelectorAll('[data-rm-att]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.attachments.splice(Number(b.dataset.rmAtt), 1);
+        renderComposer();
+      });
+    });
+  }
+}
+
+// ===== 1:1 Original Search Sheet Renderer (Neutral Handle, Clean Hero WITHOUT Subtitle) =====
+function renderSearchSheet() {
+  const modeLabel = { off: '关闭联网', native: '模型内置', external: '外部服务' }[state.searchMode];
+
+  const box = document.getElementById('searchSheetBody');
+  box.innerHTML = `
+    <div class="sp-header">
+      <button type="button" class="sp-icon-btn" id="spCloseBtn" aria-label="返回">${iconSvg('arrow-left', 20)}</button>
+      <h2>联网搜索</h2>
+      <button type="button" class="sp-icon-btn" id="spResetBtn" title="恢复默认联网方式">${iconSvg('rotate-ccw', 19)}</button>
+      <button type="button" class="sp-icon-btn is-gear" id="spSettingsBtn" title="搜索设置">${iconSvg('settings', 20)}</button>
+    </div>
+
+    <div class="sp-options" role="group" aria-label="本轮搜索模式">
+      ${['off', 'native', 'external'].map(m => `
+        <button type="button" class="sp-opt-btn ${state.searchMode === m ? 'is-active' : ''}" data-smode="${m}">
+          ${{ off: '关闭', native: '模型内置', external: '外部服务' }[m]}
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="sp-hero">
+      <h3>${modeLabel}</h3>
+      ${renderSearchModeArt(state.searchMode)}
+    </div>
+
+    ${state.searchMode === 'external' ? `
+      <div class="sp-sec-title">搜索服务</div>
+      <div class="sp-service-grid">
+        ${SEARCH_SERVICES.map(s => {
+          const active = s.id === state.searchServiceId;
+          const mark = s.kind === 'bing' ? iconSvg('globe-2', 19)
+            : s.kind === 'custom_js' ? iconSvg('code-2', 19)
+            : s.kind === 'tavily' ? 't' : 'e';
+          return `
+            <button type="button" class="sp-service-card ${active ? 'is-active' : ''}" data-sservice="${s.id}">
+              <span class="sp-service-mark">${mark}</span>
+              <strong>${s.name}</strong>
+              ${active ? `<span class="sp-service-check">${iconSvg('check', 12, '', 2.4)}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="sp-adv ${state.searchAdvOpen ? 'is-open' : ''}">
+        <button type="button" class="sp-adv-toggle" id="spAdvToggle">
+          <span class="ic">${iconSvg('settings-2', 18)}</span>
+          <strong>高级参数</strong>
+          <span class="arr">${iconSvg('chevron-down', 16)}</span>
+        </button>
+        <div class="sp-adv-body">
+          <div class="sp-field">
+            <label>搜索深度（search_depth）</label>
+            <select><option>使用默认值</option><option>basic</option><option selected>advanced</option></select>
+          </div>
+          <div class="sp-field">
+            <label>最大返回条数（max_results）</label>
+            <input type="number" value="6" />
+          </div>
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  document.getElementById('spCloseBtn').addEventListener('click', closeAllSheets);
+  document.getElementById('spResetBtn').addEventListener('click', () => {
+    state.searchMode = 'off';
+    renderSearchSheet();
+  });
+  box.querySelectorAll('[data-smode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.searchMode = btn.dataset.smode;
+      renderSearchSheet();
+    });
+  });
+  box.querySelectorAll('[data-sservice]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.searchServiceId = btn.dataset.sservice;
+      renderSearchSheet();
+    });
+  });
+  document.getElementById('spAdvToggle')?.addEventListener('click', () => {
+    state.searchAdvOpen = !state.searchAdvOpen;
+    renderSearchSheet();
+  });
+}
+
+function openSearchSheet(mode) {
+  closeAllSheets();
+  if (mode) state.searchMode = mode;
+  renderSearchSheet();
+  document.getElementById('searchBackdrop').classList.add('is-open');
+}
+
+// ===== Primary Local Image Tool Drawer (Immediate Prompt at t=0s + Fallback Demo) =====
+function openLocalImageDrawer() {
+  closeAllSheets();
+  const failed = state.localImgFailed;
+  const running = state.streaming && !failed;
+  document.getElementById('toolSheetBody').innerHTML = `
+    <div class="td-header">
+      <div class="td-icon-badge ${failed ? '' : running ? '' : 'is-succeeded'}" style="${failed ? 'background:var(--red-soft);color:var(--red)' : ''}">${iconSvg('image', 20)}</div>
+      <div class="td-title-col">
+        <div class="td-title-row">
+          <span class="td-title" style="${failed ? 'color:var(--red)' : ''}">生成图片</span>
+          <span class="td-duration">${failed ? '2.1 秒' : running ? '2.4 秒' : '4.8 秒'}</span>
+        </div>
+        <div class="td-sub-row">
+          <code class="td-cmd-chip">generate_image</code>
+          <span class="td-status-pill ${failed ? '' : running ? '' : 'is-succeeded'}" style="${failed ? 'background:var(--red-soft);color:var(--red);border-color:var(--red-border)' : ''}">
+            ${failed ? iconSvg('circle-alert', 12, '', 2.2) + '执行失败' : running ? '<span class="mini-spin"></span>进行中' : iconSvg('circle-check', 12, '', 2.2) + '已完成'}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>调用命令与参数</span><span>本地生图配置</span></div>
+      <div class="td-params-box">
+        <div class="td-cmd-line">${iconSvg('terminal', 13)}<span>generate_image(…)</span></div>
+        <pre class="td-json-pre">{\n  "model": "已配置本地生图模型",\n  "size": "1536x1024",\n  "quality": "high"\n}</pre>
+      </div>
+    </section>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>生图提示词</span><span>第 0 秒即刻显示</span></div>
+      <div class="td-prompt-card">画一张多头注意力机制示意图，浅白纸底、钢蓝与朱红配色，清晰标注 Q / K / V 投影与缩放点积的几何意义。</div>
+    </section>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>执行结果</span><span>${failed ? '已回退内置工具' : running ? '进行中' : '成功'}</span></div>
+      <div class="td-result-box ${failed ? '' : running ? '' : 'is-succeeded'}" style="${failed ? 'background:var(--red-soft);border-color:var(--red-border)' : ''}">
+        <div class="td-result-head" style="${failed ? 'color:var(--red)' : ''}">
+          ${failed ? iconSvg('circle-alert', 15, '', 2.2) + '<span>本地生图接口请求失败</span>' : running ? '<span class="mini-spin"></span><span>正在调用本地配置的生图接口…</span>' : iconSvg('circle-check', 15, '', 2.2) + '<span>已通过本地生图工具生成图片</span>'}
+        </div>
+        <div class="td-result-body" style="${failed ? 'color:var(--red)' : ''}">
+          ${failed ? '本地生图服务返回 503，已自动启用提供方内置生图工具回退并重新生成。' : running ? 'Astra 6.2 优先调用本地 generate_image，完整参数和提示词立即透明可见。' : '已按自定义参数完成生图并附入本轮回答。'}
+        </div>
+      </div>
+    </section>
+
+    ${!failed ? `<button type="button" class="pill-btn" id="simLocalFailBtn" style="margin-top:12px;width:100%;justify-content:center;color:var(--red);border-color:var(--red-border)">模拟本地生图出错 → 自动回退服务器内置工具</button>` : ''}
+  `;
+  document.getElementById('simLocalFailBtn')?.addEventListener('click', () => {
+    state.localImgFailed = true;
+    state.streaming = true;
+    state.astraPromptReady = false;
+    renderRoomBody();
+    openAstraToolDrawer();
+  });
+  document.getElementById('toolBackdrop').classList.add('is-open');
+}
+
+// ===== Half-Screen Astra 6.2 Hosted Image Drawer (Fallback Only!) =====
+function openAstraToolDrawer() {
+  closeAllSheets();
+  const ready = state.astraPromptReady || !state.streaming;
+  const st = ready ? 'succeeded' : 'running';
+  document.getElementById('toolSheetBody').innerHTML = `
+    <div class="td-header">
+      <div class="td-icon-badge ${ready ? 'is-succeeded' : ''}">${iconSvg('image', 20)}</div>
+      <div class="td-title-col">
+        <div class="td-title-row">
+          <span class="td-title">内置工具生成图片</span>
+          <span class="td-duration">${ready ? '4.8 秒' : '3.4 秒'}</span>
+        </div>
+        <div class="td-sub-row">
+          <code class="td-cmd-chip">image_generation</code>
+          <span class="td-status-pill ${ready ? 'is-succeeded' : ''}">
+            ${ready ? iconSvg('circle-check', 12, '', 2.2) + '已完成' : '<span class="mini-spin"></span>生成中'}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>调用命令与参数</span><span>2 项</span></div>
+      <div class="td-params-box">
+        <div class="td-cmd-line">${iconSvg('terminal', 13)}<span>image_generation(…)</span></div>
+        <pre class="td-json-pre">{\n  "model": "gpt-image-1",\n  "output_format": "png"\n}</pre>
+      </div>
+    </section>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>生图提示词</span><span>${ready ? '上游已返回' : '等待上游回传'}</span></div>
+      <div class="td-prompt-card">
+        ${ready ? `Clean educational diagram illustrating Multi-Head Self-Attention with steel-blue and vermilion vectors showing Q, K, V projections and scaled dot-product attention.`
+          : `<div class="td-prompt-waiting"><span class="mini-spin"></span><span>Astra 6.2 正在服务端生成图片，收到上游回传的提示词后将立即在此刷新…</span></div>`}
+      </div>
+    </section>
+
+    <section class="td-section">
+      <div class="td-sec-label"><span>执行结果</span><span>${ready ? '成功' : '进行中'}</span></div>
+      <div class="td-result-box ${ready ? 'is-succeeded' : ''}">
+        <div class="td-result-head">
+          ${ready ? iconSvg('circle-check', 15, '', 2.2) + '<span>已生成图片并插入回答</span>' : '<span class="mini-spin"></span><span>正在接收生成结果…</span>'}
+        </div>
+        <div class="td-result-body">${ready ? 'gpt-image-1 · PNG · 收到中途/终态事件后已自动更新提示词与结果。' : '点击下方可模拟上游中途事件返回提示词。'}</div>
+      </div>
+    </section>
+
+    ${!ready ? `<button type="button" class="pill-btn is-primary" id="simPromptArriveBtn" style="margin-top:12px;width:100%;justify-content:center">模拟上游中途返回提示词并成图</button>` : ''}
+  `;
+  document.getElementById('simPromptArriveBtn')?.addEventListener('click', () => {
+    state.astraPromptReady = true;
+    state.streaming = false;
+    state.stopped = false;
+    renderRoomBody();
+    openAstraToolDrawer();
+  });
+  document.getElementById('toolBackdrop').classList.add('is-open');
+}
+
+function openModelPicker() {
+  closeAllSheets();
+  const box = document.getElementById('modelSheetBody');
+  box.innerHTML = MODELS.map(m => `
+    <div class="mp-row ${m.id === state.activeModelId ? 'is-active' : ''}" data-pick-m="${m.id}">
+      <img src="./model-icons/${m.icon}" class="${m.mono ? 'mono-invert' : ''}" alt="" />
+      <span class="mp-row-name">${m.name}</span>
+      ${m.id === state.activeModelId ? `<span style="color:var(--red)">${iconSvg('check', 16, '', 2.3)}</span>` : ''}
+    </div>
+  `).join('');
+  box.querySelectorAll('[data-pick-m]').forEach(el => {
+    el.addEventListener('click', () => {
+      state.activeModelId = el.dataset.pickM;
+      renderComposer();
+      closeAllSheets();
+    });
+  });
+  document.getElementById('modelBackdrop').classList.add('is-open');
+}
+
+function renderReasonSheet() {
+  const cur = REASON_LEVELS[state.reasonIndex];
+  document.getElementById('reasonSheetBody').innerHTML = `
+    <div class="rs-hero">
+      <div style="flex:1">
+        <div class="rs-kicker">思考强度</div>
+        <div class="rs-value">${cur.label}</div>
+      </div>
+      <div>${renderRouteSvg(cur.progress)}</div>
+    </div>
+    <div class="rs-ticks">
+      ${REASON_LEVELS.map((lv, idx) => `<button type="button" class="rs-tick ${idx === state.reasonIndex ? 'is-active' : ''}" data-ridx="${idx}">${lv.label}</button>`).join('')}
+    </div>
+    <div class="rs-default-row">
+      <span>设为此模型默认值</span>
+      <input type="checkbox" ${state.reasonDefault ? 'checked' : ''} id="rsDefChk" style="width:18px;height:18px;accent-color:var(--blue)" />
+    </div>
+  `;
+  document.querySelectorAll('[data-ridx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.reasonIndex = Number(btn.dataset.ridx);
+      renderComposer();
+      renderReasonSheet(); // Never auto-closes!
+    });
+  });
+  document.getElementById('rsDefChk').addEventListener('change', e => {
+    state.reasonDefault = e.target.checked;
+  });
+}
+
+function openReasonSheet() {
+  closeAllSheets();
+  renderReasonSheet();
+  document.getElementById('reasonBackdrop').classList.add('is-open');
+}
+
+function closeAllSheets() {
+  document.getElementById('plusPopup').classList.remove('is-open');
+  ['searchBackdrop', 'toolBackdrop', 'modelBackdrop', 'reasonBackdrop'].forEach(id => {
+    document.getElementById(id).classList.remove('is-open');
+  });
+}
+
+function triggerRegenerate() {
+  closeAllSheets();
+  state.pinnedRegen = true;
+  state.streaming = true;
+  state.stopped = false;
+  state.astraPromptReady = false;
+  renderRoomBody();
+  // Smoothly pin turn2 user bubble to top of room viewport (just like a brand new question!)
+  requestAnimationFrame(() => {
+    const body = document.getElementById('roomBody');
+    const turn2 = document.getElementById('turn2');
+    if (body && turn2) body.scrollTo({ top: turn2.offsetTop - 8, behavior: 'smooth' });
+  });
+}
+
+function triggerStop() {
+  closeAllSheets();
+  state.streaming = false;
+  state.stopped = true;
+  renderRoomBody();
+}
+
+function simulateInstantAttachment(kind) {
+  closeAllSheets();
+  const sample = kind === 'camera'
+    ? { kind: 'photo', name: 'IMG_20261204_0132.jpg', size: '3.2 MB', uploading: true }
+    : kind === 'photo'
+    ? { kind: 'photo', name: 'Attention_Notes.png', size: '1.8 MB', uploading: true }
+    : { kind: 'file', name: 'Transformer_2017.pdf', size: '2.4 MB', uploading: true };
+  state.attachments.push(sample);
+  renderComposer();
+  setTimeout(() => {
+    sample.uploading = false;
+    renderComposer();
+  }, 650);
+}
+
+async function init() {
+  try {
+    const res = await fetch('./lucide-icons.json');
+    ICONS = await res.json();
+  } catch (_) {}
+
+  document.getElementById('hdrBack').innerHTML = iconSvg('arrow-left', 20);
+  document.getElementById('hdrMore').innerHTML = iconSvg('ellipsis', 19);
+  document.getElementById('btnPlus').innerHTML = iconSvg('plus', 19);
+  document.getElementById('btnClock').innerHTML = iconSvg('hourglass', 17);
+  document.getElementById('btnMic').innerHTML = iconSvg('mic', 16);
+  document.getElementById('mpSearchIcon').innerHTML = iconSvg('search', 16);
+  document.getElementById('mpGearBtn').innerHTML = iconSvg('settings', 19);
+
+  document.getElementById('tileCamera').innerHTML = iconSvg('camera', 19) + '<span>拍照</span>';
+  document.getElementById('tilePhoto').innerHTML = iconSvg('image', 19) + '<span>图片</span>';
+  document.getElementById('tileFile').innerHTML = iconSvg('file-text', 19) + '<span>文件</span>';
+  document.getElementById('plusSearch').innerHTML = iconSvg('globe-2', 17) + '<span>联网搜索</span><small>Tavily</small>';
+  document.getElementById('plusMaterials').innerHTML = iconSvg('files', 17) + '<span>对话资料</span><small>已选 1 份</small>';
+  document.getElementById('plusUploaded').innerHTML = iconSvg('history', 17) + '<span>已上传附件</span>';
+
+  document.getElementById('btnPlus').addEventListener('click', () => {
+    document.getElementById('plusPopup').classList.toggle('is-open');
+  });
+  document.getElementById('tileCamera').addEventListener('click', () => simulateInstantAttachment('camera'));
+  document.getElementById('tilePhoto').addEventListener('click', () => simulateInstantAttachment('photo'));
+  document.getElementById('tileFile').addEventListener('click', () => simulateInstantAttachment('file'));
+  document.getElementById('plusSearch').addEventListener('click', () => openSearchSheet());
+
+  // Always allow opening model picker & reasoning sheet even while streaming!
+  document.getElementById('btnModel').addEventListener('click', openModelPicker);
+  document.getElementById('btnReason').addEventListener('click', openReasonSheet);
+  document.getElementById('btnSend').addEventListener('click', () => {
+    if (state.streaming) triggerStop(); else triggerRegenerate();
+  });
+
+  ['searchBackdrop', 'toolBackdrop', 'modelBackdrop', 'reasonBackdrop'].forEach(id => {
+    document.getElementById(id).addEventListener('click', e => {
+      if (e.target.id === id) closeAllSheets();
+    });
+  });
+
+  document.querySelectorAll('#sceneTabs .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sceneTabs .seg-btn').forEach(x => x.classList.toggle('is-active', x === btn));
+      const s = btn.dataset.scene;
+      closeAllSheets();
+      if (s === 'room') { renderRoomBody(); }
+      else if (s === 'search') { openSearchSheet('external'); }
+      else if (s === 'upload') { simulateInstantAttachment('camera'); }
+    });
+  });
+  document.querySelectorAll('#themeTabs .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.theme = btn.dataset.theme;
+      document.querySelectorAll('#themeTabs .seg-btn').forEach(x => x.classList.toggle('is-active', x === btn));
+      document.getElementById('phone').setAttribute('data-theme', state.theme);
+    });
+  });
+
+  document.getElementById('btnTriggerRegen').addEventListener('click', triggerRegenerate);
+  document.getElementById('btnTriggerStop').addEventListener('click', triggerStop);
+  document.getElementById('qRegen').addEventListener('click', triggerRegenerate);
+  document.getElementById('qAstraWait').addEventListener('click', () => { state.localImgFailed = false; triggerRegenerate(); openLocalImageDrawer(); });
+  document.getElementById('qLiveSwitch').addEventListener('click', () => { triggerRegenerate(); openReasonSheet(); });
+  document.getElementById('qUpload').addEventListener('click', () => simulateInstantAttachment('camera'));
+  document.getElementById('qSearchOff').addEventListener('click', () => openSearchSheet('off'));
+  document.getElementById('qSearchNative').addEventListener('click', () => openSearchSheet('native'));
+  document.getElementById('qSearchExt').addEventListener('click', () => openSearchSheet('external'));
+  document.getElementById('qStopped').addEventListener('click', triggerStop);
+
+  renderRoomBody();
+}
+
+init();
+</script>
+</body>
+</html>

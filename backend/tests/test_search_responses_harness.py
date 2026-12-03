@@ -56,14 +56,19 @@ async def test_hosted_image_and_search_share_the_function_session():
     def handle(req):
         payload = json.loads(req.content)
         assert {t['type'] for t in payload['tools']} == {'web_search','function','image_generation'}
-        item = {'type':'image_generation_call','id':'ig','prompt':'画树'}
+        item = {'type':'image_generation_call','id':'ig'}
         done = {**item, 'result':'mock image bytes', 'size':'1024x1024'}
-        final = {**done, 'revised_prompt':'一棵树', 'quality':'high'}
+        final = {**done, 'quality':'high'}
         return sse(('response.output_item.added',{'item':item, 'output_index':0}),
+                   ('response.image_generation_call.in_progress',{'item_id':'ig', 'prompt':'画树'}),
+                   ('response.image_generation_call.generating',{'output_index':0, 'revised_prompt':'一棵树'}),
+                   ('response.image_generation_call.partial_image',{'item_id':'ig', 'partial_image_b64':'unpublished',
+                                                                    'revised_prompt':'一棵绿树'}),
                    ('response.output_item.done',{'item':done, 'output_index':0}),
                    ('response.completed',{'response':{'status':'completed','output':[final]}}))
     provider = OpenAIResponsesProvider(cfg('openai_responses'), httpx.MockTransport(handle))
-    recorder = GenerationRecorder(lambda _: None)
+    updates = []
+    recorder = GenerationRecorder(updates.append)
     provider.hosted_image_event = recorder.observe
     provider.image_tool_model = 'illustrator'
     provider.save_hosted_image = lambda _: '![image](/local.png)'
@@ -71,8 +76,12 @@ async def test_hosted_image_and_search_share_the_function_session():
     chunks = [c async for c in session.stream_turn([{'name':'generate_image', 'parameters':{'type':'object'}}])]
     assert isinstance(chunks[-1], ToolTurn)
     part, = recorder.trace['parts']
+    running = [t['parts'][0]['call_args'] for t in updates if t['parts'][0]['status'] == 'running']
+    assert [(args.get('prompt'), args.get('revised_prompt')) for args in running] == [
+        (None, None), ('画树', None), ('画树', '一棵树'), ('画树', '一棵绿树')]
+    assert 'unpublished' not in str(updates)
     assert _generation_part(part)['call_args'] == {'model':'illustrator','tool':'image_generation',
-        'output_format':'png','prompt':'画树','size':'1024x1024','quality':'high','revised_prompt':'一棵树'}
+        'output_format':'png','prompt':'画树','size':'1024x1024','quality':'high','revised_prompt':'一棵绿树'}
 
 
 @pytest.mark.parametrize('value,expected', [

@@ -184,7 +184,8 @@ def test_image_extension_and_media_type_must_match_actual_supported_format():
     assert_error('material_file_unsupported', render_material_page, raw, 'image/jpeg')
     gif = image_bytes('GIF')
     assert_error('material_file_unsupported', prepare_material_file, 'picture.png', gif)
-    assert_error('material_file_unsupported', render_material_page, gif, 'image/gif')
+    assert_error('material_file_unsupported', render_material_page, gif, 'image/png')
+    assert render_material_page(gif, 'image/gif')[1] == 'image/png'
 
 
 @pytest.mark.parametrize('image_format,extension', [('PNG', 'png'), ('JPEG', 'jpg'), ('WEBP', 'webp')])

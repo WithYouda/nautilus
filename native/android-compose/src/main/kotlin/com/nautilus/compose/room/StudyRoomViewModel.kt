@@ -216,9 +216,15 @@ internal class StudyRoomViewModel(
             fail("草稿暂时无法保存。") { finishPending(key) }
     }
 
+    // The server freezes the active model configuration when it accepts the message.
+    suspend fun awaitRunSubmission() {
+        val submitted = state.first { !it.busy || it.runId != null || it.error != null }
+        check(submitted.error == null)
+    }
+
     fun send() = submit(now.draft.trim(), null)
-    fun regenerate() {
-        val answer = now.messages.lastOrNull()?.takeIf { it.showsActions } ?: return
+    fun regenerate(answerId: String? = now.messages.lastOrNull()?.id) {
+        val answer = now.messages.find { it.id == answerId && it.showsActions } ?: return
         val question = now.messages.find { it.id == answer.fields.stringOrNull("parent_message_id") } ?: return
         submit(question.content, answer.id)
     }
@@ -230,12 +236,12 @@ internal class StudyRoomViewModel(
         val token = UUID.randomUUID().toString()
         val user = RoomMessage(token, "user", content, "", "complete", JsonObject())
         val pending = RoomMessage("$token-answer", "assistant", "", "", "streaming", JsonObject())
-        val optimistic = if (answer == null) before + user + pending else before.dropLast(1) + pending
+        val optimistic = if (answer == null) before + user + pending else before.takeWhile { it.id != answer } + pending
         val originalDraft = now.draft
         draftWrite?.cancel()
         flushDraft()
         val queued = now.copy(messages = optimistic, draft = originalDraft,
-            pinTurnNonce = now.pinTurnNonce + if (answer == null) 1 else 0, busy = true, changed = true)
+            pinTurnNonce = now.pinTurnNonce + 1, busy = true, changed = true)
         mutable.value = queued
         var frozenSelection: JsonObject? = null
         fun transmit() {

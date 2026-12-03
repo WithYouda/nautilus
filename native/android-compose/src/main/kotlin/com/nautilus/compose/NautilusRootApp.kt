@@ -185,8 +185,10 @@ fun NautilusRootApp(
                                 }, onBack = { map = null }, modifier = Modifier.safeDrawingPadding())
                             }
                             if (current != null) {
-                                NativeRoomPanel(current.request, current.messageId, gateway, host, drafts, session,
-                                    visible = settings == null, onClose = { room = null }, openProviders = { settings = "provider" })
+                                CompositionLocalProvider(LocalOpenSearchSettings provides { settings = "search" }) {
+                                    NativeRoomPanel(current.request, current.messageId, gateway, host, drafts, session,
+                                        visible = settings == null, onClose = { room = null }, openProviders = { settings = "provider" })
+                                }
                             }
                             settings?.let { section ->
                                 SettingsScreen(gateway, session, settingsControl, files, export, { settings = null }, toggle, section)
