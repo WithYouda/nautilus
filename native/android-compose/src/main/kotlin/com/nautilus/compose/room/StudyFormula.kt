@@ -16,6 +16,8 @@ internal sealed interface MathExpr {
 private val symbols = ("alpha α beta β gamma γ delta δ epsilon ε varepsilon ϵ zeta ζ eta η theta θ iota ι kappa κ lambda λ mu μ nu ν xi ξ pi π rho ρ sigma σ tau τ upsilon υ phi φ varphi ϕ chi χ psi ψ omega ω " +
     "Gamma Γ Delta Δ Theta Θ Lambda Λ Xi Ξ Pi Π Sigma Σ Phi Φ Psi Ψ Omega Ω sum ∑ prod ∏ int ∫ infty ∞ partial ∂ nabla ∇ times × cdot · div ÷ pm ± le ≤ ge ≥ leq ≤ geq ≥ neq ≠ approx ≈ equiv ≡ in ∈ notin ∉ subset ⊂ subseteq ⊆ cup ∪ cap ∩ to → rightarrow → Rightarrow ⇒ leftarrow ← forall ∀ exists ∃ ldots … cdots ⋯").split(" ").chunked(2).associate { it[0] to it[1] }
 
+private val matrixPattern = Regex("""\\begin\{([bpv]?matrix)\}([\s\S]*?)\\end\{\1\}""")
+
 internal fun parseFormula(source: String): MathExpr {
     class Reader(val value: String) {
         var at = 0
@@ -63,7 +65,7 @@ internal fun parseFormula(source: String): MathExpr {
             }
         }
     }
-    val matrix = Regex("""\\begin\{([bpv]?matrix)}([\s\S]*?)\\end\{\1}""").find(source)
+    val matrix = matrixPattern.find(source)
     if (matrix != null) {
         val delim = when (matrix.groupValues[1]) {
             "pmatrix" -> "(" to ")"

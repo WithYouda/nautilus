@@ -1,4 +1,11 @@
-## 当前交付 · 12-03 v93 Android 原生 Compose 学习室 1:1 视觉还原与作品开合键盘防闪（已交付）
+## 当前交付 · 12-03 v94 修复真机公式解析闪退（Android ICU 正则未转义 `}` · 已交付并无线更新至小米 13）
+
+通过小米 13 无线 ADB `logcat` 定位到打开含数学公式对话（「大模型开山论文辨析」）即闪退的根因为 [StudyFormula.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyFormula.kt) 第 66 行矩阵正则未转义 `}`，桌面 JVM 容忍但 Android ICU 正则引擎直接抛出 `PatternSyntaxException`（已记入 [nautilus-development-lessons.md](nautilus-development-lessons.md)）：
+- **修复与清理。** [StudyFormula.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyFormula.kt) 将矩阵正则提取为文件级常量 `matrixPattern` 并显式转义两个 `\}`；[StudyMarkdown.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyMarkdown.kt) 同步转义 `\\\]`；全库其余 Android 正则复核无同类问题；[StudyParityTest.kt](../../native/android-compose/src/test/kotlin/com/nautilus/compose/room/StudyParityTest.kt) 补充行内公式、分数、上下标、四种矩阵与正则转义护栏单测。
+- **验证与交付。** `:compose-ui:testDebugUnitTest` **86/86 通过**，`:runtime:assembleRelease`、`:runtime:lintVitalRelease`、`:app:compileDebugKotlin`、16 KB `zipalign` 与 APK v2 同证书签验全过；Android 15 模拟器保数据覆盖升级至 v94 并直接调用安装包内解析器验证块矩阵与行内上下标通过；已同步无线覆盖更新至小米 13（`2211133C`）。
+- **Android 安装包。** Windows `Downloads/Nautilus/学海无涯-20261203-v94-独立运行.apk`，ARM64，**115,274,001 字节**，SHA-256 `be144363ab5649d81203047e62ddc508328bc6bfefa7192393a34e85a33485f1`（旧包 v93 已清理）。
+
+## 12-03 v93 Android 原生 Compose 学习室 1:1 视觉还原与作品开合键盘防闪（已交付）
 
 针对作者体验 v92 后指出的学习室 5 项严重 UI/UX 偏离与软键盘开合作品闪屏问题，先由 Lead 基于 `frontend/src/` 完成 1:1 源码还原网页预览 [study-room-native-parity-20261203/index.html](../superpowers/prototypes/study-room-native-parity-20261203/index.html) 并获作者审定，随后由 Codex（`codex/gpt-6.2-astra` · `xhigh`）严格按基准完成 Android 原生 Compose 学习室改造、全套单测与 Android 15 模拟器保数据覆盖升级核验，直接交付 **Android ARM64 Release v93**（零数据库迁移，Schema 仍为 060，仓库 `frontend/` 桌面源码 100% 未动）：
 - **全套 Lucide 线框图标与 10 款静态品牌标（学习室 0 Material 默认实心图标）。** 新增 [StudyIcons.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyIcons.kt)（45 枚原始 Lucide 24×24 线框矢量路径 + 实心方块/星标）及 10 份 `native/android-compose/src/main/res/drawable/ic_brand_*.xml`（附 `assets/model-icons-LICENSE.txt`），更新 [StudyBrand.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyBrand.kt)（单色 `openai`/`grok` 黑夜自动反色，过程顶行保留 120Hz 品牌 Canvas 动效）。

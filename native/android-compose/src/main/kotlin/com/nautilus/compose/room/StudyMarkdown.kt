@@ -35,7 +35,7 @@ internal fun Node.children() = generateSequence(firstChild) { it.next }
 
 // Tokenize fenced/inline code and escapes before recognizing math. Select a marker prefix
 // absent from this document so literal model output can never alias another expression.
-private val protected = Regex("""(?m)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\x60~]*[ \t]*(?=\n|$)|\z)|(\x60+)[\s\S]*?\2(?!\x60)|^ {4}[^\n]*|\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
+private val protected = Regex("""(?m)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\x60~]*[ \t]*(?=\n|$)|\z)|(\x60+)[\s\S]*?\2(?!\x60)|^ {4}[^\n]*|\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
 internal fun studyDocument(raw: String): StudyDocument {
     val source = cleanResponse(raw)
     var prefix = "\uE500"
