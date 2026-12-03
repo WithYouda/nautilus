@@ -14,11 +14,16 @@ internal fun fields(vararg entries: Pair<String,String?>) = JsonObject().apply {
 internal class StudyRoomTools(val gateway: GatewayRuntimeClient) {
     suspend fun config(id: String?) = gateway.exchange("model-config",if (id == null) "global" else "conversation",id ?: "default").asJsonObject
     suspend fun providers() = gateway.exchange("ai","providers").asJsonArray.map { it.asJsonObject }
-    suspend fun model(id: String, provider: String, model: String) {
-        val current = gateway.exchange("ai","conversations",id,"config").asJsonObject.obj("config")
-        val data = fields("provider_profile_id" to provider,"provider_model_id" to model)
-        current?.get("timeout_override_seconds")?.let { data.add("timeout_override_seconds",it) }
-        gateway.exchange("ai","conversations",id,"config",method = "PUT",json = data)
+    suspend fun model(id: String, provider: String?, model: String?, snapshot: JsonObject) {
+        val override = snapshot.getAsJsonObject("override").deepCopy().apply {
+            add("model", if (provider != null && model != null) fields("provider_profile_id" to provider,"provider_model_id" to model) else JsonNull.INSTANCE)
+            add("reasoning",JsonNull.INSTANCE)
+            add("reasoning_model",JsonNull.INSTANCE)
+        }
+        gateway.exchange("model-config","conversation",id,method = "PUT",json = JsonObject().apply {
+            add("override",override)
+            add("expected_revision",snapshot["revision"])
+        })
     }
     suspend fun reasoning(id: String, config: JsonObject, choice: JsonObject, asDefault: Boolean) {
         val effective = config.getAsJsonObject("effective")

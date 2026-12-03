@@ -1,15 +1,20 @@
 package com.nautilus.compose.room
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import kotlin.math.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -72,7 +77,7 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     if (parts.isEmpty() && !live) return
     val model = message.fields.obj("model_config")?.stringOrNull("model_id")
     val c = LocalNautilusColors.current
-    var expanded by remember(live,failed) { mutableStateOf(live || failed) }
+    var expanded by remember(live,failed) { mutableStateOf(processExpanded(live,failed)) }
     val started = instant(trace?.stringOrNull("started_at")) ?: instant(message.fields.stringOrNull("created_at"))
     val fallbackStart = remember { System.currentTimeMillis() }
     var elapsed by remember { mutableLongStateOf(0) }
@@ -84,53 +89,109 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     val duration = if (live) elapsed else if (started != null && end != null) end-started else
         trace?.stringOrNull("elapsed_ms")?.toLongOrNull() ?: elapsed
     val tool = parts.lastOrNull()?.let { it.stringOrNull("type") == "tool" && it.stringOrNull("status") == "running" } == true
-    val arrow by animateFloatAsState(if (expanded) 180f else 0f,label = "过程")
-    Column(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(8.dp)).background(c.surface).animateContentSize()) {
-        Row(Modifier.clickable { expanded = !expanded }.padding(horizontal = 8.dp,vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            StudyBrand(model,live)
-            Text(if (live && tool) "调用工具" else if (live) "正在思考…" else "思考了",fontSize = 13.sp,color = c.ink)
-            Text(seconds(duration),fontSize = 12.sp,color = c.muted)
-            Icon(Icons.Default.ExpandMore,if (expanded) "收起" else "展开",Modifier.size(16.dp).rotate(arrow),tint = c.muted)
-        }
-        AnimatedVisibility(expanded) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp,vertical = 5.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                parts.forEachIndexed { i,p -> key(p.stringOrNull("id") ?: i) {
-                    when(p.stringOrNull("type")) {
-                        "reasoning","code" -> Thought(p,live && p.stringOrNull("status") == "running",model)
-                        "tool" -> ToolStep(p,live)
-                        else -> Text(p.stringOrNull("message") ?: p.stringOrNull("label") ?: "等待回复",color = c.muted,fontSize = 13.sp)
+    val fraction by animateFloatAsState(if (expanded) 1f else 0f, tween(380, easing = processEase), label = "过程")
+    val title = if (live && tool) "调用工具" else if (live) "正在思考" else "思考了"
+    val time = seconds(duration)
+    val titleStyle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+    val timeStyle = TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum")
+    val measure = rememberTextMeasurer()
+    val textPx = measure.measure(title, titleStyle).size.width + measure.measure(time, timeStyle).size.width
+    val closedWidth = with(LocalDensity.current) { textPx.toDp() } + 82.dp
+    val night = c.card != Color.White
+    val shape = RoundedCornerShape(6.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
+        val fullWidth = maxWidth
+        val compact = closedWidth.coerceAtMost(fullWidth)
+        Column(Modifier.width(compact + (fullWidth - compact) * fraction)
+            .shadow((2 + 2 * fraction).dp, shape).clip(shape).background(c.card)
+            .border(1.dp, if (night) Color.White.copy(alpha = .13f) else Color(0xFFE1E8EB), shape)) {
+            Row(Modifier.fillMaxWidth().height((36 + 10 * fraction).dp).clickable { expanded = !expanded }
+                .padding(start = (6 + 3 * fraction).dp, end = (9 + 2 * fraction).dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((5 + 2 * fraction).dp)) {
+                StudyBrand(model, live, Modifier.size(36.dp).graphicsLayer { scaleX = .68f + .32f * fraction; scaleY = scaleX })
+                val style = if (live && !tool) {
+                    val offset by rememberInfiniteTransition(label = "思考").animateFloat(0f, 180f,
+                        infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "渐变")
+                    val colors = if (night) listOf(Color(0xFFC6D3DF), Color(0xFFFF8A76), Color(0xFF8FC6EB))
+                        else listOf(Color(0xFF24475F), Color(0xFFC03C2B), Color(0xFF5487A6))
+                    titleStyle.copy(brush = Brush.linearGradient(colors + colors.first(), Offset(offset,0f),
+                        Offset(offset + 180f,0f), TileMode.Repeated))
+                } else titleStyle.copy(color = c.blue)
+                Text(title, Modifier.weight(1f), maxLines = 1, softWrap = false, style = style)
+                Text(time, style = timeStyle, color = c.muted)
+                Icon(StudyIcons.ChevronDown, if (expanded) "收起" else "展开", Modifier.size(14.dp).rotate(180f * fraction), tint = c.muted)
+            }
+            AnimatedVisibility(expanded, enter = expandVertically(tween(380, easing = processEase)) + fadeIn(),
+                exit = shrinkVertically(tween(380, easing = processEase)) + fadeOut()) {
+                // Lay out steps at their final width throughout the reveal so paragraphs never rewrap mid-frame.
+                Column(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(fullWidth).padding(horizontal = 10.dp)) {
+                    HorizontalDivider(Modifier.alpha(fraction), color = if (night) Color.White.copy(alpha = .09f) else Color(0xFFE8EDF0))
+                    var early by remember { mutableStateOf(false) }
+                    if (parts.size > 2) {
+                        val angle by animateFloatAsState(if (early) 180f else 0f, label = "早期步骤")
+                        Row(Modifier.clickable { early = !early }.heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(StudyIcons.ChevronDown, null, Modifier.size(13.dp).rotate(angle))
+                            Text((if (early) "收起前 " else "展开前 ") + (parts.size - 2) + " 步", color = c.muted, fontSize = 12.sp)
+                        }
                     }
-                } }
+                    val first = firstVisibleStep(parts.size, early)
+                    for (i in first until parts.size) {
+                        val part = parts[i]
+                        key(part.stringOrNull("id") ?: i) {
+                            val line = if (night) Color(0x3D8FC6EB) else Color(0xFFD7E1E6)
+                            Column(Modifier.fillMaxWidth().drawBehind {
+                                val x = 10.5.dp.toPx()
+                                if (i > first) drawLine(line, Offset(x, 0f), Offset(x, 7.dp.toPx()), 1.dp.toPx())
+                                if (i < parts.lastIndex) drawLine(line, Offset(x, 27.dp.toPx()), Offset(x, size.height), 1.dp.toPx())
+                            }) {
+                                when (part.stringOrNull("type")) {
+                                    "reasoning","code" -> Thought(part, live && part.stringOrNull("status") == "running", model)
+                                    "tool" -> ToolStep(part, live)
+                                    else -> Text(part.stringOrNull("message") ?: part.stringOrNull("label") ?: "等待回复",
+                                        Modifier.padding(start = 27.dp), color = c.muted, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                }
             }
         }
     }
 }
 
+private val processEase = CubicBezierEasing(.22f, 1f, .36f, 1f)
+internal fun firstVisibleStep(count: Int, showEarlier: Boolean) = if (showEarlier) 0 else (count - 2).coerceAtLeast(0)
+internal fun processExpanded(live: Boolean, failed: Boolean) = live || failed
+
 @Composable private fun Thought(part: JsonObject,active: Boolean,model: String?) {
     val c = LocalNautilusColors.current
     var open by remember(active) { mutableStateOf(active) }
-    Row(Modifier.clickable { open = !open },verticalAlignment = Alignment.CenterVertically) {
-        StudyBrand(model,false,Modifier.size(17.dp))
-        Text(if (part.stringOrNull("type") == "code") "编写代码" else if (active) "正在思考" else "思考摘要",
-            Modifier.padding(horizontal = 5.dp),fontSize = 13.sp,color = c.ink)
-        Icon(Icons.Default.ExpandMore,null,Modifier.size(15.dp).rotate(if (open) 180f else 0f))
+    Row(Modifier.heightIn(min = 34.dp).clickable { open = !open },verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(21.dp), contentAlignment = Alignment.Center) { StaticBrandIcon(model,Modifier.size(15.dp)) }
+        Text(if (part.stringOrNull("type") == "code") "编写代码" else if (active) "正在思考" else part.stringOrNull("duration_ms")?.toLongOrNull()?.let { "思考了 " + seconds(it) } ?: "思考摘要",
+            Modifier.padding(horizontal = 6.dp),fontFamily = FontFamily.Serif, fontSize = 13.sp,color = c.ink)
+        val angle by animateFloatAsState(if (open) 180f else 0f, label = "思考步骤")
+        Icon(StudyIcons.ChevronDown,null,Modifier.size(13.dp).rotate(angle))
     }
     AnimatedVisibility(open) {
         val scroll = rememberScrollState()
         var paused by remember(active) { mutableStateOf(false) }
         val gesture = remember(scroll,active) { object : NestedScrollConnection {
             override fun onPreScroll(available: Offset,source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y != 0f && scroll.maxValue > 0) paused = true
+                if (source == NestedScrollSource.UserInput && available.y > 0f && scroll.maxValue > 0) paused = true
                 return Offset.Zero
             }
         } }
         LaunchedEffect(active,scroll.maxValue,paused) { if (active && !paused) scroll.scrollTo(scroll.maxValue) }
-        Box {
+        Box(Modifier.padding(start = 27.dp)) {
             Text(cleanResponse(part.stringOrNull("text").orEmpty()),Modifier.fillMaxWidth()
-                .then(if (active) Modifier.height(144.dp) else Modifier.heightIn(max = 280.dp))
-                .nestedScroll(gesture).verticalScroll(scroll).padding(7.dp),color = c.inkSecondary,fontSize = 14.sp)
-            if (active && paused) TextButton({ paused = false },Modifier.align(Alignment.BottomEnd)) { Text("↓ 回到最新") }
+                .then(if (active) Modifier.height(144.dp) else Modifier.heightIn(max = 190.dp))
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, .06f to Color.Black, .94f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }.nestedScroll(gesture).verticalScroll(scroll).padding(vertical = 9.dp),fontFamily = FontFamily.Serif, color = c.inkSecondary,fontSize = 14.sp)
+            if (active && paused) TextButton({ paused = false },Modifier.align(Alignment.BottomCenter).background(c.card, RoundedCornerShape(50))) { Text("↓ 回到最新") }
         }
     }
 }
@@ -142,13 +203,13 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     val result = part.obj("result")
     val hits = result?.rows("items").orEmpty()
     var sheet by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clickable { sheet = true },verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (search) Icons.Default.Search else Icons.Default.Build,null,Modifier.size(17.dp),tint = c.blue)
+    Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { sheet = true },verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(21.dp), contentAlignment = Alignment.Center) { Icon(if (search) StudyIcons.Search else StudyIcons.Wrench,null,Modifier.size(15.dp),tint = c.blue) }
         val label = if (search) listOfNotNull("搜索网页",part.stringOrNull("query") ?: result?.stringOrNull("query") ?: part.stringOrNull("url")).joinToString("：")
             else part.stringOrNull("label") ?: if (name == "generate_image") "生成图片" else "调用工具"
         Text(label,Modifier.weight(1f).padding(horizontal = 5.dp),maxLines = 1,overflow = TextOverflow.Ellipsis,color = c.ink,fontSize = 14.sp)
         if (search) Text(hits.size.toString()+" 条结果",fontSize = 12.sp,color = c.muted)
-        Icon(Icons.Default.ChevronRight,null,Modifier.size(16.dp))
+        Icon(StudyIcons.ChevronRight,null,Modifier.size(13.dp))
     }
     if (hits.isNotEmpty()) SourceDeck(hits)
     if (sheet) {
@@ -218,8 +279,8 @@ internal val LocalPreviews = staticCompositionLocalOf<PagePreviews> { error("Mis
     return value
 }
 
-@Composable private fun SiteBadge(hit: JsonObject) {
-    Box(Modifier.size(20.dp),contentAlignment = Alignment.Center) {
+@Composable private fun SiteBadge(hit: JsonObject, edge: Dp = 15.dp) {
+    Box(Modifier.size(edge).background(LocalNautilusColors.current.surface, RoundedCornerShape(3.dp)),contentAlignment = Alignment.Center) {
         Text(site(hit).take(1),fontSize = 12.sp)
         hit.stringOrNull("favicon_url")?.let { RoomImage(it,"",Modifier.fillMaxSize()) }
     }
@@ -228,45 +289,72 @@ private fun site(hit: JsonObject) = hit.stringOrNull("site_name") ?: runCatching
     java.net.URI(hit.stringOrNull("url")).host
 }.getOrNull() ?: "网页"
 
-@Composable private fun SourceCard(hit: JsonObject,modifier: Modifier) {
+@Composable private fun SourceCard(hit: JsonObject,modifier: Modifier, select: (() -> Unit)? = null) {
     val c = LocalNautilusColors.current
     val browser = LocalBrowser.current
     Box(modifier.clip(RoundedCornerShape(6.dp)).background(c.card).clickable {
-        hit.stringOrNull("url")?.let(browser::openExternal)
+        if (select != null) select() else hit.stringOrNull("url")?.let(browser::openExternal)
     },contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(6.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-            SiteBadge(hit)
+        Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SiteBadge(hit,26.dp)
             Text(hit.stringOrNull("title") ?: site(hit),maxLines = 2,overflow = TextOverflow.Ellipsis,fontSize = 12.sp)
+            Text(site(hit),maxLines = 1,fontSize = 10.sp,color = c.muted)
         }
         hit.stringOrNull("thumbnail_url")?.let { RoomImage(it,"网页预览",Modifier.fillMaxSize(),crop = true) }
     }
 }
 
 @Composable private fun SourceDeck(hits: List<JsonObject>) {
-    val pager = rememberPagerState { hits.size }
+    val rail = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val list = rememberLazyListState()
-    val dragging by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragging,list.firstVisibleItemIndex) {
-        if (dragging) pager.scrollToPage(list.firstVisibleItemIndex)
-    }
-    LaunchedEffect(pager.currentPage) { if (!list.isScrollInProgress) list.animateScrollToItem(pager.currentPage) }
-    Row(Modifier.fillMaxWidth().height(124.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        LazyColumn(Modifier.weight(1f),state = list) {
+    val density = LocalDensity.current
+    val rowPx = with(density) { 42.dp.toPx() }
+    val position by remember(rail,rowPx) { derivedStateOf { rail.firstVisibleItemIndex + rail.firstVisibleItemScrollOffset / rowPx } }
+    val selected = position.roundToInt().coerceIn(hits.indices)
+    fun select(index: Int) { scope.launch { rail.animateScrollToItem(index.coerceIn(hits.indices)) } }
+    val c = LocalNautilusColors.current
+    Row(Modifier.fillMaxWidth().height(130.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.weight(.62f),state = rail, contentPadding = PaddingValues(vertical = 44.dp),
+            flingBehavior = rememberSnapFlingBehavior(rail)) {
             itemsIndexed(hits) { i, hit ->
                 val h = hydrated(hit)
-                Row(Modifier.fillMaxWidth().clickable { scope.launch { pager.animateScrollToPage(i) } }.height(41.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text((i+1).toString(),fontSize = 11.sp); SiteBadge(h)
-                    Column {
-                        Text(h.stringOrNull("title") ?: site(h),maxLines = 1,overflow = TextOverflow.Ellipsis,fontSize = 13.sp,
-                            fontWeight = if (i == pager.currentPage) FontWeight.Bold else FontWeight.Normal)
-                        Text(site(h),maxLines = 1,fontSize = 10.sp,color = LocalNautilusColors.current.muted)
+                Row(Modifier.fillMaxWidth().height(42.dp).clickable { select(i) }.padding(start = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text((i+1).toString(), Modifier.width(13.dp), fontSize = 10.sp)
+                    Box(Modifier.fillMaxHeight().width(15.dp).drawBehind {
+                        val y = size.height / 2
+                        drawLine(c.line, Offset(center.x, if (i == 0) y else 0f),
+                            Offset(center.x, if (i == hits.lastIndex) y else size.height), 1.dp.toPx())
+                    }, contentAlignment = Alignment.Center) { SiteBadge(h) }
+                    Column(Modifier.graphicsLayer {
+                        scaleX = if (i == selected) 1f else .95f; scaleY = scaleX
+                        alpha = if (i == selected) 1f else .75f
+                    }) {
+                        Text(h.stringOrNull("title") ?: site(h),maxLines = 1,overflow = TextOverflow.Ellipsis,fontSize = 12.sp,
+                            lineHeight = 16.sp, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Normal)
+                        Text(site(h),maxLines = 1,overflow = TextOverflow.Ellipsis,fontSize = 10.sp,lineHeight = 13.sp,color = c.muted)
                     }
                 }
             }
         }
-        HorizontalPager(pager,Modifier.weight(1f).fillMaxHeight()) { i -> SourceCard(hydrated(hits[i]),Modifier.fillMaxSize()) }
+        var dragStart by remember { mutableIntStateOf(0) }
+        BoxWithConstraints(Modifier.weight(1.28f).fillMaxHeight().clipToBounds().draggable(
+            state = rememberDraggableState { delta -> rail.dispatchRawDelta(-delta * .65f) },
+            orientation = Orientation.Horizontal, onDragStarted = { dragStart = selected },
+            onDragStopped = { velocity -> select(if (abs(velocity) > 300f && selected == dragStart)
+                dragStart - sign(velocity).toInt() else selected) }),contentAlignment = Alignment.Center) {
+            val width = maxWidth
+            for (i in max(0,selected-2)..min(hits.lastIndex,selected+2)) key(i) {
+                val distance = i - position
+                val u = abs(distance).coerceAtMost(2f)
+                val dx = sign(distance) * (.19f * min(1f,u) + .07f * max(0f,u-1f))
+                SourceCard(hydrated(hits[i]), Modifier.zIndex(10f-u).offset(x = width*dx)
+                    .fillMaxWidth(.84f).fillMaxHeight().padding(vertical = 4.dp)
+                    .scale(1f-u*.1f).border(1.dp,c.line,RoundedCornerShape(6.dp))
+                    .drawWithContent { drawContent(); drawRect(Color.Black.copy(alpha = .08f*u)) },
+                    if (i == selected) null else ({ select(i) }))
+            }
+        }
     }
 }
 

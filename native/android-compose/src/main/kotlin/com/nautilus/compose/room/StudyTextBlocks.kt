@@ -2,8 +2,6 @@ package com.nautilus.compose.room
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.*
@@ -31,8 +29,9 @@ internal fun textSlices(text: AnnotatedString): List<AnnotatedString> = buildLis
 @Composable
 internal fun CopyAction(value: String, copy: (String) -> Unit) {
     var copied by remember(value) { mutableStateOf(false) }
-    LaunchedEffect(copied) { if (copied) { delay(1300); copied = false } }
-    IconButton(onClick = { copy(value); copied = true },modifier = Modifier.size(38.dp)) {
-        Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy,if (copied) "已复制" else "复制",Modifier.size(17.dp))
+    LaunchedEffect(copied) { if (copied) { delay(2000); copied = false } }
+    CompactAction(if (copied) StudyIcons.Check else StudyIcons.Copy, if (copied) "已复制" else "复制") {
+        copy(value)
+        copied = true
     }
 }

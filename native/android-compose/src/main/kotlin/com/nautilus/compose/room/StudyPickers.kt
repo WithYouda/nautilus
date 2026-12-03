@@ -2,8 +2,11 @@ package com.nautilus.compose.room
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -13,67 +16,77 @@ import com.google.gson.JsonObject
 import com.nautilus.compose.theme.LocalNautilusColors
 import kotlinx.coroutines.CancellationException
 
-@Composable internal fun ModelPickerSheet(api: StudyRoomTools,config: JsonObject?,busy: Boolean,
-                                         close: () -> Unit,select: (String,String) -> Unit) {
-    var providers by remember { mutableStateOf(emptyList<JsonObject>()) }
-    var error by remember { mutableStateOf(false) }
-    var attempt by remember { mutableIntStateOf(0) }
-    var filter by remember { mutableStateOf("") }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun FloatingStudySheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalNautilusColors.current
-    LaunchedEffect(attempt) {
-        try { providers = api.providers(); error = false }
-        catch (e: CancellationException) { throw e } catch (_: Exception) { error = true }
-    }
-    StudySheet("选择模型",close) {
-        OutlinedTextField(filter,{ filter = it },Modifier.fillMaxWidth(),singleLine = true,label = { Text("搜索模型") })
-        if (error) TextButton({ attempt++ }) { Text("读取失败，重试") }
-        for (p in providers.filter { it["enabled"]?.asBoolean == true }) {
-            val name = p["display_name"].asString
-            val models = p.rows("models").filter { it["enabled"]?.asBoolean == true &&
-                (filter.isBlank() || listOf(name,it.stringOrNull("display_name"),it.stringOrNull("model_id")).any { v -> v?.contains(filter,true) == true }) }
-            if (models.isNotEmpty()) Text(name,color = c.muted,fontSize = 12.sp)
-            for (m in models) {
-                val selected = config?.stringOrNull("provider_profile_id") == p.stringOrNull("id") && config?.stringOrNull("provider_model_id") == m.stringOrNull("id")
-                Row(Modifier.fillMaxWidth().clickable(!busy) { if (selected) close() else select(p["id"].asString,m["id"].asString) }.padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudyBrand(m.stringOrNull("model_id"),false,Modifier.size(24.dp))
-                    Text(m.stringOrNull("display_name") ?: m["model_id"].asString,Modifier.weight(1f),overflow = TextOverflow.Ellipsis,maxLines = 2)
-                    val caps = m.obj("capabilities")
-                    for ((key,icon,label) in listOf(Triple("supports_reasoning",Icons.Default.Psychology,"思考"),
-                        Triple("supports_image_input",Icons.Default.Image,"图片"),Triple("supports_file_input",Icons.Default.AttachFile,"文件"),
-                        Triple("supports_web_search",Icons.Default.Language,"联网"))) {
-                        if (caps?.stringOrNull(key) == "true") Icon(icon,label,Modifier.size(16.dp),tint = c.blue)
-                    }
-                    if (selected) Icon(Icons.Default.Check,"当前模型",Modifier.size(17.dp))
-                }
-            }
+    ModalBottomSheet(onDismissRequest = close, dragHandle = null, containerColor = Color.Transparent,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(start = 8.dp,end = 8.dp,bottom = 8.dp)
+            .clip(RoundedCornerShape(22.dp,22.dp,32.dp,32.dp)).background(c.card)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 15.dp,vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.align(Alignment.CenterHorizontally).size(33.dp,4.dp).background(c.line,CircleShape))
+            LocalToolError.current?.let { Text(it,color = c.red) }
+            content()
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ReasoningSheet(config: JsonObject?,busy: Boolean,close: () -> Unit,select: (JsonObject,Boolean) -> Unit) {
+    val c = LocalNautilusColors.current
     val cap = config?.obj("reasoning_capability")
-    var asDefault by remember { mutableStateOf(false) }
-    StudySheet("思考强度",close) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("设为此模型默认值",Modifier.weight(1f))
-            Switch(asDefault,{ asDefault = it },enabled = !busy)
-        }
-        val choices = buildList {
+    val choices = remember(cap) { buildList {
+        if (cap?.stringOrNull("state") == "available") {
+            if (cap.stringOrNull("supports_off") == "true") add(fields("mode" to "off"))
             add(fields("mode" to "default"))
-            if (cap?.stringOrNull("state") == "available") {
-                if (cap.stringOrNull("supports_off") == "true") add(fields("mode" to "off"))
-                if (cap.stringOrNull("supports_on") == "true") add(fields("mode" to "on"))
-                for (effort in cap.strings("efforts")) add(fields("mode" to "effort","effort" to effort))
-            }
+            if (cap.strings("efforts").isEmpty() && cap.stringOrNull("supports_on") == "true") add(fields("mode" to "on"))
+            for (effort in cap.strings("efforts")) add(fields("mode" to "effort","effort" to effort))
         }
-        for (choice in choices) PickerRow(reasoningLabel(choice),choice == config?.obj("reasoning"),!busy && config?.stringOrNull("provider_model_id") != null) { select(choice,asDefault) }
+    } }
+    var index by remember(config) { mutableFloatStateOf(choices.indexOf(config?.obj("reasoning")).takeIf { it >= 0 }?.toFloat()
+        ?: choices.indexOfFirst { it.stringOrNull("mode") == "default" }.coerceAtLeast(0).toFloat()) }
+    var asDefault by remember { mutableStateOf(false) }
+    val enabled = !busy && config?.stringOrNull("provider_model_id") != null
+    FloatingStudySheet(close) {
+        Text("思考设置",fontWeight = FontWeight.Bold,fontSize = 18.sp,color = c.ink)
+        if (choices.isNotEmpty()) {
+            val nearest = choices[index.roundToInt()]
+            val lower = index.toInt()
+            val fraction = index - lower
+            val progress = (reasoningLevel(choices[lower])*(1-fraction) + reasoningLevel(choices[ceil(index).toInt()])*fraction)/6f
+            fun label(item: JsonObject) = if (item.stringOrNull("mode") == "default") "自动" else reasoningLabel(item)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("思考强度",fontSize = 12.sp,color = c.muted)
+                    Text(label(nearest),fontSize = 31.sp,fontWeight = FontWeight.Bold,color = c.ink)
+                }
+                ReasoningRoute(progress)
+            }
+            if (choices.size > 1) Slider(index,{ index = it },enabled = enabled,valueRange = 0f..choices.lastIndex.toFloat(),
+                onValueChangeFinished = { index = index.roundToInt().toFloat(); select(choices[index.toInt()],asDefault) },
+                thumb = { Spacer(Modifier.size(22.dp).background(Color.White,CircleShape).border(2.dp,routeColor(progress),CircleShape)) },
+                track = { Box(Modifier.fillMaxWidth().height(5.dp).background(c.line,CircleShape)) {
+                    Spacer(Modifier.fillMaxWidth(index/choices.lastIndex).fillMaxHeight().background(routeColor(progress),CircleShape))
+                } })
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                choices.forEachIndexed { i,item ->
+                    Text(label(item),Modifier.clickable(enabled) { index = i.toFloat(); select(item,asDefault) }.padding(vertical = 5.dp),
+                        fontSize = 12.sp,color = if (item == nearest) c.red else c.muted)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("设为此模型默认值",Modifier.weight(1f),fontSize = 13.sp)
+                Switch(asDefault,{ asDefault = it },enabled = enabled)
+            }
+            Text("用于下一条回答。",color = c.muted,fontSize = 12.sp)
+        } else Text("当前模型没有可调思考强度。",color = c.muted)
         cap?.obj("budget")?.let { budget ->
-            var amount by remember { mutableStateOf(config?.obj("reasoning")?.stringOrNull("budget_tokens") ?: budget["min"].asString) }
+            var amount by remember { mutableStateOf(config.obj("reasoning")?.stringOrNull("budget_tokens") ?: budget["min"].asString) }
             OutlinedTextField(amount,{ amount = it },label = { Text("自定义预算（Token）") },singleLine = true)
             val n = amount.toIntOrNull(); val max = budget.stringOrNull("max")?.toIntOrNull() ?: Int.MAX_VALUE
             TextButton({ select(fields("mode" to "budget").apply { addProperty("budget_tokens",n) },asDefault) },
-                enabled = !busy && n != null && n in budget["min"].asInt..max) { Text("应用预算") }
+                enabled = enabled && n != null && n in budget["min"].asInt..max) { Text("应用预算") }
         }
     }
 }
@@ -82,7 +95,7 @@ import kotlinx.coroutines.CancellationException
     Row(Modifier.fillMaxWidth().clickable(enabled,onClick = click).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f),color = if (enabled) LocalNautilusColors.current.ink else LocalNautilusColors.current.muted)
-        if (selected) Icon(Icons.Default.Check,"已选",Modifier.size(18.dp))
+        if (selected) Icon(StudyIcons.Check,"已选",Modifier.size(18.dp))
     }
 }
 internal fun searchLabel(mode: String?) = when (mode) { "native" -> "模型内置"; "external" -> "外部搜索"; else -> "关闭" }

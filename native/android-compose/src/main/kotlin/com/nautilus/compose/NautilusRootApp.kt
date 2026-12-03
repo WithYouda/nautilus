@@ -134,7 +134,7 @@ fun NautilusRootApp(
 
                 // Children install their own handlers for sheets, record details and settings subpages.
                 BackHandler(tab != DockTab.Home && room == null && settings == null && map == null && record == null && discussion == null) { tab = DockTab.Home }
-                CompositionLocalProvider(LocalPreviews provides remember(gateway) { PagePreviews(gateway, scope) },
+                CompositionLocalProvider(com.nautilus.compose.room.LocalAppControl provides settingsControl, LocalPreviews provides remember(gateway) { PagePreviews(gateway, scope) },
                     LocalGateway provides gateway, LocalFiles provides files, LocalVoice provides voice) {
                     ShellMedia(ready, host, browser, clipboard, export) {
                         Box(Modifier.fillMaxSize()) {

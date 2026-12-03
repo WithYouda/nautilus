@@ -2,6 +2,7 @@ package com.nautilus.compose.media
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -12,8 +13,14 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import com.nautilus.compose.room.StudyIcons
+import com.nautilus.compose.theme.LocalNautilusColors
+import kotlinx.coroutines.delay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +45,8 @@ private val packagedModules = mapOf(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Suppress("DEPRECATION")
-private fun previewBrowser(context: Context) = WebView(context).apply {
+private fun previewBrowser(context: Context, bgArgb: Int) = WebView(context).apply {
+    setBackgroundColor(bgArgb)
     settings.apply {
         javaScriptEnabled = true
         allowFileAccess = false
@@ -66,22 +74,58 @@ private fun previewBrowser(context: Context) = WebView(context).apply {
     }
 }
 
+/** Each room owns the instances; detaching a viewport must preserve its document and JS state. */
+internal class ArtifactWebViewPool<V>(private val dispose: (V) -> Unit) {
+    class Entry<V>(val view: V, var loaded: Boolean = false)
+    private val entries = mutableMapOf<String, Entry<V>>()
+    fun acquire(key: String, create: () -> V): Entry<V> = entries.getOrPut(key) { Entry(create()) }
+    fun close() {
+        entries.values.forEach { dispose(it.view) }
+        entries.clear()
+    }
+}
+
+internal val LocalArtifactPool = staticCompositionLocalOf<ArtifactWebViewPool<WebView>> { error("Missing room") }
+
+internal fun roomArtifactPool() = ArtifactWebViewPool<WebView> { view ->
+    (view.parent as? ViewGroup)?.removeView(view)
+    view.stopLoading()
+    view.destroy()
+}
+
+@Composable private fun ArtifactButton(icon: ImageVector, label: String, action: () -> Unit) {
+    val c = LocalNautilusColors.current
+    val shape = RoundedCornerShape(6.dp)
+    val line = if (c.card == Color.White) Color(0xFFDFE3E8) else Color.White.copy(alpha = .15f)
+    Box(Modifier.size(34.dp).clip(shape).background(c.card).border(1.dp, line, shape)
+        .clickable(onClick = action), contentAlignment = Alignment.Center) {
+        Icon(icon, label, Modifier.size(16.dp), tint = c.inkSecondary)
+    }
+}
+
 @Composable
 fun ArtifactSandboxView(artifact: InteractiveArtifact, clipboard: HostClipboardPort, modifier: Modifier = Modifier) {
     key(artifact.code) {
         val context = LocalContext.current
-        val browser = remember(context) { previewBrowser(context) }
+        val c = LocalNautilusColors.current
+        val bg = c.card.toArgb()
+        val pool = LocalArtifactPool.current
+        // Include the composable occurrence so identical fences in distinct messages can coexist.
+        val occurrence = currentCompositeKeyHashCode
+        val artifactKey = remember(artifact.code, occurrence) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(artifact.code.toByteArray())
+            "$occurrence:${artifact.title}:" + android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP)
+        }
+        val entry = remember(pool, artifactKey) { pool.acquire(artifactKey) { previewBrowser(context, bg) } }
+        val browser = entry.view
+        LaunchedEffect(browser, bg) { browser.setBackgroundColor(bg) }
+        var copied by remember { mutableStateOf(false) }
+        LaunchedEffect(copied) { if (copied) { delay(2000); copied = false } }
         var failed by remember { mutableStateOf(false) }
         var source by remember { mutableStateOf(false) }
         var expanded by remember { mutableStateOf(false) }
-        DisposableEffect(browser) {
-            onDispose {
-                (browser.parent as? ViewGroup)?.removeView(browser)
-                browser.stopLoading()
-                browser.destroy()
-            }
-        }
-        LaunchedEffect(browser, artifact.code) {
+        LaunchedEffect(entry) {
+            if (entry.loaded) return@LaunchedEffect
             try {
                 val document = withContext(Dispatchers.IO) {
                     val modules = packagedModules.filterKeys { artifact.code.contains("\"$it\"") ||
@@ -91,17 +135,21 @@ fun ArtifactSandboxView(artifact: InteractiveArtifact, clipboard: HostClipboardP
                     artifactDocument(artifact, modules)
                 }
                 browser.loadDataWithBaseURL(null, document, "text/html", "UTF-8", null)
+                entry.loaded = true
             } catch (_: IOException) { failed = true }
         }
         val panel: @Composable (Modifier) -> Unit = { container ->
-            Column(container.background(MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(artifact.title, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton({ source = !source }) { Text(if (source) "渲染作品" else "查看代码") }
-                    if (source) IconButton({ clipboard.copyText(artifact.title, artifact.code) }) { Icon(Icons.Default.ContentCopy, "复制代码") }
-                    IconButton({ expanded = !expanded }) {
-                        Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, if (expanded) "退出全屏" else "全屏")
+            Column(container.background(c.card)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+                    if (source) ArtifactButton(if (copied) StudyIcons.Check else StudyIcons.Copy, "复制代码") {
+                        clipboard.copyText(artifact.title, artifact.code)
+                        copied = true
                     }
+                    ArtifactButton(if (source) StudyIcons.PanelsTopLeft else StudyIcons.CodeXml,
+                        if (source) "渲染作品" else "作品代码") { source = !source }
+                    ArtifactButton(if (expanded) StudyIcons.Minimize2 else StudyIcons.Maximize2,
+                        if (expanded) "退出全屏" else "全屏") { expanded = !expanded }
                 }
                 if (source) SelectionContainer {
                     Text(artifact.code, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), fontFamily = FontFamily.Monospace)
@@ -109,12 +157,22 @@ fun ArtifactSandboxView(artifact: InteractiveArtifact, clipboard: HostClipboardP
                 else AndroidView(factory = { ctx ->
                     FrameLayout(ctx).also { frame ->
                         (browser.parent as? ViewGroup)?.removeView(browser)
+                        // Haze samples this surface again through a small composer-sized clip.
+                        // Keep a complete GPU raster for the visible browser across both draws.
+                        browser.settings.offscreenPreRaster = true
+                        browser.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                         frame.addView(browser, FrameLayout.LayoutParams(-1, -1))
                     }
-                }, modifier = Modifier.fillMaxSize(), onRelease = { it.removeAllViews() })
+                }, modifier = Modifier.fillMaxSize(), onRelease = { frame ->
+                    if (browser.parent === frame) {
+                        frame.removeView(browser)
+                        browser.settings.offscreenPreRaster = false
+                        browser.setLayerType(View.LAYER_TYPE_NONE, null)
+                    }
+                })
             }
         }
-        val inline = modifier.fillMaxWidth().height((artifact.height.coerceIn(150, 560) + 48).dp)
+        val inline = modifier.fillMaxWidth().height((artifact.height.coerceIn(150, 560) + 39).dp)
         if (expanded) {
             Spacer(inline)
             Dialog({ expanded = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

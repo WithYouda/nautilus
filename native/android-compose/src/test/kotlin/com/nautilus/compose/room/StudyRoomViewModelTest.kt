@@ -148,6 +148,19 @@ class StudyRoomViewModelTest {
         assertFalse(vm.state.value.busy)
     }
 
+    @Test fun interruptSendsTheDraftOnceAfterTheOldRunStops() = runTest {
+        api.active = api.run
+        val vm = room(backgroundScope)
+        runCurrent()
+        vm.edit("换个问题")
+        vm.interruptAndSend()
+        vm.interruptAndSend()
+        runCurrent()
+        assertEquals(1, api.cancels)
+        assertEquals(1, api.attempts.size)
+        assertEquals("换个问题", api.question.content)
+    }
+
     @Test fun stopTappedBeforeAcknowledgementCancelsAcceptedRun() = runTest {
         val vm = room(backgroundScope, null)
         vm.edit("测试")

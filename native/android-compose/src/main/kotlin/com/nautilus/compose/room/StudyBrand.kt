@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.*
 import android.provider.Settings
 import androidx.compose.animation.core.*
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.nautilus.compose.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -88,3 +91,24 @@ private val motions = mutableMapOf<String,Motion>()
     }
 }
 private val moons = listOf("🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘")
+
+@Composable internal fun StaticBrandIcon(model: String?, modifier: Modifier) {
+    val id = model.orEmpty().lowercase()
+    val mark = when {
+        "gemini" in id || "gemma" in id || "google" in id -> R.drawable.ic_brand_gemini
+        "claude" in id || "anthropic" in id -> R.drawable.ic_brand_claude
+        "openai" in id || "gpt" in id || Regex("^o[134](?:-|$)").containsMatchIn(id) -> R.drawable.ic_brand_openai
+        "qwen" in id || "通义" in id || "千问" in id -> R.drawable.ic_brand_qwen
+        "kimi" in id || "moonshot" in id || "月之暗面" in id -> R.drawable.ic_brand_kimi
+        "minimax" in id -> R.drawable.ic_brand_minimax
+        "doubao" in id || "豆包" in id -> R.drawable.ic_brand_doubao
+        "deepseek" in id || "深度求索" in id -> R.drawable.ic_brand_deepseek
+        "grok" in id || "xai" in id || "x.ai" in id -> R.drawable.ic_brand_grok
+        "zhipu" in id || "glm" in id || "智谱" in id -> R.drawable.ic_brand_zhipu
+        else -> null
+    }
+    val ink = LocalNautilusColors.current.ink
+    if (mark == null) Icon(StudyIcons.Cpu, null, modifier, tint = ink)
+    else Icon(painterResource(mark), null, modifier, tint =
+        if (mark == R.drawable.ic_brand_openai || mark == R.drawable.ic_brand_grok) ink else androidx.compose.ui.graphics.Color.Unspecified)
+}

@@ -1,5 +1,7 @@
 package com.nautilus.compose.room
 
+import com.nautilus.compose.media.LocalArtifactPool
+import com.nautilus.compose.media.roomArtifactPool
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -8,9 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,82 +63,88 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
         }
     }
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            StudyRoomTopBar(state.title, close, model::refresh, state.id != null) { mapOpen = true }
-            // Shared inset boundary moves both siblings in the same IME layout frame.
-            BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-                val density = LocalDensity.current
-                val viewport = maxHeight
-                val list = rememberLazyListState()
-                val scope = rememberCoroutineScope()
-                var dockPx by remember { mutableIntStateOf(0) }
-                val dock = with(density) { dockPx.toDp() }
-                val userIndex = state.messages.indexOfLast { it.role == "user" }
-                var userPx by remember(state.pinTurnNonce) { mutableIntStateOf(0) }
-                var answerPx by remember(state.pinTurnNonce) { mutableIntStateOf(0) }
-                val spacer = if (state.pinTurnNonce == 0) 0.dp else
-                    (viewport - dock - with(density) { (userPx + answerPx).toDp() }).coerceAtLeast(0.dp)
-                var opened by rememberSaveable { mutableStateOf(false) }
-                val count = state.messages.size
-                val targetIndex = remember(state.messages, targetMessage, opened) {
-                    if (opened || targetMessage == null) -1 else state.messages.indexOfFirst { it.id == targetMessage }
-                }
-                LaunchedEffect(state.ready, dockPx > 0, targetIndex, state.busy) {
-                    if (!opened && state.ready && dockPx > 0) {
-                        if (targetMessage != null && targetIndex < 0 && state.busy) return@LaunchedEffect
-                        if (count > 0 && state.pinTurnNonce == 0) list.scrollToItem(targetIndex.takeIf { it >= 0 } ?: count)
-                        opened = true
+    val pool = remember(model) { roomArtifactPool() }
+    DisposableEffect(pool) { onDispose { pool.close() } }
+    CompositionLocalProvider(LocalArtifactPool provides pool) {
+        Box(Modifier.fillMaxSize().background(c.bg)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                StudyRoomTopBar(state.title, close, model::refresh, state.id != null) { mapOpen = true }
+                BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+                    val density = LocalDensity.current
+                    val imeBottomPx = WindowInsets.ime.getBottom(density)
+                    val navPx = WindowInsets.navigationBars.getBottom(density)
+                    val imeBottom = with(density) { (imeBottomPx - navPx).coerceAtLeast(0).toDp() }
+                    val viewport = maxHeight - imeBottom
+                    val list = rememberLazyListState()
+                    val scope = rememberCoroutineScope()
+                    var dockPx by remember { mutableIntStateOf(0) }
+                    val dock = with(density) { dockPx.toDp() }
+                    val userIndex = state.messages.indexOfLast { it.role == "user" }
+                    var userPx by remember(state.pinTurnNonce) { mutableIntStateOf(0) }
+                    var answerPx by remember(state.pinTurnNonce) { mutableIntStateOf(0) }
+                    val spacer = if (state.pinTurnNonce == 0) 0.dp else
+                        (viewport - dock - with(density) { (userPx + answerPx).toDp() }).coerceAtLeast(0.dp)
+                    var opened by rememberSaveable { mutableStateOf(false) }
+                    val count = state.messages.size
+                    val targetIndex = remember(state.messages, targetMessage, opened) {
+                        if (opened || targetMessage == null) -1 else state.messages.indexOfFirst { it.id == targetMessage }
                     }
-                }
-                LaunchedEffect(state.pinTurnNonce) {
-                    if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
-                }
-                LazyColumn(Modifier.fillMaxSize().hazeSource(haze), state = list,
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = dock)) {
-                    itemsIndexed(state.messages, key = { _, m -> m.fields.stringOrNull("client_message_id") ?: m.id }) { index, m ->
-                        Column(Modifier.fillMaxWidth().onSizeChanged {
-                            if (index == userIndex) userPx = it.height
-                            if (index == userIndex + 1) answerPx = it.height
-                        }.padding(vertical = 8.dp)) {
-                            MessageCard(m, index == count - 1 && !state.busy && state.ready, model::regenerate, copy,
-                                state.ready && !branching && !state.busy && state.error == null, { fork(m) })
-                            if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
+                    LaunchedEffect(state.ready, dockPx > 0, targetIndex, state.busy) {
+                        if (!opened && state.ready && dockPx > 0) {
+                            if (targetMessage != null && targetIndex < 0 && state.busy) return@LaunchedEffect
+                            if (count > 0 && state.pinTurnNonce == 0) list.scrollToItem(targetIndex.takeIf { it >= 0 } ?: count)
+                            opened = true
                         }
                     }
-                    item(key = "gemini_turn_spacer") { Spacer(Modifier.height(spacer)) }
-                }
-                if (state.ready && count == 0 && state.error == null)
-                    Text("想学点什么？", Modifier.align(Alignment.Center).padding(bottom = dock), color = c.inkSecondary, fontSize = 22.sp)
-                val moreBelow by remember(list, count, dockPx) {
-                    derivedStateOf {
-                        val info = list.layoutInfo
-                        val last = info.visibleItemsInfo.lastOrNull { it.index < count }
-                        last != null && (last.index < count - 1 || last.offset + last.size > info.viewportEndOffset - dockPx + 1)
+                    LaunchedEffect(state.pinTurnNonce) {
+                        if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
                     }
-                }
-                androidx.compose.animation.AnimatedVisibility(moreBelow, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = dock + 6.dp),
-                    enter = fadeIn(), exit = fadeOut()) {
-                    Surface(shape = CircleShape, shadowElevation = 2.dp, color = c.card) {
-                        IconButton(onClick = { scope.launch {
-                            val visibleHeight = (list.layoutInfo.viewportEndOffset - dockPx).coerceAtLeast(0)
-                            list.animateScrollToItem(count, -visibleHeight)
-                        } }) { Icon(Icons.Default.ArrowDownward, "回到底部", tint = c.blue) }
+                    LazyColumn(Modifier.fillMaxSize().hazeSource(haze), state = list,
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = dock + imeBottom)) {
+                        itemsIndexed(state.messages, key = { _, m -> m.fields.stringOrNull("client_message_id") ?: m.id }) { index, m ->
+                            Column(Modifier.fillMaxWidth().onSizeChanged {
+                                if (index == userIndex) userPx = it.height
+                                if (index == userIndex + 1) answerPx = it.height
+                            }.padding(vertical = 8.dp)) {
+                                MessageCard(m, index == count - 1 && !state.busy && state.ready, model::regenerate, copy,
+                                    state.ready && !branching && !state.busy && state.error == null, { fork(m) })
+                                if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
+                            }
+                        }
+                        item(key = "gemini_turn_spacer") { Spacer(Modifier.height(spacer)) }
                     }
-                }
-                Column(Modifier.align(Alignment.BottomCenter).onSizeChanged { dockPx = it.height }
-                    .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
-                    if (branchError) Text("分支创建失败，可在该回答的菜单中重试。", color = c.red)
-                    state.error?.let { message ->
-                        Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
-                            val pending = state.pendingInWeb && state.ready
-                            Text(if (pending) "上次发送尚未确认。" else message,
-                                Modifier.weight(1f).padding(start = 8.dp), color = c.red)
-                            if (pending) TextButton(onClick = model::refresh) { Text("重新核对") }
-                            else TextButton(onClick = model::retry) { Text("重试") }
+                    if (state.ready && count == 0 && state.error == null)
+                        Text("想学点什么？", Modifier.align(Alignment.Center).padding(bottom = dock), color = c.inkSecondary, fontSize = 22.sp)
+                    val moreBelow by remember(list, count, dockPx, imeBottomPx, navPx) {
+                        derivedStateOf {
+                            val info = list.layoutInfo
+                            val last = info.visibleItemsInfo.lastOrNull { it.index < count }
+                            last != null && (last.index < count - 1 || last.offset + last.size > info.viewportEndOffset - dockPx - (imeBottomPx-navPx).coerceAtLeast(0) + 1)
                         }
                     }
-                    StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
+                    androidx.compose.animation.AnimatedVisibility(moreBelow, Modifier.align(Alignment.BottomEnd).imePadding().padding(end = 16.dp, bottom = dock + 6.dp),
+                        enter = fadeIn(), exit = fadeOut()) {
+                        Surface(shape = CircleShape, shadowElevation = 2.dp, color = c.card) {
+                            IconButton(onClick = { scope.launch {
+                                val visibleHeight = (list.layoutInfo.viewportEndOffset - dockPx - (imeBottomPx-navPx).coerceAtLeast(0)).coerceAtLeast(0)
+                                list.animateScrollToItem(count, -visibleHeight)
+                            } }) { Icon(StudyIcons.ArrowDown, "回到底部", tint = c.blue) }
+                        }
+                    }
+                    Column(Modifier.align(Alignment.BottomCenter).imePadding().onSizeChanged { dockPx = it.height }
+                        .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
+                        if (branchError) Text("分支创建失败，可点回答下方的分支按钮重试。", color = c.red)
+                        state.error?.let { message ->
+                            Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
+                                val pending = state.pendingInWeb && state.ready
+                                Text(if (pending) "上次发送尚未确认。" else message,
+                                    Modifier.weight(1f).padding(start = 8.dp), color = c.red)
+                                if (pending) TextButton(onClick = model::refresh) { Text("重新核对") }
+                                else TextButton(onClick = model::retry) { Text("重试") }
+                            }
+                        }
+                        StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
+                    }
                 }
             }
         }
@@ -162,7 +167,7 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(52.dp).background(c.bg.copy(alpha = .94f)),
         verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.ink) }
+        IconButton(onClick = close) { Icon(StudyIcons.ArrowLeft, "返回", tint = c.ink) }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.size(3.dp, 17.dp).rotate(18f).background(c.red))
             Text(title, Modifier.weight(1f, fill = false).padding(horizontal = 10.dp), color = c.ink, fontSize = 17.sp,
@@ -170,7 +175,7 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
             Spacer(Modifier.size(2.2.dp, 17.dp).rotate(18f).background(c.blue))
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreHoriz, "更多", tint = c.ink) }
+            IconButton(onClick = { menu = true }) { Icon(StudyIcons.Ellipsis, "更多", tint = c.ink) }
             DropdownMenu(menu, { menu = false }, containerColor = c.card) {
                 if (hasConversation) DropdownMenuItem(text = { Text("分支图") }, onClick = { menu = false; showMap() })
                 DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })

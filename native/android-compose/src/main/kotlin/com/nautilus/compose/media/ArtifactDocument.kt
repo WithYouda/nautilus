@@ -70,7 +70,7 @@ internal fun artifactDocument(artifact: InteractiveArtifact, modules: Map<String
 
     val child = """<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="$policy">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>:root{color-scheme:light}body{font:16px system-ui;color:#20394a}input,button{font:inherit}input[type=range]{max-width:100%}</style>
+        <style>:root{color-scheme:light;background:Canvas}body{font:16px system-ui;color:#20394a}input,button{font:inherit}input[type=range]{max-width:100%}</style>
         <script>
         for (const name of ['RTCPeerConnection','webkitRTCPeerConnection'])
           Object.defineProperty(window,name,{value:undefined,configurable:false});
@@ -78,7 +78,7 @@ internal fun artifactDocument(artifact: InteractiveArtifact, modules: Map<String
         window.nautilusState=Object.freeze({read:()=>structuredClone(state),write:value=>{state=structuredClone(value)}});
         </script>$body</body></html>"""
     return """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block;background:white}</style>
+        <style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block;background:transparent}</style>
         <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${attribute(child)}"></iframe>"""
 }
 

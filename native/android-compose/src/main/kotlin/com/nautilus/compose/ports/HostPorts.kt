@@ -11,6 +11,7 @@ data class HostSessionSnapshot(
     val composerGlassAlpha: Float,
     val composerGlassBlurDp: Float,
     val deleteSpeed: Float = 1f,
+    val composerGlow: String = "G3",
 )
 
 fun HostSessionSnapshot.sameIdentity(other: HostSessionSnapshot) =

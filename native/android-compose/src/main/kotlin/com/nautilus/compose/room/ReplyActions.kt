@@ -1,8 +1,12 @@
 package com.nautilus.compose.room
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -12,8 +16,11 @@ import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.theme.LocalNautilusColors
 import java.util.Locale
 
-@Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true,action: () -> Unit) {
-    IconButton(action,Modifier.size(40.dp),enabled = enabled) { Icon(icon,label,Modifier.size(19.dp)) }
+@Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true, iconSize: Dp = 16.dp, action: () -> Unit) {
+    val c = LocalNautilusColors.current
+    val color = if (c.card == Color.White) Color(0xFF67869B) else Color(0xFF8FC6EB)
+    Box(Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).clickable(enabled = enabled,onClick = action),
+        contentAlignment = Alignment.Center) { Icon(icon,label,Modifier.size(iconSize),tint = color.copy(alpha = if (enabled) 1f else .45f)) }
 }
 @Composable internal fun ReplyActions(message: RoomMessage,latest: Boolean,retry: () -> Unit,copy: (String) -> Unit,
                                       canBranch: Boolean, createBranch: () -> Unit) {
@@ -22,35 +29,50 @@ import java.util.Locale
     var info by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var sources by remember { mutableStateOf(false) }
+    val scope = message.fields.obj("source_scope")?.takeIf { it.stringOrNull("mode") != "unspecified" || it.stringOrNull("purged") == "true" }
+    var materials by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         CopyAction(cleanResponse(message.content),copy)
-        if (latest) CompactAction(Icons.Default.Refresh,"重新生成",action = retry)
+        if (latest) CompactAction(StudyIcons.RefreshCw,"重新生成",action = retry)
+        CompactAction(StudyIcons.GitBranch,"创建分支",canBranch,action = createBranch)
         Box {
-            CompactAction(Icons.Default.Info,"回答信息") { info = true }
-            DropdownMenu(info,{ info = false },containerColor = c.card) {
+            CompactAction(StudyIcons.CircleAlert,"回答信息",iconSize = 18.dp) { info = true }
+            DropdownMenu(info,{ info = false },modifier = Modifier.width(236.dp),shape = RoundedCornerShape(6.dp),border = BorderStroke(1.dp,c.line),containerColor = c.card) {
                 val config = message.fields.obj("model_config"); val trace = message.fields.obj("generation_trace")
                 val usage = trace?.obj("usage")
                 val duration = usage?.stringOrNull("generation_ms")?.toDoubleOrNull()
                 val elapsed = duration ?: trace?.stringOrNull("elapsed_ms")?.toDoubleOrNull()
                 val output = usage?.stringOrNull("output_tokens")
                 val speed = if (duration != null && duration > 0 && output?.toDoubleOrNull() != null)
-                    String.format(Locale.ROOT,"%.1f token/s",output.toDouble()*1000/duration) else "—"
+                    String.format(Locale.ROOT,"%.1f",output.toDouble()*1000/duration) else "—"
                 listOf("模型" to (config?.stringOrNull("model_display_name") ?: config?.stringOrNull("model_id")),
                     "思考强度" to config?.obj("reasoning")?.let(::reasoningLabel),
                     "输入（缓存）" to ((usage?.stringOrNull("input_tokens") ?: "—")+"（"+(usage?.stringOrNull("cached_tokens") ?: "—")+"）"),
-                    "输出" to output,"速度" to speed,"生成时长" to elapsed?.let { String.format(Locale.ROOT,"%.2f 秒",it/1000) }
-                ).forEach { (label,value) -> Row(Modifier.widthIn(min = 215.dp,max = 280.dp).padding(horizontal = 12.dp,vertical = 4.dp)) {
-                    Text(label,Modifier.width(82.dp),fontSize = 13.sp,color = c.muted)
-                    Text(value ?: "—",fontSize = 13.sp,color = c.ink)
-                } }
+                    "输出" to output,"速度" to speed,"生成时长" to elapsed?.let { String.format(Locale.ROOT,"%.2f",it/1000) }
+                ).forEachIndexed { index, (label,value) ->
+                    if (index == 2) HorizontalDivider(Modifier.padding(horizontal = 12.dp),color = c.line)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label,fontSize = 13.sp,color = c.muted)
+                        Text(value ?: "—", Modifier.weight(1f), textAlign = TextAlign.End,
+                            style = TextStyle(fontFeatureSettings = "tnum"), fontSize = 13.sp,color = c.ink)
+                        if (index >= 2) Text(" " + listOf("token","token","token/s","秒")[index-2],fontSize = 10.sp,color = c.muted)
+                    }
+                }
             }
         }
-        Box {
-            CompactAction(Icons.Default.MoreHoriz,"更多") { more = true }
+        if (scope != null || hits.isNotEmpty()) Box {
+            CompactAction(StudyIcons.Ellipsis,"更多",iconSize = 17.dp) { more = true }
             DropdownMenu(more,{ more = false },containerColor = c.card) {
-                DropdownMenuItem(text = { Text("创建分支") }, enabled = canBranch, onClick = { more = false; createBranch() })
+                if (scope != null) DropdownMenuItem(text = { Text("回答资料范围") },onClick = { more = false; materials = true })
                 if (hits.isNotEmpty()) DropdownMenuItem(text = { Text("搜索来源") },onClick = { more = false; sources = true })
             }
+        }
+    }
+    if (materials && scope != null) StudySheet("回答资料范围", { materials = false }) {
+        if (scope.stringOrNull("purged") == "true") Text("资料已清除。") else {
+            Text(if (scope.stringOrNull("mode") == "only") "只依据所选资料" else "参考所选资料")
+            scope.stringOrNull("knowledge_base_name")?.let { Text(it) }
+            scope.rows("materials").forEach { Text(it.stringOrNull("title") ?: "资料") }
         }
     }
     if (sources) SourcesSheet(hits,{ sources = false })

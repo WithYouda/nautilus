@@ -102,6 +102,7 @@ internal class StudyRoomViewModel(
     }
 
     private fun fail(text: String, retry: () -> Unit) {
+        interruptedDraft = null
         mutable.value = now.copy(error = text)
         retryAction = retry
     }
@@ -180,6 +181,11 @@ internal class StudyRoomViewModel(
             busy = run != null, runId = run?.id, pendingInWeb = unresolved,
             error = if (unresolved) "上次发送尚未确认，请在完整版中继续。" else null)
         if (run != null) follow(id, run)
+        else {
+            val draft = interruptedDraft
+            interruptedDraft = null
+            if (draft != null && draft == now.draft && !unresolved) send()
+        }
     }
 
     private fun finishPending(key: String): Unit = host.withCurrent(identity) {
@@ -267,6 +273,14 @@ internal class StudyRoomViewModel(
             }
         }
         transmit()
+    }
+
+    private var interruptedDraft: String? = null
+
+    fun interruptAndSend() {
+        if (now.runId == null || now.draft.isBlank() || !now.busy || now.error != null) return
+        interruptedDraft = now.draft
+        stopGeneration()
     }
 
     fun stopGeneration() {

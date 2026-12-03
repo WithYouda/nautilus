@@ -5,8 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -87,7 +85,7 @@ import kotlinx.coroutines.*
                 readOnly = sending,textStyle = TextStyle(color = c.ink,fontSize = 16.sp),maxLines = 4,decorationBox = {
                     Box { if (text.isEmpty()) Text("自己输入回答…",color = c.muted); it() }
                 })
-            CompactAction(Icons.Default.ArrowUpward,"发送回答",!sending && (choices.isNotEmpty() || text.isNotBlank())) { submit(choices) }
+            CompactAction(StudyIcons.ArrowUp,"发送回答",!sending && (choices.isNotEmpty() || text.isNotBlank())) { submit(choices) }
         }
     }
 }
