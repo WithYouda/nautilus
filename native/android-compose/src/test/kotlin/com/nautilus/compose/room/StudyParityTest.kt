@@ -10,6 +10,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudyParityTest {
+    @Test fun pickerSearchRetainsProviderGroupsAndMatchesConfiguredNames() {
+        fun row(provider: String, name: String, upstream: String) = ModelRow(
+            fields("id" to provider, "display_name" to provider),
+            fields("id" to upstream, "model_id" to upstream), fields("name" to name), null)
+        val a = row("常用", "日常学习", "deepseek-chat")
+        val b = row("备用", "图像", "vision")
+        val rows = listOf(a, b)
+        assertEquals(listOf("常用", "备用"), modelPickerGroups(rows, "").keys.toList())
+        for (query in listOf("常用", "学习", "DEEPSEEK"))
+            assertEquals(mapOf("常用" to listOf(a)), modelPickerGroups(rows, query))
+    }
+
+    @Test fun reasoningSheetSavesRepeatedAdjustmentsInOrder() = kotlinx.coroutines.test.runTest {
+        val writes = RoomSettingWrites()
+        val firstSave = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val applied = mutableListOf<String>()
+        writes.enqueue(this) { firstSave.await(); applied += "low" }
+        writes.enqueue(this) { applied += "high" }
+        writes.enqueue(this) { applied += "medium" }
+        assertTrue(writes.saving)
+        assertTrue(applied.isEmpty())
+        firstSave.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertFalse(writes.saving)
+        assertEquals(listOf("low", "high", "medium"), applied)
+    }
+
     @Test fun parsesInlineMathAndAllMatrixDelimiters() {
         fun row(text: String) = MathExpr.Row(listOf(MathExpr.Glyph(text)))
         assertEquals(row("α+1"), parseFormula("""\alpha+1"""))
@@ -40,7 +67,7 @@ class StudyParityTest {
 
     @Test fun everyToolbarGlyphHasDrawableGeometry() {
         val icons = StudyIcons::class.java.methods.filter { it.returnType == ImageVector::class.java }
-        assertEquals(47,icons.size)
+        assertEquals(61,icons.size)
         for (getter in icons) {
             val vector = getter.invoke(StudyIcons) as ImageVector
             assertEquals(24f,vector.viewportWidth,0f)
@@ -75,6 +102,53 @@ class StudyParityTest {
         assertEquals(3,firstVisibleStep(5,false))
         assertEquals(0,firstVisibleStep(5,true))
         assertEquals(0,firstVisibleStep(1,false))
+    }
+
+    @Test fun toolTimeAdvancesWhileRunningAndKeepsTheRecordedFinish() {
+        val part = fields("started_at" to "1970-01-01T00:00:01Z", "duration_ms" to "200")
+        assertEquals("0.3 秒", seconds(toolElapsed(part, "running", 1320L, null)!!))
+        assertEquals(200L, toolElapsed(part, "running", 900L, null))
+        assertEquals("0.2 秒", seconds(toolElapsed(part, "failed", 9000L, null)!!))
+        assertEquals(0L, toolElapsed(fields("duration_ms" to "-100"), "succeeded", 9000L, null))
+        assertNull(toolElapsed(fields(), "succeeded", 9000L, null))
+        assertEquals(560L, toolElapsed(fields(), "running", 1560L, 1000L))
+    }
+
+    @Test fun failureBadgesKeepCancellationAndReceiptsAndNeverMarkAnInterruptedToolSuccessful() {
+        for (status in listOf("failed", "canceled", "interrupted")) {
+            assertEquals(status, toolStatus(fields("status" to status), false))
+            assertTrue(failedToolStatus(status))
+        }
+        assertFalse(failedToolStatus("running"))
+        assertFalse(failedToolStatus("succeeded"))
+        assertEquals("running", toolStatus(fields("status" to "running"), true))
+        assertEquals("interrupted", toolStatus(fields("status" to "running"), false))
+        assertEquals("failed", toolStatus(JsonParser.parseString("""{"status":"succeeded","result":{"ok":false}}""").asJsonObject, false))
+    }
+
+    @Test fun imagePromptFilteringLeavesOtherArgumentsAndOriginalReceiptIntact() {
+        val part = JsonParser.parseString("""{"name":"generate_image","call_args":{"prompt":"原文","revised_prompt":"润色","model":"test","size":"square"}}""").asJsonObject
+        val original = part.obj("call_args")!!
+        assertEquals(setOf("model","size"), toolParameters(part)!!.keySet())
+        assertEquals(setOf("prompt","revised_prompt","model","size"), original.keySet())
+        part.addProperty("name","custom_tool")
+        assertEquals(original, toolParameters(part))
+        assertNull(toolParameters(fields("name" to "generate_image")))
+        assertEquals(fields("url" to "https://example.org"), toolParameters(fields("name" to "scrape_web", "url" to "https://example.org")))
+    }
+
+    @Test fun generatedPreviewUsesItsOwnReceiptOrAnUnambiguousGeneratedAnswerImage() {
+        val part = fields("name" to "generate_image","status" to "succeeded")
+        val preview = "/api/materials/conversation/room/versions/version/preview/1"
+        val markdown = "![生成图片]($preview)"
+        assertEquals(preview, generatedImagePreview(part, markdown, listOf(part)))
+        assertNull(generatedImagePreview(part, "![附件]($preview)", listOf(part)))
+        assertNull(generatedImagePreview(part, "`$markdown`", listOf(part)))
+        assertNull(generatedImagePreview(part, markdown, listOf(part, part.deepCopy())))
+        part.add("answer", fields("preview_url" to preview))
+        assertEquals(preview, generatedImagePreview(part, "", listOf(part, part.deepCopy())))
+        part.addProperty("status", "failed")
+        assertNull(generatedImagePreview(part, markdown, listOf(part)))
     }
 
     @Test fun brandFramesFollowTheirOriginalTimingsAndWrapExactly() {

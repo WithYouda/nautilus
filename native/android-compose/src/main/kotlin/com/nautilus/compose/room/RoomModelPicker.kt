@@ -33,6 +33,11 @@ internal data class ModelRow(val provider: JsonObject,val model: JsonObject,val 
     val key = "$providerId:$id"
 }
 
+internal fun modelPickerGroups(rows: List<ModelRow>, filter: String) =
+    rows.filter { row ->
+        listOf(row.providerName, row.name, row.upstream).any { it.contains(filter, ignoreCase = true) }
+    }.groupBy { it.providerId }
+
 internal class RoomModelCatalog(private val api: StudyRoomTools) {
     var rows by mutableStateOf<List<ModelRow>?>(null)
         private set
@@ -81,25 +86,29 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
     var filter by remember { mutableStateOf("") }
     val effective = config?.obj("effective")
     val groups = remember(catalog.rows,filter) {
-        catalog.rows.orEmpty().filter { row ->
-            listOf(row.providerName,row.name,row.upstream).any { it.contains(filter,ignoreCase = true) }
-        }.groupBy { it.providerId }
+        modelPickerGroups(catalog.rows.orEmpty(), filter)
     }
     val pinned = remember(groups,favorites) { groups.values.flatten().filter { it.key in favorites } }
     fun choose(row: ModelRow) { select(row.providerId,row.id) }
     FloatingStudySheet(close,fixedHeight = true) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Spacer(Modifier.size(4.5.dp,17.dp).rotate(16f).background(Color(0xFFEF442D)))
-            Text("选择模型",Modifier.weight(1f),fontSize = 17.5.sp,fontWeight = FontWeight.Bold)
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).border(1.dp,c.line,RoundedCornerShape(10.dp)).clickable(!busy,onClick = openProviders),
-                contentAlignment = Alignment.Center) { Icon(StudyIcons.Settings,"模型提供方",Modifier.size(19.dp),tint = c.blue) }
-        }
         val searchBox = RoundedCornerShape(10.dp)
-        Row(Modifier.fillMaxWidth().height(38.dp).background(c.surface,searchBox).border(1.dp,c.line,searchBox).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(StudyIcons.Search,null,Modifier.size(16.dp),tint = c.muted)
-            BasicTextField(filter,{ filter = it },Modifier.fillMaxWidth(),singleLine = true,textStyle = TextStyle(color = c.ink,fontSize = 14.sp),
-                decorationBox = { field -> Box { if (filter.isEmpty()) Text("搜索模型或提供方",fontSize = 14.sp,color = c.muted); field() } })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f).height(38.dp).background(c.surface, searchBox)
+                .border(1.dp, c.line, searchBox).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(StudyIcons.Search, null, Modifier.size(16.dp), tint = c.muted)
+                BasicTextField(filter, { filter = it }, Modifier.weight(1f), singleLine = true,
+                    textStyle = TextStyle(color = c.ink, fontSize = 14.sp),
+                    decorationBox = { field -> Box {
+                        if (filter.isEmpty()) Text("搜索模型或提供方", fontSize = 14.sp, color = c.muted)
+                        field()
+                    } })
+            }
+            Box(Modifier.size(38.dp).clip(searchBox).border(1.dp, c.line, searchBox)
+                .clickable(!busy, onClick = openProviders), contentAlignment = Alignment.Center) {
+                Icon(StudyIcons.Settings, "模型提供方", Modifier.size(19.dp), tint = c.blue)
+            }
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             if (catalog.failed && catalog.rows.isNullOrEmpty()) item {

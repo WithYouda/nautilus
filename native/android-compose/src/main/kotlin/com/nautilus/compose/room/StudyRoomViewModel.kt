@@ -2,6 +2,7 @@ package com.nautilus.compose.room
 
 import androidx.lifecycle.ViewModel
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.nautilus.compose.data.*
@@ -34,6 +35,24 @@ private fun pathTo(messages: List<RoomMessage>, leaf: String?): List<RoomMessage
         node = byId[node.fields.stringOrNull("parent_message_id")]
     }
     return path.asReversed()
+}
+
+private fun JsonObject.withField(key: String, value: JsonElement) = JsonObject().also { copy ->
+    entrySet().forEach { (name, element) -> copy.add(name, element) }
+    copy.add(key, value)
+}
+
+private fun JsonObject?.runningThought(): JsonObject? = this?.getAsJsonArray("parts")?.lastOrNull()
+    ?.takeIf { it.isJsonObject }?.asJsonObject?.takeIf {
+        it.stringOrNull("type") == "reasoning" && it.stringOrNull("status") == "running"
+    }
+
+// Share completed parts across frames. Once a trace is visible, neither its array nor its tail is mutated.
+private fun JsonObject?.withThought(tail: JsonObject, replace: Boolean): JsonObject {
+    val parts = JsonArray()
+    this?.getAsJsonArray("parts")?.let(parts::addAll)
+    if (replace) parts.set(parts.size() - 1, tail) else parts.add(tail)
+    return (this ?: fields("status" to "running")).withField("parts", parts)
 }
 
 internal class StudyRoomViewModel(
@@ -225,8 +244,18 @@ internal class StudyRoomViewModel(
                 var accepted = false
                 guarded({ if (accepted) refresh() else transmit() }) {
                     val id = ensureId()
-                    val sendState = frozenSelection ?: (queued.selectionState ?: gateway.getSelection(id)).deepCopy().apply {
-                        if (obj("search_override") == null) add("search_override",gateway.defaultSearch())
+                    val sendState = frozenSelection ?: supervisorScope {
+                        val cached = queued.selectionState
+                        val defaults = if (cached?.obj("search_override") == null) async { gateway.defaultSearch() } else null
+                        try {
+                            (cached ?: gateway.getSelection(id)).deepCopy().apply {
+                                if (obj("search_override") == null) add("search_override", checkNotNull(defaults).await())
+                            }
+                        } finally {
+                            // A conversation override wins even if the speculative preferences request failed.
+                            defaults?.cancel()
+                        }
+                    }.apply {
                         if (answer == null && queued.attachments.isNotEmpty())
                             add("attachment_version_ids", JsonArray().apply { queued.attachments.keys.forEach { add(it) } })
                     }
@@ -302,23 +331,72 @@ internal class StudyRoomViewModel(
         var message = now.messages.first { it.id == target }
         val content = StringBuilder(message.content)
         val reasoning = StringBuilder(message.reasoningContent)
+        var trace = message.fields.obj("generation_trace")
+        val pendingThought = StringBuilder()
+        var includedDelta = false
+        var legacyEcho = ""
         var dirty = false
         var terminal = false
+        fun applyThought() {
+            if (pendingThought.isEmpty()) return
+            val current = trace.runningThought()
+            val count = trace?.getAsJsonArray("parts")?.size() ?: 0
+            val tail = current?.deepCopy() ?: fields("id" to if (count == 0) "live-reasoning" else "live-reasoning-$count",
+                "type" to "reasoning", "status" to "running")
+            tail.addProperty("text", current?.stringOrNull("text").orEmpty() + pendingThought)
+            trace = trace.withThought(tail, replace = current != null)
+            pendingThought.setLength(0)
+        }
+        fun process(event: RunEvent.Process) {
+            applyThought()
+            val incoming = event.trace
+            val old = trace.runningThought()
+            val next = incoming.runningThought()
+            val id = old?.stringOrNull("id")
+            val samePart = id != null && next != null && (id == next.stringOrNull("id") ||
+                (id.startsWith("live-reasoning") && trace?.rows("parts")?.dropLast(1)?.map { it.stringOrNull("id") } ==
+                    incoming.rows("parts").dropLast(1).map { it.stringOrNull("id") }))
+            val liveText = if (samePart) old?.stringOrNull("text").orEmpty() else ""
+            val serverText = next?.stringOrNull("text").orEmpty()
+            trace = incoming
+            includedDelta = event.fields.get("reasoning_delta_follows")?.asBoolean == true
+            legacyEcho = ""
+            if (samePart && liveText.length > serverText.length && liveText.startsWith(serverText)) {
+                pendingThought.append(liveText, serverText.length, liveText.length)
+            } else if (!event.fields.has("reasoning_delta_follows") && serverText.startsWith(liveText)) {
+                legacyEcho = serverText.substring(liveText.length)
+            }
+            // A model reset can withdraw a whole attempt, including reasoning used by the legacy UI fallback.
+            reasoning.setLength(0)
+            incoming.rows("parts").filter { it.stringOrNull("type") == "reasoning" }.forEach { reasoning.append(it.stringOrNull("text").orEmpty()) }
+            reasoning.append(pendingThought)
+        }
         fun snapshot(s: RunState) {
             content.setLength(0); content.append(s.content)
             reasoning.setLength(0); reasoning.append(s.reasoningContent)
-            s.fields.obj("generation_trace")?.let { trace ->
-                message = message.copy(fields = message.fields.deepCopy().apply { add("generation_trace", trace) })
+            trace = s.fields.obj("generation_trace")
+            includedDelta = false
+            legacyEcho = ""
+            pendingThought.setLength(0)
+            if (s.status == "running" && s.reasoningContent.isNotEmpty()) {
+                val recorded = trace?.rows("parts").orEmpty().filter { it.stringOrNull("type") == "reasoning" }
+                    .joinToString("") { it.stringOrNull("text").orEmpty() }
+                if (s.reasoningContent.startsWith(recorded)) pendingThought.append(s.reasoningContent.substring(recorded.length))
             }
         }
         fun publish() {
             if (!dirty) return
             dirty = false
-            message = message.copy(content = content.toString(), reasoningContent = reasoning.toString())
+            applyThought()
+            val fields = trace?.let { message.fields.withField("generation_trace", it) }
+                ?: message.fields.deepCopy().apply { remove("generation_trace") }
+            message = message.copy(content = content.toString(), reasoningContent = reasoning.toString(), fields = fields)
             mutable.value = now.copy(messages = now.messages.map { if (it.id == target) message else it })
         }
         coroutineScope {
             var painter: Job? = null
+            var seenProcess = false
+            var seenDelta = false
             try {
                 gateway.streamRunEvents(run.id).transformWhile {
                     emit(it)
@@ -326,15 +404,35 @@ internal class StudyRoomViewModel(
                 }.collect { event ->
                     when (event) {
                         is RunEvent.Start -> snapshot(event.state)
-                        is RunEvent.Delta -> (if (event.kind == RunEvent.Kind.CONTENT) content else reasoning).append(event.text)
+                        is RunEvent.Delta -> if (event.kind == RunEvent.Kind.REASONING) {
+                            if (!includedDelta) {
+                                // Older gateways omit the flag. Their synchronous snapshot leads by one delta.
+                                val added = event.text.removePrefix(legacyEcho)
+                                reasoning.append(added)
+                                pendingThought.append(added)
+                            }
+                            includedDelta = false
+                            legacyEcho = ""
+                        } else {
+                            content.append(event.text)
+                            applyThought()
+                            trace.runningThought()?.let { thought ->
+                                trace = trace.withThought(thought.deepCopy().apply { addProperty("status", "succeeded") }, replace = true)
+                            }
+                            includedDelta = false
+                            legacyEcho = ""
+                        }
                         is RunEvent.Search -> message = message.copy(fields = message.fields.deepCopy().apply { add("search_trace", event.trace) })
-                        is RunEvent.Process -> message = message.copy(fields = message.fields.deepCopy().apply { add("generation_trace", event.trace) })
+                        is RunEvent.Process -> process(event)
                         is RunEvent.Done -> { snapshot(event.state); terminal = true }
                         is RunEvent.Error -> { snapshot(event.state); terminal = true }
                         else -> return@collect
                     }
                     dirty = true
-                    if (painter?.isActive != true) painter = launch { delay(32); publish() }
+                    if ((event is RunEvent.Process && !seenProcess) || (event is RunEvent.Delta && !seenDelta)) {
+                        if (event is RunEvent.Process) seenProcess = true else seenDelta = true
+                        publish()
+                    } else if (painter?.isActive != true) painter = launch { delay(16); publish() }
                 }
             } finally { painter?.cancel(); publish() }
         }

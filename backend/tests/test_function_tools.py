@@ -65,18 +65,23 @@ async def test_long_chat_stream_preserves_reasoning_and_provider_finish_reason(f
 
 
 @pytest.mark.asyncio
-async def test_chat_split_calls_and_deepseek_reasoning_roundtrip():
+@pytest.mark.parametrize("reasoning_delta", [
+    {"reasoning_content": "think"}, {"reasoning": "think"},
+    {"reasoning_content": None, "reasoning": "think"}, {"reasoning_content": "", "reasoning": "think"},
+    {"reasoning_content": "think", "reasoning": "duplicate"},
+])
+async def test_chat_split_calls_and_deepseek_reasoning_roundtrip(reasoning_delta):
     requests = []
     def handler(request):
         body = json.loads(request.content)
         requests.append(body)
         if len(requests) == 1:
-            return sse(("", {"choices": [{"delta": {"reasoning_content": "think", "tool_calls": [{"index": 0, "id": "call_", "function": {"name": "sea", "arguments": '{"q":'}}]}, "finish_reason": None}]}),
+            return sse(("", {"choices": [{"delta": {**reasoning_delta, "tool_calls": [{"index": 0, "id": "call_", "function": {"name": "sea", "arguments": '{"q":'}}]}, "finish_reason": None}]}),
                        ("", {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "1", "function": {"name": "rch", "arguments": '"x"}'}}]}, "finish_reason": "tool_calls"}]}))
         return sse(("", {"choices": [{"delta": {"content": "answer"}, "finish_reason": "stop"}]}))
     session = ToolSession(OpenAICompatibleProvider(cfg("openai_compatible"), httpx.MockTransport(handler)), [{"role": "user", "content": "q"}])
     first = await collect(session)
-    assert first[0].kind == "reasoning"
+    assert [item.text for item in first[:-1] if item.kind == "reasoning"] == ["think"]
     turn = first[-1]
     assert turn.calls[0].id == "call_1"
     assert turn.calls[0].arguments == '{"q":"x"}'

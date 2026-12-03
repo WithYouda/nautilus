@@ -1,11 +1,14 @@
 """Timing and ordering guarantees for the visible model/tool process."""
+import asyncio
 import json
+from unittest.mock import Mock
 
 import pytest
 
 import httpx
 
 from app.generation_trace import GenerationRecorder, interrupt_trace
+from app.ai_runtime import AiRunManager, RunState
 from app.providers import ProviderChunk
 from test_ai_conversations import authorize, configure_provider, create_task, make_client, read_sse, start_conversation
 from test_search_runtime import SEARCH_URL, answer_chunk, chat_stream, save_tavily
@@ -24,6 +27,45 @@ class Clock:
 
 def chunk(kind, value):
     return ProviderChunk(kind, value)
+
+
+@pytest.mark.parametrize("kind", ["reasoning", "content"])
+def test_live_process_checkpoints_and_flushes_on_boundaries(kind):
+    service = Mock()
+    manager = AiRunManager(service)
+    state = RunState("run", "room", "owner", "reply")
+    queue = asyncio.Queue()
+    state.subscribers.add(queue)
+    clock = Clock()
+    recorder = GenerationRecorder(lambda trace: manager._publish_generation(state, trace), clock=clock)
+    for letter in "abcdefghi":
+        recorder.observe(chunk(kind, letter))
+        clock.advance(.25)
+    save = service.save_generation_trace
+    assert [call.args[1]["parts"][-1]["text"] for call in save.call_args_list] == ["a", "abcdefghi"]
+    assert queue.qsize() == 9
+    assert state.generation_trace["parts"][-1]["text"] == "abcdefghi"
+
+    recorder.observe(chunk(kind, "j"))
+    assert save.call_count == 2
+    recorder.record_usage(1, {"input_tokens": 3}, 100)
+    assert save.call_args.args[1]["parts"][-1]["text"] == "abcdefghij"
+    assert save.call_args.args[1]["usage"]["input_tokens"] == 3
+    recorder.boundary()
+    assert save.call_args.args[1]["parts"][-1]["status"] == "succeeded"
+    recorder.observe(chunk(kind, "new"))
+    assert save.call_args.args[1]["parts"][-1]["text"] == "new"
+    recorder.observe(chunk("tool_start", json.dumps({"call_id": "tool-1", "name": "search_web"})))
+    assert save.call_args.args[1]["parts"][-1]["type"] == "tool"
+    recorder.observe(chunk("tool_end", json.dumps({"call_id": "tool-1", "status": "succeeded"})))
+    assert save.call_args.args[1]["parts"][-1]["status"] == "succeeded"
+    recorder.observe(chunk("content", "partial"))
+    state.cancel_requested = True
+    with pytest.raises(asyncio.CancelledError):
+        recorder.flush(force=True)
+    recorder.finish("canceled")
+    assert save.call_args.args[1]["status"] == "canceled"
+    assert save.call_args.args[1]["parts"][-1]["text"] == "partial"
 
 
 def test_ordered_reasoning_text_tool_reasoning_text_uses_segment_times():
@@ -122,9 +164,19 @@ def test_interruption_seals_last_observed_duration_without_server_downtime():
     assert saved["status"] == "running"
 
 
-def test_app_process_replays_and_next_external_turn_retains_tool_history(tmp_path):
+def test_app_process_replays_and_next_external_turn_retains_tool_history(tmp_path, monkeypatch):
     calls = []
     first_question_turns = 0
+    frames = []
+    broadcast = AiRunManager._broadcast
+
+    def capture(state, frame):
+        if frame:
+            event, data = frame.rstrip().splitlines()
+            frames.append((event.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
+        broadcast(state, frame)
+
+    monkeypatch.setattr(AiRunManager, "_broadcast", staticmethod(capture))
 
     def handler(request):
         nonlocal first_question_turns
@@ -168,6 +220,9 @@ def test_app_process_replays_and_next_external_turn_retains_tool_history(tmp_pat
         assert first.status_code == 202, first.text
         first_events = read_sse(client, first.json()["run"]["id"])
         assert first_events[-1][0] == "done", first_events
+        included = [frames[i + 1] for i, (event, data) in enumerate(frames)
+                    if event == "process" and data["reasoning_delta_follows"]]
+        assert included == [("delta", {"kind": "reasoning", "text": text}) for text in ("Need evidence", "Evidence checked")]
         first_trace = first_events[-1][1]["generation_trace"]
         assert [part["type"] for part in first_trace["parts"]] == ["activity", "reasoning", "tool", "activity", "reasoning", "text"]
         search_part = next(part for part in first_trace["parts"] if part["type"] == "tool")

@@ -29,6 +29,7 @@ MAX_RETAINED_RUNS = 64
 HEARTBEAT_SECONDS = 15.0
 MAX_CONCURRENT_PROVIDER_RUNS = 4
 SUBSCRIBER_QUEUE_SIZE = 256
+GENERATION_CHECKPOINT_MS = 2000
 _SUBSCRIBER_OVERFLOW = object()
 
 
@@ -57,6 +58,8 @@ class RunState:
     search_trace: dict = field(default_factory=lambda: {"mode": "off", "status": "off", "items": []})
 
     generation_trace: dict | None = None
+    generation_checkpoint_ms: int = 0
+    reasoning_delta_follows: bool = False
     recorder: GenerationRecorder | None = None
     teaching_stream: Any = None
     coach_stream: Any = None
@@ -453,7 +456,12 @@ class AiRunManager:
                             else:
                                 state.chunks.append(accepted)
                             state.response_chars += len(accepted)
-                            state.recorder.observe(ProviderChunk(chunk.kind, accepted))
+                            # Synchronous process frames include this chunk. A deferred flush has no following delta.
+                            state.reasoning_delta_follows = chunk.kind == "reasoning"
+                            try:
+                                state.recorder.observe(ProviderChunk(chunk.kind, accepted))
+                            finally:
+                                state.reasoning_delta_follows = False
                             self._broadcast(
                                 state,
                                 sse_event(
@@ -527,13 +535,23 @@ class AiRunManager:
             raise asyncio.CancelledError()
         save = getattr(self.conversations, 'save_generation_trace', None)
         last = trace['parts'][-1] if trace['parts'] else {}
-        # A live excerpt can be reconstructed for subscribers from memory. The
-        # next phase/terminal snapshot persists it without a write per frame.
-        live_code = last.get('type') == 'code' and last.get('status') == 'running'
-        if save and not live_code and not save(state.run_id, trace):
-            raise asyncio.CancelledError()
+        previous = state.generation_trace or {}
+        earlier = previous.get('parts') or []
+        # Only the text of the same active part may wait for the next checkpoint.
+        # A new/closed part, a tool result (even on an earlier row), usage, or
+        # the final snapshot must reach the database immediately.
+        same_part = (trace['status'] == 'running' and last.get('status') == 'running' and earlier
+                     and earlier[-1]['id'] == last['id'] and earlier[-1]['status'] == 'running'
+                     and earlier[:-1] == trace['parts'][:-1] and previous.get('usage') == trace.get('usage'))
+        recent = trace['elapsed_ms'] - state.generation_checkpoint_ms < GENERATION_CHECKPOINT_MS
+        defer = same_part and (last['type'] == 'code' or (last['type'] in {'reasoning', 'text'} and recent))
+        if save and not defer:
+            if not save(state.run_id, trace):
+                raise asyncio.CancelledError()
+            state.generation_checkpoint_ms = trace['elapsed_ms']
         state.generation_trace = trace
-        self._broadcast(state, sse_event('process', {'run_id': state.run_id, 'message_id': state.response_message_id, 'trace': trace}))
+        self._broadcast(state, sse_event('process', {'run_id': state.run_id, 'message_id': state.response_message_id,
+            'trace': trace, 'reasoning_delta_follows': state.reasoning_delta_follows}))
 
     def _publish_search(self, state, trace):
         if state.cancel_requested or state.finished:

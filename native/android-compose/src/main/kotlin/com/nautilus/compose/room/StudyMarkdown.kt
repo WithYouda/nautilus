@@ -54,15 +54,24 @@ internal fun studyDocument(raw: String): StudyDocument {
 }
 
 @Composable internal fun StudyMarkdown(message: RoomMessage, copy: (String) -> Unit) {
+    MarkdownContent(message.content, message, copy)
+}
+
+@Composable internal fun ThoughtMarkdown(source: String) {
+    val clipboard = LocalClipboard.current
+    MarkdownContent(source, null) { clipboard.copyText("思考内容", it) }
+}
+
+@Composable private fun MarkdownContent(source: String, message: RoomMessage?, copy: (String) -> Unit) {
     var document by remember { mutableStateOf<StudyDocument?>(null) }
-    val latest by rememberUpdatedState(message.content)
+    val latest by rememberUpdatedState(source)
     LaunchedEffect(Unit) {
         snapshotFlow { latest }.conflate().collect { snapshot ->
             document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
         }
     }
     val doc = document ?: return
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (message == null) 6.dp else 7.dp)) {
         doc.root.children().forEach { MarkdownBlock(it,doc,message,copy) }
     }
 }
@@ -74,12 +83,15 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
     return parseInteractiveArtifactBlock(language, code)?.takeIf { it.spec == published }
 }
 
-@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage, copy: (String) -> Unit) {
+@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage?, copy: (String) -> Unit) {
     val c = LocalNautilusColors.current
+    val thought = message == null
     when (node) {
         is FencedCodeBlock -> {
             val code = node.literal.removeSuffix("\n")
-            val artifact = remember(node, message.status, message.fields) { publishedArtifact(message, node.info.orEmpty(), code) }
+            val artifact = remember(node, message?.status, message?.fields) {
+                message?.let { publishedArtifact(it, node.info.orEmpty(), code) }
+            }
             if (artifact == null) CodeCard(code, node.info.orEmpty(), copy)
             else ArtifactSandboxView(artifact, LocalClipboard.current)
         }
@@ -90,12 +102,16 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
             if (only is Image) ZoomableImage(only.destination,only.children().filterIsInstance<Literal>().joinToString("") { it.literal },
                 Modifier.fillMaxWidth().heightIn(min = 96.dp,max = 360.dp))
             else if (formula?.block == true) {
-                val box = mathBox(formula,19.sp)
+                val box = mathBox(formula, if (thought) 15.sp else 19.sp)
                 Box(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(6.dp)).padding(10.dp)
                     .horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
                     FormulaCanvas(box,formula.source)
                 }
-            } else InlineMarkdown(node,doc,if (node is Heading) (27-node.level*1.6f).sp else 16.sp,node is Heading)
+            } else InlineMarkdown(node,doc,when {
+                node is Heading -> (27-node.level*1.6f).sp
+                thought -> 13.5.sp
+                else -> 16.sp
+            },node is Heading,thought)
         }
         is ThematicBreak -> HorizontalDivider(color = c.line)
         is BlockQuote -> Row(Modifier.height(IntrinsicSize.Min)) {
@@ -116,7 +132,7 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
                 Row(Modifier.height(IntrinsicSize.Min).background(if (section is TableHead) c.surface else c.card)) {
                     row.children().forEach { cell ->
                         Box(Modifier.width(140.dp).fillMaxHeight().border(.5.dp,c.line).padding(8.dp)) {
-                            InlineMarkdown(cell,doc,14.sp,section is TableHead)
+                            InlineMarkdown(cell,doc,14.sp,section is TableHead,thought)
                         }
                     }
                 }
@@ -142,9 +158,9 @@ private sealed interface InlineObject {
     data class Photo(val image: Image) : InlineObject
 }
 
-@Composable private fun InlineMarkdown(node: Node, doc: StudyDocument, size: TextUnit, strong: Boolean) {
+@Composable private fun InlineMarkdown(node: Node, doc: StudyDocument, size: TextUnit, strong: Boolean, thought: Boolean) {
     val c = LocalNautilusColors.current; val browser = LocalBrowser.current
-    val (text,objects) = remember(node,c,browser) {
+    val (text,objects) = remember(node,c,browser,thought) {
         val objects = mutableMapOf<String,InlineObject>()
         val text = buildAnnotatedString {
             fun obj(value: InlineObject, label: String) {
@@ -166,14 +182,15 @@ private sealed interface InlineObject {
                     is Image -> obj(InlineObject.Photo(n),"\uFFFC")
                     is SoftLineBreak -> append(" ")
                     is HardLineBreak -> append("\n")
-                    is Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = c.surface)) { append(n.literal) }
+                    is Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = c.surface,
+                        color = if (thought) c.blue else Color.Unspecified, fontSize = if (thought) 12.sp else TextUnit.Unspecified)) { append(n.literal) }
                     is HtmlInline -> append(n.literal)
                     is Link -> withLink(LinkAnnotation.Clickable(n.destination,
                         TextLinkStyles(SpanStyle(color = c.blue,textDecoration = TextDecoration.Underline)), { browser.openExternal(n.destination) })) {
                         n.children().forEach(::visit)
                     }
                     else -> withStyle(when(n) {
-                        is StrongEmphasis -> SpanStyle(fontWeight = FontWeight.Bold)
+                        is StrongEmphasis -> SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)
                         is Emphasis -> SpanStyle(fontStyle = FontStyle.Italic)
                         is Strikethrough -> SpanStyle(textDecoration = TextDecoration.LineThrough)
                         else -> SpanStyle()
@@ -195,8 +212,10 @@ private sealed interface InlineObject {
             ZoomableImage(obj.image.destination,obj.image.children().filterIsInstance<Literal>().joinToString("") { it.literal },Modifier.fillMaxSize())
         }
     }
-    for (slice in remember(text) { textSlices(text) }) Text(slice,inlineContent = inline,color = c.ink,fontSize = size,
-        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size*1.48f)
+    for (slice in remember(text) { textSlices(text) }) Text(slice,inlineContent = inline,
+        color = if (thought) c.inkSecondary else c.ink,fontSize = size,
+        fontFamily = if (thought) FontFamily.Serif else null,
+        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size * if (thought) 1.68f else 1.48f)
 }
 
 private val syntax = Regex("""(?m)//[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:val|var|fun|class|import|return|def|if|else|for|while|function|const|let|true|false|null|from|public|private|new)\b""")

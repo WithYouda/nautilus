@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-04 · v95 真机反馈：DeepSeek 思考首显延迟诊断、全套工具行内耗时/红圈失败态与半屏抽屉、RikkaHub 思考样式及弹窗精简
+
+- **作者反馈**　① 使用 DeepSeek 时思考内容要过好几秒才能看到，倾向于是代码 bug 而非纯上游延迟；② 调用生图及全套学习室工具时，行内须显示已过时间，失败时文字变红并在行右加上红圈红感叹号，点击后须弹出**半屏底部抽屉**（不盖满全屏），结构依次为：工具名称 → 调用命令与参数 →（生图）提示词 → 执行结果（用颜色鲜明区分成功与失败），先画涵盖全部工具的网页预览；③ 思考过程仍未还原原版/RikkaHub 风格，须对照原源码与 RikkaHub 重做预览；④ 模型选单顶部删去啰嗦的「选择模型」，思考设置弹窗删去顶部「思考设置」与底部「用于下一条回答。」，保留「设为此模型默认值」，且**调节思考强度绝不能自动关闭弹窗**，须允许用户自由反复调节。
+- **根因与避免**　① [StudyRoomViewModel.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyRoomViewModel.kt#L329-L338) 将 `RunEvent.Delta(REASONING)` 仅写入 `message.reasoningContent`，而 [StudyProcessCard.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyProcessCard.kt#L46-L61) 一旦 `generation_trace` 存在 `reasoning` 节点就只读 `part["text"]` 忽略实时增量；同时 [ai_runtime.py](../../backend/app/ai_runtime.py#L525-L536) 在事件循环主线程每 200ms 对增长中的 `generation_trace` 执行同步 SQLite 事务提交，[function_tools.py](../../backend/app/function_tools.py#L429) 漏掉兼容中转的 `delta.reasoning` 兜底字段，且发送前存在串行预请求；② [StudyProcessCard.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyProcessCard.kt#L175-L254) 的 `Thought` 标题漏加 `Modifier.weight(1f)` 致箭头紧贴文字、竖轴线硬编码偏移未对齐图标中心、思考正文纯文本未渲染 Markdown、工具行漏显耗时与红色失败态/红圈感叹号、且 `StudySheet` 铺满高屏未按四段结构分色呈现；③ [RoomComposer.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/RoomComposer.kt#L243) 调 `ReasoningSheet` 回调时走了 `work { ... }`（默认 `close = true`），导致每次拖动滑杆或点刻度即刻关窗。
+- **应做**　① 实时把 `RunEvent.Delta(REASONING)` 增量合并到当前运行中的 `reasoning` 节点（并在 `function_tools.py` 补 `delta.reasoning` 兜底、避免流式思考每 200ms 阻塞事件循环刷盘），同时保留分段耗时诊断数据；② 思考过程严格 1:1 还原原版 `StudyProcess.tsx` + RikkaHub 风格（右侧齐缘箭头、图标上下留气口的精准纵轴线、Markdown 渲染的 144px 柔雾流式视窗与「↓ 回到最新」、工具行内实时/定格耗时 + 失败红字与右侧红圈感叹号、半屏底部四段式分色工具详情抽屉覆盖全部工具）；③ 精简模型选单去「选择模型」标题、思考设置去「思考设置」与「用于下一条回答。」且改 `work(close = false)` 支持连续自由调节。
+- **验收**　先交付可操作网页预览（覆盖昼/夜、RikkaHub 思考过程完整流式回放、全套 20+ 工具行内与成功/失败半屏四段抽屉、精简版模型选单与不自动关闭的思考设置弹窗）并通过 Playwright 零错与逐张截图目视验收，经作者确认后再派发 `codex/gpt-6.2-astra xhigh` 落入 Compose v96。
+
 ## 2026-12-03 · v94 真机反馈：思考步骤过滤、模型选单弹层卡顿/去白框、思考动效原速与资料/附件图片直显
 
 - **作者反馈**　① 思考过程仍显示无用的「模型调用」步骤，应严格照抄原版前端过滤逻辑；② 点开模型选择抽屉动效奇怪（开头慢/卡住一截再突然顺滑全弹），且模型图标外圈不要套白框/边框，须透明背景直接放对应位置；③ 思考过程图标动画播放太快，须按原速播放；④ 回答三点→「回答资料范围」与输入框 `+`→「已上传附件」/「对话资料」里图片只显示文件名，必须直接显示图片缩略图（并可点开看大图）。

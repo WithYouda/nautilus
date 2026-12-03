@@ -42,10 +42,12 @@ class StudyRoomViewModelTest {
             reads++
             return ConversationDetail(conv, listOf(question, answer), active, JsonObject())
         }
-        override suspend fun defaultSearch() = JsonObject().apply { addProperty("mode","off") }
-        override suspend fun getSelection(id: String) = JsonObject().apply {
-            addProperty("revision", 2); addProperty("leaf_id", "a")
+        var preferences: suspend () -> JsonObject = { fields("mode" to "off") }
+        var selection: suspend () -> JsonObject = {
+            JsonObject().apply { addProperty("revision", 2); addProperty("leaf_id", "a") }
         }
+        override suspend fun defaultSearch() = preferences()
+        override suspend fun getSelection(id: String) = selection()
         override suspend fun createConversation(scope: String, targetId: String?): ConversationDetail {
             creates++
             return ConversationDetail(conv, emptyList(), null, JsonObject())
@@ -116,10 +118,16 @@ class StudyRoomViewModelTest {
         api.events.send(RunEvent.Delta(RunEvent.Kind.CONTENT, "案"))
         runCurrent()
         assertEquals("", vm.state.value.messages.last().content)
-        advanceTimeBy(33)
+        val firstPart = processRows(vm.state.value.messages.last()).single()
+        assertEquals("先想",firstPart.stringOrNull("text"))
+        assertEquals("running",firstPart.stringOrNull("status"))
+        advanceTimeBy(16)
+        runCurrent()
         val live = vm.state.value.messages.last()
         assertEquals("答案", live.content)
         assertEquals("先想", live.reasoningContent)
+        assertEquals("succeeded",processRows(live).single().stringOrNull("status"))
+        assertEquals("running",firstPart.stringOrNull("status"))
         assertFalse(live.showsActions)
         api.active = null
         api.answer = api.answer.copy(status = "complete", content = "最终答案")
@@ -130,6 +138,78 @@ class StudyRoomViewModelTest {
         assertEquals("最终答案", final.messages.last().content)
         assertEquals(1, final.pinTurnNonce)
         assertNull(final.runId)
+    }
+
+    @Test fun liveReasoningReconcilesSnapshotsToolBoundariesAndResets() = runTest {
+        api.active = api.run
+        api.answer = api.answer.copy(status = "streaming",content = "")
+        val vm = room(backgroundScope)
+        runCurrent()
+        fun part(id: String, type: String, value: String, status: String = "running") =
+            fields("id" to id, "type" to type, "text" to value, "status" to status)
+        suspend fun process(vararg parts: JsonObject, includesDelta: Boolean = false) {
+            val trace = fields("status" to "running").apply {
+                add("parts", com.google.gson.JsonArray().also { rows -> parts.forEach(rows::add) })
+            }
+            api.events.send(RunEvent.Process(trace, JsonObject().apply { addProperty("reasoning_delta_follows", includesDelta) }))
+        }
+        suspend fun delta(text: String) = api.events.send(RunEvent.Delta(RunEvent.Kind.REASONING,text))
+        fun message() = vm.state.value.messages.last()
+        fun frame() { advanceTimeBy(16); runCurrent() }
+        process()
+        runCurrent()
+        assertNotNull(message().fields.obj("generation_trace"))
+        delta("哈")
+        runCurrent()
+        assertEquals("哈",processRows(message()).single().stringOrNull("text"))
+        // A provisional row becomes the server's row. Its synchronous snapshot includes the next identical delta.
+        process(part("p1","reasoning","哈哈"), includesDelta = true)
+        delta("哈")
+        delta("哈")
+        frame()
+        val three = processRows(message()).single()
+        assertEquals("哈哈哈",three.stringOrNull("text"))
+        assertEquals("p1",three.stringOrNull("id"))
+        process(part("p1","reasoning","哈哈"))
+        frame()
+        assertEquals("哈哈哈",message().reasoningContent)
+        process(part("p1","reasoning","修正"))
+        frame()
+        assertEquals("修正",processRows(message()).single().stringOrNull("text"))
+        assertEquals("哈哈哈",three.stringOrNull("text"))
+
+        val sealed = part("p1","reasoning","修正","succeeded")
+        val tool = part("t","tool","","succeeded")
+        process(sealed,tool)
+        delta("再想")
+        frame()
+        assertEquals(listOf("p1","t","live-reasoning-2"),processRows(message()).map { it.stringOrNull("id") })
+        process(sealed,tool,part("p2","reasoning","再"))
+        frame()
+        assertEquals("再想",processRows(message()).last().stringOrNull("text"))
+        process(sealed,tool,part("different","reasoning","再"))
+        frame()
+        assertEquals("再",processRows(message()).last().stringOrNull("text"))
+        process()
+        frame()
+        assertEquals("",message().reasoningContent)
+        assertTrue(processRows(message()).isEmpty())
+    }
+
+    @Test fun newConversationUsesItsSearchOverrideWhenConcurrentPreferencesFail() = runTest {
+        val preferencesStarted = CompletableDeferred<Unit>()
+        api.preferences = { preferencesStarted.complete(Unit); throw java.io.IOException("offline") }
+        api.selection = {
+            preferencesStarted.await()
+            JsonObject().apply { addProperty("revision",7); add("search_override", fields("mode" to "native")) }
+        }
+        val vm = room(backgroundScope,null)
+        vm.edit("问题")
+        vm.send()
+        runCurrent()
+        assertEquals("native",api.sentOptions?.obj("search_override")?.stringOrNull("mode"))
+        assertEquals(7,api.sentOptions?.get("revision")?.asInt)
+        assertNull(vm.state.value.error)
     }
 
     @Test fun reopeningAttachesActiveRunAndCancelKeepsPartialReply() = runTest {

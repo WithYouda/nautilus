@@ -23,20 +23,27 @@ import com.nautilus.compose.theme.LocalNautilusColors
 import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun FloatingStudySheet(close: () -> Unit, fixedHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+@Composable internal fun FloatingStudySheet(close: () -> Unit, fixedHeight: Boolean = false,
+    halfScreen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalNautilusColors.current
     ModalBottomSheet(onDismissRequest = close, dragHandle = null, containerColor = Color.Transparent,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val panelHeight = if (fixedHeight) Modifier.height(minOf(maxHeight * .75f,720.dp)) else Modifier
-            val scroll = if (fixedHeight) Modifier else Modifier.verticalScroll(rememberScrollState())
-            Column(Modifier.fillMaxWidth().padding(start = 8.dp,end = 8.dp,bottom = 8.dp).then(panelHeight)
-                .clip(RoundedCornerShape(22.dp,22.dp,32.dp,32.dp)).background(c.card)
-                .then(scroll).padding(horizontal = 15.dp,vertical = 10.dp),
+            val panelHeight = when {
+                halfScreen -> Modifier.heightIn(min = maxHeight * .42f, max = maxHeight * .62f)
+                fixedHeight -> Modifier.height(minOf(maxHeight * .75f, 720.dp))
+                else -> Modifier
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).then(panelHeight)
+                .clip(RoundedCornerShape(22.dp, 22.dp, 32.dp, 32.dp)).background(c.card)
+                .padding(horizontal = 15.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.align(Alignment.CenterHorizontally).size(33.dp,4.dp).background(c.line,CircleShape))
-                LocalToolError.current?.let { Text(it,color = c.red) }
-                content()
+                Spacer(Modifier.align(Alignment.CenterHorizontally).size(34.dp, 4.dp).background(c.line, CircleShape))
+                Column(if (fixedHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LocalToolError.current?.let { Text(it, color = c.red) }
+                    content()
+                }
             }
         }
     }
@@ -54,12 +61,11 @@ import kotlinx.coroutines.CancellationException
             for (effort in cap.strings("efforts")) add(fields("mode" to "effort","effort" to effort))
         }
     } }
-    var index by remember(config) { mutableFloatStateOf(choices.indexOf(config?.obj("reasoning")).takeIf { it >= 0 }?.toFloat()
+    var index by remember(config?.stringOrNull("provider_model_id"), choices) { mutableFloatStateOf(choices.indexOf(config?.obj("reasoning")).takeIf { it >= 0 }?.toFloat()
         ?: choices.indexOfFirst { it.stringOrNull("mode") == "default" }.coerceAtLeast(0).toFloat()) }
     var asDefault by remember { mutableStateOf(false) }
     val enabled = !busy && config?.stringOrNull("provider_model_id") != null
     FloatingStudySheet(close) {
-        Text("思考设置",fontWeight = FontWeight.Bold,fontSize = 18.sp,color = c.ink)
         if (choices.isNotEmpty()) {
             val nearest = choices[index.roundToInt()]
             val lower = index.toInt()
@@ -68,7 +74,7 @@ import kotlinx.coroutines.CancellationException
             fun label(item: JsonObject) = if (item.stringOrNull("mode") == "default") "自动" else reasoningLabel(item)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("思考强度",fontSize = 12.sp,color = c.muted)
+                    Text("思考强度", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                     Text(label(nearest),fontSize = 31.sp,fontWeight = FontWeight.Bold,color = c.ink)
                 }
                 ReasoningRoute(progress)
@@ -89,7 +95,6 @@ import kotlinx.coroutines.CancellationException
                 Text("设为此模型默认值",Modifier.weight(1f),fontSize = 13.sp)
                 Switch(asDefault,{ asDefault = it },enabled = enabled)
             }
-            Text("用于下一条回答。",color = c.muted,fontSize = 12.sp)
         } else Text("当前模型没有可调思考强度。",color = c.muted)
         cap?.obj("budget")?.let { budget ->
             var amount by remember { mutableStateOf(config.obj("reasoning")?.stringOrNull("budget_tokens") ?: budget["min"].asString) }

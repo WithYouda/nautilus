@@ -426,9 +426,11 @@ class ToolSession:
             if search:
                 for chunk in search.chat(choice):
                     yield chunk
-            for field, kind in (("reasoning_content", "reasoning"), ("content", "content")):
-                value = delta.get(field)
-                if field == "reasoning_content" and isinstance(value, str):
+            thought = delta.get("reasoning_content")
+            if not thought and isinstance(alternate := delta.get("reasoning"), str):
+                thought = alternate
+            for kind, value in (("reasoning", thought), ("content", delta.get("content"))):
+                if kind == "reasoning" and isinstance(value, str):
                     reasoning_seen = True
                 if isinstance(value, str) and value:
                     if kind == "content":

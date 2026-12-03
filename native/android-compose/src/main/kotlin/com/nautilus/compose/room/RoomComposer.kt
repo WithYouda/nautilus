@@ -22,8 +22,28 @@ import com.nautilus.compose.ports.*
 import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, Clock }
+
+// A second reasoning tick can arrive while the previous choice is still being saved.
+internal class RoomSettingWrites {
+    private val mutex = Mutex()
+    private var pending by mutableIntStateOf(0)
+    val saving get() = pending > 0
+
+    fun enqueue(scope: CoroutineScope, action: suspend () -> Unit) {
+        pending++
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                mutex.withLock { action() }
+            } finally {
+                pending--
+            }
+        }
+    }
+}
 
 @Composable internal fun RoomComposer(state: RoomState,session: HostSessionSnapshot,haze: HazeState,
                                       model: StudyRoomViewModel,visible: Boolean,openProviders: () -> Unit) {
@@ -37,7 +57,8 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, 
     var defaults by remember { mutableStateOf<JsonObject?>(null) }
     var versions by remember(api,state.id) { mutableStateOf<List<JsonObject>?>(if (state.id == null) emptyList() else null) }
     var versionsRefresh by remember(api,model) { mutableIntStateOf(0) }
-    var saving by remember { mutableStateOf(false) }
+    val writes = remember(model) { RoomSettingWrites() }
+    val saving = writes.saving
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.id,reload) {
@@ -85,10 +106,11 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, 
     LaunchedEffect(voice) { mic.events.collect(voice::receive) }
     LaunchedEffect(enabled) { if (!enabled) voice.cancel() }
     DisposableEffect(voice) { onDispose { voice.cancel() } }
-    fun work(close: Boolean = true, action: suspend () -> Unit) {
-        if (!enabled || saving) return
-        saving = true; error = null; voice.cancel()
-        scope.launch {
+    fun work(close: Boolean = true, queue: Boolean = false, action: suspend () -> Unit) {
+        if (!visible || !state.ready || state.busy || state.error != null || (!queue && writes.saving)) return
+        voice.cancel()
+        writes.enqueue(scope) {
+            error = null
             try {
                 action()
                 if (close) panel = null
@@ -100,7 +122,7 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, 
                     else -> "操作未完成，请重试"
                 }
                 if (e is GatewayHttpException && e.status == 409) { model.refresh(); reload++ }
-            } finally { saving = false }
+            }
         }
     }
     suspend fun setMaterial(id: String,v: JsonObject,on: Boolean,attach: Boolean) {
@@ -240,10 +262,12 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, 
                 val conv = model.ensureId()
                 api.model(conv,provider,id, config?.takeIf { it.stringOrNull("scope_id") == conv } ?: api.config(conv)); model.markChanged(); reload++
             } }
-            Panel.Reasoning -> ReasoningSheet(effective,saving,{ panel = null }) { choice,asDefault -> work {
+            Panel.Reasoning -> ReasoningSheet(effective,state.busy,{ panel = null }) { choice,asDefault -> work(close = false, queue = true) {
                 val conv = model.ensureId()
                 val current = api.config(conv)
-                check(current.obj("effective")?.stringOrNull("provider_model_id") == effective?.stringOrNull("provider_model_id"))
+                check(listOf("provider_profile_id", "provider_model_id").all {
+                    current.obj("effective")?.stringOrNull(it) == effective?.stringOrNull(it)
+                })
                 api.reasoning(conv,current,choice,asDefault); model.markChanged(); reload++
             } }
             Panel.Search -> SearchModeSheet(api,chosen,effective,saving,{ panel = null }) { choice -> work {

@@ -59,4 +59,18 @@ internal object StudyIcons {
     val Cpu by lazy { icon("Cpu", "M12 20v2", "M12 2v2", "M17 20v2", "M17 2v2", "M2 12h2", "M2 17h2", "M2 7h2", "M20 12h2", "M20 17h2", "M20 7h2", "M7 20v2", "M7 2v2", "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z", "M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z") }
     val History by lazy { icon("History", "M3 12a9 9 0 1 0 9 -9 9.75 9.75 0 0 0 -6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2") }
     val Globe2 by lazy { icon("Globe2", "M21.54 15H17a2 2 0 0 0 -2 2v4.54", "M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2 -2c0-1.1.9-2 2-2h3.17", "M11 21.95V18a2 2 0 0 0 -2 -2a2 2 0 0 1 -2 -2v-1a2 2 0 0 0 -2 -2H2.05", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z") }
+    val ChartNoAxesCombined by lazy { icon("ChartNoAxesCombined", "M12 16v5", "M16 14v7", "M20 10v11", "m22 3 -8.646 8.646a.5 .5 0 0 1 -.708 0L9.354 8.354a.5 .5 0 0 0 -.707 0L2 15", "M4 18v3", "M8 14v7") }
+    val ScanText by lazy { icon("ScanText", "M3 7V5a2 2 0 0 1 2 -2h2", "M17 3h2a2 2 0 0 1 2 2v2", "M21 17v2a2 2 0 0 1 -2 2h-2", "M7 21H5a2 2 0 0 1 -2 -2v-2", "M7 8h8", "M7 12h10", "M7 16h6") }
+    val BookOpen by lazy { icon("BookOpen", "M12 7v14", "M3 18a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1h5a4 4 0 0 1 4 4 4 4 0 0 1 4 -4h5a1 1 0 0 1 1 1v13a1 1 0 0 1 -1 1h-6a3 3 0 0 0 -3 3 3 3 0 0 0 -3 -3z") }
+    val Calendar by lazy { icon("Calendar", "M8 2v4", "M16 2v4", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z", "M3 10h18") }
+    val Clipboard by lazy { icon("Clipboard", "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2h2") }
+    val FolderOpen by lazy { icon("FolderOpen", "m6 14 1.5 -2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1 -1.95 1.5H4a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2") }
+    val Smartphone by lazy { icon("Smartphone", "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2Z", "M12 18h.01") }
+    val Volume2 by lazy { icon("Volume2", "M11 4.702a.705.705 0 0 0 -1.203 -.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0 -12.728") }
+    val Database by lazy { icon("Database", "M3 5a9 3 0 1 0 18 0a9 3 0 1 0 -18 0Z", "M3 5V19A9 3 0 0 0 21 19V5", "M3 12A9 3 0 0 0 21 12") }
+    val Plug by lazy { icon("Plug", "M12 22v-5", "M9 8V2", "M15 8V2", "M18 8v5a4 4 0 0 1 -4 4h-4a4 4 0 0 1 -4 -4V8Z") }
+    val MessageCircleQuestion by lazy { icon("MessageCircleQuestion", "M7.9 20A9 9 0 1 0 4 16.1L2 22Z", "M9.09 9a3 3 0 0 1 5.83 1c0 2 -3 3 -3 3", "M12 17h.01") }
+    val CircleCheck by lazy { icon("CircleCheck", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "m9 12 2 2 4 -4") }
+    val Terminal by lazy { icon("Terminal", "M4 17L10 11 4 5", "M12 19L20 19") }
+    val Bookmark by lazy { icon("Bookmark", "m19 21 -7 -4 -7 4V5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16z") }
 }

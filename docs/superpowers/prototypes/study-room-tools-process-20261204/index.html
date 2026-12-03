@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 思考过程 / 全套工具半屏抽屉 / 精简弹窗预览</title>
+<link rel="icon" href="data:," />
+<script type="module" src="./study-thinking-motion.js"></script>
+<style>
+:root {
+  --studio-bg: #eef2f6;
+  --studio-card: #ffffff;
+  --studio-border: #d8e1e8;
+  --studio-ink: #172b3a;
+  --studio-muted: #5a7082;
+  --blue: #285675;
+  --red: #c03c2b;
+  --red-bright: #d93829;
+  --green: #16794c;
+  --read-font: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "MiSans", "Noto Sans SC", system-ui, sans-serif;
+  --mono-font: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--studio-bg);
+  color: var(--studio-ink);
+  font-family: var(--ui-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== Outer Review Header ===== */
+.studio-bar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: 10px 18px;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--studio-border);
+}
+.studio-brand {
+  display: flex; align-items: center; gap: 9px;
+  font-weight: 700; font-size: 14.5px; color: #163246;
+  margin-right: 6px;
+}
+.studio-slash {
+  display: inline-block; width: 4px; height: 16px;
+  background: var(--red-bright); transform: skewX(-16deg); border-radius: 1px;
+}
+.seg-group {
+  display: inline-flex; padding: 3px; border-radius: 10px;
+  background: #e6edf3; gap: 2px;
+}
+.seg-btn {
+  border: 0; background: transparent; color: #476072;
+  font: 600 12.5px/1.2 var(--ui-font);
+  padding: 6px 11px; border-radius: 7px; cursor: pointer;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+  white-space: nowrap;
+}
+.seg-btn.is-active {
+  background: #fff; color: #163246;
+  box-shadow: 0 1px 3px rgba(22,50,70,0.12);
+}
+.pill-btn {
+  border: 1px solid #cbd7e0; background: #fff; color: #1f3c52;
+  font: 600 12.5px/1.2 var(--ui-font);
+  padding: 6px 11px; border-radius: 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.pill-btn:hover { background: #f3f7fa; border-color: #9fb5c5; }
+.pill-btn.is-primary { background: #214a66; color: #fff; border-color: #214a66; }
+.pill-btn.is-primary:hover { background: #1a3d55; }
+.pill-btn.is-active { background: #fdf0ee; color: var(--red); border-color: #e6a89f; }
+.studio-spacer { flex: 1; }
+
+/* ===== Main Split Layout ===== */
+.studio-main {
+  max-width: 1260px; margin: 0 auto;
+  padding: 20px 20px 36px;
+  display: grid; grid-template-columns: 413px minmax(0, 1fr);
+  gap: 24px; align-items: start;
+}
+@media (max-width: 960px) {
+  .studio-main { grid-template-columns: 1fr; justify-items: center; }
+}
+
+/* ===== Phone Bezel (393x852 iPhone/Xiaomi 13 Viewport) ===== */
+.phone-shell {
+  width: 413px; padding: 10px;
+  background: #141b24; border-radius: 44px;
+  box-shadow: 0 22px 54px rgba(15, 29, 44, 0.24), 0 0 0 1px rgba(255,255,255,0.08) inset;
+}
+.phone-frame {
+  --bg: #ffffff;
+  --surface: #f4f7f9;
+  --card: #ffffff;
+  --ink: #193348;
+  --ink-2: #435c6e;
+  --muted: #5d7384;
+  --line: #dfe7ec;
+  --line-soft: #e8edf0;
+  --blue: #285675;
+  --blue-soft: rgba(40, 86, 117, 0.09);
+  --red: #c03c2b;
+  --red-soft: #fef2f1;
+  --red-border: #f3c4be;
+  --green: #157a4c;
+  --green-soft: #effaf4;
+  --green-border: #bce6ce;
+  --process-bg: #ffffff;
+  --process-border: #e1e8eb;
+  --process-shadow: 0 2px 6px rgba(36, 59, 76, 0.055), 0 8px 22px rgba(36, 59, 76, 0.06);
+  --process-closed-shadow: 0 1px 3px rgba(36, 59, 76, 0.06), 0 4px 12px rgba(36, 59, 76, 0.055);
+  --axis-line: #d7e1e6;
+  --scrim: rgba(15, 26, 38, 0.42);
+  --code-bg: #f6f9fb;
+  --code-border: #dde6ec;
+  --axis-width: 21px;
+  --axis-icon: 15px;
+
+  position: relative;
+  width: 393px; height: 852px;
+  border-radius: 34px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex; flex-direction: column;
+  user-select: none;
+}
+.phone-frame[data-theme="night"] {
+  --bg: #0f1722;
+  --surface: #182536;
+  --card: #172333;
+  --ink: #eef3f8;
+  --ink-2: #c6d3df;
+  --muted: #93a7ba;
+  --line: rgba(255,255,255,0.12);
+  --line-soft: rgba(255,255,255,0.08);
+  --blue: #8fc6eb;
+  --blue-soft: rgba(143, 198, 235, 0.13);
+  --red: #ff8a76;
+  --red-soft: rgba(235, 77, 61, 0.13);
+  --red-border: rgba(255, 138, 118, 0.34);
+  --green: #5ce0a0;
+  --green-soft: rgba(34, 197, 94, 0.12);
+  --green-border: rgba(92, 224, 160, 0.28);
+  --process-bg: #172333;
+  --process-border: rgba(255,255,255,0.13);
+  --process-shadow: 0 2px 6px rgba(0,0,0,0.34), 0 10px 26px rgba(0,0,0,0.30);
+  --process-closed-shadow: 0 1px 4px rgba(0,0,0,0.32), 0 5px 14px rgba(0,0,0,0.26);
+  --axis-line: rgba(143, 198, 235, 0.24);
+  --scrim: rgba(4, 8, 14, 0.62);
+  --code-bg: #121c2a;
+  --code-border: rgba(255,255,255,0.10);
+}
+
+/* Hide all scrollbars inside phone */
+.phone-frame * { scrollbar-width: none; }
+.phone-frame *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Status bar + Room Header */
+.status-bar {
+  height: 36px; padding: 10px 22px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  font: 600 12px/1 var(--ui-font); color: var(--ink);
+  flex: none;
+}
+.room-header {
+  height: 46px; padding: 0 12px;
+  display: flex; align-items: center; gap: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  flex: none;
+}
+.hdr-btn {
+  width: 34px; height: 34px; border: 0; background: transparent;
+  color: var(--ink); border-radius: 10px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.hdr-btn:hover { background: var(--surface); }
+.room-title {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: 700 15.5px/1.2 var(--ui-font); color: var(--ink);
+}
+.room-title .sl-red { color: #d93829; font-weight: 800; }
+.room-title .sl-blue { color: var(--blue); font-weight: 800; }
+.room-title span.txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Room Body */
+.room-body {
+  flex: 1; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 12px 14px 128px;
+}
+.user-bubble-wrap { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.user-bubble {
+  max-width: 82%;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(25, 51, 72, 0.06);
+  font: 400 14.5px/1.62 var(--read-font);
+  color: var(--ink);
+}
+.phone-frame[data-theme="night"] .user-bubble {
+  background: #1b2a3d;
+  border-color: rgba(143, 198, 235, 0.16);
+}
+
+/* ==========================================================================
+   STUDY PROCESS CARD — 1:1 Original StudyProcess.tsx + RikkaHub Fidelity
+   ========================================================================== */
+.study-process {
+  --axis-width: 21px;
+  --axis-icon: 15px;
+  --motion-scale: 1;
+  --open-w: 365px;
+  --closed-w: 174px;
+  --d-main: calc(380ms * var(--motion-scale));
+  --d-fade-out: calc(170ms * var(--motion-scale));
+  --d-fade-in: calc(280ms * var(--motion-scale));
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+
+  width: 100%;
+  max-width: var(--open-w);
+  min-width: 0;
+  color: var(--ink);
+  background: var(--process-bg);
+  border: 1px solid var(--process-border);
+  border-radius: 8px;
+  box-shadow: var(--process-shadow);
+  overflow: hidden;
+  transition:
+    max-width var(--d-main) var(--ease-apple),
+    box-shadow calc(300ms * var(--motion-scale)) ease,
+    border-color calc(300ms * var(--motion-scale)) ease;
+  margin: 6px 0 12px;
+}
+.study-process.is-closed {
+  max-width: var(--closed-w);
+  box-shadow: var(--process-closed-shadow);
+}
+.study-process button, .tool-group-card button {
+  border: 0; background: transparent; cursor: pointer;
+  color: inherit; font: inherit; padding: 0;
+}
+
+.study-process-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 11px 4px 9px;
+  background: var(--process-bg);
+  color: var(--blue);
+  text-align: left;
+  transition:
+    min-height var(--d-main) var(--ease-apple),
+    padding var(--d-main) var(--ease-apple),
+    gap var(--d-main) var(--ease-apple);
+}
+.study-process-head::after {
+  content: '';
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px;
+  background: var(--line-soft);
+  opacity: 1;
+  transition: opacity calc(220ms * var(--motion-scale)) ease;
+  pointer-events: none;
+}
+.study-process.is-closed .study-process-head {
+  min-height: 36px;
+  padding: 2px 9px 2px 6px;
+  gap: 5px;
+}
+.study-process.is-closed .study-process-head::after { opacity: 0; }
+
+.glyph-slot {
+  width: 36px; height: 36px;
+  display: grid; place-items: center; flex: none;
+  transform-origin: center center;
+  transform: scale(1);
+  transition: transform var(--d-main) var(--ease-apple);
+}
+.study-process.is-closed .glyph-slot { transform: scale(0.68); }
+.study-thinking-glyph, .study-thinking-glyph > svg {
+  display: block; width: 36px; height: 36px;
+}
+.phone-frame[data-theme="night"] .study-thinking-glyph[data-model="openai"],
+.phone-frame[data-theme="night"] .study-thinking-glyph[data-model="grok"] {
+  color: #eef3f8;
+}
+
+.study-process-title {
+  justify-self: start; width: max-content;
+  font: 650 13.5px/1.35 var(--ui-font);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.study-process-head[data-phase="thinking"] .study-process-title {
+  background: linear-gradient(100deg, #24475f 12%, #c03c2b 39%, #5487a6 62%, #24475f 87%);
+  background-size: 230% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+  animation: study-shimmer 2.2s linear infinite;
+}
+.phone-frame[data-theme="night"] .study-process-head[data-phase="thinking"] .study-process-title {
+  background-image: linear-gradient(100deg, #c6d3df 12%, #ff8a76 39%, #8fc6eb 62%, #c6d3df 87%);
+}
+@keyframes study-shimmer { to { background-position: -230% 0; } }
+
+.study-process-head time {
+  justify-self: end;
+  font: 500 12px/1.4 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.study-process-chevron {
+  width: 14px; height: 14px; color: var(--muted);
+  display: grid; place-items: center;
+  transform: rotate(180deg);
+  transition: transform calc(340ms * var(--motion-scale)) var(--ease-apple);
+}
+.study-process.is-closed .study-process-chevron { transform: rotate(0deg); }
+
+.study-process-wrap {
+  display: grid; grid-template-rows: 1fr; opacity: 1;
+  transition:
+    grid-template-rows var(--d-main) var(--ease-apple),
+    opacity var(--d-fade-in) ease calc(50ms * var(--motion-scale));
+}
+.study-process.is-closed .study-process-wrap {
+  grid-template-rows: 0fr; opacity: 0;
+  transition:
+    grid-template-rows var(--d-main) var(--ease-apple),
+    opacity var(--d-fade-out) ease 0ms;
+}
+.study-process-wrap > div { min-height: 0; overflow: clip; }
+.study-steps {
+  width: var(--open-w);
+  padding: 5px 10px 8px;
+  transform: translateY(0);
+  transition: transform var(--d-main) var(--ease-apple);
+}
+.study-process.is-closed .study-steps { transform: translateY(-6px); }
+
+/* Early steps collapse toggle */
+.study-early-toggle {
+  display: flex; gap: 6px; align-items: center;
+  width: 100%; min-height: 30px; padding: 0 3px;
+  border-radius: 5px;
+  color: var(--blue); font: 550 12px/1.3 var(--ui-font);
+}
+.study-early-toggle:hover { background: var(--surface); }
+.study-early-toggle .arr { transition: transform .22s ease; display: grid; place-items: center; }
+.study-early-toggle[aria-expanded="true"] .arr { transform: rotate(180deg); }
+
+/* ===== Individual Step Row (RikkaHub Vertical Timeline) ===== */
+.study-step { min-width: 0; position: relative; color: var(--ink-2); }
+.study-step-action {
+  display: grid;
+  grid-template-columns: var(--axis-width) minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%; min-height: 35px;
+  padding: 0 2px 0 0;
+  text-align: left; border-radius: 5px;
+  font: 400 13.5px/1.45 var(--read-font);
+  transition: background .14s ease;
+}
+.study-step-action:hover { background: var(--surface); }
+.study-step-axis {
+  align-self: stretch; position: relative;
+  display: grid; place-items: center;
+  color: var(--blue);
+}
+.study-step-axis img, .study-step-axis svg {
+  width: var(--axis-icon); height: var(--axis-icon); display: block;
+}
+.phone-frame[data-theme="night"] .study-step-axis img.mono-invert {
+  filter: invert(1);
+}
+/* Precise RikkaHub-style gapped vertical line */
+.study-step-axis::before, .study-step-axis::after {
+  content: ''; position: absolute; left: 10px; width: 1px;
+  background: var(--axis-line);
+}
+.study-step-axis::before { top: 0; bottom: calc(50% + 10px); }
+.study-step-axis::after { top: calc(50% + 10px); bottom: 0; }
+.study-step.is-first .study-step-axis::before,
+.study-step.is-last .study-step-axis::after { display: none; }
+
+/* Connector continuation when a step has expanded body (thought box, sources, error) */
+.study-step.has-body:not(.is-last)::before {
+  content: ''; position: absolute; left: 10px;
+  top: 35px; bottom: 0; width: 1px;
+  background: var(--axis-line);
+  pointer-events: none;
+}
+
+.step-label {
+  padding: 5px 0; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--ink);
+}
+.step-meta-time {
+  white-space: nowrap;
+  font: 500 11.5px/1.3 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.step-meta-status {
+  display: inline-flex; align-items: center; gap: 3px;
+  white-space: nowrap;
+  font: 550 11.5px/1.3 var(--ui-font);
+  color: var(--muted);
+}
+.step-arrow {
+  color: var(--muted); width: 13px; height: 13px;
+  display: grid; place-items: center;
+  transition: transform .22s ease;
+}
+.study-step-action[aria-expanded="true"] .step-arrow.rot { transform: rotate(180deg); }
+
+/* ===== Tool Failure Styling (Red text + Red Circle Exclamation on Right!) ===== */
+.study-step.is-failed .study-step-axis { color: var(--red); }
+.study-step.is-failed .step-label { color: var(--red); font-weight: 550; }
+.study-step.is-failed .step-meta-time { color: var(--red); opacity: 0.88; }
+.study-step.is-failed .step-fail-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--red);
+}
+.study-step.is-failed .step-arrow { color: var(--red); opacity: 0.78; }
+
+/* Running tool tiny spinner */
+.mini-spin {
+  width: 12px; height: 12px;
+  border: 1.6px solid var(--blue-soft);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tool success subtle green check */
+.step-ok-icon { color: var(--green); display: inline-flex; align-items: center; }
+
+/* ===== Thought Expandable Fixed 144px Viewport with Soft Mask ===== */
+.study-thought-wrap {
+  display: grid; grid-template-rows: 1fr; opacity: 1;
+  transition: grid-template-rows calc(300ms * var(--motion-scale)) var(--ease-apple),
+              opacity calc(220ms * var(--motion-scale)) ease;
+}
+.study-thought-wrap.is-collapsed { grid-template-rows: 0fr; opacity: 0; }
+.study-thought-clip { min-height: 0; overflow: hidden; position: relative; }
+.study-thought-box { position: relative; margin: 2px 2px 8px 27px; }
+.study-thought-scroll {
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  padding: 8px 4px 12px 0;
+  color: var(--ink-2);
+  font: 400 13.5px/1.68 var(--read-font);
+  overflow-wrap: anywhere;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 12px, #000 calc(100% - 14px), transparent 100%);
+}
+.study-thought-scroll.is-live { height: 144px; }
+.study-thought-scroll.is-review {
+  max-height: 184px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 12px), transparent 100%);
+}
+.study-thought-scroll p { margin: 0 0 6px; }
+.study-thought-scroll p:last-child { margin-bottom: 0; }
+.study-thought-scroll strong { color: var(--ink); font-weight: 650; }
+.study-thought-scroll code {
+  font: 500 12px/1.3 var(--mono-font);
+  background: var(--surface); padding: 1px 5px; border-radius: 4px;
+  color: var(--blue);
+}
+.study-thought-scroll ul { margin: 4px 0 6px 16px; padding: 0; }
+.study-thought-scroll li { margin: 2px 0; }
+
+.follow-latest-btn {
+  position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 11px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--card);
+  box-shadow: 0 3px 10px rgba(25, 51, 72, 0.16);
+  color: var(--blue); font: 600 11px/1.2 var(--ui-font);
+  cursor: pointer; z-index: 3;
+}
+.follow-latest-btn[hidden] { display: none !important; }
+
+/* Inline error subline (compact) */
+.study-step-error {
+  margin: 0; padding: 0 4px 7px 27px;
+  font: 450 12px/1.45 var(--ui-font);
+  color: var(--red);
+}
+.study-question-receipt {
+  margin: 2px 4px 8px 27px; padding: 7px 10px;
+  border-radius: 6px; background: var(--surface);
+  font: 400 12.5px/1.5 var(--ui-font); color: var(--ink-2);
+}
+
+/* ===== Dual-Column Linked Search Sources (Original 0.62fr : 1.28fr) ===== */
+.study-linked-sources {
+  margin: 2px -4px 6px 3px;
+  display: grid; grid-template-columns: minmax(0, .62fr) minmax(0, 1.28fr);
+  gap: 5px; align-items: center; min-width: 0;
+}
+.study-source-index {
+  height: 126px; overflow-y: auto; position: relative;
+}
+.study-source-choice {
+  position: relative;
+  display: grid; grid-template-columns: 14px 15px minmax(0, 1fr);
+  gap: 4px; align-items: center;
+  height: 42px; padding: 2px 2px 2px 0; cursor: pointer;
+}
+.study-source-choice::before {
+  content: ''; position: absolute; left: 25px; top: 0; bottom: 0; width: 1px;
+  background: var(--axis-line);
+}
+.study-source-choice:first-child::before { top: 50%; }
+.study-source-choice:last-child::before { bottom: 50%; }
+.study-source-ordinal {
+  font: 500 10px/1 var(--ui-font); font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.study-source-choice.is-selected .study-source-ordinal { color: var(--blue); font-weight: 700; }
+.study-site-badge {
+  position: relative; z-index: 1;
+  width: 15px; height: 15px; border-radius: 3px;
+  background: var(--surface); color: var(--blue);
+  display: grid; place-items: center;
+  font: 700 9.5px/1 var(--ui-font);
+  box-shadow: 0 0 0 2px var(--process-bg);
+}
+.study-source-choice.is-selected .study-site-badge {
+  box-shadow: 0 0 0 2px var(--process-bg), 0 0 0 3px var(--axis-line);
+}
+.study-source-title {
+  min-width: 0; display: grid;
+  transform-origin: left center;
+  transform: scale(0.95); opacity: 0.78; filter: blur(0.25px);
+  transition: transform .18s ease, opacity .18s ease, filter .18s ease;
+}
+.study-source-title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-source-title strong { font: 520 12px/1.38 var(--ui-font); color: var(--ink); }
+.study-source-title small { font: 400 10px/1.28 var(--ui-font); color: var(--muted); }
+.study-source-choice.is-selected .study-source-title {
+  transform: none; opacity: 1; filter: none;
+}
+.study-source-choice.is-selected strong { font-weight: 680; }
+
+.study-source-deck {
+  height: 132px; position: relative; overflow: clip;
+}
+.study-source-card {
+  position: absolute; inset: 5px 8%;
+  border-radius: 7px; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 2px 6px rgba(25, 51, 72, 0.08);
+  padding: 11px 12px;
+  display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  cursor: pointer;
+  transition: transform .28s var(--ease-apple), opacity .24s ease;
+}
+.study-source-card .card-site {
+  display: flex; align-items: center; gap: 6px;
+  font: 600 11px/1.2 var(--ui-font); color: var(--blue);
+}
+.study-source-card .card-title {
+  font: 650 12.5px/1.4 var(--ui-font); color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.study-source-card .card-snip {
+  font: 400 11px/1.4 var(--ui-font); color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Final Answer Prose */
+.answer-prose {
+  font: 400 15.5px/1.76 var(--read-font);
+  color: var(--ink);
+  margin-top: 6px;
+}
+.answer-prose h3 {
+  font: 700 15.5px/1.45 var(--read-font);
+  margin: 10px 0 6px; color: var(--ink);
+}
+.answer-prose p { margin: 0 0 8px; }
+.answer-prose .gen-img-card {
+  margin: 8px 0 10px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.answer-actions {
+  display: flex; align-items: center; gap: 2px; margin-top: 6px;
+}
+.ans-act-btn {
+  width: 32px; height: 32px; border: 0; background: transparent;
+  color: var(--muted); border-radius: 8px;
+  display: grid; place-items: center; cursor: pointer;
+}
+.ans-act-btn:hover { background: var(--surface); color: var(--ink); }
+
+/* ===== All-Tools Catalog View inside Phone ===== */
+.tools-filter-bar {
+  display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 2px;
+}
+.filter-chip {
+  border: 1px solid var(--line); background: var(--card); color: var(--muted);
+  font: 600 12px/1.2 var(--ui-font);
+  padding: 5px 11px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+}
+.filter-chip.is-active {
+  background: var(--blue); border-color: var(--blue); color: #fff;
+}
+.phone-frame[data-theme="night"] .filter-chip.is-active { color: #0f1722; }
+.filter-chip.is-red.is-active {
+  background: var(--red); border-color: var(--red); color: #fff;
+}
+.tool-group-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 12px 2px 5px;
+  font: 650 11.5px/1.2 var(--ui-font); color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.tool-group-card {
+  background: var(--process-bg);
+  border: 1px solid var(--process-border);
+  border-radius: 8px;
+  box-shadow: var(--process-closed-shadow);
+  padding: 4px 10px 6px;
+}
+
+/* ===== Composer Dock ===== */
+.composer-dock {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 15;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 10px 10px 8px;
+  box-shadow: 0 6px 22px rgba(25, 51, 72, 0.11);
+}
+.phone-frame[data-theme="night"] .composer-dock {
+  background: rgba(23, 35, 51, 0.86);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+.composer-input {
+  width: 100%; border: 0; background: transparent; outline: none;
+  color: var(--ink); font: 400 15px/1.45 var(--ui-font);
+  padding: 2px 6px 8px;
+}
+.composer-input::placeholder { color: var(--muted); }
+.composer-row {
+  display: flex; align-items: center; gap: 5px;
+}
+.comp-btn {
+  width: 34px; height: 34px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--blue);
+  display: grid; place-items: center; cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+}
+.comp-btn.is-pale { background: var(--blue-soft); }
+.comp-btn.is-send { background: #203445; color: #fff; }
+.phone-frame[data-theme="night"] .comp-btn.is-send { background: #66a3d2; color: #0f1722; }
+.comp-btn:hover { transform: scale(1.04); }
+.comp-btn img { width: 21px; height: 21px; display: block; }
+.comp-spacer { flex: 1; }
+
+/* ==========================================================================
+   HALF-SCREEN BOTTOM SHEET SYSTEM (Tool Drawer + Model Picker + Reasoning)
+   ========================================================================== */
+.sheet-backdrop {
+  position: absolute; inset: 0; z-index: 30;
+  background: var(--scrim);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease;
+}
+.sheet-backdrop.is-open { opacity: 1; pointer-events: auto; }
+
+.sheet-panel {
+  position: relative;
+  margin: 0 8px 8px;
+  border-radius: 22px 22px 28px 28px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 -8px 34px rgba(10, 22, 34, 0.24);
+  display: flex; flex-direction: column;
+  transform: translateY(100%);
+  transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.sheet-backdrop.is-open .sheet-panel { transform: translateY(0); }
+
+/* Half-screen drawer strictly capped at ~60% height — NEVER covers full screen */
+.sheet-panel.is-half { max-height: 60%; min-height: 42%; }
+/* Fixed-height 75% model picker */
+.sheet-panel.is-model { height: 74%; }
+/* Auto compact reasoning sheet */
+.sheet-panel.is-compact { max-height: 62%; }
+
+.sheet-handle {
+  width: 34px; height: 4px; border-radius: 99px;
+  background: var(--line); margin: 9px auto 6px; flex: none;
+}
+.sheet-scroll {
+  flex: 1; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 4px 16px 18px;
+}
+
+/* ===== 4-Part Structured Tool Detail Half-Screen Drawer ===== */
+.td-header {
+  display: flex; align-items: flex-start; gap: 11px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.td-icon-badge {
+  width: 38px; height: 38px; border-radius: 11px; flex: none;
+  display: grid; place-items: center;
+  background: var(--blue-soft); color: var(--blue);
+}
+.td-icon-badge.is-failed { background: var(--red-soft); color: var(--red); }
+.td-icon-badge.is-succeeded { background: var(--green-soft); color: var(--green); }
+.td-title-col { flex: 1; min-width: 0; }
+.td-title-row {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.td-title {
+  font: 700 16.5px/1.28 var(--ui-font); color: var(--ink);
+}
+.td-title.is-failed { color: var(--red); }
+.td-sub-row {
+  display: flex; align-items: center; gap: 7px; margin-top: 5px; flex-wrap: wrap;
+}
+.td-cmd-chip {
+  font: 550 11.5px/1.2 var(--mono-font);
+  background: var(--code-bg); border: 1px solid var(--code-border);
+  color: var(--blue); padding: 2px 7px; border-radius: 5px;
+}
+.td-status-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 650 11.5px/1.2 var(--ui-font);
+  padding: 2px 8px; border-radius: 99px;
+}
+.td-status-pill.is-succeeded {
+  background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border);
+}
+.td-status-pill.is-failed {
+  background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border);
+}
+.td-status-pill.is-running {
+  background: var(--blue-soft); color: var(--blue); border: 1px solid var(--line);
+}
+.td-duration {
+  margin-left: auto;
+  font: 600 12px/1.2 var(--ui-font); font-variant-numeric: tabular-nums;
+  color: var(--muted); white-space: nowrap;
+}
+
+.td-section { margin-top: 13px; }
+.td-sec-label {
+  display: flex; align-items: center; justify-content: space-between;
+  font: 650 12px/1.3 var(--ui-font); color: var(--muted);
+  margin-bottom: 6px; letter-spacing: 0.01em;
+}
+.td-params-box {
+  background: var(--code-bg); border: 1px solid var(--code-border);
+  border-radius: 9px; overflow: hidden;
+}
+.td-cmd-line {
+  padding: 7px 10px; border-bottom: 1px solid var(--code-border);
+  font: 600 11.5px/1.35 var(--mono-font); color: var(--blue);
+  display: flex; align-items: center; gap: 6px;
+}
+.td-json-pre {
+  margin: 0; padding: 9px 11px;
+  font: 450 11.8px/1.55 var(--mono-font);
+  color: var(--ink-2);
+  white-space: pre-wrap; word-break: break-word;
+}
+.td-kv-grid {
+  display: grid; gap: 5px; padding: 8px 10px;
+}
+.td-kv-row {
+  display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px;
+  font: 450 12.5px/1.45 var(--ui-font);
+}
+.td-kv-k { color: var(--muted); font-weight: 550; }
+.td-kv-v { color: var(--ink); word-break: break-word; }
+
+/* Section 3: Prompt block (for image generation) */
+.td-prompt-card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 9px; padding: 10px 12px;
+  font: 400 13px/1.6 var(--read-font); color: var(--ink);
+}
+.td-prompt-sub {
+  margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line);
+  font: 400 12.5px/1.55 var(--ui-font); color: var(--ink-2);
+}
+.td-prompt-sub b {
+  display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px;
+}
+
+/* Section 4: Color-Coded Execution Result */
+.td-result-box {
+  border-radius: 10px; padding: 11px 12px;
+  border: 1px solid var(--line);
+}
+.td-result-box.is-succeeded {
+  background: var(--green-soft);
+  border-color: var(--green-border);
+}
+.td-result-box.is-failed {
+  background: var(--red-soft);
+  border-color: var(--red-border);
+}
+.td-result-box.is-running {
+  background: var(--blue-soft);
+  border-color: var(--line);
+}
+.td-result-head {
+  display: flex; align-items: center; gap: 6px;
+  font: 700 13px/1.3 var(--ui-font); margin-bottom: 6px;
+}
+.td-result-box.is-succeeded .td-result-head { color: var(--green); }
+.td-result-box.is-failed .td-result-head { color: var(--red); }
+.td-result-box.is-running .td-result-head { color: var(--blue); }
+.td-result-body {
+  font: 450 13px/1.55 var(--ui-font); color: var(--ink);
+  white-space: pre-wrap; word-break: break-word;
+}
+.td-result-box.is-failed .td-result-body { color: var(--red); }
+.td-result-meta {
+  margin-top: 7px; font: 450 11.5px/1.4 var(--ui-font); color: var(--muted);
+}
+.td-img-preview {
+  margin-top: 9px; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--green-border); background: var(--card);
+}
+
+/* ===== Simplified Model Picker Sheet (NO "选择模型" title!) ===== */
+.mp-top-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 15px 10px; flex: none;
+}
+.mp-search-box {
+  flex: 1; height: 38px;
+  display: flex; align-items: center; gap: 7px;
+  padding: 0 11px; border-radius: 11px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.mp-search-box input {
+  flex: 1; min-width: 0; border: 0; background: transparent; outline: none;
+  color: var(--ink); font: 400 14px/1.2 var(--ui-font);
+}
+.mp-search-box input::placeholder { color: var(--muted); }
+.mp-gear-btn {
+  width: 38px; height: 38px; flex: none;
+  border-radius: 11px; border: 1px solid var(--line);
+  background: var(--card); color: var(--blue);
+  display: grid; place-items: center; cursor: pointer;
+}
+.mp-gear-btn:hover { background: var(--surface); }
+
+.mp-group-title {
+  font: 600 12px/1.3 var(--ui-font); color: var(--muted);
+  padding: 8px 2px 6px;
+}
+.mp-fav-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 4px;
+}
+.mp-fav-chip {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 10px; border-radius: 10px;
+  background: var(--surface); border: 1px solid transparent;
+  cursor: pointer; color: var(--ink); font: 550 13px/1.2 var(--ui-font);
+}
+.mp-fav-chip.is-active { border-color: var(--red); background: var(--red-soft); }
+.mp-fav-chip img { width: 18px; height: 18px; flex: none; }
+.mp-fav-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mp-group-card {
+  border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
+  border-bottom: 1.5px solid rgba(40, 86, 117, 0.34);
+}
+.mp-row {
+  position: relative;
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 10px; background: var(--card);
+  cursor: pointer; border-top: 1px solid var(--line-soft);
+}
+.mp-row:first-child { border-top: 0; }
+.mp-row.is-active {
+  background: linear-gradient(90deg, rgba(192,60,43,0.08), rgba(40,86,117,0.06));
+}
+.mp-row.is-active::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--red);
+}
+/* Borderless, transparent-background brand icon (NO white box!) */
+.mp-brand-icon {
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  background: transparent; border: 0;
+}
+.mp-brand-icon img { width: 23px; height: 23px; display: block; }
+.phone-frame[data-theme="night"] img.mono-invert { filter: invert(1); }
+
+.mp-row-body { flex: 1; min-width: 0; }
+.mp-row-name {
+  font: 680 14px/1.3 var(--ui-font); color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-tags {
+  display: flex; align-items: center; gap: 6px; margin-top: 3px;
+  color: var(--muted);
+}
+.mp-tag-pill {
+  display: inline-flex; align-items: center; gap: 3px;
+  font: 500 10.5px/1 var(--ui-font);
+  padding: 2px 5px; border-radius: 4px; background: var(--surface);
+}
+.mp-star-btn {
+  width: 28px; height: 28px; border: 0; background: transparent;
+  color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.mp-star-btn.is-fav { color: var(--red); }
+
+/* ===== Simplified Reasoning Sheet (NO "思考设置", NO "用于下一条回答", NEVER auto-closes!) ===== */
+.rs-body { padding: 0 18px 18px; }
+.rs-hero {
+  display: flex; align-items: center; gap: 10px;
+}
+.rs-label-col { flex: 1; }
+.rs-kicker { font: 650 15px/1.25 var(--ui-font); color: var(--ink); }
+.rs-value { font: 750 32px/1.15 var(--ui-font); color: var(--ink); margin-top: 3px; }
+.rs-route-wrap { width: 158px; height: 54px; flex: none; }
+
+.rs-slider-wrap { margin: 14px 0 6px; position: relative; }
+.rs-range {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 99px;
+  background: var(--line); outline: none; cursor: pointer;
+}
+.rs-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; border: 2.5px solid var(--route-col, #285675);
+  box-shadow: 0 2px 6px rgba(15, 29, 44, 0.2);
+  cursor: grab;
+}
+.rs-ticks {
+  display: flex; justify-content: space-between; margin: 6px -4px 12px;
+}
+.rs-tick {
+  border: 0; background: transparent; cursor: pointer;
+  padding: 5px 7px; border-radius: 7px;
+  font: 550 12.5px/1.2 var(--ui-font); color: var(--muted);
+  transition: color .14s, background .14s;
+}
+.rs-tick:hover { background: var(--surface); }
+.rs-tick.is-active { color: var(--red); font-weight: 700; }
+
+.rs-default-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 0 2px;
+  border-top: 1px solid var(--line-soft);
+  font: 550 13.5px/1.3 var(--ui-font); color: var(--ink);
+}
+.rs-switch {
+  position: relative; width: 44px; height: 25px;
+  border-radius: 99px; border: 0; cursor: pointer;
+  background: var(--line); transition: background .18s ease;
+}
+.rs-switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 19px; height: 19px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+  transition: transform .18s ease;
+}
+.rs-switch.is-on { background: var(--blue); }
+.rs-switch.is-on::after { transform: translateX(19px); }
+
+.rs-toast {
+  margin-top: 10px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 11px; border-radius: 9px;
+  background: var(--blue-soft); color: var(--blue);
+  font: 550 12px/1.35 var(--ui-font);
+}
+
+/* ===== Right-Side Diagnosis & Design Spec Panel ===== */
+.spec-panel {
+  display: flex; flex-direction: column; gap: 14px;
+}
+.spec-card {
+  background: var(--studio-card);
+  border: 1px solid var(--studio-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 10px rgba(23, 43, 58, 0.04);
+}
+.spec-card h2 {
+  margin: 0 0 10px; font: 700 15px/1.3 var(--ui-font); color: #163246;
+  display: flex; align-items: center; gap: 8px;
+}
+.spec-badge {
+  font: 650 11px/1.2 var(--ui-font);
+  padding: 2px 7px; border-radius: 99px;
+  background: #e6eff6; color: #245373;
+}
+.spec-badge.is-red { background: #fdecea; color: #b83324; }
+.spec-list {
+  margin: 0; padding: 0; list-style: none;
+  display: grid; gap: 9px;
+}
+.spec-item {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px;
+  font: 450 13px/1.55 var(--ui-font); color: #364e60;
+}
+.spec-item strong { color: #172b3a; }
+.spec-item code {
+  font: 550 11.5px/1.2 var(--mono-font);
+  background: #eff4f8; color: #1e4d6c;
+  padding: 1px 5px; border-radius: 4px;
+}
+.quick-grid {
+  display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px;
+}
+.quick-chip {
+  border: 1px solid #cedae3; background: #f8fbfd; color: #1f425a;
+  font: 600 12px/1.2 var(--ui-font);
+  padding: 6px 10px; border-radius: 8px; cursor: pointer;
+  transition: background .14s, border-color .14s;
+}
+.quick-chip:hover { background: #eaf2f8; border-color: #93b2c7; }
+.quick-chip.is-fail { border-color: #f0b8b1; background: #fff6f5; color: #b53223; }
+.quick-chip.is-fail:hover { background: #fde8e5; }
+</style>
+</head>
+<body>
+
+<header class="studio-bar">
+  <div class="studio-brand"><span class="studio-slash"></span>学海无涯 · 思考过程 / 全套工具抽屉 / 精简弹窗预览</div>
+  <div class="seg-group" id="viewTabs">
+    <button class="seg-btn is-active" data-view="process">1. 思考过程（RikkaHub 还原）</button>
+    <button class="seg-btn" data-view="tools">2. 全套工具调用（26 项）</button>
+    <button class="seg-btn" data-view="sheets">3. 精简弹窗（模型 &amp; 思考）</button>
+  </div>
+  <div class="seg-group" id="themeTabs">
+    <button class="seg-btn is-active" data-theme="day">白天</button>
+    <button class="seg-btn" data-theme="night">黑夜</button>
+  </div>
+  <select id="modelSelect" class="pill-btn" aria-label="切换模型品牌动效">
+    <option value="deepseek">DeepSeek（鲸尾）</option>
+    <option value="openai">OpenAI（六环花结）</option>
+    <option value="gemini">Gemini（四色星芒）</option>
+    <option value="claude">Claude（星芒）</option>
+    <option value="kimi">Kimi（月相）</option>
+  </select>
+  <button class="pill-btn is-primary" id="replayBtn">▶ 重播思考流</button>
+  <button class="pill-btn" id="toggleOuterBtn">↕ 收起/展开大卡</button>
+  <button class="pill-btn" id="slowBtn">0.4× 慢放</button>
+</header>
+
+<main class="studio-main">
+  <!-- ===== 393 x 852 Mobile Viewport ===== -->
+  <div class="phone-shell">
+    <div class="phone-frame" id="phone" data-theme="day">
+      <div class="status-bar">
+        <span>00:28</span>
+        <span>5G · 94%</span>
+      </div>
+      <div class="room-header">
+        <button class="hdr-btn" aria-label="返回" id="hdrBack"></button>
+        <div class="room-title">
+          <span class="sl-red">/</span>
+          <span class="txt" id="hdrTitle">大模型开山论文辨析</span>
+          <span class="sl-blue">/</span>
+        </div>
+        <button class="hdr-btn" aria-label="更多" id="hdrMore"></button>
+      </div>
+
+      <!-- Scrollable Room Body -->
+      <div class="room-body" id="roomBody"></div>
+
+      <!-- Bottom Composer Dock -->
+      <div class="composer-dock" id="composerDock">
+        <input class="composer-input" type="text" placeholder="输入消息" aria-label="输入消息" />
+        <div class="composer-row">
+          <button class="comp-btn is-pale" id="btnPlus" title="更多工具"></button>
+          <button class="comp-btn" id="btnModel" title="切换模型（精简选单）"><img src="./model-icons/deepseek-color.svg" alt="DeepSeek" /></button>
+          <button class="comp-btn" id="btnReason" title="思考强度（不自动关闭）"></button>
+          <button class="comp-btn" id="btnClock" title="计时器"></button>
+          <div class="comp-spacer"></div>
+          <button class="comp-btn is-pale" id="btnMic" title="语音输入"></button>
+          <button class="comp-btn is-send" id="btnSend" title="发送"></button>
+        </div>
+      </div>
+
+      <!-- Half-Screen Tool Detail Drawer -->
+      <div class="sheet-backdrop" id="toolBackdrop">
+        <div class="sheet-panel is-half" id="toolSheet" role="dialog" aria-modal="true" aria-label="工具详情">
+          <div class="sheet-handle"></div>
+          <div class="sheet-scroll" id="toolSheetBody"></div>
+        </div>
+      </div>
+
+      <!-- Simplified Model Picker Sheet (NO "选择模型" title) -->
+      <div class="sheet-backdrop" id="modelBackdrop">
+        <div class="sheet-panel is-model" id="modelSheet" role="dialog" aria-modal="true" aria-label="模型列表">
+          <div class="sheet-handle"></div>
+          <div class="mp-top-row">
+            <div class="mp-search-box">
+              <span id="mpSearchIcon"></span>
+              <input type="text" id="mpFilterInput" placeholder="搜索模型或提供方" />
+            </div>
+            <button class="mp-gear-btn" id="mpGearBtn" title="模型提供方"></button>
+          </div>
+          <div class="sheet-scroll" id="modelSheetBody"></div>
+        </div>
+      </div>
+
+      <!-- Simplified Reasoning Sheet (NO "思考设置", NO "用于下一条回答", NEVER auto-closes!) -->
+      <div class="sheet-backdrop" id="reasonBackdrop">
+        <div class="sheet-panel is-compact" id="reasonSheet" role="dialog" aria-modal="true" aria-label="思考强度">
+          <div class="sheet-handle"></div>
+          <div class="rs-body" id="reasonSheetBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Right-Side Diagnosis + Interactive Review Guide ===== -->
+  <aside class="spec-panel">
+    <section class="spec-card">
+      <h2>DeepSeek 思考首显延迟排查结论 <span class="spec-badge is-red">确认存在代码 Bug</span></h2>
+      <ul class="spec-list">
+        <li class="spec-item"><span>①</span><div><strong>Compose UI 丢弃实时思考增量</strong>：<code>StudyRoomViewModel.kt:329</code> 收到 <code>Delta(REASONING)</code> 只写进 <code>reasoningContent</code>，而 <code>StudyProcessCard.kt:46-61</code> 只要看到 <code>generation_trace</code> 已有 <code>reasoning</code> 节点就只读 <code>part["text"]</code>、忽略实时增量，只能干等节流整包。</div></li>
+        <li class="spec-item"><span>②</span><div><strong>后端每 200ms 在主事件循环同步刷盘 SQLite</strong>：<code>ai_runtime.py:533</code> 在流式思考期间每次发布都把整份越来越长的 <code>generation_trace</code> 同步读写进数据库并 <code>COMMIT</code>，阻塞手机事件循环拖慢 SSE 推送。</div></li>
+        <li class="spec-item"><span>③</span><div><strong>兼容中转字段漏兜底 + 串行预请求</strong>：<code>function_tools.py:429</code> 只读 <code>delta.reasoning_content</code> 漏了 <code>delta.reasoning</code> 兜底；<code>StudyRoomViewModel.kt:228-264</code> 发送前串行读选态/偏好并写草稿后才开启 SSE 订阅；连续提问若备用子进程未补位完也会额外等待。</div></li>
+      </ul>
+    </section>
+
+    <section class="spec-card">
+      <h2>一、思考过程 1:1 原版 + RikkaHub 还原 <span class="spec-badge">点击左侧体验</span></h2>
+      <ul class="spec-list">
+        <li class="spec-item"><span>✓</span><div><strong>修正 v95 走样处</strong>：单步思考行箭头补齐右侧齐缘对齐（v95 漏了 <code>weight(1f)</code> 导致箭头粘在文字旁）；纵向时间轴线以 15px 图标中心上下精确留 10px 气口；思考正文恢复 Markdown 排版（粗体/列表/行内代码）+ 144px 柔雾流式视窗 + 手动上滑暂停出「↓ 回到最新」。</div></li>
+        <li class="spec-item"><span>✓</span><div><strong>双轴丝滑收起胶囊</strong>：正文开始输出时外层卡片按实测紧凑宽度同步缓动 <code>max-width</code> 与 <code>grid-template-rows</code>，内部锁宽防折行抖动，品牌图标纯 GPU <code>scale(0.68)</code> 缩放。</div></li>
+      </ul>
+      <div class="quick-grid">
+        <button class="quick-chip" id="qReplay">▶ 看完整流式思考→工具→自动收起</button>
+        <button class="quick-chip" id="qExpandEarly">展开前 2 步时间轴</button>
+      </div>
+    </section>
+
+    <section class="spec-card">
+      <h2>二、全套 26 项工具行内状态 &amp; 半屏四段抽屉 <span class="spec-badge">覆盖全部工具</span></h2>
+      <ul class="spec-list">
+        <li class="spec-item"><span>✓</span><div><strong>行内统一显示耗时</strong>：每条工具行右侧显示实时/定格秒数（如 <code>4.2 秒</code>）；<strong>失败时整行变红并在右侧显示红圈红感叹号</strong>（<code>CircleAlert</code>）。</div></li>
+        <li class="spec-item"><span>✓</span><div><strong>半屏底部抽屉（不遮满屏）</strong>：固定不超过约 60% 屏高，四段式清晰分区：① 工具名称 + 命令码 + 状态胶囊 + 耗时 → ② 调用命令与参数 → ③（生图专属）提示词与润色提示词 → ④ <strong>绿/红鲜明分色的执行结果</strong>（生图成功附带预览图）。</div></li>
+      </ul>
+      <div class="quick-grid">
+        <button class="quick-chip is-fail" data-open-tool="generate_image_fail">生图失败（红圈感叹号+红抽屉）</button>
+        <button class="quick-chip" data-open-tool="generate_image_ok">生图成功（提示词+绿抽屉+图）</button>
+        <button class="quick-chip" data-open-tool="eval_javascript_ok">JS 计算成功</button>
+        <button class="quick-chip is-fail" data-open-tool="artifact_verify_fail">作品检查失败</button>
+        <button class="quick-chip" data-open-tool="calendar_create_ok">本机新建日程</button>
+        <button class="quick-chip is-fail" data-open-tool="phone_use_fail">操作手机被拒</button>
+        <button class="quick-chip" data-open-tool="mcp_search_notes">MCP 检索外部笔记</button>
+      </div>
+    </section>
+
+    <section class="spec-card">
+      <h2>三、精简版模型选单 &amp; 不自动关闭的思考设置 <span class="spec-badge">可直接试拖</span></h2>
+      <ul class="spec-list">
+        <li class="spec-item"><span>✓</span><div><strong>模型选单</strong>：删除顶部啰嗦的「选择模型」标题，打开直接进入搜索框 + 右侧纯齿轮，所有品牌图标透明无外框。</div></li>
+        <li class="spec-item"><span>✓</span><div><strong>思考设置</strong>：删除顶部「思考设置」与底部「用于下一条回答。」，保留「设为此模型默认值」开关；<strong>拖动滑杆或连点刻度绝不关闭弹窗</strong>，可自由反复调节。</div></li>
+      </ul>
+      <div class="quick-grid">
+        <button class="quick-chip" id="qOpenModel">打开精简模型选单</button>
+        <button class="quick-chip" id="qOpenReason">打开思考设置（试连调多次）</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+let ICONS = {};
+
+// Extra crisp 24x24 Lucide-compatible stroke icons for full tool coverage
+const EXTRA_ICONS = {
+  'chart-no-axes-combined': '<path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/>',
+  'scan-text': '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>',
+  'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  'calendar': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  'clipboard': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  'smartphone': '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  'volume-2': '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+  'database': '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  'plug': '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  'message-circle-question': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  'terminal': '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  'bookmark': '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'
+};
+
+function iconSvg(name, size = 16, cls = '', strokeWidth = 1.9) {
+  const inner = ICONS[name] || EXTRA_ICONS[name] || ICONS['wrench'] || '';
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+
+// ===== Sample Generated Illustration SVG (for successful generate_image preview) =====
+const GENERATED_SAMPLE_SVG = `
+<svg viewBox="0 0 480 260" width="100%" style="display:block" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6f9fc"/>
+      <stop offset="100%" stop-color="#e5eff7"/>
+    </linearGradient>
+    <linearGradient id="attnRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c03c2b" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#c03c2b" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#285675" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="260" fill="url(#bgSky)"/>
+  <g opacity="0.16" stroke="#285675" stroke-width="1">
+    <line x1="0" y1="65" x2="480" y2="65"/><line x1="0" y1="130" x2="480" y2="130"/><line x1="0" y1="195" x2="480" y2="195"/>
+    <line x1="120" y1="0" x2="120" y2="260"/><line x1="240" y1="0" x2="240" y2="260"/><line x1="360" y1="0" x2="360" y2="260"/>
+  </g>
+  <text x="26" y="34" fill="#193348" font-size="14" font-weight="700" font-family="system-ui,sans-serif">Self-Attention 权重流向示意图</text>
+  <text x="26" y="52" fill="#5d7384" font-size="11" font-family="system-ui,sans-serif">Q · Kᵀ / √dₖ → Softmax → 加权聚合 V</text>
+  <!-- Attention curves -->
+  <path d="M 88 110 C 165 55, 225 55, 295 110" fill="none" stroke="url(#attnRed)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M 88 110 C 185 170, 290 175, 392 110" fill="none" stroke="#285675" stroke-opacity="0.45" stroke-width="2.2" stroke-dasharray="5 4"/>
+  <path d="M 192 110 C 245 72, 320 72, 392 110" fill="none" stroke="#c03c2b" stroke-opacity="0.55" stroke-width="3"/>
+  <!-- Token nodes -->
+  <g font-family="system-ui,sans-serif" text-anchor="middle">
+    <rect x="46" y="96" width="84" height="32" rx="8" fill="#ffffff" stroke="#c03c2b" stroke-width="1.8"/>
+    <text x="88" y="116" fill="#193348" font-size="12" font-weight="700">The animal</text>
+    <rect x="150" y="96" width="84" height="32" rx="8" fill="#ffffff" stroke="#cbd9e3" stroke-width="1.4"/>
+    <text x="192" y="116" fill="#435c6e" font-size="12">didn't cross</text>
+    <rect x="254" y="96" width="84" height="32" rx="8" fill="#285675" stroke="#285675" stroke-width="1.6"/>
+    <text x="296" y="116" fill="#ffffff" font-size="12" font-weight="700">it (0.78)</text>
+    <rect x="358" y="96" width="84" height="32" rx="8" fill="#ffffff" stroke="#cbd9e3" stroke-width="1.4"/>
+    <text x="400" y="116" fill="#435c6e" font-size="12">was tired</text>
+  </g>
+  <!-- Bottom matrix heatmap bar -->
+  <g transform="translate(52, 168)">
+    <text x="0" y="12" fill="#435c6e" font-size="11" font-weight="600" font-family="system-ui,sans-serif">Multi-Head 注意力热力分布（Head 1–4）</text>
+    <rect x="0" y="22" width="86" height="34" rx="6" fill="#c03c2b" opacity="0.82"/>
+    <rect x="96" y="22" width="86" height="34" rx="6" fill="#285675" opacity="0.28"/>
+    <rect x="192" y="22" width="86" height="34" rx="6" fill="#285675" opacity="0.72"/>
+    <rect x="288" y="22" width="86" height="34" rx="6" fill="#285675" opacity="0.46"/>
+    <text x="43" y="43" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">0.78</text>
+    <text x="139" y="43" fill="#193348" font-size="11" font-weight="600" text-anchor="middle">0.06</text>
+    <text x="235" y="43" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">0.12</text>
+    <text x="331" y="43" fill="#fff" font-size="11" font-weight="600" text-anchor="middle">0.04</text>
+  </g>
+</svg>`;
+
+// ===== Complete Catalog of ALL 26 Harness Tools (Real Names, Real Parameters, Real Outcomes) =====
+const ALL_TOOLS = [
+  // Group 1: 图像与交互作品
+  {
+    id: 'generate_image_fail', group: '图像与交互作品',
+    name: 'generate_image', label: '生成图片', icon: 'image',
+    status: 'failed', durationMs: 4200,
+    args: {
+      model: 'gpt-image-1',
+      size: '1536x1024',
+      quality: 'high',
+      prompt: '画一张清晰简洁的 Transformer 自注意力机制架构示意图，浅白纸底、钢蓝与朱红配色，中文标注 Q/K/V 矩阵流向与代词指代权重。'
+    },
+    prompt: '画一张清晰简洁的 Transformer 自注意力机制架构示意图，浅白纸底、钢蓝与朱红配色，中文标注 Q/K/V 矩阵流向与代词指代权重。',
+    resultHeadline: '图像生成请求失败',
+    resultBody: '当前图像模型接口返回超时（上游生图服务繁忙，4.2 秒内未返回有效图像数据）。已自动回退改用备用图像模型重试。',
+    resultMeta: '工具回执已返回给模型，模型将继续调整策略。'
+  },
+  {
+    id: 'generate_image_ok', group: '图像与交互作品',
+    name: 'generate_image', label: '生成图片', icon: 'image',
+    status: 'succeeded', durationMs: 6100,
+    args: {
+      model: 'gemini-2.5-flash-image',
+      size: '1536x1024',
+      quality: 'high',
+      output_format: 'png',
+      prompt: '画一张清晰简洁的 Transformer 自注意力机制架构示意图，浅白纸底、钢蓝与朱红配色，中文标注 Q/K/V 矩阵流向与代词指代权重。'
+    },
+    prompt: '画一张清晰简洁的 Transformer 自注意力机制架构示意图，浅白纸底、钢蓝与朱红配色，中文标注 Q/K/V 矩阵流向与代词指代权重。',
+    revisedPrompt: 'Clean editorial technical diagram on natural off-white background showing Transformer Self-Attention token weight flows between "The animal" and "it (0.78)" in steel-blue (#285675) and vermilion (#C03C2B), with a four-head attention heatmap strip at the bottom and crisp Chinese labels.',
+    resultHeadline: '已生成图片并附入本轮回答',
+    resultBody: 'Google · gemini-2.5-flash-image · PNG 1536×1024',
+    resultMeta: '点击正文图片可全屏缩放查看、标注或保存至个人资料库。',
+    imagePreview: GENERATED_SAMPLE_SVG
+  },
+  {
+    id: 'generate_image_running', group: '图像与交互作品',
+    name: 'generate_image', label: '生成图片', icon: 'image',
+    status: 'running', durationMs: 2800,
+    args: {
+      model: 'gpt-image-1',
+      size: '1024x1024',
+      prompt: '绘制多层注意力头并行的三维立体示意图，留白充足，钢蓝朱红双色。'
+    },
+    prompt: '绘制多层注意力头并行的三维立体示意图，留白充足，钢蓝朱红双色。',
+    resultHeadline: '正在调用生图模型绘制…',
+    resultBody: '正在等待图像生成服务返回渲染结果，计时持续更新中。'
+  },
+  {
+    id: 'chart_display_ok', group: '图像与交互作品',
+    name: 'chart_display', label: '绘制图表', icon: 'chart-no-axes-combined',
+    status: 'succeeded', durationMs: 420,
+    args: {
+      type: 'line',
+      title: 'Attention 复杂度随序列长度变化',
+      x_axis: '序列长度 n', y_axis: '相对计算量',
+      labels: ['512', '1024', '2048', '4096', '8192'],
+      series: [{ name: '标准自注意力 O(n²)', values: [1, 4, 16, 64, 256] }, { name: '线性注意力 O(n)', values: [1, 2, 4, 8, 16] }]
+    },
+    resultHeadline: '标准图表数据校验通过',
+    resultBody: '已生成折线图「Attention 复杂度随序列长度变化」（2 组曲线、5 个数据点），将在回答中直接渲染。'
+  },
+  {
+    id: 'artifact_create_ok', group: '图像与交互作品',
+    name: 'artifact_create', label: '制作自注意力权重交互实验', icon: 'layers',
+    status: 'succeeded', durationMs: 3900,
+    args: {
+      title: '自注意力权重交互实验',
+      checks: [
+        { op: 'visible', selector: '.attn-matrix' },
+        { op: 'click', selector: '[data-token="it"]' },
+        { op: 'text', selector: '.top-weight', value: '0.78' }
+      ]
+    },
+    resultHeadline: '新作品通过 3 项交互检查并已登记',
+    resultBody: '1. 可见性 (.attn-matrix) ✓\n2. 点击 ([data-token="it"]) ✓\n3. 文字 (.top-weight = 0.78) ✓\n回答完成后将随本轮正式发布。'
+  },
+  {
+    id: 'artifact_edit_ok', group: '图像与交互作品',
+    name: 'artifact_edit', label: '局部修改作品', icon: 'code-xml',
+    status: 'succeeded', durationMs: 1100,
+    args: {
+      edits: [{ target: 'height: 360px', replacement: 'min-height: 320px' }],
+      checks: [{ op: 'horizontal_span', selector: '.token-row' }]
+    },
+    resultHeadline: '局部替换 1 处并通过窄屏布局检查',
+    resultBody: '修改候选已通过 393px 窄屏横向布局校验，等待提交生效。'
+  },
+  {
+    id: 'artifact_verify_fail', group: '图像与交互作品',
+    name: 'artifact_verify', label: '检查作品候选', icon: 'panels-top-left',
+    status: 'failed', durationMs: 2600,
+    args: {
+      candidate_digest: '9b4e2f…a71c',
+      checks: [
+        { op: 'visible', selector: '#canvas' },
+        { op: 'click', selector: '#reset-btn' }
+      ]
+    },
+    resultHeadline: '浏览器检查未通过（第 2 项点击检查失败）',
+    resultBody: '前 1 项通过；第 2 项点击检查未找到元素 #reset-btn，原因：重置按钮在初始化渲染前未挂载。模型将基于该诊断自动修复。'
+  },
+
+  // Group 2: 联网与网页
+  {
+    id: 'search_web_ok', group: '联网与网页',
+    name: 'search_web', label: '搜索网页：Attention Is All You Need 2017 原始论文细节', icon: 'search',
+    status: 'succeeded', durationMs: 1400, isSearch: true, hitCount: 5,
+    args: { query: 'Attention Is All You Need Vaswani 2017 arXiv 1706.03762', max_results: 5 },
+    resultHeadline: '已检索到 5 个相关网页',
+    resultBody: '1. Attention Is All You Need (arxiv.org)\n2. The Illustrated Transformer (jalammar.github.io)\n3. Annotated Transformer (nlp.seas.harvard.edu)\n4. NeurIPS 2017 Proceedings (papers.nips.cc)\n5. Transformer 架构详解 (zh.wikipedia.org)'
+  },
+  {
+    id: 'native_search_ok', group: '联网与网页',
+    name: 'native_search', label: '搜索网页：DeepSeek-R1 强化学习论文发布日期', icon: 'globe-2',
+    status: 'succeeded', durationMs: 1800, isSearch: true, hitCount: 4,
+    args: { query: 'DeepSeek-R1 technical report release date arXiv 2501.12948' },
+    resultHeadline: '模型内置搜索返回 4 条来源',
+    resultBody: '已核实 DeepSeek-R1 技术报告于 2025 年 1 月 22 日发布于 arXiv:2501.12948，完整来源已收纳入卡片与三点菜单。'
+  },
+  {
+    id: 'scrape_web_fail', group: '联网与网页',
+    name: 'scrape_web', label: '读取网页：https://papers.nips.cc/paper/7181', icon: 'globe-2',
+    status: 'failed', durationMs: 3100,
+    args: { url: 'https://papers.nips.cc/paper/7181-attention-is-all-you-need' },
+    resultHeadline: '读取网页正文失败',
+    resultBody: '目标站点返回访问受限（连接重置），未能提取正文内容。模型已改用 arXiv 镜像页继续查证。'
+  },
+
+  // Group 3: 时间、计算与识别
+  {
+    id: 'get_time_info_ok', group: '时间、计算与文字识别',
+    name: 'get_time_info', label: '获取本地时间', icon: 'clock-3',
+    status: 'succeeded', durationMs: 80,
+    args: {},
+    resultHeadline: '已获取设备本地时间',
+    resultBody: '2026-12-04 00:28:16 · Asia/Shanghai（星期五）'
+  },
+  {
+    id: 'eval_javascript_ok', group: '时间、计算与文字识别',
+    name: 'eval_javascript', label: '运行 JavaScript', icon: 'terminal',
+    status: 'succeeded', durationMs: 140,
+    args: {
+      code: 'const d_k = 64, q = [1, 0.5, -0.5, 1], k = [0.8, 0.4, -0.2, 0.9];\nconst dot = q.reduce((s, v, i) => s + v * k[i], 0);\n({ dot: +dot.toFixed(4), scaled: +(dot / Math.sqrt(d_k)).toFixed(4) })'
+    },
+    resultHeadline: '沙盒计算完成',
+    resultBody: '{\n  "dot": 2.0,\n  "scaled": 0.25\n}'
+  },
+  {
+    id: 'eval_javascript_fail', group: '时间、计算与文字识别',
+    name: 'eval_javascript', label: '运行 JavaScript', icon: 'terminal',
+    status: 'failed', durationMs: 360,
+    args: { code: 'let s = 0; while (true) { s += Math.random(); } s' },
+    resultHeadline: '计算超时中止（0.35 秒上限）',
+    resultBody: '计算未完成。请检查代码、计算量，并使最后一个表达式返回有限的 JSON 数据。'
+  },
+  {
+    id: 'auto_ocr_ok', group: '时间、计算与文字识别',
+    name: 'auto_ocr', label: '识别图片文字', icon: 'scan-text',
+    status: 'succeeded', durationMs: 2100,
+    args: { material_title: 'Attention_Figure2.png', pages: [1] },
+    resultHeadline: '图片文字识别完成（1 页）',
+    resultBody: '已识别 284 字与 2 处数学公式（Scaled Dot-Product Attention / Multi-Head Attention），已并入本轮上下文。'
+  },
+
+  // Group 4: 学习互动、记忆、资料与工作区
+  {
+    id: 'ask_user_ok', group: '学习互动、记忆与资料',
+    name: 'ask_user', label: '向你提问', icon: 'message-circle-question',
+    status: 'succeeded', durationMs: 8400,
+    args: {
+      question: '你希望重点推演哪一部分？',
+      mode: 'single',
+      options: ['只看直觉与矩阵维度', '完整手推反向传播梯度', '结合代码实现对照']
+    },
+    resultHeadline: '已收到你的选择',
+    resultBody: '你的回答：只看直觉与矩阵维度'
+  },
+  {
+    id: 'search_memory_ok', group: '学习互动、记忆与资料',
+    name: 'search_memory', label: '搜索记忆', icon: 'brain',
+    status: 'succeeded', durationMs: 120,
+    args: { query: '线性代数 矩阵乘法 偏好解释方式' },
+    resultHeadline: '命中 2 条学习记忆',
+    resultBody: '1. 偏好先给几何/物理直觉，再给公式推导\n2. 已掌握基础矩阵乘法与特征值分解'
+  },
+  {
+    id: 'save_memory_ok', group: '学习互动、记忆与资料',
+    name: 'save_memory', label: '保存记忆', icon: 'bookmark',
+    status: 'succeeded', durationMs: 95,
+    args: { summary: '正在系统研读大模型开山论文（Transformer / GPT-1 / BERT）' },
+    resultHeadline: '已更新长期学习记忆',
+    resultBody: '记忆条目已保存，可在「我的 → 记忆」随时查看或删除。'
+  },
+  {
+    id: 'search_conversations_ok', group: '学习互动、记忆与资料',
+    name: 'search_conversations', label: '检索对话', icon: 'message-circle',
+    status: 'succeeded', durationMs: 190,
+    args: { query: '位置编码 RoPE 旋转矩阵' },
+    resultHeadline: '检索到 2 段相关历史对话',
+    resultBody: '·《旋转位置编码的复数直觉》（3 天前）\n·《序列模型 RNN 梯度消失复盘》（上周）'
+  },
+  {
+    id: 'search_materials_ok', group: '学习互动、记忆与资料',
+    name: 'search_materials', label: '检索所选资料', icon: 'files',
+    status: 'succeeded', durationMs: 240,
+    args: { query: 'scaled dot-product √d_k 方差推导' },
+    resultHeadline: '在已选 2 份资料中命中 3 处段落',
+    resultBody: '命中《Attention_Is_All_You_Need.pdf》第 4 页 3.2.1 节与手写批注截图。'
+  },
+  {
+    id: 'search_knowledge_base_ok', group: '学习互动、记忆与资料',
+    name: 'search_knowledge_base', label: '检索本地知识库', icon: 'book-open',
+    status: 'succeeded', durationMs: 310,
+    args: { query: 'Transformer Multi-Head Attention' },
+    resultHeadline: '本地知识库命中 3 篇笔记',
+    resultBody: '· 深度学习/Transformer核心机制.md\n· 论文精读/1706.03762-批注.md\n· 线性代数/内积与余弦相似度.md'
+  },
+  {
+    id: 'read_knowledge_note_ok', group: '学习互动、记忆与资料',
+    name: 'read_knowledge_note', label: '读取知识库笔记', icon: 'file-text',
+    status: 'succeeded', durationMs: 110,
+    args: { path: '深度学习/Transformer核心机制.md' },
+    resultHeadline: '已读取笔记正文（1,420 字）',
+    resultBody: '已载入「为什么除以 √d_k」与「掩码注意力」两节核心笔记供本轮对照。'
+  },
+  {
+    id: 'read_workspace_file_ok', group: '学习互动、记忆与资料',
+    name: 'read_workspace_file', label: '读取工作区文件', icon: 'folder-open',
+    status: 'succeeded', durationMs: 130,
+    args: { path: 'notes/attention_demo.py', start_line: 1, end_line: 45 },
+    resultHeadline: '已读取工作区文件（45 行）',
+    resultBody: '仅只读访问本人授权目录，已核对 `scaled_dot_product_attention` 实现。'
+  },
+  {
+    id: 'read_skill_ok', group: '学习互动、记忆与资料',
+    name: 'read_skill', label: '阅读技能', icon: 'sparkles',
+    status: 'succeeded', durationMs: 70,
+    args: { skill_id: 'paper-reading-method' },
+    resultHeadline: '已加载「三遍精读论文法」技能',
+    resultBody: '按结构速览 → 核心公式拆解 → 局限与后续演进三段式组织本轮解析。'
+  },
+  {
+    id: 'harness_recall_ok', group: '学习互动、记忆与资料',
+    name: 'harness_recall', label: '取回先前结果', icon: 'database',
+    status: 'succeeded', durationMs: 65,
+    args: { step: 2, call_id: 'call_search_01', match: 'Multi-Head' },
+    resultHeadline: '已取回第 2 步原始检索片段',
+    resultBody: '返回 2 段精确匹配摘录，无需重新发起网络请求。'
+  },
+
+  // Group 5: 手机本机设备能力
+  {
+    id: 'read_clipboard_ok', group: '手机设备能力（需本人确认）',
+    name: 'read_clipboard', label: '读取剪贴板', icon: 'clipboard',
+    status: 'succeeded', durationMs: 2400,
+    args: {},
+    resultHeadline: '经本人确认已读取剪贴板',
+    resultBody: '已读取纯文本（86 字）：arXiv:1706.03762 论文摘要摘录。'
+  },
+  {
+    id: 'text_to_speech_ok', group: '手机设备能力（需本人确认）',
+    name: 'text_to_speech', label: '朗读', icon: 'volume-2',
+    status: 'succeeded', durationMs: 5300,
+    args: { text: '缩放点积注意力的核心在于除以根号 d_k，避免内积过大导致 Softmax 梯度消失。' },
+    resultHeadline: '本机语音朗读已完成',
+    resultBody: '已通过系统语音引擎完成 36 字朗读。'
+  },
+  {
+    id: 'get_screen_time_ok', group: '手机设备能力（需本人确认）',
+    name: 'get_screen_time', label: '查看屏幕使用时间', icon: 'clock-3',
+    status: 'succeeded', durationMs: 680,
+    args: { date: '2026-12-03' },
+    resultHeadline: '已读取昨日学习与屏幕汇总',
+    resultBody: '总点亮时长 4 小时 18 分 · 学海无涯 1 小时 42 分 · 阅读器 48 分。'
+  },
+  {
+    id: 'calendar_create_ok', group: '手机设备能力（需本人确认）',
+    name: 'calendar_create', label: '新建系统日程', icon: 'calendar',
+    status: 'succeeded', durationMs: 3700,
+    args: {
+      title: '精读 Attention Is All You Need 第 3 章',
+      start: '2026-12-04T20:00:00+08:00',
+      end: '2026-12-04T21:00:00+08:00'
+    },
+    resultHeadline: '经本人确认已写入系统日历',
+    resultBody: '已添加至「学习计划」日历：今日 20:00–21:00。'
+  },
+  {
+    id: 'phone_use_fail', group: '手机设备能力（需本人确认）',
+    name: 'phone_use', label: '操作手机', icon: 'smartphone',
+    status: 'failed', durationMs: 4900,
+    args: {
+      package: 'com.android.calendar',
+      target: '保存',
+      action: 'tap'
+    },
+    resultHeadline: '操作未执行（本人取消确认）',
+    resultBody: '你在设备确认弹窗中取消了本次跨应用点按操作，系统未对目标应用执行任何写入。'
+  },
+
+  // Group 6: 外部扩展 MCP
+  {
+    id: 'mcp_search_notes', group: '外部扩展（MCP）',
+    name: 'mcp_a8f31c902b14_search_notes', label: '检索外部笔记', icon: 'plug',
+    status: 'succeeded', durationMs: 920,
+    args: { query: 'Transformer 论文阅读清单', limit: 5 },
+    resultHeadline: '外部笔记服务返回 3 条匹配',
+    resultBody: '1.《大模型演进路线图 2017–2025》\n2.《自注意力与卷积归纳偏置对比》\n3.《KV Cache 显存估算公式》'
+  },
+  {
+    id: 'mcp_dictionary_ok', group: '外部扩展（MCP）',
+    name: 'mcp_a8f31c902b14_dictionary', label: '查询词典或翻译', icon: 'plug',
+    status: 'succeeded', durationMs: 540,
+    args: { term: 'inductive bias', target_lang: 'zh-CN' },
+    resultHeadline: '词典查询完成',
+    resultBody: 'inductive bias — 归纳偏置：学习算法在面对未见数据时，用于从假设空间中偏好某些解的先验假设。'
+  }
+];
+
+const SEARCH_HITS = [
+  { site: 'arxiv.org', initial: 'A', title: 'Attention Is All You Need (arXiv:1706.03762)', snippet: 'Vaswani et al., 2017 — 首次提出完全基于自注意力的 Transformer 架构，彻底抛弃循环与卷积结构。' },
+  { site: 'jalammar.github.io', initial: 'J', title: 'The Illustrated Transformer', snippet: '图解 Q / K / V 矩阵投影、多头注意力拼接以及位置编码的完整前向过程。' },
+  { site: 'nlp.seas.harvard.edu', initial: 'H', title: 'The Annotated Transformer', snippet: '哈佛 NLP 组逐行 PyTorch 实现与论文原文并排对照。' },
+  { site: 'papers.nips.cc', initial: 'N', title: 'NeurIPS 2017 Proceedings · Paper 7181', snippet: 'NeurIPS 2017 正式收录版本与审稿记录。' },
+  { site: 'zh.wikipedia.org', initial: 'W', title: 'Transformer 模型 — 维基百科', snippet: '编解码器架构、缩放点积注意力与后续 GPT / BERT 演进脉络。' }
+];
+
+const MODELS = [
+  { provider: 'DeepSeek 官方', id: 'deepseek-reasoner', name: 'DeepSeek-R1（思考）', icon: 'deepseek-color.svg', motion: 'deepseek', fav: true, tags: ['text', 'brain', 'wrench'] },
+  { provider: 'DeepSeek 官方', id: 'deepseek-chat', name: 'DeepSeek-V3.2', icon: 'deepseek-color.svg', motion: 'deepseek', fav: false, tags: ['text', 'wrench'] },
+  { provider: 'OpenAI API', id: 'gpt-5.4', name: 'GPT-5.4', icon: 'openai.svg', mono: true, motion: 'openai', fav: true, tags: ['text', 'image', 'brain', 'wrench'] },
+  { provider: 'Google AI Studio', id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', icon: 'gemini-color.svg', motion: 'gemini', fav: true, tags: ['text', 'image', 'video', 'brain', 'wrench'] },
+  { provider: 'Anthropic 官方', id: 'claude-sonnet-4', name: 'Claude Sonnet 4', icon: 'claude-color.svg', motion: 'claude', fav: false, tags: ['text', 'image', 'brain', 'wrench'] },
+  { provider: '月之暗面', id: 'kimi-k2', name: 'Kimi K2 Thinking', icon: 'kimi-color.svg', motion: 'kimi', fav: false, tags: ['text', 'brain', 'wrench'] }
+];
+
+const REASON_LEVELS = [
+  { key: 'off', label: '关闭', progress: 0 },
+  { key: 'default', label: '自动', progress: 0.2 },
+  { key: 'low', label: '低', progress: 0.42 },
+  { key: 'medium', label: '中', progress: 0.65 },
+  { key: 'high', label: '高', progress: 0.85 },
+  { key: 'max', label: '极高', progress: 1.0 }
+];
+
+const state = {
+  view: 'process',
+  theme: 'day',
+  modelBrand: 'deepseek',
+  activeModelId: 'deepseek-reasoner',
+  reasonIndex: 4, // 高
+  reasonDefault: false,
+  reasonAdjustCount: 0,
+  slowMotion: false,
+  toolsFilter: 'all',
+  // Process replay state
+  outerOpen: true,
+  showEarly: false,
+  selectedSource: 0,
+  phase: 'done', // 'thinking' | 'tool' | 'done'
+  totalMs: 14800,
+  thought1Open: false,
+  thought2Open: false,
+  thought1Text: '用户希望把 2017 年 Transformer 开山论文讲透，并且想要一张直观的注意力流向图。我先查证原论文关键参数（d_model=512, h=8, d_k=64），再梳理为什么必须除以 `√d_k`：\n\n- 当 `d_k` 增大时，独立零均值单位方差向量的点积方差会放大到 `d_k`\n- 未缩放的点积把 Softmax 推入极小梯度饱和区\n- 除以 `√d_k` 可将方差精确拉回 `1`\n\n接下来先联网核对原始论文与图解来源，再调用生图工具绘制示意图。',
+  thought2Text: '刚才首次调用 `gpt-image-1` 生图超时失败（4.2 秒），错误回执已收到。我马上切换可用图像模型重试，确保给用户交付一张清晰、无遮挡的钢蓝朱红注意力示意图。\n\n重试成功！现在将 **缩放点积直觉**、**多头分工** 与 **生成示意图** 整合为清晰易懂的回答。',
+  liveThoughtPaused: false,
+  replayTimers: [],
+  answerVisible: true,
+  step1Running: false,
+  step2Running: false,
+  stepSearchVisible: true,
+  stepImgFailVisible: true,
+  stepImgOkVisible: true,
+  stepThought2Visible: true,
+  liveThoughtDraft: ''
+};
+
+function fmtSec(ms) {
+  return (Math.max(0, ms) / 1000).toFixed(1) + ' 秒';
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function miniMarkdown(text) {
+  const lines = escapeHtml(text).split('\n');
+  let html = '', inUl = false;
+  for (const raw of lines) {
+    const line = raw
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    if (line.startsWith('- ')) {
+      if (!inUl) { html += '<ul>'; inUl = true; }
+      html += `<li>${line.slice(2)}</li>`;
+    } else {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (line.trim()) html += `<p>${line}</p>`;
+    }
+  }
+  if (inUl) html += '</ul>';
+  return html;
+}
+
+function brandIconSrc(brand) {
+  const map = {
+    deepseek: 'deepseek-color.svg',
+    openai: 'openai.svg',
+    gemini: 'gemini-color.svg',
+    claude: 'claude-color.svg',
+    kimi: 'kimi-color.svg'
+  };
+  return './model-icons/' + (map[brand] || 'deepseek-color.svg');
+}
+
+function renderDialSvg(progress) {
+  // 225° authentic ReasoningDial
+  const angle = -202.5 + progress * 225;
+  const rad = angle * Math.PI / 180;
+  const nx = 12 + Math.cos(rad) * 6.5;
+  const ny = 12.5 + Math.sin(rad) * 6.5;
+  const col = progress > 0.7 ? '#c03c2b' : 'currentColor';
+  return `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+    <path d="M5.6 18.4A9 9 0 1 1 18.4 18.4" opacity="0.32"/>
+    <path d="M5.6 18.4A9 9 0 0 1 18.4 6.2" stroke="${col}" stroke-dasharray="${Math.round(progress*38)} 60"/>
+    <line x1="12" y1="12.5" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${col}" stroke-width="2.1"/>
+    <circle cx="12" cy="12.5" r="1.8" fill="${col}" stroke="none"/>
+  </svg>`;
+}
+
+function renderRouteSvg(progress) {
+  // Authentic <ReasoningRoute> nautical/flight arc
+  const col = progress < 0.35 ? '#4c7996' : progress < 0.72 ? '#285675' : '#c03c2b';
+  const t = Math.max(0.02, Math.min(1, progress));
+  // Quadratic bezier (12,42) -> (80,6) -> (146,38)
+  const bx = (1-t)*(1-t)*12 + 2*(1-t)*t*80 + t*t*146;
+  const by = (1-t)*(1-t)*42 + 2*(1-t)*t*6 + t*t*38;
+  return `<svg viewBox="0 0 158 54" width="158" height="54" fill="none">
+    <path d="M12 42 Q80 6 146 38" stroke="var(--line)" stroke-width="2.4" stroke-dasharray="4 4" stroke-linecap="round"/>
+    <path d="M12 42 Q80 6 146 38" stroke="${col}" stroke-width="2.8" stroke-linecap="round"
+          pathLength="100" stroke-dasharray="${(t*100).toFixed(1)} 100"/>
+    <circle cx="12" cy="42" r="3.5" fill="var(--line)"/>
+    <circle cx="146" cy="38" r="3.5" fill="var(--line)"/>
+    <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="7" fill="${col}" opacity="0.18"/>
+    <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.2" fill="${col}" stroke="#fff" stroke-width="1.6"/>
+  </svg>`;
+}
+
+function renderToolRow(tool, isFirst, isLast, extraBody = '') {
+  const failed = tool.status === 'failed';
+  const running = tool.status === 'running';
+  const cls = [
+    'study-step',
+    isFirst ? 'is-first' : '',
+    isLast ? 'is-last' : '',
+    failed ? 'is-failed' : '',
+    extraBody ? 'has-body' : ''
+  ].filter(Boolean).join(' ');
+
+  let rightStatus = '';
+  if (failed) {
+    // Author explicit spec: red exclamation mark inside a red circle on the right!
+    rightStatus = `<span class="step-fail-badge" title="执行失败">${iconSvg('circle-alert', 15, '', 2.1)}</span>`;
+  } else if (running) {
+    rightStatus = `<span class="step-meta-status"><span class="mini-spin"></span></span>`;
+  } else if (tool.isSearch) {
+    rightStatus = `<span class="step-meta-status">${tool.hitCount} 条结果</span>`;
+  } else {
+    rightStatus = `<span class="step-ok-icon" title="已完成">${iconSvg('circle-check', 13, '', 2)}</span>`;
+  }
+
+  return `
+    <div class="${cls}">
+      <button type="button" class="study-step-action" data-tool-id="${tool.id}">
+        <span class="study-step-axis">${iconSvg(tool.icon, 15)}</span>
+        <span class="step-label" title="${escapeHtml(tool.label)}">${escapeHtml(tool.label)}</span>
+        <span class="step-meta-time">${fmtSec(tool.durationMs)}</span>
+        ${rightStatus}
+        <span class="step-arrow">${iconSvg('chevron-right', 13)}</span>
+      </button>
+      ${extraBody}
+    </div>
+  `;
+}
+
+function renderLinkedSourcesHtml() {
+  const idxHtml = SEARCH_HITS.map((h, i) => `
+    <div class="study-source-choice ${i === state.selectedSource ? 'is-selected' : ''}" data-source-idx="${i}">
+      <span class="study-source-ordinal">${i + 1}</span>
+      <span class="study-site-badge">${h.initial}</span>
+      <span class="study-source-title">
+        <strong>${escapeHtml(h.title)}</strong>
+        <small>${escapeHtml(h.site)}</small>
+      </span>
+    </div>
+  `).join('');
+
+  const deckHtml = SEARCH_HITS.map((h, i) => {
+    const d = i - state.selectedSource;
+    const u = Math.min(2, Math.abs(d));
+    const tx = Math.sign(d) * (18 * Math.min(1, u) + 8 * Math.max(0, u - 1));
+    const sc = 1 - u * 0.08;
+    const op = Math.abs(d) > 2 ? 0 : 1 - u * 0.16;
+    const z = 10 - Math.round(u * 2);
+    return `
+      <div class="study-source-card" data-source-idx="${i}"
+           style="z-index:${z};opacity:${op};transform:translateX(${tx}%) scale(${sc});">
+        <div class="card-site"><span class="study-site-badge" style="box-shadow:none">${h.initial}</span>${escapeHtml(h.site)}</div>
+        <div class="card-title">${escapeHtml(h.title)}</div>
+        <div class="card-snip">${escapeHtml(h.snippet)}</div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="study-linked-sources">
+      <div class="study-source-index">${idxHtml}</div>
+      <div class="study-source-deck">${deckHtml}</div>
+    </div>
+  `;
+}
+
+function renderProcessView() {
+  const body = document.getElementById('roomBody');
+  document.getElementById('hdrTitle').textContent = '大模型开山论文辨析';
+
+  const monoCls = (state.modelBrand === 'openai' || state.modelBrand === 'grok') ? 'mono-invert' : '';
+  const stepBrandImg = `<img src="${brandIconSrc(state.modelBrand)}" class="${monoCls}" alt="" />`;
+
+  // Build ordered timeline steps
+  const allSteps = [];
+  allSteps.push({ kind: 'thought1' });
+  if (state.stepSearchVisible) allSteps.push({ kind: 'search' });
+  if (state.stepImgFailVisible) allSteps.push({ kind: 'img_fail' });
+  if (state.stepImgOkVisible) allSteps.push({ kind: 'img_ok' });
+  if (state.stepThought2Visible) allSteps.push({ kind: 'thought2' });
+
+  const hasEarly = allSteps.length > 3 && state.phase === 'done';
+  const visibleSteps = (hasEarly && !state.showEarly) ? allSteps.slice(-3) : allSteps;
+  const hiddenCount = allSteps.length - visibleSteps.length;
+
+  const stepsHtml = visibleSteps.map((s, idx) => {
+    const isFirst = idx === 0;
+    const isLast = idx === visibleSteps.length - 1;
+    if (s.kind === 'thought1') {
+      const open = state.thought1Open;
+      const live = state.step1Running;
+      const txt = live ? state.liveThoughtDraft : state.thought1Text;
+      const lbl = live ? '正在思考' : '思考了 3.6 秒';
+      return `
+        <div class="study-step ${isFirst ? 'is-first' : ''} ${isLast ? 'is-last' : ''} ${open ? 'has-body' : ''}">
+          <button type="button" class="study-step-action" data-toggle-thought="1" aria-expanded="${open}">
+            <span class="study-step-axis">${stepBrandImg}</span>
+            <span class="step-label">${lbl}</span>
+            <span class="step-meta-time"></span>
+            <span></span>
+            <span class="step-arrow rot">${iconSvg('chevron-down', 13)}</span>
+          </button>
+          <div class="study-thought-wrap ${open ? '' : 'is-collapsed'}">
+            <div class="study-thought-clip">
+              <div class="study-thought-box">
+                <div class="study-thought-scroll ${live ? 'is-live' : 'is-review'}" id="thoughtScroll1">${miniMarkdown(txt)}</div>
+                <button type="button" class="follow-latest-btn" id="followBtn1" ${live && state.liveThoughtPaused ? '' : 'hidden'}>↓ 回到最新</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    if (s.kind === 'search') {
+      const t = ALL_TOOLS.find(x => x.id === 'search_web_ok');
+      return renderToolRow(t, isFirst, isLast, renderLinkedSourcesHtml());
+    }
+    if (s.kind === 'img_fail') {
+      const t = ALL_TOOLS.find(x => x.id === 'generate_image_fail');
+      return renderToolRow(t, isFirst, isLast, `<p class="study-step-error">上游生图服务超时，已切换备用图像模型重试</p>`);
+    }
+    if (s.kind === 'img_ok') {
+      const t = ALL_TOOLS.find(x => x.id === 'generate_image_ok');
+      return renderToolRow(t, isFirst, isLast);
+    }
+    if (s.kind === 'thought2') {
+      const open = state.thought2Open;
+      const live = state.step2Running;
+      const lbl = live ? '正在思考' : '思考了 2.4 秒';
+      return `
+        <div class="study-step ${isFirst ? 'is-first' : ''} ${isLast ? 'is-last' : ''} ${open ? 'has-body' : ''}">
+          <button type="button" class="study-step-action" data-toggle-thought="2" aria-expanded="${open}">
+            <span class="study-step-axis">${stepBrandImg}</span>
+            <span class="step-label">${lbl}</span>
+            <span class="step-meta-time"></span>
+            <span></span>
+            <span class="step-arrow rot">${iconSvg('chevron-down', 13)}</span>
+          </button>
+          <div class="study-thought-wrap ${open ? '' : 'is-collapsed'}">
+            <div class="study-thought-clip">
+              <div class="study-thought-box">
+                <div class="study-thought-scroll ${live ? 'is-live' : 'is-review'}">${miniMarkdown(state.thought2Text)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return '';
+  }).join('');
+
+  const headText = { thinking: '正在思考', tool: '调用工具', done: '思考了' }[state.phase];
+  const playingAttr = state.phase !== 'done' ? ' playing' : '';
+
+  body.innerHTML = `
+    <div class="user-bubble-wrap">
+      <div class="user-bubble">帮我把 Transformer 开山论文里的自注意力机制讲透，顺便画一张 Q/K/V 权重流向图。</div>
+    </div>
+
+    <section class="study-process ${state.outerOpen ? '' : 'is-closed'}" id="processCard" style="--motion-scale:${state.slowMotion ? 2.5 : 1}">
+      <button type="button" class="study-process-head" id="processHead" data-phase="${state.phase}" aria-expanded="${state.outerOpen}">
+        <span class="glyph-slot">
+          <thinking-glyph class="study-thinking-glyph" data-model="${state.modelBrand}"${playingAttr}></thinking-glyph>
+        </span>
+        <span class="study-process-title" id="processTitle">${headText}</span>
+        <time id="processTime">${fmtSec(state.totalMs)}</time>
+        <span class="study-process-chevron">${iconSvg('chevron-down', 14)}</span>
+      </button>
+      <div class="study-process-wrap">
+        <div>
+          <div class="study-steps">
+            ${hasEarly ? `
+              <button type="button" class="study-early-toggle" id="earlyToggle" aria-expanded="${state.showEarly}">
+                <span class="arr">${iconSvg('chevron-down', 13)}</span>
+                <span>${state.showEarly ? '收起前 2 步' : '展开前 ' + hiddenCount + ' 步'}</span>
+              </button>
+            ` : ''}
+            ${stepsHtml}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    ${state.answerVisible ? `
+      <article class="answer-prose">
+        <h3>一、为什么注意力要点积再除以 √d<sub>k</sub>？</h3>
+        <p>当每个词向量投影到查询（<strong>Q</strong>）和键（<strong>K</strong>）空间时，维度 <code>d_k = 64</code>。若直接做点积，数值方差会放大 64 倍，把 Softmax 推入近乎水平的饱和区，梯度几乎消失。除以 <code>√64 = 8</code> 恰好把方差拉回 1。</p>
+        <div class="gen-img-card">${GENERATED_SAMPLE_SVG}</div>
+        <p>如上图所示，处理代词 <strong>it</strong> 时，主注意力头以 <strong>0.78</strong> 的高权重直接回指 <strong>The animal</strong>，无需像 RNN 那样一步步传递隐状态。</p>
+        <div class="answer-actions">
+          <button class="ans-act-btn" title="复制">${iconSvg('copy', 15)}</button>
+          <button class="ans-act-btn" title="重新生成">${iconSvg('refresh-cw', 15)}</button>
+          <button class="ans-act-btn" title="创建分支">${iconSvg('git-branch', 15)}</button>
+          <button class="ans-act-btn" title="回答信息">${iconSvg('circle-alert', 15)}</button>
+          <button class="ans-act-btn" title="更多操作">${iconSvg('ellipsis', 15)}</button>
+        </div>
+      </article>
+    ` : ''}
+  `;
+
+  // Measure exact compact capsule width like original StudyProcess.tsx:25-33
+  requestAnimationFrame(() => {
+    const card = document.getElementById('processCard');
+    const titleEl = document.getElementById('processTitle');
+    const timeEl = document.getElementById('processTime');
+    if (card && titleEl && timeEl) {
+      const compact = Math.ceil(36 + 14 + 15 + 15 + 4 + titleEl.getBoundingClientRect().width + timeEl.getBoundingClientRect().width);
+      card.style.setProperty('--closed-w', Math.min(365, compact) + 'px');
+    }
+    const sc = document.getElementById('thoughtScroll1');
+    if (sc && state.step1Running && !state.liveThoughtPaused) {
+      sc.scrollTop = sc.scrollHeight;
+    }
+  });
+
+  // Wire events
+  document.getElementById('processHead')?.addEventListener('click', () => {
+    state.outerOpen = !state.outerOpen;
+    document.getElementById('processCard')?.classList.toggle('is-closed', !state.outerOpen);
+  });
+  document.getElementById('earlyToggle')?.addEventListener('click', () => {
+    state.showEarly = !state.showEarly;
+    renderProcessView();
+  });
+  body.querySelectorAll('[data-toggle-thought]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.toggleThought === '1') state.thought1Open = !state.thought1Open;
+      else state.thought2Open = !state.thought2Open;
+      renderProcessView();
+    });
+  });
+  body.querySelectorAll('[data-source-idx]').forEach(el => {
+    el.addEventListener('click', () => {
+      state.selectedSource = Number(el.dataset.sourceIdx);
+      renderProcessView();
+    });
+  });
+  body.querySelectorAll('[data-tool-id]').forEach(btn => {
+    btn.addEventListener('click', () => openToolDrawer(btn.dataset.toolId));
+  });
+  const sc1 = document.getElementById('thoughtScroll1');
+  if (sc1 && state.step1Running) {
+    sc1.addEventListener('wheel', e => {
+      if (e.deltaY < 0) {
+        state.liveThoughtPaused = true;
+        document.getElementById('followBtn1')?.removeAttribute('hidden');
+      }
+    });
+    document.getElementById('followBtn1')?.addEventListener('click', () => {
+      state.liveThoughtPaused = false;
+      document.getElementById('followBtn1')?.setAttribute('hidden', '');
+      sc1.scrollTo({ top: sc1.scrollHeight, behavior: 'smooth' });
+    });
+  }
+}
+
+function renderToolsCatalogView() {
+  const body = document.getElementById('roomBody');
+  document.getElementById('hdrTitle').textContent = '全套工具调用总览（26 项）';
+
+  const filters = [
+    { key: 'all', label: `全部 (${ALL_TOOLS.length})` },
+    { key: 'failed', label: `失败态 (${ALL_TOOLS.filter(t => t.status === 'failed').length})`, red: true },
+    { key: 'succeeded', label: `成功态 (${ALL_TOOLS.filter(t => t.status === 'succeeded').length})` },
+    { key: 'running', label: `进行中 (${ALL_TOOLS.filter(t => t.status === 'running').length})` }
+  ];
+
+  const filtered = ALL_TOOLS.filter(t => state.toolsFilter === 'all' || t.status === state.toolsFilter);
+  const groups = [];
+  for (const t of filtered) {
+    let g = groups.find(x => x.name === t.group);
+    if (!g) { g = { name: t.group, items: [] }; groups.push(g); }
+    g.items.push(t);
+  }
+
+  body.innerHTML = `
+    <div class="tools-filter-bar">
+      ${filters.map(f => `
+        <button type="button" class="filter-chip ${f.red ? 'is-red' : ''} ${state.toolsFilter === f.key ? 'is-active' : ''}" data-tfilter="${f.key}">${f.label}</button>
+      `).join('')}
+    </div>
+    ${groups.map(g => `
+      <div class="tool-group-heading">
+        <span>${g.name}</span>
+        <span>${g.items.length} 项 · 点任意行看半屏抽屉</span>
+      </div>
+      <div class="tool-group-card">
+        ${g.items.map((t, i) => renderToolRow(t, i === 0, i === g.items.length - 1)).join('')}
+      </div>
+    `).join('')}
+  `;
+
+  body.querySelectorAll('[data-tfilter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.toolsFilter = btn.dataset.tfilter;
+      renderToolsCatalogView();
+    });
+  });
+  body.querySelectorAll('[data-tool-id]').forEach(btn => {
+    btn.addEventListener('click', () => openToolDrawer(btn.dataset.toolId));
+  });
+}
+
+// ===== Open 4-Part Structured Half-Screen Tool Drawer =====
+function openToolDrawer(toolId) {
+  closeAllSheets();
+  const tool = ALL_TOOLS.find(t => t.id === toolId) || ALL_TOOLS[0];
+  const st = tool.status;
+  const stLabel = { succeeded: '已完成', failed: '执行失败', running: '进行中' }[st];
+  const stIcon = st === 'failed' ? 'circle-alert' : st === 'succeeded' ? 'circle-check' : 'clock-3';
+
+  const isImage = tool.name === 'generate_image';
+  // For image generation, keep command params compact (prompt has its own dedicated section below)
+  const displayArgs = isImage
+    ? Object.fromEntries(Object.entries(tool.args || {}).filter(([k]) => k !== 'prompt' && k !== 'revised_prompt'))
+    : (tool.args || {});
+  const argsEntries = Object.entries(displayArgs);
+  const argsCompact = argsEntries.length
+    ? JSON.stringify(displayArgs, null, 2)
+    : '{}  // 无需额外参数';
+
+  // Section 3: Prompt block (only for image generation)
+  const promptSection = isImage && tool.prompt ? `
+    <section class="td-section">
+      <div class="td-sec-label"><span>生图提示词</span></div>
+      <div class="td-prompt-card">
+        <div>${escapeHtml(tool.prompt)}</div>
+        ${tool.revisedPrompt ? `
+          <div class="td-prompt-sub">
+            <b>润色后提示词</b>
+            ${escapeHtml(tool.revisedPrompt)}
+          </div>
+        ` : ''}
+      </div>
+    </section>
+  ` : '';
+
+  document.getElementById('toolSheetBody').innerHTML = `
+    <!-- 1. Tool Name Header -->
+    <div class="td-header">
+      <div class="td-icon-badge is-${st}">${iconSvg(tool.icon, 20)}</div>
+      <div class="td-title-col">
+        <div class="td-title-row">
+          <span class="td-title is-${st}">${escapeHtml(tool.label.split('：')[0])}</span>
+          <span class="td-duration">${fmtSec(tool.durationMs)}</span>
+        </div>
+        <div class="td-sub-row">
+          <code class="td-cmd-chip">${escapeHtml(tool.name)}</code>
+          <span class="td-status-pill is-${st}">${iconSvg(stIcon, 12, '', 2.2)}${stLabel}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Command & Parameters -->
+    <section class="td-section">
+      <div class="td-sec-label"><span>调用命令与参数</span><span>${Object.keys(tool.args || {}).length} 项</span></div>
+      <div class="td-params-box">
+        <div class="td-cmd-line">${iconSvg('terminal', 13)}<span>${escapeHtml(tool.name)}(…)</span></div>
+        <pre class="td-json-pre">${escapeHtml(argsCompact)}</pre>
+      </div>
+    </section>
+
+    ${promptSection}
+
+    <!-- 3/4. Color-Coded Execution Result -->
+    <section class="td-section">
+      <div class="td-sec-label"><span>执行结果</span><span>${st === 'failed' ? '失败' : st === 'succeeded' ? '成功' : '运行中'}</span></div>
+      <div class="td-result-box is-${st}">
+        <div class="td-result-head">
+          ${st === 'running' ? '<span class="mini-spin"></span>' : iconSvg(stIcon, 15, '', 2.2)}
+          <span>${escapeHtml(tool.resultHeadline)}</span>
+        </div>
+        <div class="td-result-body">${escapeHtml(tool.resultBody)}</div>
+        ${tool.imagePreview ? `<div class="td-img-preview">${tool.imagePreview}</div>` : ''}
+        ${tool.resultMeta ? `<div class="td-result-meta">${escapeHtml(tool.resultMeta)}</div>` : ''}
+      </div>
+    </section>
+  `;
+
+  document.getElementById('toolBackdrop').classList.add('is-open');
+}
+
+// ===== Simplified Model Picker Sheet (NO "选择模型" title!) =====
+function renderModelPickerBody(filter = '') {
+  const q = filter.trim().toLowerCase();
+  const list = MODELS.filter(m => !q || m.name.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q) || m.id.toLowerCase().includes(q));
+  const favs = list.filter(m => m.fav);
+  const groups = [];
+  for (const m of list) {
+    let g = groups.find(x => x.provider === m.provider);
+    if (!g) { g = { provider: m.provider, items: [] }; groups.push(g); }
+    g.items.push(m);
+  }
+
+  const tagMap = { text: 'type', image: 'image', video: 'video', brain: 'brain', wrench: 'wrench' };
+  const container = document.getElementById('modelSheetBody');
+  container.innerHTML = `
+    ${favs.length ? `
+      <div class="mp-group-title">常用模型</div>
+      <div class="mp-fav-grid">
+        ${favs.map(m => `
+          <button type="button" class="mp-fav-chip ${m.id === state.activeModelId ? 'is-active' : ''}" data-pick-model="${m.id}">
+            <img src="./model-icons/${m.icon}" class="${m.mono ? 'mono-invert' : ''}" alt="" />
+            <span>${escapeHtml(m.name)}</span>
+          </button>
+        `).join('')}
+      </div>
+    ` : ''}
+    ${groups.map(g => `
+      <div class="mp-group-title">${escapeHtml(g.provider)}</div>
+      <div class="mp-group-card">
+        ${g.items.map(m => {
+          const active = m.id === state.activeModelId;
+          return `
+            <div class="mp-row ${active ? 'is-active' : ''}" data-pick-model="${m.id}">
+              <div class="mp-brand-icon">
+                <img src="./model-icons/${m.icon}" class="${m.mono ? 'mono-invert' : ''}" alt="" />
+              </div>
+              <div class="mp-row-body">
+                <div class="mp-row-name">${escapeHtml(m.name)}</div>
+                <div class="mp-tags">
+                  ${m.tags.map(tg => `<span class="mp-tag-pill">${iconSvg(tagMap[tg] || 'wrench', 11)}</span>`).join('')}
+                </div>
+              </div>
+              ${active ? `<span style="color:var(--red)">${iconSvg('check', 17, '', 2.3)}</span>` : ''}
+              <button type="button" class="mp-star-btn ${m.fav ? 'is-fav' : ''}" data-fav-model="${m.id}" title="收藏">
+                ${iconSvg('star', 15)}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `).join('')}
+  `;
+
+  container.querySelectorAll('[data-pick-model]').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-fav-model]')) return;
+      const m = MODELS.find(x => x.id === el.dataset.pickModel);
+      if (!m) return;
+      state.activeModelId = m.id;
+      state.modelBrand = m.motion;
+      document.getElementById('modelSelect').value = m.motion;
+      document.querySelector('#btnModel img').src = './model-icons/' + m.icon;
+      document.querySelector('#btnModel img').className = m.mono ? 'mono-invert' : '';
+      renderModelPickerBody(document.getElementById('mpFilterInput').value);
+      if (state.view === 'process') renderProcessView();
+    });
+  });
+  container.querySelectorAll('[data-fav-model]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const m = MODELS.find(x => x.id === btn.dataset.favModel);
+      if (m) m.fav = !m.fav;
+      renderModelPickerBody(document.getElementById('mpFilterInput').value);
+    });
+  });
+}
+
+function openModelPicker() {
+  closeAllSheets();
+  renderModelPickerBody(document.getElementById('mpFilterInput').value);
+  document.getElementById('modelBackdrop').classList.add('is-open');
+}
+
+// ===== Simplified Reasoning Sheet (NO top title, NO bottom caption, NEVER auto-closes!) =====
+function renderReasoningSheet() {
+  const cur = REASON_LEVELS[state.reasonIndex];
+  const col = cur.progress < 0.35 ? '#4c7996' : cur.progress < 0.72 ? '#285675' : '#c03c2b';
+  document.getElementById('btnReason').innerHTML = renderDialSvg(cur.progress);
+
+  const box = document.getElementById('reasonSheetBody');
+  box.innerHTML = `
+    <div class="rs-hero">
+      <div class="rs-label-col">
+        <div class="rs-kicker">思考强度</div>
+        <div class="rs-value">${cur.label}</div>
+      </div>
+      <div class="rs-route-wrap">${renderRouteSvg(cur.progress)}</div>
+    </div>
+    <div class="rs-slider-wrap">
+      <input type="range" class="rs-range" id="rsRange" min="0" max="${REASON_LEVELS.length - 1}" step="1" value="${state.reasonIndex}" style="--route-col:${col};background:linear-gradient(90deg, ${col} ${(state.reasonIndex / (REASON_LEVELS.length - 1) * 100)}%, var(--line) 0%)" />
+    </div>
+    <div class="rs-ticks">
+      ${REASON_LEVELS.map((lv, idx) => `
+        <button type="button" class="rs-tick ${idx === state.reasonIndex ? 'is-active' : ''}" data-ridx="${idx}">${lv.label}</button>
+      `).join('')}
+    </div>
+    <div class="rs-default-row">
+      <span>设为此模型默认值</span>
+      <button type="button" class="rs-switch ${state.reasonDefault ? 'is-on' : ''}" id="rsDefaultToggle" role="switch" aria-checked="${state.reasonDefault}"></button>
+    </div>
+  `;
+
+  document.getElementById('rsRange').addEventListener('input', e => {
+    state.reasonIndex = Number(e.target.value);
+    state.reasonAdjustCount++;
+    renderReasoningSheet(); // Sheet stays open!
+  });
+  box.querySelectorAll('[data-ridx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.reasonIndex = Number(btn.dataset.ridx);
+      state.reasonAdjustCount++;
+      renderReasoningSheet(); // Sheet stays open!
+    });
+  });
+  document.getElementById('rsDefaultToggle').addEventListener('click', () => {
+    state.reasonDefault = !state.reasonDefault;
+    renderReasoningSheet();
+  });
+}
+
+function openReasoningSheet() {
+  closeAllSheets();
+  renderReasoningSheet();
+  document.getElementById('reasonBackdrop').classList.add('is-open');
+}
+
+function closeAllSheets() {
+  document.getElementById('toolBackdrop').classList.remove('is-open');
+  document.getElementById('modelBackdrop').classList.remove('is-open');
+  document.getElementById('reasonBackdrop').classList.remove('is-open');
+}
+
+// ===== Live Streaming Replay (Thinking -> Search -> Img Fail -> Img OK -> Thought 2 -> Auto-Collapse) =====
+function stopReplay() {
+  state.replayTimers.forEach(id => clearTimeout(id));
+  state.replayTimers = [];
+}
+
+function startReplay() {
+  stopReplay();
+  closeAllSheets();
+  setView('process');
+
+  const scale = state.slowMotion ? 1.8 : 1;
+  state.outerOpen = true;
+  state.showEarly = true;
+  state.phase = 'thinking';
+  state.totalMs = 100;
+  state.step1Running = true;
+  state.step2Running = false;
+  state.thought1Open = true;
+  state.thought2Open = false;
+  state.stepSearchVisible = false;
+  state.stepImgFailVisible = false;
+  state.stepImgOkVisible = false;
+  state.stepThought2Visible = false;
+  state.answerVisible = false;
+  state.liveThoughtPaused = false;
+  state.liveThoughtDraft = '';
+  renderProcessView();
+
+  const full = state.thought1Text;
+  const chunks = [];
+  for (let i = 0; i < full.length; i += 9) chunks.push(full.slice(i, i + 9));
+
+  let t = 80;
+  chunks.forEach((ch, idx) => {
+    state.replayTimers.push(setTimeout(() => {
+      state.liveThoughtDraft += ch;
+      state.totalMs = Math.round(200 + idx * 140);
+      const sc = document.getElementById('thoughtScroll1');
+      const tm = document.getElementById('processTime');
+      if (sc) {
+        sc.innerHTML = miniMarkdown(state.liveThoughtDraft);
+        if (!state.liveThoughtPaused) sc.scrollTop = sc.scrollHeight;
+      }
+      if (tm) tm.textContent = fmtSec(state.totalMs);
+    }, t));
+    t += Math.round(70 * scale);
+  });
+
+  // Step 1 finishes -> auto-collapse thought 1 -> Search tool runs
+  state.replayTimers.push(setTimeout(() => {
+    state.step1Running = false;
+    state.thought1Open = false;
+    state.phase = 'tool';
+    state.stepSearchVisible = true;
+    state.totalMs = 5000;
+    renderProcessView();
+  }, t + 260 * scale));
+
+  // Image generation fails (red circle exclamation!)
+  state.replayTimers.push(setTimeout(() => {
+    state.stepImgFailVisible = true;
+    state.totalMs = 9200;
+    renderProcessView();
+  }, t + 1150 * scale));
+
+  // Image generation retry succeeds
+  state.replayTimers.push(setTimeout(() => {
+    state.stepImgOkVisible = true;
+    state.totalMs = 12400;
+    renderProcessView();
+  }, t + 2050 * scale));
+
+  // Thought 2 runs briefly
+  state.replayTimers.push(setTimeout(() => {
+    state.phase = 'thinking';
+    state.stepThought2Visible = true;
+    state.step2Running = true;
+    state.thought2Open = true;
+    state.totalMs = 13800;
+    renderProcessView();
+  }, t + 2800 * scale));
+
+  // Final answer begins -> Thought 2 collapses AND outer process card auto-collapses smoothly to capsule!
+  state.replayTimers.push(setTimeout(() => {
+    state.step2Running = false;
+    state.thought2Open = false;
+    state.phase = 'done';
+    state.totalMs = 14800;
+    state.answerVisible = true;
+    state.showEarly = false;
+    renderProcessView();
+    setTimeout(() => {
+      state.outerOpen = false;
+      document.getElementById('processCard')?.classList.add('is-closed');
+    }, 180);
+  }, t + 3900 * scale));
+}
+
+function setView(view) {
+  state.view = view;
+  document.querySelectorAll('#viewTabs .seg-btn').forEach(b => b.classList.toggle('is-active', b.dataset.view === view));
+  if (view === 'process') {
+    closeAllSheets();
+    renderProcessView();
+  } else if (view === 'tools') {
+    closeAllSheets();
+    renderToolsCatalogView();
+  } else if (view === 'sheets') {
+    renderProcessView();
+    openReasoningSheet();
+  }
+}
+
+async function init() {
+  try {
+    const res = await fetch('./lucide-icons.json');
+    ICONS = await res.json();
+  } catch (_) {}
+
+  // Mount chrome icons
+  document.getElementById('hdrBack').innerHTML = iconSvg('chevron-left', 20);
+  document.getElementById('hdrMore').innerHTML = iconSvg('ellipsis', 19);
+  document.getElementById('btnPlus').innerHTML = iconSvg('plus', 19);
+  document.getElementById('btnReason').innerHTML = renderDialSvg(REASON_LEVELS[state.reasonIndex].progress);
+  document.getElementById('btnClock').innerHTML = iconSvg('hourglass', 17);
+  document.getElementById('btnMic').innerHTML = iconSvg('mic', 16);
+  document.getElementById('btnSend').innerHTML = iconSvg('arrow-up', 19);
+  document.getElementById('mpSearchIcon').innerHTML = iconSvg('search', 16);
+  document.getElementById('mpGearBtn').innerHTML = iconSvg('settings', 19);
+
+  // Studio bar bindings
+  document.querySelectorAll('#viewTabs .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => setView(btn.dataset.view));
+  });
+  document.querySelectorAll('#themeTabs .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.theme = btn.dataset.theme;
+      document.querySelectorAll('#themeTabs .seg-btn').forEach(x => x.classList.toggle('is-active', x === btn));
+      document.getElementById('phone').setAttribute('data-theme', state.theme);
+    });
+  });
+  document.getElementById('modelSelect').addEventListener('change', e => {
+    state.modelBrand = e.target.value;
+    const m = MODELS.find(x => x.motion === state.modelBrand);
+    if (m) {
+      state.activeModelId = m.id;
+      document.querySelector('#btnModel img').src = './model-icons/' + m.icon;
+      document.querySelector('#btnModel img').className = m.mono ? 'mono-invert' : '';
+    }
+    if (state.view === 'process') renderProcessView();
+  });
+  document.getElementById('replayBtn').addEventListener('click', startReplay);
+  document.getElementById('qReplay').addEventListener('click', startReplay);
+  document.getElementById('toggleOuterBtn').addEventListener('click', () => {
+    if (state.view !== 'process') setView('process');
+    state.outerOpen = !state.outerOpen;
+    document.getElementById('processCard')?.classList.toggle('is-closed', !state.outerOpen);
+  });
+  document.getElementById('slowBtn').addEventListener('click', e => {
+    state.slowMotion = !state.slowMotion;
+    e.currentTarget.classList.toggle('is-active', state.slowMotion);
+    document.getElementById('processCard')?.style.setProperty('--motion-scale', state.slowMotion ? 2.5 : 1);
+  });
+
+  // Composer & sheet bindings
+  document.getElementById('btnModel').addEventListener('click', openModelPicker);
+  document.getElementById('btnReason').addEventListener('click', openReasoningSheet);
+  document.getElementById('mpFilterInput').addEventListener('input', e => renderModelPickerBody(e.target.value));
+  document.getElementById('mpGearBtn').addEventListener('click', () => {
+    alert('此按钮直接跳转独立全屏「模型提供方」设置页（保持原布局）。');
+  });
+
+  // Backdrop click closes sheets (NEVER auto-close on reasoning change!)
+  ['toolBackdrop', 'modelBackdrop', 'reasonBackdrop'].forEach(id => {
+    document.getElementById(id).addEventListener('click', e => {
+      if (e.target.id === id) closeAllSheets();
+    });
+  });
+
+  // Right-side quick buttons
+  document.getElementById('qExpandEarly').addEventListener('click', () => {
+    setView('process');
+    state.outerOpen = true;
+    state.showEarly = true;
+    state.thought1Open = true;
+    renderProcessView();
+  });
+  document.querySelectorAll('[data-open-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state.view !== 'tools') setView('tools');
+      openToolDrawer(btn.dataset.openTool);
+    });
+  });
+  document.getElementById('qOpenModel').addEventListener('click', openModelPicker);
+  document.getElementById('qOpenReason').addEventListener('click', openReasoningSheet);
+
+  renderProcessView();
+}
+
+init();
+</script>
+</body>
+</html>
