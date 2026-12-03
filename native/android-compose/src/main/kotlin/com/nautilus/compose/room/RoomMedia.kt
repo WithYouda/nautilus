@@ -69,15 +69,23 @@ internal fun privateImageClient(host: HostSessionPort, identity: HostSessionSnap
     else AsyncImage(target,alt,modifier,contentScale = scale)
 }
 
-@Composable internal fun ZoomableImage(url: String, alt: String, modifier: Modifier) {
+internal fun materialPreviewUrl(convId: String, id: String): String {
+    fun segment(value: String) = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    return "/api/materials/conversation/${segment(convId)}/versions/${segment(id)}/preview/1"
+}
+
+@Composable internal fun ZoomableImage(
+    url: String, alt: String, modifier: Modifier, crop: Boolean = false, pagePreview: Boolean = false,
+) {
     var expanded by remember(url) { mutableStateOf(false) }
-    RoomImage(url,alt,modifier.clickable { expanded = true })
+    RoomImage(url, alt, modifier.clickable { expanded = true }, crop = crop)
     if (expanded) {
         val model = LocalPictureRoom.current
         val room by model.state.collectAsState()
         val gateway = LocalGateway.current
         StudyPictureViewer(url, alt.ifBlank { "图片" }, room.id, LocalHost.current, LocalExport.current,
             onDismiss = { expanded = false },
+            pagePreview = pagePreview,
             onAttachAnnotated = if (!room.ready || room.busy || room.error != null) null else { file ->
                 val id = model.ensureId()
                 val api = StudyRoomTools(gateway)

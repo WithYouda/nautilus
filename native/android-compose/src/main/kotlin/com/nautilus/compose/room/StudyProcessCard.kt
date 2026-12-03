@@ -43,9 +43,17 @@ private fun stateName(value: String?) = when(value) {
 
 internal fun processRows(msg: RoomMessage): List<JsonObject> {
     val search = msg.fields.obj("search_trace")
-    val rows = msg.fields.obj("generation_trace")?.rows("parts").orEmpty().filter {
-        it.stringOrNull("type") != "text" && !(it.stringOrNull("name") == "native_search" &&
-            it.stringOrNull("call_id") == null && search?.stringOrNull("status") == "not_used")
+    val rows = msg.fields.obj("generation_trace")?.rows("parts").orEmpty().filter { part ->
+        when (part.stringOrNull("type")) {
+            "text" -> false
+            "activity" -> {
+                val label = part.stringOrNull("label")
+                !part.stringOrNull("message").isNullOrBlank() ||
+                    (!label.isNullOrBlank() && label != "模型调用" && label != "等待模型回复")
+            }
+            else -> !(part.stringOrNull("name") == "native_search" &&
+                part.stringOrNull("call_id") == null && search?.stringOrNull("status") == "not_used")
+        }
     }.toMutableList()
     if (msg.reasoningContent.isNotBlank() && rows.none { it.stringOrNull("type") == "reasoning" }) {
         rows.add(0,fields("type" to "reasoning","text" to msg.reasoningContent,
@@ -147,7 +155,7 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
                                 when (part.stringOrNull("type")) {
                                     "reasoning","code" -> Thought(part, live && part.stringOrNull("status") == "running", model)
                                     "tool" -> ToolStep(part, live)
-                                    else -> Text(part.stringOrNull("message") ?: part.stringOrNull("label") ?: "等待回复",
+                                    else -> Text(part.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: part.stringOrNull("label") ?: "等待回复",
                                         Modifier.padding(start = 27.dp), color = c.muted, fontSize = 13.sp)
                                 }
                             }
@@ -204,9 +212,27 @@ internal fun processExpanded(live: Boolean, failed: Boolean) = live || failed
     val hits = result?.rows("items").orEmpty()
     var sheet by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { sheet = true },verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(21.dp), contentAlignment = Alignment.Center) { Icon(if (search) StudyIcons.Search else StudyIcons.Wrench,null,Modifier.size(15.dp),tint = c.blue) }
-        val label = if (search) listOfNotNull("搜索网页",part.stringOrNull("query") ?: result?.stringOrNull("query") ?: part.stringOrNull("url")).joinToString("：")
-            else part.stringOrNull("label") ?: if (name == "generate_image") "生成图片" else "调用工具"
+        val icon = when (name) {
+            in searchTools -> StudyIcons.Search
+            "generate_image" -> StudyIcons.Image
+            "get_time_info" -> StudyIcons.Clock3
+            "eval_javascript" -> StudyIcons.CodeXml
+            "auto_ocr" -> StudyIcons.FileText
+            else -> StudyIcons.Wrench
+        }
+        Box(Modifier.width(21.dp), contentAlignment = Alignment.Center) { Icon(icon,null,Modifier.size(15.dp),tint = c.blue) }
+        val label = if (search) {
+            val action = if (name == "scrape_web") "读取网页" else "搜索网页"
+            val query = part.stringOrNull("query") ?: result?.stringOrNull("query")
+                ?: if (name == "scrape_web") part.stringOrNull("url") ?: result?.stringOrNull("url") else null
+            listOfNotNull(action, query?.takeIf { it.isNotBlank() }).joinToString("：")
+        } else part.stringOrNull("label")?.takeIf { it.isNotBlank() } ?: when (name) {
+            "auto_ocr" -> "识别图片文字"
+            "generate_image" -> "生成图片"
+            "search_knowledge_base" -> "检索本地知识库"
+            "read_knowledge_note" -> "读取知识库笔记"
+            else -> "调用工具"
+        }
         Text(label,Modifier.weight(1f).padding(horizontal = 5.dp),maxLines = 1,overflow = TextOverflow.Ellipsis,color = c.ink,fontSize = 14.sp)
         if (search) Text(hits.size.toString()+" 条结果",fontSize = 12.sp,color = c.muted)
         Icon(StudyIcons.ChevronRight,null,Modifier.size(13.dp))

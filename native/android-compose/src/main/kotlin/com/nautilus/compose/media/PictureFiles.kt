@@ -68,11 +68,11 @@ internal class PictureFiles(private val http: OkHttpClient, session: HostSession
         .addPathSegment(requireNotNull(room).also { require(it.isNotBlank() && it != "." && it != "..") })
         .addPathSegment(action).build()
 
-    fun read(source: String, title: String): OriginalPicture {
+    fun read(source: String, title: String, pagePreview: Boolean = false): OriginalPicture {
         val url = requireNotNull(origin.resolve(source))
         val request = if (url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port) {
             val path = url.encodedPath
-            val original = if (Regex("/api/materials/(conversation|discussion)/[^/]+/versions/[^/]+/preview/1").matches(path))
+            val original = if (!pagePreview && Regex("/api/materials/(conversation|discussion)/[^/]+/versions/[^/]+/preview/1").matches(path))
                 url.newBuilder().encodedPath(path.removeSuffix("preview/1") + "original").build() else url
             Request.Builder().url(original).build()
         } else {

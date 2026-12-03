@@ -3,7 +3,6 @@ package com.nautilus.compose.room
 import android.content.Context
 import android.graphics.*
 import android.provider.Settings
-import androidx.compose.animation.core.*
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.nautilus.compose.R
@@ -19,11 +18,18 @@ import androidx.core.graphics.PathParser
 import com.google.gson.JsonParser
 import com.nautilus.compose.theme.LocalNautilusColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 private data class Shape(val path: android.graphics.Path,val paint: android.graphics.Paint,val tinted: Boolean)
 private data class Motion(val duration: Int,val still: Int,val frames: List<List<Shape>>)
 private val motions = mutableMapOf<String,Motion>()
+
+internal fun motionFrameIndex(elapsedMs: Long, durationMs: Int, frameCount: Int): Int {
+    if (durationMs <= 0 || frameCount <= 1) return 0
+    val withinCycle = elapsedMs.coerceAtLeast(0L) % durationMs
+    return (withinCycle * frameCount / durationMs).toInt().coerceIn(0, frameCount - 1)
+}
 
 // Paths are sampled from frontend/src/study-thinking-motion.js in its original viewboxes.
 // Transform geometry once while decoding. The draw loop allocates no paths or matrices.
@@ -61,12 +67,31 @@ private val motions = mutableMapOf<String,Motion>()
         else -> "nautilus"
     }
     val ctx = LocalContext.current.applicationContext
-    val motion by produceState<Motion?>(null,brand) {
-        value = if (brand == "kimi") null else withContext(Dispatchers.Default) { loadMotion(ctx,brand) }
+    val motion by key(brand) {
+        produceState<Motion?>(null) {
+            if (brand != "kimi") value = withContext(Dispatchers.Default) { loadMotion(ctx,brand) }
+        }
     }
     val reduce = Settings.Global.getFloat(ctx.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f) == 0f
-    val progress = if (playing && !reduce) rememberInfiniteTransition(label = "思考").animateFloat(0f,1f,
-        infiniteRepeatable(tween(motion?.duration ?: 960,easing = LinearEasing)),label = "帧") else null
+    val still = if (brand == "kimi") 4 else motion?.still ?: 0
+    var frame by remember(brand, motion) { mutableIntStateOf(still) }
+    LaunchedEffect(playing, reduce, brand, motion) {
+        if (!playing || reduce || (brand != "kimi" && motion == null)) {
+            frame = still
+            return@LaunchedEffect
+        }
+        val duration = motion?.duration ?: 960
+        val count = motion?.frames?.size ?: moons.size
+        val startNanos = withFrameNanos { now ->
+            frame = 0
+            now
+        }
+        while (isActive) {
+            withFrameNanos { now ->
+                frame = motionFrameIndex((now - startNanos) / 1_000_000L, duration, count)
+            }
+        }
+    }
     val ink = LocalNautilusColors.current.ink.toArgb()
     val moonPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 48f; textAlign = android.graphics.Paint.Align.CENTER
@@ -77,10 +102,8 @@ private val motions = mutableMapOf<String,Motion>()
             canvas.save()
             canvas.scale(size.width/64f,size.height/64f)
             if (brand == "kimi") {
-                val frame = progress?.let { (it.value*8).toInt()%8 } ?: 4
                 canvas.drawText(moons[frame],32f,50f,moonPaint)
             } else motion?.let { m ->
-                val frame = progress?.let { (it.value*m.frames.size).toInt()%m.frames.size } ?: m.still
                 for (s in m.frames[frame]) {
                     if (s.tinted) s.paint.color = ink
                     canvas.drawPath(s.path,s.paint)

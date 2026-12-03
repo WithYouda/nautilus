@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -14,6 +15,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.*
 import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.theme.LocalNautilusColors
+import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
 @Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true, iconSize: Dp = 16.dp, action: () -> Unit) {
@@ -72,7 +75,52 @@ import java.util.Locale
         if (scope.stringOrNull("purged") == "true") Text("资料已清除。") else {
             Text(if (scope.stringOrNull("mode") == "only") "只依据所选资料" else "参考所选资料")
             scope.stringOrNull("knowledge_base_name")?.let { Text(it) }
-            scope.rows("materials").forEach { Text(it.stringOrNull("title") ?: "资料") }
+            val convId = LocalPictureRoom.current.state.value.id
+            val gateway = LocalGateway.current
+            var versions by remember(convId, gateway) { mutableStateOf<List<JsonObject>?>(null) }
+            LaunchedEffect(convId, gateway) {
+                if (convId != null) {
+                    try {
+                        versions = StudyRoomTools(gateway).materials(convId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The reply retains its material titles and recorded input modes.
+                    }
+                }
+            }
+            scope.rows("materials").forEach { item ->
+                val id = item.stringOrNull("id")
+                val title = item.stringOrNull("title") ?: "资料"
+                val version = versions?.firstOrNull { it.stringOrNull("id") == id }
+                val kind = version?.obj("attachment")?.stringOrNull("kind")
+                val unavailable = versions != null && version == null
+                val visual = kind == "image" || kind == "pdf" || item.stringOrNull("input_mode") == "image"
+                val shape = RoundedCornerShape(10.dp)
+                Row(
+                    Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (visual && !unavailable && convId != null && id != null) {
+                        ZoomableImage(materialPreviewUrl(convId, id), title, Modifier.size(68.dp).clip(RoundedCornerShape(8.dp)),
+                            crop = true, pagePreview = kind != "image")
+                    } else {
+                        Box(Modifier.size(52.dp).background(c.card, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                            Icon(StudyIcons.FileText, null, Modifier.size(20.dp), tint = c.blue)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = c.ink)
+                        val label = when {
+                            unavailable -> "资料暂不可用"
+                            visual && convId != null && id != null -> "图片 · 点缩略图查看大图"
+                            else -> "文档"
+                        }
+                        Text(label, fontSize = 12.sp, color = c.muted)
+                    }
+                }
+            }
         }
     }
     if (sources) SourcesSheet(hits,{ sources = false })

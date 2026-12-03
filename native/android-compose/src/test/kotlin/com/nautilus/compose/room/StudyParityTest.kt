@@ -2,6 +2,8 @@ package com.nautilus.compose.room
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
+import com.google.gson.JsonParser
+import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.media.ArtifactWebViewPool
 import com.nautilus.compose.ports.HostSessionSnapshot
 import org.junit.Assert.*
@@ -73,6 +75,60 @@ class StudyParityTest {
         assertEquals(3,firstVisibleStep(5,false))
         assertEquals(0,firstVisibleStep(5,true))
         assertEquals(0,firstVisibleStep(1,false))
+    }
+
+    @Test fun brandFramesFollowTheirOriginalTimingsAndWrapExactly() {
+        data class Loop(val brand: String, val duration: Int, val frames: Int, val firstChange: Long)
+        val loops = listOf(
+            Loop("claude", 810, 9, 90),
+            Loop("deepseek", 14433, 433, 34),
+            Loop("gemini", 2200, 66, 34),
+            Loop("kimi", 960, 8, 120),
+            Loop("nautilus", 1900, 57, 34),
+            Loop("openai", 2800, 84, 34)
+        )
+        for ((brand, duration, frames, firstChange) in loops) {
+            fun at(ms: Long) = motionFrameIndex(ms, duration, frames)
+            assertEquals(brand, 0, at(firstChange - 1))
+            assertEquals(brand, 1, at(firstChange))
+            assertEquals(brand, frames - 1, at(duration - 1L))
+            assertEquals(brand, 0, at(duration.toLong()))
+            assertEquals(brand, 1, at(duration + firstChange))
+        }
+        assertEquals(0, motionFrameIndex(-1, 960, 8))
+        assertEquals(0, motionFrameIndex(120, 0, 8))
+        assertEquals(0, motionFrameIndex(120, 960, 0))
+        assertEquals(0, motionFrameIndex(120, 960, 1))
+    }
+
+    @Test fun processRowsKeepMeaningfulActivityAndActualSearchCallsInOrder() {
+        val trace = JsonParser.parseString("""
+            {
+              "search_trace": {"status": "not_used"},
+              "generation_trace": {"parts": [
+                {"id":"intro","type":"text","text":"回答"},
+                {"id":"model","type":"activity","label":"模型调用"},
+                {"id":"waiting","type":"activity","label":"等待模型回复","message":" "},
+                {"id":"empty","type":"activity","label":" "},
+                {"id":"missing","type":"activity"},
+                {"id":"thinking","type":"reasoning","text":"分析"},
+                {"id":"failure","type":"activity","label":"模型调用","message":"连接失败"},
+                {"id":"permission","type":"tool","name":"native_search"},
+                {"id":"custom","type":"activity","label":"重试连接","message":" "},
+                {"id":"called","type":"tool","name":"native_search","call_id":"call-1"}
+              ]}
+            }
+        """).asJsonObject
+        val message = RoomMessage("reply", "assistant", "回答", "", "succeeded", trace)
+        assertEquals(listOf("thinking", "failure", "custom", "called"),
+            processRows(message).map { it.stringOrNull("id") })
+    }
+
+    @Test fun materialPreviewsUseTheConversationVersionAndEncodeItsPathSegments() {
+        assertEquals("/api/materials/conversation/room-1/versions/version-3/preview/1",
+            materialPreviewUrl("room-1", "version-3"))
+        assertEquals("/api/materials/conversation/room%2F1/versions/version%20%3F3/preview/1",
+            materialPreviewUrl("room/1", "version ?3"))
     }
 
     @Test fun roomOwnsBrowsersAndRemembersLoadedDocuments() {

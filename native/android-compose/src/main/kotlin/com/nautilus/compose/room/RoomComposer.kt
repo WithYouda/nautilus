@@ -23,17 +23,20 @@ import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.*
 
-private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
+private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, Clock }
 
 @Composable internal fun RoomComposer(state: RoomState,session: HostSessionSnapshot,haze: HazeState,
                                       model: StudyRoomViewModel,visible: Boolean,openProviders: () -> Unit) {
     val c = LocalNautilusColors.current
     val gateway = LocalGateway.current; val files = LocalFiles.current; val mic = LocalVoice.current
     val api = remember(gateway) { StudyRoomTools(gateway) }; val scope = rememberCoroutineScope()
-    var panel by remember { mutableStateOf<Panel?>(null) }
+    val catalog = remember(api,state.id) { RoomModelCatalog(api) }
+    LaunchedEffect(catalog) { catalog.refresh() }
+    var panel by remember(model) { mutableStateOf<Panel?>(null) }
     var config by remember { mutableStateOf<JsonObject?>(null) }
     var defaults by remember { mutableStateOf<JsonObject?>(null) }
-    var versions by remember(state.id) { mutableStateOf(emptyList<JsonObject>()) }
+    var versions by remember(api,state.id) { mutableStateOf<List<JsonObject>?>(if (state.id == null) emptyList() else null) }
+    var versionsRefresh by remember(api,model) { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -44,11 +47,25 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
 
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = "暂时无法读取学习室设置" }
     }
-    val needVersions = panel == Panel.Materials || state.attachments.isNotEmpty()
-    LaunchedEffect(state.id,needVersions,reload) {
-        val id = state.id
-        if (id != null && needVersions) try { versions = api.materials(id) }
-        catch (e: CancellationException) { throw e } catch (_: Exception) { error = "暂时无法读取对话资料" }
+    LaunchedEffect(api,state.id,state.attachments.keys) {
+        val cached = versions ?: return@LaunchedEffect
+        if (state.attachments.keys.any { id -> cached.none { it.stringOrNull("id") == id } }) versionsRefresh++
+    }
+    LaunchedEffect(api,state.id,versionsRefresh,reload) {
+        val id = state.id ?: return@LaunchedEffect
+        val requested = versionsRefresh
+        try {
+            val fresh = api.materials(id)
+            if (versionsRefresh == requested) {
+                versions = fresh
+                if (error == "暂时无法读取对话资料") error = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (versionsRefresh == requested && (panel == Panel.Materials || panel == Panel.Uploaded))
+                error = "暂时无法读取对话资料"
+        }
     }
     val effective = config?.obj("effective")
     val chosen = state.selectionState?.obj("search_override") ?: defaults
@@ -99,7 +116,8 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                 val id = model.ensureId()
                 val v = api.upload(id,file)
                 model.attachment(v["id"].asString,v.stringOrNull("title") ?: file.name,pending = true)
-                versions = listOf(v) + versions.filter { it.stringOrNull("id") != v.stringOrNull("id") }
+                versions = listOf(v) + versions.orEmpty().filter { it.stringOrNull("id") != v.stringOrNull("id") }
+                versionsRefresh++
                 setMaterial(id,v,true,true)
             }
         }
@@ -111,7 +129,12 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
     val glass = if (Build.VERSION.SDK_INT >= 31) Modifier.hazeEffect(haze,style = HazeStyle(backgroundColor = c.bg,
         tint = HazeTint(brush),blurRadius = session.composerGlassBlurDp.dp,noiseFactor = 0f))
         else Modifier.background(c.surface.copy(alpha = .76f)).background(brush)
-    fun show(p: Panel) { voice.cancel(); panel = p }
+    fun show(p: Panel) {
+        voice.cancel()
+        if (p == Panel.Model) scope.launch { catalog.refresh() }
+        if (p == Panel.Materials || p == Panel.Uploaded) versionsRefresh++
+        panel = p
+    }
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().clip(shape).then(glass).border(1.dp,c.line,shape)) {
             if (state.busy && session.composerGlow != "off") ComposerGlow(session.composerGlow,Modifier.matchParentSize())
@@ -122,7 +145,7 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                 if (state.attachments.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     for ((id,label) in state.attachments) {
-                        val v = versions.firstOrNull { it.stringOrNull("id") == id }
+                        val v = versions.orEmpty().firstOrNull { it.stringOrNull("id") == id }
                         val pending = id in state.unselectedAttachments
                         val item = v ?: fields("id" to id,"title" to label)
                         Row(Modifier.clip(RoundedCornerShape(9.dp)).background(c.surface),verticalAlignment = Alignment.CenterVertically) {
@@ -206,11 +229,11 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                         PlusRow(when (chosen?.stringOrNull("mode")) { "native" -> StudyIcons.Sparkles; "external" -> StudyIcons.Globe2; else -> StudyIcons.Search },
                             "联网搜索",serviceName ?: searchLabel(chosen?.stringOrNull("mode")),enabled) { show(Panel.Search) }
                         PlusRow(StudyIcons.Files,"对话资料",if (selected.isEmpty()) "0 份" else "已选 ${selected.size} 份",enabled) { show(Panel.Materials) }
-                        PlusRow(StudyIcons.History,"已上传附件","",enabled) { show(Panel.Materials) }
+                        PlusRow(StudyIcons.History,"已上传附件","",enabled) { show(Panel.Uploaded) }
                     }
                 }
             }
-            Panel.Model -> RoomModelPicker(api, config, saving, { panel = null }, {
+            Panel.Model -> RoomModelPicker(catalog, config, saving, { panel = null }, {
                 panel = null
                 openProviders()
             }) { provider,id -> work {
@@ -227,9 +250,15 @@ private enum class Panel { Plus, Model, Reasoning, Search, Materials, Clock }
                 val id = model.ensureId(); val snapshot = model.state.value.selectionState ?: gateway.getSelection(id)
                 model.selected(api.selection(id,"search_override",choice,snapshot))
             } }
-            Panel.Materials -> ConversationMaterialsSheet(versions,selected,saving,{ panel = null }) { item,on -> work(false) {
-                setMaterial(model.ensureId(),item,on,item.stringOrNull("id") in state.unselectedAttachments)
-            } }
+            Panel.Materials, Panel.Uploaded -> {
+                val uploaded = panel == Panel.Uploaded
+                val items = remember(versions,uploaded) {
+                    if (uploaded) versions?.let(::latestUploadedVersions) else versions
+                }
+                ConversationMaterialsSheet(if (uploaded) "已上传附件" else "对话资料",state.id,items,selected,saving,{ panel = null }) { item,on ->
+                    work(false) { setMaterial(model.ensureId(),item,on,item.stringOrNull("id") in state.unselectedAttachments) }
+                }
+            }
             Panel.Clock -> StudyClockSheet(clock) { panel = null }
             null -> Unit
         } }

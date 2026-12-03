@@ -39,6 +39,7 @@ private enum class Destination(val label: String) {
 fun StudyPictureViewer(
     url: String, title: String, conversationId: String?, host: HostSessionPort,
     export: HostExportPort, onDismiss: () -> Unit,
+    pagePreview: Boolean = false,
     onAttachAnnotated: (suspend (PickedFile) -> Unit)? = null,
 ) {
     val identity = remember(host, url, conversationId) { host.session.value }
@@ -47,14 +48,14 @@ fun StudyPictureViewer(
         LaunchedEffect(identity) { onDismiss() }
         return
     }
-    key(identity.generation, url, conversationId) {
+    key(identity.generation, url, conversationId, pagePreview) {
         val http = remember { privateImageClient(host, identity) }
         val files = remember { PictureFiles(http, identity, conversationId) }
         DisposableEffect(http) { onDispose { http.dispatcher.cancelAll(); http.connectionPool.evictAll() } }
         var picture by remember { mutableStateOf<OriginalPicture?>(null) }
         var notice by remember { mutableStateOf("") }
         LaunchedEffect(files) {
-            try { picture = withContext(Dispatchers.IO) { files.read(url, title) } }
+            try { picture = withContext(Dispatchers.IO) { files.read(url, title, pagePreview) } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { notice = "图片读取失败。" }
         }

@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-03 · v94 真机反馈：思考步骤过滤、模型选单弹层卡顿/去白框、思考动效原速与资料/附件图片直显
+
+- **作者反馈**　① 思考过程仍显示无用的「模型调用」步骤，应严格照抄原版前端过滤逻辑；② 点开模型选择抽屉动效奇怪（开头慢/卡住一截再突然顺滑全弹），且模型图标外圈不要套白框/边框，须透明背景直接放对应位置；③ 思考过程图标动画播放太快，须按原速播放；④ 回答三点→「回答资料范围」与输入框 `+`→「已上传附件」/「对话资料」里图片只显示文件名，必须直接显示图片缩略图（并可点开看大图）。
+- **根因与避免**　① [StudyProcessCard.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyProcessCard.kt) 的 `processRows` 漏掉了 [AssistantResponse.tsx](../../frontend/src/AssistantResponse.tsx#L385) 的 `if (part.type === 'activity') return Boolean(part.message || part.label !== '模型调用')` 过滤，导致空白「模型调用」步骤泄露进时间线；② [RoomModelPicker.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/RoomModelPicker.kt) 在弹窗打开后才串行请求 `providers` + `model-ability-specs` + 逐个 `connection`，导致 `ModalBottomSheet` 先以极矮空高度弹出停顿、数据返回后再猛地蹿高，且给图标外包了 `.background(c.surface, slot).border(1.dp, c.line, slot)` 形成外框；③ [StudyBrand.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyBrand.kt) 首帧 `motion == null` 时把回退时长 `960ms` 写进 `rememberInfiniteTransition().animateFloat`，导致 DeepSeek（原周期 `14433ms`）、OpenAI（`2800ms`）、Gemini（`2200ms`）、Nautilus（`1900ms`）以高达 2–15 倍速狂转；④ [ReplyActions.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/ReplyActions.kt) 与 [StudyPickers.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyPickers.kt) 仅渲染纯文字文件名，未挂载 `RoomImage`/`ZoomableImage` 缩略图预览。
+- **应做**　① `processRows` 严格 1:1 复刻 `AssistantResponse.tsx` 的 `activity` 过滤与工具图标映射；② 模型选单抽屉首帧固定高度（`fillMaxHeight(0.75f)` + 内部滚动区）、在房间级并行预取并缓存列表消除弹层跳变，移除模型图标外的背景底板与边框让透明矢量标直出；③ `StudyBrand` 改用单调时钟 `withFrameNanos` 等 `motion` 加载完毕后按 `motion.duration` 原速精确驱动帧序号；④ 「回答资料范围」与「已上传附件 / 对话资料」对图片/PDF 资料直接展示真实缩略图并支持点击进入 `StudyPictureViewer` 看大图。
+- **验收**　单测覆盖 `activity("模型调用")` 过滤、`StudyBrand` 各品牌原速帧推进与资料预览 URL 解析；打 v95 ARM64 Release APK 并无线安装到小米 13 真机核验。
+
 ## 2026-12-03 · 小米 13 真机打开含公式对话闪退（Android ICU 正则禁未转义 `}`）
 
 - **作者反馈**　真机打开「大模型开山论文辨析」对话立即闪退。
