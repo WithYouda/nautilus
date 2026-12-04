@@ -9,7 +9,8 @@ interface RoomGateway {
 
     suspend fun createConversation(scope: String, targetId: String?): ConversationDetail
     suspend fun sendMessage(conversationId: String, content: String, clientMessageId: String,
-                            withStudyHeaders: Boolean, regenerateMessageId: String? = null, selection: com.google.gson.JsonObject? = null): SendResult
+                            withStudyHeaders: Boolean, regenerateMessageId: String? = null, selection: com.google.gson.JsonObject? = null,
+                            editMessageId: String? = null): SendResult
     suspend fun cancelRun(runId: String): RoomRun
     fun streamRunEvents(runId: String): Flow<RunEvent>
 }

@@ -301,3 +301,10 @@
 - **避免**　不要因为作者当轮未口头重申“先画预览”或改动属于“还原旧样式/小改动”就跳过 HTML 预览直接改正式 UI 代码；不要为了一个局部小改动去构建全站所有无关页面；不要在未获作者明示时默认给 Codex worker 开启 `fast_mode` / `service_tier: priority`。
 - **应做**　① 凡 UI/UX 视觉或交互改动，先由 Lead 用 HTML 制作可交互预览页给作者审阅；除改动区域外，页面其余样式必须与当前正式效果保持一致；只画直接改动页及整体上与改动密切相关的牵涉页，不画无关页面；② 派发 `codex/gpt-6.2-astra`（`xhigh`）worker 时不传 `fast_mode: true` 与 `service_tier: "priority"`，保持关闭 fast 状态，除非作者当轮特意指明开启。
 - **验收**　后续每轮 UI/UX 变更在改正式代码前均先产出贴合当前样式的局部范围 HTML 预览并获作者确认；所有后续 `create_agent` 派发 Codex 时参数中均不开启 `fast_mode` / `priority` 档位（除非作者明确要求）。
+
+## 2026-12-05 · 沉浸简洁模式退场闪烁根因（双层同时 `alpha = 0`）与生成态顶部固定思考动画
+
+- **发生了什么**　作者真机体验 v99「沉浸简洁模式」后指出两点：① 沉浸简洁模式下生成过程中不应再弹出思考过程框，而应直接使用学习室原本的模型思考动画（`StudyBrand`），水平居中固定在回答最上方（原思考标签高度），正文在下方流式输出；直到正文完全生成结束时动画才丝滑收起消失，下方正文随之平稳上移补位；② 双击回答浮起后再退出时，屏幕中上方的回答会短暂消失一段时间且体感卡顿不丝滑。排查 [StudyRoomScreen.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/StudyRoomScreen.kt#L289) 与 [ImmersiveAnswerOverlay.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/room/ImmersiveAnswerOverlay.kt#L140) 定位两处真因：一是关闭动画期间（340ms）底层的原列表回答一直保持 `Modifier.alpha(0f)` 直到动画结束才 `lifted = null`，而浮层卡片同时把整卡连同正文从 `alpha = 1f` 淡到 `0f`，导致后半程两层文字同时透明、回答凭空消失约 200ms 后再突兀闪回；二是关闭时每帧动态改动整页 `Modifier.blur(2.5.dp -> 0.dp)` 导致 Android 逐帧重建 `RenderEffect` 掉帧，且浮层内边距与列表正文横纵坐标未精确对齐引发落位跳动。
+- **避免**　不要在浮起/落回过渡中让底层原内容保持 `alpha = 0f` 的同时把浮层正文也淡出到 `alpha = 0f`；不要每帧动态修改大面积容器的 `Modifier.blur(radius)` 半径触发 `RenderEffect` 抖动；不要在沉浸简洁模式生成中展示思考过程框，也不要让动画随流式正文不断跳动下移或悬浮在屏幕中央遮挡正文。
+- **应做**　① 浮起与落回采用同坐标零断层共享过渡：正文始终保持 `alpha = 1f`、横向文字宽度与原列表严格 1:1 对齐，开合只平滑过渡卡片底面/边框/阴影、底部居中操作栏与垂直位移，退场回到原 `(x, y)` 同帧无缝交接底层正文（0ms 消失）；背景改用纯 GPU `scale(1f ↔ 0.986f)` + 柔暗遮罩过渡，消除逐帧模糊重建卡顿；② 沉浸简洁模式生成中隐藏 `StudyProcessCard`，在正文最上方水平居中固定展示学习室原版 `StudyBrand` 思考动画，正文在下方流式放出；待正文完全生成完毕（`status == "complete"`）后以 `420ms` 缓动丝滑向上收起并微缩淡出，带动正文平稳上移归位。
+- **验收**　先交 HTML 可交互预览（加载真实 `study-motion/*.json` 原版帧数据，可实测多步骤长文分段生成顶部固定动画→完成丝滑上移，以及 0.3× 慢动作退场零消失），作者确认后再落地正式代码并用模拟器核对全程无空白帧与丝滑收尾上移。

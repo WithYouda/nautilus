@@ -6,11 +6,10 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nautilus.compose.home.reducedMotion
-import com.nautilus.compose.theme.LocalStudyReadingStyle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,7 +52,7 @@ import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.launch
 
-private data class LiftedAnswer(val id: String, val originPx: Int)
+private data class LiftedMessage(val id: String, val originPx: Int)
 
 @Composable
 internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, detail: ConversationDetail?,
@@ -87,25 +86,32 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
     BackHandler(onBack = close)
     val pool = remember(model) { roomArtifactPool() }
     DisposableEffect(pool) { onDispose { pool.close() } }
-    var lifted by remember(state.id, session.immersiveMode) { mutableStateOf<LiftedAnswer?>(null) }
+    var lifted by remember(state.id, session.immersiveMode) { mutableStateOf<LiftedMessage?>(null) }
+    var editingMessageId by rememberSaveable(state.id) { mutableStateOf<String?>(null) }
+    var editValue by rememberSaveable(state.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    BackHandler(enabled = editingMessageId != null) { editingMessageId = null }
     val anchor = lifted
-    val selected = anchor?.let { target -> state.messages.firstOrNull { it.id == target.id && it.showsActions } }
+    val selected = anchor?.let { target -> state.messages.firstOrNull { it.id == target.id && (it.role == "user" || it.showsActions) } }
     var closing by remember(lifted) { mutableStateOf(false) }
     val dimmed = selected != null && !closing
     val reduce = reducedMotion()
     val focus = LocalFocusManager.current
     val canRegenerate = !state.busy && state.ready && state.error == null
     val canBranch = canRegenerate && !branching
-    val blur by animateDpAsState(if (dimmed) 2.5.dp else 0.dp, tween(if (reduce) 0 else 260))
-    val roomAlpha by animateFloatAsState(if (dimmed) .30f else 1f, tween(if (reduce) 0 else 260))
+    val recede = animateFloatAsState(if (dimmed) 1f else 0f,
+        tween(if (reduce) 0 else 300, easing = overlayEase), label = "学习室背景")
     var roomTop by remember { mutableFloatStateOf(0f) }
     CompositionLocalProvider(LocalArtifactPool provides pool) {
         Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
             val backdrop = if (selected != null) Modifier.clearAndSetSemantics { } else Modifier
             Column(Modifier.fillMaxSize().onGloballyPositioned { roomTop = it.positionInWindow().y }
                 .then(backdrop)
-                .then(if (Build.VERSION.SDK_INT >= 31 && blur > 0.dp) Modifier.blur(blur) else Modifier)
-                .then(if (roomAlpha < 1f) Modifier.alpha(roomAlpha) else Modifier)) {
+                .graphicsLayer {
+                    val depth = recede.value
+                    scaleX = 1f - .014f * depth
+                    scaleY = scaleX
+                    alpha = 1f - .62f * depth
+                }) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val density = LocalDensity.current
                     val imeBottomPx = WindowInsets.ime.getBottom(density)
@@ -144,9 +150,19 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                         studyTurns(state.messages, userIndex, visibleBand) { m ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                                 MessageCard(m, session.isNight, canRegenerate, { model.regenerate(m.id) }, copy,
-                                    canBranch, { fork(m) }, session.immersiveMode, selected?.id == m.id) { top ->
+                                    canBranch, { fork(m) }, session.immersiveMode, selected?.id == m.id,
+                                    state.selectionState?.obj("model_config")?.stringOrNull("model_id"),
+                                    !state.busy && editingMessageId == null,
+                                    editValue.takeIf { editingMessageId == m.id }, { editValue = it },
+                                    { editingMessageId = null }, {
+                                        if (canRegenerate && editValue.text.isNotBlank()) {
+                                            editingMessageId = null
+                                            focus.clearFocus()
+                                            model.editMessage(m.id, editValue.text.trim())
+                                        }
+                                    }) { top ->
                                     focus.clearFocus()
-                                    lifted = LiftedAnswer(m.id, (top - roomTop).roundToInt())
+                                    lifted = LiftedMessage(m.id, (top - roomTop).roundToInt())
                                 }
                                 if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
                             }
@@ -189,7 +205,13 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                 }
             }
             if (anchor != null && selected != null) key(selected.id) {
-                ImmersiveAnswerOverlay(selected, anchor.originPx, canRegenerate, { model.regenerate(selected.id) },
+                if (selected.role == "user") ImmersiveUserBubbleOverlay(selected, anchor.originPx, session.isNight,
+                    canRegenerate, copy, onEdit = {
+                        lifted = null
+                        editValue = TextFieldValue(selected.content, TextRange(selected.content.length))
+                        editingMessageId = selected.id
+                    }, onClosing = { closing = true }, onDismiss = { lifted = null })
+                else ImmersiveAnswerOverlay(selected, anchor.originPx, canRegenerate, { model.regenerate(selected.id) },
                     copy, canBranch, { fork(selected) }, onClosing = { closing = true }, onDismiss = { lifted = null })
             }
         }
@@ -247,37 +269,12 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
 @Composable
 private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boolean, retry: () -> Unit, copy: (String) -> Unit,
                         canBranch: Boolean, createBranch: () -> Unit, immersiveMode: Boolean,
-                        lifted: Boolean, awaken: (Float) -> Unit) {
+                        lifted: Boolean, selectedModelId: String?, canLiftUser: Boolean,
+                        editing: TextFieldValue?, onEditChange: (TextFieldValue) -> Unit,
+                        cancelEdit: () -> Unit, sendEdit: () -> Unit, awaken: (Float) -> Unit) {
     val c = LocalNautilusColors.current
     if (message.role == "user") {
-        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            val reading = LocalStudyReadingStyle.current
-            val shape = RoundedCornerShape(3.dp)
-            val shadowColor = if (night) Color(0x66000000) else Color(0x24162A40)
-            Box(Modifier.widthIn(max = maxWidth * .84f).padding(end = 5.dp, bottom = 5.dp)
-                .drawBehind {
-                    val offset = Offset(5.dp.toPx(), 5.dp.toPx())
-                    // CSS 130deg is measured clockwise from the upward vertical.
-                    val direction = Offset(.76604444f, .6427876f)
-                    val radius = direction * ((size.width * direction.x + size.height * direction.y) / 2f)
-                    val middle = center + offset
-                    val gradient = Brush.linearGradient(
-                        0f to if (night) Color(0x5CEF442D) else Color(0x29EF442D),
-                        .52f to if (night) Color(0x567886C4) else Color(0x2E7886C4),
-                        1f to if (night) Color(0x597CBAE8) else Color(0x3825557A),
-                        start = middle - radius, end = middle + radius)
-                    drawRoundRect(gradient, topLeft = offset, size = size, cornerRadius = CornerRadius(3.dp.toPx()))
-                }) {
-                Box(Modifier.shadow(6.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
-                    .background(if (night) Color(0xFF1C2A3C) else Color.White, shape)
-                    .border(1.dp, if (night) Color.White.copy(alpha = .14f) else Color(0x1725557A), shape)
-                    .combinedClickable(onClick = {}, onLongClickLabel = "复制全文", onLongClick = { copy(message.content) })
-                    .padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(message.content, color = c.ink, fontFamily = reading.fontFamily, fontSize = reading.sizeSp.sp,
-                        letterSpacing = reading.trackSp.sp, lineHeight = (reading.sizeSp * reading.leading).sp)
-                }
-            }
-        }
+        UserMessageRow(message, night, lifted, canLiftUser, editing, onEditChange, cancelEdit, sendEdit, copy, awaken)
     } else {
         val minimal = immersiveMode && message.showsActions
         var top by remember(message.id) { mutableFloatStateOf(0f) }
@@ -287,7 +284,19 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
             .semantics { customActions = listOf(CustomAccessibilityAction("展开回答") { onAwaken(top); true }) }
         else Modifier
         Column(Modifier.fillMaxWidth().then(gestures).then(if (lifted) Modifier.alpha(0f) else Modifier)) {
-            if (!minimal) StudyProcessCard(message)
+            if (!immersiveMode) StudyProcessCard(message)
+            val reduced = reducedMotion()
+            AnimatedVisibility(visible = showImmersiveBrand(immersiveMode, message.status),
+                enter = expandVertically(tween(if (reduced) 0 else 280, easing = overlayEase), expandFrom = Alignment.Top) +
+                    fadeIn(tween(if (reduced) 0 else 220)),
+                exit = shrinkVertically(tween(if (reduced) 0 else 420, easing = overlayEase), shrinkTowards = Alignment.Top) +
+                    fadeOut(tween(if (reduced) 0 else 260)) +
+                    scaleOut(tween(if (reduced) 0 else 380, easing = overlayEase), targetScale = .74f)) {
+                Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+                    val modelId = message.fields.obj("model_config")?.stringOrNull("model_id") ?: selectedModelId
+                    StudyBrand(modelId, playing = true, Modifier.size(40.dp))
+                }
+            }
             if (message.content.isNotEmpty()) StudyMarkdown(message, copy)
             if (message.showsActions) {
                 when (message.status) {
@@ -306,3 +315,5 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
         }
     }
 }
+
+internal fun showImmersiveBrand(immersive: Boolean, status: String) = immersive && status == "streaming"

@@ -49,11 +49,11 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
             if (targetId != null) addProperty("target_id", targetId)
         }).detail()
 
-    override suspend fun sendMessage(conversationId: String, content: String, clientMessageId: String, withStudyHeaders: Boolean, regenerateMessageId: String?, selection: JsonObject?) =
+    override suspend fun sendMessage(conversationId: String, content: String, clientMessageId: String, withStudyHeaders: Boolean, regenerateMessageId: String?, selection: JsonObject?, editMessageId: String?) =
         request("conversations", conversationId, "messages", study = withStudyHeaders, body = JsonObject().apply {
             selection?.let {
                 add("current_state_revision", it["revision"])
-                if (regenerateMessageId == null) {
+                if (regenerateMessageId == null && editMessageId == null) {
                     add("parent_message_id", it["leaf_id"])
                     it["attachment_version_ids"]?.let { ids -> add("attachment_version_ids", ids) }
                 }
@@ -61,6 +61,7 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
                 it["search_override"]?.takeUnless { search -> search.isJsonNull || search.asJsonObject["mode"].asString == "off" }
                     ?.let { search -> add("search", search.deepCopy().asJsonObject.apply { if (get("mode").asString == "external") addProperty("ui_locale", "zh-CN") }) }
             }
+            if (editMessageId != null) addProperty("edit_message_id", editMessageId)
             if (regenerateMessageId != null) addProperty("regenerate_message_id", regenerateMessageId)
             addProperty("content", content)
             addProperty("client_message_id", clientMessageId)

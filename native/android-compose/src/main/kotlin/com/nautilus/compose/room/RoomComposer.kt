@@ -74,6 +74,7 @@ internal class RoomSettingWrites {
     LaunchedEffect(state.id,reload) {
         try {
             config = api.config(state.id)
+            model.composerModelId = config?.obj("effective")?.stringOrNull("model_id")
             defaults = gateway.defaultSearch()
 
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = "暂时无法读取学习室设置" }

@@ -86,7 +86,7 @@ class StudyParityTest {
 
     @Test fun everyToolbarGlyphHasDrawableGeometry() {
         val icons = StudyIcons::class.java.methods.filter { it.returnType == ImageVector::class.java }
-        assertEquals(65,icons.size)
+        assertEquals(66,icons.size)
         for (getter in icons) {
             val vector = getter.invoke(StudyIcons) as ImageVector
             assertEquals(24f,vector.viewportWidth,0f)

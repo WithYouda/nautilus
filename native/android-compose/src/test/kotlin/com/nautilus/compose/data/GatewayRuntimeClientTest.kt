@@ -65,6 +65,16 @@ class GatewayRuntimeClientTest {
         assertEquals("/api/ai/runs/r/cancel", server.takeRequest().path)
     }
 
+    @Test fun editRequestIdentifiesOriginalQuestionWithoutParentOrComposerFiles() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"run":$run,"created":true,"messages":[$message]}"""))
+        val selection = JsonParser.parseString("""{"revision":2,"leaf_id":"a","attachment_version_ids":["draft"]}""").asJsonObject
+        gateway.sendMessage("c", "edited", "token", true, selection = selection, editMessageId = "u")
+        val body = JsonParser.parseString(server.takeRequest().body.readUtf8()).asJsonObject
+        assertEquals("u", body["edit_message_id"].asString)
+        assertFalse(body.has("parent_message_id"))
+        assertFalse(body.has("attachment_version_ids"))
+    }
+
     @Test fun purgeHeadersCannotReplaceTheBoundHostOrCookie() = runBlocking {
         server.enqueue(MockResponse().setBody("{}"))
         gateway.exchange("sync", headers = mapOf("hOsT" to "other", "cOoKiE" to "other",

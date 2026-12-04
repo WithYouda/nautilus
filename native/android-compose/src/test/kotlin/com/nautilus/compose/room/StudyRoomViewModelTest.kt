@@ -34,6 +34,7 @@ class StudyRoomViewModelTest {
         var sentOptions: JsonObject? = null
         var sentId = ""
         var retryOf: String? = null
+        var editOf: String? = null
         var creates = 0
         var cancels = 0
         var reads = 0
@@ -54,7 +55,7 @@ class StudyRoomViewModelTest {
             return ConversationDetail(conv, emptyList(), null, JsonObject())
         }
         override suspend fun sendMessage(conversationId: String, content: String, clientMessageId: String, withStudyHeaders: Boolean,
-                                         regenerateMessageId: String?, selection: JsonObject?): SendResult {
+                                         regenerateMessageId: String?, selection: JsonObject?, editMessageId: String?): SendResult {
             assertEquals("c", conversationId)
             assertTrue(withStudyHeaders)
             attempts.add(clientMessageId)
@@ -62,6 +63,7 @@ class StudyRoomViewModelTest {
             sentOptions = selection
             sentId = clientMessageId
             retryOf = regenerateMessageId
+            editOf = editMessageId
             active = run
             question = question.copy(content = content)
             answer = answer.copy(status = "streaming", content = "")
@@ -251,6 +253,26 @@ class StudyRoomViewModelTest {
         assertEquals(1, api.cancels)
         assertFalse(vm.state.value.busy)
         assertEquals("canceled", vm.state.value.messages.last().status)
+    }
+
+    @Test fun editingEarlierQuestionReplacesVisibleTailAndKeepsComposer() = runTest {
+        val model = room(backgroundScope)
+        runCurrent()
+        model.edit("继续写草稿")
+        model.attachment("saved", "草稿附件", pending = true)
+        val oldNonce = model.state.value.pinTurnNonce
+        model.composerModelId = "deepseek-chat"
+        model.editMessage("u", "  改写的问题  ")
+        val queued = model.state.value
+        assertEquals(listOf("改写的问题", ""), queued.messages.map { it.content })
+        assertEquals(oldNonce + 1, queued.pinTurnNonce)
+        assertEquals("streaming", queued.messages.last().status)
+        assertEquals("deepseek-chat", queued.messages.last().fields.obj("model_config")?.stringOrNull("model_id"))
+        runCurrent()
+        assertEquals("u", api.editOf)
+        assertEquals("继续写草稿", model.state.value.draft)
+        assertEquals("草稿附件", model.state.value.attachments["saved"])
+        assertFalse(api.sentOptions!!.has("attachment_version_ids"))
     }
 
     @Test fun regenerateTargetsExistingAnswerAndPreservesUnsentDraft() = runTest {

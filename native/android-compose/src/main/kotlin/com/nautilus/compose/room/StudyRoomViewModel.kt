@@ -109,6 +109,7 @@ internal class StudyRoomViewModel(
         }
     }
     private var operation: Job? = null
+    var composerModelId: String? = null
     private var draftWrite: Job? = null
     @Volatile private var draftVersion = 0L
     private var cancelJob: Job? = null
@@ -229,14 +230,27 @@ internal class StudyRoomViewModel(
         submit(question.content, answer.id)
     }
 
-    private fun submit(content: String, answer: String?) {
-        if (content.isBlank() || now.unselectedAttachments.isNotEmpty() || !now.ready || now.busy || now.error != null) return
+    fun editMessage(messageId: String, content: String) {
+        if (now.messages.none { it.id == messageId && it.role == "user" }) return
+        submit(content.trim(), answer = null, editMessageId = messageId)
+    }
+
+    private fun submit(content: String, answer: String?, editMessageId: String? = null) {
+        val fromComposer = answer == null && editMessageId == null
+        if (content.isBlank() || (editMessageId == null && now.unselectedAttachments.isNotEmpty()) || !now.ready || now.busy || now.error != null) return
         stopWhenAccepted = false
         val before = now.messages
         val token = UUID.randomUUID().toString()
         val user = RoomMessage(token, "user", content, "", "complete", JsonObject())
-        val pending = RoomMessage("$token-answer", "assistant", "", "", "streaming", JsonObject())
-        val optimistic = if (answer == null) before + user + pending else before.takeWhile { it.id != answer } + pending
+        val pendingFields = JsonObject().apply {
+            composerModelId?.let { add("model_config", fields("model_id" to it)) }
+        }
+        val pending = RoomMessage("$token-answer", "assistant", "", "", "streaming", pendingFields)
+        val optimistic = when {
+            editMessageId != null -> before.takeWhile { it.id != editMessageId } + user + pending
+            answer != null -> before.takeWhile { it.id != answer } + pending
+            else -> before + user + pending
+        }
         val originalDraft = now.draft
         draftWrite?.cancel()
         flushDraft()
@@ -262,7 +276,7 @@ internal class StudyRoomViewModel(
                             defaults?.cancel()
                         }
                     }.apply {
-                        if (answer == null && queued.attachments.isNotEmpty())
+                        if (fromComposer && queued.attachments.isNotEmpty())
                             add("attachment_version_ids", JsonArray().apply { queued.attachments.keys.forEach { add(it) } })
                     }
                     frozenSelection = sendState
@@ -273,8 +287,9 @@ internal class StudyRoomViewModel(
                         addProperty("targetId", request.targetId)
                         addProperty("clientMessageId", token)
                         if (answer != null) addProperty("regenerateMessageId", answer)
+                        else if (editMessageId != null) addProperty("editMessageId", editMessageId)
                         else sendState.get("leaf_id")?.let { add("parentMessageId", it) }
-                        sendState.get("attachment_version_ids")?.let { add("attachmentVersionIds", it) }
+                        if (fromComposer) sendState.get("attachment_version_ids")?.let { add("attachmentVersionIds", it) }
                         sendState.get("source_scope")?.let { add("sourceScope", it) }
                         sendState.get("search_override")?.let { add("search", it) }
                     }
@@ -283,17 +298,17 @@ internal class StudyRoomViewModel(
                         val doc = document(key)
                         doc.add("pending", pending)
                         doc.addProperty("pendingText", content)
-                        doc.addProperty("clearOnAccept", answer == null)
+                        doc.addProperty("clearOnAccept", fromComposer)
                         doc.addProperty("text", now.draft)
                         if (!drafts.writeDraft(key, doc.toString())) throw IOException("Draft write failed")
                     }
                     try {
-                        val result = gateway.sendMessage(id, content, token, true, answer, sendState)
+                        val result = gateway.sendMessage(id, content, token, true, answer, sendState, editMessageId)
                         accepted = true
                         val run = result.run
                         mutable.value = now.copy(messages = pathTo(result.messages, run.fields.stringOrNull("response_message_id")),
-                            runId = run.id, attachments = if (answer == null) emptyMap() else now.attachments, draft = if (answer == null && now.draft == originalDraft) "" else now.draft)
-                        if (answer == null && queued.attachments.isNotEmpty()) persistAttachments(id,emptySet(),emptySet())
+                            runId = run.id, attachments = if (fromComposer) emptyMap() else now.attachments, draft = if (fromComposer && now.draft == originalDraft) "" else now.draft)
+                        if (fromComposer && queued.attachments.isNotEmpty()) persistAttachments(id,emptySet(),emptySet())
                         finishPending(key)
                         if (stopWhenAccepted) stopGeneration()
                         follow(id, run)
