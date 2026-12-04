@@ -294,3 +294,10 @@
 - **避免**　不要用滞后一帧的 `onSizeChanged` 外部占位 `Spacer` 实现 Gemini 置顶（思考卡自动折叠或键盘收起必然触发 `LazyColumn` 夹紧回落）；不要依赖 Android 泛型 `FontFamily.Serif`/`Cursive` 假装中文衬线/文楷/仿宋，也不要只在设置页预览切字体而遗漏学习室正文、思考过程与用户气泡；不要在迁移原生 Compose 时随手重画原版已定稿的用户气泡或漏掉顶栏滚动淡入淡出动效。
 - **应做**　① 发消息/重新生成置顶时，将置顶回合（用户消息与其对应的回答）在布局同帧内约束最小高度 `heightIn(min = visibleBand)`，彻底消除 `onSizeChanged` 滞后一帧竞态，确保思考卡折叠、回答结束刷新或软键盘收起时用户气泡始终稳稳留在视口顶部，且长回答超屏后自然向下延伸不强拉到底；② 从仓库 `frontend/public/reading-fonts/` 离线还原真中文字体（`serif.otf`、`wenkai.ttf`、`fangsong.ttf` 及三份许可证）随 APK 打包至 `assets/reading-fonts/`，经 `HostSessionSnapshot` 与统一 `LocalStudyTypography` 将 `fontId`、`size`、`track`、`leading` 同步到用户气泡、Markdown 正文、思考内容与外观实时预览；③ 1:1 还原 `study-room-conversation.css` 原版用户气泡（`3.dp` 圆角、`5.dp` 右下 `130deg` 柔彩托板、日白 `#FFFFFF` / 夜蓝 `#1C2A3C` 主卡、发丝描边与柔和环境阴影、`16.dp × 12.dp` 内边距及阅读字体）；④ 将学习室顶栏悬浮叠于 `LazyColumn` 上方，监听 `NestedScrollSource.UserInput` 并带 `18.dp` 反向迟滞与到顶必显规则，1:1 实现上滑淡入 / 下滑淡出（`translationY 0 ↔ -118%` `320ms`、`alpha 1 ↔ 0` `220ms`、标题缩放 `1 ↔ 0.92` `220ms`）。
 - **验收**　Android 15 模拟器实机截图逐项核验：① 发新消息且思考卡折叠完结后用户气泡仍紧贴顶栏下方（不掉回中下部）；② 切换「书卷衬线」「清雅文楷」「典籍仿宋」「现代无衬」时，学习室用户气泡、回答正文与思考文字均真实呈现对应中文笔画；③ 日间/夜间用户气泡与原版 `avd-v82-room.png`/`theme-fonts.png` 一致；④ 向下滚动列表顶栏淡出隐藏、向上回滚顶栏淡入显现，且程序化置顶滚动不误隐藏顶栏。
+
+## 2026-12-05 · 所有 UI/UX 改动必先交 HTML 预览再动代码 + Codex 代理默认关闭 fast
+
+- **发生了什么**　① v98 处理用户气泡还原、中文字体与滚屏顶栏动效时，因作者当轮未显式提“先画预览”，Lead 直接下发 Codex 改正式代码并打包，未先给作者看 HTML 改后效果；② 派发 Codex worker 时默认携带了 `service_tier: priority`（fast 模式）。作者明确纠正：今后凡涉及 UI/UX 改动必须先出 HTML 预览确认后再动正式代码，且派发的 Codex 代理默认关闭 fast，除非作者当轮特意指明。
+- **避免**　不要因为作者当轮未口头重申“先画预览”或改动属于“还原旧样式/小改动”就跳过 HTML 预览直接改正式 UI 代码；不要为了一个局部小改动去构建全站所有无关页面；不要在未获作者明示时默认给 Codex worker 开启 `fast_mode` / `service_tier: priority`。
+- **应做**　① 凡 UI/UX 视觉或交互改动，先由 Lead 用 HTML 制作可交互预览页给作者审阅；除改动区域外，页面其余样式必须与当前正式效果保持一致；只画直接改动页及整体上与改动密切相关的牵涉页，不画无关页面；② 派发 `codex/gpt-6.2-astra`（`xhigh`）worker 时不传 `fast_mode: true` 与 `service_tier: "priority"`，保持关闭 fast 状态，除非作者当轮特意指明开启。
+- **验收**　后续每轮 UI/UX 变更在改正式代码前均先产出贴合当前样式的局部范围 HTML 预览并获作者确认；所有后续 `create_agent` 派发 Codex 时参数中均不开启 `fast_mode` / `priority` 档位（除非作者明确要求）。

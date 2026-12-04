@@ -22,7 +22,7 @@ Lead completes the baseline reading below; delegated agents read this file plus 
 
 ## Agent Delegation
 
-- **设计与编码主从分工及 Codex Worker 模型硬约束**：**所有设计类工作（UI/UX 视觉设计、字体排版选型、交互 HTML 原型制作与审美观把关）一律由 Lead 亲自完成，严禁派发给 Codex/GPT。** 设计定稿后，**主要正式代码编码实现与构建/验证任务必须下发 Codex worker**（不要由 Lead 包揽全部正式编码）；派发的 Codex worker **只能**使用 `codex/gpt-6.2-astra` + `xhigh` 思考强度，**严禁使用 `gpt-6.2-sol`**（除非作者当轮明确指明）。给 worker 的提示词须消除语义模糊，写死允许/禁止边界（明确禁止擅改未经授权的视觉效果或动画形态）。
+- **设计与编码主从分工及 Codex Worker 模型硬约束**：**所有设计类工作（UI/UX 视觉设计、字体排版选型、交互 HTML 原型制作与审美观把关）一律由 Lead 亲自完成，严禁派发给 Codex/GPT。** 设计定稿后，**主要正式代码编码实现与构建/验证任务必须下发 Codex worker**（不要由 Lead 包揽全部正式编码）；派发的 Codex worker **只能**使用 `codex/gpt-6.2-astra` + `xhigh` 思考强度，**严禁使用 `gpt-6.2-sol`**，且**默认关闭 `fast`（不开启 `fast_mode` / `service_tier: priority`）**（除非作者当轮明确指明）。给 worker 的提示词须消除语义模糊，写死允许/禁止边界（明确禁止擅改未经授权的视觉效果或动画形态）。
 - **Lead vs. Worker**：Lead owns requirements, product semantics, architecture, cross-module contracts, acceptance criteria, final review, integration, status/decision updates, local commits, and user reporting. Workers implement bounded components, investigate scoped issues, and run focused checks without competing status snapshots or commits unless assigned.
 - **When & how much**: Delegate only with clear boundaries when benefit exceeds handoff/review overhead; keep small fixes, short docs, and tightly coupled or ambiguous work with the lead. Start with 1 worker, max 2 concurrent by default (a 3rd requires a concrete independent workstream). Parallelize independent work only with disjoint file ownership; settle shared interfaces first, serialize overlapping edits, and forbid recursive delegation unless assigned.
 - **Handoff & history**: State goal, relevant files/spec sections, allowed edit scope, interfaces, invariants, acceptance checks, and expected result (minimum sufficient context). Pass `fork_turns="none"` for bounded workers; carry brief history only when dependent and explain why. Specify model and effort explicitly. Workers report missing context or contract conflicts instead of guessing or expanding scope.
@@ -38,6 +38,7 @@ Lead completes the baseline reading below; delegated agents read this file plus 
 
 ## UI/UX, Visual & Performance Rules
 
+- **UI/UX 改动必先交 HTML 预览再动正式代码**：今后凡涉及 UI/UX 视觉或交互改动，动正式代码前**一律必须先由 Lead 用 HTML 画出修改后预览页给作者审阅确认**（除非作者当轮明确豁免）。预览页除改动区域外，其余所有元素与样式须与当前正式样式严格保持一致；页面范围仅画**直接改动页及整体上与改动密切相关的牵涉页**，不要为一个小改动重建全站无关页面。
 - **同页控件与参照图复刻**：主次入口沿用同页控件的图标、位置、字号和点击范围；显式处理 WebView 默认标记并在目标宽度核对收起/展开态；用留白与分组表达层级，加粗和强调色留给重点，余额页红色用于金额。按参照图复刻几何结构时，先裁剪局部原生像素核对轮廓开合、斜切角、内嵌结构与破框层次，精确向量还原（禁简化为普通矩形）并做 1:1 局部比对。视觉改版核对正式代码控件清单防遗漏（如模型编辑三页签及输入/输出模态）；对已确认 UX 模块（如「AI 提供方」「联网搜索」）升级视觉时仅改 UI，严禁擅改原始布局与页面组织。
 - **3D 全息卡片与动效性能（60/120fps）**：
   - 3D 倾斜/光影仅在展开态启用，指针监听绑在静止外层平面感应区，禁父槽 `preserve-3d` 配负 `translateZ`；禁展开态常驻无限 `rAF` + `getScreenCTM()` 抖动、多节点 `filter: blur()` 或多层动态 `drop-shadow`；折叠态禁后台无限动效与 `filter: brightness()` 关键帧。
