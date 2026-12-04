@@ -12,7 +12,22 @@ data class HostSessionSnapshot(
     val composerGlassBlurDp: Float,
     val deleteSpeed: Float = 1f,
     val composerGlow: String = "G3",
+    val readingFontId: String = "editorial-serif",
+    val readingFontSizeSp: Float = 16f,
+    val readingTrackSp: Float = 0f,
+    val readingLineHeight: Float = 1.78f,
 )
+
+fun HostSessionSnapshot.withReadingPreferences(value: (String) -> String?): HostSessionSnapshot {
+    fun number(key: String, default: Float, range: ClosedFloatingPointRange<Float>) =
+        value(key)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(range) ?: default
+    return copy(
+        readingFontId = value("fontId")?.takeIf { it in setOf("editorial-serif", "lxgw-wenkai", "modern-sans", "classic-editorial") } ?: "editorial-serif",
+        readingFontSizeSp = number("size", 16f, 13f..22f),
+        readingTrackSp = number("track", 0f, -.4f..1.6f),
+        readingLineHeight = number("leading", 1.78f, 1.4f..2.25f),
+    )
+}
 
 fun HostSessionSnapshot.sameIdentity(other: HostSessionSnapshot) =
     origin == other.origin && profileId == other.profileId && ownerId == other.ownerId && generation == other.generation

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.*
 import com.nautilus.compose.LocalClipboard
 import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.media.*
+import com.nautilus.compose.theme.LocalStudyReadingStyle
 import com.nautilus.compose.theme.LocalNautilusColors
 import org.commonmark.node.*
 import androidx.compose.material3.Text
@@ -86,6 +87,9 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
 @Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage?, copy: (String) -> Unit) {
     val c = LocalNautilusColors.current
     val thought = message == null
+    val reading = LocalStudyReadingStyle.current
+    val proseSize = if (thought) (reading.sizeSp * .84f).coerceIn(12.5f, 16f) else reading.sizeSp
+    val proseLine = (proseSize * if (thought) 1.65f else reading.leading).sp
     when (node) {
         is FencedCodeBlock -> {
             val code = node.literal.removeSuffix("\n")
@@ -108,9 +112,8 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
                     FormulaCanvas(box,formula.source)
                 }
             } else InlineMarkdown(node,doc,when {
-                node is Heading -> (27-node.level*1.6f).sp
-                thought -> 13.5.sp
-                else -> 16.sp
+                node is Heading && !thought -> (reading.sizeSp + (7 - node.level) * 1.6f).sp
+                else -> proseSize.sp
             },node is Heading,thought)
         }
         is ThematicBreak -> HorizontalDivider(color = c.line)
@@ -122,7 +125,8 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
             node.children().forEachIndexed { i, item ->
                 Row {
                     Text(if (node is OrderedList) "%d%s".format(node.markerStartNumber + i, node.markerDelimiter) else "•",
-                        Modifier.padding(end = 6.dp),color = c.blue)
+                        Modifier.padding(end = 6.dp),color = c.blue, fontFamily = reading.fontFamily,
+                        fontSize = proseSize.sp, letterSpacing = reading.trackSp.sp, lineHeight = proseLine)
                     Column { item.children().forEach { MarkdownBlock(it,doc,message,copy) } }
                 }
             }
@@ -132,13 +136,14 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
                 Row(Modifier.height(IntrinsicSize.Min).background(if (section is TableHead) c.surface else c.card)) {
                     row.children().forEach { cell ->
                         Box(Modifier.width(140.dp).fillMaxHeight().border(.5.dp,c.line).padding(8.dp)) {
-                            InlineMarkdown(cell,doc,14.sp,section is TableHead,thought)
+                            InlineMarkdown(cell,doc,(reading.sizeSp * .875f).coerceIn(12.5f, 18f).sp,section is TableHead,thought)
                         }
                     }
                 }
             } }
         }
-        is HtmlBlock -> Text(node.literal,color = c.ink)
+        is HtmlBlock -> Text(node.literal,color = c.ink, fontFamily = reading.fontFamily, fontSize = proseSize.sp,
+            lineHeight = proseLine, letterSpacing = reading.trackSp.sp)
     }
 }
 
@@ -212,10 +217,11 @@ private sealed interface InlineObject {
             ZoomableImage(obj.image.destination,obj.image.children().filterIsInstance<Literal>().joinToString("") { it.literal },Modifier.fillMaxSize())
         }
     }
+    val reading = LocalStudyReadingStyle.current
     for (slice in remember(text) { textSlices(text) }) Text(slice,inlineContent = inline,
         color = if (thought) c.inkSecondary else c.ink,fontSize = size,
-        fontFamily = if (thought) FontFamily.Serif else null,
-        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size * if (thought) 1.68f else 1.48f)
+        fontFamily = reading.fontFamily, letterSpacing = reading.trackSp.sp,
+        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size * if (thought) 1.65f else reading.leading)
 }
 
 private val syntax = Regex("""(?m)//[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:val|var|fun|class|import|return|def|if|else|for|while|function|const|let|true|false|null|from|public|private|new)\b""")

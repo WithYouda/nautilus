@@ -207,7 +207,7 @@ internal class ComposeHostBridge(
             composerGlow = values?.optString("glow")?.takeIf { it in setOf("G3", "G1", "off") } ?: "G3",
             composerGlassAlpha = (100f - value("transparency", 78f, 45f, 92f)) / 100f,
             composerGlassBlurDp = (2f + value("frost", 35f, 0f, 100f) / 5f).roundToInt().toFloat(),
-            deleteSpeed = value("deleteSpeed", 1.5f, .5f, 3f))
+            deleteSpeed = value("deleteSpeed", 1.5f, .5f, 3f)).withReadingPreferences { values?.optString(it) }
     }
 
     override fun openExternal(url: String) {

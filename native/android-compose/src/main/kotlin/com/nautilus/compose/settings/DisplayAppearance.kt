@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import com.nautilus.compose.home.polygon
 import com.nautilus.compose.home.reducedMotion
+import androidx.compose.ui.platform.LocalContext
+import com.nautilus.compose.theme.resolveStudyReadingFont
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -121,10 +123,10 @@ internal suspend fun playSettingsPour(toNight:Boolean, volume:Float) = withConte
     } finally {track.release()}
 }
 
-@Composable private fun AppearanceOption(label:String,selected:Boolean,click:()->Unit) {
+@Composable private fun AppearanceOption(label:String,selected:Boolean,font:FontFamily?=null,click:()->Unit) {
     Row(Modifier.fillMaxWidth().clickable(role=Role.RadioButton,onClick=click).heightIn(min=44.dp)
         .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f))
+        Text(label,Modifier.weight(1f),fontFamily=font)
         if(selected) Icon(Icons.Outlined.Check,"已选中",Modifier.size(18.dp))
     }
 }
@@ -169,11 +171,7 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
     }
     NautilusTheme(night) {
         val c=LocalNautilusColors.current
-        val font=when(v("fontId").asString) {
-            "modern-sans"->FontFamily.SansSerif
-            "lxgw-wenkai"->FontFamily.Cursive
-            else->FontFamily.Serif
-        }
+        val font=resolveStudyReadingFont(LocalContext.current, v("fontId").asString)
         val size=v("size").asFloat
         Column(Modifier.fillMaxWidth().background(c.surface).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Row {listOf("输入框","对话","公式").forEachIndexed {i,s -> TextButton({sample=i}){Text(s,fontWeight=if(sample==i) FontWeight.Bold else FontWeight.Normal)}}}
@@ -213,7 +211,7 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
             AppearancePicker("思考动画",v("animation").asString,appearanceMotions){set("animation",it)}
         }
         2 -> {
-            AppearancePicker("阅读字形",v("fontId").asString,appearanceFonts){set("fontId",it)}
+            AppearancePicker("阅读字形",v("fontId").asString,appearanceFonts,readingFonts=true){set("fontId",it)}
             AppearanceRange("字体大小",v("size").asFloat,13f..22f,.5f,""){set("size",it)}
             AppearanceRange("字间距",v("track").asFloat,-.4f..1.6f,.1f,""){set("track",it)}
             AppearanceRange("行间距",v("leading").asFloat,1.4f..2.25f,.01f,""){set("leading",it)}
@@ -221,10 +219,10 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
     }
 }
 
-@Composable private fun AppearancePicker(label:String,value:String,choices:Map<String,String>,select:(String)->Unit) {
+@Composable private fun AppearancePicker(label:String,value:String,choices:Map<String,String>,readingFonts:Boolean=false,select:(String)->Unit) {
     var open by remember {mutableStateOf(false)}
     SettingsRow(label,value=choices[value].orEmpty()){open=!open}
-    if(open) choices.forEach { (k,name) -> AppearanceOption(name,k==value){select(k);open=false} }
+    if(open) choices.forEach { (k,name) -> AppearanceOption(name,k==value,if(readingFonts) resolveStudyReadingFont(LocalContext.current,k) else null){select(k);open=false} }
 }
 
 // The room icon renderer covers the other brands. These two paths use the original

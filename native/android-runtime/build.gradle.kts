@@ -28,8 +28,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "com.nautilus.runtime.HarnessRecoveryCheck"
         targetSdk = 35
-        versionCode = 97
-        versionName = "2026.12.04.97"
+        versionCode = 98
+        versionName = "2026.12.04.98"
         ndk { abiFilters += (providers.gradleProperty("runtimeAbi").orNull ?: "arm64-v8a").split(",") }
     }
     signingConfigs {
@@ -71,6 +71,17 @@ val copyHost by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("host-java"))
 }
+val readingFontAssets = layout.buildDirectory.dir("reading-fonts-assets")
+val prepareReadingFonts by tasks.registering(Exec::class) {
+    inputs.dir("../../frontend/public/reading-fonts")
+    inputs.file("scripts/unpack-reading-fonts.py")
+    outputs.dir(readingFontAssets)
+    outputs.cacheIf { true }
+    commandLine("python3", file("scripts/unpack-reading-fonts.py"), readingFontAssets.get().asFile)
+}
+android.sourceSets.getByName("main").assets.srcDir(readingFontAssets.get().asFile)
+tasks.named("preBuild") { dependsOn(prepareReadingFonts) }
+
 val checkerAssets = layout.buildDirectory.dir("checker-assets")
 val prepareCheckerAssets by tasks.registering(Exec::class) {
     val frontend = rootProject.file("../../frontend")

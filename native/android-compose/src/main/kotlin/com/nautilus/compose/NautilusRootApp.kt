@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.*
+import com.nautilus.compose.theme.LocalStudyReadingStyle
+import com.nautilus.compose.theme.readingStyle
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -134,7 +136,7 @@ fun NautilusRootApp(
 
                 // Children install their own handlers for sheets, record details and settings subpages.
                 BackHandler(tab != DockTab.Home && room == null && settings == null && map == null && record == null && discussion == null) { tab = DockTab.Home }
-                CompositionLocalProvider(com.nautilus.compose.room.LocalAppControl provides settingsControl, LocalPreviews provides remember(gateway) { PagePreviews(gateway, scope) },
+                CompositionLocalProvider(LocalStudyReadingStyle provides session.readingStyle(), com.nautilus.compose.room.LocalAppControl provides settingsControl, LocalPreviews provides remember(gateway) { PagePreviews(gateway, scope) },
                     LocalGateway provides gateway, LocalFiles provides files, LocalVoice provides voice) {
                     ShellMedia(ready, host, browser, clipboard, export) {
                         Box(Modifier.fillMaxSize()) {

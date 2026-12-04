@@ -1,5 +1,7 @@
 package com.nautilus.compose
 
+import com.nautilus.compose.theme.LocalStudyReadingStyle
+import com.nautilus.compose.theme.readingStyle
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -75,7 +77,7 @@ internal fun NativeRoomPanel(request: NativeRoomRequest, initialMessage: String?
             val holder = rememberSaveableStateHolder()
             if (visible) holder.SaveableStateProvider("room") {
                 val clipboard = LocalClipboard.current
-                CompositionLocalProvider(LocalPictureRoom provides model) {
+                CompositionLocalProvider(LocalStudyReadingStyle provides session.readingStyle(), LocalPictureRoom provides model) {
                     StudyRoomScreen(model, session, source.detail, current.messageId, ::navigate, ::close,
                         openProviders = { model.flushDraft(); openProviders() },
                         copy = { clipboard.copyText("学习室", it) })
