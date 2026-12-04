@@ -1,6 +1,8 @@
 package com.nautilus.compose.ports
 
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+import kotlin.math.roundToInt
 
 data class HostSessionSnapshot(
     val origin: String,
@@ -16,7 +18,19 @@ data class HostSessionSnapshot(
     val readingFontSizeSp: Float = 16f,
     val readingTrackSp: Float = 0f,
     val readingLineHeight: Float = 1.78f,
+    val immersiveMode: Boolean = false,
 )
+
+fun HostSessionSnapshot.withAppearancePreferences(values: JSONObject?): HostSessionSnapshot {
+    fun value(name: String, fallback: Float, min: Float, max: Float): Float =
+        values?.optDouble(name)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: fallback
+    return copy(
+        immersiveMode = values?.optBoolean("immersiveMode", false) ?: false,
+        composerGlow = values?.optString("glow")?.takeIf { it in setOf("G3", "G1", "off") } ?: "G3",
+        composerGlassAlpha = (100f - value("transparency", 78f, 45f, 92f)) / 100f,
+        composerGlassBlurDp = (2f + value("frost", 35f, 0f, 100f) / 5f).roundToInt().toFloat(),
+        deleteSpeed = value("deleteSpeed", 1.5f, .5f, 3f)).withReadingPreferences { values?.optString(it) }
+}
 
 fun HostSessionSnapshot.withReadingPreferences(value: (String) -> String?): HostSessionSnapshot {
     fun number(key: String, default: Float, range: ClosedFloatingPointRange<Float>) =

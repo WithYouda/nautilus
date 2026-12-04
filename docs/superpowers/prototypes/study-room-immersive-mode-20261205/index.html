@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 学习室沉浸简洁模式预览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 19 10 5' stroke='%23d73520' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M14 19 18 5' stroke='%2325557a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  @font-face {
+    font-family: "Study Serif";
+    src: url("/frontend/public/reading-fonts/serif.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
+  }
+
+  :root {
+    --page-bg: #eef2f6;
+    --page-card: #ffffff;
+    --page-ink: #182530;
+    --page-muted: #5f7486;
+    --page-line: rgba(24, 37, 48, 0.1);
+    --ui-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    --read-serif: "Study Serif", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+    --ui-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body[data-theme="night"] {
+    --page-bg: #080d14;
+    --page-card: #111a26;
+    --page-ink: #eef3f8;
+    --page-muted: #93a7b9;
+    --page-line: rgba(255, 255, 255, 0.1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: var(--page-bg);
+    color: var(--page-ink);
+    font-family: var(--ui-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  /* ── Top Workbench Controls ── */
+  .wb-bar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: color-mix(in srgb, var(--page-card) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--page-line);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .wb-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .wb-title .slash-r {
+    display: inline-block;
+    width: 3px;
+    height: 15px;
+    background: #d73520;
+    transform: skewX(-18deg);
+  }
+  .wb-title .slash-b {
+    display: inline-block;
+    width: 2.2px;
+    height: 15px;
+    background: #25557a;
+    transform: skewX(-18deg);
+  }
+  .wb-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--page-muted);
+    padding-left: 10px;
+    border-left: 1px solid var(--page-line);
+  }
+  .wb-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .wb-btn {
+    appearance: none;
+    border: 1px solid var(--page-line);
+    background: var(--page-card);
+    color: var(--page-ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 150ms ease;
+  }
+  .wb-btn:hover { border-color: rgba(37, 85, 122, 0.45); }
+  .wb-btn.active {
+    background: #25557a;
+    border-color: #25557a;
+    color: #fff;
+  }
+  body[data-theme="night"] .wb-btn.active {
+    background: #8fc6eb;
+    border-color: #8fc6eb;
+    color: #0f1722;
+  }
+
+  /* ── Stage Layout ── */
+  .stage {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 20px 44px;
+    display: grid;
+    grid-template-columns: 413px minmax(300px, 1fr);
+    gap: 32px;
+    align-items: start;
+    justify-content: center;
+  }
+  @media (max-width: 880px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  /* ── Side Guide Panel ── */
+  .guide-card {
+    background: var(--page-card);
+    border: 1px solid var(--page-line);
+    border-radius: 16px;
+    padding: 22px 24px;
+    box-shadow: 0 8px 28px rgba(15, 25, 38, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .guide-card h2 { margin: 0; font-size: 19px; font-weight: 800; }
+  .guide-desc { margin: 0; font-size: 13.5px; line-height: 1.72; color: var(--page-muted); }
+  .guide-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+  }
+  .guide-steps li {
+    display: grid;
+    grid-template-columns: 22px 1fr;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(37, 85, 122, 0.12);
+    color: #25557a;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+  }
+  body[data-theme="night"] .step-num {
+    background: rgba(143, 198, 235, 0.16);
+    color: #8fc6eb;
+  }
+  .quick-demos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--page-line);
+  }
+  .quick-demos-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--page-muted);
+    letter-spacing: 0.04em;
+  }
+  .quick-demo-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .demo-chip {
+    appearance: none;
+    border: 1px solid var(--page-line);
+    background: color-mix(in srgb, var(--page-bg) 55%, var(--page-card));
+    color: var(--page-ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+  .demo-chip:hover { border-color: #25557a; color: #25557a; }
+  .demo-chip.em {
+    border-color: rgba(215, 53, 32, 0.32);
+    background: rgba(215, 53, 32, 0.08);
+    color: #c72d1a;
+  }
+  body[data-theme="night"] .demo-chip:hover { border-color: #8fc6eb; color: #8fc6eb; }
+  body[data-theme="night"] .demo-chip.em {
+    border-color: rgba(255, 138, 118, 0.35);
+    background: rgba(255, 138, 118, 0.14);
+    color: #ff9c8a;
+  }
+  .state-readout {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, #25557a 7%, var(--page-card));
+    border: 1px solid color-mix(in srgb, #25557a 18%, transparent);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .state-readout b { color: #25557a; }
+  body[data-theme="night"] .state-readout b { color: #8fc6eb; }
+
+  /* ══════════════════════════════════════════════════
+     PHONE FRAME (393x873, EXACT CURRENT v98 STYLING)
+     ══════════════════════════════════════════════════ */
+  .phone-bezel {
+    width: 413px;
+    padding: 10px;
+    border-radius: 50px;
+    background: linear-gradient(155deg, #272e38, #12161d 55%, #1d232c);
+    box-shadow:
+      0 26px 64px rgba(8, 15, 26, 0.25),
+      0 6px 18px rgba(8, 15, 26, 0.14),
+      inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  }
+
+  .phone {
+    width: 393px;
+    height: 873px;
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --card-elevated: #ffffff;
+    --ink: #182530;
+    --ink-secondary: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --blue: #25557a;
+    --red: #d73520;
+    --bubble-bg: #ffffff;
+    --bubble-border: rgba(37, 85, 122, 0.09);
+    --bubble-shadow: 0 8px 22px rgba(22, 42, 64, 0.075), 0 1px 3px rgba(22, 42, 64, 0.04);
+    --bubble-plate: linear-gradient(130deg, rgba(239, 68, 45, 0.16), rgba(120, 134, 196, 0.18) 52%, rgba(37, 85, 122, 0.22));
+    --proc-border: #e1e8eb;
+    --scrim-bg: rgba(15, 27, 40, 0.18);
+    --lift-bg: #ffffff;
+    --lift-border: rgba(37, 85, 122, 0.11);
+    --lift-shadow: 0 20px 52px rgba(16, 34, 54, 0.16), 0 4px 14px rgba(16, 34, 54, 0.07);
+    --dock-pill-bg: rgba(255, 255, 255, 0.96);
+    --dock-pill-border: rgba(37, 85, 122, 0.12);
+    --dock-pill-shadow: 0 10px 28px rgba(16, 34, 54, 0.14), 0 2px 6px rgba(16, 34, 54, 0.06);
+
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ui-sans);
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  .phone[data-theme="night"] {
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --card-elevated: #1c2a3c;
+    --ink: #eef3f8;
+    --ink-secondary: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --bubble-bg: #1c2a3c;
+    --bubble-border: rgba(255, 255, 255, 0.14);
+    --bubble-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
+    --bubble-plate: linear-gradient(130deg, rgba(239, 68, 45, 0.36), rgba(120, 134, 196, 0.34) 52%, rgba(124, 186, 232, 0.35));
+    --proc-border: rgba(255, 255, 255, 0.13);
+    --scrim-bg: rgba(4, 8, 14, 0.56);
+    --lift-bg: #162232;
+    --lift-border: rgba(255, 255, 255, 0.15);
+    --lift-shadow: 0 24px 60px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.38);
+    --dock-pill-bg: rgba(24, 36, 52, 0.96);
+    --dock-pill-border: rgba(255, 255, 255, 0.15);
+    --dock-pill-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Hide scrollbars everywhere inside phone */
+  .room-scroll, .settings-scroll, .drawer-body, .imm-think-scroll, .ai-prose-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .room-scroll::-webkit-scrollbar,
+  .settings-scroll::-webkit-scrollbar,
+  .drawer-body::-webkit-scrollbar,
+  .imm-think-scroll::-webkit-scrollbar,
+  .ai-prose-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  /* System status bar & bottom indicator */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    padding: 12px 26px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    z-index: 45;
+    pointer-events: none;
+  }
+  .status-cam {
+    position: absolute;
+    left: 50%;
+    top: 13px;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #070a0f;
+  }
+  .status-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    opacity: 0.85;
+  }
+  .home-pill {
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    transform: translateX(-50%);
+    width: 124px;
+    height: 4.5px;
+    border-radius: 99px;
+    background: var(--ink);
+    opacity: 0.25;
+    z-index: 55;
+    pointer-events: none;
+  }
+
+  /* ── Exact v98 Study Room Top Bar ── */
+  .room-topbar {
+    position: absolute;
+    top: 44px;
+    left: 0;
+    right: 0;
+    height: 52px;
+    padding: 0 8px;
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 30;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, filter 260ms ease;
+  }
+  .phone.header-hidden .room-topbar {
+    transform: translate3d(0, -118%, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .phone.has-awakened .room-topbar {
+    opacity: 0.26;
+    filter: blur(1.8px);
+    pointer-events: none;
+  }
+  .tb-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    justify-self: center;
+  }
+  .tb-btn:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .tb-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+    transition: transform 220ms ease;
+  }
+  .phone.header-hidden .tb-title { transform: scale(0.92); }
+  .tb-slash-r {
+    width: 3px;
+    height: 17px;
+    background: var(--red);
+    transform: skewX(-18deg);
+    flex: none;
+  }
+  .tb-slash-b {
+    width: 2.2px;
+    height: 17px;
+    background: var(--blue);
+    transform: skewX(-18deg);
+    flex: none;
+  }
+  .tb-title span {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Overflow Menu */
+  .room-menu-pop {
+    position: absolute;
+    top: 94px;
+    right: 12px;
+    width: 204px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(15, 28, 44, 0.16);
+    padding: 5px;
+    z-index: 44;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .phone.menu-open .room-menu-pop { display: flex; }
+  .menu-item {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 9px 11px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .menu-item:hover { background: var(--surface); }
+  .menu-sep { height: 1px; background: var(--line); margin: 3px 6px; }
+
+  .n-switch {
+    width: 34px;
+    height: 19px;
+    border-radius: 99px;
+    background: var(--line);
+    position: relative;
+    transition: background 180ms ease;
+    flex: none;
+  }
+  .n-switch::after {
+    content: "";
+    position: absolute;
+    top: 2.5px;
+    left: 2.5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .n-switch.on { background: var(--blue); }
+  .n-switch.on::after { transform: translateX(15px); }
+
+  /* ── Message Stream ── */
+  .room-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 104px 14px 142px;
+    position: relative;
+  }
+  /* Prevent background list from scrolling while an answer is lifted in focus */
+  .phone.has-awakened .room-scroll {
+    overflow: hidden;
+  }
+
+  /* Focus backdrop scrim */
+  .focus-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim-bg);
+    backdrop-filter: blur(2.8px);
+    -webkit-backdrop-filter: blur(2.8px);
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone.has-awakened .focus-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Turn blocks */
+  .msg-turn {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 18px;
+    position: relative;
+  }
+
+  /* Exact v98 User Message Bubble */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 14px;
+    transition: opacity 260ms ease, filter 260ms ease;
+  }
+  .phone.has-awakened .user-row {
+    opacity: 0.32;
+    filter: blur(1.4px);
+    pointer-events: none;
+  }
+  .user-bubble-wrap {
+    max-width: 84%;
+    padding: 0 5px 5px 0;
+    position: relative;
+  }
+  .user-bubble-wrap::before {
+    content: "";
+    position: absolute;
+    inset: 5px 0 0 5px;
+    border-radius: 3px;
+    background: var(--bubble-plate);
+    pointer-events: none;
+  }
+  .user-bubble {
+    position: relative;
+    z-index: 1;
+    background: var(--bubble-bg);
+    border: 1px solid var(--bubble-border);
+    border-radius: 3px;
+    box-shadow: var(--bubble-shadow);
+    padding: 12px 16px;
+    font-family: var(--read-serif);
+    font-size: 16px;
+    line-height: 1.78;
+    color: var(--ink);
+  }
+
+  /* ══════════════════════════════════════════════════
+     ASSISTANT ANSWER — VIEWPORT-PROTECTED ELEVATION
+     ══════════════════════════════════════════════════ */
+  /* Keep resting slot height locked when awakened so scrollTop never clamps */
+  .ai-slot {
+    position: relative;
+  }
+  .ai-wrap {
+    position: relative;
+    z-index: 1;
+    border-radius: 14px;
+    --lift-shift: 0px;
+    transform: translate3d(0, var(--lift-shift), 0) scale(1);
+    transition:
+      transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease,
+      filter 260ms ease;
+  }
+
+  .phone.has-awakened .ai-wrap:not(.is-awakened) {
+    opacity: 0.28;
+    filter: blur(1.5px);
+    pointer-events: none;
+  }
+
+  /* Awakened answer lifts cleanly above scrim AND smoothly shifts up/down via --lift-shift so it NEVER gets pushed off-screen! */
+  .ai-wrap.is-awakened {
+    z-index: 36;
+    transform: translate3d(0, calc(var(--lift-shift) - 2px), 0) scale(1.012);
+  }
+
+  .ai-sheet {
+    border-radius: 14px;
+    padding: 2px 0;
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    transition:
+      background 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 280ms ease,
+      box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .ai-wrap.is-awakened .ai-sheet {
+    background: var(--lift-bg);
+    border-color: var(--lift-border);
+    box-shadow: var(--lift-shadow);
+    padding: 14px 15px 14px;
+    margin: 0 -4px;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+  }
+  .ai-wrap.is-awakened .ai-sheet ::selection {
+    background: color-mix(in srgb, var(--blue) 24%, transparent);
+    color: var(--ink);
+  }
+
+  /* Standard Mode Thinking Card (hidden in Immersive Mode) */
+  .std-proc-slot { margin-bottom: 10px; }
+  .phone[data-immersive="true"] .std-proc-slot { display: none; }
+
+  /* ── Immersive Mode: Top-Sliding Thinking Drawer WITH FIXED MAX SCROLL RANGE ── */
+  .imm-think-fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease,
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin-bottom 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    margin-bottom: 0;
+    pointer-events: none;
+  }
+  .imm-think-fold > .imm-think-inner {
+    overflow: hidden;
+  }
+  .ai-wrap.is-awakened.think-open .imm-think-fold {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: translateY(0);
+    margin-bottom: 12px;
+    pointer-events: auto;
+  }
+
+  .imm-think-card {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--proc-border);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Fixed max height for thinking content with internal vertical scroll + soft overflow hint */
+  .imm-think-scroll-wrap {
+    position: relative;
+    border-top: 1px solid var(--line);
+  }
+  .imm-think-scroll {
+    max-height: 205px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 9px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .scroll-fade-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 28px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  .imm-think-scroll-wrap .scroll-fade-bottom {
+    background: linear-gradient(180deg, transparent, var(--surface) 92%);
+  }
+  .ai-prose-wrap .scroll-fade-bottom {
+    background: linear-gradient(180deg, transparent, var(--lift-bg) 92%);
+  }
+  .scroll-fade-bottom.show { opacity: 1; }
+
+  /* ── Answer Prose WITH FIXED MAX SCROLL RANGE WHEN AWAKENED ── */
+  .ai-prose-wrap {
+    position: relative;
+  }
+  .ai-prose-scroll {
+    max-height: none;
+    overflow-y: visible;
+    transition: max-height 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* When awakened & thinking closed: bounded to 500px so dock never leaves viewport */
+  .ai-wrap.is-awakened .ai-prose-scroll {
+    max-height: 495px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* When awakened & thinking open: bounded to 335px so (thinking <=245px + prose <=335px + dock ~68px) fits 100% inside 873px! */
+  .ai-wrap.is-awakened.think-open .ai-prose-scroll {
+    max-height: 335px;
+  }
+
+  /* Shared RikkaHub Thinking Timeline (Exact v98) */
+  .proc-card {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: 100%;
+    border-radius: 8px;
+    background: var(--card);
+    border: 1px solid var(--proc-border);
+    box-shadow: 0 2px 8px rgba(20, 38, 54, 0.06);
+    overflow: hidden;
+  }
+  .proc-card.is-open { width: 100%; display: flex; }
+  .proc-head {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--ui-sans);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    width: 100%;
+    cursor: pointer;
+    text-align: left;
+  }
+  .proc-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .proc-dur {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .proc-chev { color: var(--muted); display: grid; place-items: center; transition: transform 240ms ease; }
+  .proc-card.is-open .proc-chev { transform: rotate(180deg); }
+  .proc-body {
+    display: none;
+    padding: 8px 12px 12px;
+    border-top: 1px solid var(--line);
+    flex-direction: column;
+    gap: 10px;
+  }
+  .proc-card.is-open .proc-body { display: flex; }
+
+  .tl-step {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 9px;
+    align-items: stretch;
+  }
+  .tl-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 2px;
+    gap: 6px;
+  }
+  .tl-ic { width: 15px; height: 15px; color: var(--blue); display: grid; place-items: center; flex: none; }
+  .tl-line { width: 1.5px; flex: 1; min-height: 14px; background: var(--line); border-radius: 2px; }
+  .tl-step:last-child .tl-line { display: none; }
+  .tl-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    margin-bottom: 3px;
+  }
+  .tl-head small { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .tl-prose {
+    font-family: var(--read-serif);
+    font-size: 13.5px;
+    line-height: 1.66;
+    color: var(--ink-secondary);
+  }
+  .tl-tool-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--blue) 7%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--blue) 16%, transparent);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .tl-tool-row small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* ── Assistant Prose ── */
+  .ai-prose {
+    font-family: var(--read-serif);
+    font-size: 16px;
+    line-height: 1.78;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ai-prose p { margin: 0; }
+  .ai-prose strong { font-weight: 700; color: var(--ink); }
+  .formula-box {
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 11px 12px;
+    display: flex;
+    justify-content: center;
+    font-family: "Times New Roman", var(--read-serif);
+    font-size: 18px;
+    font-style: italic;
+    color: var(--ink);
+  }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 14.5px;
+    line-height: 1.15;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .frac span:first-child { border-bottom: 1.2px solid currentColor; padding: 0 4px 2px; }
+  .frac span:last-child { padding: 2px 4px 0; }
+
+  /* Standard Mode Bottom Actions */
+  .std-actions { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
+  .phone[data-immersive="true"] .std-actions { display: none; }
+  .std-act-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--blue);
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .std-act-btn:hover { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+
+  /* ── Immersive Mode: Centered, Widely-Spaced Action Bar ── */
+  .imm-dock-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+    transition:
+      grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin-top 260ms ease;
+    margin-top: 0;
+    pointer-events: none;
+    user-select: none;
+  }
+  .imm-dock-wrap > .imm-dock-inner {
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    padding: 4px 0 6px;
+  }
+  .ai-wrap.is-awakened .imm-dock-wrap {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    margin-top: 10px;
+    pointer-events: auto;
+  }
+
+  .imm-dock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: var(--dock-pill-bg);
+    border: 1px solid var(--dock-pill-border);
+    box-shadow: var(--dock-pill-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .imm-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--blue);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease, transform 140ms ease;
+  }
+  .imm-btn:hover { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  .imm-btn:active { transform: scale(0.9); }
+  .imm-btn.is-think-active {
+    background: var(--blue);
+    color: #ffffff;
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--blue) 36%, transparent);
+  }
+  .phone[data-theme="night"] .imm-btn.is-think-active { color: #0f1722; }
+  .imm-btn.copied { background: rgba(21, 128, 61, 0.14); color: #15803d; }
+  .phone[data-theme="night"] .imm-btn.copied { background: rgba(74, 222, 128, 0.18); color: #86efac; }
+
+  /* Toast */
+  .room-toast {
+    position: absolute;
+    left: 50%;
+    top: 102px;
+    transform: translateX(-50%) translateY(-8px);
+    background: color-mix(in srgb, var(--ink) 90%, transparent);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 999px;
+    z-index: 52;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 200ms ease;
+    white-space: nowrap;
+  }
+  .room-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Bottom Composer */
+  .composer-slot {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 14px;
+    z-index: 30;
+    transition: opacity 260ms ease, filter 260ms ease;
+  }
+  .phone.has-awakened .composer-slot {
+    opacity: 0.25;
+    filter: blur(1.8px);
+    pointer-events: none;
+  }
+  .composer-box {
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--card) 92%, var(--surface));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--line);
+    box-shadow: 0 6px 24px rgba(18, 36, 54, 0.08);
+    padding: 13px 13px 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .composer-ph { font-size: 15px; color: var(--muted); }
+  .composer-row { display: flex; align-items: center; justify-content: space-between; }
+  .composer-left, .composer-right { display: flex; align-items: center; gap: 8px; }
+  .c-circle {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: color-mix(in srgb, var(--blue) 10%, transparent);
+    color: var(--blue); display: grid; place-items: center;
+  }
+  .c-plain { width: 32px; height: 32px; color: var(--ink-secondary); display: grid; place-items: center; }
+  .c-send {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: color-mix(in srgb, var(--blue) 52%, var(--muted));
+    color: #fff; display: grid; place-items: center;
+  }
+
+  /* Receipt Popover */
+  .receipt-pop {
+    position: absolute;
+    left: 50%;
+    bottom: 92px;
+    transform: translateX(-50%) scale(0.95);
+    width: 244px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(14, 28, 44, 0.22);
+    padding: 11px 14px;
+    z-index: 54;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 200ms ease;
+    font-size: 12px;
+  }
+  .receipt-pop.show { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+  .receipt-row { display: flex; justify-content: space-between; padding: 4px 0; color: var(--muted); }
+  .receipt-row b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Half-Screen Tool Drawer */
+  .tool-scrim {
+    position: absolute; inset: 0;
+    background: rgba(8, 14, 22, 0.42);
+    z-index: 56; opacity: 0; pointer-events: none;
+    transition: opacity 200ms ease;
+    display: flex; align-items: flex-end;
+  }
+  .tool-scrim.open { opacity: 1; pointer-events: auto; }
+  .tool-sheet {
+    width: 100%; max-height: 52%;
+    background: var(--card); border-radius: 20px 20px 0 0;
+    padding: 10px 16px 26px;
+    transform: translateY(100%);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .tool-scrim.open .tool-sheet { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 99px; background: var(--line); margin: 0 auto; }
+  .drawer-body { overflow-y: auto; display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; }
+  .drawer-sec { padding: 9px 11px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+  .drawer-sec small { display: block; color: var(--muted); margin-bottom: 3px; font-size: 11px; }
+
+  /* Related Settings Page */
+  .settings-view {
+    position: absolute; inset: 0; background: var(--bg);
+    z-index: 42; display: none; flex-direction: column;
+  }
+  .phone[data-screen="settings"] .settings-view { display: flex; }
+  .settings-head {
+    margin-top: 44px; height: 52px; padding: 0 8px;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings-head h3 { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .settings-scroll { flex: 1; overflow-y: auto; padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+  .set-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .set-row {
+    padding: 13px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  .set-row:last-child { border-bottom: 0; }
+  .set-row-title { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .set-row-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+  .set-row-val { font-size: 13px; color: var(--muted); }
+  .set-highlight { background: color-mix(in srgb, var(--blue) 6%, var(--card)); }
+
+  .ic { width: 18px; height: 18px; display: block; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ic.sm { width: 15px; height: 15px; }
+  .ic.lg { width: 20px; height: 20px; }
+</style>
+</head>
+<body data-theme="day">
+
+<header class="wb-bar">
+  <div class="wb-title">
+    <span class="slash-r"></span>
+    <span>学习室 · 沉浸简洁模式（含防挤出保护与定高滚动）</span>
+    <span class="slash-b"></span>
+    <span class="wb-sub">底部回答展开自动整体上移 · 长思考与长正文各自定高可滑</span>
+  </div>
+  <div class="wb-actions">
+    <button class="wb-btn active" id="btnImmersive">沉浸简洁模式：开</button>
+    <button class="wb-btn" id="btnPage">查看牵涉页（外观设置）</button>
+    <button class="wb-btn" id="btnTheme">黑夜模式</button>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="phone-bezel">
+    <div class="phone" id="phone" data-theme="day" data-immersive="true" data-screen="room">
+      <div class="status-bar">
+        <span>00:52</span>
+        <div class="status-cam"></div>
+        <div class="status-right">
+          <svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="0.8"/><rect x="9" y="2" width="3" height="10" rx="0.8"/><rect x="13.5" y="0" width="2.5" height="12" rx="0.8" opacity="0.35"/></svg>
+          <svg width="19" height="11" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="17" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/><rect x="3" y="3" width="12" height="6" rx="1" fill="currentColor"/><path d="M20 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+      <!-- Exact v98 Room Top Bar -->
+      <header class="room-topbar">
+        <button class="tb-btn" aria-label="返回">
+          <svg class="ic lg" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </button>
+        <div class="tb-title">
+          <span class="tb-slash-r"></span>
+          <span>怎样理解瞬时速度？</span>
+          <span class="tb-slash-b"></span>
+        </div>
+        <button class="tb-btn" id="btnRoomMenu" aria-label="更多">
+          <svg class="ic lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </header>
+
+      <!-- Overflow Menu -->
+      <div class="room-menu-pop" id="roomMenuPop">
+        <button class="menu-item" id="menuToggleImmersive">
+          <span>沉浸简洁模式</span>
+          <span class="n-switch on" id="menuSwitch"></span>
+        </button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" onclick="showToast('打开分支图')"><span>分支图</span></button>
+        <button class="menu-item" onclick="showToast('已刷新对话')"><span>刷新对话</span></button>
+      </div>
+
+      <!-- Focus Scrim -->
+      <div class="focus-scrim" id="focusScrim"></div>
+
+      <!-- Message Stream -->
+      <div class="room-scroll" id="roomScroll">
+        <!-- Turn 1 (Top Answer) -->
+        <div class="msg-turn">
+          <div class="user-row">
+            <div class="user-bubble-wrap">
+              <div class="user-bubble">怎样理解瞬时速度？</div>
+            </div>
+          </div>
+
+          <div class="ai-wrap" data-answer="1">
+            <div class="ai-sheet">
+              <div class="std-proc-slot">
+                <div class="proc-card" data-std-proc>
+                  <button class="proc-head" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                    <span class="proc-title">思考了</span>
+                    <span class="proc-dur">17.3 秒</span>
+                    <span class="proc-chev"><svg class="ic sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                  </button>
+                  <div class="proc-body">
+                    <div class="tl-step">
+                      <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                      <div>
+                        <div class="tl-head"><span>先建立日常直觉</span><small>9.4 秒</small></div>
+                        <div class="tl-prose">先把平均速度与瞬时速度对比清楚，用骑车看速度表做切入点，再把时间间隔逐步缩小引出极限直觉。</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="imm-think-fold">
+                <div class="imm-think-inner">
+                  <div class="imm-think-card">
+                    <div class="proc-head" style="cursor:default">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                      <span class="proc-title">思考过程</span>
+                      <span class="proc-dur">17.3 秒</span>
+                    </div>
+                    <div class="imm-think-scroll-wrap">
+                      <div class="imm-think-scroll">
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>先建立日常直觉</span><small>9.4 秒</small></div>
+                            <div class="tl-prose">先把平均速度与瞬时速度对比清楚，用骑车看速度表做切入点，再把时间间隔逐步缩小引出极限直觉。</div>
+                          </div>
+                        </div>
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>检索课程讲义</span><small>1.6 秒</small></div>
+                            <div class="tl-tool-row" data-open-tool><span>检索「运动学 · 瞬时速度定义」</span><small>1.6 秒 ›</small></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="scroll-fade-bottom"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ai-prose-wrap">
+                <div class="ai-prose-scroll">
+                  <div class="ai-prose">
+                    <p>平均速度看一段路，瞬时速度看一个时刻。</p>
+                    <p>骑车经过路口时，车上的速度表显示的是<strong>此刻的速度</strong>。如果只知道全程的距离和用时，就只能算出全程的平均速度。</p>
+                    <div class="formula-box">
+                      <span>v(t) = lim<sub>Δt→0</sub></span>
+                      <span class="frac"><span>Δs</span><span>Δt</span></span>
+                    </div>
+                    <p>时间间隔越短，这一小段路的平均速度就越接近那个时刻的瞬时速度。</p>
+                  </div>
+                </div>
+                <div class="scroll-fade-bottom"></div>
+              </div>
+
+              <div class="std-actions">
+                <button class="std-act-btn" onclick="showToast('已复制回答')"><svg class="ic sm" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('重新生成回答')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('从此处创建分支')"><svg class="ic sm" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                <button class="std-act-btn" data-open-receipt><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('资料范围与来源')"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+
+            <div class="imm-dock-wrap">
+              <div class="imm-dock-inner">
+                <div class="imm-dock">
+                  <button class="imm-btn" data-toggle-think title="展开思考过程" aria-label="思考展示"><svg class="ic" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></button>
+                  <button class="imm-btn" data-copy-ans title="复制全文" aria-label="复制全文"><svg class="ic" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                  <button class="imm-btn" title="重新生成" aria-label="重新生成" onclick="showToast('重新生成回答')"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                  <button class="imm-btn" title="创建分支" aria-label="创建分支" onclick="showToast('从此处创建分支')"><svg class="ic" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                  <button class="imm-btn" title="回答信息" aria-label="回答信息" data-open-receipt><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                  <button class="imm-btn" title="更多" aria-label="更多" onclick="showToast('资料范围与来源')"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Turn 2 (Bottom-of-Viewport Short Answer — tests upward shift protection!) -->
+        <div class="msg-turn">
+          <div class="user-row">
+            <div class="user-bubble-wrap">
+              <div class="user-bubble">为什么速度表显示的是瞬时速度，而不是平均速度？</div>
+            </div>
+          </div>
+
+          <div class="ai-wrap" data-answer="2">
+            <div class="ai-sheet">
+              <div class="std-proc-slot">
+                <div class="proc-card" data-std-proc>
+                  <button class="proc-head" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                    <span class="proc-title">思考了</span>
+                    <span class="proc-dur">14.5 秒</span>
+                    <span class="proc-chev"><svg class="ic sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                  </button>
+                  <div class="proc-body">
+                    <div class="tl-step">
+                      <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                      <div>
+                        <div class="tl-head"><span>从传感器采样窗口解释</span><small>14.5 秒</small></div>
+                        <div class="tl-prose">速度表测量极短时间（几十毫秒）内车轮转过的角度，因为窗口足够短，速度变化可忽略，所以读数近似等于瞬时速率。</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="imm-think-fold">
+                <div class="imm-think-inner">
+                  <div class="imm-think-card">
+                    <div class="proc-head" style="cursor:default">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                      <span class="proc-title">思考过程</span>
+                      <span class="proc-dur">14.5 秒</span>
+                    </div>
+                    <div class="imm-think-scroll-wrap">
+                      <div class="imm-think-scroll">
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>从传感器采样窗口解释</span><small>14.5 秒</small></div>
+                            <div class="tl-prose">速度表其实测量的是极短时间（几十毫秒）内车轮转过的角度，因为窗口足够短，速度变化可以忽略，所以读数近似等于瞬时速率。</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="scroll-fade-bottom"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ai-prose-wrap">
+                <div class="ai-prose-scroll">
+                  <div class="ai-prose">
+                    <p>严格来说，速度表测的是<strong>极短一瞬间的平均速率</strong>——车轮传感器每过几十毫秒就刷新一次转速。</p>
+                    <p>因为这段时间短到车速几乎来不及变化，表盘指针的实时跳动就代表了你当下这一刻的快慢，而不是从出发点算到现在的整趟平均值。</p>
+                  </div>
+                </div>
+                <div class="scroll-fade-bottom"></div>
+              </div>
+
+              <div class="std-actions">
+                <button class="std-act-btn" onclick="showToast('已复制回答')"><svg class="ic sm" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('重新生成回答')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('从此处创建分支')"><svg class="ic sm" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                <button class="std-act-btn" data-open-receipt><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('资料范围与来源')"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+
+            <div class="imm-dock-wrap">
+              <div class="imm-dock-inner">
+                <div class="imm-dock">
+                  <button class="imm-btn" data-toggle-think title="展开思考过程" aria-label="思考展示"><svg class="ic" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></button>
+                  <button class="imm-btn" data-copy-ans title="复制全文" aria-label="复制全文"><svg class="ic" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                  <button class="imm-btn" title="重新生成" aria-label="重新生成" onclick="showToast('重新生成回答')"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                  <button class="imm-btn" title="创建分支" aria-label="创建分支" onclick="showToast('从此处创建分支')"><svg class="ic" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                  <button class="imm-btn" title="回答信息" aria-label="回答信息" data-open-receipt><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                  <button class="imm-btn" title="更多" aria-label="更多" onclick="showToast('资料范围与来源')"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Turn 3 (Very Bottom + LONG Thinking + LONG Prose — tests bounded scrolling for BOTH!) -->
+        <div class="msg-turn">
+          <div class="user-row">
+            <div class="user-bubble-wrap">
+              <div class="user-bubble">能系统梳理一下「位移、平均速度、瞬时速度、加速度」四者在图像和微积分里的完整联系吗？</div>
+            </div>
+          </div>
+
+          <div class="ai-wrap" data-answer="3">
+            <div class="ai-sheet">
+              <div class="std-proc-slot">
+                <div class="proc-card" data-std-proc>
+                  <button class="proc-head" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                    <span class="proc-title">思考了</span>
+                    <span class="proc-dur">28.4 秒</span>
+                    <span class="proc-chev"><svg class="ic sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+                  </button>
+                  <div class="proc-body">
+                    <div class="tl-step">
+                      <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                      <div>
+                        <div class="tl-head"><span>拆解四层物理量关系</span><small>12.2 秒</small></div>
+                        <div class="tl-prose">要把高中物理的图像直觉和大学微积分的求导/积分串联起来，最核心的是「求斜率（导数）」与「求面积（积分）」两条互逆主线。</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="imm-think-fold">
+                <div class="imm-think-inner">
+                  <div class="imm-think-card">
+                    <div class="proc-head" style="cursor:default">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.5 18.5 10.5 5.5" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 18.5 17.5 5.5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/><rect x="10.2" y="10.2" width="3.6" height="3.6" transform="rotate(45 12 12)" fill="var(--red)"/></svg>
+                      <span class="proc-title">思考过程</span>
+                      <span class="proc-dur">28.4 秒</span>
+                    </div>
+                    <div class="imm-think-scroll-wrap">
+                      <div class="imm-think-scroll">
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>第一步：搭建主线框架</span><small>8.4 秒</small></div>
+                            <div class="tl-prose">先明确位置函数 x(t) 是源头：一次求导得到瞬时速度 v(t)，二次求导得到加速度 a(t)。反过来，v-t 图下面积是位移变化量，a-t 图下面积是速度变化量。</div>
+                          </div>
+                        </div>
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>第二步：核对常见易混点</span><small>3.1 秒</small></div>
+                            <div class="tl-tool-row" data-open-tool><span>检索「常见错题 · 速度为零时加速度是否必为零」</span><small>3.1 秒 ›</small></div>
+                          </div>
+                        </div>
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>第三步：补全图像与几何对应</span><small>9.8 秒</small></div>
+                            <div class="tl-prose">强调平均速度是 x-t 图上两点的割线斜率，而瞬时速度是某一点的切线斜率；再补充竖直上抛最高点「v = 0 但 a = -g」的经典反例，帮助学习者把状态量与变化率彻底分开。</div>
+                          </div>
+                        </div>
+                        <div class="tl-step">
+                          <div class="tl-rail"><span class="tl-ic"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span><span class="tl-line"></span></div>
+                          <div>
+                            <div class="tl-head"><span>第四步：检查表达简洁度</span><small>7.1 秒</small></div>
+                            <div class="tl-prose">分成「向下求导链」「向上积分链」「易错辨析」三段，每段控制在两三句话内，确保手机端读起来节奏轻快不冗长。</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="scroll-fade-bottom"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ai-prose-wrap">
+                <div class="ai-prose-scroll">
+                  <div class="ai-prose">
+                    <p>这四个概念其实站在同一条<strong>「求导 ↔ 积分」</strong>阶梯上，从图像看就是<strong>「看斜率 ↔ 看面积」</strong>：</p>
+                    <p><strong>1. 位移 x(t) → 平均速度 → 瞬时速度 v(t)</strong><br/>位移记录物体在每个时刻的位置。在 x–t 图像里，连接任意两点的<strong>割线斜率</strong>就是平均速度；把两点无限拉近，割线贴合成<strong>切线</strong>，切线斜率就是瞬时速度 v(t) = dx/dt。</p>
+                    <div class="formula-box">
+                      <span>x(t) &nbsp;→<sup>求导</sup>&nbsp; v(t) &nbsp;→<sup>求导</sup>&nbsp; a(t)</span>
+                    </div>
+                    <p><strong>2. 瞬时速度 v(t) → 加速度 a(t)</strong><br/>加速度衡量的不是「有多快」，而是「快慢变化得有多急」。在 v–t 图像里，曲线上每一点的切线斜率就是此刻的加速度 a(t) = dv/dt = d²x/dt²。</p>
+                    <p><strong>3. 反过来：面积就是累积（积分）</strong><br/>把方向倒过来，a–t 图像与时间轴围出的有向面积是<strong>速度变化量 Δv</strong>；v–t 图像与时间轴围出的有向面积则是<strong>位移 Δx</strong>。微积分基本定理保证了「斜率」和「面积」严格互逆。</p>
+                    <p><strong>4. 最常踩的坑：状态量 ≠ 变化率</strong><br/>把球竖直向上抛到最高点那一瞬间，瞬时速度 v = 0，但重力从未消失，加速度依然向下等于 g。记住：<strong>数值为零，不代表变化率为零</strong>。</p>
+                  </div>
+                </div>
+                <div class="scroll-fade-bottom"></div>
+              </div>
+
+              <div class="std-actions">
+                <button class="std-act-btn" onclick="showToast('已复制回答')"><svg class="ic sm" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('重新生成回答')"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('从此处创建分支')"><svg class="ic sm" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                <button class="std-act-btn" data-open-receipt><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                <button class="std-act-btn" onclick="showToast('资料范围与来源')"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+
+            <div class="imm-dock-wrap">
+              <div class="imm-dock-inner">
+                <div class="imm-dock">
+                  <button class="imm-btn" data-toggle-think title="展开思考过程" aria-label="思考展示"><svg class="ic" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg></button>
+                  <button class="imm-btn" data-copy-ans title="复制全文" aria-label="复制全文"><svg class="ic" viewBox="0 0 24 24"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                  <button class="imm-btn" title="重新生成" aria-label="重新生成" onclick="showToast('重新生成回答')"><svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+                  <button class="imm-btn" title="创建分支" aria-label="创建分支" onclick="showToast('从此处创建分支')"><svg class="ic" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+                  <button class="imm-btn" title="回答信息" aria-label="回答信息" data-open-receipt><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></button>
+                  <button class="imm-btn" title="更多" aria-label="更多" onclick="showToast('资料范围与来源')"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exact v98 Bottom Composer -->
+      <div class="composer-slot">
+        <div class="composer-box">
+          <div class="composer-ph">输入消息</div>
+          <div class="composer-row">
+            <div class="composer-left">
+              <span class="c-circle"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>
+              <span class="c-plain"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg></span>
+              <span class="c-plain"><svg class="ic" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+              <span class="c-plain"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span>
+            </div>
+            <div class="composer-right">
+              <span class="c-circle"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span>
+              <span class="c-send"><svg class="ic" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-toast" id="roomToast"></div>
+
+      <div class="receipt-pop" id="receiptPop">
+        <div class="receipt-row"><span>模型</span><b>DeepSeek R1</b></div>
+        <div class="receipt-row"><span>思考强度</span><b>高</b></div>
+        <div class="receipt-row"><span>输入（缓存）</span><b>1,240 (960)</b></div>
+        <div class="receipt-row"><span>输出</span><b>362</b></div>
+        <div class="receipt-row"><span>速度</span><b>38.4 字/秒</b></div>
+        <div class="receipt-row"><span>生成时长</span><b>28.4 秒</b></div>
+      </div>
+
+      <div class="tool-scrim" id="toolScrim">
+        <div class="tool-sheet" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <strong style="font-size:15px">资料检索</strong>
+            <span style="font-size:11.5px;font-weight:700;color:#15803d;background:rgba(21,128,61,0.12);padding:2px 8px;border-radius:99px">已完成 · 3.1 秒</span>
+          </div>
+          <div class="drawer-body">
+            <div class="drawer-sec">
+              <small>调用参数</small>
+              <code style="font-family:var(--ui-mono);font-size:11.5px">query: "常见错题 · 速度为零时加速度是否必为零"</code>
+            </div>
+            <div class="drawer-sec">
+              <small>执行结果</small>
+              <div>已匹配《高中物理必修一》：竖直上抛至最高点时 v = 0，但受力仍为 mg，故瞬时加速度 a = -g ≠ 0。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Related Page: Settings -->
+      <section class="settings-view" id="settingsView">
+        <div class="settings-head">
+          <button class="tb-btn" id="btnBackToRoom" aria-label="返回学习室">
+            <svg class="ic lg" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          </button>
+          <h3><span class="tb-slash-r"></span><span>主题与外观</span></h3>
+        </div>
+        <div class="settings-scroll">
+          <div class="set-card">
+            <div class="set-row set-highlight" id="setRowImmersive">
+              <div>
+                <div class="set-row-title">沉浸简洁模式</div>
+                <div class="set-row-sub">默认隐藏思考胶囊与回答操作按钮；双击回答浮起即可选字复制，并呼出居中操作栏与思考展开</div>
+              </div>
+              <span class="n-switch on" id="setSwitch"></span>
+            </div>
+            <div class="set-row">
+              <div><div class="set-row-title">阅读字形</div></div>
+              <span class="set-row-val">书卷衬线 ›</span>
+            </div>
+            <div class="set-row">
+              <div><div class="set-row-title">字体大小</div></div>
+              <span class="set-row-val">16.0</span>
+            </div>
+            <div class="set-row">
+              <div><div class="set-row-title">行间距</div></div>
+              <span class="set-row-val">1.78</span>
+            </div>
+            <div class="set-row">
+              <div><div class="set-row-title">思考光效</div></div>
+              <span class="set-row-val">流彩光晕 ›</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="home-pill"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Spec & Quick Demos -->
+  <aside class="guide-card">
+    <h2>已加上：防挤出整体上移 + 思考/正文双独立滚动窗</h2>
+    <p class="guide-desc">按你的要求补上了完整边界保护，你可以直接点下方红色按钮，或在左侧手机里滑到底部双击第 2 / 第 3 条回答实测：</p>
+    <ol class="guide-steps">
+      <li><span class="step-num">1</span><span><strong>底部展开防挤出（自动整体上移）</strong>：双击处于屏幕底部的回答、或再点击「思考展示」时，系统同帧计算「浮起卡片 + 底部居中操作栏」的展开总高度；只要会超出底部安全区，就通过平滑 GPU 位移把<strong>整个浮起体同步往上挪</strong>，绝不把正文或操作栏挤出屏幕（即便是列表最末一条也能平稳上移）。</span></li>
+      <li><span class="step-num">2</span><span><strong>思考过程固定显示范围（最大 205px）</strong>：短思考按自然高度紧凑展示；长思考超过 205px 后定高并在区域内<strong>独立上下滑动</strong>，底部带柔雾提示，滑到底自动消退。</span></li>
+      <li><span class="step-num">3</span><span><strong>正文固定显示范围（思考收起 495px / 思考展开 335px）</strong>：长回答超出上限后同样在正文区内<strong>独立上下滑动</strong>查看全部内容并随时选字复制，与上方思考区互不抢滑，保证底部居中控制栏永远完整留在视野内。</span></li>
+      <li><span class="step-num">4</span><span><strong>收起思考 / 点击外部无缝回位</strong>：关闭思考过程时整体平稳回落，点击外部虚化区时平滑落回原位并恢复列表滚动。</span></li>
+    </ol>
+
+    <div class="state-readout" id="stateReadout">
+      当前状态：<b>沉浸简洁模式（开启）</b> · 静谧阅读态 — 可双击第 2 条（底部回答）或滑到底部双击第 3 条（超长思考 + 超长正文）实测防挤出保护。
+    </div>
+
+    <div class="quick-demos">
+      <div class="quick-demos-label">一键实测边界保护场景</div>
+      <div class="quick-demo-row">
+        <button class="demo-chip em" id="demoBottomShift">底部回答（第 2 条）展开思考 · 整体上移</button>
+        <button class="demo-chip em" id="demoLongScroll">最末超长回答（第 3 条）· 双区定高可滑</button>
+        <button class="demo-chip" id="demoRest">回到静谧态</button>
+        <button class="demo-chip" id="demoStandard">对比普通模式</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+const phone = document.getElementById("phone");
+const scrollEl = document.getElementById("roomScroll");
+const scrim = document.getElementById("focusScrim");
+const receiptPop = document.getElementById("receiptPop");
+const toolScrim = document.getElementById("toolScrim");
+const toastEl = document.getElementById("roomToast");
+const readout = document.getElementById("stateReadout");
+
+const TOP_SAFE = 56;       // Below status bar
+const BOTTOM_SAFE = 846;   // Above home pill
+const THINK_MAX_H = 205;
+const PROSE_MAX_CLOSED = 495;
+const PROSE_MAX_OPEN = 335;
+
+let immersive = true;
+let awakened = null;
+let currentShift = 0;
+let toastTimer = null;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1500);
+}
+
+function updateScrollFades(wrap) {
+  if (!wrap) return;
+  const thinkScroll = wrap.querySelector(".imm-think-scroll");
+  const thinkFade = wrap.querySelector(".imm-think-scroll-wrap .scroll-fade-bottom");
+  if (thinkScroll && thinkFade) {
+    const canMore = thinkScroll.scrollHeight - thinkScroll.clientHeight - thinkScroll.scrollTop > 6;
+    thinkFade.classList.toggle("show", wrap.classList.contains("think-open") && canMore);
+  }
+  const proseScroll = wrap.querySelector(".ai-prose-scroll");
+  const proseFade = wrap.querySelector(".ai-prose-wrap .scroll-fade-bottom");
+  if (proseScroll && proseFade) {
+    const canMore = proseScroll.scrollHeight - proseScroll.clientHeight - proseScroll.scrollTop > 6;
+    proseFade.classList.toggle("show", wrap.classList.contains("is-awakened") && canMore);
+  }
+}
+
+/**
+ * Compute exact synchronous upward (or downward) GPU shift so that
+ * [lifted card + unfolded thinking + bounded prose + centered dock]
+ * NEVER gets pushed outside [TOP_SAFE, BOTTOM_SAFE], even at the very bottom of the list!
+ */
+function computeAndApplyShift(wrap, thinkOpen) {
+  const phoneRect = phone.getBoundingClientRect();
+  const wrapRect = wrap.getBoundingClientRect();
+  // Recover resting top coordinate before any previous --lift-shift
+  const restingTop = (wrapRect.top - phoneRect.top) - currentShift;
+
+  // Compute exact final projected height of (sheet + centered dock)
+  const thinkScroll = wrap.querySelector(".imm-think-scroll");
+  const proseInner = wrap.querySelector(".ai-prose");
+  const thinkNaturalBody = thinkScroll ? thinkScroll.scrollHeight : 0;
+  const thinkTotalH = thinkOpen ? (36 + Math.min(thinkNaturalBody, THINK_MAX_H) + 3 + 12) : 0;
+  const proseLimit = thinkOpen ? PROSE_MAX_OPEN : PROSE_MAX_CLOSED;
+  const proseTotalH = Math.min(proseInner ? proseInner.scrollHeight : 0, proseLimit);
+  const sheetPadding = 30;
+  const dockTotalH = 72;
+
+  const projectedHeight = thinkTotalH + proseTotalH + sheetPadding + dockTotalH;
+  const finalTop = Math.max(TOP_SAFE, Math.min(restingTop, BOTTOM_SAFE - projectedHeight));
+  const nextShift = finalTop - restingTop;
+
+  currentShift = Math.round(nextShift);
+  wrap.style.setProperty("--lift-shift", `${currentShift}px`);
+
+  // Refresh scroll overflow fade indicators once CSS height settles
+  setTimeout(() => updateScrollFades(wrap), 60);
+  setTimeout(() => updateScrollFades(wrap), 380);
+}
+
+function updateReadout() {
+  if (phone.dataset.screen === "settings") {
+    readout.innerHTML = `当前页面：<b>主题与外观（牵涉页）</b> · 沉浸简洁模式开关与学习室右上角菜单实时同步。`;
+    return;
+  }
+  if (!immersive) {
+    readout.innerHTML = `当前状态：<b>标准模式</b> · 保持当前 v98 正式样式。`;
+  } else if (!awakened) {
+    readout.innerHTML = `当前状态：<b>沉浸简洁模式（开启）</b> · 静谧阅读态 — 可双击第 2 条（底部）或滑到底部双击第 3 条（超长思考 + 超长正文）。`;
+  } else {
+    const id = awakened.dataset.answer;
+    const open = awakened.classList.contains("think-open");
+    const shiftTxt = currentShift < 0 ? `（防挤出保护已自动上移 <b>${Math.abs(currentShift)}px</b>）` : currentShift > 0 ? `（顶部安全区保护已下移 <b>${currentShift}px</b>）` : `（视口空间充裕，原位浮起）`;
+    readout.innerHTML = open
+      ? `当前状态：<b>第 ${id} 条已浮起 + 顶部思考已展开</b> ${shiftTxt} · 思考区（≤205px）与正文区（≤335px）超出均可独立上下滑动，底部居中按钮完整可见。`
+      : `当前状态：<b>第 ${id} 条已浮出唤起</b> ${shiftTxt} · 正文可直接划词复制，点最左侧星芒按钮展开顶部思考。`;
+  }
+}
+
+function dismissAwakened() {
+  if (!awakened) return;
+  const prev = awakened;
+  prev.classList.remove("is-awakened", "think-open");
+  prev.style.setProperty("--lift-shift", "0px");
+  prev.closest(".msg-turn").style.minHeight = "";
+  prev.querySelector("[data-toggle-think]")?.classList.remove("is-think-active");
+  prev.querySelectorAll(".scroll-fade-bottom").forEach(f => f.classList.remove("show"));
+  awakened = null;
+  currentShift = 0;
+  phone.classList.remove("has-awakened");
+  receiptPop.classList.remove("show");
+  window.getSelection()?.removeAllRanges();
+  updateReadout();
+}
+
+function awakenAnswer(wrap, openThink = false) {
+  if (!immersive) return;
+  if (awakened && awakened !== wrap) {
+    awakened.classList.remove("is-awakened", "think-open");
+    awakened.style.setProperty("--lift-shift", "0px");
+    awakened.closest(".msg-turn").style.minHeight = "";
+    awakened.querySelector("[data-toggle-think]")?.classList.remove("is-think-active");
+    currentShift = 0;
+  }
+  // Lock parent turn min-height BEFORE capping prose max-height so scrollTop stays 100% frozen!
+  const turnEl = wrap.closest(".msg-turn");
+  turnEl.style.minHeight = `${turnEl.offsetHeight}px`;
+
+  awakened = wrap;
+  phone.classList.remove("menu-open");
+  phone.classList.add("has-awakened");
+  wrap.classList.add("is-awakened");
+  wrap.classList.toggle("think-open", openThink);
+  wrap.querySelector("[data-toggle-think]")?.classList.toggle("is-think-active", openThink);
+  // Reset internal scroll positions on fresh open
+  const ts = wrap.querySelector(".imm-think-scroll");
+  const ps = wrap.querySelector(".ai-prose-scroll");
+  if (ts) ts.scrollTop = 0;
+  if (ps) ps.scrollTop = 0;
+
+  computeAndApplyShift(wrap, openThink);
+  updateReadout();
+}
+
+function setImmersive(on) {
+  immersive = on;
+  dismissAwakened();
+  phone.dataset.immersive = String(on);
+  document.getElementById("btnImmersive").classList.toggle("active", on);
+  document.getElementById("btnImmersive").textContent = on ? "沉浸简洁模式：开" : "沉浸简洁模式：关";
+  document.getElementById("menuSwitch").classList.toggle("on", on);
+  document.getElementById("setSwitch").classList.toggle("on", on);
+  updateReadout();
+}
+
+function setScreen(screen) {
+  phone.dataset.screen = screen;
+  phone.classList.remove("menu-open");
+  const isSet = screen === "settings";
+  document.getElementById("btnPage").classList.toggle("active", isSet);
+  document.getElementById("btnPage").textContent = isSet ? "返回学习室对话页" : "查看牵涉页（外观设置）";
+  updateReadout();
+}
+
+// Wire each answer
+document.querySelectorAll(".ai-wrap").forEach(wrap => {
+  const sheet = wrap.querySelector(".ai-sheet");
+  let lastTap = 0;
+
+  sheet.addEventListener("dblclick", e => {
+    if (!immersive) return;
+    if (e.target.closest("button, [data-open-tool]")) return;
+    if (!wrap.classList.contains("is-awakened")) {
+      window.getSelection()?.removeAllRanges();
+      awakenAnswer(wrap, false);
+    }
+  });
+
+  sheet.addEventListener("touchend", e => {
+    if (!immersive) return;
+    if (e.target.closest("button, [data-open-tool]")) return;
+    const now = Date.now();
+    if (now - lastTap < 300 && !wrap.classList.contains("is-awakened")) {
+      e.preventDefault();
+      awakenAnswer(wrap, false);
+    }
+    lastTap = now;
+  }, { passive: false });
+
+  // Thinking toggle -> recalculate upward shift synchronously!
+  const thinkBtn = wrap.querySelector("[data-toggle-think]");
+  thinkBtn.addEventListener("click", () => {
+    const opening = !wrap.classList.contains("think-open");
+    wrap.classList.toggle("think-open", opening);
+    thinkBtn.classList.toggle("is-think-active", opening);
+    receiptPop.classList.remove("show");
+    computeAndApplyShift(wrap, opening);
+    updateReadout();
+  });
+
+  // Internal bounded scroll fade updates
+  wrap.querySelector(".imm-think-scroll")?.addEventListener("scroll", () => updateScrollFades(wrap), { passive: true });
+  wrap.querySelector(".ai-prose-scroll")?.addEventListener("scroll", () => updateScrollFades(wrap), { passive: true });
+
+  // Copy button
+  const copyBtn = wrap.querySelector("[data-copy-ans]");
+  copyBtn.addEventListener("click", () => {
+    const sel = window.getSelection()?.toString().trim();
+    showToast(sel ? "已复制选中内容" : "已复制整段回答");
+    copyBtn.classList.add("copied");
+    setTimeout(() => copyBtn.classList.remove("copied"), 900);
+  });
+});
+
+// Standard mode thinking card toggle
+document.querySelectorAll("[data-std-proc] .proc-head").forEach(btn => {
+  btn.addEventListener("click", () => btn.closest("[data-std-proc]").classList.toggle("is-open"));
+});
+
+// Dismiss on scrim / outside click / Escape
+scrim.addEventListener("click", dismissAwakened);
+scrollEl.addEventListener("click", e => {
+  if (!awakened) return;
+  if (e.target.closest(".ai-wrap.is-awakened")) return;
+  dismissAwakened();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    dismissAwakened();
+    toolScrim.classList.remove("open");
+    receiptPop.classList.remove("show");
+  }
+});
+
+// Receipt & Tool drawer
+document.querySelectorAll("[data-open-receipt]").forEach(btn => {
+  btn.addEventListener("click", e => { e.stopPropagation(); receiptPop.classList.toggle("show"); });
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("#receiptPop, [data-open-receipt]")) receiptPop.classList.remove("show");
+  if (!e.target.closest("#roomMenuPop, #btnRoomMenu")) phone.classList.remove("menu-open");
+});
+document.querySelectorAll("[data-open-tool]").forEach(el => {
+  el.addEventListener("click", e => { e.stopPropagation(); toolScrim.classList.add("open"); });
+});
+toolScrim.addEventListener("click", () => toolScrim.classList.remove("open"));
+
+// Menu & Settings
+document.getElementById("btnRoomMenu").addEventListener("click", e => {
+  e.stopPropagation(); phone.classList.toggle("menu-open");
+});
+document.getElementById("menuToggleImmersive").addEventListener("click", () => {
+  setImmersive(!immersive);
+  phone.classList.remove("menu-open");
+  showToast(immersive ? "已开启沉浸简洁模式" : "已切回标准模式");
+});
+document.getElementById("setRowImmersive").addEventListener("click", () => setImmersive(!immersive));
+document.getElementById("btnBackToRoom").addEventListener("click", () => setScreen("room"));
+
+// Scroll-reactive header
+let lastTop = 0, dist = 0;
+scrollEl.addEventListener("scroll", () => {
+  if (awakened) return;
+  const next = Math.max(0, scrollEl.scrollTop);
+  const delta = next - lastTop;
+  lastTop = next;
+  if (next <= 4) { phone.classList.remove("header-hidden"); dist = 0; return; }
+  if (Math.abs(delta) < 0.5) return;
+  dist = Math.sign(delta) === Math.sign(dist) ? dist + delta : delta;
+  if (Math.abs(dist) >= 18) { phone.classList.toggle("header-hidden", dist > 0); dist = 0; }
+}, { passive: true });
+
+// Workbench controls
+document.getElementById("btnImmersive").addEventListener("click", () => setImmersive(!immersive));
+document.getElementById("btnPage").addEventListener("click", () => setScreen(phone.dataset.screen === "room" ? "settings" : "room"));
+document.getElementById("btnTheme").addEventListener("click", () => {
+  const next = phone.dataset.theme === "day" ? "night" : "day";
+  phone.dataset.theme = next;
+  document.body.dataset.theme = next;
+  document.getElementById("btnTheme").classList.toggle("active", next === "night");
+  document.getElementById("btnTheme").textContent = next === "night" ? "切换白天" : "黑夜模式";
+});
+
+// Quick Demo buttons
+document.getElementById("demoBottomShift").addEventListener("click", () => {
+  setScreen("room");
+  if (!immersive) setImmersive(true);
+  dismissAwakened();
+  scrollEl.scrollTop = 0;
+  requestAnimationFrame(() => {
+    awakenAnswer(document.querySelector('[data-answer="2"]'), true);
+  });
+});
+document.getElementById("demoLongScroll").addEventListener("click", () => {
+  setScreen("room");
+  if (!immersive) setImmersive(true);
+  dismissAwakened();
+  scrollEl.scrollTop = scrollEl.scrollHeight;
+  requestAnimationFrame(() => {
+    awakenAnswer(document.querySelector('[data-answer="3"]'), true);
+  });
+});
+document.getElementById("demoRest").addEventListener("click", () => {
+  setScreen("room");
+  setImmersive(true);
+  scrollEl.scrollTop = 0;
+});
+document.getElementById("demoStandard").addEventListener("click", () => {
+  setScreen("room");
+  setImmersive(false);
+});
+</script>
+</body>
+</html>

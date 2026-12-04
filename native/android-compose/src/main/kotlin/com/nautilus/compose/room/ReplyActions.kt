@@ -2,8 +2,10 @@ package com.nautilus.compose.room
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -19,14 +21,49 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
-@Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true, iconSize: Dp = 16.dp, action: () -> Unit) {
+private val LocalDockActions = compositionLocalOf { false }
+
+@Composable internal fun CompactAction(icon: ImageVector,label: String,enabled: Boolean = true, iconSize: Dp = 16.dp,
+                                       selected: Boolean = false, action: () -> Unit) {
     val c = LocalNautilusColors.current
+    if (LocalDockActions.current) {
+        val night = c.card != Color.White
+        val copied = icon == StudyIcons.Check
+        val fill = when {
+            selected -> c.blue
+            copied -> if (night) Color(0x2E4ADE80) else Color(0x2415803D)
+            else -> Color.Transparent
+        }
+        val tint = when {
+            selected -> if (night) Color(0xFF0F1722) else Color.White
+            copied -> if (night) Color(0xFF86EFAC) else Color(0xFF15803D)
+            else -> c.blue
+        }
+        val halo = if (selected) Modifier.shadow(4.dp, CircleShape, ambientColor = c.blue.copy(alpha = .36f),
+            spotColor = c.blue.copy(alpha = .36f)) else Modifier
+        Box(Modifier.size(36.dp).then(halo).clip(CircleShape).background(fill)
+            .clickable(enabled = enabled, onClick = action), contentAlignment = Alignment.Center) {
+            Icon(icon, if (icon == StudyIcons.Copy) "复制全文" else label, Modifier.size(18.dp), tint = tint.copy(alpha = if (enabled) 1f else .45f))
+        }
+        return
+    }
     val color = if (c.card == Color.White) Color(0xFF67869B) else Color(0xFF8FC6EB)
     Box(Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).clickable(enabled = enabled,onClick = action),
         contentAlignment = Alignment.Center) { Icon(icon,label,Modifier.size(iconSize),tint = color.copy(alpha = if (enabled) 1f else .45f)) }
 }
+@Composable
+private fun ReplyActionRow(dock: Boolean, count: Int, actions: @Composable RowScope.() -> Unit) {
+    if (dock) BoxWithConstraints {
+        val gap = ((maxWidth - 36.dp * count) / (count - 1).coerceAtLeast(1)).coerceIn(0.dp, 16.dp)
+        CompositionLocalProvider(LocalDockActions provides true) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+    } else Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+}
+
 @Composable internal fun ReplyActions(message: RoomMessage,canRegenerate: Boolean,retry: () -> Unit,copy: (String) -> Unit,
-                                      canBranch: Boolean, createBranch: () -> Unit) {
+                                      canBranch: Boolean, createBranch: () -> Unit, thinkingOpen: Boolean? = null,
+                                      toggleThinking: (() -> Unit)? = null) {
     val c = LocalNautilusColors.current
     val hits = remember(message) { processRows(message).flatMap { it.obj("result")?.rows("items").orEmpty() }.distinctBy { it.stringOrNull("url") } }
     var info by remember { mutableStateOf(false) }
@@ -34,10 +71,14 @@ import java.util.Locale
     var sources by remember { mutableStateOf(false) }
     val scope = message.fields.obj("source_scope")?.takeIf { it.stringOrNull("mode") != "unspecified" || it.stringOrNull("purged") == "true" }
     var materials by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val dock = thinkingOpen != null
+    val hasMore = scope != null || hits.isNotEmpty()
+    val count = 2 + listOf(toggleThinking != null, canRegenerate, canBranch, hasMore).count { it }
+    ReplyActionRow(dock, count) {
+        if (toggleThinking != null) CompactAction(StudyIcons.Sparkles, "思考展示", selected = thinkingOpen == true, action = toggleThinking)
         CopyAction(cleanResponse(message.content),copy)
         if (canRegenerate) CompactAction(StudyIcons.RefreshCw,"重新生成",action = retry)
-        CompactAction(StudyIcons.GitBranch,"创建分支",canBranch,action = createBranch)
+        if (canBranch || !dock) CompactAction(StudyIcons.GitBranch,"创建分支",canBranch,action = createBranch)
         Box {
             CompactAction(StudyIcons.CircleAlert,"回答信息",iconSize = 18.dp) { info = true }
             DropdownMenu(info,{ info = false },modifier = Modifier.width(236.dp),shape = RoundedCornerShape(6.dp),border = BorderStroke(1.dp,c.line),containerColor = c.card) {
@@ -63,7 +104,7 @@ import java.util.Locale
                 }
             }
         }
-        if (scope != null || hits.isNotEmpty()) Box {
+        if (hasMore) Box {
             CompactAction(StudyIcons.Ellipsis,"更多",iconSize = 17.dp) { more = true }
             DropdownMenu(more,{ more = false },containerColor = c.card) {
                 if (scope != null) DropdownMenuItem(text = { Text("回答资料范围") },onClick = { more = false; materials = true })

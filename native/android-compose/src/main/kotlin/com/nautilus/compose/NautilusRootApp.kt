@@ -27,6 +27,7 @@ import com.nautilus.compose.plans.LearningPlansScreen
 import com.nautilus.compose.plans.Loaded
 import com.nautilus.compose.ports.*
 import com.nautilus.compose.room.*
+import com.nautilus.compose.settings.setRoomImmersiveMode
 import com.nautilus.compose.settings.SettingsScreen
 import com.nautilus.compose.settings.TransitionKey
 import com.nautilus.compose.settings.SettingsTransferHost
@@ -189,6 +190,7 @@ fun NautilusRootApp(
                             if (current != null) {
                                 CompositionLocalProvider(LocalOpenSearchSettings provides { settings = "search" }) {
                                     NativeRoomPanel(current.request, current.messageId, gateway, host, drafts, session,
+                                        onToggleImmersive = { setRoomImmersiveMode(appControl, session, it) },
                                         visible = settings == null, onClose = { room = null }, openProviders = { settings = "provider" })
                                 }
                             }

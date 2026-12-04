@@ -12,6 +12,20 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nautilus.compose.home.reducedMotion
 import com.nautilus.compose.theme.LocalStudyReadingStyle
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -39,10 +53,12 @@ import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.launch
 
+private data class LiftedAnswer(val id: String, val originPx: Int)
+
 @Composable
 internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, detail: ConversationDetail?,
                              targetMessage: String?, navigate: (String, String?, String?) -> Unit, close: () -> Unit,
-                             openProviders: () -> Unit, copy: (String) -> Unit) {
+                             onToggleImmersive: (Boolean) -> Unit, openProviders: () -> Unit, copy: (String) -> Unit) {
     val state by model.state.collectAsState()
     val c = LocalNautilusColors.current
     val haze = rememberHazeState(blurEnabled = Build.VERSION.SDK_INT >= 31)
@@ -71,10 +87,26 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
     BackHandler(onBack = close)
     val pool = remember(model) { roomArtifactPool() }
     DisposableEffect(pool) { onDispose { pool.close() } }
+    var lifted by remember(state.id, session.immersiveMode) { mutableStateOf<LiftedAnswer?>(null) }
+    val anchor = lifted
+    val selected = anchor?.let { target -> state.messages.firstOrNull { it.id == target.id && it.showsActions } }
+    var closing by remember(lifted) { mutableStateOf(false) }
+    val dimmed = selected != null && !closing
+    val reduce = reducedMotion()
+    val focus = LocalFocusManager.current
+    val canRegenerate = !state.busy && state.ready && state.error == null
+    val canBranch = canRegenerate && !branching
+    val blur by animateDpAsState(if (dimmed) 2.5.dp else 0.dp, tween(if (reduce) 0 else 260))
+    val roomAlpha by animateFloatAsState(if (dimmed) .30f else 1f, tween(if (reduce) 0 else 260))
+    var roomTop by remember { mutableFloatStateOf(0f) }
     CompositionLocalProvider(LocalArtifactPool provides pool) {
-        Box(Modifier.fillMaxSize().background(c.bg)) {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
+            val backdrop = if (selected != null) Modifier.clearAndSetSemantics { } else Modifier
+            Column(Modifier.fillMaxSize().onGloballyPositioned { roomTop = it.positionInWindow().y }
+                .then(backdrop)
+                .then(if (Build.VERSION.SDK_INT >= 31 && blur > 0.dp) Modifier.blur(blur) else Modifier)
+                .then(if (roomAlpha < 1f) Modifier.alpha(roomAlpha) else Modifier)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
                     val density = LocalDensity.current
                     val imeBottomPx = WindowInsets.ime.getBottom(density)
                     val navPx = WindowInsets.navigationBars.getBottom(density)
@@ -107,12 +139,15 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     LaunchedEffect(state.pinTurnNonce) {
                         if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
                     }
-                    LazyColumn(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(connection), state = list,
+                    LazyColumn(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(connection), state = list, userScrollEnabled = selected == null,
                         contentPadding = PaddingValues(top = topBarClearance, start = 14.dp, end = 14.dp, bottom = dock + imeBottom)) {
                         studyTurns(state.messages, userIndex, visibleBand) { m ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                                MessageCard(m, session.isNight, !state.busy && state.ready && state.error == null, { model.regenerate(m.id) }, copy,
-                                    state.ready && !branching && !state.busy && state.error == null, { fork(m) })
+                                MessageCard(m, session.isNight, canRegenerate, { model.regenerate(m.id) }, copy,
+                                    canBranch, { fork(m) }, session.immersiveMode, selected?.id == m.id) { top ->
+                                    focus.clearFocus()
+                                    lifted = LiftedAnswer(m.id, (top - roomTop).roundToInt())
+                                }
                                 if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
                             }
                         }
@@ -136,7 +171,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                         }
                     }
                     StudyRoomTopBar(state.title, close, model::refresh, state.id != null, header.hidden,
-                        Modifier.align(Alignment.TopCenter)) { mapOpen = true }
+                        Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
                     Column(Modifier.align(Alignment.BottomCenter).imePadding().onSizeChanged { dockPx = it.height }
                         .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
                         if (branchError) Text("分支创建失败，可点回答下方的分支按钮重试。", color = c.red)
@@ -152,6 +187,10 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                         StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
                     }
                 }
+            }
+            if (anchor != null && selected != null) key(selected.id) {
+                ImmersiveAnswerOverlay(selected, anchor.originPx, canRegenerate, { model.regenerate(selected.id) },
+                    copy, canBranch, { fork(selected) }, onClosing = { closing = true }, onDismiss = { lifted = null })
             }
         }
     }
@@ -169,7 +208,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
 
 @Composable
 private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Unit, hasConversation: Boolean, hidden: Boolean,
-                            modifier: Modifier, showMap: () -> Unit) {
+                            modifier: Modifier, immersiveMode: Boolean, onToggleImmersive: (Boolean) -> Unit, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
     val reduce = reducedMotion()
@@ -190,6 +229,14 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
         Box {
             IconButton(onClick = { menu = true }, enabled = !hidden) { Icon(StudyIcons.Ellipsis, "更多", tint = c.ink) }
             DropdownMenu(menu && !hidden, { menu = false }, containerColor = c.card) {
+                DropdownMenuItem(text = { Text("沉浸简洁模式") },
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(immersiveMode)
+                    },
+                    trailingIcon = { Switch(checked = immersiveMode, onCheckedChange = null) },
+                    onClick = { onToggleImmersive(!immersiveMode); menu = false })
+                HorizontalDivider(color = c.line)
                 if (hasConversation) DropdownMenuItem(text = { Text("分支图") }, onClick = { menu = false; showMap() })
                 DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })
             }
@@ -199,7 +246,8 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
 
 @Composable
 private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boolean, retry: () -> Unit, copy: (String) -> Unit,
-                        canBranch: Boolean, createBranch: () -> Unit) {
+                        canBranch: Boolean, createBranch: () -> Unit, immersiveMode: Boolean,
+                        lifted: Boolean, awaken: (Float) -> Unit) {
     val c = LocalNautilusColors.current
     if (message.role == "user") {
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -230,22 +278,31 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
                 }
             }
         }
-    } else Column(Modifier.fillMaxWidth()) {
-        StudyProcessCard(message)
-        if (message.content.isNotEmpty()) StudyMarkdown(message, copy)
-        if (message.showsActions) {
-            when (message.status) {
-                "failed" -> Text("这次回答未能完成。", color = c.red)
-                "canceled", "interrupted" -> Row(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(StudyIcons.Hand, null, Modifier.size(17.dp), tint = c.red)
-                    Text("生成已停止", color = c.red, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    } else {
+        val minimal = immersiveMode && message.showsActions
+        var top by remember(message.id) { mutableFloatStateOf(0f) }
+        val onAwaken by rememberUpdatedState(awaken)
+        val gestures = if (minimal) Modifier.onGloballyPositioned { top = it.positionInWindow().y }
+            .pointerInput(message.id) { detectTapGestures(onDoubleTap = { onAwaken(top) }) }
+            .semantics { customActions = listOf(CustomAccessibilityAction("展开回答") { onAwaken(top); true }) }
+        else Modifier
+        Column(Modifier.fillMaxWidth().then(gestures).then(if (lifted) Modifier.alpha(0f) else Modifier)) {
+            if (!minimal) StudyProcessCard(message)
+            if (message.content.isNotEmpty()) StudyMarkdown(message, copy)
+            if (message.showsActions) {
+                when (message.status) {
+                    "failed" -> Text("这次回答未能完成。", color = c.red)
+                    "canceled", "interrupted" -> Row(
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(StudyIcons.Hand, null, Modifier.size(17.dp), tint = c.red)
+                        Text("生成已停止", color = c.red, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
+                if (!minimal) ReplyActions(message, canRegenerate, retry, copy, canBranch, createBranch)
             }
-            ReplyActions(message, canRegenerate, retry, copy, canBranch, createBranch)
         }
     }
 }

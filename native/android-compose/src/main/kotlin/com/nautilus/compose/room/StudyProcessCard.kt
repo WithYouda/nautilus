@@ -73,7 +73,7 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     return rows
 }
 
-@Composable internal fun StudyProcessCard(message: RoomMessage) {
+@Composable internal fun StudyProcessCard(message: RoomMessage, immersiveBodyMaxHeight: Dp? = null) {
     val trace = message.fields.obj("generation_trace")
     val parts = remember(message) { processRows(message) }
     var selectedTool by remember(message.id) { mutableStateOf<String?>(null) }
@@ -97,15 +97,56 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     val duration = if (live) elapsed else if (started != null && end != null) end-started else
         trace?.stringOrNull("elapsed_ms")?.toLongOrNull() ?: elapsed
     val tool = parts.lastOrNull()?.let { it.stringOrNull("type") == "tool" && it.stringOrNull("status") == "running" } == true
+    val night = c.card != Color.White
+    val time = seconds(duration)
+    val steps: @Composable () -> Unit = {
+        ProcessSteps(parts, live, model, immersiveBodyMaxHeight != null) { selectedTool = it }
+    }
+    if (immersiveBodyMaxHeight != null) {
+        val shape = RoundedCornerShape(9.dp)
+        val border = if (night) Color.White.copy(alpha = .13f) else Color(0xFFE1E8EB)
+        Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, border, shape)) {
+            Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                StudyBrand(model, live, Modifier.size(18.dp))
+                Text("思考过程", Modifier.weight(1f), color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(time, color = c.muted, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+            }
+            HorizontalDivider(color = c.line)
+            ImmersiveScrollWindow(immersiveBodyMaxHeight, c.surface, "immersive_answer_thinking") {
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 12.dp)) { steps() }
+            }
+        }
+    } else {
+        StandardProcessCard(model, live, tool, expanded, { expanded = !expanded }, time, steps)
+    }
+    if (selectedTool != null) {
+        val index = parts.indices.firstOrNull { i ->
+            (parts[i].stringOrNull("id") ?: parts[i].stringOrNull("call_id") ?: "step-$i") == selectedTool
+        }
+        if (index != null) {
+            val part = parts[index]
+            if (part.value("name") in searchTools) {
+                val result = part.obj("result")
+                SourcesSheet(result?.rows("items").orEmpty(), { selectedTool = null },
+                    part.value("message") ?: result?.value("answer"))
+            } else ToolDetailSheet(part, live, message, parts) { selectedTool = null }
+        }
+    }
+}
+
+@Composable
+private fun StandardProcessCard(model: String?, live: Boolean, tool: Boolean, expanded: Boolean,
+                                toggleExpanded: () -> Unit, time: String, steps: @Composable () -> Unit) {
+    val c = LocalNautilusColors.current
+    val night = c.card != Color.White
     val fraction by animateFloatAsState(if (expanded) 1f else 0f, tween(380, easing = processEase), label = "过程")
     val title = if (live && tool) "调用工具" else if (live) "正在思考" else "思考了"
-    val time = seconds(duration)
     val titleStyle = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
     val timeStyle = TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum")
     val measure = rememberTextMeasurer()
     val textPx = measure.measure(title, titleStyle).size.width + measure.measure(time, timeStyle).size.width
     val closedWidth = with(LocalDensity.current) { textPx.toDp() } + 82.dp
-    val night = c.card != Color.White
     val shape = RoundedCornerShape(8.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp)) {
         val fullWidth = maxWidth
@@ -113,7 +154,7 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
         Column(Modifier.width(compact + (fullWidth - compact) * fraction)
             .shadow((2 + 2 * fraction).dp, shape).clip(shape).background(c.card)
             .border(1.dp, if (night) Color.White.copy(alpha = .13f) else Color(0xFFE1E8EB), shape)) {
-            Row(Modifier.fillMaxWidth().height((36 + 10 * fraction).dp).clickable { expanded = !expanded }
+            Row(Modifier.fillMaxWidth().height((36 + 10 * fraction).dp).clickable(onClick = toggleExpanded)
                 .padding(start = (6 + 3 * fraction).dp, end = (9 + 2 * fraction).dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((5 + 2 * fraction).dp)) {
                 StudyBrand(model, live, Modifier.size(36.dp).graphicsLayer { scaleX = .68f + .32f * fraction; scaleY = scaleX })
@@ -136,55 +177,49 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
                     .graphicsLayer { translationY = (-6).dp.toPx() * (1f - fraction) }) {
                     HorizontalDivider(Modifier.alpha(fraction), color = if (night) Color.White.copy(alpha = .09f) else Color(0xFFE8EDF0))
                     Spacer(Modifier.height(5.dp))
-                    var early by remember { mutableStateOf(false) }
-                    if (parts.size > 2) {
-                        val angle by animateFloatAsState(if (early) 180f else 0f, label = "早期步骤")
-                        Row(Modifier.clickable { early = !early }.heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(StudyIcons.ChevronDown, null, Modifier.size(13.dp).rotate(angle))
-                            Text((if (early) "收起前 " else "展开前 ") + (parts.size - 2) + " 步", color = c.muted, fontSize = 12.sp)
-                        }
-                    }
-                    val first = firstVisibleStep(parts.size, early)
-                    for (i in first until parts.size) {
-                        val part = parts[i]
-                        val stepId = part.stringOrNull("id") ?: part.stringOrNull("call_id") ?: "step-$i"
-                        key(stepId) {
-                            val line = if (night) Color(0x3D8FC6EB) else Color(0xFFD7E1E6)
-                            Column(Modifier.fillMaxWidth().drawBehind {
-                                val x = 10.5.dp.toPx()
-                                if (i > first) drawLine(line, Offset(x, 0f), Offset(x, 7.5.dp.toPx()), 1.dp.toPx())
-                                if (i < parts.lastIndex) drawLine(line, Offset(x, 27.5.dp.toPx()), Offset(x, size.height), 1.dp.toPx())
-                            }) {
-                                when (part.stringOrNull("type")) {
-                                    "reasoning","code" -> Thought(part, live && part.stringOrNull("status") == "running", model)
-                                    "tool" -> ToolStep(part, live) { selectedTool = stepId }
-                                    else -> Row(Modifier.heightIn(min = 35.dp), verticalAlignment = Alignment.Top) {
-                                        Box(Modifier.size(21.dp, 35.dp), contentAlignment = Alignment.Center) {
-                                            Icon(StudyIcons.Clock3, null, Modifier.size(15.dp), tint = c.muted)
-                                        }
-                                        Text(part.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: part.stringOrNull("label") ?: "等待回复",
-                                            Modifier.padding(start = 6.dp, top = 7.dp, bottom = 7.dp), color = c.muted, fontSize = 13.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    steps()
                     Spacer(Modifier.height(8.dp))
                 }
             }
         }
     }
-    if (selectedTool != null) {
-        val index = parts.indices.firstOrNull { i ->
-            (parts[i].stringOrNull("id") ?: parts[i].stringOrNull("call_id") ?: "step-$i") == selectedTool
+}
+
+@Composable
+private fun ProcessSteps(parts: List<JsonObject>, live: Boolean, model: String?, immersive: Boolean, onTool: (String) -> Unit) {
+    val c = LocalNautilusColors.current
+    val night = c.card != Color.White
+    var early by remember { mutableStateOf(immersive) }
+    if (parts.size > 2) {
+        val angle by animateFloatAsState(if (early) 180f else 0f, label = "早期步骤")
+        Row(Modifier.clickable { early = !early }.heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(StudyIcons.ChevronDown, null, Modifier.size(13.dp).rotate(angle))
+            Text((if (early) "收起前 " else "展开前 ") + (parts.size - 2) + " 步", color = c.muted, fontSize = 12.sp)
         }
-        if (index != null) {
-            val part = parts[index]
-            if (part.value("name") in searchTools) {
-                val result = part.obj("result")
-                SourcesSheet(result?.rows("items").orEmpty(), { selectedTool = null },
-                    part.value("message") ?: result?.value("answer"))
-            } else ToolDetailSheet(part, live, message, parts) { selectedTool = null }
+    }
+    val first = firstVisibleStep(parts.size, early)
+    for (i in first until parts.size) {
+        val part = parts[i]
+        val stepId = part.stringOrNull("id") ?: part.stringOrNull("call_id") ?: "step-$i"
+        key(stepId) {
+            val line = if (night) Color(0x3D8FC6EB) else Color(0xFFD7E1E6)
+            Column(Modifier.fillMaxWidth().drawBehind {
+                val x = 10.5.dp.toPx()
+                if (i > first) drawLine(line, Offset(x, 0f), Offset(x, 7.5.dp.toPx()), 1.dp.toPx())
+                if (i < parts.lastIndex) drawLine(line, Offset(x, 27.5.dp.toPx()), Offset(x, size.height), 1.dp.toPx())
+            }) {
+                when (part.stringOrNull("type")) {
+                    "reasoning","code" -> Thought(part, live && part.stringOrNull("status") == "running", model, immersive)
+                    "tool" -> ToolStep(part, live) { onTool(stepId) }
+                    else -> Row(Modifier.heightIn(min = 35.dp), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.size(21.dp, 35.dp), contentAlignment = Alignment.Center) {
+                            Icon(StudyIcons.Clock3, null, Modifier.size(15.dp), tint = c.muted)
+                        }
+                        Text(part.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: part.stringOrNull("label") ?: "等待回复",
+                            Modifier.padding(start = 6.dp, top = 7.dp, bottom = 7.dp), color = c.muted, fontSize = 13.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -193,9 +228,9 @@ private val processEase = CubicBezierEasing(.22f, 1f, .36f, 1f)
 internal fun firstVisibleStep(count: Int, showEarlier: Boolean) = if (showEarlier) 0 else (count - 2).coerceAtLeast(0)
 internal fun processExpanded(live: Boolean, failed: Boolean) = live || failed
 
-@Composable private fun Thought(part: JsonObject,active: Boolean,model: String?) {
+@Composable private fun Thought(part: JsonObject,active: Boolean,model: String?, immersive: Boolean) {
     val c = LocalNautilusColors.current
-    var open by remember(active) { mutableStateOf(active) }
+    var open by remember(active) { mutableStateOf(active || immersive) }
     Row(Modifier.fillMaxWidth().height(35.dp).clickable { open = !open }.padding(end = 2.dp),verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.width(21.dp), contentAlignment = Alignment.Center) { StaticBrandIcon(model,Modifier.size(15.dp)) }
@@ -206,6 +241,12 @@ internal fun processExpanded(live: Boolean, failed: Boolean) = live || failed
     }
     AnimatedVisibility(open, enter = expandVertically(tween(300, easing = processEase), expandFrom = Alignment.Top) + fadeIn(tween(220)),
         exit = shrinkVertically(tween(300, easing = processEase), shrinkTowards = Alignment.Top) + fadeOut(tween(220))) {
+        if (immersive && !active) {
+            Column(Modifier.fillMaxWidth().padding(start = 27.dp, end = 2.dp, bottom = 8.dp)) {
+                ThoughtMarkdown(part.stringOrNull("text").orEmpty())
+            }
+            return@AnimatedVisibility
+        }
         val scroll = rememberScrollState()
         var paused by remember(active) { mutableStateOf(false) }
         val gesture = remember(scroll,active) { object : NestedScrollConnection {

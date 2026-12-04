@@ -17,6 +17,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +54,13 @@ internal fun roomAppearanceKey(session:HostSessionSnapshot) = "nautilus.study-ro
 
 private fun readObject(port:HostAppControlPort,key:String):JsonObject =
     runCatching { JsonParser.parseString(port.readNativePreference(key)).asJsonObject }.getOrElse { JsonObject() }
+
+internal fun setRoomImmersiveMode(control: HostAppControlPort, session: HostSessionSnapshot, enabled: Boolean) {
+    val key = roomAppearanceKey(session)
+    val data = readObject(control, key)
+    data.addProperty("immersiveMode", enabled)
+    control.writeNativePreference(key, data.toString())
+}
 
 @Composable
 internal fun DisplayAppearance(session:HostSessionSnapshot, control:HostAppControlPort, toggle:(Offset)->Unit) {
@@ -150,11 +158,11 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
 
 @Composable internal fun RoomAppearance(session:HostSessionSnapshot,control:HostAppControlPort) {
     val key=roomAppearanceKey(session)
-    var data by remember(key) {mutableStateOf(readObject(control,key))}
+    var data by remember(key, session.immersiveMode) {mutableStateOf(readObject(control,key))}
     val defaults=remember {JsonObject().apply {
         addProperty("fontId","editorial-serif");addProperty("size",16);addProperty("track",0);addProperty("leading",1.78)
         addProperty("tint","warm-paper");addProperty("transparency",78);addProperty("frost",35);addProperty("glow","G3")
-        addProperty("animation","auto");addProperty("deleteSpeed",1.5)
+        addProperty("animation","auto");addProperty("deleteSpeed",1.5);addProperty("immersiveMode",false)
     }}
     fun v(k:String) = data[k]?.takeIf {it.isJsonPrimitive} ?: defaults[k]
     fun save(next:JsonObject){ data=next;control.writeNativePreference(key,next.toString()) }
@@ -164,6 +172,16 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
     var sample by rememberSaveable {mutableIntStateOf(0)}
     var night by rememberSaveable {mutableStateOf(session.isNight)}
     var dissolve by remember {mutableStateOf(false)}
+    Column(Modifier.fillMaxWidth().toggleable(session.immersiveMode, role = Role.Switch) {
+        setRoomImmersiveMode(control, session, it)
+    }.padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("沉浸简洁模式", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Switch(checked = session.immersiveMode, onCheckedChange = null)
+        }
+        Text("默认隐藏思考胶囊与回答操作，双击回答浮起选字与展开思考",
+            fontSize = 12.sp, color = LocalNautilusColors.current.inkSecondary)
+    }
     Row(verticalAlignment=Alignment.CenterVertically) {
         Text("实时预览",Modifier.weight(1f),fontWeight=FontWeight.Bold)
         TextButton({ save(defaults.deepCopy()) }){Text("恢复默认")}

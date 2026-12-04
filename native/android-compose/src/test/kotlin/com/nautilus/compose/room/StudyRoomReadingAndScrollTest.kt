@@ -3,6 +3,8 @@ package com.nautilus.compose.room
 import com.google.gson.JsonObject
 import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.ports.HostSessionSnapshot
+import com.nautilus.compose.ports.withAppearancePreferences
+import org.json.JSONObject
 import com.nautilus.compose.ports.withReadingPreferences
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,6 +36,17 @@ class StudyRoomReadingAndScrollTest {
         assertEquals(2, pinnedUserIndex(history, 1))
         assertEquals(2, pinnedUserIndex(history + message("4", "assistant"), 1))
         assertEquals(-1, pinnedUserIndex(emptyList(), 1))
+    }
+
+    @Test fun immersivePreferenceFollowsTheCurrentOwnerAndDefaultsToOff() {
+        val original = HostSessionSnapshot("", null, null, 0, false, 0f, 0f)
+        assertFalse(original.immersiveMode)
+        val enabled = original.withAppearancePreferences(JSONObject("""{"immersiveMode":true,"size":18}"""))
+        assertTrue(enabled.immersiveMode)
+        assertEquals(18f, enabled.readingFontSizeSp, 0f)
+        for (stored in listOf(null, "{}", """{"immersiveMode":false}""", """{"immersiveMode":"invalid"}""")) {
+            assertFalse(enabled.withAppearancePreferences(stored?.let(::JSONObject)).immersiveMode)
+        }
     }
 
     @Test fun readingPreferencesResetPerOwnerAndConstrainStoredValues() {

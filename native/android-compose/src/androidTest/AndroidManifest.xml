@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <instrumentation android:name="com.nautilus.compose.room.StudyRoomScrollCheck"
         android:targetPackage="com.nautilus.compose.test" />
+    <instrumentation android:name="com.nautilus.compose.room.ImmersiveAnswerCheck"
+        android:targetPackage="com.nautilus.compose.test" />
 </manifest>

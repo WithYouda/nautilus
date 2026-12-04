@@ -32,7 +32,6 @@ import java.net.URI
 import java.net.URL
 import java.util.UUID
 import kotlin.coroutines.resume
-import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.json.JSONArray
@@ -201,13 +200,7 @@ internal class ComposeHostBridge(
     private fun appearanceKey(snapshot: HostSessionSnapshot) = "nautilus.study-room.theme.v1:" + (snapshot.ownerId ?: "device")
     private fun withAppearance(snapshot: HostSessionSnapshot): HostSessionSnapshot {
         val values = readNativePreference(appearanceKey(snapshot))?.let { runCatching { JSONObject(it) }.getOrNull() }
-        fun value(name: String, fallback: Float, min: Float, max: Float): Float =
-            values?.optDouble(name)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: fallback
-        return snapshot.copy(
-            composerGlow = values?.optString("glow")?.takeIf { it in setOf("G3", "G1", "off") } ?: "G3",
-            composerGlassAlpha = (100f - value("transparency", 78f, 45f, 92f)) / 100f,
-            composerGlassBlurDp = (2f + value("frost", 35f, 0f, 100f) / 5f).roundToInt().toFloat(),
-            deleteSpeed = value("deleteSpeed", 1.5f, .5f, 3f)).withReadingPreferences { values?.optString(it) }
+        return snapshot.withAppearancePreferences(values)
     }
 
     override fun openExternal(url: String) {
