@@ -38,21 +38,41 @@ internal fun modelPickerGroups(rows: List<ModelRow>, filter: String) =
         listOf(row.providerName, row.name, row.upstream).any { it.contains(filter, ignoreCase = true) }
     }.groupBy { it.providerId }
 
+internal fun balanceText(snapshot: JsonElement?): String? {
+    val balance = snapshot?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+    val amount = balance.stringOrNull("amount")?.takeIf { it.isNotBlank() } ?: return null
+    return when (val currency = balance.stringOrNull("currency").orEmpty()) {
+        "CNY" -> "¥$amount"
+        "USD" -> "$" + amount
+        else -> "$amount $currency".trimEnd()
+    }
+}
+
 internal class RoomModelCatalog(private val api: StudyRoomTools) {
     var rows by mutableStateOf<List<ModelRow>?>(null)
         private set
     var failed by mutableStateOf(false)
         private set
+    val balances = mutableStateMapOf<String, String>()
     private var loading = false
 
     suspend fun refresh() {
         if (loading) return
         loading = true
         try {
-            rows = coroutineScope {
+            coroutineScope {
                 val specs = async { api.gateway.exchange("ai","model-ability-specs").asJsonObject }
                 val providers = api.providers().filter { it.stringOrNull("enabled") == "true" }
-                providers.map { provider ->
+                providers.forEach { provider ->
+                    launch {
+                        val id = provider["id"].asString
+                        val balance = try { balanceText(api.gateway.exchange("ai", "providers", id, "balance-last")) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { null }
+                        if (balance == null) balances.remove(id) else balances[id] = balance
+                    }
+                }
+                rows = providers.map { provider ->
                     async {
                         val options = api.gateway.exchange("ai","providers",provider["id"].asString,"connection")
                             .asJsonObject.obj("model_options")
@@ -114,47 +134,57 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
             if (catalog.failed && catalog.rows.isNullOrEmpty()) item {
                 TextButton({ scope.launch { catalog.refresh() } }) { Text("读取失败，重试") }
             }
-            if (pinned.isNotEmpty()) {
-                item { Text("常用模型",Modifier.padding(vertical = 6.dp),fontSize = 12.sp,color = c.muted) }
-                items(pinned.chunked(2)) { pair ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (item in pair) Row(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(c.surface)
-                            .clickable(!busy) { choose(item) }.padding(8.dp),verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StaticBrandIcon(item.upstream,Modifier.size(18.dp))
-                            Text(item.name,maxLines = 1,overflow = TextOverflow.Ellipsis,fontSize = 13.sp)
+            if (pinned.isNotEmpty()) item {
+                LazyRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    item { Text("常用", fontSize = 11.sp, color = c.muted) }
+                    items(pinned, key = { it.key }) { item ->
+                        val active = effective?.stringOrNull("provider_profile_id") == item.providerId &&
+                            effective.stringOrNull("provider_model_id") == item.id
+                        Row(Modifier.clip(CircleShape).background(if (active) c.red.copy(.06f) else Color.Transparent)
+                            .border(1.dp, if (active) c.red.copy(.25f) else c.line, CircleShape)
+                            .clickable(!busy) { choose(item) }.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            StaticBrandIcon(item.upstream, Modifier.size(15.dp))
+                            Text(item.name, fontSize = 12.sp, color = if (active) c.red else c.ink, maxLines = 1)
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
             for ((providerId,group) in groups) {
                 item(key = "provider:$providerId") {
-                    Text(group.first().providerName,Modifier.padding(vertical = 6.dp),fontSize = 12.sp,color = c.muted)
+                    val balance = catalog.balances[providerId]
+                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(group.first().providerName, fontSize = 12.5.sp, color = c.blue,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(
+                                listOf(c.line, if (balance == null) Color.Transparent else c.line))))
+                        }
+                        if (balance != null) Text(balance, fontSize = 12.sp, color = c.red,
+                            fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
+                    }
                 }
                 itemsIndexed(group,key = { _,item -> item.key }) { index,item ->
-                    val first = index == 0
-                    val last = index == group.lastIndex
-                    val top = if (first) 9.dp else 0.dp
-                    val bottom = if (last) 9.dp else 0.dp
-                    val shape = RoundedCornerShape(top,top,bottom,bottom)
-                    Column(Modifier.fillMaxWidth().background(c.line,shape)
-                        .padding(start = 1.dp,end = 1.dp,top = if (first) 1.dp else 0.dp,bottom = if (last) 1.dp else 0.dp)
-                        .clip(shape).background(c.card)) {
+                    Column {
                         val active = effective?.stringOrNull("provider_profile_id") == item.providerId && effective.stringOrNull("provider_model_id") == item.id
-                        val brush = Brush.horizontalGradient(listOf(c.red.copy(alpha = .08f),c.blue.copy(alpha = .06f)))
+                        val brush = Brush.horizontalGradient(listOf(c.red.copy(.08f), c.blue.copy(.06f), Color.Transparent))
                         Row(Modifier.fillMaxWidth().then(if (active) Modifier.background(brush).drawBehind {
-                            drawRect(c.red,size = androidx.compose.ui.geometry.Size(3.dp.toPx(),size.height))
+                            drawRoundRect(c.red, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 8.dp.toPx()),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
                         } else Modifier).clickable(!busy) { if (active) close() else choose(item) }.padding(horizontal = 9.dp,vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.size(32.dp),contentAlignment = Alignment.Center) {
                                 StaticBrandIcon(item.upstream,Modifier.size(24.dp))
                             }
                             Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(item.name,maxLines = 1,overflow = TextOverflow.Ellipsis,fontWeight = FontWeight.Bold,fontSize = 14.sp)
+                                Text(item.name,maxLines = 1,overflow = TextOverflow.Ellipsis, color = if (active) c.red else c.ink,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 14.5.sp)
                                 ModelTags(item)
                             }
-                            if (active) Icon(StudyIcons.Check,"当前模型",Modifier.size(17.dp),tint = c.red)
                             val pinnedItem = item.key in favorites
                             Box(Modifier.size(30.dp).clickable(!busy) {
                                 val next = if (pinnedItem) favorites - item.key else favorites + item.key
@@ -164,16 +194,15 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
                                 Icon(if (pinnedItem) StudyIcons.StarFilled else StudyIcons.Star,
                                     if (pinnedItem) "取消常用" else "设为常用",Modifier.size(15.dp),tint = if (pinnedItem) c.red else c.muted)
                             }
+                            if (active) Icon(StudyIcons.Check,"当前模型",Modifier.size(16.dp),tint = c.red)
                         }
-                        if (last) HorizontalDivider(thickness = 1.5.dp,color = c.blue.copy(alpha = .35f))
+                        if (index < group.lastIndex) HorizontalDivider(Modifier.padding(start = 51.dp, end = 16.dp),
+                            thickness = 1.dp, color = c.line.copy(alpha = .55f))
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-            if (config?.obj("override")?.obj("model") != null) TextButton({ select(null,null) },enabled = !busy) { Text("沿用上级设置") }
-            TextButton(openProviders,enabled = !busy) { Text("对话配置") }
-        }
+
     }
 }
 
@@ -199,14 +228,16 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
         else -> StudyIcons.FileText
     }
     @Composable fun chip(icon: ImageVector,label: String,color: Color) {
-        Icon(icon,label,Modifier.background(color.copy(alpha = .09f),RoundedCornerShape(3.dp)).padding(2.dp).size(11.dp),tint = color)
+        Icon(icon,label,Modifier.size(11.5.dp),tint = color)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp),verticalAlignment = Alignment.CenterVertically) {
         chip(when(type) { "image" -> StudyIcons.Image; "embedding" -> StudyIcons.Layers; else -> StudyIcons.MessageCircle },type,c.red)
+        Spacer(Modifier.size(2.5.dp).background(c.muted, CircleShape))
         Icon(StudyIcons.ArrowDownToLine,"输入",Modifier.size(10.dp),tint = c.blue)
         inputs.forEach { chip(modality(it),it,c.blue) }
         Icon(StudyIcons.ArrowUpFromLine,"输出",Modifier.size(10.dp),tint = c.red)
         outputs.forEach { chip(modality(it),it,c.blue) }
+        if (ability("tools") || ability("reasoning")) Spacer(Modifier.size(2.5.dp).background(c.muted, CircleShape))
         if (ability("tools")) chip(StudyIcons.Wrench,"工具",c.blue)
         if (ability("reasoning")) chip(StudyIcons.Brain,"思考",c.blue)
     }

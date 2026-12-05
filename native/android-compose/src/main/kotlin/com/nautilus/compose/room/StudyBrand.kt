@@ -122,7 +122,7 @@ private val moons = listOf("🌑","🌒","🌓","🌔","🌕","🌖","🌗","�
         "claude" in id || "anthropic" in id -> R.drawable.ic_brand_claude
         "openai" in id || "gpt" in id || Regex("^o[134](?:-|$)").containsMatchIn(id) -> R.drawable.ic_brand_openai
         "qwen" in id || "通义" in id || "千问" in id -> R.drawable.ic_brand_qwen
-        "kimi" in id || "moonshot" in id || "月之暗面" in id -> R.drawable.ic_brand_kimi
+        "kimi" in id || "moonshot" in id || "月之暗面" in id -> if (LocalNautilusColors.current.card == androidx.compose.ui.graphics.Color.White) R.drawable.ic_brand_kimi else R.drawable.ic_brand_kimi_dark
         "minimax" in id -> R.drawable.ic_brand_minimax
         "doubao" in id || "豆包" in id -> R.drawable.ic_brand_doubao
         "deepseek" in id || "深度求索" in id -> R.drawable.ic_brand_deepseek

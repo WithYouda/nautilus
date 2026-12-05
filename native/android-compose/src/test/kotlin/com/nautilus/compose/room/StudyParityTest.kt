@@ -10,6 +10,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudyParityTest {
+    @org.junit.Test fun cachedBalanceUsesProviderCurrencyAndOmitsMissingValues() {
+        fun value(amount: String, currency: String) = balanceText(com.google.gson.JsonObject().apply {
+            addProperty("amount", amount); addProperty("currency", currency)
+        })
+        org.junit.Assert.assertNull(balanceText(com.google.gson.JsonNull.INSTANCE))
+        org.junit.Assert.assertNull(value("", "USD"))
+        org.junit.Assert.assertEquals("¥0.00", value("0.00", "CNY"))
+        org.junit.Assert.assertEquals("$2.30", value("2.30", "USD"))
+        org.junit.Assert.assertEquals("8 EUR", value("8", "EUR"))
+        org.junit.Assert.assertEquals("8", value("8", ""))
+    }
+
     @Test fun pickerSearchRetainsProviderGroupsAndMatchesConfiguredNames() {
         fun row(provider: String, name: String, upstream: String) = ModelRow(
             fields("id" to provider, "display_name" to provider),
@@ -86,7 +98,7 @@ class StudyParityTest {
 
     @Test fun everyToolbarGlyphHasDrawableGeometry() {
         val icons = StudyIcons::class.java.methods.filter { it.returnType == ImageVector::class.java }
-        assertEquals(66,icons.size)
+        assertEquals(67,icons.size)
         for (getter in icons) {
             val vector = getter.invoke(StudyIcons) as ImageVector
             assertEquals(24f,vector.viewportWidth,0f)

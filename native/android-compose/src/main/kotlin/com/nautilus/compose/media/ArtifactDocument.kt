@@ -76,10 +76,56 @@ internal fun artifactDocument(artifact: InteractiveArtifact, modules: Map<String
           Object.defineProperty(window,name,{value:undefined,configurable:false});
         let state=null;
         window.nautilusState=Object.freeze({read:()=>structuredClone(state),write:value=>{state=structuredClone(value)}});
-        </script>$body</body></html>"""
+        </script>$body
+        <script>
+        (() => {
+          let frame = 0, previous = 0, down, tap;
+          function measure() {
+            frame = 0;
+            const body = document.body, rect = body.getBoundingClientRect();
+            const extent = rect.top + scrollY + Math.max(body.scrollHeight, rect.height) +
+              (parseFloat(getComputedStyle(body).marginBottom) || 0);
+            const height = Math.min(3000, Math.max(120, Math.ceil(extent)));
+            if (height !== previous) {
+              previous = height;
+              parent.postMessage({type:'nautilus-artifact-height', height}, '*');
+            }
+          }
+          function schedule() { if (!frame) frame = requestAnimationFrame(measure); }
+          new ResizeObserver(schedule).observe(document.body);
+          new MutationObserver(schedule).observe(document.body, {subtree:true, attributes:true, childList:true, characterData:true});
+          addEventListener('load', schedule, true);
+          schedule();
+          const controls = 'button,input,select,textarea,a,label,[role=button],[role=slider]';
+          addEventListener('pointerdown', e => {
+            down = e.isTrusted && e.isPrimary && !e.composedPath().some(n => n.matches?.(controls)) ?
+              [e.clientX, e.clientY, performance.now()] : null;
+            if (!down) tap = null;
+          }, true);
+          addEventListener('pointercancel', () => { down = tap = null; }, true);
+          addEventListener('pointerup', e => {
+            const now = performance.now();
+            if (!down || !e.isTrusted || now-down[2] > 350 ||
+                Math.hypot(e.clientX-down[0],e.clientY-down[1]) > 12) { down = tap = null; return; }
+            if (tap && now-tap[2] < 330 && Math.hypot(e.clientX-tap[0],e.clientY-tap[1]) < 32) {
+              parent.postMessage({type:'nautilus-artifact-double-tap'}, '*'); tap = null;
+            } else tap = [e.clientX,e.clientY,now];
+            down = null;
+          }, true);
+        })();
+        </script></body></html>"""
     return """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block;background:transparent}</style>
-        <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${attribute(child)}"></iframe>"""
+        <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${attribute(child)}"></iframe>
+        <script>
+        const child = document.querySelector('iframe');
+        addEventListener('message', ({source,origin,data}) => {
+          if (source !== child.contentWindow || origin !== 'null' || !data) return;
+          if (data.type === 'nautilus-artifact-height' && Number.isInteger(data.height) && data.height >= 120 && data.height <= 3000)
+            NautilusArtifact.reportHeight(data.height);
+          if (data.type === 'nautilus-artifact-double-tap') NautilusArtifact.onDoubleTap();
+        });
+        </script>"""
 }
 
 // V1 is a declarative format. Write its labels with textContent and evaluate only its defined operators.

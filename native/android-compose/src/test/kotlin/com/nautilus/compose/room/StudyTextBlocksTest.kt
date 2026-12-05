@@ -43,6 +43,25 @@ class StudyTextBlocksTest {
         assertEquals("\\(literal\\)\n",all(doc.root).filterIsInstance<FencedCodeBlock>().single().literal)
     }
 
+    @Test fun cjkPunctuationInsideStrongDelimiters() {
+        val source = "**核心原理：**说明。所谓**“势垒穿透”**现象。例如**（关键区别）**在于"
+        val nodes = all(studyDocument(source).root)
+        assertEquals(listOf("核心原理：", "“势垒穿透”", "（关键区别）"),
+            nodes.filterIsInstance<StrongEmphasis>().map { (it.firstChild as Text).literal })
+        assertFalse(nodes.filterIsInstance<Text>().any { "**" in it.literal })
+    }
+
+    @Test fun leavesPunctuationInCodeAndFormulaVerbatim() {
+        val sample = "所谓**（关键区别）**在于"
+        val source = "`$sample`\n\n    $sample\n\n> ~~~\n> $sample\n> ~~~\n\n\\($sample\\)"
+        val doc = studyDocument(source)
+        val nodes = all(doc.root)
+        assertEquals(sample, nodes.filterIsInstance<Code>().single().literal)
+        assertEquals(sample, nodes.filterIsInstance<IndentedCodeBlock>().single().literal.trimEnd())
+        assertEquals(sample, nodes.filterIsInstance<FencedCodeBlock>().single().literal.trimEnd())
+        assertEquals(sample, doc.expressions.values.single().source)
+    }
+
     @Test fun longUnbrokenParagraphRetainsFormattingAndUnicodeAcrossLayouts() {
         val paragraph = "字".repeat(1535) + "🎓" + "文".repeat(2000)
         val slices = textSlices(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(paragraph) } })

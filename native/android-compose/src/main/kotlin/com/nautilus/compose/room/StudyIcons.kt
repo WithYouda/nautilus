@@ -14,6 +14,7 @@ internal object StudyIcons {
         }.build()
     val ArrowLeft by lazy { icon("ArrowLeft", "m12 19-7-7 7-7", "M19 12H5") }
     val Hand by lazy { icon("Hand", "M18 11V6a2 2 0 0 0 -2 -2a2 2 0 0 0 -2 2", "M14 10V4a2 2 0 0 0 -2 -2a2 2 0 0 0 -2 2v2", "M10 10.5V6a2 2 0 0 0 -2 -2a2 2 0 0 0 -2 2v8", "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1 -8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15") }
+    val RotateCw by lazy { icon("RotateCw", "M21 12a9 9 0 1 1 -9 -9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5") }
     val RotateCcw by lazy { icon("RotateCcw", "M3 12a9 9 0 1 0 9 -9 9.75 9.75 0 0 0 -6.74 2.74L3 8", "M3 3v5h5") }
     val Settings2 by lazy { icon("Settings2", "M20 7h-9", "M14 17H5", "M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M4 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z") }
     val Code2 get() = CodeXml

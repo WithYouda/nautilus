@@ -70,12 +70,14 @@ private fun UserBubble(night: Boolean, modifier: Modifier, editing: Boolean = fa
 @Composable
 internal fun UserMessageRow(message: RoomMessage, night: Boolean, lifted: Boolean, canLift: Boolean,
                             editing: TextFieldValue?, change: (TextFieldValue) -> Unit, cancel: () -> Unit,
-                            send: () -> Unit, copy: (String) -> Unit, awaken: (Float) -> Unit) {
+                            send: () -> Unit, copy: (String) -> Unit, reportBottom: (Float) -> Unit, awaken: (Float) -> Unit) {
     val c = LocalNautilusColors.current
     var origin by remember(message.id) { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         val rowWidth = maxWidth
-        Column(horizontalAlignment = Alignment.End) {
+        Column(if (editing == null) Modifier else Modifier.onGloballyPositioned {
+            reportBottom(it.positionInWindow().y + it.size.height)
+        }, horizontalAlignment = Alignment.End) {
             if (editing == null) {
                 UserBubble(night, Modifier.widthIn(max = rowWidth * .84f)
                     .onGloballyPositioned { origin = it.positionInWindow().y }.alpha(if (lifted) 0f else 1f),

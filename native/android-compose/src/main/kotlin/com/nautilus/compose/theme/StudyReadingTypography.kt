@@ -1,7 +1,9 @@
 package com.nautilus.compose.theme
 
 import android.content.Context
-import android.graphics.Typeface
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -30,7 +32,7 @@ internal fun resolveStudyReadingFont(context: Context, fontId: String): FontFami
             else -> "reading-fonts/serif.otf"
         }
         try {
-            FontFamily(Typeface.createFromAsset(context.assets, path)).also { Log.i("StudyReadingFont", "Loaded $path") }
+            FontFamily(Font(path, context.assets, weight = FontWeight.Normal, style = FontStyle.Normal)).also { Log.i("StudyReadingFont", "Loaded $path") }
         } catch (e: RuntimeException) {
             Log.w("StudyReadingFont", "Unable to load $path", e)
             if (fontId == "lxgw-wenkai") FontFamily.Cursive else FontFamily.Serif

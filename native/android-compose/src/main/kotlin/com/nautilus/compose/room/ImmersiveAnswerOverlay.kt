@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -48,7 +49,8 @@ internal fun ImmersiveAnswerOverlay(
     val liftColor = if (night) Color(0xFF162232) else Color.White
     val hasProcess = remember(message) { processRows(message).isNotEmpty() }
     val shape = RoundedCornerShape(14.dp)
-    MessageLiftOverlay(message, originTopPx, 12.dp, onClosing = { thinkingOpen = false; onClosing() },
+    var settling by remember(message.id) { mutableStateOf(false) }
+    MessageLiftOverlay(message, originTopPx, 12.dp, onClosing = { settling = true; thinkingOpen = false; onClosing() },
         onDismiss = onDismiss) { lift, dockModifier, close ->
         // The room host has already removed system insets. These are the additional breathing spaces.
         val safeBand = (maxHeight - 12.dp - 16.dp).coerceAtLeast(0.dp)
@@ -70,34 +72,34 @@ internal fun ImmersiveAnswerOverlay(
         Column(Modifier.width(cardWidth), horizontalAlignment = Alignment.CenterHorizontally) {
             // Keep taps on the padding of these surfaces out of the scrim hit path;
             // child gestures (including native text selection and scrolling) retain ownership.
-            Column(Modifier.fillMaxWidth().heightIn(max = cardLimit)
-                .graphicsLayer { this.shape = shape; clip = true; shadowElevation = 14.dp.toPx() * lift.value }
-                .drawWithCache {
-                    val outline = shape.createOutline(size, layoutDirection, this)
-                    val border = if (night) Color.White.copy(alpha = .15f) else Color(0x1C25557A)
-                    val stroke = 1.dp.toPx()
-                    onDrawWithContent {
-                        drawOutline(outline, liftColor, alpha = lift.value)
-                        drawContent()
-                        drawOutline(outline, border, alpha = lift.value,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 2))
+            val chrome = animateFloatAsState(if (settling) 0f else if (lift.value > 0f) 1f else 0f,
+                tween(if (reduced) 0 else if (settling) 135 else 260,
+                    easing = if (settling) FastOutLinearInEasing else overlayEase), label = "回答卡片背景")
+            Box(Modifier.fillMaxWidth().heightIn(max = cardLimit).pointerInput(Unit) { awaitCancellation() }) {
+                // Allocate shadow gutters inside the offscreen texture. The foreground keeps its original bounds.
+                Spacer(Modifier.matchParentSize().layout { measurable, limits ->
+                    val gutter = 24.dp.roundToPx()
+                    val layer = measurable.measure(Constraints.fixed(limits.maxWidth + 2 * gutter, limits.maxHeight + 2 * gutter))
+                    layout(limits.maxWidth, limits.maxHeight) { layer.place(-gutter, -gutter) }
+                }.graphicsLayer { alpha = chrome.value; compositingStrategy = CompositingStrategy.Offscreen }
+                    .padding(24.dp).shadow(14.dp, shape).background(liftColor, shape)
+                    .border(1.dp, if (night) Color.White.copy(alpha = .15f) else Color(0x1C25557A), shape))
+                Column(Modifier.fillMaxWidth().clip(shape).padding(horizontal = 10.dp, vertical = 12.dp)) {
+                    AnimatedVisibility(thinkingOpen,
+                        enter = expandVertically(tween(openMs, easing = overlayEase), expandFrom = Alignment.Top) +
+                            slideInVertically(tween(openMs, easing = overlayEase)) { -rise } +
+                            fadeIn(tween(if (reduced) 0 else 240)),
+                        exit = shrinkVertically(tween(closeMs, easing = overlayEase), shrinkTowards = Alignment.Top) +
+                            slideOutVertically(tween(closeMs, easing = overlayEase)) { -rise } +
+                            fadeOut(tween(if (reduced) 0 else 180))) {
+                        Column(Modifier.padding(bottom = 12.dp)) {
+                            StudyProcessCard(message, immersiveBodyMaxHeight = bodyLimit)
+                        }
                     }
-                }
-                .pointerInput(Unit) { awaitCancellation() }.padding(horizontal = 10.dp, vertical = 12.dp)) {
-                AnimatedVisibility(thinkingOpen,
-                    enter = expandVertically(tween(openMs, easing = overlayEase), expandFrom = Alignment.Top) +
-                        slideInVertically(tween(openMs, easing = overlayEase)) { -rise } +
-                        fadeIn(tween(if (reduced) 0 else 240)),
-                    exit = shrinkVertically(tween(closeMs, easing = overlayEase), shrinkTowards = Alignment.Top) +
-                        slideOutVertically(tween(closeMs, easing = overlayEase)) { -rise } +
-                        fadeOut(tween(if (reduced) 0 else 180))) {
-                    Column(Modifier.padding(bottom = 12.dp)) {
-                        StudyProcessCard(message, immersiveBodyMaxHeight = bodyLimit)
-                    }
-                }
-                ImmersiveScrollWindow(proseLimit, liftColor, "immersive_answer_prose") {
-                    CompositionLocalProvider(LocalTextSelectionColors provides selection) {
-                        SelectionContainer { StudyMarkdown(message, copy) }
+                    ImmersiveScrollWindow(proseLimit, liftColor, "immersive_answer_prose") {
+                        CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+                            SelectionContainer { StudyMarkdown(message, immersiveMode = true, immediate = true, copy = copy) }
+                        }
                     }
                 }
             }
@@ -177,8 +179,8 @@ internal fun MessageLiftOverlay(
 internal fun GraphicsLayerScope.placeLiftedMessage(origin: Float, target: Float, progress: Float) {
     transformOrigin = TransformOrigin(.5f, 0f)
     translationY = origin + (target - origin) * progress
-    scaleX = 1f + .012f * progress
-    scaleY = scaleX
+    scaleX = 1f
+    scaleY = 1f
     alpha = 1f
 }
 

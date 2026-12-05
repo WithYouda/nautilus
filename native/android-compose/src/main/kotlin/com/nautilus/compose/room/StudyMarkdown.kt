@@ -37,6 +37,23 @@ internal fun Node.children() = generateSequence(firstChild) { it.next }
 // Tokenize fenced/inline code and escapes before recognizing math. Select a marker prefix
 // absent from this document so literal model output can never alias another expression.
 private val protected = Regex("""(?m)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\x60~]*[ \t]*(?=\n|$)|\z)|(\x60+)[\s\S]*?\2(?!\x60)|^ {4}[^\n]*|\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
+private const val cjkPunctuation = "，。！？；：、（）［］【】「」『』《》〈〉“”‘’…—"
+private val cjkStrong = Regex("""(?<=[\p{L}\p{N}_])(?=\*\*[$cjkPunctuation])|(?<=[$cjkPunctuation]\*\*)(?=[\p{L}\p{N}_])""")
+private val spannedParser = Parser.builder().includeSourceSpans(org.commonmark.parser.IncludeSourceSpans.BLOCKS_AND_INLINES).build()
+
+// CommonMark's own source spans also identify code nested in lists and quotes.
+private fun fixStrongFlanking(source: String): String {
+    if (!cjkStrong.containsMatchIn(source)) return source
+    val preserve = BooleanArray(source.length)
+    fun protect(node: Node) {
+        if (node is Code || node is FencedCodeBlock || node is IndentedCodeBlock || node is HtmlBlock || node is HtmlInline) {
+            for (span in node.sourceSpans) preserve.fill(true, span.inputIndex, span.inputIndex + span.length)
+        } else node.children().forEach(::protect)
+    }
+    protect(spannedParser.parse(source))
+    return cjkStrong.replace(source) { if (preserve[it.range.first]) "" else "\u200A" }
+}
+
 internal fun studyDocument(raw: String): StudyDocument {
     val source = cleanResponse(raw)
     var prefix = "\uE500"
@@ -51,11 +68,11 @@ internal fun studyDocument(raw: String): StudyDocument {
             if (block) "\n\n$token\n\n" else token
         }
     }
-    return StudyDocument(markdownParser.parse(safe),expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
+    return StudyDocument(markdownParser.parse(fixStrongFlanking(safe)),expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
 }
 
-@Composable internal fun StudyMarkdown(message: RoomMessage, copy: (String) -> Unit) {
-    MarkdownContent(message.content, message, copy)
+@Composable internal fun StudyMarkdown(message: RoomMessage, immersiveMode: Boolean = false, immediate: Boolean = false, copy: (String) -> Unit) {
+    MarkdownContent(message.content, message, immersiveMode, immediate, copy)
 }
 
 @Composable internal fun ThoughtMarkdown(source: String) {
@@ -63,17 +80,18 @@ internal fun studyDocument(raw: String): StudyDocument {
     MarkdownContent(source, null) { clipboard.copyText("思考内容", it) }
 }
 
-@Composable private fun MarkdownContent(source: String, message: RoomMessage?, copy: (String) -> Unit) {
-    var document by remember { mutableStateOf<StudyDocument?>(null) }
+@Composable private fun MarkdownContent(source: String, message: RoomMessage?, immersiveMode: Boolean = false, immediate: Boolean = false, copy: (String) -> Unit) {
+    var document by remember { mutableStateOf(if (immediate) studyDocument(source) else null) }
     val latest by rememberUpdatedState(source)
     LaunchedEffect(Unit) {
+        if (immediate) return@LaunchedEffect
         snapshotFlow { latest }.conflate().collect { snapshot ->
             document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
         }
     }
     val doc = document ?: return
     Column(verticalArrangement = Arrangement.spacedBy(if (message == null) 6.dp else 7.dp)) {
-        doc.root.children().forEach { MarkdownBlock(it,doc,message,copy) }
+        doc.root.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) }
     }
 }
 
@@ -84,7 +102,7 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
     return parseInteractiveArtifactBlock(language, code)?.takeIf { it.spec == published }
 }
 
-@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage?, copy: (String) -> Unit) {
+@Composable private fun MarkdownBlock(node: Node, doc: StudyDocument, message: RoomMessage?, immersiveMode: Boolean, copy: (String) -> Unit) {
     val c = LocalNautilusColors.current
     val thought = message == null
     val reading = LocalStudyReadingStyle.current
@@ -97,7 +115,7 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
                 message?.let { publishedArtifact(it, node.info.orEmpty(), code) }
             }
             if (artifact == null) CodeCard(code, node.info.orEmpty(), copy)
-            else ArtifactSandboxView(artifact, LocalClipboard.current)
+            else ArtifactSandboxView(artifact, LocalClipboard.current, immersiveMode = immersiveMode)
         }
         is IndentedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), "", copy)
         is org.commonmark.node.Paragraph, is Heading -> {
@@ -119,7 +137,7 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
         is ThematicBreak -> HorizontalDivider(color = c.line)
         is BlockQuote -> Row(Modifier.height(IntrinsicSize.Min)) {
             Spacer(Modifier.fillMaxHeight().width(3.dp).background(c.blue))
-            Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,message,copy) } }
+            Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) } }
         }
         is ListBlock -> Column {
             node.children().forEachIndexed { i, item ->
@@ -127,7 +145,7 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
                     Text(if (node is OrderedList) "%d%s".format(node.markerStartNumber + i, node.markerDelimiter) else "•",
                         Modifier.padding(end = 6.dp),color = c.blue, fontFamily = reading.fontFamily,
                         fontSize = proseSize.sp, letterSpacing = reading.trackSp.sp, lineHeight = proseLine)
-                    Column { item.children().forEach { MarkdownBlock(it,doc,message,copy) } }
+                    Column { item.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) } }
                 }
             }
         }

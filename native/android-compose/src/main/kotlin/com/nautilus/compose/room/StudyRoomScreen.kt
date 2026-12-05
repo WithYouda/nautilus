@@ -1,6 +1,6 @@
 package com.nautilus.compose.room
 
-import com.nautilus.compose.media.LocalArtifactPool
+import com.nautilus.compose.media.ArtifactStudioLayer
 import com.nautilus.compose.media.roomArtifactPool
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -11,6 +11,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nautilus.compose.home.reducedMotion
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -101,7 +102,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
     val recede = animateFloatAsState(if (dimmed) 1f else 0f,
         tween(if (reduce) 0 else 300, easing = overlayEase), label = "学习室背景")
     var roomTop by remember { mutableFloatStateOf(0f) }
-    CompositionLocalProvider(LocalArtifactPool provides pool) {
+    ArtifactStudioLayer(pool) {
         Box(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
             val backdrop = if (selected != null) Modifier.clearAndSetSemantics { } else Modifier
             Column(Modifier.fillMaxSize().onGloballyPositioned { roomTop = it.positionInWindow().y }
@@ -122,6 +123,23 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     val scope = rememberCoroutineScope()
                     var dockPx by remember { mutableIntStateOf(0) }
                     val dock = with(density) { dockPx.toDp() }
+                    var editBottom by remember(editingMessageId) { mutableFloatStateOf(0f) }
+                    var lastEditImePx by remember(editingMessageId) { mutableIntStateOf(imeBottomPx) }
+                    val editing = editingMessageId != null
+                    val viewportBottom = roomTop + constraints.maxHeight
+                    val marginPx = with(density) { 16.dp.toPx() }
+                    LaunchedEffect(editingMessageId, viewportBottom, imeBottomPx, navPx, editBottom) {
+                        if (editing && editBottom > 0f) {
+                            val delta = editScrollOverflow(editBottom, viewportBottom, (imeBottomPx - navPx).coerceAtLeast(0), marginPx)
+                            val followsKeyboard = imeBottomPx != lastEditImePx
+                            lastEditImePx = imeBottomPx
+                            if (delta > .5f) {
+                                // Match each inset frame. For a taller field, ease the remaining
+                                // distance on successive row placements until its actions are clear.
+                                list.scrollBy(if (reduce || followsKeyboard || delta < 3f) delta else delta * .36f)
+                            }
+                        }
+                    }
                     val userIndex = pinnedUserIndex(state.messages, state.pinTurnNonce)
                     val pinActive = userIndex >= 0
                     val visibleBand = (maxHeight - topBarClearance - dock - imeBottom).coerceAtLeast(0.dp)
@@ -146,7 +164,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                         if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
                     }
                     LazyColumn(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(connection), state = list, userScrollEnabled = selected == null,
-                        contentPadding = PaddingValues(top = topBarClearance, start = 14.dp, end = 14.dp, bottom = dock + imeBottom)) {
+                        contentPadding = PaddingValues(top = topBarClearance, start = 14.dp, end = 14.dp, bottom = imeBottom + if (editing) 16.dp else dock)) {
                         studyTurns(state.messages, userIndex, visibleBand) { m ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                                 MessageCard(m, session.isNight, canRegenerate, { model.regenerate(m.id) }, copy,
@@ -154,13 +172,13 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                                     state.selectionState?.obj("model_config")?.stringOrNull("model_id"),
                                     !state.busy && editingMessageId == null,
                                     editValue.takeIf { editingMessageId == m.id }, { editValue = it },
-                                    { editingMessageId = null }, {
+                                    { focus.clearFocus(); editingMessageId = null }, {
                                         if (canRegenerate && editValue.text.isNotBlank()) {
                                             editingMessageId = null
                                             focus.clearFocus()
                                             model.editMessage(m.id, editValue.text.trim())
                                         }
-                                    }) { top ->
+                                    }, { editBottom = it }) { top ->
                                     focus.clearFocus()
                                     lifted = LiftedMessage(m.id, (top - roomTop).roundToInt())
                                 }
@@ -177,7 +195,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                             last != null && (last.index < contentItemCount - 1 || last.offset + last.size > info.viewportEndOffset - dockPx - (imeBottomPx-navPx).coerceAtLeast(0) + 4)
                         }
                     }
-                    androidx.compose.animation.AnimatedVisibility(moreBelow, Modifier.align(Alignment.BottomEnd).imePadding().padding(end = 16.dp, bottom = dock + 6.dp),
+                    androidx.compose.animation.AnimatedVisibility(moreBelow && !editing, Modifier.align(Alignment.BottomEnd).imePadding().padding(end = 16.dp, bottom = dock + 6.dp),
                         enter = fadeIn(), exit = fadeOut()) {
                         Surface(shape = CircleShape, shadowElevation = 2.dp, color = c.card) {
                             IconButton(onClick = { scope.launch {
@@ -188,19 +206,24 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     }
                     StudyRoomTopBar(state.title, close, model::refresh, state.id != null, header.hidden,
                         Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
-                    Column(Modifier.align(Alignment.BottomCenter).imePadding().onSizeChanged { dockPx = it.height }
-                        .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
-                        if (branchError) Text("分支创建失败，可点回答下方的分支按钮重试。", color = c.red)
-                        state.error?.let { message ->
-                            Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
-                                val pending = state.pendingInWeb && state.ready
-                                Text(if (pending) "上次发送尚未确认。" else message,
-                                    Modifier.weight(1f).padding(start = 8.dp), color = c.red)
-                                if (pending) TextButton(onClick = model::refresh) { Text("重新核对") }
-                                else TextButton(onClick = model::retry) { Text("重试") }
+                    val dockVisibility by animateFloatAsState(if (editing) 0f else 1f,
+                        tween(if (reduce) 0 else 180, easing = overlayEase), label = "输入栏")
+                    Box(Modifier.align(Alignment.BottomCenter).imePadding().clipToBounds()) {
+                        Column(Modifier.graphicsLayer { translationY = size.height * (1f - dockVisibility); alpha = dockVisibility }
+                            .then(if (editing) Modifier.clearAndSetSemantics { } else Modifier).onSizeChanged { dockPx = it.height }
+                            .padding(start = 10.dp, end = 10.dp, bottom = 5.dp)) {
+                            if (branchError) Text("分支创建失败，可点回答下方的分支按钮重试。", color = c.red)
+                            state.error?.let { message ->
+                                Row(Modifier.fillMaxWidth().background(c.card), verticalAlignment = Alignment.CenterVertically) {
+                                    val pending = state.pendingInWeb && state.ready
+                                    Text(if (pending) "上次发送尚未确认。" else message,
+                                        Modifier.weight(1f).padding(start = 8.dp), color = c.red)
+                                    if (pending) TextButton(onClick = model::refresh) { Text("重新核对") }
+                                    else TextButton(onClick = model::retry) { Text("重试") }
+                                }
                             }
+                            StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
                         }
-                        StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
                     }
                 }
             }
@@ -271,10 +294,10 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
                         canBranch: Boolean, createBranch: () -> Unit, immersiveMode: Boolean,
                         lifted: Boolean, selectedModelId: String?, canLiftUser: Boolean,
                         editing: TextFieldValue?, onEditChange: (TextFieldValue) -> Unit,
-                        cancelEdit: () -> Unit, sendEdit: () -> Unit, awaken: (Float) -> Unit) {
+                        cancelEdit: () -> Unit, sendEdit: () -> Unit, reportBottom: (Float) -> Unit, awaken: (Float) -> Unit) {
     val c = LocalNautilusColors.current
     if (message.role == "user") {
-        UserMessageRow(message, night, lifted, canLiftUser, editing, onEditChange, cancelEdit, sendEdit, copy, awaken)
+        UserMessageRow(message, night, lifted, canLiftUser, editing, onEditChange, cancelEdit, sendEdit, copy, reportBottom, awaken)
     } else {
         val minimal = immersiveMode && message.showsActions
         var top by remember(message.id) { mutableFloatStateOf(0f) }
@@ -297,7 +320,7 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
                     StudyBrand(modelId, playing = true, Modifier.size(40.dp))
                 }
             }
-            if (message.content.isNotEmpty()) StudyMarkdown(message, copy)
+            if (message.content.isNotEmpty()) StudyMarkdown(message, immersiveMode, copy = copy)
             if (message.showsActions) {
                 when (message.status) {
                     "failed" -> Text("这次回答未能完成。", color = c.red)
@@ -315,5 +338,8 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
         }
     }
 }
+
+internal fun editScrollOverflow(rowBottom: Float, viewportBottom: Float, ime: Int, margin: Float) =
+    (rowBottom - (viewportBottom - ime - margin)).coerceAtLeast(0f)
 
 internal fun showImmersiveBrand(immersive: Boolean, status: String) = immersive && status == "streaming"

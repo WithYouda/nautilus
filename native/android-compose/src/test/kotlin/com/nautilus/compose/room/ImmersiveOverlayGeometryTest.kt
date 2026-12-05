@@ -33,10 +33,18 @@ class ImmersiveOverlayGeometryTest {
         for (frame in 100 downTo 0) {
             layer.placeLiftedMessage(480f, 270f, frame / 100f)
             assertEquals(1f, layer.alpha, 0f)
+            assertEquals(1f, layer.scaleX, 0f)
+            assertEquals(1f, layer.scaleY, 0f)
         }
         assertEquals(480f, layer.translationY, 0f)
         assertEquals(1f, layer.scaleX, 0f)
         assertEquals(1f, layer.scaleY, 0f)
+    }
+
+    @Test fun editingRowClearsImeAndOnlyScrollsWhenObstructed() {
+        assertEquals(0f, editScrollOverflow(600f, 1000f, 200, 32f), 0f)
+        assertEquals(32f, editScrollOverflow(800f, 1000f, 200, 32f), 0f)
+        assertEquals(382f, editScrollOverflow(950f, 1000f, 400, 32f), 0f)
     }
 
     @Test fun immersiveBrandFollowsWholeRunIncludingTerminalFailures() {

@@ -42,6 +42,13 @@ class MediaContractsTest {
         }
     }
 
+    @Test fun measuredHeightsAllowTallDocumentsAndBoundUntrustedInput() {
+        assertEquals(120, measuredArtifactHeight(120))
+        assertEquals(980, measuredArtifactHeight(980))
+        assertEquals(2400, measuredArtifactHeight(3000))
+        for (bad in listOf(-1, 0, 119, 3001, Int.MAX_VALUE)) assertNull(measuredArtifactHeight(bad))
+    }
+
     @Test fun ordinaryOrIncompleteFencesStayCode() {
         for (language in listOf("html","json","javascript","nautilus-ui-example",""))
             assertNull(parseInteractiveArtifactBlock(language, widget))
