@@ -8,15 +8,42 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
-import org.commonmark.ext.gfm.tables.TableBlock
+import org.commonmark.ext.gfm.tables.TableCell
 import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.node.*
 import org.commonmark.node.Text as Literal
 import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.Parser
+import org.commonmark.text.Characters
 
 private val citations = Regex("""\uE200[^\uE201]*(?:\uE201|$)|[\uE201\uE202]|(?<![A-Za-z0-9_])cite(?:[ \t]+turn\d+(?:search|view|news|image|fetch|product)\d*(?:\(\))?)+|【\d+(?:[:：]\d+)?†[^】]{1,40}】""")
-internal fun cleanResponse(value: String) = citations.replace(value, "")
+internal fun cleanResponse(value: String): String {
+    if (!citations.containsMatchIn(value)) return value
+    // A citation-shaped example inside code, a destination or a formula is user-visible content.
+    val protected = protectedRanges(value, markdownParser.parse(value))
+    return buildString {
+        fun appendProse(start: Int, end: Int) {
+            val prose = value.subSequence(start, end)
+            var offset = 0
+            for (hit in mathDelimiters.findAll(prose)) {
+                if (hit.groupValues.drop(1).all { it.isEmpty() }) continue
+                append(citations.replace(prose.subSequence(offset, hit.range.first), ""))
+                append(hit.value)
+                offset = hit.range.last + 1
+            }
+            append(citations.replace(prose.subSequence(offset, prose.length), ""))
+        }
+        var offset = 0
+        for (range in protected) {
+            if (range.last < offset) continue
+            val start = maxOf(offset, range.first)
+            appendProse(offset, start)
+            append(value, start, range.last + 1)
+            offset = range.last + 1
+        }
+        appendProse(offset, value.length)
+    }
+}
 
 // Bound each text layout while retaining inline spans across slice boundaries.
 internal fun textSlices(text: AnnotatedString): List<AnnotatedString> = buildList {
@@ -56,11 +83,6 @@ internal class InlineHtmlStyle(val tag: String) : CustomNode()
 internal class TaskMarker(val checked: Boolean) : CustomNode()
 
 private val mathDelimiters = Regex("""\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
-private const val punctuation = """[\p{P}\p{S}&&[^*]]"""
-private const val wordOrFormula = """[\p{L}\p{N}_\uE500\uE501]"""
-private val strongFlanking = Regex(
-    """(?<=$wordOrFormula)(?=\*{2,3}$punctuation)|(?<=$punctuation\*\*)(?=$wordOrFormula)|(?<=$punctuation\*\*\*)(?=$wordOrFormula)"""
-)
 private val inlineTag = Regex("""<(/?)(br|sup|sub|b|strong|i|em|code|u|del|s)\s*/?>""", RegexOption.IGNORE_CASE)
 private val taskPrefix = Regex("""^\[([ xX])\](?:[ \t]+|$)""")
 private val bareUrl = Regex("""(?<![A-Za-z0-9_])(?:https?://|www\.)[^\s<>"'\uE500\uE501，。！？；：、（）【】「」『』《》“”‘’]+""", RegexOption.IGNORE_CASE)
@@ -69,77 +91,196 @@ internal fun FencedCodeBlock.displayFormula(): Formula? =
     if (info.orEmpty().trim().lowercase() in setOf("math", "latex")) Formula(literal.trimEnd(), true) else null
 
 // Source spans cover code nested inside quotes/lists as well as ordinary top-level fences.
-private fun protectedRanges(source: String): List<IntRange> {
-    if ('`' !in source && '~' !in source && '<' !in source && "](" !in source &&
-        "    " !in source && '\t' !in source) return emptyList()
+private fun protectedRanges(source: String, root: Node, boundaries: MutableList<Int>? = null): List<IntRange> {
     val spans = mutableListOf<IntRange>()
     fun visit(node: Node) {
-        when (node) {
-            is Code, is FencedCodeBlock, is IndentedCodeBlock, is HtmlBlock, is HtmlInline -> {
-                node.sourceSpans.forEach { spans += it.inputIndex until it.inputIndex + it.length }
-            }
-            else -> {
-                var htmlCodeStart: Int? = null
-                for (child in node.children()) {
-                    if (child is HtmlInline) {
-                        val span = child.sourceSpans.firstOrNull()
-                        if (child.literal.equals("<code>", true)) htmlCodeStart = span?.inputIndex
-                        if (child.literal.equals("</code>", true) && htmlCodeStart != null && span != null) {
-                            spans += htmlCodeStart until span.inputIndex + span.length
-                            htmlCodeStart = null
-                        }
-                    }
-                    visit(child)
+        val first = node.sourceSpans.firstOrNull()?.inputIndex
+        val end = node.sourceSpans.lastOrNull()?.let { it.inputIndex + it.length }
+        if (first != null && end != null) {
+            when (node) {
+                is Code, is FencedCodeBlock, is IndentedCodeBlock, is HtmlBlock, is HtmlInline,
+                is LinkReferenceDefinition -> {
+                    spans += first until end
+                    return
                 }
-                if (node is Link || node is Image) {
-                    val lastText = node.lastChild?.sourceSpans?.lastOrNull()
-                    val end = node.sourceSpans.lastOrNull()
-                    if (lastText != null && end != null) {
-                        spans += lastText.inputIndex + lastText.length until end.inputIndex + end.length
-                    }
+                is org.commonmark.node.Paragraph, is Heading, is TableCell -> {
+                    boundaries?.add(first)
+                    boundaries?.add(end)
+                }
+                is Link, is Image -> {
+                    val labelEnd = node.lastChild?.sourceSpans?.lastOrNull()
+                    // Includes autolinks, empty labels and reference link destinations.
+                    if (source[first] == '<' || labelEnd == null) spans += first until end
+                    else spans += labelEnd.inputIndex + labelEnd.length until end
                 }
             }
         }
+        var htmlCodeStart: Int? = null
+        for (child in node.children()) {
+            if (child is HtmlInline) {
+                val span = child.sourceSpans.firstOrNull()
+                if (child.literal.equals("<code>", true)) htmlCodeStart = span?.inputIndex
+                if (child.literal.equals("</code>", true) && htmlCodeStart != null && span != null) {
+                    spans += htmlCodeStart until span.inputIndex + span.length
+                    htmlCodeStart = null
+                }
+            }
+            visit(child)
+        }
     }
-    visit(markdownParser.parse(source))
+    visit(root)
     return spans.filterNot { it.isEmpty() }.sortedBy { it.first }
+}
+
+private data class StarRun(
+    val start: Int, val length: Int, val canOpen: Boolean, val canClose: Boolean,
+    val nativeLeft: Boolean, val nativeRight: Boolean, var remaining: Int = length
+)
+
+// Keep a delimiter stack per inline block. The original run lengths govern the rule of three,
+// even when a triple run has already supplied two stars to a StrongEmphasis.
+private fun normalizeStars(
+    masked: String, boundaries: Set<Int>, protectedEdges: Map<Int, Int>, spacing: String
+): String {
+    val openers = mutableListOf<StarRun>()
+    val insertions = mutableSetOf<Int>()
+    var i = 0
+    while (i < masked.length) {
+        if (i in boundaries) openers.clear()
+        if (masked[i] == '\\' && i + 1 < masked.length && masked[i + 1] in "\\*") {
+            i += 2
+            continue
+        }
+        if (masked[i] != '*') {
+            i++
+            continue
+        }
+        val start = i
+        while (i < masked.length && masked[i] == '*') i++
+        val before = protectedEdges[start - 1] ?: if (start == 0) 0x20 else masked.codePointBefore(start)
+        val after = protectedEdges[i] ?: if (i == masked.length) 0x20 else masked.codePointAt(i)
+        val beforeWs = Characters.isWhitespaceCodePoint(before)
+        val afterWs = Characters.isWhitespaceCodePoint(after)
+        val beforePunct = Characters.isPunctuationCodePoint(before)
+        val afterPunct = Characters.isPunctuationCodePoint(after)
+        val run = StarRun(start, i - start, !afterWs, !beforeWs,
+            !afterWs && (!afterPunct || beforeWs || beforePunct),
+            !beforeWs && (!beforePunct || afterWs || afterPunct))
+        while (run.canClose && run.remaining > 0) {
+            val index = openers.indexOfLast { opener ->
+                !((opener.canClose || run.canOpen) && (opener.length + run.length) % 3 == 0 &&
+                    (opener.length % 3 != 0 || run.length % 3 != 0))
+            }
+            if (index < 0) break
+            val opener = openers[index]
+            val used = minOf(2, opener.remaining, run.remaining)
+            opener.remaining -= used
+            run.remaining -= used
+            if (!opener.nativeLeft) insertions += opener.start
+            if (!run.nativeRight) insertions += i
+            openers.subList(if (opener.remaining == 0) index else index + 1, openers.size).clear()
+        }
+        if (run.canOpen && run.remaining > 0) openers += run
+    }
+    if (insertions.isEmpty()) return masked
+    return buildString {
+        var start = 0
+        for (end in insertions.sorted()) {
+            append(masked, start, end)
+            append(spacing)
+            start = end
+        }
+        append(masked, start, masked.length)
+    }
 }
 
 internal fun studyDocument(raw: String): StudyDocument {
     val source = cleanResponse(raw)
-    var prefix = "\uE500"
-    while (prefix in source) prefix += "\uE500"
-    var spacing = "\u200A"
-    while (spacing in source) spacing += "\u200A"
-    val expressions = mutableMapOf<String, Formula>()
-    val hasMath = '$' in source || "\\(" in source || "\\[" in source
-    val safe = if (hasMath || strongFlanking.containsMatchIn(source)) buildString {
-        fun appendProse(part: String) {
-            val tokenized = if (!hasMath) part else mathDelimiters.replace(part) { hit ->
-                val group = (1..4).firstOrNull { hit.groups[it] != null } ?: return@replace hit.value
-                val token = prefix + expressions.size + "\uE501"
-                val block = group <= 2
-                expressions[token] = Formula(hit.groupValues[group].trim(), block)
-                if (block) "\n\n$token\n\n" else token
+    fun uniquePrefix(char: Char): String {
+        var prefix = char.toString()
+        while (prefix in source) prefix += char
+        return prefix
+    }
+    val mathPrefix = uniquePrefix('\uE500')
+    val original = markdownParser.parse(source)
+    var spacing = uniquePrefix('\u200A')
+    if ('&' in source) {
+        // Character references (including numeric ones) may decode to a genuine hair space.
+        original.accept(object : AbstractVisitor() {
+            override fun visit(text: Literal) {
+                while (spacing in text.literal) spacing += '\u200A'
             }
-            append(strongFlanking.replace(tokenized, spacing))
+        })
+    }
+    val expressions = mutableMapOf<String, Formula>()
+    val markers = Regex(Regex.escape(mathPrefix) + "\\d+\uE501")
+    val hasMath = '$' in source || "\\(" in source || "\\[" in source
+    val safe = if (!hasMath && '*' !in source) source else {
+        val breaks = mutableListOf<Int>()
+        val protected = protectedRanges(source, original, breaks)
+        // Translate CommonMark's real block/cell boundaries as tokens change the source length.
+        val cuts = breaks.distinct().sorted()
+        var cut = 0
+        val masked = StringBuilder()
+        val boundaries = mutableSetOf<Int>()
+        val edges = mutableMapOf<Int, Int>()
+        val prefix = uniquePrefix('\uE502')
+        val literals = mutableListOf<String>()
+        fun copy(start: Int, end: Int) {
+            while (cut < cuts.size && cuts[cut] <= end) {
+                boundaries += masked.length + (cuts[cut++] - start).coerceAtLeast(0)
+            }
+            masked.append(source, start, end)
+        }
+        fun prose(start: Int, end: Int) {
+            var offset = start
+            if (hasMath && start < end) {
+                for (hit in mathDelimiters.findAll(source.subSequence(start, end))) {
+                    val group = (1..4).firstOrNull { hit.groups[it] != null } ?: continue
+                    copy(offset, start + hit.range.first)
+                    val token = mathPrefix + expressions.size + "\uE501"
+                    val block = group <= 2
+                    expressions[token] = Formula(hit.groupValues[group].trim(), block)
+                    if (block) boundaries += masked.length
+                    masked.append(if (block) "\n\n$token\n\n" else token)
+                    offset = start + hit.range.last + 1
+                }
+            }
+            copy(offset, end)
         }
         var offset = 0
-        for (range in protectedRanges(source)) {
+        for (range in protected) {
             if (range.last < offset) continue
-            if (range.first > offset) appendProse(source.substring(offset, range.first))
-            append(source, maxOf(offset, range.first), range.last + 1)
-            offset = range.last + 1
+            prose(offset, maxOf(offset, range.first))
+            var start = maxOf(offset, range.first)
+            val end = range.last + 1
+            while (start < end) {
+                if (source[start] in "\r\n") {
+                    masked.append(source[start++])
+                } else {
+                    var stop = start + 1
+                    while (stop < end && source[stop] !in "\r\n") stop++
+                    edges[masked.length] = source.codePointAt(start)
+                    masked.append(prefix).append(literals.size).append('\uE503')
+                    edges[masked.lastIndex] = source.codePointBefore(stop)
+                    literals += source.substring(start, stop)
+                    start = stop
+                }
+            }
+            offset = end
         }
-        appendProse(source.substring(offset))
-    } else source
-    val root = markdownParser.parse(safe)
+        prose(offset, source.length)
+        val normalized = normalizeStars(masked.toString(), boundaries, edges, spacing)
+        if (literals.isEmpty()) normalized else Regex(Regex.escape(prefix) + "(\\d+)\uE503")
+            .replace(normalized) { literals[it.groupValues[1].toInt()] }
+    }
+    val root = if (safe == source) original else markdownParser.parse(safe)
     decorateMarkdown(root, safe, spacing)
-    return StudyDocument(root, expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
+    return StudyDocument(root, expressions, markers)
 }
 
 private fun decorateMarkdown(node: Node, source: String, spacing: String, inLink: Boolean = false) {
-    if (node is Code || node is Image) return
+    if (node is Code) return
     if (node is ListItem) {
         val paragraph = node.firstChild as? org.commonmark.node.Paragraph
         val first = paragraph?.firstChild as? Literal
@@ -194,7 +335,7 @@ private fun decorateMarkdown(node: Node, source: String, spacing: String, inLink
     var child = node.firstChild
     while (child != null) {
         val next = child.next
-        decorateMarkdown(child, source, spacing, inLink || node is Link)
+        decorateMarkdown(child, source, spacing, inLink || node is Link || node is Image)
         child = next
     }
 }

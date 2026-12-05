@@ -122,6 +122,88 @@ class StudyTextBlocksTest {
         })
     }
 
+    private fun spanText(node: Node): String = when (node) {
+        is Text -> node.literal
+        is Code -> node.literal
+        else -> node.children().joinToString("") { spanText(it) }
+    }
+
+    private fun assertEmphasis(source: String, strong: List<String>, italic: List<String> = emptyList()) {
+        val doc = studyDocument(source)
+        val nodes = all(doc.root)
+        fun content(node: Node) = doc.markers.replace(spanText(node)) { doc.expressions.getValue(it.value).source }
+        assertEquals(source, strong, nodes.filterIsInstance<StrongEmphasis>().map(::content))
+        assertEquals(source, italic, nodes.filterIsInstance<Emphasis>().map(::content))
+        assertFalse(source, nodes.filterIsInstance<Text>().any { '*' in it.literal || '\u200A' in it.literal })
+    }
+
+    @Test fun punctuationOutsideBoldInConversation() {
+        assertEmphasis("我可是**鹦鹉螺**，头足纲的", listOf("鹦鹉螺"))
+        assertEmphasis("那就有点出息地说一句：**加粗这东西，真正值钱的地方在于克制**——在一段话里只加粗那一两个关键结论",
+            listOf("加粗这东西，真正值钱的地方在于克制"))
+        assertEmphasis("> 加粗的真功夫不在敲星号，**而在于舍得只加粗一处。**", listOf("而在于舍得只加粗一处。"))
+        assertEmphasis("它是**原始版：一处都没加粗**：", listOf("原始版：一处都没加粗"))
+        assertEmphasis("所以规则可以再补一句：**第一段是给名词标坐标，这一段是给逻辑标关节。** 名词加粗告诉读者",
+            listOf("第一段是给名词标坐标，这一段是给逻辑标关节。"))
+        assertEmphasis("判断标准很简单：**把加粗的字单独挑出来读一遍，如果它们自己就构成一段说得通的提纲，那加粗就到位了。**",
+            listOf("把加粗的字单独挑出来读一遍，如果它们自己就构成一段说得通的提纲，那加粗就到位了。"))
+    }
+
+    @Test fun multipleBoldPhrasesKeepTheirOwnWords() {
+        assertEmphasis("> 鹦鹉螺属于头足纲，和章鱼、乌贼是近亲，但它在五亿年间外形几乎没有大变，因此常被称为“**活化石**”。它靠壳内一系列气室调节浮力：气室里的气体比例一变，就能在海水里缓缓升降。它的眼睛结构原始，**没有晶状体**，成像模糊，主要靠嗅觉和触觉觅食。白天它通常潜伏在数百米深处，**夜间才上浮到浅水区**。",
+            listOf("活化石", "没有晶状体", "夜间才上浮到浅水区"))
+        assertEmphasis("> 睡眠并不只是让身体休息。在深睡阶段，大脑会以慢波的形式把白天的经历重新“播放”一遍，**海马体里的临时记录被逐步转移到新皮层**，转成更稳定的长期记忆。因此熬夜之后的记忆效果会明显变差，**并不是因为你不努力，而是搬运环节被删掉了**。相反，睡前一小时复习过的内容，往往比早上复习、晚上再熬到深夜的内容记得更牢。",
+            listOf("海马体里的临时记录被逐步转移到新皮层", "并不是因为你不努力，而是搬运环节被删掉了"))
+        assertEmphasis("这一段我加粗的不是“标签”，而是一条**因果链**和一次**归因反转**。", listOf("因果链", "归因反转"))
+    }
+
+    @Test fun listLabelsTableCellsAndUnicodeBoundaries() {
+        assertEmphasis("1. **核心原因**：说明\n2. **自卑心理**：解释\n- （**重点**）与“**关键**”、**结论**！",
+            listOf("核心原因", "自卑心理", "重点", "关键", "结论"))
+        assertEmphasis("1. **没出息**：因为", listOf("没出息"))
+        assertEmphasis("他说**“没出息”**，其实不对。", listOf("“没出息”"))
+        assertEmphasis("称：**“没出息”**的人", listOf("“没出息”"))
+        assertEmphasis("| 甲 | 乙 |\n|---|---|\n| **A**， | **（B）**说 |", listOf("A", "（B）"))
+        assertEmphasis("　**💡**　甲**💡**乙", listOf("💡", "💡"))
+    }
+
+    @Test fun opaqueInlinesCanParticipateInEmphasis() {
+        assertEmphasis("所谓**“调用 `foo()` 方法”**的人", listOf("“调用 foo() 方法”"))
+        assertEmphasis("所谓**`code`**的人", listOf("code"))
+        assertEmphasis("所谓**<i>标签</i>**的人", listOf("标签"))
+        assertEmphasis("所谓**“非常*没出息*”**的人", listOf("“非常没出息”"), listOf("没出息"))
+        assertEmphasis("""**核心原理：**说明。文字**(核心)**适用。前***(重点!)***后。甲**定理:**\(x\)***("公式"\(y\))***乙""",
+            listOf("核心原理：", "(核心)", "(重点!)", "定理:", "(\"公式\"y)"), listOf("(重点!)", "(\"公式\"y)"))
+    }
+
+    @Test fun literalStarsAndUnmatchedRunsStayInTheirOriginalBlocks() {
+        for (source in listOf("2 * 3 = 6", "a*b", "**未闭合", "甲**（未闭合", "甲**（开\n \n尾）**乙",
+            "# 甲**（开\n尾）**乙", "| 标题 | 标题 |\n|--|--|\n|甲**（开|尾）**乙|")) {
+            val nodes = all(studyDocument(source).root)
+            assertFalse(source, nodes.any { it is StrongEmphasis || it is Emphasis })
+            assertEquals(source.count { it == '*' }, nodes.filterIsInstance<Text>().sumOf { n -> n.literal.count { it == '*' } })
+            assertFalse(nodes.filterIsInstance<Text>().any { '\u200A' in it.literal })
+        }
+        val literal = "**这段文字是加粗的。**"
+        val nodes = all(studyDocument("~~~\n$literal\n~~~\n\n`__这样也可以__`\n\n\\*示例\\*\n\n* * *").root)
+        assertEquals(literal + "\n", nodes.filterIsInstance<FencedCodeBlock>().single().literal)
+        assertEquals("__这样也可以__", nodes.filterIsInstance<Code>().single().literal)
+        assertEquals("*示例*", nodes.filterIsInstance<Text>().single().literal)
+        assertEquals(1, nodes.filterIsInstance<ThematicBreak>().size)
+    }
+
+    @Test fun destinationsAndVerbatimContentRetainStarsAndPlaceholderCharacters() {
+        val url = "https://example.org/甲**（x）**乙"
+        val source = "原文\uE5020\uE503 \u200A\n\n[]($url) [甲**（标签）**乙]($url) ![甲**（图）**乙]($url)\n\n" +
+            "甲**`\uE5020\uE503 **原样**`**乙 [引用][ref]\n\n[ref]: $url"
+        val nodes = all(studyDocument(source).root)
+        assertEquals(listOf(url, url, url), nodes.filterIsInstance<Link>().map { it.destination })
+        assertEquals(url, nodes.filterIsInstance<Image>().single().destination)
+        assertEquals(listOf("（标签）", "（图）", "\uE5020\uE503 **原样**"), nodes.filterIsInstance<StrongEmphasis>().map(::spanText))
+        assertEquals("\uE5020\uE503 **原样**", nodes.filterIsInstance<Code>().single().literal)
+        assertEquals(1, nodes.filterIsInstance<Text>().sumOf { n -> n.literal.count { it == '\u200A' } })
+    }
+
     @Test fun completedDocumentsReuseOnlyIdenticalContent() {
         assertSame(cachedStudyDocument("**历史**"), cachedStudyDocument("**历史**"))
         assertNotSame(cachedStudyDocument("**历史**"), cachedStudyDocument("**已编辑**"))
@@ -137,6 +219,15 @@ class StudyTextBlocksTest {
     @Test fun stripsControlFramesAndCitationGroups() {
         assertEquals("甲乙丙",cleanResponse("甲\ue200cite\ue202turn0search1\ue201乙cite turn2view1 turn3search2()丙"))
         assertEquals("已有",cleanResponse("已有\ue200cite\ue202turn"))
+    }
+
+    @Test fun citationExamplesAndEncodedHairSpacesSurviveDecoration() {
+        val source = """前cite turn1search2 后 **加粗**，`cite turn2view1` 与 \(cite turn3view1\)"""
+        val doc = studyDocument(source)
+        assertEquals("cite turn2view1", all(doc.root).filterIsInstance<Code>().single().literal)
+        assertEquals("cite turn3view1", doc.expressions.values.single().source)
+        assertFalse("turn1search2" in spanText(doc.root))
+        assertEquals("甲\u200A\u200A乙（重点）丙", spanText(studyDocument("甲&hairsp;&#8202;乙**（重点）**丙").root))
     }
 
     @Test fun messageListUsesOnlyTheSharedImeInsetBoundary() {
