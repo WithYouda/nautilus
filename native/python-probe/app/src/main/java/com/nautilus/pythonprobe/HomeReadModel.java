@@ -42,16 +42,18 @@ final class HomeReadModel {
     static final class Statistics {
         final String first, last;
         final long spanSeconds;
-        final long[] bins, binMicros;
+        final double[] bins;
+        final long[] binMicros;
         final List<List<String>> segments;
-        long seconds;
+        double seconds;
         int days;
 
         Statistics(LocalDate first, LocalDate last, long spanSeconds, int count) {
             this.first = first.toString();
             this.last = last.toString();
             this.spanSeconds = spanSeconds;
-            bins = new long[count];binMicros = new long[count];
+            bins = new double[count];
+            binMicros = new long[count];
             segments = new ArrayList<>(Collections.nCopies(count, Collections.emptyList()));
         }
     }
@@ -65,7 +67,8 @@ final class HomeReadModel {
             Instant now = Instant.now();
             LocalDate today = now.atZone(zone).toLocalDate();
             home.week = statistics(learning, owner, "week", today, null, zone, now);
-            Today tasks = today(learning, owner, today, zone, now);
+            ZoneId deviceZone = ZoneId.systemDefault();
+            Today tasks = today(learning, owner, now.atZone(deviceZone).toLocalDate(), deviceZone, now);
             home.todayTitle = tasks.title;
             home.todaySummary = "待学 " + tasks.pending + " 项 · 完成 " + tasks.completed + " 项";
             home.resumeSummary = resume(main, learning, owner);
@@ -521,8 +524,8 @@ final class HomeReadModel {
             }
         }
         long total = 0;
-        for (int i = 0; i < count; i++) { result.bins[i] = micros[i] / 1_000_000; total += micros[i]; }
-        result.seconds = total / 1_000_000;
+        for (int i = 0; i < count; i++) { result.bins[i] = micros[i] / 1_000_000.0; total += micros[i]; }
+        result.seconds = total / 1_000_000.0;
         result.days = days.size();
         return result;
     }

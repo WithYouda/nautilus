@@ -30,7 +30,7 @@ import com.nautilus.compose.room.*
                 row.stringOrNull("session_id")?.let { session ->
                     Loaded(session,load = { api.read("sessions",session,"room") }) { room ->
                         val conversation = room.stringOrNull("conversation_id")
-                        if (conversation != null) TextButton({ open(conversation,row.text("title"),"independent",null,false) }) { Text("查看原学习对话") }
+                        if (conversation != null) TextButton({ open(conversation,row.text("title"),room.obj("brief")) }) { Text("查看原学习对话") }
                     }
                 }
                 if (brief?.get("history_only")?.asBoolean != true && row.text("status") in listOf("ready","active")) {

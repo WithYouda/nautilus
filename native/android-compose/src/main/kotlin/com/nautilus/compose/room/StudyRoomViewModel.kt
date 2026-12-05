@@ -21,6 +21,7 @@ internal data class RoomState(
     val id: String?, val title: String, val draft: String, val messages: List<RoomMessage> = emptyList(),
     val selectionState: JsonObject? = null, val attachments: Map<String,String> = emptyMap(),
     val unselectedAttachments: Set<String> = emptySet(),
+    val teachingMode: String? = null, val titleBusy: Boolean = false, val titleFailed: Boolean = false,
     val ready: Boolean = false, val busy: Boolean = false, val runId: String? = null,
     val pendingInWeb: Boolean = false, val pinTurnNonce: Int = 0, val changed: Boolean = false, val error: String? = null,
 )
@@ -60,6 +61,7 @@ internal class StudyRoomViewModel(
     private val drafts: HostDraftPort, private val scope: CoroutineScope,
     private val storageDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(scope) {
+    val learningBrief get() = request.learningBrief
     private val identity = host.session.value
     private val initialId = request.conversationId.takeUnless { request.newConversation }
     private fun draftKey(id: String?): String {
@@ -83,6 +85,39 @@ internal class StudyRoomViewModel(
         set(value) { mutable.value = now.copy(selectionState = value) }
 
     fun selected(value: JsonObject) { mutable.value = now.copy(selectionState = value, changed = true) }
+    fun chooseTeaching(mode: String) {
+        if (!now.busy && mode in teachingChoices) mutable.value = now.copy(teachingMode = mode)
+    }
+    suspend fun defaultTeachingMode() = gateway.defaultTeachingMode()
+
+    fun renamed(id: String, title: String) {
+        if (now.id == id) mutable.value = now.copy(title = title, changed = true)
+    }
+
+    fun regenerateTitle() = followTitle(start = true)
+
+    private fun followTitle(start: Boolean) {
+        val id = now.id ?: return
+        if (now.titleBusy) return
+        mutable.value = now.copy(titleBusy = true, titleFailed = false)
+        scope.launch {
+            try {
+                var run = gateway.titleRun(id, start)
+                while (run?.stringOrNull("status") in setOf("queued", "running")) {
+                    delay(450)
+                    run = gateway.titleRun(id, false)
+                }
+                when (run?.stringOrNull("status")) {
+                    "succeeded" -> renamed(id, requireNotNull(run.stringOrNull("generated_title")))
+                    "superseded" -> renamed(id, gateway.getConversation(id).conversation.title)
+                    else -> mutable.value = now.copy(titleFailed = true)
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { mutable.value = now.copy(titleFailed = true) }
+            finally { mutable.value = now.copy(titleBusy = false) }
+        }
+    }
+
     fun markChanged() { mutable.value = now.copy(changed = true) }
     private fun attachmentKey(id: String) = "nautilus.device-draft:" + listOf(identity.ownerId.orEmpty(),"attachments-conversation",id).jsonArray()
     private fun persistAttachments(id: String, ids: Set<String>, unselected: Set<String>) = host.withCurrent(identity) {
@@ -200,6 +235,10 @@ internal class StudyRoomViewModel(
             messages = pathTo(detail.messages, run?.fields?.stringOrNull("response_message_id") ?: selection?.stringOrNull("leaf_id")),
             busy = run != null, runId = run?.id, pendingInWeb = unresolved,
             error = if (unresolved) "上次发送尚未确认，请在完整版中继续。" else null)
+        when (detail.conversation.fields.stringOrNull("title_generation_status")) {
+            "queued", "running" -> followTitle(start = false)
+            "failed" -> if (!now.titleBusy) mutable.value = now.copy(titleFailed = true)
+        }
         if (run != null) follow(id, run)
         else {
             val draft = interruptedDraft
@@ -276,6 +315,8 @@ internal class StudyRoomViewModel(
                             defaults?.cancel()
                         }
                     }.apply {
+                        val mode = if (answer != null) before.find { it.id == answer }?.fields?.obj("teaching")?.stringOrNull("requested_mode") else queued.teachingMode
+                        mode?.let { addProperty("teaching_mode", it) }
                         if (fromComposer && queued.attachments.isNotEmpty())
                             add("attachment_version_ids", JsonArray().apply { queued.attachments.keys.forEach { add(it) } })
                     }
@@ -286,6 +327,7 @@ internal class StudyRoomViewModel(
                         addProperty("contextScope", request.scope)
                         addProperty("targetId", request.targetId)
                         addProperty("clientMessageId", token)
+                        sendState["teaching_mode"]?.let { add("teachingMode", it) }
                         if (answer != null) addProperty("regenerateMessageId", answer)
                         else if (editMessageId != null) addProperty("editMessageId", editMessageId)
                         else sendState.get("leaf_id")?.let { add("parentMessageId", it) }
@@ -307,7 +349,7 @@ internal class StudyRoomViewModel(
                         accepted = true
                         val run = result.run
                         mutable.value = now.copy(messages = pathTo(result.messages, run.fields.stringOrNull("response_message_id")),
-                            runId = run.id, attachments = if (fromComposer) emptyMap() else now.attachments, draft = if (fromComposer && now.draft == originalDraft) "" else now.draft)
+                            runId = run.id, teachingMode = null, attachments = if (fromComposer) emptyMap() else now.attachments, draft = if (fromComposer && now.draft == originalDraft) "" else now.draft)
                         if (fromComposer && queued.attachments.isNotEmpty()) persistAttachments(id,emptySet(),emptySet())
                         finishPending(key)
                         if (stopWhenAccepted) stopGeneration()

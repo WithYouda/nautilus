@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 internal val JsonObject.id get() = get("id").asString
 internal fun JsonObject.text(key: String) = stringOrNull(key).orEmpty()
 internal fun requestId() = UUID.randomUUID().toString()
-internal typealias OpenRoom = (String?, String?, String, String?, Boolean) -> Unit
+internal typealias OpenRoom = (String, String?, JsonObject?) -> Unit
 
 internal val goalActions = linkedMapOf("completed" to "已达成", "paused" to "暂停目标", "archived" to "停止追踪")
 internal fun goalLabel(status: String) = when (status) {
@@ -46,17 +46,23 @@ internal class PlansApi(val gateway: GatewayRuntimeClient) {
         val review = read("return-review")
         val choice = post("return-review", review.id, "choice", body = fields("kind" to "choose_other",
             "request_key" to "${review.id}:plan:$delegation", "delegation_id" to delegation))
-        openSession(choice.get("session_id").asString, open)
+        openSession(choice.get("session_id").asString, open, reviewId = review.id)
     }
 
-    suspend fun openSession(session: String, open: OpenRoom, anchor: String? = null) {
+    suspend fun openSession(session: String, open: OpenRoom, anchor: String? = null, reviewId: String? = null) {
         val room = read("sessions", session, "room")
         val title = room.obj("brief")?.stringOrNull("action_title")
         val conversation = anchor?.takeIf { it in room.strings("conversation_ids") }
             ?: room.stringOrNull("conversation_id") ?: gateway.createConversation("independent", null).conversation.id
         gateway.exchange("learning", "sessions", session, "room", method = "PUT", json = fields("conversation_id" to conversation))
         post("sessions", session, "room", "entered", body = JsonObject())
-        open(conversation, title, "independent", null, false)
+        val brief = room.obj("brief")?.deepCopy()
+        if (reviewId != null && brief != null) {
+            post("return-review", reviewId, "choice", body = fields("kind" to "entered", "session_id" to session,
+                "request_key" to "entered:$reviewId:$session"))
+            brief.addProperty("continuity_review_id", reviewId)
+        }
+        open(conversation, title, brief)
     }
 }
 

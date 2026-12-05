@@ -5,39 +5,49 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.*
 import com.nautilus.compose.data.GatewayRuntimeClient
+import com.nautilus.compose.room.StudyIcons
 import com.nautilus.compose.theme.LocalNautilusColors
 import kotlinx.coroutines.CancellationException
-import kotlin.math.*
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun BranchMapScreen(gateway: GatewayRuntimeClient, conversationId: String,
                     onNavigate: (conversationId: String, sourceMessageId: String?) -> Unit, onBack: () -> Unit,
-                    modifier: Modifier = Modifier, kind: String = "conversation") {
+                    modifier: Modifier = Modifier, kind: String = "conversation",
+                    onRenamed: (String, String) -> Unit = { _, _ -> }) {
     key(gateway, conversationId, kind) {
         val api = remember { BranchApi(gateway) }
         var graph by remember { mutableStateOf<BranchGraph?>(null) }
         var error by remember { mutableStateOf(false) }
         var retry by remember { mutableIntStateOf(0) }
-        var detail by remember { mutableStateOf<BranchNode?>(null) }
-        var left by remember { mutableStateOf<BranchNode?>(null) }
-        var right by remember { mutableStateOf<BranchNode?>(null) }
+        var detailId by remember { mutableStateOf<String?>(null) }
+        var picking by remember { mutableStateOf(false) }
+        var picks by remember { mutableStateOf(emptyList<String>()) }
+        var comparing by remember { mutableStateOf(false) }
+        var renaming by remember { mutableStateOf(false) }
+        var savingTitle by remember { mutableStateOf(false) }
+        var titleError by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
         val c = LocalNautilusColors.current
         LaunchedEffect(retry) {
             error = false
@@ -45,43 +55,97 @@ fun BranchMapScreen(gateway: GatewayRuntimeClient, conversationId: String,
             catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { error = true }
         }
-        fun cancelMerge() { left = null; right = null; detail = null }
-        fun back() { if (left != null) cancelMerge() else if (detail != null) detail = null else onBack() }
-        BackHandler { back() }
-        val a = left
-        val b = right
-        if (a != null && b != null) {
-            BranchMergeScreen(api, a, b, conversationId, { id -> onNavigate(id, null) }, ::cancelMerge, modifier, kind)
-        } else Column(modifier.fillMaxSize().background(c.bg)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(::back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-                Text(if (a != null) "选择来源 B" else "分支图", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                if (a != null) TextButton(::cancelMerge) { Text("取消合并") }
+        fun select(id: String?) {
+            detailId = id
+            renaming = false
+            titleError = false
+        }
+        fun cancelMerge() { comparing = false; picking = false; picks = emptyList(); select(null) }
+        fun back() {
+            when {
+                savingTitle -> Unit
+                renaming -> renaming = false
+                picking -> cancelMerge()
+                detailId != null -> select(null)
+                else -> onBack()
             }
-            val loaded = graph
+        }
+        BackHandler(enabled = !comparing) { back() }
+        val loaded = graph
+        if (comparing && loaded != null) {
+            val (left, right) = picks.map { id -> loaded.nodes.first { it.id == id } }
+            BranchMergeScreen(api, left, right, conversationId, { onNavigate(it, null) }, ::cancelMerge,
+                modifier, kind, onBack = { comparing = false })
+        } else Column(modifier.fillMaxSize().background(c.bg)) {
+            val heading = when {
+                !picking -> "分支图"
+                picks.isEmpty() -> "选择来源 A"
+                picks.size == 1 -> "选择来源 B"
+                else -> "已选两条来源"
+            }
+            BranchHeader(heading, ::back, !savingTitle) {
+                if (picking) BranchButton("取消合并", ::cancelMerge)
+                BranchButton(if (picking) "比较来源" else "合并对话", {
+                    if (picking) comparing = true
+                    else { select(null); picking = true }
+                }, enabled = !savingTitle && (if (picking) picks.size == 2 else (loaded?.nodes?.count { it.available } ?: 0) > 1),
+                    background = c.deep, tint = c.onDeep, icon = if (picking) null else branchMergeIcon)
+            }
             if (loaded == null) {
-                if (error) TextButton({ retry++ }) { Text("分支图读取失败，点此重试") } else Text("正在读取分支图…")
-            } else GraphCanvas(loaded, detail, left, onDetail = { n ->
-                if (left != null && n?.available == true && n.id != left?.id) right = n
-                else if (left == null) detail = n
-            }, onNavigate = onNavigate, onMerge = { left = it; detail = null })
+                if (error) BranchButton("分支图读取失败，点此重试", { retry++ })
+                else BranchText("正在读取分支图…", 14f, Modifier.padding(16.dp), c.muted)
+            } else {
+                val detail = loaded.nodes.find { it.id == detailId }
+                GraphCanvas(loaded, detail, picking, picks, onTap = { node ->
+                    if (!savingTitle) {
+                        if (!picking) select(node?.id?.takeUnless { it == detailId })
+                        else if (node?.available == true) picks = toggleSource(picks, node.id)
+                    }
+                }, onNavigate = onNavigate) { node ->
+                    NodePopup(node, renaming, savingTitle, titleError, loaded.nodes.count { it.available } > 1,
+                        onNavigate = onNavigate, startMerge = { select(null); picks = listOf(node.id); picking = true },
+                        rename = { renaming = true }, cancelRename = { renaming = false; titleError = false },
+                        save = { value ->
+                            if (!savingTitle) {
+                                savingTitle = true; titleError = false
+                                scope.launch {
+                                    try {
+                                        val savedTitle = api.renameNode(node.id, value, kind)
+                                        graph = graph?.renamed(node.id, savedTitle)
+                                        renaming = false
+                                        onRenamed(node.id, savedTitle)
+                                    } catch (cancel: CancellationException) { throw cancel }
+                                    catch (_: Exception) { titleError = true }
+                                    finally { savingTitle = false }
+                                }
+                            }
+                        }, parentAvailable = loaded.nodes.any { it.id == node.parentId && it.available })
+                }
+            }
         }
     }
 }
 
+internal fun toggleSource(picks: List<String>, id: String): List<String> = when {
+    id in picks -> picks - id
+    picks.size < 2 -> picks + id
+    else -> listOf(picks.first(), id)
+}
+
 @Composable
-private fun GraphCanvas(graph: BranchGraph, detail: BranchNode?, left: BranchNode?,
-                        onDetail: (BranchNode?) -> Unit, onNavigate: (String, String?) -> Unit,
-                        onMerge: (BranchNode) -> Unit) {
+private fun GraphCanvas(graph: BranchGraph, detail: BranchNode?, picking: Boolean, picks: List<String>,
+                        onTap: (BranchNode?) -> Unit, onNavigate: (String, String?) -> Unit,
+                        popup: @Composable (BranchNode) -> Unit) {
     val c = LocalNautilusColors.current
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(c.board)) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
         val density = LocalDensity.current.density
         val width = maxWidth.value
         val height = maxHeight.value
-        var positions by remember(graph, wide) { mutableStateOf(layout(graph.nodes, wide)) }
         val edges = remember(graph) { links(graph.nodes) }
-        val paths = remember(edges, positions, wide) { edges.map { it to route(it, positions, wide) } }
+        val ids = remember(graph) { graph.nodes.map { it.id } }
+        var positions by remember(ids, edges, wide) { mutableStateOf(layout(graph.nodes, wide)) }
+        val wires = remember(edges, positions, wide) { edges.mapNotNull { wire(it, positions, wide) } }
         var scale by remember { mutableFloatStateOf(1f) }
         var pan by remember { mutableStateOf(Offset.Zero) }
         fun fit() {
@@ -90,24 +154,24 @@ private fun GraphCanvas(graph: BranchGraph, detail: BranchNode?, left: BranchNod
             val ymin = positions.values.minOf { it.y }
             val w = positions.values.maxOf { it.x } + nodeWidth - xmin
             val h = positions.values.maxOf { it.y } + nodeHeight - ymin
-            scale = minOf((width - 20).coerceAtLeast(1f) / w, (height - 68).coerceAtLeast(1f) / h, 1.14f)
-            pan = Offset((width - w * scale) / 2 - xmin * scale, (height - 50 - h * scale) / 2 - ymin * scale)
+            scale = minOf((width - 32).coerceAtLeast(1f) / w, (height - 108).coerceAtLeast(1f) / h, 1f)
+            pan = Offset((width - w * scale) / 2 - xmin * scale, 54 - ymin * scale)
         }
-        LaunchedEffect(graph, wide, width, height) { fit() }
+        LaunchedEffect(ids, edges, wide, width, height) { fit() }
         fun zoom(factor: Float, pivot: Offset) {
-            val next = (scale * factor).coerceIn(.035f, 3f)
+            val next = (scale * factor).coerceIn(minOf(scale, .035f), 3f)
             pan = pivot + (pan - pivot) * (next / scale)
             scale = next
         }
         fun hit(point: Offset): BranchNode? = graph.nodes.lastOrNull { n ->
             positions[n.id]?.let { bounds(it).contains((point / density - pan) / scale) } == true
         }
-        val latestDetail by rememberUpdatedState(onDetail)
+        val latestTap by rememberUpdatedState(onTap)
         val latestNavigate by rememberUpdatedState(onNavigate)
         val duplicateTitles = remember(graph) { graph.nodes.groupBy { it.title }.filterValues { it.size > 1 } }
-        Box(Modifier.fillMaxSize().pointerInput(graph, wide, left) {
-            detectTapGestures(onTap = { latestDetail(hit(it)) }, onDoubleTap = { p ->
-                hit(p)?.takeIf { it.available }?.let { if (left == null) latestNavigate(it.id, null) else latestDetail(it) }
+        Box(Modifier.fillMaxSize().pointerInput(graph, wide, picking, density) {
+            detectTapGestures(onTap = { latestTap(hit(it)) }, onDoubleTap = { point ->
+                hit(point)?.takeIf { it.available }?.let { if (picking) latestTap(it) else latestNavigate(it.id, null) }
             })
         }.pointerInput(graph, wide, density) {
             awaitEachGesture {
@@ -126,7 +190,6 @@ private fun GraphCanvas(graph: BranchGraph, detail: BranchNode?, left: BranchNod
                         val id = node?.id
                         if (id != null) {
                             val next = positions.getValue(id) + delta / (density * scale)
-                            // Leave space for independent edge entries, even after a drag.
                             if (positions.none { (other, p) -> other != id && bounds(p).inflate(18f).overlaps(bounds(next)) })
                                 positions = positions + (id to next)
                         } else {
@@ -138,68 +201,97 @@ private fun GraphCanvas(graph: BranchGraph, detail: BranchNode?, left: BranchNod
                 } while (event.changes.any { it.pressed })
             }
         }) {
-            Canvas(Modifier.fillMaxSize()) {
-                paths.forEach { (edge, path) ->
-                    for (i in 1 until path.size) drawLine(if (edge.mergeIndex != null) c.red else c.blue,
-                        (pan + path[i - 1] * scale) * density, (pan + path[i] * scale) * density,
-                        (2.dp.toPx() * scale).coerceAtLeast(1f), StrokeCap.Round)
-                }
-            }
-            graph.nodes.forEach { n ->
-                val pos = positions.getValue(n.id) * scale + pan
-                val group = duplicateTitles[n.title]
-                val sourceIndex = detail?.mergeSources?.indexOfFirst { it.id == n.id } ?: -1
-                val mark = when {
-                    left?.id == n.id -> "A · "
-                    sourceIndex in 0..1 -> if (sourceIndex == 0) "A · " else "B · "
-                    group != null -> "${('A'.code + group.indexOf(n)).toChar()} · "
-                    else -> ""
-                }
-                val active = n.id == (detail?.id ?: graph.currentId)
-                val shape = RoundedCornerShape((7 * scale).dp)
-                Box(Modifier.offset(pos.x.dp, pos.y.dp).size((nodeWidth * scale).dp, (nodeHeight * scale).dp)
-                    .background(if (active) c.surface else c.card, shape)
-                    .border(if (active) 2.dp else 1.dp, if (!n.mergeSources.isNullOrEmpty()) c.red else c.blue, shape)
-                    .semantics { onClick("查看对话详情") { latestDetail(n); true } }
-                    .padding(horizontal = (8 * scale).dp), contentAlignment = Alignment.Center) {
-                    Text(mark + n.title, maxLines = 2, fontSize = (14 * scale).sp, lineHeight = (17 * scale).sp,
-                        overflow = TextOverflow.Ellipsis, color = c.ink)
-                }
+            WireCanvas(wires, pan, scale, wide)
+            graph.nodes.forEach { node ->
+                val pos = positions.getValue(node.id) * scale + pan
+                val sourceIndex = detail?.mergeSources?.indexOfFirst { it.id == node.id } ?: -1
+                val ticket = if (picking) picks.indexOf(node.id) else sourceIndex
+                val sameTitle = duplicateTitles[node.title]
+                val displayTitle = if (sameTitle != null && ticket < 0) "${('A'.code + sameTitle.indexOf(node)).toChar()} · ${node.title}" else node.title
+                GraphNode(node, displayTitle, node.id == graph.currentId, node.id == detail?.id || node.id in picks, ticket, scale,
+                    Modifier.offset(pos.x.dp, pos.y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
+                        .semantics(mergeDescendants = true) { onClick(if (picking) "选择来源" else "查看对话详情") { latestTap(node); true } })
             }
         }
-        if (detail != null) {
+        GraphLegend(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
+        if (detail != null) key(detail.id) {
             val pos = positions.getValue(detail.id) * scale + pan
-            var popupHeight by remember(detail.id) { mutableFloatStateOf(160f) }
-            val cardWidth = minOf(244f, width - 12f).coerceAtLeast(1f)
-            val below = pos.y + nodeHeight * scale + 4
-            val top = if (below + popupHeight < height - 48) below else pos.y - popupHeight - 4
-            Surface(Modifier.offset(pos.x.coerceIn(4f, (width - cardWidth - 4).coerceAtLeast(4f)).dp,
-                top.coerceIn(0f, (height - popupHeight - 48).coerceAtLeast(0f)).dp).width(cardWidth.dp)
-                .onSizeChanged { popupHeight = it.height / density }, shape = RoundedCornerShape(10.dp), shadowElevation = 5.dp) {
-                Column(Modifier.heightIn(max = (height - 54).coerceAtLeast(48f).dp).verticalScroll(rememberScrollState()).padding(10.dp)) {
-                    Text(detail.title, fontWeight = FontWeight.Bold)
-                    detail.excerpt?.let { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                    detail.mergeSources?.forEachIndexed { i, s ->
-                        TextButton({ onNavigate(s.id, s.sourceId) }, enabled = s.available) {
-                            Text("${if (i == 0) "A" else "B"} · ${s.title}", Modifier.weight(1f, fill = false), maxLines = 1)
-                            JumpMark()
-                        }
-                    }
-                    if (detail.parentId != null && detail.sourceId != null)
-                        TextButton({ onNavigate(detail.parentId, detail.sourceId) }) { Text("来源原文"); JumpMark() }
-                    Row {
-                        TextButton({ onNavigate(detail.id, null) }, enabled = detail.available) { Text("打开"); JumpMark() }
-                        TextButton({ onMerge(detail) }, enabled = detail.available && graph.nodes.count { it.available } > 1) { Text("合并") }
-                        TextButton({ onDetail(null) }) { Text("取消") }
-                    }
-                }
+            var popupHeight by remember { mutableFloatStateOf(76f) }
+            val cardWidth = minOf(224f, width - 16f).coerceAtLeast(1f)
+            val below = pos.y + nodeHeight * scale + 10f
+            val top = if (below + popupHeight < height - 54f) below else pos.y - popupHeight - 8f
+            val shape = RoundedCornerShape(10.dp)
+            Surface(Modifier.offset((pos.x - 16).coerceIn(8f, (width - cardWidth - 8).coerceAtLeast(8f)).dp,
+                top.coerceIn(0f, (height - popupHeight - 54).coerceAtLeast(0f)).dp).width(cardWidth.dp)
+                .onSizeChanged { popupHeight = it.height / density }, shape = shape, color = c.card,
+                border = BorderStroke(1.dp, c.nodeLine), shadowElevation = 8.dp) {
+                Column(Modifier.heightIn(max = (height - 54f).coerceAtLeast(48f).dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 9.dp)) { popup(detail) }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).background(c.card, RoundedCornerShape(20.dp)), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ zoom(1 / 1.2f, Offset(width, height) / 2f) }) { Icon(Icons.Outlined.Remove, "缩小") }
-            Text("${(scale * 100).roundToInt()}%")
-            IconButton({ zoom(1.2f, Offset(width, height) / 2f) }) { Icon(Icons.Outlined.Add, "放大") }
-            IconButton(::fit) { Icon(Icons.Outlined.FitScreen, "适应画布") }
+        val toolShape = RoundedCornerShape(7.dp)
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(3.dp, toolShape)
+            .background(c.card, toolShape).border(1.dp, c.line, toolShape), verticalAlignment = Alignment.CenterVertically) {
+            BranchIconButton(branchMinusIcon, "缩小", { zoom(1f / 1.2f, Offset(width, height) / 2f) }, box = 34.dp)
+            Box(Modifier.widthIn(min = 38.dp), contentAlignment = Alignment.Center) {
+                BranchText("${(scale * 100).roundToInt()}%", 11.5f, color = c.inkSecondary, weight = FontWeight.SemiBold)
+            }
+            BranchIconButton(StudyIcons.Plus, "放大", { zoom(1.2f, Offset(width, height) / 2f) }, box = 34.dp)
+            Spacer(Modifier.size(1.dp, 32.dp).background(c.line))
+            BranchIconButton(branchFitIcon, "适应画布", ::fit, box = 34.dp)
         }
+    }
+}
+
+@Composable
+private fun NodePopup(node: BranchNode, editing: Boolean, saving: Boolean, error: Boolean, canMerge: Boolean,
+                      onNavigate: (String, String?) -> Unit, startMerge: () -> Unit, rename: () -> Unit,
+                      cancelRename: () -> Unit, save: (String) -> Unit, parentAvailable: Boolean) {
+    val c = LocalNautilusColors.current
+    if (editing) {
+        val focus = remember { FocusRequester() }
+        var draft by remember(node.id) { mutableStateOf(TextFieldValue(node.title, TextRange(0, node.title.length))) }
+        BasicTextField(draft, { if (it.text.length <= 60) draft = it }, Modifier.fillMaxWidth().focusRequester(focus)
+            .border(1.dp, c.blue, RoundedCornerShape(6.dp)).background(c.surface, RoundedCornerShape(6.dp)).padding(8.dp)
+            .semantics { contentDescription = "对话标题" }, enabled = !saving, singleLine = true, cursorBrush = SolidColor(c.blue),
+            textStyle = TextStyle(color = c.ink, fontSize = 13.sp))
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        if (error) BranchText("标题保存失败，请重试。", 12f, color = c.red)
+        Spacer(Modifier.height(7.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BranchButton("保存标题", { save(draft.text.trim()) }, Modifier.weight(1f),
+                enabled = !saving && draft.text.isNotBlank(), background = c.blueSoft)
+            BranchButton("取消", cancelRename, enabled = !saving, tint = c.inkSecondary, outline = c.line)
+        }
+    } else {
+        val merged = node.mergeSources.orEmpty()
+        merged.forEachIndexed { i, source ->
+            OriginLink(source.title, if (i == 0) "A" else "B", source.available) { onNavigate(source.id, source.sourceId) }
+        }
+        val hasLocation = merged.isEmpty() && node.parentId != null && node.sourceId != null
+        if (hasLocation) OriginLink("查看分出位置", null, parentAvailable) { onNavigate(node.parentId!!, node.sourceId) }
+        if (merged.isNotEmpty() || hasLocation) {
+            Spacer(Modifier.height(5.dp))
+            HorizontalDivider(color = c.line)
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BranchButton("打开对话", { onNavigate(node.id, null) }, Modifier.weight(1f), enabled = node.available, background = c.blueSoft, jump = true)
+            BranchIconButton(StudyIcons.Pencil, "重命名", rename, 34.dp, 15.dp, c.inkSecondary, node.available,
+                Modifier.border(1.dp, c.line, RoundedCornerShape(6.dp)))
+            BranchButton("合并", startMerge, enabled = node.available && canMerge, tint = c.inkSecondary, outline = c.line)
+        }
+    }
+}
+
+@Composable
+private fun OriginLink(label: String, side: String?, enabled: Boolean, click: () -> Unit) {
+    val c = LocalNautilusColors.current
+    Row(Modifier.fillMaxWidth().alpha(if (enabled) 1f else .5f).clickable(enabled, role = Role.Button, onClick = click)
+        .padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (side != null) SourceBadge(side)
+        BranchText(label, 12.5f, Modifier.weight(1f), c.inkSecondary, FontWeight.Medium, maxLines = 1)
+        BranchJump()
     }
 }

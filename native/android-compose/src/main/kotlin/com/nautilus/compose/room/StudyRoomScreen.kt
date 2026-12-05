@@ -51,6 +51,10 @@ import kotlinx.coroutines.CancellationException
 import com.nautilus.compose.ports.HostSessionSnapshot
 import com.nautilus.compose.theme.LocalNautilusColors
 import dev.chrisbanes.haze.*
+import androidx.compose.foundation.interaction.DragInteraction
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 private data class LiftedMessage(val id: String, val originPx: Int)
@@ -153,11 +157,25 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     val targetIndex = remember(state.messages, targetMessage, opened) {
                         if (opened || targetMessage == null) -1 else state.messages.indexOfFirst { it.id == targetMessage }
                     }
-                    LaunchedEffect(state.ready, dockPx > 0, targetIndex, state.busy) {
-                        if (!opened && state.ready && dockPx > 0) {
-                            if (targetMessage != null && targetIndex < 0 && state.busy) return@LaunchedEffect
-                            if (count > 0 && state.pinTurnNonce == 0) list.scrollToItem(targetIndex.takeIf { it >= 0 } ?: count)
-                            opened = true
+                    var dragged by rememberSaveable { mutableStateOf(false) }
+                    LaunchedEffect(list) {
+                        list.interactionSource.interactions.first { it is DragInteraction.Start }
+                        dragged = true
+                    }
+                    LaunchedEffect(state.ready, dockPx > 0, count, state.pinTurnNonce, targetMessage, dragged) {
+                        if (!state.ready || dockPx == 0 || opened) return@LaunchedEffect
+                        if (targetMessage != null && targetIndex < 0 && state.busy) return@LaunchedEffect
+                        val landing = roomOpeningIndex(count, state.pinTurnNonce, targetIndex, dragged) ?: return@LaunchedEffect
+                        list.scrollToItem(landing, 0)
+                        opened = true
+                        if (targetMessage == null) {
+                            // Images and inline works can settle after the text is measured.
+                            // A touch drag or newly submitted turn cancels this opening window.
+                            withTimeoutOrNull(2500) {
+                                snapshotFlow { list.canScrollForward }.collect { more ->
+                                    if (more) list.scrollToItem(count, 0)
+                                }
+                            }
                         }
                     }
                     LaunchedEffect(state.pinTurnNonce) {
@@ -204,7 +222,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                             } }) { Icon(StudyIcons.ArrowDown, "回到底部", tint = c.blue) }
                         }
                     }
-                    StudyRoomTopBar(state.title, close, model::refresh, state.id != null, header.hidden,
+                    StudyRoomTopBar(state, detail, model, close, header.hidden,
                         Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
                     val dockVisibility by animateFloatAsState(if (editing) 0f else 1f,
                         tween(if (reduce) 0 else 180, easing = overlayEase), label = "输入栏")
@@ -247,12 +265,12 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
         BranchMapScreen(gateway, id, onNavigate = { destination, message ->
             mapOpen = false
             navigate(destination, message, null)
-        }, onBack = { mapOpen = false })
+        }, onBack = { mapOpen = false }, onRenamed = model::renamed)
     }
 }
 
 @Composable
-private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Unit, hasConversation: Boolean, hidden: Boolean,
+private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model: StudyRoomViewModel, close: () -> Unit, hidden: Boolean,
                             modifier: Modifier, immersiveMode: Boolean, onToggleImmersive: (Boolean) -> Unit, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
@@ -267,24 +285,14 @@ private fun StudyRoomTopBar(title: String, close: () -> Unit, refresh: () -> Uni
         IconButton(onClick = close, enabled = !hidden) { Icon(StudyIcons.ArrowLeft, "返回", tint = c.ink) }
         Row(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.size(3.dp, 17.dp).rotate(18f).background(c.red))
-            Text(title, Modifier.weight(1f, fill = false).padding(horizontal = 10.dp), color = c.ink, fontSize = 17.sp,
+            Text(state.title, Modifier.weight(1f, fill = false).padding(horizontal = 10.dp), color = c.ink, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.size(2.2.dp, 17.dp).rotate(18f).background(c.blue))
         }
         Box {
             IconButton(onClick = { menu = true }, enabled = !hidden) { Icon(StudyIcons.Ellipsis, "更多", tint = c.ink) }
-            DropdownMenu(menu && !hidden, { menu = false }, containerColor = c.card) {
-                DropdownMenuItem(text = { Text("沉浸简洁模式") },
-                    modifier = Modifier.semantics {
-                        role = Role.Switch
-                        toggleableState = ToggleableState(immersiveMode)
-                    },
-                    trailingIcon = { Switch(checked = immersiveMode, onCheckedChange = null) },
-                    onClick = { onToggleImmersive(!immersiveMode); menu = false })
-                HorizontalDivider(color = c.line)
-                if (hasConversation) DropdownMenuItem(text = { Text("分支图") }, onClick = { menu = false; showMap() })
-                DropdownMenuItem(text = { Text("刷新对话") }, onClick = { menu = false; refresh() })
-            }
+            if (menu && !hidden) StudyRoomMenu(state, detail, model, immersiveMode, onToggleImmersive,
+                onExit = close, dismiss = { menu = false }, showMap = { menu = false; showMap() })
         }
     }
 }
@@ -337,6 +345,13 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
             }
         }
     }
+}
+
+// studyTurns appends a zero-height boundary at messages.size, after even a very tall last reply.
+internal fun roomOpeningIndex(count: Int, pinNonce: Int, targetIndex: Int, dragged: Boolean): Int? = when {
+    count == 0 || pinNonce != 0 || dragged -> null
+    targetIndex in 0 until count -> targetIndex
+    else -> count
 }
 
 internal fun editScrollOverflow(rowBottom: Float, viewportBottom: Float, ime: Int, margin: Float) =

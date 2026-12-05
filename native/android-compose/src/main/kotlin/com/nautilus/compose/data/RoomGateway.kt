@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface RoomGateway {
     suspend fun getConversation(id: String): ConversationDetail
+    suspend fun titleRun(id: String, start: Boolean): com.google.gson.JsonObject?
+    suspend fun defaultTeachingMode(): String
     suspend fun defaultSearch(): com.google.gson.JsonObject
     suspend fun getSelection(id: String): com.google.gson.JsonObject
 

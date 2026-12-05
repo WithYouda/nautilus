@@ -10,6 +10,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudyRoomReadingAndScrollTest {
+    @Test fun openTargetsEndBoundaryUnlessUserOrNavigationOwnsScroll() {
+        assertEquals(4,roomOpeningIndex(4,0,-1,false))
+        assertEquals(2,roomOpeningIndex(4,0,2,false))
+        assertNull(roomOpeningIndex(4,1,-1,false))
+        assertNull(roomOpeningIndex(4,0,-1,true))
+        assertNull(roomOpeningIndex(0,0,-1,false))
+    }
+
+    @Test fun userDockSharesTheBubbleEndEdgeAtDifferentWidths() {
+        for (width in listOf(280,390)) {
+            val inset = userBubbleEndInset.value.toInt()
+            for (dock in listOf(124,186)) {
+                val x = userDockEdge.align(dock + inset,width,androidx.compose.ui.unit.LayoutDirection.Ltr)
+                assertEquals(width - 5, x + dock)
+            }
+        }
+    }
+
     @Test fun onlyDeliberateUserScrollTogglesTheHeader() {
         val header = StudyHeaderScrollTracker(18f)
         header.scroll(-30f, false, false)

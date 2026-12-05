@@ -27,7 +27,9 @@ internal data class HomeStats(
         HomePeriod.Month, HomePeriod.Week -> bars.mapIndexed { i, value -> first.plusDays(i.toLong()) to value }.toMap()
         HomePeriod.Year -> entries.groupingBy { it.date }.fold(0.0) { sum, entry -> sum + entry.seconds }
     }
-    val peakDay = dailyTotals.maxByOrNull { it.value }?.takeIf { it.value > 0 }
+    val peakDay = dailyTotals.values.maxOrNull()?.let { peak ->
+        dailyTotals.entries.filter { it.value > 0 && peak - it.value <= 1e-9 }.maxByOrNull { it.key }
+    }
 }
 
 internal data class HomeSnapshot(val overview: Overview, val stats: HomeStats, val zone: ZoneId, val teacher: String?, val suggestion: String?)

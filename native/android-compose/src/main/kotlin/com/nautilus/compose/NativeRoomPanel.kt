@@ -64,7 +64,7 @@ internal fun NativeRoomPanel(request: NativeRoomRequest, initialMessage: String?
             fun navigate(id: String, message: String?, returnMessage: String?) {
                 val old = model.state.value
                 model.flushDraft()
-                val next = current.request.copy(conversationId = id, title = null, newConversation = false, initialDraft = null)
+                val next = current.request.copy(conversationId = id, title = null, newConversation = false, initialDraft = null, learningBrief = null)
                 val previous = history.indexOfLast { it.request.conversationId == id }
                 if (previous >= 0) {
                     while (history.size > previous) history.removeAt(history.lastIndex)

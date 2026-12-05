@@ -38,6 +38,14 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
 
     override suspend fun getConversation(id: String) = request("conversations", id).detail()
 
+    override suspend fun titleRun(id: String, start: Boolean): JsonObject? {
+        val response = if (start) request("conversations", id, "title", "regenerate", body = JsonObject())
+            else request("conversations", id, "title-run")
+        return response.get("title_run")?.takeIf { it.isJsonObject }?.asJsonObject
+    }
+
+    override suspend fun defaultTeachingMode() = request(api = "preferences").get("teaching_mode").asString
+
     override suspend fun defaultSearch() = request(api = "preferences").getAsJsonObject("search")
 
     override suspend fun getSelection(id: String) =
@@ -57,6 +65,7 @@ class GatewayRuntimeClient(private val host: HostSessionPort) : RoomGateway {
                     add("parent_message_id", it["leaf_id"])
                     it["attachment_version_ids"]?.let { ids -> add("attachment_version_ids", ids) }
                 }
+                it["teaching_mode"]?.let { mode -> add("teaching_mode", mode) }
                 add("source_scope", it["source_scope"])
                 it["search_override"]?.takeUnless { search -> search.isJsonNull || search.asJsonObject["mode"].asString == "off" }
                     ?.let { search -> add("search", search.deepCopy().asJsonObject.apply { if (get("mode").asString == "external") addProperty("ui_locale", "zh-CN") }) }

@@ -21,7 +21,6 @@ import com.nautilus.compose.home.*
 import com.nautilus.compose.hub.ConversationHubScreen
 import com.nautilus.compose.library.LearningLibraryScreen
 import com.nautilus.compose.library.LibraryApi
-import com.nautilus.compose.library.LibraryMediaHost
 import com.nautilus.compose.library.RecordDetailScreen
 import com.nautilus.compose.plans.LearningPlansScreen
 import com.nautilus.compose.plans.Loaded
@@ -40,7 +39,7 @@ import kotlinx.coroutines.launch
 
 private data class OpenRoom(val request: NativeRoomRequest, val messageId: String? = null)
 
-// HomeScreen refreshes both the local v91 snapshot and live projections on mount.
+// A cold mount has no authenticated session for live reads.
 // A cold snapshot needs no authenticated session. Cancel live reads before constructing an HTTP request.
 internal fun shellGateway(host: HostSessionPort, ready: Boolean): GatewayRuntimeClient {
     val connection = if (ready) host else object : HostSessionPort by host {
@@ -57,6 +56,13 @@ internal suspend fun openHomeCoach(gateway: GatewayRuntimeClient, requestKey: St
     return NativeRoomRequest(conversation["id"].asString, conversation["title"].asString,
         conversation["context_scope"].asString, null, false, null)
 }
+
+private class HomeIdentity(var previous: HostSessionSnapshot, var epoch: Long = 0)
+
+internal fun resetHomeIdentity(previous: HostSessionSnapshot, next: HostSessionSnapshot) =
+    previous.resetEpoch != next.resetEpoch ||
+        (previous.ownerId != null && previous.ownerId != next.ownerId) ||
+        (previous.profileId != null && previous.profileId != next.profileId)
 
 @Composable
 fun NautilusRootApp(
@@ -90,7 +96,10 @@ fun NautilusRootApp(
     var showRuntimeStatus by remember { mutableStateOf(false) }
     LaunchedEffect(ready) { if (ready) showRuntimeStatus = false }
 
-    key(host, session.origin, session.ownerId, session.profileId, session.generation) {
+    val identity = remember(host) { HomeIdentity(session) }
+    val uiEpoch = identity.epoch + if (resetHomeIdentity(identity.previous, session)) 1 else 0
+    SideEffect { identity.previous = session; identity.epoch = uiEpoch }
+    key(host, uiEpoch) {
         NautilusTheme(session.isNight) {
             ThemeTransitionHost(session.isNight, transition, appControl::setTheme) { toggle ->
                 val gateway = remember(ready) { shellGateway(host, ready) }
@@ -108,6 +117,10 @@ fun NautilusRootApp(
                 var coachRequest by remember { mutableStateOf<String?>(null) }
                 var coachFailed by remember { mutableStateOf(false) }
 
+                if (tab != DockTab.Home || settings != null || map != null || discussion != null || record != null) {
+                    LaunchedEffect(home) { home.firstContentReady() }
+                }
+
                 fun withRuntime(action: () -> Unit) {
                     if (ready) action() else showRuntimeStatus = true
                 }
@@ -116,6 +129,9 @@ fun NautilusRootApp(
                         if (scope == "discussion" && id != null) discussion = id
                         else room = OpenRoom(NativeRoomRequest(id, title, scope, target, new, null))
                     }
+                }
+                fun openSession(id: String, title: String?, brief: JsonObject?) {
+                    withRuntime { room = OpenRoom(NativeRoomRequest(id, title, "independent", null, false, null, brief)) }
                 }
                 fun openCoach() {
                     if (openingCoach) return
@@ -139,7 +155,9 @@ fun NautilusRootApp(
                 BackHandler(tab != DockTab.Home && room == null && settings == null && map == null && record == null && discussion == null) { tab = DockTab.Home }
                 CompositionLocalProvider(LocalStudyReadingStyle provides session.readingStyle(), com.nautilus.compose.room.LocalAppControl provides settingsControl, LocalPreviews provides remember(gateway) { PagePreviews(gateway, scope) },
                     LocalGateway provides gateway, LocalFiles provides files, LocalVoice provides voice) {
-                    ShellMedia(ready, host, browser, clipboard, export) {
+                    CompositionLocalProvider(LocalHost provides host, LocalBrowser provides browser,
+                        LocalClipboard provides clipboard, LocalExport provides export,
+                        LocalPrivateLoader provides privateLoader(host, session)) {
                         Box(Modifier.fillMaxSize()) {
                             val current = room
                             val mapId = map
@@ -149,20 +167,20 @@ fun NautilusRootApp(
                                 val listModifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 80.dp)
                                 holder.SaveableStateProvider(tab.name) {
                                     when (tab) {
-                                        DockTab.Home -> key(ready) {
+                                        DockTab.Home -> {
                                             HomeScreen(gateway, home, session.isNight, toggle,
                                                 onOpenSettings = { withRuntime { settings = "index" } },
                                                 onOpenPlans = { planId, actionId -> withRuntime {
                                                     holder.removeState(DockTab.Plans.name)
                                                     plan = planId; action = actionId; tab = DockTab.Plans
                                                 } },
-                                                onOpenRoom = ::openRoom, onOpenMentor = ::openCoach)
+                                                onOpenRoom = ::openRoom, onOpenMentor = ::openCoach, ready = ready, runtimeFailed = runtimeFailed)
                                         }
                                         DockTab.Plans -> LearningPlansScreen(gateway, plan, action, ::openRoom,
-                                            onOpenRecord = { record = it }, modifier = listModifier)
+                                            onOpenRecord = { record = it }, modifier = listModifier, onOpenSession = ::openSession)
                                         DockTab.Room -> ConversationHubScreen(gateway, session.deleteSpeed, ::openRoom,
                                             onOpenBranchMap = { map = it }, modifier = listModifier)
-                                        DockTab.Library -> LearningLibraryScreen(gateway, onOpenRoom = ::openRoom, modifier = listModifier)
+                                        DockTab.Library -> LearningLibraryScreen(gateway, onOpenRoom = ::openRoom, modifier = listModifier, onOpenSession = ::openSession)
                                     }
                                 }
                                 NautilusBottomDock(tab, { next ->
@@ -174,12 +192,12 @@ fun NautilusRootApp(
                                 fun closeRecord() { record = null; discussion = null }
                                 BackHandler(onBack = ::closeRecord)
                                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
-                                    if (recordId != null) RecordDetailScreen(api, recordId, null, ::openRoom, ::closeRecord)
+                                    if (recordId != null) RecordDetailScreen(api, recordId, null, ::openSession, ::closeRecord)
                                     else if (discussionId != null) Loaded(discussionId, load = {
                                         val discussion = api.read("discussions", discussionId)
                                         val verification = api.read("verifications", discussion["verification_id"].asString)
                                         verification.getAsJsonObject("verification")["delegation_id"].asString
-                                    }) { id -> RecordDetailScreen(api, id, null, ::openRoom, ::closeRecord) }
+                                    }) { id -> RecordDetailScreen(api, id, null, ::openSession, ::closeRecord) }
                                 }
                             }
                             if (mapId != null && current == null && settings == null) {
@@ -227,12 +245,4 @@ fun NautilusRootApp(
             }
         }
     }
-}
-
-@Composable
-private fun ShellMedia(ready: Boolean, host: HostSessionPort, browser: HostBrowserPort,
-                      clipboard: HostClipboardPort, export: HostExportPort, content: @Composable () -> Unit) {
-    if (ready) LibraryMediaHost(host, browser, clipboard, export, content)
-    else CompositionLocalProvider(LocalHost provides host, LocalBrowser provides browser, LocalClipboard provides clipboard,
-        LocalExport provides export, content = content)
 }

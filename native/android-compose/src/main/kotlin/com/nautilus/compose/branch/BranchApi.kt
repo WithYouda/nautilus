@@ -28,8 +28,17 @@ data class ComparisonPreview(@SerializedName("preview_id") val previewId: String
                              val sources: List<ComparisonSource>, val cards: List<MergeCard>)
 data class MergeSelection(val id: String, val choice: String, val text: String)
 
-internal fun ComparisonPreview.selections(choices: Map<String, MergeSelection>): List<MergeSelection>? {
-    if (previewId == null || cards.isEmpty()) return null
+internal fun ComparisonSource.original(messageId: String = leafId): ComparisonTurn? =
+    turns.orEmpty().find { it.id == messageId || it.questionId == messageId }
+
+internal fun BranchGraph.renamed(id: String, title: String): BranchGraph = copy(nodes = nodes.map { node ->
+    node.copy(title = if (node.id == id) title else node.title, mergeSources = node.mergeSources?.map { source ->
+        if (source.available && source.id == id) source.copy(title = title) else source
+    })
+})
+
+internal fun ComparisonPreview.selections(choices: Map<String, MergeSelection>, editing: Set<String> = emptySet()): List<MergeSelection>? {
+    if (previewId == null || cards.isEmpty() || editing.isNotEmpty()) return null
     return cards.map { card ->
         if (!card.conflict) {
             MergeSelection(card.id, "auto", card.variants.firstOrNull()?.text ?: return null)
@@ -66,9 +75,17 @@ class BranchApi(private val gateway: GatewayRuntimeClient) {
             else gateway.exchange("learning", "discussions", id, "branch-map")
         return gson.fromJson(result, BranchGraph::class.java)
     }
-    suspend fun getComparisonSources(leftId: String, rightId: String, kind: String = "conversation"): List<ComparisonSource> =
-        gateway.exchange("branch-comparisons", kind, leftId, "sources", query = mapOf("other_id" to rightId))
-            .asJsonArray.map { gson.fromJson(it, ComparisonSource::class.java) }
+    suspend fun renameNode(id: String, title: String, kind: String): String {
+        val body = JsonObject().apply { addProperty("title", title.trim()) }
+        val saved = when (kind) {
+            "conversation" -> gateway.exchange("ai", "conversations", id, method = "PATCH", json = body)
+                .asJsonObject.getAsJsonObject("conversation")
+            "discussion" -> gateway.exchange("learning", "discussions", id, "title", method = "PATCH", json = body).asJsonObject
+            else -> error("Unknown branch kind")
+        }
+        check(saved["id"].asString == id)
+        return saved["title"].asString
+    }
 
     suspend fun previewComparison(leftId: String, rightId: String, initiatorId: String, kind: String = "conversation"): ComparisonPreview =
         gson.fromJson(gateway.exchange("branch-comparisons", kind, leftId, "previews", method = "POST", readTimeoutSeconds = 90L, json = JsonObject().apply {

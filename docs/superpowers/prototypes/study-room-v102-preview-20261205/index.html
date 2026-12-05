@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<link rel="icon" href="data:," />
+<title>学海无涯 v102 交互预览 · 补全三点菜单 / 右对齐用户操作 / 原版分支图与合并 / DeepSeek Markdown 升级</title>
+<style>
+  @font-face {
+    font-family: "NautilusSerif";
+    src: url("/frontend/public/reading-fonts/serif.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --ink: #182530;
+    --ink-2: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --line-strong: #b5c7d2;
+    --line-soft: rgba(37, 85, 122, 0.09);
+    --blue: #25557a;
+    --blue-deep: #203e53;
+    --blue-soft: rgba(37, 85, 122, 0.09);
+    --red: #d73520;
+    --red-soft: #fcefeb;
+    --scrim: rgba(15, 27, 40, 0.20);
+    --bubble-bg: #ffffff;
+    --bubble-border: rgba(37, 85, 122, 0.11);
+    --bubble-shadow: 0 5px 14px rgba(22, 42, 64, 0.10);
+    --bubble-plate: linear-gradient(130deg, rgba(239,68,45,0.16) 0%, rgba(120,134,196,0.18) 52%, rgba(37,85,122,0.22) 100%);
+    --composer-bg: rgba(255, 255, 255, 0.94);
+    --composer-border: rgba(37, 85, 122, 0.13);
+    --composer-shadow: 0 8px 24px rgba(20, 42, 66, 0.10);
+    --reading-font: "NautilusSerif", "Noto Serif SC", Georgia, serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Original Branch Map Palette (exact from branch-map.css) */
+    --br-canvas: #f5f8f9;
+    --br-dot: rgba(167, 184, 197, 0.62);
+    --br-soft: #f2f5f7;
+    --br-panel: #ffffff;
+    --br-selected: #e4eff5;
+    --br-node-border: #b5c6cf;
+    --br-merged-bg: #fff6f4;
+    --br-jump: #161b22;
+  }
+
+  [data-theme="night"] {
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --ink: #eef3f8;
+    --ink-2: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --line-strong: #658097;
+    --line-soft: rgba(255, 255, 255, 0.07);
+    --blue: #8fc6eb;
+    --blue-deep: #88c5ee;
+    --blue-soft: rgba(143, 198, 235, 0.13);
+    --red: #ff8a76;
+    --red-soft: #392830;
+    --scrim: rgba(4, 8, 14, 0.58);
+    --bubble-bg: #1c2a3c;
+    --bubble-border: rgba(255, 255, 255, 0.14);
+    --bubble-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+    --bubble-plate: linear-gradient(130deg, rgba(239,68,45,0.36) 0%, rgba(120,134,196,0.34) 52%, rgba(124,186,232,0.35) 100%);
+    --composer-bg: rgba(23, 35, 51, 0.94);
+    --composer-border: rgba(255, 255, 255, 0.12);
+    --composer-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+
+    --br-canvas: #0f1722;
+    --br-dot: rgba(92, 113, 132, 0.62);
+    --br-soft: #1c2a3c;
+    --br-panel: #172333;
+    --br-selected: #28445a;
+    --br-node-border: #658097;
+    --br-merged-bg: #392830;
+    --br-jump: #d6e6f1;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: #eef2f6;
+    color: #182530;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-synthesis: weight style;
+  }
+
+  .stage {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 20px 36px;
+    display: grid;
+    grid-template-columns: minmax(310px, 380px) 405px;
+    gap: 28px;
+    justify-content: center;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; padding: 12px 10px 28px; gap: 16px; }
+  }
+
+  /* Left Studio Control Panel */
+  .controls {
+    background: #ffffff;
+    border: 1px solid #d9e2ec;
+    border-radius: 18px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 8px 26px rgba(16, 33, 52, 0.06);
+    position: sticky;
+    top: 16px;
+    width: 100%;
+    max-width: 393px;
+  }
+  .controls-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .controls-slash { width: 3px; height: 16px; background: #d73520; transform: rotate(18deg); flex: none; }
+  .controls-title { font-size: 16px; font-weight: 700; color: #182530; }
+  .controls-sub { font-size: 12px; color: #607687; margin: 0 0 12px; line-height: 1.55; }
+  .ctrl-group { padding: 11px 0; border-top: 1px solid #edf2f7; }
+  .ctrl-label { font-size: 11.5px; font-weight: 600; color: #607687; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill-btn {
+    border: 1px solid #d7e2ec; background: #f7fafc; color: #2b4255;
+    border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+  .pill-btn.active { background: #25557a; color: #fff; border-color: #25557a; font-weight: 600; }
+  .pill-btn.red.active { background: #d73520; border-color: #d73520; color: #fff; }
+
+  .demo-list { display: grid; gap: 7px; }
+  .demo-btn {
+    width: 100%; text-align: left; border: 1px solid #dce6ef; background: #fafcfe;
+    border-radius: 11px; padding: 9px 11px; cursor: pointer;
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+  .demo-btn:hover { border-color: #25557a; background: #f2f7fb; }
+  .demo-btn.current { border-color: #d73520; background: #fff8f7; }
+  .demo-btn strong { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #182530; margin-bottom: 2px; }
+  .demo-btn strong .tag { font-size: 10.5px; font-weight: 600; color: #d73520; background: rgba(215, 53, 32, 0.08); padding: 1px 6px; border-radius: 99px; }
+  .demo-btn small { display: block; font-size: 11.5px; color: #607687; line-height: 1.45; }
+
+  /* Phone Bezel */
+  .phone-shell {
+    width: 393px; height: 852px; border-radius: 44px; padding: 6px;
+    background: #141c24;
+    box-shadow: 0 22px 60px rgba(15, 27, 40, 0.24), 0 0 0 1px rgba(255,255,255,0.08) inset;
+    position: relative; user-select: none;
+  }
+  .phone-screen {
+    width: 100%; height: 100%; border-radius: 38px; overflow: hidden;
+    position: relative; background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column;
+  }
+
+  .status-bar {
+    height: 36px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 600; color: var(--ink); background: var(--bg); flex: none; z-index: 40; position: relative;
+  }
+  .status-camera { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 14px; height: 14px; border-radius: 50%; background: #0d1117; }
+  .status-icons { display: flex; align-items: center; gap: 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .screen-host { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--bg); }
+  .view-layer {
+    position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg);
+    transition: opacity 220ms ease, transform 260ms var(--ease);
+  }
+  .view-layer.hidden { opacity: 0; pointer-events: none; transform: translateX(18px); }
+
+  /* =========================================================
+     VIEW 1: STUDY ROOM (Menu, Right-Aligned User Dock, Markdown)
+     ========================================================= */
+  .room-backdrop {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    transition: transform 280ms var(--ease), opacity 280ms var(--ease);
+  }
+  .room-backdrop.receded { transform: scale(0.986); opacity: 0.38; }
+
+  .room-topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 52px;
+    display: flex; align-items: center; padding: 0 6px;
+    background: color-mix(in srgb, var(--bg) 94%, transparent); z-index: 15;
+  }
+  .icon-btn {
+    width: 40px; height: 40px; border: 0; background: transparent; color: var(--ink);
+    border-radius: 50%; display: grid; place-items: center; cursor: pointer; flex: none;
+  }
+  .icon-btn:active { background: var(--blue-soft); }
+  .room-title-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 4px; }
+  .bar-red { width: 3px; height: 17px; background: var(--red); transform: rotate(18deg); flex: none; }
+  .bar-blue { width: 2.2px; height: 17px; background: var(--blue); transform: rotate(18deg); flex: none; }
+  .room-title { font-size: 16.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Anchored Top-Right 3-Dot Menu Popover (Restored Original Functions!) */
+  .menu-scrim {
+    position: absolute; inset: 0; z-index: 30; background: rgba(15, 27, 40, 0.08);
+    opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+  }
+  .menu-scrim.open { opacity: 1; pointer-events: auto; }
+  .room-menu-popover {
+    position: absolute; top: 48px; right: 10px; width: 248px; max-height: 76%;
+    border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 12px 34px rgba(15, 27, 40, 0.16); z-index: 32;
+    overflow: hidden; transform-origin: top right;
+    opacity: 0; transform: scale(0.94) translateY(-6px); pointer-events: none;
+    transition: opacity 180ms ease, transform 220ms var(--ease);
+    display: flex; flex-direction: column;
+  }
+  [data-theme="night"] .room-menu-popover { box-shadow: 0 14px 38px rgba(0, 0, 0, 0.56); }
+  .room-menu-popover.open { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+  .rm-subhead {
+    display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .rm-subhead button { width: 30px; height: 30px; border: 0; background: transparent; color: var(--ink); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .rm-subhead strong { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .rm-body { padding: 6px; overflow-y: auto; }
+  .rm-item {
+    width: 100%; border: 0; background: transparent; color: var(--ink);
+    padding: 10px 10px; border-radius: 9px; display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 500; text-align: left; cursor: pointer;
+  }
+  .rm-item:hover { background: var(--surface); }
+  .rm-item .rm-ico { color: var(--blue); display: grid; place-items: center; flex: none; }
+  .rm-item .rm-label { flex: 1; }
+  .rm-item .rm-chev { color: var(--muted); display: grid; place-items: center; }
+  .rm-div { height: 1px; background: var(--line-soft); margin: 4px 8px; }
+  .rm-switch {
+    width: 38px; height: 22px; border-radius: 99px; background: var(--line);
+    position: relative; transition: background 180ms ease; flex: none;
+  }
+  .rm-switch::after {
+    content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 17px; height: 17px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    transition: transform 180ms var(--ease);
+  }
+  .rm-switch.on { background: var(--blue); }
+  .rm-switch.on::after { transform: translateX(16px); }
+
+  /* Learning Style Submenu */
+  .rm-sec-label { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 6px 8px 5px; }
+  .rm-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 6px 8px; }
+  .rm-chip {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+    border-radius: 8px; padding: 7px 8px; font-size: 12.5px; font-weight: 500; cursor: pointer; text-align: center;
+  }
+  .rm-chip.active { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+
+  /* Conversation Detail Submenu */
+  .rm-fact-box { padding: 8px 10px; border-radius: 9px; background: var(--surface); margin: 4px 4px 8px; }
+  .rm-fact-row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; color: var(--ink-2); }
+  .rm-fact-row span:first-child { color: var(--muted); }
+  .rm-fact-row b { color: var(--ink); font-weight: 600; }
+
+  /* Message List */
+  .message-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 60px 14px 116px; }
+  .message-turn { padding: 8px 0; }
+  .user-row { display: flex; flex-direction: column; align-items: flex-end; width: 100%; }
+  .user-bubble-wrap { position: relative; max-width: 84%; padding: 0 5px 5px 0; }
+  .user-bubble-wrap::before {
+    content: ""; position: absolute; left: 5px; top: 5px; right: 0; bottom: 0;
+    border-radius: 3px; background: var(--bubble-plate); pointer-events: none;
+  }
+  .user-bubble {
+    position: relative; background: var(--bubble-bg); border: 1px solid var(--bubble-border);
+    border-radius: 3px; box-shadow: var(--bubble-shadow); padding: 12px 16px;
+    color: var(--ink); font-family: var(--reading-font); font-size: 16px; line-height: 1.78;
+    cursor: pointer; user-select: text;
+  }
+  .user-bubble-wrap.lifted-hidden { opacity: 0; pointer-events: none; }
+
+  /* Rich Upgraded DeepSeek Markdown & Math */
+  .md-prose { font-family: var(--reading-font); font-size: 16px; line-height: 1.78; color: var(--ink); }
+  .md-prose h2 { font-size: 1.18em; font-weight: 700; margin: 10px 0 6px; }
+  .md-prose h3 { font-size: 1.08em; font-weight: 700; margin: 10px 0 5px; }
+  .md-prose p { margin: 0 0 8px; }
+  .md-prose strong { font-weight: 700; color: var(--ink); }
+  .md-prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em;
+    background: var(--surface); padding: 1px 5px; border-radius: 4px; color: var(--blue);
+  }
+  .md-prose a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+  .md-prose ul, .md-prose ol { margin: 6px 0 8px; padding-left: 18px; }
+  .md-prose ul ul { margin: 3px 0; }
+  .md-prose li { margin: 3px 0; }
+  .md-prose li::marker { color: var(--blue); font-weight: 600; }
+  .md-task { list-style: none; margin-left: -18px; display: flex; align-items: baseline; gap: 7px; }
+  .md-check {
+    width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid var(--blue);
+    display: inline-grid; place-items: center; flex: none; font-size: 10px; line-height: 1;
+    transform: translateY(1px);
+  }
+  .md-check.done { background: var(--blue); color: #fff; }
+  .md-prose table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.86em; }
+  .md-prose th, .md-prose td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  .md-prose th { background: var(--surface); font-weight: 700; }
+  .md-math-block {
+    margin: 9px 0; padding: 11px 12px; border-radius: 8px; background: var(--surface);
+    border: 1px solid var(--line-soft); overflow-x: auto; text-align: center;
+    font-family: "Times New Roman", "STIX Two Math", Georgia, serif; font-size: 15.5px; line-height: 1.55;
+    color: var(--ink);
+  }
+  .math-cases { display: inline-flex; align-items: center; gap: 6px; text-align: left; }
+  .math-brace { font-size: 42px; font-weight: 300; line-height: 0.9; color: var(--ink-2); }
+  .math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: 0.92em; }
+  .math-frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px 1px; line-height: 1.15; }
+  .math-frac > span:last-child { padding: 1px 3px 0; line-height: 1.15; }
+
+  /* Bottom Composer */
+  .composer-dock { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 12; }
+  .composer-shell {
+    background: var(--composer-bg); border: 1px solid var(--composer-border);
+    border-radius: 22px 22px 30px 30px; box-shadow: var(--composer-shadow); padding: 10px 12px 9px;
+    backdrop-filter: blur(12px);
+  }
+  .composer-input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 15px; padding: 2px 4px 8px; }
+  .composer-bar { display: flex; align-items: center; justify-content: space-between; }
+  .composer-left, .composer-right { display: flex; align-items: center; gap: 8px; }
+  .c-circle { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); display: grid; place-items: center; }
+  .c-send { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--blue); color: #fff; display: grid; place-items: center; }
+  [data-theme="night"] .c-send { color: #0f1722; }
+
+  /* FIX #7: Right-Aligned User Bubble Lift Overlay */
+  .lift-overlay { position: absolute; inset: 0; z-index: 45; }
+  .lift-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; transition: opacity 240ms var(--ease); }
+  .lift-overlay.open .lift-scrim { opacity: 1; }
+  .user-lift-group {
+    position: absolute; left: 14px; right: 14px; top: 0;
+    display: flex; flex-direction: column; align-items: flex-end; /* <--- RIGHT-ALIGNED TO BUBBLE! */
+    will-change: transform;
+  }
+  .user-lift-dock {
+    margin-top: 10px; margin-right: 5px; /* aligns strictly with bubble card right edge */
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 7px 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--card) 96%, transparent);
+    border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(15, 27, 40, 0.16);
+    opacity: 0; transform: translateY(-6px) scale(0.96);
+    transition: opacity 200ms var(--ease), transform 220ms var(--ease);
+  }
+  [data-theme="night"] .user-lift-dock { background: rgba(24, 36, 52, 0.96); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52); }
+  .lift-overlay.open .user-lift-dock { opacity: 1; transform: translateY(0) scale(1); }
+  .dock-stamp { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dock-sep { width: 1px; height: 14px; background: var(--line); }
+  .dock-btn { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+
+  /* =========================================================
+     VIEW 2: BRANCH MAP (1:1 Original Architectural Design + Compact Popup)
+     ========================================================= */
+  .br-header {
+    display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 12px 0 6px;
+    border-bottom: 1px solid var(--line); background: var(--br-panel); flex: none;
+  }
+  .br-header h2 {
+    display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700;
+    color: var(--ink); flex: 1; letter-spacing: -0.02em;
+  }
+  .br-header h2::before { content: ""; width: 3.5px; height: 16px; background: var(--red); transform: skewX(-17deg); }
+  .br-btn-merge {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+    border-radius: 5px; border: 0; background: var(--blue-deep); color: #fff;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  [data-theme="night"] .br-btn-merge { color: #0f1722; }
+  .br-btn-merge:disabled { opacity: 0.42; cursor: default; }
+  .br-btn-cancel {
+    border: 0; background: transparent; color: var(--blue); font-size: 13px; font-weight: 600;
+    padding: 6px 8px; cursor: pointer;
+  }
+
+  .br-canvas {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background-color: var(--br-canvas);
+    background-image: radial-gradient(var(--br-dot) 0.75px, transparent 0.95px);
+    background-size: 16px 16px;
+  }
+  .br-legend {
+    position: absolute; top: 12px; left: 14px; z-index: 2;
+    display: flex; gap: 14px; font-size: 11px; color: var(--muted); pointer-events: none;
+  }
+  .br-legend span { display: flex; align-items: center; gap: 5px; }
+  .br-legend .lg-branch::before { content: ""; width: 15px; height: 2px; background: var(--blue); }
+  .br-legend .lg-merge::before {
+    content: ""; width: 17px; height: 8px; background: var(--red);
+    clip-path: polygon(0 38%, 68% 38%, 68% 0, 100% 50%, 68% 100%, 68% 62%, 0 62%);
+  }
+
+  .br-world { position: relative; width: 100%; height: 100%; }
+  .br-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* Original Architectural Chamfered Node Tile */
+  .br-node {
+    position: absolute; width: 158px; min-height: 72px; padding: 9px 12px 10px 13px;
+    text-align: left; border: 0; background: transparent; color: var(--ink);
+    cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    isolation: isolate;
+  }
+  .br-node::before, .br-node::after {
+    content: ""; position: absolute; z-index: -1; inset: 0;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .br-node::before { background: var(--br-node-border); }
+  .br-node::after { inset: 1px 1px 2.5px; background: var(--br-panel); }
+
+  .br-node.is-current { color: #ffffff; }
+  .br-node.is-current::before { background: #203f54; }
+  .br-node.is-current::after { background: linear-gradient(113deg, #284a61, #1b3549); }
+  .br-node.is-current .br-node-bar {
+    position: absolute; left: 0; top: 13px; width: 3.5px; height: 24px;
+    background: #fa7056; transform: skewY(-17deg);
+  }
+  .br-node.is-merged::before { background: var(--red); }
+  .br-node.is-merged::after { background: var(--br-merged-bg); }
+  .br-node.is-selected::before, .br-node.is-picked::before { background: var(--red); }
+  .br-node.is-selected::after, .br-node.is-picked::after { inset: 2px 2px 3px; }
+
+  .br-node-meta { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 600; color: var(--muted); }
+  .br-node.is-current .br-node-meta { color: #c7dce8; }
+  .br-node.is-merged:not(.is-current) .br-node-meta { color: var(--red); }
+  .br-node-title {
+    font-size: 13.5px; font-weight: 650; line-height: 1.28;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .br-ticket {
+    margin-left: auto; width: 17px; height: 17px; border-radius: 50%;
+    background: #f7e8e4; color: #963720; font-size: 10px; font-weight: 700;
+    display: grid; place-items: center;
+  }
+  [data-theme="night"] .br-ticket { background: var(--br-soft); color: var(--blue); }
+
+  /* REDESIGNED COMPACT NODE POPUP (No repeated title! No redundant first user message!) */
+  .br-popup {
+    position: absolute; z-index: 10; width: 224px;
+    background: var(--br-panel); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 27, 40, 0.18); padding: 9px 10px;
+  }
+  [data-theme="night"] .br-popup { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52); }
+  .br-pop-links { display: grid; gap: 4px; margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line-soft); }
+  .br-pop-link {
+    width: 100%; border: 0; background: transparent; color: var(--ink-2);
+    display: flex; align-items: center; gap: 7px; padding: 4px 2px;
+    font-size: 12.5px; text-align: left; cursor: pointer;
+  }
+  .br-pop-link .br-pop-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .br-key-badge {
+    width: 19px; height: 19px; border-radius: 50%; background: #e8f0f5; color: var(--blue);
+    font-size: 10.5px; font-weight: 700; display: grid; place-items: center; flex: none;
+  }
+  [data-theme="night"] .br-key-badge { background: var(--br-soft); }
+  .br-pop-actions { display: flex; align-items: center; gap: 6px; }
+  .br-pop-open {
+    flex: 1; height: 34px; border: 0; border-radius: 6px; background: var(--blue-soft);
+    color: var(--blue); font-size: 12.5px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+  }
+  .br-pop-ico {
+    width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--card); color: var(--ink-2); display: grid; place-items: center; cursor: pointer;
+    flex: none;
+  }
+  .br-pop-merge {
+    height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--card); color: var(--ink-2); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .br-pop-rename-input {
+    width: 100%; padding: 7px 8px; border: 1px solid var(--blue); border-radius: 6px;
+    background: var(--surface); color: var(--ink); font-size: 13px; outline: 0; margin-bottom: 7px;
+  }
+
+  .br-canvas-tools {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4;
+    display: flex; align-items: center; background: var(--br-panel);
+    border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 3px 10px rgba(20, 42, 66, 0.08);
+  }
+  .br-canvas-tools button { width: 34px; height: 34px; border: 0; background: transparent; color: var(--blue); display: grid; place-items: center; cursor: pointer; }
+  .br-canvas-tools output { font-size: 11.5px; font-weight: 600; min-width: 38px; text-align: center; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .br-canvas-tools .fit-btn { border-left: 1px solid var(--line-soft); }
+
+  /* =========================================================
+     VIEW 3: 1:1 ORIGINAL MANUSCRIPT MERGE UI (branch-map.css!)
+     ========================================================= */
+  .br-merge-scroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--bg); }
+  .br-origins { padding: 13px 16px 11px; background: var(--br-soft); border-bottom: 1px solid var(--line); }
+  .br-kicker { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; color: var(--blue); }
+  .br-doc-sources { display: grid; grid-template-columns: 1fr 1fr; }
+  .br-doc-source {
+    display: flex; align-items: center; gap: 7px; padding: 6px 6px 6px 0; border: 0;
+    background: transparent; text-align: left; cursor: pointer; min-width: 0; color: var(--ink);
+  }
+  .br-doc-source + .br-doc-source { border-left: 1px solid var(--line); padding-left: 10px; }
+  .br-source-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .br-source-copy strong { font-size: 12.5px; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .br-source-copy small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .br-manuscript { padding: 18px 16px 20px; }
+  .br-edit-title { display: flex; align-items: flex-start; gap: 8px; }
+  .br-doc-title { flex: 1; margin: 0; font-family: var(--reading-font); font-size: 21px; font-weight: 700; line-height: 1.38; color: var(--ink); }
+  .br-inline-title-input {
+    flex: 1; min-width: 0; border: 0; border-bottom: 2px solid var(--blue); outline: 0;
+    background: var(--br-soft); color: var(--ink); font-family: var(--reading-font);
+    font-size: 19px; font-weight: 600; padding: 2px 4px 4px;
+  }
+  .br-icon-sm { width: 32px; height: 32px; border: 0; background: transparent; color: var(--blue); display: grid; place-items: center; cursor: pointer; flex: none; }
+
+  .br-conflict { margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .br-conflict-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .br-conflict-head small { font-size: 11px; font-weight: 700; color: var(--red); flex: none; }
+  .br-conflict-head small.resolved { color: var(--blue); }
+  .br-conflict-head h4 { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--ink); }
+
+  .br-variant {
+    display: flex; align-items: center; gap: 4px; margin: 6px 0;
+    background: var(--br-soft); border-radius: 5px; transition: background 150ms ease;
+  }
+  .br-variant.chosen { background: var(--br-selected); box-shadow: inset 3px 0 0 var(--blue-deep); }
+  .br-variant-pick {
+    flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 8px 9px 10px;
+    display: flex; align-items: flex-start; gap: 9px; text-align: left; cursor: pointer; color: var(--ink);
+  }
+  .br-choice-mark {
+    width: 21px; height: 21px; border-radius: 50%; background: var(--br-panel); color: var(--blue);
+    font-size: 11.5px; font-weight: 700; display: grid; place-items: center; flex: none; margin-top: 2px;
+  }
+  .br-variant.chosen .br-choice-mark { background: var(--blue-deep); color: #fff; }
+  [data-theme="night"] .br-variant.chosen .br-choice-mark { color: #0f1722; }
+  .br-variant-text { font-family: var(--reading-font); font-size: 14.5px; line-height: 1.58; color: var(--ink); }
+  .br-variant-text small { display: block; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; color: var(--blue); margin-bottom: 2px; }
+
+  .br-manual-btn {
+    border: 0; background: transparent; color: var(--blue); font-size: 12.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px; padding: 7px 2px; cursor: pointer;
+  }
+  .br-manual-box {
+    width: 100%; border: 0; border-bottom: 2px solid var(--blue); background: var(--br-soft);
+    color: var(--ink); font-family: var(--reading-font); font-size: 14.5px; line-height: 1.6;
+    padding: 8px; outline: 0; resize: vertical; margin-top: 4px;
+  }
+  .br-results-toggle {
+    margin-top: 14px; border: 0; background: transparent; color: var(--blue);
+    font-size: 13.5px; font-weight: 700; padding: 7px 0; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .br-resolved-entry { padding: 10px 0; border-top: 1px solid var(--line-soft); }
+  .br-resolved-entry p { margin: 0 0 4px; font-family: var(--reading-font); font-size: 14.5px; line-height: 1.62; color: var(--ink); }
+  .br-cite {
+    border: 0; background: transparent; color: var(--blue); font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 0; cursor: pointer;
+  }
+
+  .br-doc-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 16px 14px; border-top: 1px solid var(--line); background: var(--br-panel); flex: none;
+  }
+  .br-kept-count { font-size: 12.5px; color: var(--muted); }
+  .br-primary-btn {
+    height: 40px; padding: 0 14px; border: 0; border-radius: 5px;
+    background: var(--blue-deep); color: #fff; font-size: 13px; font-weight: 650;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  }
+  [data-theme="night"] .br-primary-btn { color: #0f1722; }
+  .br-primary-btn:disabled { opacity: 0.42; cursor: default; }
+
+  /* Original Hollow Black Right Triangle JumpMark */
+  .br-jump { display: inline-block; width: 11px; height: 11px; flex: none; }
+
+  .phone-toast {
+    position: absolute; left: 50%; top: 88px; transform: translateX(-50%) translateY(-8px);
+    background: rgba(24, 37, 48, 0.90); color: #fff; font-size: 12.5px; padding: 6px 14px;
+    border-radius: 999px; opacity: 0; pointer-events: none; z-index: 80;
+    transition: opacity 180ms ease, transform 200ms var(--ease); white-space: nowrap;
+  }
+  .phone-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="controls">
+    <div class="controls-head">
+      <span class="controls-slash"></span>
+      <span class="controls-title">v102 视觉与交互改造预览</span>
+    </div>
+    <p class="controls-sub">
+      仅展示本轮直接涉及界面的 4 块联动视图（学习室三点菜单、右对齐用户气泡操作栏、DeepSeek Markdown/公式升级效果、以及原版分支图与手稿式合并 UI）。另外 3 项纯逻辑修复（首页冷启零闪烁、设置单次退回学习室、打开对话直达底部）将在正式代码一并落地。
+    </p>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">主题外观</div>
+      <div class="pill-row">
+        <button class="pill-btn active" id="btnDay">日间模式</button>
+        <button class="pill-btn" id="btnNight">夜间模式</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">一键直达各项改动验证</div>
+      <div class="demo-list">
+        <button class="demo-btn current" id="navRoomMenu">
+          <strong>① 学习室右上角 ⋯ 菜单补全 <span class="tag">去刷新</span></strong>
+          <small>去掉「刷新对话」，保留「沉浸简洁模式」「分支图」，补回原版「学习方式」与「对话详情（含重新生成标题）」。</small>
+        </button>
+        <button class="demo-btn" id="navUserRight">
+          <strong>② 双击用户气泡操作栏右对齐 <span class="tag">已调整</span></strong>
+          <small>双击气泡后「时间｜复制｜编辑」胶囊改为严格右对齐气泡右缘，不再全局居中。</small>
+        </button>
+        <button class="demo-btn" id="navMarkdown">
+          <strong>③ 打开对话直达最底 + DeepSeek Markdown <span class="tag">升级预览</span></strong>
+          <small>演示补全半角/全角加粗、嵌套与任务列表、表格内 &lt;br&gt; 换行、上下标及复杂多行 LaTeX 公式（aligned / cases / 大括号）。</small>
+        </button>
+        <button class="demo-btn" id="navBranchMap">
+          <strong>④ 分支图原版画布 + 极简节点弹窗 <span class="tag">重设计</span></strong>
+          <small>恢复原版点阵底纹与切角节点；点节点弹出紧凑浮卡——去掉重复标题与多余首条用户消息，保留打开/重命名/合并及来源跳转。</small>
+        </button>
+        <button class="demo-btn" id="navBranchMerge">
+          <strong>⑤ 1:1 还原原版手稿式合并对话 <span class="tag">原版还原</span></strong>
+          <small>彻底替换丑陋默认 Material 卡片，还原浅灰蓝双列来源头、阅读衬线大标题、可点选 A/B 冲突卡、手动合写与可折叠结果清稿。</small>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="phone-shell">
+    <div class="phone-screen" id="phoneScreen" data-theme="day">
+      <div class="status-bar">
+        <span>17:10</span>
+        <div class="status-camera"></div>
+        <div class="status-icons"><span>5G</span><span>88%</span></div>
+      </div>
+
+      <div class="screen-host" id="screenHost">
+        <!-- VIEW 1: STUDY ROOM -->
+        <section class="view-layer" id="viewRoom">
+          <div class="room-backdrop" id="roomBackdrop">
+            <header class="room-topbar">
+              <button class="icon-btn" aria-label="返回">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+              </button>
+              <div class="room-title-wrap">
+                <span class="bar-red"></span>
+                <span class="room-title" id="roomTitleText">麦克斯韦方程与电磁波</span>
+                <span class="bar-blue"></span>
+              </div>
+              <button class="icon-btn" id="btnOpenRoomMenu" aria-label="更多">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              </button>
+            </header>
+
+            <div class="message-scroll" id="messageScroll">
+              <!-- Earlier turn -->
+              <div class="message-turn">
+                <div class="user-row">
+                  <div class="user-bubble-wrap" data-user-bubble="u1">
+                    <div class="user-bubble">帮我把麦克斯韦方程组的微分形式和常见结论整理清楚，用上公式和对比表格。</div>
+                  </div>
+                </div>
+              </div>
+              <div class="message-turn">
+                <div class="md-prose">
+                  <h2>一、麦克斯韦方程组（微分形式）</h2>
+                  <p>在经典电动力学中，<strong>核心原理：</strong>电场与磁场由四条耦合偏微分方程统一描述，例如<strong>(关键区别)</strong>在于第四式加入了所谓<strong>“位移电流”</strong>项：</p>
+                  <div class="md-math-block">
+                    <div style="display:inline-grid;gap:4px;text-align:left;">
+                      <div>∇ · <b>E</b> = <span class="math-frac"><span>ρ</span><span>ε₀</span></span> , &nbsp;&nbsp; ∇ · <b>B</b> = 0</div>
+                      <div>∇ × <b>E</b> = −<span class="math-frac"><span>∂<b>B</b></span><span>∂t</span></span> , &nbsp;&nbsp; ∇ × <b>B</b> = μ₀<b>J</b> + μ₀ε₀<span class="math-frac"><span>∂<b>E</b></span><span>∂t</span></span></div>
+                    </div>
+                  </div>
+                  <h3>二、分段介质与复习清单</h3>
+                  <ul>
+                    <li><strong>真空传播速度：</strong>由 <span style="font-family:Georgia,serif;">c = 1 / √(μ₀ε₀) ≈ 3×10<sup>8</sup> m/s</span> 直接导出，无需额外假设以太。
+                      <ul>
+                        <li>支持多层嵌套列表与规范缩进；</li>
+                        <li>参考资料：<a href="javascript:void(0)">https://feynmanlectures.caltech.edu</a>（自动链接识别）。</li>
+                      </ul>
+                    </li>
+                    <li class="md-task"><span class="md-check done">✓</span><span>已掌握高斯定律与法拉第电磁感应</span></li>
+                    <li class="md-task"><span class="md-check"></span><span>推导自由空间平面波的波动方程</span></li>
+                  </ul>
+                  <div class="md-math-block">
+                    <div class="math-cases">
+                      <span><b>E</b>(z, t) =</span>
+                      <span class="math-brace">{</span>
+                      <div style="display:grid;gap:4px;">
+                        <div>E<sub>0</sub> cos(kz − ωt) <b>e</b><sub>x</sub>, &nbsp; z ≥ 0（透射区）</div>
+                        <div>0, &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; z &lt; 0（屏蔽区）</div>
+                      </div>
+                    </div>
+                  </div>
+                  <table>
+                    <thead><tr><th>方程</th><th>物理含义</th><th>关键点</th></tr></thead>
+                    <tbody>
+                      <tr><td><strong>法拉第定律</strong></td><td>变化磁场激发涡旋电场</td><td>支持表内 <code>&lt;br&gt;</code> 换行：<br>非保守场、环流非零</td></tr>
+                      <tr><td><strong>安培-麦克斯韦</strong></td><td>传导电流 + 位移电流生磁</td><td>引入 ε<sub>0</sub> ∂E/∂t<br>预言电磁波存在</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Latest bottom turn (opens scrolled directly here!) -->
+              <div class="message-turn">
+                <div class="user-row">
+                  <div class="user-bubble-wrap" id="targetUserBubble" data-user-bubble="u2">
+                    <div class="user-bubble">双击我试试：下方操作栏会严格右对齐气泡右缘，不再全局居中。</div>
+                  </div>
+                </div>
+              </div>
+              <div class="message-turn">
+                <div class="md-prose">
+                  <p>已直接定位到最新一条回答最底部——进入任意历史对话都会直接落在这里，无需每次手动滑到底。</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-dock">
+              <div class="composer-shell">
+                <input class="composer-input" placeholder="继续提问或探讨..." />
+                <div class="composer-bar">
+                  <div class="composer-left">
+                    <span class="c-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>
+                    <img src="/frontend/public/model-icons/deepseek-color.svg" style="width:22px;height:22px;" alt="DeepSeek" />
+                  </div>
+                  <div class="composer-right">
+                    <span class="c-circle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></span>
+                    <span class="c-send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top-right 3-dot anchored menu -->
+          <div class="menu-scrim" id="menuScrim"></div>
+          <div class="room-menu-popover" id="roomMenuPopover"></div>
+
+          <!-- Right-aligned User Bubble Lift Overlay -->
+          <div id="userLiftMount"></div>
+        </section>
+
+        <!-- VIEW 2: ORIGINAL ARCHITECTURAL BRANCH MAP -->
+        <section class="view-layer hidden" id="viewBranchMap">
+          <header class="br-header">
+            <button class="icon-btn" id="btnMapBack" aria-label="返回学习室">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </button>
+            <h2 id="mapHeaderTitle">分支图</h2>
+            <button class="br-btn-cancel" id="btnCancelPick" style="display:none;">取消合并</button>
+            <button class="br-btn-merge" id="btnStartMerge"></button>
+          </header>
+          <div class="br-canvas" id="branchCanvas">
+            <div class="br-legend">
+              <span class="lg-branch">分支</span>
+              <span class="lg-merge">合并</span>
+            </div>
+            <div class="br-world" id="branchWorld"></div>
+            <div id="branchPopupMount"></div>
+            <div class="br-canvas-tools">
+              <button id="btnZoomOut" title="缩小"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+              <output id="zoomOutLabel">100%</output>
+              <button id="btnZoomIn" title="放大"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+              <button class="fit-btn" id="btnZoomFit" title="适应画布"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: 1:1 ORIGINAL MANUSCRIPT MERGE SCREEN -->
+        <section class="view-layer hidden" id="viewBranchMerge">
+          <header class="br-header">
+            <button class="icon-btn" id="btnMergeBack" aria-label="返回">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </button>
+            <h2 id="mergeHeaderTitle">合并对话</h2>
+            <button class="br-btn-cancel" id="btnCancelMerge">取消合并</button>
+          </header>
+          <div class="br-merge-scroll" id="mergeScrollBody"></div>
+          <footer class="br-doc-footer" id="mergeFooter"></footer>
+        </section>
+
+        <div class="phone-toast" id="phoneToast"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const STATE = {
+  theme: "day",
+  view: "room", // room | map | merge
+  immersive: true,
+  menuOpen: false,
+  menuPage: "root", // root | learning | detail
+  roomTitle: "麦克斯韦方程与电磁波",
+  teachingPace: "guided", // guided | direct | socratic | exercise
+  teachingDepth: "balanced", // concise | balanced | deep
+  titleRegenerating: false,
+
+  // Branch Map
+  mapPickMode: false,
+  mapPicks: [],
+  mapSelectedId: null,
+  mapRenamingId: null,
+  mapZoom: 100,
+
+  // Merge Manuscript (1:1 BranchComparison.tsx)
+  mergeTitle: "麦克斯韦方程与波动推导 · 合并笔记",
+  mergeTitleEdit: false,
+  mergeChoices: {
+    c2: { choice: "auto", text: "自由空间中电场与磁场互相垂直，且共同垂直于波矢方向，属于横波。" },
+    c3: { choice: "auto", text: "电磁波在真空中的相速度完全由真空介电常数 ε₀ 与磁导率 μ₀ 决定。" }
+  },
+  mergeManualOpen: null,
+  mergeManualDraft: "",
+  mergeShowResolved: true,
+  mergeReadingOriginal: null // null or { side: 'A'|'B', title, question, answer }
+};
+
+const BRANCH_NODES = [
+  { id: "n1", title: "麦克斯韦方程与电磁波", kind: "root", current: true, x: 111, y: 54, parentId: null, sourceId: null, mergeSources: null },
+  { id: "n2", title: "位移电流的物理推导", kind: "branch", current: false, x: 20, y: 204, parentId: "n1", sourceId: "m2", mergeSources: null },
+  { id: "n3", title: "平面电磁波能量密度", kind: "branch", current: false, x: 203, y: 204, parentId: "n1", sourceId: "m4", mergeSources: null },
+  {
+    id: "n4", title: "波动方程与坡印廷矢量", kind: "merged", current: false, x: 111, y: 360, parentId: null, sourceId: null,
+    mergeSources: [
+      { id: "n2", title: "位移电流的物理推导", question: "为什么电容器两板间也存在等效电流？" },
+      { id: "n3", title: "平面电磁波能量密度", question: "坡印廷矢量的方向如何决定能流？" }
+    ]
+  }
+];
+
+const MERGE_CARDS = [
+  {
+    id: "c1",
+    topic: "电磁波传播是否需要介质的表述侧重",
+    conflict: true,
+    variants: [
+      { side: "left", label: "A", text: "由麦克斯韦方程直接推得真空波动方程，说明变化电场与变化磁场可自维持向前传播，不需要经典意义上的“以太”介质。", q: "为什么电磁波可以在真空中传播？" },
+      { side: "right", label: "B", text: "应从电磁场本身就是独立物质形态出发理解：波矢方向由 E × B 给出，能量以坡印廷矢量直接穿越真空传递。", q: "从能量角度怎么理解电磁波不靠介质？" }
+    ]
+  },
+  { id: "c2", topic: "横波偏振几何关系", conflict: false, variants: [{ side: "left", label: "A" }] },
+  { id: "c3", topic: "真空光速常数来源", conflict: false, variants: [{ side: "right", label: "B" }] }
+];
+
+function toast(msg) {
+  const el = $("phoneToast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+/* Hollow black right triangle JumpMark matching AGENTS.md & BranchSourceLink.tsx */
+function jumpSvg() {
+  return `<svg class="br-jump" viewBox="0 0 12 12" fill="none" stroke="var(--br-jump)" stroke-width="1.4" stroke-linejoin="round"><polygon points="3,2 10,6 3,10"/></svg>`;
+}
+
+function setActiveNav(id) {
+  document.querySelectorAll(".demo-btn").forEach((b) => b.classList.toggle("current", b.id === id));
+}
+
+function switchView(next) {
+  STATE.view = next;
+  $("viewRoom").classList.toggle("hidden", next !== "room");
+  $("viewBranchMap").classList.toggle("hidden", next !== "map");
+  $("viewBranchMerge").classList.toggle("hidden", next !== "merge");
+  if (next === "map") renderBranchMap();
+  if (next === "merge") renderMergeScreen();
+}
+
+/* =========================================================
+   1. STUDY ROOM TOP-RIGHT 3-DOT MENU (RESTORED FULL FEATURES)
+   ========================================================= */
+function openRoomMenu(page = "root") {
+  STATE.menuOpen = true;
+  STATE.menuPage = page;
+  $("menuScrim").classList.add("open");
+  $("roomMenuPopover").classList.add("open");
+  renderRoomMenu();
+}
+
+function closeRoomMenu() {
+  STATE.menuOpen = false;
+  $("menuScrim").classList.remove("open");
+  $("roomMenuPopover").classList.remove("open");
+}
+
+function renderRoomMenu() {
+  const pop = $("roomMenuPopover");
+  if (STATE.menuPage === "root") {
+    pop.innerHTML = `
+      <div class="rm-body">
+        <button class="rm-item" id="rmToggleImm">
+          <span class="rm-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
+          <span class="rm-label">沉浸简洁模式</span>
+          <span class="rm-switch ${STATE.immersive ? "on" : ""}"></span>
+        </button>
+        <div class="rm-div"></div>
+        <button class="rm-item" id="rmLearning">
+          <span class="rm-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+          <span class="rm-label">学习方式</span>
+          <span class="rm-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+        <button class="rm-item" id="rmBranch">
+          <span class="rm-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></span>
+          <span class="rm-label">分支图</span>
+          <span class="rm-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+        <button class="rm-item" id="rmDetail">
+          <span class="rm-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></span>
+          <span class="rm-label">对话详情</span>
+          <span class="rm-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+      </div>
+    `;
+    pop.querySelector("#rmToggleImm").onclick = () => {
+      STATE.immersive = !STATE.immersive;
+      renderRoomMenu();
+      toast(STATE.immersive ? "已开启沉浸简洁模式" : "已关闭沉浸简洁模式");
+    };
+    pop.querySelector("#rmLearning").onclick = () => { STATE.menuPage = "learning"; renderRoomMenu(); };
+    pop.querySelector("#rmBranch").onclick = () => {
+      closeRoomMenu();
+      setActiveNav("navBranchMap");
+      switchView("map");
+    };
+    pop.querySelector("#rmDetail").onclick = () => { STATE.menuPage = "detail"; renderRoomMenu(); };
+  } else if (STATE.menuPage === "learning") {
+    pop.innerHTML = `
+      <div class="rm-subhead">
+        <button id="rmBack"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <strong>学习方式</strong>
+      </div>
+      <div class="rm-body">
+        <div class="rm-sec-label">讲解方式</div>
+        <div class="rm-chips">
+          ${[["guided","循序引导"],["direct","直接讲透"],["socratic","苏格拉底追问"],["exercise","边学边练"]].map(([k,v]) =>
+            `<button class="rm-chip ${STATE.teachingPace===k?"active":""}" data-pace="${k}">${v}</button>`
+          ).join("")}
+        </div>
+        <div class="rm-sec-label">回答详略</div>
+        <div class="rm-chips" style="grid-template-columns:1fr 1fr 1fr;">
+          ${[["concise","简明"],["balanced","适中"],["deep","深入"]].map(([k,v]) =>
+            `<button class="rm-chip ${STATE.teachingDepth===k?"active":""}" data-depth="${k}">${v}</button>`
+          ).join("")}
+        </div>
+      </div>
+    `;
+    pop.querySelector("#rmBack").onclick = () => { STATE.menuPage = "root"; renderRoomMenu(); };
+    pop.querySelectorAll("[data-pace]").forEach((b) => b.onclick = () => { STATE.teachingPace = b.dataset.pace; renderRoomMenu(); toast("已更新本对话学习方式"); });
+    pop.querySelectorAll("[data-depth]").forEach((b) => b.onclick = () => { STATE.teachingDepth = b.dataset.depth; renderRoomMenu(); toast("已更新回答详略"); });
+  } else {
+    pop.innerHTML = `
+      <div class="rm-subhead">
+        <button id="rmBack"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <strong>对话详情</strong>
+      </div>
+      <div class="rm-body">
+        <div class="rm-fact-box">
+          <div class="rm-fact-row"><span>消息数</span><b>4 条</b></div>
+          <div class="rm-fact-row"><span>关联资料</span><b>电磁学讲义.pdf</b></div>
+          <div class="rm-fact-row"><span>分支节点</span><b>4 个对话</b></div>
+        </div>
+        <button class="rm-item" id="rmRegenTitle" ${STATE.titleRegenerating ? "disabled" : ""}>
+          <span class="rm-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
+          <span class="rm-label">${STATE.titleRegenerating ? "标题生成中…" : "重新生成标题"}</span>
+        </button>
+      </div>
+    `;
+    pop.querySelector("#rmBack").onclick = () => { STATE.menuPage = "root"; renderRoomMenu(); };
+    pop.querySelector("#rmRegenTitle").onclick = () => {
+      STATE.titleRegenerating = true;
+      renderRoomMenu();
+      setTimeout(() => {
+        STATE.titleRegenerating = false;
+        STATE.roomTitle = STATE.roomTitle === "麦克斯韦方程与电磁波" ? "麦克斯韦微分形式与真空波动" : "麦克斯韦方程与电磁波";
+        $("roomTitleText").textContent = STATE.roomTitle;
+        closeRoomMenu();
+        toast("已重新生成对话标题");
+      }, 650);
+    };
+  }
+}
+
+/* =========================================================
+   2. RIGHT-ALIGNED USER BUBBLE LIFT OVERLAY
+   ========================================================= */
+function openUserLift(wrapEl) {
+  closeRoomMenu();
+  const hostRect = $("screenHost").getBoundingClientRect();
+  const rect = wrapEl.getBoundingClientRect();
+  const originTop = rect.top - hostRect.top;
+  const text = wrapEl.querySelector(".user-bubble").textContent;
+
+  wrapEl.classList.add("lifted-hidden");
+  const mount = $("userLiftMount");
+  mount.innerHTML = `
+    <div class="lift-overlay" id="activeUserLift">
+      <div class="lift-scrim" id="userLiftScrim"></div>
+      <div class="user-lift-group" id="userLiftGroup" style="transform:translate3d(0,${originTop}px,0);">
+        <div class="user-bubble-wrap">
+          <div class="user-bubble">${text}</div>
+        </div>
+        <div class="user-lift-dock">
+          <span class="dock-stamp">今天 17:08:42</span>
+          <span class="dock-sep"></span>
+          <button class="dock-btn" id="ulCopy" title="复制"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+          <button class="dock-btn" id="ulEdit" title="编辑"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const ov = $("activeUserLift");
+  const grp = $("userLiftGroup");
+  const targetTop = Math.min(originTop, hostRect.height - grp.getBoundingClientRect().height - 18);
+
+  requestAnimationFrame(() => {
+    $("roomBackdrop").classList.add("receded");
+    ov.classList.add("open");
+    grp.style.transition = "transform 260ms var(--ease)";
+    grp.style.transform = `translate3d(0,${targetTop}px,0)`;
+  });
+
+  const close = () => {
+    ov.classList.remove("open");
+    $("roomBackdrop").classList.remove("receded");
+    grp.style.transform = `translate3d(0,${originTop}px,0)`;
+    setTimeout(() => {
+      mount.innerHTML = "";
+      wrapEl.classList.remove("lifted-hidden");
+    }, 230);
+  };
+  $("userLiftScrim").onclick = close;
+  $("ulCopy").onclick = () => { toast("已复制消息"); close(); };
+  $("ulEdit").onclick = () => { toast("进入原位编辑模式"); close(); };
+}
+
+/* =========================================================
+   3. ORIGINAL BRANCH MAP + REDESIGNED COMPACT NODE POPUP
+   ========================================================= */
+function renderBranchMap() {
+  $("mapHeaderTitle").textContent = STATE.mapPickMode ? (STATE.mapPicks.length === 0 ? "选择来源 A" : STATE.mapPicks.length === 1 ? "选择来源 B" : "已选两条来源") : "分支图";
+  $("btnCancelPick").style.display = STATE.mapPickMode ? "inline-flex" : "none";
+  const mergeBtn = $("btnStartMerge");
+  if (STATE.mapPickMode) {
+    mergeBtn.innerHTML = "比较来源";
+    mergeBtn.disabled = STATE.mapPicks.length !== 2;
+  } else {
+    mergeBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>合并对话`;
+    mergeBtn.disabled = false;
+  }
+
+  const world = $("branchWorld");
+  const isNight = STATE.theme === "night";
+  const blueLine = isNight ? "#8fc6eb" : "#25557a";
+  const redLine = isNight ? "#ff8a76" : "#d73520";
+
+  // Exact pixel-matched SVG wires (no viewBox distortion!)
+  const svgHtml = `
+    <svg class="br-svg" width="381" height="720">
+      <defs>
+        <marker id="arrRed" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="${redLine}"/>
+        </marker>
+      </defs>
+      <!-- Branch edges from n1 bottom (190, 130) to n2 top (99, 204) & n3 top (282, 204) -->
+      <path d="M 190 130 C 190 168, 99 166, 99 204" fill="none" stroke="${blueLine}" stroke-width="2" />
+      <path d="M 190 130 C 190 168, 282 166, 282 204" fill="none" stroke="${blueLine}" stroke-width="2" />
+      <!-- Independent A / B Merge edges from n2 (99, 276) & n3 (282, 276) into n4 (158, 356) & (222, 356) -->
+      <path d="M 99 276 C 99 318, 158 316, 158 355" fill="none" stroke="${redLine}" stroke-width="2.2" marker-end="url(#arrRed)" />
+      <path d="M 282 276 C 282 318, 222 316, 222 355" fill="none" stroke="${redLine}" stroke-width="2.2" marker-end="url(#arrRed)" />
+      <g>
+        <circle cx="128" cy="316" r="8.5" fill="${isNight ? "#0f1722" : "#ffffff"}" stroke="${redLine}" stroke-width="1.3"/>
+        <text x="128" y="319.5" text-anchor="middle" fill="${redLine}" font-size="9.5" font-weight="700">A</text>
+        <circle cx="252" cy="316" r="8.5" fill="${isNight ? "#0f1722" : "#ffffff"}" stroke="${redLine}" stroke-width="1.3"/>
+        <text x="252" y="319.5" text-anchor="middle" fill="${redLine}" font-size="9.5" font-weight="700">B</text>
+      </g>
+    </svg>
+  `;
+
+  const nodesHtml = BRANCH_NODES.map((n) => {
+    const pickIdx = STATE.mapPicks.indexOf(n.id);
+    const cls = [
+      "br-node",
+      n.current ? "is-current" : "",
+      n.kind === "merged" ? "is-merged" : "",
+      STATE.mapSelectedId === n.id ? "is-selected" : "",
+      pickIdx >= 0 ? "is-picked" : ""
+    ].filter(Boolean).join(" ");
+    const metaLabel = n.current ? "当前对话" : n.kind === "merged" ? "合并对话" : "分支";
+    const ticket = pickIdx >= 0 ? `<span class="br-ticket">${pickIdx === 0 ? "A" : "B"}</span>` : "";
+    return `
+      <button class="${cls}" data-node-id="${n.id}" style="left:${n.x}px;top:${n.y}px;">
+        ${n.current ? `<span class="br-node-bar"></span>` : ""}
+        <div class="br-node-meta">
+          <span>${metaLabel}</span>
+          ${ticket}
+        </div>
+        <div class="br-node-title">${n.title}</div>
+      </button>
+    `;
+  }).join("");
+
+  world.innerHTML = svgHtml + nodesHtml;
+  world.querySelectorAll("[data-node-id]").forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.nodeId;
+      if (STATE.mapPickMode) {
+        if (STATE.mapPicks.includes(id)) STATE.mapPicks = STATE.mapPicks.filter((x) => x !== id);
+        else if (STATE.mapPicks.length < 2) STATE.mapPicks = [...STATE.mapPicks, id];
+        else STATE.mapPicks = [STATE.mapPicks[0], id];
+        renderBranchMap();
+      } else {
+        STATE.mapRenamingId = null;
+        STATE.mapSelectedId = STATE.mapSelectedId === id ? null : id;
+        renderBranchMap();
+      }
+    };
+  });
+
+  renderBranchPopup();
+}
+
+function renderBranchPopup() {
+  const mount = $("branchPopupMount");
+  if (!STATE.mapSelectedId || STATE.mapPickMode) { mount.innerHTML = ""; return; }
+  const node = BRANCH_NODES.find((x) => x.id === STATE.mapSelectedId);
+  if (!node) { mount.innerHTML = ""; return; }
+
+  const left = Math.max(10, Math.min(381 - 234, node.x - 16));
+  const top = node.y + 82;
+
+  if (STATE.mapRenamingId === node.id) {
+    mount.innerHTML = `
+      <div class="br-popup" style="left:${left}px;top:${top}px;">
+        <input class="br-pop-rename-input" id="brRenameInput" value="${node.title}" maxlength="60" />
+        <div class="br-pop-actions">
+          <button class="br-pop-open" id="brRenameSave">保存标题</button>
+          <button class="br-pop-merge" id="brRenameCancel">取消</button>
+        </div>
+      </div>
+    `;
+    const inp = $("brRenameInput");
+    inp.focus(); inp.select();
+    $("brRenameSave").onclick = () => {
+      if (inp.value.trim()) node.title = inp.value.trim();
+      STATE.mapRenamingId = null;
+      renderBranchMap();
+      toast("标题已保存");
+    };
+    $("brRenameCancel").onclick = () => { STATE.mapRenamingId = null; renderBranchPopup(); };
+    return;
+  }
+
+  // NO repeated title! NO redundant first user message!
+  // Only show genuinely useful context links for merged or branched nodes:
+  let linksHtml = "";
+  if (node.mergeSources) {
+    linksHtml = `<div class="br-pop-links">${node.mergeSources.map((s, i) => `
+      <button class="br-pop-link" data-jump="${s.id}">
+        <span class="br-key-badge">${i === 0 ? "A" : "B"}</span>
+        <span class="br-pop-title">${s.title}</span>
+        ${jumpSvg()}
+      </button>
+    `).join("")}</div>`;
+  } else if (node.parentId) {
+    linksHtml = `<div class="br-pop-links">
+      <button class="br-pop-link" data-jump-origin="${node.parentId}">
+        <span class="br-pop-title">查看分出位置</span>
+        ${jumpSvg()}
+      </button>
+    </div>`;
+  }
+
+  mount.innerHTML = `
+    <div class="br-popup" style="left:${left}px;top:${top}px;">
+      ${linksHtml}
+      <div class="br-pop-actions">
+        <button class="br-pop-open" id="brPopOpen">打开对话 ${jumpSvg()}</button>
+        <button class="br-pop-ico" id="brPopRename" title="重命名"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+        <button class="br-pop-merge" id="brPopMerge">合并</button>
+      </div>
+    </div>
+  `;
+
+  mount.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => { toast("跳转至来源对话"); });
+  mount.querySelectorAll("[data-jump-origin]").forEach((b) => b.onclick = () => { toast("定位至父对话分出回答"); });
+  $("brPopOpen").onclick = () => {
+    STATE.mapSelectedId = null;
+    setActiveNav("navMarkdown");
+    switchView("room");
+    toast(`已打开「${node.title}」`);
+  };
+  $("brPopRename").onclick = () => { STATE.mapRenamingId = node.id; renderBranchPopup(); };
+  $("brPopMerge").onclick = () => {
+    STATE.mapPickMode = true;
+    STATE.mapPicks = [node.id];
+    STATE.mapSelectedId = null;
+    renderBranchMap();
+    toast("已选来源 A，请再点一个对话作为来源 B");
+  };
+}
+
+/* =========================================================
+   4. 1:1 ORIGINAL MANUSCRIPT MERGE UI (BranchComparison.tsx)
+   ========================================================= */
+function renderMergeScreen() {
+  const body = $("mergeScrollBody");
+  const footer = $("mergeFooter");
+
+  if (STATE.mergeReadingOriginal) {
+    const o = STATE.mergeReadingOriginal;
+    $("mergeHeaderTitle").textContent = "来源原文";
+    footer.style.display = "none";
+    body.innerHTML = `
+      <div style="padding:18px 18px 24px;">
+        <div style="display:flex;align-items:center;gap:7px;color:var(--blue);font-size:12px;font-weight:600;margin-bottom:10px;">
+          <span class="br-key-badge">${o.side}</span><span>来源原文</span>
+        </div>
+        <h3 style="margin:0 0 18px;font-family:var(--reading-font);font-size:21px;line-height:1.38;">${o.title}</h3>
+        <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:5px;">原问题</div>
+        <p style="margin:0 0 16px;font-family:var(--reading-font);font-size:15px;line-height:1.68;">${o.question}</p>
+        <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:5px;">原回答</div>
+        <p style="margin:0;font-family:var(--reading-font);font-size:15px;line-height:1.72;">${o.answer}</p>
+      </div>
+    `;
+    return;
+  }
+
+  $("mergeHeaderTitle").textContent = "合并对话";
+  footer.style.display = "flex";
+
+  const conflictCards = MERGE_CARDS.filter((c) => c.conflict);
+  const resolvedCards = MERGE_CARDS.filter((c) => STATE.mergeChoices[c.id]);
+  const unresolvedCount = MERGE_CARDS.filter((c) => !STATE.mergeChoices[c.id] || STATE.mergeManualOpen === c.id).length;
+
+  body.innerHTML = `
+    <section class="br-origins">
+      <div class="br-kicker">合并来源</div>
+      <div class="br-doc-sources">
+        <button class="br-doc-source" id="srcReadA">
+          <span class="br-key-badge">A</span>
+          <span class="br-source-copy">
+            <strong>位移电流的物理推导</strong>
+            <small>为什么电磁波可以在真空中传播？</small>
+          </span>
+          ${jumpSvg()}
+        </button>
+        <button class="br-doc-source" id="srcReadB">
+          <span class="br-key-badge">B</span>
+          <span class="br-source-copy">
+            <strong>平面电磁波能量密度</strong>
+            <small>从能量角度怎么理解电磁波不靠介质？</small>
+          </span>
+          ${jumpSvg()}
+        </button>
+      </div>
+    </section>
+
+    <section class="br-manuscript">
+      <div class="br-kicker">新对话标题</div>
+      <div class="br-edit-title">
+        ${STATE.mergeTitleEdit
+          ? `<input class="br-inline-title-input" id="mergeTitleInput" value="${STATE.mergeTitle}" maxlength="60" />`
+          : `<h3 class="br-doc-title">${STATE.mergeTitle}</h3>`}
+        <button class="br-icon-sm" id="btnToggleMergeTitle" title="编辑标题">
+          ${STATE.mergeTitleEdit
+            ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>`}
+        </button>
+      </div>
+
+      ${conflictCards.map((c) => {
+        const picked = STATE.mergeChoices[c.id];
+        const manualOpen = STATE.mergeManualOpen === c.id;
+        return `
+          <section class="br-conflict">
+            <div class="br-conflict-head">
+              <small class="${picked && !manualOpen ? "resolved" : ""}">${picked && !manualOpen ? "已解决" : "冲突"}</small>
+              <h4>${c.topic}</h4>
+            </div>
+            ${c.variants.map((v) => {
+              const isChosen = picked?.choice === v.side;
+              return `
+                <div class="br-variant ${isChosen ? "chosen" : ""}">
+                  <button class="br-variant-pick" data-pick-card="${c.id}" data-pick-side="${v.side}">
+                    <span class="br-choice-mark">${isChosen ? "✓" : v.label}</span>
+                    <span class="br-variant-text">
+                      <small>${isChosen ? "已采用" : "采用"} ${v.label}</small>
+                      ${v.text}
+                    </span>
+                  </button>
+                  <button class="br-icon-sm" data-read-side="${v.label}" title="查看原文 ${v.label}">${jumpSvg()}</button>
+                </div>
+              `;
+            }).join("")}
+            ${manualOpen ? `
+              <textarea class="br-manual-box" id="manualMergeArea" rows="3" placeholder="写下最终采用的结论">${STATE.mergeManualDraft}</textarea>
+              <div style="display:flex;gap:8px;margin-top:8px;">
+                <button class="br-pop-merge" id="btnManualApply" style="background:var(--blue-soft);color:var(--blue);border-color:transparent;">采用这段</button>
+                <button class="br-pop-merge" id="btnManualCancel">取消</button>
+              </div>
+            ` : `
+              <button class="br-manual-btn" data-open-manual="${c.id}">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                ${picked?.choice === "manual" ? "修改合写结果" : "手动合并"}
+              </button>
+              ${picked?.choice === "manual" ? `<p style="margin:2px 0 0;font-family:var(--reading-font);font-size:14.5px;line-height:1.6;">${picked.text}</p>` : ""}
+            `}
+          </section>
+        `;
+      }).join("")}
+
+      <button class="br-results-toggle" id="btnToggleResolved">
+        ${STATE.mergeShowResolved ? "收起结果" : "查看合并结果"} · ${resolvedCards.length} 项
+      </button>
+      ${STATE.mergeShowResolved ? resolvedCards.map((c) => `
+        <div class="br-resolved-entry">
+          <p>${STATE.mergeChoices[c.id].text}</p>
+          <div>
+            ${c.variants.map((v) => `<button class="br-cite" data-read-side="${v.label}">原文 ${v.label} ${jumpSvg()}</button>`).join("")}
+          </div>
+        </div>
+      `).join("") : ""}
+    </section>
+  `;
+
+  footer.innerHTML = `
+    <span class="br-kept-count">${unresolvedCount > 0 ? `待处理 ${unresolvedCount} 处冲突` : "冲突已处理"}</span>
+    <button class="br-primary-btn" id="btnConfirmMerge" ${unresolvedCount > 0 ? "disabled" : ""}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>
+      创建合并对话
+    </button>
+  `;
+
+  const openOriginal = (side) => {
+    STATE.mergeReadingOriginal = side === "A"
+      ? { side: "A", title: "位移电流的物理推导", question: "为什么电磁波可以在真空中传播？", answer: "麦克斯韦引入位移电流项 ε₀ ∂E/∂t 后，四条方程在无源真空中直接耦合为二阶波动方程，变化电场与变化磁场彼此激发并向前传播。" }
+      : { side: "B", title: "平面电磁波能量密度", question: "从能量角度怎么理解电磁波不靠介质？", answer: "电磁场本身携带能量与动量，坡印廷矢量 S = (E × B) / μ₀ 给出了能量在真空中的传播方向与功率密度。" };
+    renderMergeScreen();
+  };
+  body.querySelector("#srcReadA").onclick = () => openOriginal("A");
+  body.querySelector("#srcReadB").onclick = () => openOriginal("B");
+  body.querySelectorAll("[data-read-side]").forEach((b) => b.onclick = () => openOriginal(b.dataset.readSide));
+
+  body.querySelector("#btnToggleMergeTitle").onclick = () => {
+    if (STATE.mergeTitleEdit) {
+      const val = body.querySelector("#mergeTitleInput").value.trim();
+      if (val) STATE.mergeTitle = val;
+    }
+    STATE.mergeTitleEdit = !STATE.mergeTitleEdit;
+    renderMergeScreen();
+  };
+  body.querySelectorAll("[data-pick-card]").forEach((b) => b.onclick = () => {
+    const cid = b.dataset.pickCard, side = b.dataset.pickSide;
+    const card = MERGE_CARDS.find((x) => x.id === cid);
+    const v = card.variants.find((x) => x.side === side);
+    STATE.mergeChoices[cid] = { choice: side, text: v.text };
+    STATE.mergeManualOpen = null;
+    renderMergeScreen();
+  });
+  body.querySelectorAll("[data-open-manual]").forEach((b) => b.onclick = () => {
+    const cid = b.dataset.openManual;
+    STATE.mergeManualOpen = cid;
+    STATE.mergeManualDraft = STATE.mergeChoices[cid]?.text || "";
+    renderMergeScreen();
+  });
+  const ma = body.querySelector("#btnManualApply");
+  if (ma) ma.onclick = () => {
+    const t = body.querySelector("#manualMergeArea").value.trim();
+    if (t) { STATE.mergeChoices[STATE.mergeManualOpen] = { choice: "manual", text: t }; STATE.mergeManualOpen = null; renderMergeScreen(); }
+  };
+  const mc = body.querySelector("#btnManualCancel");
+  if (mc) mc.onclick = () => { STATE.mergeManualOpen = null; renderMergeScreen(); };
+  body.querySelector("#btnToggleResolved").onclick = () => { STATE.mergeShowResolved = !STATE.mergeShowResolved; renderMergeScreen(); };
+  footer.querySelector("#btnConfirmMerge").onclick = () => {
+    toast("已创建合并对话并打开");
+    setActiveNav("navMarkdown");
+    switchView("room");
+  };
+}
+
+/* =========================================================
+   WIRE UP EVENTS
+   ========================================================= */
+$("btnDay").onclick = () => { STATE.theme = "day"; $("phoneScreen").dataset.theme = "day"; $("btnDay").classList.add("active"); $("btnNight").classList.remove("active"); if (STATE.view === "map") renderBranchMap(); };
+$("btnNight").onclick = () => { STATE.theme = "night"; $("phoneScreen").dataset.theme = "night"; $("btnNight").classList.add("active"); $("btnDay").classList.remove("active"); if (STATE.view === "map") renderBranchMap(); };
+
+$("btnOpenRoomMenu").onclick = () => STATE.menuOpen ? closeRoomMenu() : openRoomMenu("root");
+$("menuScrim").onclick = closeRoomMenu;
+
+document.querySelectorAll("[data-user-bubble]").forEach((wrap) => {
+  let last = 0;
+  wrap.addEventListener("dblclick", () => openUserLift(wrap));
+  wrap.addEventListener("touchend", () => { const now = Date.now(); if (now - last < 320) { openUserLift(wrap); last = 0; } else last = now; });
+});
+
+$("branchCanvas").onclick = () => { if (STATE.mapSelectedId) { STATE.mapSelectedId = null; STATE.mapRenamingId = null; renderBranchMap(); } };
+$("btnMapBack").onclick = () => {
+  if (STATE.mapPickMode) { STATE.mapPickMode = false; STATE.mapPicks = []; renderBranchMap(); }
+  else { setActiveNav("navRoomMenu"); switchView("room"); }
+};
+$("btnCancelPick").onclick = () => { STATE.mapPickMode = false; STATE.mapPicks = []; renderBranchMap(); };
+$("btnStartMerge").onclick = () => {
+  if (!STATE.mapPickMode) {
+    STATE.mapPickMode = true; STATE.mapPicks = []; STATE.mapSelectedId = null; renderBranchMap();
+    toast("请依次点选两条要合并的对话");
+  } else if (STATE.mapPicks.length === 2) {
+    STATE.mapPickMode = false;
+    setActiveNav("navBranchMerge");
+    switchView("merge");
+  }
+};
+$("btnZoomOut").onclick = () => { STATE.mapZoom = Math.max(60, STATE.mapZoom - 20); $("zoomOutLabel").textContent = STATE.mapZoom + "%"; };
+$("btnZoomIn").onclick = () => { STATE.mapZoom = Math.min(160, STATE.mapZoom + 20); $("zoomOutLabel").textContent = STATE.mapZoom + "%"; };
+$("btnZoomFit").onclick = () => { STATE.mapZoom = 100; $("zoomOutLabel").textContent = "100%"; };
+
+$("btnMergeBack").onclick = () => {
+  if (STATE.mergeReadingOriginal) { STATE.mergeReadingOriginal = null; renderMergeScreen(); }
+  else { setActiveNav("navBranchMap"); switchView("map"); }
+};
+$("btnCancelMerge").onclick = () => {
+  STATE.mergeReadingOriginal = null;
+  setActiveNav("navBranchMap");
+  switchView("map");
+};
+
+/* Left Demo Nav */
+$("navRoomMenu").onclick = () => {
+  setActiveNav("navRoomMenu");
+  switchView("room");
+  $("userLiftMount").innerHTML = "";
+  $("roomBackdrop").classList.remove("receded");
+  document.querySelectorAll(".lifted-hidden").forEach((el) => el.classList.remove("lifted-hidden"));
+  openRoomMenu("root");
+};
+$("navUserRight").onclick = () => {
+  setActiveNav("navUserRight");
+  switchView("room");
+  closeRoomMenu();
+  const s = $("messageScroll");
+  s.scrollTop = s.scrollHeight;
+  setTimeout(() => openUserLift($("targetUserBubble")), 40);
+};
+$("navMarkdown").onclick = () => {
+  setActiveNav("navMarkdown");
+  switchView("room");
+  closeRoomMenu();
+  $("userLiftMount").innerHTML = "";
+  $("roomBackdrop").classList.remove("receded");
+  document.querySelectorAll(".lifted-hidden").forEach((el) => el.classList.remove("lifted-hidden"));
+  $("messageScroll").scrollTo({ top: 0, behavior: "smooth" });
+};
+$("navBranchMap").onclick = () => {
+  setActiveNav("navBranchMap");
+  closeRoomMenu();
+  STATE.mapPickMode = false;
+  STATE.mapSelectedId = "n1";
+  STATE.mapRenamingId = null;
+  switchView("map");
+};
+$("navBranchMerge").onclick = () => {
+  setActiveNav("navBranchMerge");
+  closeRoomMenu();
+  STATE.mergeReadingOriginal = null;
+  switchView("merge");
+};
+
+// Open conversation directly scrolled to the very bottom!
+requestAnimationFrame(() => {
+  const s = $("messageScroll");
+  s.scrollTop = s.scrollHeight;
+  openRoomMenu("root");
+});
+</script>
+</body>
+</html>

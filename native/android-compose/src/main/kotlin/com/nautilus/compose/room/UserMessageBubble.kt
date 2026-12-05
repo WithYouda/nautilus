@@ -27,6 +27,9 @@ import com.nautilus.compose.theme.LocalStudyReadingStyle
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+internal val userBubbleEndInset = 5.dp
+internal val userDockEdge = Alignment.End
+
 private val timeOnly = DateTimeFormatter.ofPattern("HH:mm:ss", java.util.Locale.ROOT)
 private val fullDate = DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm:ss", java.util.Locale.ROOT)
 
@@ -42,7 +45,7 @@ private fun UserBubble(night: Boolean, modifier: Modifier, editing: Boolean = fa
     val reading = LocalStudyReadingStyle.current
     val shape = RoundedCornerShape(3.dp)
     val shadowColor = if (night) Color(0x66000000) else Color(0x24162A40)
-    Box(modifier.padding(end = 5.dp, bottom = 5.dp)
+    Box(modifier.padding(end = userBubbleEndInset, bottom = 5.dp)
         .drawBehind {
             val offset = Offset(5.dp.toPx(), 5.dp.toPx())
             // CSS 130deg is measured clockwise from the upward vertical.
@@ -118,14 +121,14 @@ internal fun ImmersiveUserBubbleOverlay(message: RoomMessage, origin: Int, night
             (constraints.maxWidth - 2 * 14.dp.roundToPx()).coerceAtLeast(0).toDp()
         }
         val bubbleLimit = (maxHeight - 100.dp).coerceAtLeast(0.dp)
-        Column(Modifier.width(available), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(available), horizontalAlignment = userDockEdge) {
             UserBubble(night, Modifier.align(Alignment.End).widthIn(max = available * .84f), lift = { lift.value }) {
                 Box(Modifier.heightIn(max = bubbleLimit).verticalScroll(rememberScrollState())) {
                     SelectionContainer { Text(message.content, style = it) }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(dock.shadow(10.dp, CircleShape).clip(CircleShape).background(if (night) Color(0xFF182434) else Color.White)
+            Row(Modifier.padding(end = userBubbleEndInset).then(dock).shadow(10.dp, CircleShape).clip(CircleShape).background(if (night) Color(0xFF182434) else Color.White)
                 .border(1.dp, c.line, CircleShape).padding(horizontal = 14.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val stamp = remember(message.fields) { formatUserMessageTimestamp(message.fields.stringOrNull("created_at")) }

@@ -16,7 +16,13 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
-import androidx.activity.compose.setContent
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +37,7 @@ import java.net.Proxy
 import java.net.URI
 import java.net.URL
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -60,12 +67,71 @@ internal class ComposeHostBridge(
     val connected get() = current.value.ownerId != null
     val generation get() = current.value.generation
 
+    private var launchCover: FrameLayout? = null
+    private var revealing = false
+
     fun mount() {
-        activity.setContent {
-            val identity by session.collectAsState()
-            NautilusRootApp(this, this, this, this, this, this, this, this, this,
-                identity.ownerId != null, runtimeFailed)
+        val base = if (current.value.isNight) 0xff0f1722.toInt() else android.graphics.Color.WHITE
+        val art = activity.resources.getIdentifier("nautilus_splash_c4", "drawable", activity.packageName)
+        fun launchSurface(): android.graphics.drawable.Drawable {
+            val background = ColorDrawable(base)
+            if (art == 0) return background
+            val emblem = activity.getDrawable(art) ?: return background
+            return LayerDrawable(arrayOf(background, emblem)).apply {
+                val side = (288 * activity.resources.displayMetrics.density).roundToInt()
+                setLayerSize(1, side, side)
+                setLayerGravity(1, Gravity.CENTER)
+            }
         }
+
+        // The window and first native frame carry the same C4 artwork as Android's splash.
+        // Submit that inexpensive frame before Compose measures the full home and its charts.
+        activity.window.setBackgroundDrawable(launchSurface())
+        // Android removes its starting window over the already painted cover. An exit
+        // listener transfers the system icon surface and briefly leaves it empty.
+        val root = FrameLayout(activity)
+        val cover = FrameLayout(activity).apply {
+            background = launchSurface()
+            isClickable = true
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        launchCover = cover
+        root.addView(cover, FrameLayout.LayoutParams(-1, -1))
+        activity.setContentView(root)
+        ((cover.background as? LayerDrawable)?.getDrawable(1) as? Animatable)?.start()
+        val attachHome = Runnable {
+            if (activity.isDestroyed || activity.isFinishing) return@Runnable
+            val compose = ComposeView(activity)
+            compose.setContent {
+                val identity by session.collectAsState()
+                NautilusRootApp(this, this, this, this, this, this, this, this, this,
+                    identity.ownerId != null, runtimeFailed)
+            }
+            root.addView(compose, 0, FrameLayout.LayoutParams(-1, -1))
+        }
+        root.post {
+            if (Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
+                root.viewTreeObserver.registerFrameCommitCallback(attachHome)
+                root.invalidate()
+            } else root.postOnAnimation { root.postOnAnimation(attachHome) }
+        }
+    }
+
+    override fun firstContentReady() {
+        val cover = launchCover ?: return
+        if (revealing) return
+        revealing = true
+        val decor = activity.window.decorView
+        val reveal = Runnable {
+            ((cover.background as? LayerDrawable)?.getDrawable(1) as? Animatable)?.stop()
+            (cover.parent as? ViewGroup)?.removeView(cover)
+            launchCover = null
+            activity.window.setBackgroundDrawable(ColorDrawable(if (current.value.isNight) 0xff0f1722.toInt() else android.graphics.Color.WHITE))
+        }
+        if (Build.VERSION.SDK_INT >= 29 && decor.isHardwareAccelerated) {
+            decor.viewTreeObserver.registerFrameCommitCallback(reveal)
+            decor.invalidate()
+        } else decor.postOnAnimation { decor.postOnAnimation(reveal) }
     }
 
     fun voiceEvent(e: JSONObject) {
@@ -85,7 +151,7 @@ internal class ComposeHostBridge(
         cookies.clear()
         drafts = null
         runtimeFailed = false
-        current.value = current.value.copy(origin = "", profileId = null, ownerId = null,
+        current.value = current.value.copy(origin = "", profileId = null, ownerId = null, resetEpoch = current.value.resetEpoch + 1,
             generation = generation + 1, composerGlassAlpha = .22f, composerGlassBlurDp = 9f, deleteSpeed = 1.5f)
     }
 

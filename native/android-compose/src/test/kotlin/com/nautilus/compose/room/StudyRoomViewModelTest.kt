@@ -44,6 +44,14 @@ class StudyRoomViewModelTest {
             reads++
             return ConversationDetail(conv, listOf(question, answer) + laterMessages, active, JsonObject())
         }
+        var titles: List<JsonObject> = emptyList()
+        val titleRequests = mutableListOf<Boolean>()
+        override suspend fun titleRun(id: String, start: Boolean): JsonObject {
+            titleRequests += start
+            return titles.first().also { titles = titles.drop(1) }
+        }
+        override suspend fun defaultTeachingMode() = "stepwise"
+
         var preferences: suspend () -> JsonObject = { fields("mode" to "off") }
         var selection: suspend () -> JsonObject = {
             JsonObject().apply { addProperty("revision", 2); addProperty("leaf_id", "a") }
@@ -83,6 +91,37 @@ class StudyRoomViewModelTest {
         NativeRoomRequest(id, null, "independent", null, id == null, null), api, host, host, scope, scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher)
     private val entry = """nautilus.device-draft:["owner","entry",false,"independent",null,null]"""
     private val draft = """nautilus.device-draft:["owner","conversation","c"]"""
+
+    @Test fun menuRegeneratesTitleOnceAndPublishesCompletionOrFailure() = runTest {
+        val model = room(backgroundScope)
+        runCurrent()
+        api.titles = listOf(fields("status" to "queued"), fields("status" to "succeeded", "generated_title" to "摆动周期"))
+        model.regenerateTitle()
+        model.regenerateTitle()
+        runCurrent()
+        assertTrue(model.state.value.titleBusy)
+        advanceTimeBy(451)
+        assertEquals(listOf(true, false), api.titleRequests)
+        assertEquals("摆动周期", model.state.value.title)
+        assertFalse(model.state.value.titleBusy)
+        api.titles = listOf(fields("status" to "failed"))
+        model.regenerateTitle()
+        runCurrent()
+        assertTrue(model.state.value.titleFailed)
+        assertEquals("摆动周期", model.state.value.title)
+    }
+
+    @Test fun teachingChoiceTravelsWithTheAcceptedMessage() = runTest {
+        val model = room(backgroundScope)
+        runCurrent()
+        assertEquals(listOf("消息数" to "2 条"), roomFacts(model.state.value, null))
+        model.chooseTeaching("feynman")
+        model.edit("解释")
+        model.send()
+        runCurrent()
+        assertEquals("feynman", api.sentOptions!!.stringOrNull("teaching_mode"))
+        assertNull(model.state.value.teachingMode)
+    }
 
     @Test fun historyRestoresSelectedTurnAndWebDraft() = runTest {
         host.entries[draft] = """{"text":"下一个问题","searchSelection":{"mode":"native"}}"""

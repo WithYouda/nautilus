@@ -19,6 +19,7 @@ data class HostSessionSnapshot(
     val readingTrackSp: Float = 0f,
     val readingLineHeight: Float = 1.78f,
     val immersiveMode: Boolean = false,
+    val resetEpoch: Long = 0,
 )
 
 fun HostSessionSnapshot.withAppearancePreferences(values: JSONObject?): HostSessionSnapshot {
@@ -80,6 +81,7 @@ data class NativeRoomRequest(
     val targetId: String?,
     val newConversation: Boolean,
     val initialDraft: String?,
+    val learningBrief: com.google.gson.JsonObject? = null,
 )
 
 data class VoiceEvent(val type: String, val text: String = "", val level: Float = 0f,
@@ -110,6 +112,7 @@ interface HostExportPort {
 }
 
 interface HostHomePort {
+    fun firstContentReady() {}
     suspend fun readHomeSnapshotJson(): String?
 }
 

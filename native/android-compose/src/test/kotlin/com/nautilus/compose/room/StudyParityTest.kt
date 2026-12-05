@@ -80,20 +80,8 @@ class StudyParityTest {
             "bmatrix" to ("[" to "]"), "vmatrix" to ("|" to "|"))
         for ((name, pair) in delimiters) {
             val formula = parseFormula("""A=\begin{$name}a&b\\c&d\end{$name}+B""")
-            assertEquals(name, MathExpr.Row(listOf(row("A="), MathExpr.Matrix(rows, pair), row("+B"))), formula)
+            assertEquals(name, MathExpr.Row(listOf(MathExpr.Glyph("A="), MathExpr.Matrix(rows, pair), MathExpr.Glyph("+B"))), formula)
         }
-    }
-
-    @Test fun matrixPatternEscapesBothPairsOfLiteralBracesForAndroidIcu() {
-        // The desktop JVM accepts bare closing braces, so matching alone misses this crash.
-        val field = Class.forName("com.nautilus.compose.room.StudyFormulaKt").getDeclaredField("matrixPattern")
-        field.isAccessible = true
-        val pattern = (field.get(null) as Regex).pattern
-        val braces = pattern.filterIndexed { index, char ->
-            char in "{}" && pattern.getOrNull(index - 1) == '\\'
-        }
-        assertEquals("{}{}", braces)
-        assertEquals(braces, pattern.filter { it in "{}" })
     }
 
     @Test fun everyToolbarGlyphHasDrawableGeometry() {

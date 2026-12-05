@@ -7,8 +7,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-internal const val nodeWidth = 148f
-internal const val nodeHeight = 54f
+internal const val nodeWidth = 158f
+internal const val nodeHeight = 72f
 internal fun bounds(p: Offset) = Rect(p.x, p.y, p.x + nodeWidth, p.y + nodeHeight)
 internal data class Link(val from: String, val to: String, val mergeIndex: Int? = null)
 
@@ -32,7 +32,7 @@ internal fun layout(nodes: List<BranchNode>, wide: Boolean): Map<String, Offset>
     nodes.groupBy { depths[it.id] ?: 0 }.forEach { (depth, group) ->
         group.forEachIndexed { index, n ->
             val slot = index - (group.size - 1) / 2f
-            result[n.id] = if (wide) Offset(depth * 224f, slot * 92f) else Offset(slot * 172f, depth * 116f)
+            result[n.id] = if (wide) Offset(depth * 224f, slot * 104f) else Offset(slot * 183f, depth * 152f)
         }
     }
     return result

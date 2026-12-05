@@ -47,6 +47,37 @@ class BranchGraphTest {
         assertNull(select("left", b.text))
         assertEquals(listOf("auto", "right"), select("right", b.text)!!.map { it.choice })
         assertEquals("我的合写", select("manual", "我的合写")!!.last().text)
+        val previous = MergeSelection("c", "left", a.text)
+        assertNull(preview.selections(mapOf("c" to previous), editing = setOf("c")))
+        assertEquals(previous, preview.selections(mapOf("c" to previous))!!.last())
         assertEquals(a.text, conflict.variants.first().text)
+    }
+
+    @Test fun pickingDeselectsAndReplacesSecondSourceWithoutDuplicatingEitherSide() {
+        val both = toggleSource(toggleSource(emptyList(), "a"), "b")
+        assertEquals(listOf("a", "b"), both)
+        assertEquals(listOf("a", "c"), toggleSource(both, "c"))
+        assertEquals(listOf("b"), toggleSource(both, "a"))
+        assertEquals(listOf("a"), toggleSource(both, "b"))
+    }
+
+    @Test fun renamingUpdatesLiveSourceLabelsAndPreservesUnavailableSourceRedaction() {
+        val hidden = merge.copy(id = "old", mergeSources = listOf(BranchSource(left.id, "deleted", "来源已不可用", false)))
+        val graph = BranchGraph(root.id, listOf(root, left, right, merge, hidden))
+        val renamed = graph.renamed(left.id, "新标题").nodes.associateBy { it.id }
+        assertEquals("新标题", renamed.getValue(left.id).title)
+        assertEquals("新标题", renamed.getValue(merge.id).mergeSources!![0].title)
+        assertEquals(right.title, renamed.getValue(merge.id).mergeSources!![1].title)
+        assertEquals("来源已不可用", renamed.getValue(hidden.id).mergeSources!![0].title)
+    }
+
+    @Test fun originalUsesTheCitedTurnOrQuestionAndTheSourceLeafByDefault() {
+        val first = ComparisonTurn("a1", "q1", "一", "**回答一**")
+        val last = ComparisonTurn("a2", "q2", "二", "**回答二**")
+        val source = ComparisonSource("s", last.id, last.question, listOf(first, last))
+        assertEquals(first, source.original("q1"))
+        assertEquals(first, source.original("a1"))
+        assertEquals(last, source.original())
+        assertNull(source.original("missing"))
     }
 }

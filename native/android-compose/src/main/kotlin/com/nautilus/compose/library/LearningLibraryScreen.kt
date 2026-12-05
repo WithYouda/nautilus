@@ -50,6 +50,9 @@ fun LearningLibraryScreen(
     initialDelegationId: String? = null,
     onOpenRoom: (conversationId: String?, title: String?, scope: String, targetId: String?, newConversation: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSession: (String, String?, JsonObject?) -> Unit = { id, title, _ ->
+        onOpenRoom(id, title, "independent", null, false)
+    },
 ) {
     val api = remember(gateway) { LibraryApi(gateway) }
     var record by rememberSaveable(initialDelegationId) { mutableStateOf(initialDelegationId) }
@@ -80,7 +83,7 @@ fun LearningLibraryScreen(
         val id = record
         if (id != null) {
             RecordDetailScreen(api, id, records?.let { list -> list.items.find { it.id == id }?.let(list::label) },
-                onOpenRoom, { record = null; recordsRevision++ })
+                onOpenSession, { record = null; recordsRevision++ })
         } else if (graph) holder.SaveableStateProvider("graph") { OutcomeGraphScreen(api, { graph = false }, { record = it }) }
         else {
             PageHeading("学习库") { FilledTonalButton({ graph = true }, colors = ButtonDefaults.filledTonalButtonColors(

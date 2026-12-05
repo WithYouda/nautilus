@@ -19,7 +19,7 @@ import com.nautilus.compose.data.GatewayRuntimeClient
 import com.nautilus.compose.ports.*
 import com.nautilus.compose.theme.NautilusTheme
 
-/** The root shell owns the shared dock and keys the home subtree by authenticated session generation. */
+/** The root shell owns the shared dock and keeps the home subtree through initial authentication. */
 @Composable
 fun HomeScreen(
     gateway: GatewayRuntimeClient,
@@ -31,15 +31,20 @@ fun HomeScreen(
     onOpenRoom: (conversationId: String?, title: String?, scope: String, targetId: String?, newConversation: Boolean) -> Unit,
     onOpenMentor: () -> Unit,
     modifier: Modifier = Modifier,
+    ready: Boolean = true,
+    runtimeFailed: Boolean = false,
 ) {
-    val session = (homePort as? HostSessionPort)?.session?.collectAsState()?.value
-    key(gateway,homePort,session?.origin,session?.profileId,session?.ownerId,session?.generation) {
-        val scope = rememberCoroutineScope()
-        val model = remember { HomeViewModel(gateway,homePort,scope) }
-        LifecycleResumeEffect(model) { model.refresh(); onPauseOrDispose { } }
-        NautilusTheme(isNight) {
-            HomeBody(model,isNight,onToggleTheme,onOpenSettings,onOpenPlans,onOpenRoom,onOpenMentor,modifier)
-        }
+    val scope = rememberCoroutineScope()
+    val model = remember(homePort) { HomeViewModel(gateway, homePort, scope) }
+    LifecycleResumeEffect(model, gateway, ready) {
+        model.connect(gateway, ready)
+        onPauseOrDispose { }
+    }
+    val contentReady = runtimeFailed || (model.stats != null || model.recordError) &&
+        (model.overview != null || model.overviewError)
+    if (contentReady) LaunchedEffect(homePort) { homePort.firstContentReady() }
+    NautilusTheme(isNight) {
+        HomeBody(model,isNight,onToggleTheme,onOpenSettings,onOpenPlans,onOpenRoom,onOpenMentor,modifier)
     }
 }
 

@@ -118,6 +118,24 @@ public class StudyRoomScrollCheck extends Instrumentation {
         Bundle result = new Bundle();
         try {
             ui = getUiAutomation();
+            String lastLine = args.getString("historyLastLine");
+            if (lastLine != null) {
+                AccessibilityNodeInfo last = await(lastLine);
+                Rect edge = bounds(lastLine);
+                Rect composer = bounds("消息");
+                if (edge.isEmpty() || edge.bottom > composer.top)
+                    throw new AssertionError("Final paragraph is under composer");
+                for (AccessibilityNodeInfo node = last; node != null; node = node.getParent()) {
+                    List<AccessibilityNodeInfo.AccessibilityAction> actions = node.getActionList();
+                    if (!actions.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)) continue;
+                    if (actions.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD))
+                        throw new AssertionError("History can still scroll forward");
+                    result.putString("opening", "backward=true, forward=false, final paragraph " + edge + ", composer " + composer);
+                    finish(Activity.RESULT_OK, result);
+                    return;
+                }
+                throw new AssertionError("Missing scrollable history");
+            }
             String prompt = args.getString("prompt");
             Bundle text = new Bundle();
             text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prompt);

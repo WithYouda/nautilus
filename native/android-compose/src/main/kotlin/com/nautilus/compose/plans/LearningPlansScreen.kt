@@ -65,6 +65,9 @@ fun LearningPlansScreen(
     onOpenRoom: (conversationId: String?, title: String?, scope: String, targetId: String?, newConversation: Boolean) -> Unit,
     onOpenRecord: (delegationId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSession: (String, String?, JsonObject?) -> Unit = { id, title, _ ->
+        onOpenRoom(id, title, "independent", null, false)
+    },
 ) {
     val api = remember(gateway) { PlansApi(gateway) }
     var revision by remember { mutableIntStateOf(0) }
@@ -117,8 +120,8 @@ fun LearningPlansScreen(
                 }
                 Choices(listOf("任务", "路径图", "近期安排"), segment) { segment = it }
                 when (segment) {
-                    "路径图" -> LearningPathView(api, plan.id, state, writable, onOpenRoom, onOpenRecord)
-                    "近期安排" -> PlanCommitmentsView(api, plan.id, state, writable, onOpenRoom, onOpenRecord) { revision++ }
+                    "路径图" -> LearningPathView(api, plan.id, state, writable, onOpenSession, onOpenRecord)
+                    "近期安排" -> PlanCommitmentsView(api, plan.id, state, writable, onOpenSession, onOpenRecord) { revision++ }
                     else -> {
                         if (writable) Row {
                             TextButton({ dialog = "新增任务" }) { Text("+ 新增任务") }
@@ -126,7 +129,7 @@ fun LearningPlansScreen(
                         }
                         if (tasks.isEmpty()) Text("还没有任务。")
                         tasks.forEach { task -> key(task.id) {
-                            TaskCard(api, state, task, writable, task.id == initialActionId, onOpenRoom, onOpenRecord)
+                            TaskCard(api, state, task, writable, task.id == initialActionId, onOpenSession, onOpenRecord)
                         } }
                     }
                 }

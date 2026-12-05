@@ -26,53 +26,10 @@ import androidx.compose.material3.Text
 import org.commonmark.node.Text as Literal
 import org.commonmark.ext.gfm.tables.*
 import org.commonmark.ext.gfm.strikethrough.*
-import org.commonmark.parser.Parser
 import kotlinx.coroutines.flow.conflate
 
-private val markdownParser = Parser.builder().extensions(listOf(TablesExtension.create(), StrikethroughExtension.create())).build()
-internal data class Formula(val source: String, val block: Boolean)
-internal data class StudyDocument(val root: Node, val expressions: Map<String,Formula>, val markers: Regex)
-internal fun Node.children() = generateSequence(firstChild) { it.next }
-
-// Tokenize fenced/inline code and escapes before recognizing math. Select a marker prefix
-// absent from this document so literal model output can never alias another expression.
-private val protected = Regex("""(?m)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\x60~]*[ \t]*(?=\n|$)|\z)|(\x60+)[\s\S]*?\2(?!\x60)|^ {4}[^\n]*|\\(?:\\|\x24)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$(?!\s)([^\n$]+?)(?<![\s\\])\$(?!\d)""")
-private const val cjkPunctuation = "，。！？；：、（）［］【】「」『』《》〈〉“”‘’…—"
-private val cjkStrong = Regex("""(?<=[\p{L}\p{N}_])(?=\*\*[$cjkPunctuation])|(?<=[$cjkPunctuation]\*\*)(?=[\p{L}\p{N}_])""")
-private val spannedParser = Parser.builder().includeSourceSpans(org.commonmark.parser.IncludeSourceSpans.BLOCKS_AND_INLINES).build()
-
-// CommonMark's own source spans also identify code nested in lists and quotes.
-private fun fixStrongFlanking(source: String): String {
-    if (!cjkStrong.containsMatchIn(source)) return source
-    val preserve = BooleanArray(source.length)
-    fun protect(node: Node) {
-        if (node is Code || node is FencedCodeBlock || node is IndentedCodeBlock || node is HtmlBlock || node is HtmlInline) {
-            for (span in node.sourceSpans) preserve.fill(true, span.inputIndex, span.inputIndex + span.length)
-        } else node.children().forEach(::protect)
-    }
-    protect(spannedParser.parse(source))
-    return cjkStrong.replace(source) { if (preserve[it.range.first]) "" else "\u200A" }
-}
-
-internal fun studyDocument(raw: String): StudyDocument {
-    val source = cleanResponse(raw)
-    var prefix = "\uE500"
-    while (prefix in source) prefix += "\uE500"
-    val expressions = mutableMapOf<String,Formula>()
-    val safe = protected.replace(source) { hit ->
-        val group = (3..6).firstOrNull { hit.groups[it] != null }
-        if (group == null) hit.value else {
-            val token = prefix + expressions.size + "\uE501"
-            val block = group <= 4
-            expressions[token] = Formula(hit.groupValues[group].trim(),block)
-            if (block) "\n\n$token\n\n" else token
-        }
-    }
-    return StudyDocument(markdownParser.parse(fixStrongFlanking(safe)),expressions, Regex(Regex.escape(prefix) + "\\d+\uE501"))
-}
-
 @Composable internal fun StudyMarkdown(message: RoomMessage, immersiveMode: Boolean = false, immediate: Boolean = false, copy: (String) -> Unit) {
-    MarkdownContent(message.content, message, immersiveMode, immediate, copy)
+    MarkdownContent(message.content, message, immersiveMode, immediate || message.status != "streaming", copy)
 }
 
 @Composable internal fun ThoughtMarkdown(source: String) {
@@ -81,15 +38,16 @@ internal fun studyDocument(raw: String): StudyDocument {
 }
 
 @Composable private fun MarkdownContent(source: String, message: RoomMessage?, immersiveMode: Boolean = false, immediate: Boolean = false, copy: (String) -> Unit) {
-    var document by remember { mutableStateOf(if (immediate) studyDocument(source) else null) }
-    val latest by rememberUpdatedState(source)
-    LaunchedEffect(Unit) {
-        if (immediate) return@LaunchedEffect
-        snapshotFlow { latest }.conflate().collect { snapshot ->
-            document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
+    val doc = if (immediate) remember(source) { cachedStudyDocument(source) } else {
+        var document by remember(message?.id) { mutableStateOf<StudyDocument?>(null) }
+        val latest by rememberUpdatedState(source)
+        LaunchedEffect(message?.id) {
+            snapshotFlow { latest }.conflate().collect { snapshot ->
+                document = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { studyDocument(snapshot) }
+            }
         }
+        document ?: return
     }
-    val doc = document ?: return
     Column(verticalArrangement = Arrangement.spacedBy(if (message == null) 6.dp else 7.dp)) {
         doc.root.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) }
     }
@@ -110,12 +68,15 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
     val proseLine = (proseSize * if (thought) 1.65f else reading.leading).sp
     when (node) {
         is FencedCodeBlock -> {
-            val code = node.literal.removeSuffix("\n")
-            val artifact = remember(node, message?.status, message?.fields) {
-                message?.let { publishedArtifact(it, node.info.orEmpty(), code) }
+            val formula = node.displayFormula()
+            if (formula != null) BlockFormula(formula, thought) else {
+                val code = node.literal.removeSuffix("\n")
+                val artifact = remember(node, message?.status, message?.fields) {
+                    message?.let { publishedArtifact(it, node.info.orEmpty(), code) }
+                }
+                if (artifact == null) CodeCard(code, node.info.orEmpty(), copy)
+                else ArtifactSandboxView(artifact, LocalClipboard.current, immersiveMode = immersiveMode)
             }
-            if (artifact == null) CodeCard(code, node.info.orEmpty(), copy)
-            else ArtifactSandboxView(artifact, LocalClipboard.current, immersiveMode = immersiveMode)
         }
         is IndentedCodeBlock -> CodeCard(node.literal.removeSuffix("\n"), "", copy)
         is org.commonmark.node.Paragraph, is Heading -> {
@@ -123,13 +84,8 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
             val formula = (only as? Literal)?.let { doc.expressions[it.literal] }
             if (only is Image) ZoomableImage(only.destination,only.children().filterIsInstance<Literal>().joinToString("") { it.literal },
                 Modifier.fillMaxWidth().heightIn(min = 96.dp,max = 360.dp))
-            else if (formula?.block == true) {
-                val box = mathBox(formula, if (thought) 15.sp else 19.sp)
-                Box(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(6.dp)).padding(10.dp)
-                    .horizontalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-                    FormulaCanvas(box,formula.source)
-                }
-            } else InlineMarkdown(node,doc,when {
+            else if (formula?.block == true) BlockFormula(formula, thought)
+            else InlineMarkdown(node,doc,when {
                 node is Heading && !thought -> (reading.sizeSp + (7 - node.level) * 1.6f).sp
                 else -> proseSize.sp
             },node is Heading,thought)
@@ -139,35 +95,133 @@ internal fun publishedArtifact(message: RoomMessage, language: String, code: Str
             Spacer(Modifier.fillMaxHeight().width(3.dp).background(c.blue))
             Column(Modifier.padding(start = 10.dp)) { node.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) } }
         }
-        is ListBlock -> Column {
-            node.children().forEachIndexed { i, item ->
-                Row {
-                    Text(if (node is OrderedList) "%d%s".format(node.markerStartNumber + i, node.markerDelimiter) else "•",
-                        Modifier.padding(end = 6.dp),color = c.blue, fontFamily = reading.fontFamily,
-                        fontSize = proseSize.sp, letterSpacing = reading.trackSp.sp, lineHeight = proseLine)
-                    Column { item.children().forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) } }
+        is ListBlock -> Column(verticalArrangement = Arrangement.spacedBy(if (node.isTight) 3.dp else 7.dp)) {
+            val depth = remember(node) { generateSequence(node.parent) { it.parent }.count { it is ListBlock } }
+            node.children().forEachIndexed { index, item ->
+                val task = item.firstChild as? TaskMarker
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (task != null) {
+                        val shape = RoundedCornerShape(3.dp)
+                        val lineHeight = with(LocalDensity.current) { proseLine.toDp() }
+                        Box(Modifier.width(15.dp).height(lineHeight), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.size(14.dp).border(1.5.dp, c.blue, shape)
+                                .background(if (task.checked) c.blue else Color.Transparent, shape)
+                                .semantics {
+                                    role = Role.Checkbox
+                                    toggleableState = if (task.checked) androidx.compose.ui.state.ToggleableState.On
+                                        else androidx.compose.ui.state.ToggleableState.Off
+                                    disabled()
+                                }, contentAlignment = Alignment.Center) {
+                                if (task.checked) Icon(StudyIcons.Check, null, Modifier.size(12.dp), tint = c.bg)
+                            }
+                        }
+                    } else {
+                        val marker = when {
+                            node is OrderedList -> "${node.markerStartNumber + index}${node.markerDelimiter}"
+                            depth % 3 == 0 -> "•"
+                            depth % 3 == 1 -> "◦"
+                            else -> "▪"
+                        }
+                        Text(marker, Modifier.widthIn(min = 13.dp), color = c.blue, fontFamily = reading.fontFamily,
+                            fontWeight = FontWeight.SemiBold, fontSize = proseSize.sp, textAlign = TextAlign.End,
+                            letterSpacing = reading.trackSp.sp, lineHeight = proseLine)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        item.children().filterNot { it is TaskMarker }.forEach { MarkdownBlock(it,doc,message,immersiveMode,copy) }
+                    }
                 }
             }
         }
-        is TableBlock -> Column(Modifier.horizontalScroll(rememberScrollState()).border(1.dp,c.line)) {
-            node.children().forEach { section -> section.children().forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min).background(if (section is TableHead) c.surface else c.card)) {
-                    row.children().forEach { cell ->
-                        Box(Modifier.width(140.dp).fillMaxHeight().border(.5.dp,c.line).padding(8.dp)) {
-                            InlineMarkdown(cell,doc,(reading.sizeSp * .875f).coerceIn(12.5f, 18f).sp,section is TableHead,thought)
-                        }
-                    }
-                }
-            } }
-        }
+        is TableBlock -> MarkdownTable(node, doc, thought)
         is HtmlBlock -> Text(node.literal,color = c.ink, fontFamily = reading.fontFamily, fontSize = proseSize.sp,
             lineHeight = proseLine, letterSpacing = reading.trackSp.sp)
     }
 }
 
+@Composable private fun BlockFormula(formula: Formula, thought: Boolean) {
+    val c = LocalNautilusColors.current
+    val box = mathBox(formula, if (thought) 15.sp else 19.sp)
+    val shape = RoundedCornerShape(8.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape)
+        .padding(horizontal = 12.dp, vertical = 11.dp)) {
+        val available = maxWidth
+        Box(Modifier.horizontalScroll(rememberScrollState())) {
+            Box(Modifier.widthIn(min = available), contentAlignment = Alignment.Center) { FormulaCanvas(box, formula.source) }
+        }
+    }
+}
+
+@Composable private fun MarkdownTable(table: TableBlock, doc: StudyDocument, thought: Boolean) {
+    val c = LocalNautilusColors.current
+    val reading = LocalStudyReadingStyle.current
+    val size = (reading.sizeSp * .875f).coerceIn(12.5f, 18f).sp
+    val rows = remember(table) {
+        table.children().flatMap { section -> section.children().map { row ->
+            row.children().filterIsInstance<TableCell>().toList()
+        } }.toList()
+    }
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val preferred = remember(doc, rows, size, reading, measure, density) {
+        val widths = MutableList(rows.maxOfOrNull { it.size } ?: 0) { 58.dp }
+        rows.forEach { row -> row.forEachIndexed { column, cell ->
+            val style = TextStyle(fontFamily = reading.fontFamily, fontSize = size,
+                letterSpacing = reading.trackSp.sp, fontWeight = if (cell.isHeader) FontWeight.Bold else FontWeight.Normal)
+            val plain = buildString {
+                fun visit(node: Node) {
+                    when (node) {
+                        is Literal -> append(doc.markers.replace(node.literal) { doc.expressions.getValue(it.value).source })
+                        is Code -> append(node.literal)
+                        is HardLineBreak, is SoftLineBreak -> append('\n')
+                        is Image -> append("图片")
+                        else -> node.children().forEach(::visit)
+                    }
+                }
+                visit(cell)
+            }
+            // Cells wrap long prose. Measuring a bounded sample avoids a wide offscreen text layout for it.
+            val px = measure.measure(plain.take(120), style = style, softWrap = false).size.width
+            val desired = with(density) { px.toDp() } + 16.dp
+            widths[column] = maxOf(widths[column], minOf(260.dp, desired))
+        } }
+        widths
+    }
+    if (preferred.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth
+        val widths = remember(preferred, available) {
+            val minimum = 58.dp
+            val natural = preferred.sumOf { it.value.toDouble() }.toFloat().dp
+            val floor = minimum * preferred.size
+            when {
+                available <= floor -> List(preferred.size) { minimum }
+                available >= natural -> preferred.map { it + (available - natural) / preferred.size }
+                else -> preferred.map { minimum + (it - minimum) * ((available - floor) / (natural - floor)) }
+            }
+        }
+        Column(Modifier.horizontalScroll(rememberScrollState())) {
+            rows.forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min).background(if (row.firstOrNull()?.isHeader == true) c.surface else c.card)) {
+                    row.forEachIndexed { index, cell ->
+                        val align = when (cell.alignment) {
+                            TableCell.Alignment.CENTER -> TextAlign.Center
+                            TableCell.Alignment.RIGHT -> TextAlign.End
+                            else -> TextAlign.Start
+                        }
+                        Column(Modifier.width(widths[index]).fillMaxHeight().border(.5.dp,c.line)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            InlineMarkdown(cell, doc, size, cell.isHeader, thought, align)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable private fun mathBox(formula: Formula, font: TextUnit): MathBox {
     val px = with(LocalDensity.current) { font.toPx() }; val ink = LocalNautilusColors.current.ink.toArgb()
-    return remember(formula,px,ink) { layoutFormula(parseFormula(formula.source),px,ink) }
+    return remember(formula,px,ink) { layoutFormula(parseFormula(formula.source),px,ink, display = formula.block) }
 }
 
 @Composable private fun FormulaCanvas(box: MathBox, label: String) {
@@ -181,9 +235,9 @@ private sealed interface InlineObject {
     data class Photo(val image: Image) : InlineObject
 }
 
-@Composable private fun InlineMarkdown(node: Node, doc: StudyDocument, size: TextUnit, strong: Boolean, thought: Boolean) {
+@Composable private fun InlineMarkdown(node: Node, doc: StudyDocument, size: TextUnit, strong: Boolean, thought: Boolean, align: TextAlign? = null) {
     val c = LocalNautilusColors.current; val browser = LocalBrowser.current
-    val (text,objects) = remember(node,c,browser,thought) {
+    val (text,objects) = remember(node,doc,c,browser,thought) {
         val objects = mutableMapOf<String,InlineObject>()
         val text = buildAnnotatedString {
             fun obj(value: InlineObject, label: String) {
@@ -213,6 +267,15 @@ private sealed interface InlineObject {
                         n.children().forEach(::visit)
                     }
                     else -> withStyle(when(n) {
+                        is InlineHtmlStyle -> when (n.tag) {
+                            "sup", "sub" -> SpanStyle(fontSize = .75.em,
+                                baselineShift = if (n.tag == "sup") BaselineShift.Superscript else BaselineShift.Subscript)
+                            "b", "strong" -> SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)
+                            "i", "em" -> SpanStyle(fontStyle = FontStyle.Italic)
+                            "u" -> SpanStyle(textDecoration = TextDecoration.Underline)
+                            "del", "s" -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+                            else -> SpanStyle()
+                        }
                         is StrongEmphasis -> SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)
                         is Emphasis -> SpanStyle(fontStyle = FontStyle.Italic)
                         is Strikethrough -> SpanStyle(textDecoration = TextDecoration.LineThrough)
@@ -236,7 +299,7 @@ private sealed interface InlineObject {
         }
     }
     val reading = LocalStudyReadingStyle.current
-    for (slice in remember(text) { textSlices(text) }) Text(slice,inlineContent = inline,
+    for (slice in remember(text) { textSlices(text) }) Text(slice, modifier = if (align != null) Modifier.fillMaxWidth() else Modifier, textAlign = align, inlineContent = inline,
         color = if (thought) c.inkSecondary else c.ink,fontSize = size,
         fontFamily = reading.fontFamily, letterSpacing = reading.trackSp.sp,
         fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,lineHeight = size * if (thought) 1.65f else reading.leading)

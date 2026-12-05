@@ -7,9 +7,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.*
 
-/** Scoped by the shell to a single profile/session generation. All state publication is on Main. */
+/** Scoped by the shell to a single authenticated owner/profile. All state publication is on Main. */
 internal class HomeViewModel(
-    private val gateway: GatewayRuntimeClient,
+    private var gateway: GatewayRuntimeClient,
     private val homePort: HostHomePort,
     private val scope: CoroutineScope,
 ) {
@@ -37,6 +37,15 @@ internal class HomeViewModel(
     var resumeError by mutableStateOf(false)
         private set
 
+    private var connected = false
+
+    fun connect(client: GatewayRuntimeClient, ready: Boolean) {
+        gateway = client
+        connected = ready
+        if (!ready) statisticsJob?.cancel()
+        refresh()
+    }
+
     fun refresh() {
         refreshJob?.cancel()
         refreshJob = scope.launch {
@@ -55,21 +64,19 @@ internal class HomeViewModel(
                     snapshot.suggestion?.let { suggestion = it }
                 }
             }
+            if (!connected) return@launch
             launch {
                 val live = readSafely { HomeSnapshotParser.overview(gateway.exchange("learning/home", "overview",
                     query = mapOf("timezone" to deviceZone.id)).asJsonObject) }
                 overviewError = live == null
                 if (live != null) overview = live
             }
-            loadStatistics()
             launch {
-                val prefs = readSafely { gateway.exchange("preferences").asJsonObject } ?: return@launch
-                teacher = prefs.string("teacher_display_name") ?: "老师"
-                val preferred = prefs.string("statistics_timezone")?.let { readSafely { ZoneId.of(it) } } ?: deviceZone
-                if (zone != preferred) {
-                    zone = preferred
-                    loadStatistics()
-                }
+                val prefs = readSafely { gateway.exchange("preferences").asJsonObject }
+                prefs?.string("teacher_display_name")?.let { teacher = it }
+                val preferred = prefs?.string("statistics_timezone")?.let { readSafely { ZoneId.of(it) } } ?: if (prefs == null) zone else deviceZone
+                zone = preferred
+                loadStatistics()
             }
             launch {
                 val coach = readSafely { gateway.exchange("learning", "coach", query = mapOf("scope" to "global")).asJsonObject }
@@ -89,6 +96,7 @@ internal class HomeViewModel(
         val key = Triple(period, LocalDate.now(zone), zone)
         stats = cache[key] ?: stats?.takeIf { it.period == period }
         recordError = false
+        if (!connected) return
         statisticsJob = scope.launch {
             val live = readSafely {
                 withContext(Dispatchers.Default) {

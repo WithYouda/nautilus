@@ -6,7 +6,10 @@ plugins {
 android {
     namespace = "com.nautilus.compose"
     compileSdk = 37
-    defaultConfig { minSdk = 26 }
+    defaultConfig {
+        minSdk = 26
+        testInstrumentationRunner = "com.nautilus.compose.room.StudyRoomScrollCheck"
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

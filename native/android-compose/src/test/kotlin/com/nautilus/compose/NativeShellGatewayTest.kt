@@ -28,6 +28,17 @@ class NativeShellGatewayTest {
 
     @After fun close() = server.shutdown()
 
+    @Test fun firstAuthenticationKeepsHomeButIdentitySwitchAndLogoutResetIt() {
+        val ready = host.session.value
+        val cold = ready.copy(ownerId=null,profileId=null,origin="",generation=0)
+        assertFalse(resetHomeIdentity(cold, ready))
+        assertFalse(resetHomeIdentity(ready, ready.copy(generation=3)))
+        assertTrue(resetHomeIdentity(ready, ready.copy(ownerId="other")))
+        assertTrue(resetHomeIdentity(ready, ready.copy(profileId="other")))
+        assertTrue(resetHomeIdentity(ready, cold))
+        assertTrue(resetHomeIdentity(cold, cold.copy(resetEpoch=1)))
+    }
+
     @Test fun coldMountSkipsLiveReadsAndReadyMountCanRead() = runBlocking {
         try {
             shellGateway(host, false).exchange("learning/home", "overview")

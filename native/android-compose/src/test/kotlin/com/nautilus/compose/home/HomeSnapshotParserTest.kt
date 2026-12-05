@@ -22,6 +22,15 @@ class HomeSnapshotParserTest {
             "timezone" to "UTC", "seconds" to totals.sum(), "days" to days,
             "bins" to totals.map { mapOf("seconds" to it,"segments" to emptyList<Any>()) })).asJsonObject
     }
+    @Test fun latestPositiveDailyPeakWinsWithinFloatingPointNoise() {
+        val first = LocalDate.of(2026,11,30)
+        val bins = MutableList(42) { 0.0 }.apply { this[0] = 1.00000000001; this[30] = 1.0 }
+        val week = HomeStats(HomePeriod.Week,first,first.plusWeeks(1),bins.sum(),2,bins,emptyList(),null)
+        assertEquals(first.plusDays(5),week.peakDay?.key)
+        bins[0] += .000001
+        assertEquals(first,week.copy(bins=bins).peakDay?.key)
+    }
+
     @Test fun localJavaReadModelUsesNumericWeekBinsAndPreservesDisplayOnlyResume() {
         val week = payload(HomePeriod.Week,List(42) { if (it==6) 120.0 else 0.0 },1)
         week.add("bins",Gson().toJsonTree(List(42) { if (it==6) 120 else 0 }))

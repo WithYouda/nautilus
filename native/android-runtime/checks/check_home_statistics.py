@@ -87,8 +87,8 @@ def check():
                    'com.nautilus.pythonprobe.HomeStatisticsCheck', kind, zone, stats['first'], stats['last'],
                    str(len(bins)), *(stamp for pair in intervals for stamp in pair)]
             actual = [json.loads(line) for line in subprocess.check_output(cmd, text=True).splitlines()]
-            expected = [[int(stats['seconds']), stats['days'], int(stats['span_seconds'])],
-                        [int(b['seconds']) for b in bins], [len(b['segments']) for b in bins]]
+            expected = [[stats['seconds'], stats['days'], int(stats['span_seconds'])],
+                        [b['seconds'] for b in bins], [len(b['segments']) for b in bins]]
             if actual != expected:
                 raise AssertionError(f'{kind} {zone}: native {actual}; backend {expected}')
             print(f'{kind} {zone}: {len(bins)} bins matched')

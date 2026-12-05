@@ -157,9 +157,9 @@ fun SettingsScreen(
 }
 
 internal fun initialSettingsStack(initial: String): ArrayList<String> {
-    val stack = arrayListOf("index")
+    val stack = arrayListOf<String>()
     val root = family(initial)
-    if (root !in sectionTitles && root !in listOf("profiles", "import")) return stack
+    if (root !in sectionTitles && root !in listOf("profiles", "import")) return arrayListOf("index")
     if (root == "import") stack.add("sync")
     stack.add(root)
     if (initial != root) {

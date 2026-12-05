@@ -695,9 +695,9 @@ final class NativeLearningHome extends FrameLayout {
         totals.addView(days);
         String total =
                 "累计学习 "
-                        + stats.seconds / 60
+                        + (long) stats.seconds / 60
                         + " 分钟"
-                        + (stats.seconds % 60 == 0 ? "" : " · " + stats.seconds % 60 + " 秒");
+                        + ((long) stats.seconds % 60 == 0 ? "" : " · " + (long) stats.seconds % 60 + " 秒");
         TextView time = text(total, 15, INK);
         time.setGravity(Gravity.CENTER);
         totals.addView(time);
@@ -721,7 +721,7 @@ final class NativeLearningHome extends FrameLayout {
         if (selectedBin >= 0 && selectedBin < stats.bins.length) {
             summary(
                     detail,
-                    binLabel(selectedBin) + " · " + duration(stats.bins[selectedBin]),
+                    binLabel(selectedBin) + " · " + duration((long) stats.bins[selectedBin]),
                     false);
             for (String segment : stats.segments.get(selectedBin)) summary(detail, segment, false);
             if (stats.segments.get(selectedBin).isEmpty()) summary(detail, "没有已结束的计时。", false);

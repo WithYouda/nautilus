@@ -50,7 +50,7 @@ internal fun privateImageClient(host: HostSessionPort, identity: HostSessionSnap
 
 @Composable internal fun privateLoader(host: HostSessionPort, identity: HostSessionSnapshot): ImageLoader {
     val ctx = LocalContext.current.applicationContext
-    val loader = remember(host,identity.generation) {
+    val loader = remember(host,identity.generation,identity.ownerId,identity.profileId,identity.origin) {
         val client = privateImageClient(host,identity)
         ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
             .diskCachePolicy(CachePolicy.DISABLED).build()

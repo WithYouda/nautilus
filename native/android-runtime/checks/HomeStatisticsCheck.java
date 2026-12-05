@@ -24,7 +24,7 @@ public final class HomeStatisticsCheck {
         summarize.setAccessible(true);
         HomeReadModel.Statistics result = (HomeReadModel.Statistics) summarize.invoke(null, kind, first, last, zone,
                 bins, first.atStartOfDay(zone).toInstant(), last.atStartOfDay(zone).toInstant(), intervals);
-        System.out.println(Arrays.toString(new long[]{result.seconds, result.days, result.spanSeconds}));
+        System.out.println(Arrays.toString(new double[]{result.seconds, result.days, result.spanSeconds}));
         System.out.println(Arrays.toString(result.bins));
         System.out.println(Arrays.toString(result.segments.stream().mapToInt(List::size).toArray()));
     }

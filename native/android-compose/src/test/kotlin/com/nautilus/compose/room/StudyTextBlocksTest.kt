@@ -62,6 +62,71 @@ class StudyTextBlocksTest {
         assertEquals(sample, doc.expressions.values.single().source)
     }
 
+    @Test fun halfWidthPunctuationAndFormulaBoundariesPreserveDoubleAndTripleEmphasis() {
+        val source = """文字**(核心)**适用。结论**"yes!"**成立；前***(重点!)***后。甲**定理:**\(x\)***("公式"\(y\))***乙"""
+        val doc = studyDocument(source)
+        val nodes = all(doc.root)
+        assertEquals(5, nodes.filterIsInstance<StrongEmphasis>().size)
+        assertEquals(2, nodes.filterIsInstance<Emphasis>().size)
+        assertEquals(listOf("x", "y"), doc.expressions.values.map { it.source })
+        assertFalse(nodes.filterIsInstance<Text>().any { "*" in it.literal || '\u200A' in it.literal })
+    }
+
+    @Test fun recognizesTasksAndBareUrlsWithoutRewritingQuotedExamples() {
+        val source = """3. 主项
+            |   - [x] 已读 https://example.org/wiki/F_(x)（原文）
+            |   - [ ] 阅读 [https://other.org](https://other.org)。
+            |   - \[x] 原文 `https://ignore.org`
+            |
+            |> ~~~text
+            |> ${'$'}x${'$'} 前**(照录)**后
+            |> ~~~
+        """.trimMargin()
+        val doc = studyDocument(source)
+        val nodes = all(doc.root)
+        assertEquals(3, nodes.filterIsInstance<OrderedList>().single().markerStartNumber)
+        assertEquals(listOf(true, false), nodes.filterIsInstance<TaskMarker>().map { it.checked })
+        assertEquals(listOf("https://example.org/wiki/F_(x)", "https://other.org"), nodes.filterIsInstance<Link>().map { it.destination })
+        assertTrue(nodes.filterIsInstance<Text>().any { "[x] 原文" in it.literal })
+        assertTrue(doc.expressions.isEmpty())
+        assertEquals("\$x\$ 前**(照录)**后\n", nodes.filterIsInstance<FencedCodeBlock>().single().literal)
+    }
+
+    @Test fun handlesTableBreaksNestedHtmlStylesLiteralCodeAndFencedMath() {
+        val source = """| 左 | 中 | 右 |
+            || :--- | :---: | ---: |
+            || A<br/>B | <b><i>x</i></b><u>y</u><s>z</s> | H<sub>2</sub>，m<sup>3</sup> |
+            |
+            |正文 <code>\(literal\) **bold** https://ignore.org</code>。
+            |
+            |~~~latex
+            |\begin{aligned} x&=1 \\ y&=2 \end{aligned}
+            |~~~
+            |
+            |~~~math
+            |x^2
+            |~~~
+        """.trimMargin()
+        val doc = studyDocument(source)
+        val nodes = all(doc.root)
+        val cells = nodes.filterIsInstance<TableCell>()
+        assertEquals(3, cells.count { it.isHeader })
+        assertEquals(listOf(TableCell.Alignment.LEFT, TableCell.Alignment.CENTER, TableCell.Alignment.RIGHT), cells.take(3).map { it.alignment })
+        assertEquals(1, nodes.filterIsInstance<HardLineBreak>().size)
+        assertEquals(listOf("b", "i", "u", "s", "sub", "sup"), nodes.filterIsInstance<InlineHtmlStyle>().map { it.tag })
+        assertEquals("\\(literal\\) **bold** https://ignore.org", nodes.filterIsInstance<Code>().single().literal)
+        assertTrue(doc.expressions.isEmpty())
+        assertTrue(nodes.none { it is Link })
+        assertTrue(nodes.filterIsInstance<FencedCodeBlock>().map { it.displayFormula() }.let {
+            it.size == 2 && it.all { formula -> formula?.block == true }
+        })
+    }
+
+    @Test fun completedDocumentsReuseOnlyIdenticalContent() {
+        assertSame(cachedStudyDocument("**历史**"), cachedStudyDocument("**历史**"))
+        assertNotSame(cachedStudyDocument("**历史**"), cachedStudyDocument("**已编辑**"))
+    }
+
     @Test fun longUnbrokenParagraphRetainsFormattingAndUnicodeAcrossLayouts() {
         val paragraph = "字".repeat(1535) + "🎓" + "文".repeat(2000)
         val slices = textSlices(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(paragraph) } })

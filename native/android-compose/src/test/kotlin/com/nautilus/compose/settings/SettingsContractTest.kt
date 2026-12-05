@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsContractTest {
+    @Test fun directRoomSettingsReturnInOneStep() {
+        for (route in listOf("index", "provider", "search"))
+            assertEquals(listOf(route), initialSettingsStack(route))
+    }
+
     @Test fun indexMatchesTheThreeSettingsGroupsInOrder() {
         assertEquals(listOf("外观与学习","模型与工具","提醒与数据"),settingGroups.map { it.title })
         assertEquals(listOf(
@@ -20,8 +25,8 @@ class SettingsContractTest {
     }
 
     @Test fun directEntryReconstructsBackPath() {
-        assertEquals(listOf("index","provider","provider/a","provider/a/model/b"),initialSettingsStack("provider/a/model/b"))
-        assertEquals(listOf("index","sync","sync/conflicts","sync/conflict/a/b"),initialSettingsStack("sync/conflict/a/b"))
+        assertEquals(listOf("provider","provider/a","provider/a/model/b"),initialSettingsStack("provider/a/model/b"))
+        assertEquals(listOf("sync","sync/conflicts","sync/conflict/a/b"),initialSettingsStack("sync/conflict/a/b"))
     }
 
     @Test fun readsAnIndependentlyEncodedHighCorrectionSymbol() {
