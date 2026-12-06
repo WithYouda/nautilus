@@ -2,6 +2,14 @@ package com.nautilus.compose.room
 
 import com.nautilus.compose.media.ArtifactStudioLayer
 import com.nautilus.compose.media.roomArtifactPool
+import com.nautilus.compose.theme.roomMaterialBackground
+import com.nautilus.compose.theme.LocalStudyRoomMaterial
+import com.nautilus.compose.ports.NativeRoomRequest
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -62,11 +70,19 @@ private data class LiftedMessage(val id: String, val originPx: Int)
 @Composable
 internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnapshot, detail: ConversationDetail?,
                              targetMessage: String?, navigate: (String, String?, String?) -> Unit, close: () -> Unit,
-                             onToggleImmersive: (Boolean) -> Unit, openProviders: () -> Unit, copy: (String) -> Unit) {
+                             onToggleImmersive: (Boolean) -> Unit, openProviders: () -> Unit,
+                             onRoomRequest: (NativeRoomRequest) -> Unit, onSection: (RoomSection) -> Unit, copy: (String) -> Unit) {
     val state by model.state.collectAsState()
     val c = LocalNautilusColors.current
     val haze = rememberHazeState(blurEnabled = Build.VERSION.SDK_INT >= 31)
     val gateway = LocalGateway.current
+    var sidebar by remember { mutableStateOf(false) }
+    var clockSheet by rememberSaveable { mutableStateOf(false) }
+    val clock = rememberRoomClock(gateway, onStarted = { clockSheet = false }, onError = { clockSheet = true })
+    var controls by remember { mutableStateOf(false) }
+    var timerBounds by remember { mutableStateOf(Rect.Zero) }
+    var roomBounds by remember { mutableStateOf(Rect.Zero) }
+    val material = LocalStudyRoomMaterial.current
     val branch = remember(gateway) { BranchApi(gateway) }
     val roomScope = rememberCoroutineScope()
     val requestKeys = remember { mutableMapOf<String, String>() }
@@ -89,6 +105,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
         }
     }
     BackHandler(onBack = close)
+    BackHandler(enabled = controls) { controls = false }
     val pool = remember(model) { roomArtifactPool() }
     DisposableEffect(pool) { onDispose { pool.close() } }
     var lifted by remember(state.id, session.immersiveMode) { mutableStateOf<LiftedMessage?>(null) }
@@ -117,7 +134,13 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     scaleY = scaleX
                     alpha = 1f - .62f * depth
                 }) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { roomBounds = it.boundsInRoot() }
+                    .pointerInput(controls) {
+                        if (controls) awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (!timerBounds.contains(down.position + roomBounds.topLeft)) controls = false
+                        }
+                    }) {
                     val density = LocalDensity.current
                     val imeBottomPx = WindowInsets.ime.getBottom(density)
                     val navPx = WindowInsets.navigationBars.getBottom(density)
@@ -181,7 +204,8 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     LaunchedEffect(state.pinTurnNonce) {
                         if (state.pinTurnNonce > 0 && userIndex >= 0) list.animateScrollToItem(userIndex)
                     }
-                    LazyColumn(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(connection), state = list, userScrollEnabled = selected == null,
+                    LazyColumn(Modifier.fillMaxSize().hazeSource(haze).roomMaterialBackground(material).nestedScroll(connection)
+                        .pointerInput(focus) { detectTapGestures(onTap = { focus.clearFocus() }) }, state = list, userScrollEnabled = selected == null,
                         contentPadding = PaddingValues(top = topBarClearance, start = 14.dp, end = 14.dp, bottom = imeBottom + if (editing) 16.dp else dock)) {
                         studyTurns(state.messages, userIndex, visibleBand) { m ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -222,7 +246,11 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                             } }) { Icon(StudyIcons.ArrowDown, "回到底部", tint = c.blue) }
                         }
                     }
-                    StudyRoomTopBar(state, detail, model, close, header.hidden,
+                    LaunchedEffect(header.hidden, clock.reading?.status) {
+                        if (!showRoomTimer(clock.reading?.status, header.hidden)) controls = false
+                    }
+                    StudyRoomTopBar(state, detail, model, close, header.hidden, clock, controls,
+                        { controls = !controls }, { timerBounds = it }, haze, { focus.clearFocus(); sidebar = true },
                         Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
                     val dockVisibility by animateFloatAsState(if (editing) 0f else 1f,
                         tween(if (reduce) 0 else 180, easing = overlayEase), label = "输入栏")
@@ -240,11 +268,20 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                                     else TextButton(onClick = model::retry) { Text("重试") }
                                 }
                             }
-                            StudyQuestionDock(state) { enabled -> RoomComposer(state,session,haze,model,enabled,openProviders) }
+                            val scrollGlint by remember(list) {
+                                derivedStateOf {
+                                    val first = list.layoutInfo.visibleItemsInfo.firstOrNull()
+                                    ((list.firstVisibleItemIndex + list.firstVisibleItemScrollOffset.toFloat() /
+                                        (first?.size ?: 1).coerceAtLeast(1)) / list.layoutInfo.totalItemsCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                }
+                            }
+                            StudyQuestionDock(state) { enabled -> RoomComposer(state, session, haze, model, enabled, openProviders,
+                                clock, { clockSheet = true }, scrollGlint) }
                         }
                     }
                 }
             }
+            RoomSidebar(sidebar, state.id, state.title, { sidebar = false }, onSection, onRoomRequest)
             if (anchor != null && selected != null) key(selected.id) {
                 if (selected.role == "user") ImmersiveUserBubbleOverlay(selected, anchor.originPx, session.isNight,
                     canRegenerate, copy, onEdit = {
@@ -257,6 +294,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
             }
         }
     }
+    if (clockSheet) StudyClockSheet(clock) { clockSheet = false }
     val id = state.id
     if (mapOpen && id != null) androidx.compose.ui.window.Dialog(
         onDismissRequest = { mapOpen = false },
@@ -271,6 +309,8 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
 
 @Composable
 private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model: StudyRoomViewModel, close: () -> Unit, hidden: Boolean,
+                            clock: RoomClock, controls: Boolean, toggle: () -> Unit, bounds: (Rect) -> Unit,
+                            haze: HazeState, openSidebar: () -> Unit,
                             modifier: Modifier, immersiveMode: Boolean, onToggleImmersive: (Boolean) -> Unit, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
@@ -280,17 +320,21 @@ private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model
     val fade by animateFloatAsState(if (hidden) 0f else 1f, tween(if (reduce) 0 else 220, easing = FastOutSlowInEasing))
     val scale by animateFloatAsState(if (hidden) .92f else 1f, tween(if (reduce) 0 else 220, easing = FastOutSlowInEasing))
     LaunchedEffect(hidden) { if (hidden) menu = false }
-    Row(modifier.fillMaxWidth().height(52.dp).graphicsLayer { translationY = size.height * translate; alpha = fade }.background(c.bg.copy(alpha = .94f)),
-        verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = close, enabled = !hidden) { Icon(StudyIcons.ArrowLeft, "返回", tint = c.ink) }
-        Row(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.size(3.dp, 17.dp).rotate(18f).background(c.red))
-            Text(state.title, Modifier.weight(1f, fill = false).padding(horizontal = 10.dp), color = c.ink, fontSize = 17.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.size(2.2.dp, 17.dp).rotate(18f).background(c.blue))
+    val gradient = Brush.verticalGradient(0f to c.bg.copy(alpha = .97f),
+        .70f to c.bg.copy(alpha = if (LocalStudyRoomMaterial.current.night) .88f else .90f),
+        1f to c.bg.copy(alpha = 0f))
+    Row(modifier.fillMaxWidth().height(66.dp).graphicsLayer { translationY = size.height * translate; alpha = fade }
+        .background(gradient).padding(start = 8.dp, end = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        SidebarGlassButton(haze, !hidden, openSidebar)
+        Box(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
+            if (clock.reading?.status in listOf("running", "paused")) {
+                TopRoomTimer(clock, haze, controls, !hidden, toggle, Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) })
+            }
         }
-        Box {
-            IconButton(onClick = { menu = true }, enabled = !hidden) { Icon(StudyIcons.Ellipsis, "更多", tint = c.ink) }
+        Box(Modifier.size(38.dp)) {
+            IconButton(onClick = { menu = true }, enabled = !hidden, modifier = Modifier.fillMaxSize()) {
+                Icon(StudyIcons.Ellipsis, "更多", tint = c.ink)
+            }
             if (menu && !hidden) StudyRoomMenu(state, detail, model, immersiveMode, onToggleImmersive,
                 onExit = close, dismiss = { menu = false }, showMap = { menu = false; showMap() })
         }

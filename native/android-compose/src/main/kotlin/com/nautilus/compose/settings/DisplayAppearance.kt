@@ -15,8 +15,6 @@ import com.nautilus.compose.theme.resolveStudyReadingFont
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,7 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -42,7 +40,10 @@ import com.google.gson.JsonParser
 import com.nautilus.compose.home.ThemeTransitionMode
 import com.nautilus.compose.hub.DissolveExitBox
 import com.nautilus.compose.ports.*
+import com.nautilus.compose.room.ComposerGlass
 import com.nautilus.compose.room.StudyBrand
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.nautilus.compose.theme.*
 import kotlinx.coroutines.*
 import kotlin.math.*
@@ -140,19 +141,23 @@ internal suspend fun playSettingsPour(toNight:Boolean, volume:Float) = withConte
 }
 
 @Composable private fun AppearanceRange(label:String,value:Float,range:ClosedFloatingPointRange<Float>,step:Float,unit:String,
-                                       save:(Float)->Unit) {
+                                       preview: ((Float) -> Unit)? = null, save:(Float)->Unit) {
     var local by remember(value) { mutableFloatStateOf(value.coerceIn(range)) }
     val decimals=when {step>=1 -> 0; step==.5f || step==.1f -> 1; else -> 2}
     Column {
         Row {Text(label,Modifier.weight(1f));Text(java.lang.String.format(java.util.Locale.ROOT,"%."+decimals+"f",local)+unit)}
-        Slider(local,{local=(range.start+round((it-range.start)/step)*step).coerceIn(range)},valueRange=range,
+        Slider(local,{
+            local=(range.start+round((it-range.start)/step)*step).coerceIn(range)
+            preview?.invoke(local)
+        },valueRange=range,
             onValueChangeFinished={save(local)})
     }
 }
 
 private val appearanceFonts=mapOf("editorial-serif" to "书卷衬线","lxgw-wenkai" to "清雅文楷",
     "modern-sans" to "现代无衬","classic-editorial" to "典籍仿宋")
-private val appearanceTints=mapOf("warm-paper" to "暖宣米灰","pure-frost" to "素白冰瓷","mist-blue" to "晴雾微蓝","rose-ash" to "微暖樱灰")
+private val staticLights = mapOf("S1" to "纯白冷玉光", "S3" to "暖纸柔烛光", "S5" to "呼吸珍珠白光")
+private val fluidStyles = mapOf("swirl" to "旋涡水彩", "tide" to "潮汐丝绸流", "aurora" to "深海极光脉动")
 private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "Claude","openai" to "OpenAI",
     "deepseek" to "DeepSeek","gemini" to "Gemini","qwen" to "通义千问","grok" to "Grok","kimi" to "Kimi","nautilus" to "学海无涯")
 
@@ -161,7 +166,9 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
     var data by remember(key, session.immersiveMode) {mutableStateOf(readObject(control,key))}
     val defaults=remember {JsonObject().apply {
         addProperty("fontId","editorial-serif");addProperty("size",16);addProperty("track",0);addProperty("leading",1.78)
-        addProperty("tint","warm-paper");addProperty("transparency",78);addProperty("frost",35);addProperty("glow","G3")
+        addProperty("transparency",78);addProperty("frost",35);addProperty("glow","G3")
+        addProperty("roomBgDay", "B1");addProperty("roomBgNight", "B6");addProperty("staticLight", "S1")
+        addProperty("glowSpeed", 1f);addProperty("g3Fluid", "swirl")
         addProperty("animation","auto");addProperty("deleteSpeed",1.5);addProperty("immersiveMode",false)
     }}
     fun v(k:String) = data[k]?.takeIf {it.isJsonPrimitive} ?: defaults[k]
@@ -170,7 +177,11 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
     fun set(k:String,value:Float){save(data.deepCopy().apply {addProperty(k,value)})}
     var tab by rememberSaveable {mutableIntStateOf(0)}
     var sample by rememberSaveable {mutableIntStateOf(0)}
-    var night by rememberSaveable {mutableStateOf(session.isNight)}
+    var night by rememberSaveable(key) { mutableStateOf(session.isNight) }
+    var previewThinking by rememberSaveable { mutableStateOf(false) }
+    var previewSpeed by remember(key, session.glowSpeed) { mutableFloatStateOf(session.glowSpeed) }
+    val previewSession = session.copy(isNight = night, glowSpeed = previewSpeed)
+    val material = studyRoomMaterial(previewSession)
     var dissolve by remember {mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().toggleable(session.immersiveMode, role = Role.Switch) {
         setRoomImmersiveMode(control, session, it)
@@ -187,40 +198,77 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
         TextButton({ save(defaults.deepCopy()) }){Text("恢复默认")}
         IconButton({night=!night}){Icon(if(night) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,"切换预览昼夜")}
     }
-    NautilusTheme(night) {
-        val c=LocalNautilusColors.current
+    StudyRoomMaterialTheme(material) {
+        val c = material.colors
         val font=resolveStudyReadingFont(LocalContext.current, v("fontId").asString)
         val size=v("size").asFloat
-        Column(Modifier.fillMaxWidth().background(c.surface).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Row {listOf("输入框","对话","公式").forEachIndexed {i,s -> TextButton({sample=i}){Text(s,fontWeight=if(sample==i) FontWeight.Bold else FontWeight.Normal)}}}
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                PreviewBrand(v("animation").asString)
-                Text("正在思考",Modifier.padding(start=6.dp),color=c.ink,fontSize=13.sp)
+        val haze = rememberHazeState(blurEnabled = android.os.Build.VERSION.SDK_INT >= 31)
+        Box(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.matchParentSize().hazeSource(haze).roomMaterialBackground(material))
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row {listOf("输入框","对话","公式").forEachIndexed {i,s -> TextButton({sample=i}){Text(s,fontWeight=if(sample==i) FontWeight.Bold else FontWeight.Normal)}}}
+                if (sample == 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        listOf(false to "静态光", true to "思考光").forEach { (thinking, label) ->
+                            TextButton({ previewThinking = thinking }) {
+                                Text(label, fontWeight = if (previewThinking == thinking) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.CenterStart) {
+                        ComposerGlass(previewSession, haze, 29.dp, previewThinking)
+                        Text("继续提问…", Modifier.padding(horizontal = 18.dp), fontSize = size.sp, color = c.ink, fontFamily = font)
+                    }
+                } else {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        PreviewBrand(v("animation").asString)
+                        Text("正在思考",Modifier.padding(start=6.dp),color=c.ink,fontSize=13.sp)
+                    }
+                    Text(if(sample==1) "让第二个点沿着曲线靠近第一个点，割线就逐渐贴近这一点的切线。" else "s(t) = 5t²\nv(t) = s′(t) = 10t\nv(2) = 20 m/s",
+                        fontSize=size.sp,lineHeight=(size*v("leading").asFloat).sp,letterSpacing=v("track").asFloat.sp,
+                        color=c.ink,fontFamily=if(sample==2) FontFamily.Monospace else font)
+                }
             }
-            if(sample==0) {
-                val tint=when(v("tint").asString) {
-                    "pure-frost"->Color.White; "mist-blue"->Color(0xFFE2EFFC); "rose-ash"->Color(0xFFF9ECEA); else->Color(0xFFF3ECE1)
-                }
-                val alpha=1-v("transparency").asFloat/100
-                val shape=RoundedCornerShape(15.dp)
-                Box(Modifier.fillMaxWidth().border(1.dp,c.line,shape).background(Brush.verticalGradient(listOf(
-                    tint.copy(alpha=alpha), c.card.copy(alpha=.35f+v("frost").asFloat*.005f))),shape).padding(15.dp)) {
-                    Text("继续提问…",fontSize=size.sp,color=c.ink,fontFamily=font)
-                }
-            } else Text(if(sample==1) "让第二个点沿着曲线靠近第一个点，割线就逐渐贴近这一点的切线。" else "s(t) = 5t²\nv(t) = s′(t) = 10t\nv(2) = 20 m/s",
-                fontSize=size.sp,lineHeight=(size*v("leading").asFloat).sp,letterSpacing=v("track").asFloat.sp,
-                color=c.ink,fontFamily=if(sample==2) FontFamily.Monospace else font)
         }
     }
-    Row {listOf("输入框与光效","动效","字体排版").forEachIndexed {i,s -> TextButton({tab=i;sample=if(i==0) 0 else 1}){
+    Row {listOf("背景与光效","动效","字体排版").forEachIndexed {i,s -> TextButton({tab=i;sample=if(i==0) 0 else 1}){
         Text(s,fontWeight=if(tab==i) FontWeight.Bold else FontWeight.Normal)
     }}}
     when(tab) {
         0 -> {
-            AppearancePicker("输入框底色",v("tint").asString,appearanceTints){set("tint",it)}
+            RoomMaterialPicker("日间背景", studyRoomMaterial(session, night = false)) { set("roomBgDay", it); night = false }
+            RoomMaterialPicker("夜间背景", studyRoomMaterial(session, night = true)) { set("roomBgNight", it); night = true }
+            TextButton(onClick = {
+                save(data.deepCopy().apply {
+                    addProperty("roomBgDay", "B2")
+                    addProperty("roomBgNight", "B7")
+                    addProperty("staticLight", "S3")
+                })
+                sample = 0
+                previewThinking = false
+            }) { Text("搭配古籍温纸、古墨黑纸与柔烛光") }
             AppearanceRange("输入框透明度",v("transparency").asFloat,45f..92f,1f,"%"){set("transparency",it)}
             AppearanceRange("毛玻璃效果强度",v("frost").asFloat,0f..100f,5f,"%"){set("frost",it)}
-            AppearancePicker("思考光效",v("glow").asString,mapOf("G3" to "流彩光晕","G1" to "红蓝流光刃","off" to "关闭光效")){set("glow",it)}
+            AppearancePicker("静态光效", session.staticLight, staticLights) {
+                set("staticLight", it); sample = 0; previewThinking = false
+            }
+            AppearancePicker("思考光效", session.composerGlow, mapOf("G3" to "流体光晕","G1" to "红蓝流光刃","off" to "关闭光效")) {
+                set("glow", it); sample = 0; previewThinking = true
+            }
+            if (session.composerGlow == "G3") {
+                AppearancePicker("流体节奏", session.g3Fluid, fluidStyles) {
+                    set("g3Fluid", it); sample = 0; previewThinking = true
+                }
+            }
+            AppearanceRange("光效流动速度", session.glowSpeed, .3f..2.5f, .1f, "×",
+                preview = { previewSpeed = it }) { set("glowSpeed", it) }
+            Row {
+                listOf(.5f, 1f, 1.5f, 2f).forEach { speed ->
+                    TextButton({ set("glowSpeed", speed) }, Modifier.weight(1f)) {
+                        Text("${speed}×", fontWeight = if (abs(speed - session.glowSpeed) < .05f) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
         }
         1 -> {
             val speed=v("deleteSpeed").asFloat
@@ -233,6 +281,23 @@ private val appearanceMotions=mapOf("auto" to "跟随当前模型","claude" to "
             AppearanceRange("字体大小",v("size").asFloat,13f..22f,.5f,""){set("size",it)}
             AppearanceRange("字间距",v("track").asFloat,-.4f..1.6f,.1f,""){set("track",it)}
             AppearanceRange("行间距",v("leading").asFloat,1.4f..2.25f,.01f,""){set("leading",it)}
+        }
+    }
+}
+
+@Composable
+private fun RoomMaterialPicker(label: String, selected: StudyRoomMaterial, select: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SettingsRow(label, value = selected.label) { open = !open }
+    if (open) studyRoomMaterials.filter { it.night == selected.night }.forEach { material ->
+        Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton) {
+            select(material.id)
+            open = false
+        }.heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val shape = RoundedCornerShape(8.dp)
+            Spacer(Modifier.size(30.dp).clip(shape).roomMaterialBackground(material))
+            Text(material.label, Modifier.weight(1f).padding(start = 10.dp))
+            if (material == selected) Icon(Icons.Outlined.Check, "已选中", Modifier.size(18.dp))
         }
     }
 }

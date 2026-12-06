@@ -1,21 +1,19 @@
 package com.nautilus.compose.room
 
-import android.os.Build
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import com.google.gson.JsonElement
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
@@ -31,7 +29,7 @@ internal val LocalOpenSearchSettings = staticCompositionLocalOf<() -> Unit> { er
 
 internal fun RoomState.canConfigure(visible: Boolean) = visible && ready && error == null
 
-private enum class Panel { Plus, Model, Reasoning, Search, Materials, Uploaded, Clock }
+private enum class Panel { Plus, Model, Search, Materials, Uploaded }
 
 // A second reasoning tick can arrive while the previous choice is still being saved.
 internal class RoomSettingWrites {
@@ -39,7 +37,7 @@ internal class RoomSettingWrites {
     private var pending by mutableIntStateOf(0)
     val saving get() = pending > 0
 
-    suspend fun bindAttachment(action: suspend () -> Unit) = mutex.withLock { action() }
+    suspend fun withCurrentSettings(action: suspend () -> Unit) = mutex.withLock { action() }
 
     fun enqueue(scope: CoroutineScope, action: suspend () -> Unit) {
         pending++
@@ -54,7 +52,8 @@ internal class RoomSettingWrites {
 }
 
 @Composable internal fun RoomComposer(state: RoomState,session: HostSessionSnapshot,haze: HazeState,
-                                      model: StudyRoomViewModel,visible: Boolean,openProviders: () -> Unit) {
+                                      model: StudyRoomViewModel,visible: Boolean,openProviders: () -> Unit,
+                                      clock: RoomClock,openClockSheet: () -> Unit,scrollGlint: Float) {
     val c = LocalNautilusColors.current
     val gateway = LocalGateway.current; val files = LocalFiles.current; val mic = LocalVoice.current
     val api = remember(gateway) { StudyRoomTools(gateway) }; val scope = rememberCoroutineScope()
@@ -68,13 +67,17 @@ internal class RoomSettingWrites {
     val writes = remember(model) { RoomSettingWrites() }
     val openSearchSettings = LocalOpenSearchSettings.current
     val uploadingAttachments = remember(model) { mutableStateListOf<PickedFile>() }
+    var changingModel by remember(model) { mutableStateOf(false) }
     val saving = writes.saving
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    suspend fun refreshConfig(id: String?) {
+        config = api.config(id)
+        model.composerModelId = config?.obj("effective")?.stringOrNull("model_id")
+    }
     LaunchedEffect(state.id,reload) {
         try {
-            config = api.config(state.id)
-            model.composerModelId = config?.obj("effective")?.stringOrNull("model_id")
+            writes.withCurrentSettings { refreshConfig(state.id) }
             defaults = gateway.defaultSearch()
 
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = "暂时无法读取学习室设置" }
@@ -118,9 +121,10 @@ internal class RoomSettingWrites {
     LaunchedEffect(voice) { mic.events.collect(voice::receive) }
     LaunchedEffect(enabled) { if (!enabled) voice.cancel() }
     DisposableEffect(voice) { onDispose { voice.cancel() } }
-    fun work(close: Boolean = true, queue: Boolean = false, allowWhileBusy: Boolean = false, action: suspend () -> Unit) {
+    fun work(close: Boolean = true, queue: Boolean = false, allowWhileBusy: Boolean = false, switchModel: Boolean = false, action: suspend () -> Unit) {
         if (!canConfigure || (!allowWhileBusy && state.busy) || (!queue && writes.saving)) return
         voice.cancel()
+        if (switchModel) changingModel = true
         writes.enqueue(scope) {
             error = null
             try {
@@ -138,6 +142,8 @@ internal class RoomSettingWrites {
                     if (!model.state.value.busy) model.refresh()
                     reload++
                 }
+            } finally {
+                if (switchModel) changingModel = false
             }
         }
     }
@@ -160,7 +166,7 @@ internal class RoomSettingWrites {
                         val version = withContext(Dispatchers.IO) { api.upload(id, file) }
                         val versionId = version["id"].asString
                         versions = listOf(version) + versions.orEmpty().filterNot { it.stringOrNull("id") == versionId }
-                        writes.bindAttachment {
+                        writes.withCurrentSettings {
                             try {
                                 setMaterial(id, version, true, true)
                             } catch (e: Exception) {
@@ -187,27 +193,58 @@ internal class RoomSettingWrites {
         val snapshot = gateway.getSelection(id)
         model.selected(api.selection(id, "search_override", choice, snapshot))
     }
-    val clock = rememberRoomClock(gateway, onStarted = { panel = null }, onError = { panel = Panel.Clock })
-    val shape = RoundedCornerShape(5.dp,5.dp,28.dp,28.dp)
-    val alpha = session.composerGlassAlpha
-    val brush = Brush.verticalGradient(listOf(c.composerGlassTop.copy(alpha = alpha),c.composerGlassBot.copy(alpha = alpha*.72f)))
-    val glass = if (Build.VERSION.SDK_INT >= 31) Modifier.hazeEffect(haze,style = HazeStyle(backgroundColor = c.bg,
-        tint = HazeTint(brush),blurRadius = session.composerGlassBlurDp.dp,noiseFactor = 0f))
-        else Modifier.background(c.surface.copy(alpha = .76f)).background(brush)
+    val focus = LocalFocusManager.current
+    val popupGap = with(LocalDensity.current) { 10.dp.roundToPx() }
+    val plusPosition = remember(popupGap) { object : PopupPositionProvider {
+        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection,
+            popupContentSize: IntSize): IntOffset {
+            val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width
+            return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+                (anchorBounds.top - popupContentSize.height - popupGap).coerceAtLeast(0))
+        }
+    } }
+    fun openClock() {
+        voice.cancel()
+        panel = null
+        openClockSheet()
+    }
     fun show(p: Panel) {
         voice.cancel()
         if (p == Panel.Model) scope.launch { catalog.refresh() }
-        if (p == Panel.Materials || p == Panel.Uploaded) versionsRefresh++
+        if (p == Panel.Plus || p == Panel.Materials || p == Panel.Uploaded) versionsRefresh++
         panel = p
     }
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().clip(shape).then(glass).border(1.dp,c.line,shape)) {
-            if (state.busy && session.composerGlow != "off") ComposerGlow(session.composerGlow,Modifier.matchParentSize())
-            Spacer(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(Color.White.copy(alpha = .4f)))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp,vertical = 5.dp)) {
-                if (error != null) Text(error.orEmpty()+" · 重试",Modifier.clickable { reload++; error = null },color = c.red,fontSize = 13.sp)
-                if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.attachments.isNotEmpty() || uploadingAttachments.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+        Column(Modifier.fillMaxWidth()) {
+            if (error != null) Text(error.orEmpty()+" · 重试",Modifier.clickable { reload++; error = null },color = c.red,fontSize = 13.sp)
+            if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+            VoiceStrip(voiceState,{ voice.cancel() },{ if (voiceState.settings) voice.settings() else voice.start(state.draft) })
+            val canSend = visible && (state.busy || enabled && state.unselectedAttachments.isEmpty() && state.draft.isNotBlank())
+            val interrupt = state.busy && state.draft.isNotBlank() && state.runId != null &&
+                !saving && uploadingAttachments.isEmpty() && state.unselectedAttachments.isEmpty()
+            ComposerCapsule(
+                state, session, haze, scrollGlint, effective, voiceState, visible, canConfigure, panel == Panel.Plus,
+                micEnabled = enabled && state.unselectedAttachments.isEmpty() && mic.available,
+                canSend = canSend, interrupt = interrupt,
+                hasAttachments = state.attachments.isNotEmpty() || uploadingAttachments.isNotEmpty(),
+                edit = { voice.cancel(); model.edit(it) },
+                plus = { if (panel == Panel.Plus) panel = null else show(Panel.Plus) },
+                models = { show(Panel.Model) }, clock = ::openClock,
+                microphone = {
+                    if (voiceState.phase in setOf(VoicePhase.Starting,VoicePhase.Listening)) voice.stop()
+                    else voice.start(state.draft)
+                },
+                send = {
+                    voice.cancel()
+                    if (interrupt || !state.busy) focus.clearFocus()
+                    when {
+                        interrupt -> model.interruptAndSend()
+                        state.busy -> model.stopGeneration()
+                        else -> model.send()
+                    }
+                }
+            ) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     for (file in uploadingAttachments) {
                         Row(Modifier.clip(RoundedCornerShape(9.dp)).background(c.surface).padding(4.dp),
@@ -242,56 +279,10 @@ internal class RoomSettingWrites {
                         }
                     }
                 }
-                VoiceStrip(voiceState,{ voice.cancel() },{ if (voiceState.settings) voice.settings() else voice.start(state.draft) })
-                BasicTextField(state.draft,{ voice.cancel(); model.edit(it) },Modifier.fillMaxWidth().padding(6.dp).semantics { contentDescription = "消息" },
-                    readOnly = !visible,textStyle = TextStyle(color = c.ink,fontSize = 16.sp,lineHeight = 23.sp),maxLines = 5,cursorBrush = SolidColor(c.blue),
-                    decorationBox = { field -> Box { if (state.draft.isEmpty()) Text("输入消息",color = c.muted); field() } })
-                Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val plusOpen = panel == Panel.Plus
-                    val angle by animateFloatAsState(if (plusOpen) 45f else 0f,tween(200),label = "工具")
-                    val pale = c.blue.copy(alpha = if (session.isNight) .12f else .08f)
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(if (plusOpen) c.blue else pale)
-                        .clickable(visible) { if (plusOpen) panel = null else show(Panel.Plus) },contentAlignment = Alignment.Center) {
-                        Icon(StudyIcons.Plus,"更多工具",Modifier.size(19.dp).rotate(angle),tint = if (plusOpen) c.bg else c.blue)
-                    }
-                    val modelId = effective?.stringOrNull("model_id")
-                    val turn = remember { Animatable(0f) }
-                    var previous by remember { mutableStateOf(modelId) }
-                    LaunchedEffect(modelId) {
-                        if (previous != null && previous != modelId) { turn.snapTo(0f); turn.animateTo(360f,tween(450)) }
-                        previous = modelId
-                    }
-                    Box(Modifier.size(34.dp).clickable(canConfigure) { show(Panel.Model) }.semantics { contentDescription = "选择模型" },
-                        contentAlignment = Alignment.Center) {
-                        StaticBrandIcon(modelId,Modifier.size(21.dp).graphicsLayer { rotationY = turn.value })
-                    }
-                    Box(Modifier.size(34.dp).clickable(canConfigure) { show(Panel.Reasoning) }.semantics { contentDescription = "思考强度" },
-                        contentAlignment = Alignment.Center) { ReasoningDial(effective?.obj("reasoning")) }
-                    ClockToolbar(clock) { show(Panel.Clock) }
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.drawBehind {
-                        if (voiceState.phase == VoicePhase.Listening) drawCircle(c.blue.copy(alpha = .14f+.24f*voiceState.level),
-                            radius = (16.dp+6.dp*voiceState.level).toPx())
-                    }.size(32.dp).clip(CircleShape).background(pale).clickable(enabled && state.unselectedAttachments.isEmpty() && mic.available) {
-                        if (voiceState.phase in setOf(VoicePhase.Starting,VoicePhase.Listening)) voice.stop() else voice.start(state.draft)
-                    },contentAlignment = Alignment.Center) { Icon(StudyIcons.Mic,"语音输入",Modifier.size(16.dp),tint = c.blue) }
-                    val canSend = visible && (state.busy || enabled && state.unselectedAttachments.isEmpty() && state.draft.isNotBlank())
-                    val interrupt = state.busy && state.draft.isNotBlank() && state.runId != null &&
-                        !saving && uploadingAttachments.isEmpty() && state.unselectedAttachments.isEmpty()
-                    val color = if (interrupt) Color(0xFFD73520) else if (session.isNight) Color(0xFF66A3D2) else Color(0xFF203445)
-                    Box(Modifier.size(34.dp).alpha(if (canSend) 1f else .48f).clip(CircleShape).background(color).clickable(canSend) {
-                        voice.cancel()
-                        when { interrupt -> model.interruptAndSend(); state.busy -> model.stopGeneration(); else -> model.send() }
-                    },contentAlignment = Alignment.Center) {
-                        Icon(if (interrupt) StudyIcons.Zap else if (state.busy) StudyIcons.SquareFilled else StudyIcons.ArrowUp,
-                            if (interrupt) "立即打断并发送" else if (state.busy) "停止生成" else "发送",
-                            Modifier.size(if (interrupt) 18.dp else if (state.busy) 15.dp else 21.dp),tint = Color.White)
-                    }
-                }
             }
         }
         CompositionLocalProvider(LocalToolError provides error) { when(panel) {
-            Panel.Plus -> Popup(alignment = Alignment.BottomStart,onDismissRequest = { panel = null },properties = PopupProperties(focusable = true)) {
+            Panel.Plus -> Popup(popupPositionProvider = plusPosition,onDismissRequest = { panel = null },properties = PopupProperties(focusable = true)) {
                 Surface(Modifier.width(244.dp),shape = RoundedCornerShape(20.dp,20.dp,20.dp,26.dp),shadowElevation = 8.dp,color = c.card,contentColor = c.ink,border = BorderStroke(1.dp,c.line)) {
                     Column(Modifier.padding(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,9 +295,14 @@ internal class RoomSettingWrites {
                             }
                         }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp),color = c.line)
+                        val timerBadge = when (clock.reading?.status) {
+                            "running", "paused" -> "计时中"
+                            else -> "开始"
+                        }
+                        PlusRow(StudyIcons.Clock3, "学习计时", timerBadge, visible, ::openClock)
                         PlusRow(when (chosen?.stringOrNull("mode")) { "native" -> StudyIcons.Sparkles; "external" -> StudyIcons.Globe2; else -> StudyIcons.Search },
                             "联网搜索",serviceName ?: searchLabel(chosen?.stringOrNull("mode")),canConfigure) { show(Panel.Search) }
-                        PlusRow(StudyIcons.Files,"对话资料",if (selected.isEmpty()) "0 份" else "已选 ${selected.size} 份",enabled) { show(Panel.Materials) }
+                        PlusRow(StudyIcons.Files,"对话资料",materialsBadgeText(selected.size, versions?.size),enabled) { show(Panel.Materials) }
                         PlusRow(StudyIcons.History,"已上传附件","",enabled) { show(Panel.Uploaded) }
                     }
                 }
@@ -314,18 +310,35 @@ internal class RoomSettingWrites {
             Panel.Model -> RoomModelPicker(catalog, config, saving, { panel = null }, {
                 panel = null
                 openProviders()
-            }) { provider,id -> work(allowWhileBusy = true) {
-                val conv = model.ensureId()
-                api.model(conv,provider,id, config?.takeIf { it.stringOrNull("scope_id") == conv } ?: api.config(conv)); model.markChanged(); reload++
-            } }
-            Panel.Reasoning -> ReasoningSheet(effective,false,{ panel = null }) { choice,asDefault -> work(close = false, queue = true, allowWhileBusy = true) {
-                val conv = model.ensureId()
-                val current = api.config(conv)
-                check(listOf("provider_profile_id", "provider_model_id").all {
-                    current.obj("effective")?.stringOrNull(it) == effective?.stringOrNull(it)
-                })
-                api.reasoning(conv,current,choice,asDefault); model.markChanged(); reload++
-            } }
+            }, select = { provider, id ->
+                work(close = false, allowWhileBusy = true, switchModel = true) {
+                    val conv = model.ensureId()
+                    api.model(conv, provider, id, config?.takeIf { it.stringOrNull("scope_id") == conv } ?: api.config(conv))
+                    model.markChanged()
+                    refreshConfig(conv)
+                }
+            }, selectReasoning = { choice, asDefault ->
+                work(close = false, queue = true, allowWhileBusy = true) {
+                    val conv = model.ensureId()
+                    val current = api.config(conv)
+                    val currentEffective = current.obj("effective")
+                    check(listOf("provider_profile_id", "provider_model_id").all {
+                        currentEffective?.stringOrNull(it) == effective?.stringOrNull(it)
+                    })
+                    try {
+                        if (asDefault) api.reasoning(conv, current, choice, true)
+                        // Inherited choices follow the model default automatically. An explicit
+                        // conversation override has precedence and must track the new choice.
+                        val usesOverride = current.obj("sources")?.obj("reasoning")?.stringOrNull("kind") == "conversation"
+                        if (!asDefault || usesOverride && currentEffective?.obj("reasoning") != choice) {
+                            api.reasoning(conv, current, choice, false)
+                        }
+                        model.markChanged()
+                    } finally {
+                        refreshConfig(conv)
+                    }
+                }
+            }, modelChanging = changingModel)
             Panel.Search -> SearchModeSheet(api, chosen, effective, saving, state.selectionState?.obj("search_override") != null,
                 { panel = null }, { panel = null; model.flushDraft(); openSearchSettings() },
                 { setSearch(JsonNull.INSTANCE) }, ::setSearch)
@@ -338,10 +351,16 @@ internal class RoomSettingWrites {
                     work(false) { setMaterial(model.ensureId(),item,on,item.stringOrNull("id") in state.unselectedAttachments) }
                 }
             }
-            Panel.Clock -> StudyClockSheet(clock) { panel = null }
             null -> Unit
         } }
     }
+}
+
+internal fun materialsBadgeText(selectedCount: Int, totalCount: Int?): String = when {
+    selectedCount > 0 && totalCount != null && totalCount > selectedCount -> "已选 $selectedCount/$totalCount 份"
+    selectedCount > 0 -> "已选 $selectedCount 份"
+    totalCount != null && totalCount > 0 -> "共 $totalCount 份"
+    else -> "0 份"
 }
 
 @Composable private fun PlusRow(icon: androidx.compose.ui.graphics.vector.ImageVector,label: String,badge: String,enabled: Boolean,action: () -> Unit) {

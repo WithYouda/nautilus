@@ -37,7 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-private data class OpenRoom(val request: NativeRoomRequest, val messageId: String? = null)
+private class OpenRoom(val request: NativeRoomRequest, val messageId: String? = null)
 
 // A cold mount has no authenticated session for live reads.
 // A cold snapshot needs no authenticated session. Cancel live reads before constructing an HTTP request.
@@ -205,10 +205,35 @@ fun NautilusRootApp(
                                     room = OpenRoom(NativeRoomRequest(id, null, "independent", null, false, null), message)
                                 }, onBack = { map = null }, modifier = Modifier.safeDrawingPadding())
                             }
-                            if (current != null) {
+                            if (current != null) key(current) {
                                 CompositionLocalProvider(LocalOpenSearchSettings provides { settings = "search" }) {
                                     NativeRoomPanel(current.request, current.messageId, gateway, host, drafts, session,
                                         onToggleImmersive = { setRoomImmersiveMode(appControl, session, it) },
+                                        onRoomRequest = { request ->
+                                            if (request.scope == "discussion") {
+                                                room = null
+                                                record = null
+                                                map = null
+                                                discussion = request.conversationId
+                                            } else room = OpenRoom(request)
+                                        },
+                                        onSection = { section ->
+                                            room = null
+                                            record = null
+                                            discussion = null
+                                            map = null
+                                            when (section) {
+                                                RoomSection.Home -> tab = DockTab.Home
+                                                RoomSection.Plans -> {
+                                                    plan = null
+                                                    action = null
+                                                    holder.removeState(DockTab.Plans.name)
+                                                    tab = DockTab.Plans
+                                                }
+                                                RoomSection.Library -> tab = DockTab.Library
+                                                RoomSection.Settings -> settings = "index"
+                                            }
+                                        },
                                         visible = settings == null, onClose = { room = null }, openProviders = { settings = "provider" })
                                 }
                             }

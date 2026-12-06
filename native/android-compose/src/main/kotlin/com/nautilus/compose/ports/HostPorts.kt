@@ -20,14 +20,26 @@ data class HostSessionSnapshot(
     val readingLineHeight: Float = 1.78f,
     val immersiveMode: Boolean = false,
     val resetEpoch: Long = 0,
+    val roomBgDay: String = "B1",
+    val roomBgNight: String = "B6",
+    val staticLight: String = "S1",
+    val glowSpeed: Float = 1f,
+    val g3Fluid: String = "swirl",
 )
 
 fun HostSessionSnapshot.withAppearancePreferences(values: JSONObject?): HostSessionSnapshot {
     fun value(name: String, fallback: Float, min: Float, max: Float): Float =
         values?.optDouble(name)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: fallback
+    fun choice(key: String, default: String, vararg alternatives: String): String =
+        values?.optString(key)?.takeIf { it in alternatives } ?: default
     return copy(
+        roomBgDay = choice("roomBgDay", "B1", "B2", "B3", "B4", "B5"),
+        roomBgNight = choice("roomBgNight", "B6", "B7", "B8"),
+        staticLight = choice("staticLight", "S1", "S3", "S5"),
+        glowSpeed = value("glowSpeed", 1f, .3f, 2.5f),
+        g3Fluid = choice("g3Fluid", "swirl", "tide", "aurora"),
         immersiveMode = values?.optBoolean("immersiveMode", false) ?: false,
-        composerGlow = values?.optString("glow")?.takeIf { it in setOf("G3", "G1", "off") } ?: "G3",
+        composerGlow = choice("glow", "G3", "G1", "off"),
         composerGlassAlpha = (100f - value("transparency", 78f, 45f, 92f)) / 100f,
         composerGlassBlurDp = (2f + value("frost", 35f, 0f, 100f) / 5f).roundToInt().toFloat(),
         deleteSpeed = value("deleteSpeed", 1.5f, .5f, 3f)).withReadingPreferences { values?.optString(it) }

@@ -77,4 +77,16 @@ class StudyRoomReadingAndScrollTest {
         assertEquals(defaults, chosen.withReadingPreferences { "NaN" })
         assertEquals(22f, chosen.withReadingPreferences { "50" }.readingFontSizeSp, 0f)
     }
+
+    @Test fun roomMaterialsAndLightResetBetweenOwnersAndConstrainStoredValues() {
+        val defaults = HostSessionSnapshot("", null, null, 0, false, .22f, 9f, 1.5f)
+        val saved = JSONObject("""{"roomBgDay":"B2","roomBgNight":"B7","staticLight":"S3","glowSpeed":1.4,"g3Fluid":"tide","glow":"G1"}""")
+        val chosen = defaults.withAppearancePreferences(saved)
+        assertEquals(defaults.copy(roomBgDay = "B2", roomBgNight = "B7", staticLight = "S3", glowSpeed = 1.4f,
+            g3Fluid = "tide", composerGlow = "G1"), chosen)
+        assertEquals(defaults, chosen.withAppearancePreferences(null))
+        assertEquals(defaults, chosen.withAppearancePreferences(JSONObject("""{"roomBgDay":"B8","roomBgNight":"B3","staticLight":"unknown","glowSpeed":"NaN","g3Fluid":"unknown"}""")))
+        assertEquals(.3f, chosen.withAppearancePreferences(JSONObject("""{"glowSpeed":0}""")).glowSpeed, 0f)
+        assertEquals(2.5f, chosen.withAppearancePreferences(JSONObject("""{"glowSpeed":7}""")).glowSpeed, 0f)
+    }
 }

@@ -50,7 +50,7 @@ internal class ComposeHostBridge(
 ) : HostSessionPort, HostDraftPort, HostClipboardPort, HostVoicePort, HostFilePort by ComposeFilePicker(activity), HostBrowserPort, HostExportPort,
     HostHomePort, HostAppControlPort, SettingsTransferHost {
     private val preferences = activity.getSharedPreferences("nautilus-ui", Context.MODE_PRIVATE)
-    private val current = MutableStateFlow(HostSessionSnapshot("", null, null, 0, night, .22f, 9f, 1.5f))
+    private val current = MutableStateFlow(withAppearance(HostSessionSnapshot("", null, null, 0, night, .22f, 9f, 1.5f)))
     override val session = current.asStateFlow()
     private val lifecycle = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var sessionJobs = SupervisorJob(lifecycle.coroutineContext[Job])
@@ -151,8 +151,8 @@ internal class ComposeHostBridge(
         cookies.clear()
         drafts = null
         runtimeFailed = false
-        current.value = current.value.copy(origin = "", profileId = null, ownerId = null, resetEpoch = current.value.resetEpoch + 1,
-            generation = generation + 1, composerGlassAlpha = .22f, composerGlassBlurDp = 9f, deleteSpeed = 1.5f)
+        current.value = withAppearance(current.value.copy(origin = "", profileId = null, ownerId = null,
+            resetEpoch = current.value.resetEpoch + 1, generation = generation + 1))
     }
 
     fun failed() { runtimeFailed = true }

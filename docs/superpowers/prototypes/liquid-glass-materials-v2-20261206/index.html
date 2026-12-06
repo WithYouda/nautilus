@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 液态玻璃内敛流光（G3/G1修正）+ 8 款书房背景材质预览</title>
+<style>
+  :root {
+    --studio-bg: #e8edf3;
+    --studio-panel: rgba(255, 255, 255, 0.88);
+    --studio-ink: #16232e;
+    --studio-muted: #586e80;
+    --studio-line: rgba(24, 37, 48, 0.10);
+    --studio-accent: #25557a;
+    --studio-red: #d73520;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: var(--sans);
+    background:
+      radial-gradient(960px 600px at 10% 8%, rgba(37, 85, 122, 0.085), transparent 64%),
+      radial-gradient(760px 540px at 90% 90%, rgba(215, 53, 32, 0.055), transparent 64%),
+      var(--studio-bg);
+    color: var(--studio-ink);
+  }
+
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .workbench {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: grid;
+    grid-template-columns: minmax(370px, 500px) 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .workbench { grid-template-columns: 1fr; padding: 14px; gap: 20px; }
+  }
+
+  .controls { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
+  @media (max-width: 980px) { .controls { position: static; } }
+
+  .panel-card {
+    background: var(--studio-panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--studio-line);
+    border-radius: 22px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(22, 35, 46, 0.05);
+  }
+
+  .eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.05em; color: var(--studio-accent); margin-bottom: 4px; }
+  h1 { margin: 0 0 6px; font-size: 19px; line-height: 1.3; font-weight: 700; }
+  .lead-note { margin: 0; font-size: 12.4px; line-height: 1.58; color: var(--studio-muted); }
+
+  .section-label {
+    font-size: 12px; font-weight: 650; color: var(--studio-muted);
+    margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctrl-pill {
+    border: 1px solid rgba(24, 37, 48, 0.11);
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--studio-ink); border-radius: 999px;
+    padding: 6px 11px; font-size: 12.1px; font-weight: 550;
+    cursor: pointer; transition: all 150ms ease; font-family: inherit;
+  }
+  .ctrl-pill:hover { border-color: rgba(37, 85, 122, 0.36); background: #fff; }
+  .ctrl-pill.active { background: var(--studio-accent); color: #fff; border-color: var(--studio-accent); }
+  .ctrl-pill.red.active { background: var(--studio-red); border-color: var(--studio-red); }
+
+  /* Curated Material Swatch Grid */
+  .mat-group-title {
+    font-size: 11.2px; font-weight: 650; color: var(--studio-muted);
+    margin: 8px 0 6px; letter-spacing: 0.03em;
+  }
+  .mat-group-title:first-child { margin-top: 0; }
+
+  .mat-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px;
+  }
+
+  .mat-card {
+    border: 1px solid rgba(24, 37, 48, 0.10);
+    background: rgba(255, 255, 255, 0.78);
+    border-radius: 15px; padding: 8px 10px;
+    cursor: pointer; font-family: inherit; text-align: left;
+    display: flex; align-items: center; gap: 9px;
+    transition: all 160ms cubic-bezier(0.19, 1, 0.22, 1);
+    color: var(--studio-ink);
+  }
+  .mat-card:hover { background: #fff; border-color: rgba(37, 85, 122, 0.32); transform: translateY(-1px); }
+  .mat-card.active {
+    background: #fff; border-color: var(--studio-accent);
+    box-shadow: 0 5px 16px rgba(37, 85, 122, 0.13), inset 0 0 0 1px rgba(37, 85, 122, 0.14);
+  }
+
+  .swatch {
+    width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+    border: 1px solid rgba(24, 37, 48, 0.12);
+    position: relative; overflow: hidden;
+  }
+  .sw-b1 { background: #ffffff; }
+  .sw-b2 { background: radial-gradient(circle at 35% 30%, #faf4e8, #eee4d2); }
+  .sw-b3 {
+    background-color: #f7f4ee;
+    background-image: radial-gradient(rgba(37,85,122,0.22) 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+  .sw-b4 { background: radial-gradient(circle at 35% 30%, #f4faf8, #e3eeec); }
+  .sw-b5 { background: radial-gradient(circle at 18% 18%, rgba(88,162,226,0.25), transparent 60%), radial-gradient(circle at 85% 85%, rgba(235,126,110,0.22), transparent 60%), #fbf8f4; }
+  .sw-b6 { background: #0e1621; border-color: rgba(255,255,255,0.18); }
+  .sw-b7 { background: radial-gradient(circle at 35% 30%, #231d18, #14110e); border-color: rgba(255,235,205,0.18); }
+  .sw-b8 {
+    background-color: #0d1520; border-color: rgba(143,198,235,0.22);
+    background-image: radial-gradient(rgba(143,198,235,0.30) 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+
+  .mat-copy { min-width: 0; flex: 1; }
+  .mat-name { font-size: 12.8px; font-weight: 680; display: flex; align-items: center; gap: 5px; }
+  .mat-sub { font-size: 11px; color: var(--studio-muted); margin-top: 1.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pair-tag {
+    font-size: 9.8px; padding: 1px 5px; border-radius: 999px;
+    background: rgba(215, 53, 32, 0.10); color: var(--studio-red); font-weight: 650;
+  }
+
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cta-btn {
+    border: 0; border-radius: 13px; padding: 9px 10px;
+    font-size: 12.4px; font-weight: 650; cursor: pointer; font-family: inherit;
+    background: var(--studio-accent); color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 85, 122, 0.20);
+  }
+  .cta-btn.alt {
+    background: rgba(255, 255, 255, 0.92); color: var(--studio-accent);
+    border: 1px solid rgba(37, 85, 122, 0.22); box-shadow: none;
+  }
+  .cta-btn.active { background: var(--studio-red); color: #fff; border-color: var(--studio-red); }
+
+  /* ================================================================
+     RIGHT STAGE: XIAOMI 13 PHONE SHELL
+     ================================================================ */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+  .phone-shell {
+    width: 393px; height: 852px; border-radius: 50px; padding: 10px;
+    background: linear-gradient(155deg, #27313d 0%, #111720 48%, #202a36 100%);
+    box-shadow:
+      0 32px 72px rgba(15, 23, 34, 0.25),
+      0 8px 20px rgba(15, 23, 34, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    position: relative; flex-shrink: 0;
+  }
+
+  .phone-screen {
+    /* Base Light Tokens (B1 Pure White) */
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --ink: #182530;
+    --ink-secondary: #3d5568;
+    --muted: #607687;
+    --line: rgba(24, 37, 48, 0.11);
+    --blue: #25557a;
+    --red: #d73520;
+    --send-bg: #203445;
+    --bubble-bg: #ffffff;
+    --bubble-border: rgba(37, 85, 122, 0.11);
+    --bubble-aura: linear-gradient(130deg, rgba(215, 53, 32, 0.22), rgba(145, 134, 198, 0.24), rgba(37, 85, 122, 0.28));
+
+    --glass-fill: rgba(255, 255, 255, 0.24);
+    --glass-stroke: rgba(255, 255, 255, 0.85);
+    --glass-outer-stroke: rgba(24, 37, 48, 0.10);
+
+    /* Restrained Static Light Tokens (Default S1 Pure White) */
+    --static-rim: rgba(255, 255, 255, 0.96);
+    --static-inner: rgba(255, 255, 255, 0.34);
+    --static-scatter: rgba(255, 255, 255, 0.65);
+
+    --ease-m2: cubic-bezier(0.19, 1, 0.22, 1);
+    --dur-m2: 420ms;
+
+    width: 100%; height: 100%; border-radius: 42px; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    position: relative; display: flex; flex-direction: column;
+    transition: background 320ms ease, color 260ms ease;
+  }
+
+  /* ================================================================
+     8 CURATED STUDY ROOM BACKGROUND MATERIALS (B1–B8)
+     ================================================================ */
+  .bg-material-layer {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    transition: opacity 320ms ease, background 320ms ease;
+  }
+  .bg-grain-layer {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    opacity: 0;
+    background-size: 160px 160px;
+    mix-blend-mode: multiply;
+    transition: opacity 320ms ease;
+  }
+
+  /* B1: 素白画布 */
+  .phone-screen[data-bg="B1"] { --bg: #ffffff; }
+
+  /* B2: 古籍温纸 (Warm Book Paper + Fine Cotton Grain + Gentle Lamp Vignette — Ideal for S3!) */
+  .phone-screen[data-bg="B2"] {
+    --bg: #f6efe2;
+    --surface: #efe6d6;
+    --card: #faf5eb;
+    --ink: #272019;
+    --ink-secondary: #54473a;
+    --muted: #7c6d5d;
+    --line: rgba(90, 68, 44, 0.14);
+    --blue: #2d5573;
+    --red: #c43a24;
+    --send-bg: #2f261e;
+    --bubble-bg: #fcf8f0;
+    --bubble-border: rgba(132, 98, 62, 0.14);
+    --bubble-aura: linear-gradient(130deg, rgba(196, 58, 36, 0.18), rgba(188, 146, 98, 0.24), rgba(45, 85, 115, 0.20));
+    --glass-fill: rgba(252, 247, 238, 0.28);
+    --glass-outer-stroke: rgba(112, 84, 54, 0.13);
+  }
+  .phone-screen[data-bg="B2"] .bg-material-layer {
+    background:
+      radial-gradient(120% 80% at 50% 24%, rgba(255, 251, 242, 0.72) 0%, transparent 66%),
+      radial-gradient(110% 70% at 50% 100%, rgba(226, 211, 186, 0.45) 0%, transparent 64%);
+  }
+  .phone-screen[data-bg="B2"] .bg-grain-layer { opacity: 0.42; }
+
+  /* B3: 宣纸微格 (Stationery Dot-Grid Linen — Dots visibly refract along the curved glass rim!) */
+  .phone-screen[data-bg="B3"] {
+    --bg: #f8f5ef;
+    --surface: #f0ece4;
+    --card: #fcfbf8;
+    --ink: #1e2730;
+    --ink-secondary: #495764;
+    --muted: #6f7c87;
+    --line: rgba(37, 85, 122, 0.12);
+    --bubble-bg: #ffffff;
+    --glass-fill: rgba(255, 253, 249, 0.24);
+  }
+  .phone-screen[data-bg="B3"] .bg-material-layer {
+    background-image: radial-gradient(rgba(37, 85, 122, 0.145) 1.05px, transparent 1.05px);
+    background-size: 20px 20px;
+    background-position: 8px 10px;
+  }
+  .phone-screen[data-bg="B3"] .bg-grain-layer { opacity: 0.22; }
+
+  /* B4: 青瓷天光 (Celadon Eye-Care Mist) */
+  .phone-screen[data-bg="B4"] {
+    --bg: #eef4f3;
+    --surface: #e4eeec;
+    --card: #f6faf9;
+    --ink: #172728;
+    --ink-secondary: #3b5557;
+    --muted: #60797b;
+    --line: rgba(28, 78, 82, 0.12);
+    --blue: #1f5c6e;
+    --send-bg: #1e3d45;
+    --bubble-bg: #f9fcfb;
+    --bubble-border: rgba(31, 92, 110, 0.12);
+    --glass-fill: rgba(246, 252, 251, 0.26);
+  }
+  .phone-screen[data-bg="B4"] .bg-material-layer {
+    background:
+      radial-gradient(100% 60% at 50% 0%, rgba(255, 255, 255, 0.65), transparent 70%),
+      radial-gradient(90% 55% at 50% 100%, rgba(196, 222, 220, 0.35), transparent 70%);
+  }
+  .phone-screen[data-bg="B4"] .bg-grain-layer { opacity: 0.24; }
+
+  /* B5: 晨曦水彩 (Dawn Watercolor Cold-Press Paper) */
+  .phone-screen[data-bg="B5"] {
+    --bg: #fbf8f4;
+    --surface: #f4efe9;
+    --card: #fffdfb;
+    --ink: #1c242e;
+    --ink-secondary: #485360;
+    --muted: #6f7a87;
+    --line: rgba(37, 85, 122, 0.10);
+    --bubble-bg: #ffffff;
+  }
+  .phone-screen[data-bg="B5"] .bg-material-layer {
+    background:
+      radial-gradient(88% 48% at 10% 8%, rgba(114, 178, 232, 0.13), transparent 64%),
+      radial-gradient(80% 45% at 92% 86%, rgba(235, 126, 108, 0.12), transparent 64%),
+      radial-gradient(70% 42% at 88% 14%, rgba(244, 212, 168, 0.14), transparent 60%);
+  }
+  .phone-screen[data-bg="B5"] .bg-grain-layer { opacity: 0.32; }
+
+  /* DARK MATERIALS (B6 / B7 / B8) */
+  .phone-screen.is-dark {
+    --bg: #0e1621;
+    --surface: #152030;
+    --card: #172333;
+    --ink: #eef3f8;
+    --ink-secondary: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --send-bg: #66a3d2;
+    --bubble-bg: #1b2a3d;
+    --bubble-border: rgba(143, 198, 235, 0.16);
+    --bubble-aura: linear-gradient(130deg, rgba(255, 138, 118, 0.26), rgba(155, 146, 214, 0.24), rgba(143, 198, 235, 0.28));
+    --glass-fill: rgba(24, 38, 56, 0.28);
+    --glass-stroke: rgba(255, 255, 255, 0.28);
+    --glass-outer-stroke: rgba(255, 255, 255, 0.13);
+    --static-rim: rgba(255, 255, 255, 0.56);
+    --static-inner: rgba(255, 255, 255, 0.11);
+    --static-scatter: rgba(255, 255, 255, 0.24);
+  }
+  .phone-screen.is-dark .bg-grain-layer { mix-blend-mode: screen; }
+
+  /* B7: 古墨黑纸 (Warm Charcoal Folio — Pairs gloriously with S3 Warm Candlelight!) */
+  .phone-screen[data-bg="B7"] {
+    --bg: #171310;
+    --surface: #211c17;
+    --card: #241e19;
+    --ink: #efe6d8;
+    --ink-secondary: #cbbda9;
+    --muted: #9a8c79;
+    --line: rgba(244, 222, 192, 0.13);
+    --blue: #d6b282;
+    --red: #e87a61;
+    --send-bg: #cfa977;
+    --bubble-bg: #26201a;
+    --bubble-border: rgba(235, 206, 166, 0.16);
+    --bubble-aura: linear-gradient(130deg, rgba(232, 122, 97, 0.24), rgba(214, 178, 130, 0.24), rgba(132, 164, 192, 0.18));
+    --glass-fill: rgba(38, 31, 25, 0.34);
+    --glass-outer-stroke: rgba(245, 220, 186, 0.16);
+  }
+  .phone-screen[data-bg="B7"] .bg-material-layer {
+    background: radial-gradient(110% 70% at 50% 25%, rgba(62, 48, 34, 0.32), transparent 68%);
+  }
+  .phone-screen[data-bg="B7"] .bg-grain-layer { opacity: 0.14; }
+
+  /* B8: 星轨夜格 (Midnight Observatory Dot Grid — Refractions bend stars/dots along glass rim!) */
+  .phone-screen[data-bg="B8"] {
+    --bg: #0c141f;
+  }
+  .phone-screen[data-bg="B8"] .bg-material-layer {
+    background-image:
+      radial-gradient(rgba(143, 198, 235, 0.15) 1px, transparent 1px),
+      radial-gradient(95% 50% at 50% 0%, rgba(52, 92, 146, 0.22), transparent 72%);
+    background-size: 22px 22px, 100% 100%;
+    background-position: 8px 10px, 0 0;
+  }
+
+  /* ================================================================
+     STATIC LIGHT PRESETS (LOCKED TO S1, S3, S5 — Restrained & Optical!)
+     ================================================================ */
+  .phone-screen[data-static="S3"] {
+    --static-rim: rgba(255, 232, 196, 0.96);
+    --static-inner: rgba(250, 214, 164, 0.26);
+    --static-scatter: rgba(240, 194, 136, 0.34);
+  }
+  .phone-screen.is-dark[data-static="S3"] {
+    --static-rim: rgba(252, 212, 162, 0.62);
+    --static-inner: rgba(246, 194, 132, 0.16);
+    --static-scatter: rgba(242, 184, 118, 0.26);
+  }
+
+  /* ================================================================
+     TOP BAR
+     ================================================================ */
+  .status-layer {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 28;
+    padding: 12px 22px 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    background: linear-gradient(to bottom, var(--bg) 68%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .room-top {
+    position: absolute; top: 32px; left: 0; right: 0; z-index: 25;
+    padding: 4px 14px 12px;
+    transform: translateY(0); opacity: 1;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    pointer-events: none;
+  }
+  .phone-screen.header-hidden .room-top { transform: translateY(-118%); opacity: 0; }
+
+  .room-header { display: flex; align-items: center; justify-content: space-between; height: 42px; pointer-events: auto; }
+  .hdr-btn {
+    width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--glass-outer-stroke);
+    background: var(--glass-fill);
+    backdrop-filter: blur(10px) saturate(1.5);
+    -webkit-backdrop-filter: blur(10px) saturate(1.5);
+    box-shadow: inset 0 1px 0 var(--glass-stroke), 0 4px 12px rgba(15, 23, 34, 0.06);
+    color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  .top-timer-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 13px; border-radius: 999px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(12px) saturate(1.6);
+    -webkit-backdrop-filter: blur(12px) saturate(1.6);
+    border: 1px solid var(--glass-outer-stroke);
+    box-shadow: inset 0 1px 0 var(--glass-stroke), 0 5px 16px rgba(15, 23, 34, 0.07);
+    font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--blue);
+    position: relative; overflow: hidden;
+  }
+  .top-timer-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--blue); box-shadow: 0 0 0 3px rgba(37, 85, 122, 0.16); }
+  .top-timer-bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .top-timer-bar i { display: block; width: 62%; height: 100%; background: linear-gradient(90deg, var(--blue), var(--red)); }
+
+  /* ================================================================
+     SCROLLABLE READING STREAM + LOCKED U1 ROUNDED BUBBLE
+     ================================================================ */
+  .chat-scroll {
+    flex: 1; overflow-y: auto; padding: 88px 18px 136px;
+    display: flex; flex-direction: column; gap: 18px;
+    position: relative; z-index: 2;
+  }
+
+  /* LOCKED U1: 22dp Soft Rounded Card + Diffused Concentric Warm-Cool Aura */
+  .user-msg-wrap { align-self: flex-end; position: relative; max-width: 82%; }
+  .user-msg-aura {
+    position: absolute; inset: 3px -2px -4px 4px;
+    border-radius: 22px 22px 8px 22px;
+    background: var(--bubble-aura);
+    filter: blur(8px);
+    opacity: 0.72; z-index: 0;
+  }
+  .user-msg {
+    position: relative; z-index: 1;
+    font-family: var(--serif); font-size: 15.5px; line-height: 1.65; color: var(--ink);
+    padding: 11px 16px;
+    background: var(--bubble-bg);
+    border-radius: 22px 22px 7px 22px;
+    border: 1px solid var(--bubble-border);
+    box-shadow: 0 4px 16px rgba(24, 37, 48, 0.05), inset 0 1px 0 rgba(255,255,255,0.35);
+    transition: background 280ms ease, border-color 280ms ease;
+  }
+
+  .ai-msg { font-family: var(--serif); font-size: 15.5px; line-height: 1.78; display: flex; flex-direction: column; gap: 11px; }
+  .ai-msg p { margin: 0; }
+  .ai-quote { border-left: 3px solid var(--blue); padding-left: 11px; }
+
+  .rich-card {
+    border-radius: 18px; padding: 13px 15px;
+    background: linear-gradient(135deg, #1b3d5d 0%, #2c5b82 48%, #a63d35 100%);
+    color: #ffffff; font-family: var(--sans);
+    box-shadow: 0 8px 22px rgba(24, 37, 48, 0.12);
+  }
+  .rich-card-tag { font-size: 10.8px; letter-spacing: 0.06em; opacity: 0.82; margin-bottom: 4px; }
+  .rich-card-title { font-size: 14.8px; font-weight: 700; margin-bottom: 3px; }
+  .rich-card-body { font-size: 12.6px; line-height: 1.55; opacity: 0.92; }
+
+  .code-sample {
+    border-radius: 14px; padding: 11px 13px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12.4px; line-height: 1.6; color: var(--ink);
+  }
+  .code-kw { color: var(--blue); font-weight: 600; }
+  .code-str { color: var(--red); }
+
+  /* ================================================================
+     COMPOSER DOCK — RESTRAINED, AUTHENTIC LIQUID GLASS + PRECISE G3 & G1
+     ================================================================ */
+  .composer-dock {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 18px 12px 14px;
+    background: linear-gradient(to top, rgba(255,255,255,0.22) 0%, transparent 32%);
+    pointer-events: none;
+  }
+  .phone-screen.is-dark .composer-dock {
+    background: linear-gradient(to top, rgba(10,16,24,0.34) 0%, transparent 32%);
+  }
+
+  .composer-stack { position: relative; pointer-events: auto; }
+  .capsule-frame { position: relative; }
+
+  /* ----------------------------------------------------------------
+     OUTSIDE PHYSICAL EDGE SCATTER ONLY (Tight 4–6px, Low Opacity!)
+     NEVER a huge neon cloud! Just genuine subtle optical edge scatter!
+     ---------------------------------------------------------------- */
+  .scatter-static {
+    position: absolute;
+    inset: -3px;
+    border-radius: 30px;
+    pointer-events: none;
+    z-index: 0;
+    box-shadow: 0 0 11px 1px var(--static-scatter);
+    opacity: 0.65;
+    transition: opacity 320ms ease, box-shadow 320ms ease;
+  }
+  .phone-screen[data-static="S5"]:not(.is-thinking) .scatter-static {
+    animation: s5Breathe calc(5.2s / var(--glow-speed, 1)) ease-in-out infinite;
+  }
+  @keyframes s5Breathe {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.88; }
+  }
+  .phone-screen.is-thinking .scatter-static { opacity: 0; }
+
+  /* G3 Tight Outer Physical Scatter (Driven in real time by the Apple Music fluid shader!) */
+  .scatter-g3 {
+    position: absolute;
+    inset: -4px;
+    border-radius: 31px;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    filter: blur(8px);
+    opacity: 0;
+    transition: opacity 380ms ease;
+  }
+  .scatter-g3 canvas { width: 100%; height: 100%; display: block; }
+  .phone-screen.is-thinking[data-think="G3"] .scatter-g3 { opacity: 0.24; }
+  .phone-screen.is-dark.is-thinking[data-think="G3"] .scatter-g3 { opacity: 0.30; }
+
+  /* G1 Tight Edge Scatter (Barely-there 4px physical scatter strictly hugging the 2 comets!) */
+  .scatter-g1 {
+    position: absolute;
+    inset: -2px;
+    padding: 4px;
+    border-radius: 29px;
+    pointer-events: none;
+    z-index: 0;
+    filter: blur(5px);
+    opacity: 0;
+    overflow: hidden;
+    transition: opacity 300ms ease;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .phone-screen.is-thinking[data-think="G1"] .scatter-g1 { opacity: 0.28; }
+  .phone-screen.is-dark.is-thinking[data-think="G1"] .scatter-g1 { opacity: 0.38; }
+
+  /* ----------------------------------------------------------------
+     G1 STRICT OUTER-EDGE BORDER RIBBON (Exact original ComposerGlow.kt:16-31!)
+     inset: 0 -> strictly locked to the capsule's exact border, 2.6px stroke,
+     dual sapphire/coral comets with clear transparent gaps!
+     ---------------------------------------------------------------- */
+  .g1-exact-border {
+    position: absolute;
+    inset: 0;
+    padding: 2.6px;
+    border-radius: 27px;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    overflow: hidden;
+    transition: opacity 280ms ease, border-radius var(--dur-m2) var(--ease-m2);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .phone-screen.is-expanded .g1-exact-border { border-radius: 26px; }
+  .phone-screen.is-thinking[data-think="G1"] .g1-exact-border { opacity: 1; }
+
+  /* Exact original ComposerGlow.kt sweepGradient stops:
+     0% transparent, 30% #58AFFF, 49% transparent, 80% #FA887A, 100% transparent, 3200ms linear! */
+  .g1-comet-rotor {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 420px; height: 420px;
+    margin-left: -210px; margin-top: -210px;
+    background: conic-gradient(
+      from 0deg,
+      rgba(88, 175, 255, 0) 0deg,
+      rgba(88, 175, 255, 0.96) 108deg,
+      rgba(255, 255, 255, 0.92) 126deg,
+      rgba(88, 175, 255, 0) 176deg,
+      rgba(250, 136, 122, 0) 195deg,
+      rgba(250, 136, 122, 0.96) 288deg,
+      rgba(255, 255, 255, 0.88) 306deg,
+      rgba(250, 136, 122, 0) 360deg
+    );
+    will-change: transform;
+  }
+
+  /* ----------------------------------------------------------------
+     THE TRUE APPLE LIQUID GLASS CAPSULE
+     ---------------------------------------------------------------- */
+  .liquid-capsule {
+    position: relative;
+    z-index: 2;
+    width: 100%; min-height: 54px; border-radius: 27px;
+    background: var(--glass-fill);
+    backdrop-filter: url(#liquidGlassLens) blur(3.5px) saturate(1.8) brightness(1.03);
+    -webkit-backdrop-filter: blur(10px) saturate(1.8) brightness(1.03);
+    border: 1px solid var(--glass-outer-stroke);
+    box-shadow:
+      inset 0 1.5px 1.2px var(--static-rim),
+      inset 0 -1.3px 1.8px rgba(255, 255, 255, 0.42),
+      inset 1.3px 0 1.4px rgba(255, 255, 255, 0.48),
+      inset -1.3px 0 1.4px rgba(255, 255, 255, 0.40),
+      0 8px 24px rgba(15, 23, 34, 0.09),
+      0 1px 4px rgba(15, 23, 34, 0.05);
+    overflow: hidden;
+    transition: border-radius var(--dur-m2) var(--ease-m2), box-shadow 300ms ease, background 280ms ease;
+  }
+
+  .phone-screen.is-dark .liquid-capsule {
+    backdrop-filter: url(#liquidGlassLens) blur(4.5px) saturate(1.7) brightness(1.10);
+    -webkit-backdrop-filter: blur(12px) saturate(1.7) brightness(1.10);
+    box-shadow:
+      inset 0 1.5px 1.2px var(--static-rim),
+      inset 0 -1.2px 1.5px rgba(255, 255, 255, 0.16),
+      inset 1.2px 0 1.4px rgba(255, 255, 255, 0.20),
+      inset -1.2px 0 1.4px rgba(255, 255, 255, 0.16),
+      0 12px 30px rgba(0, 0, 0, 0.44);
+  }
+
+  /* Static Glass Optics & S5 Breathing Rim */
+  .glass-optics {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(110% 62% at var(--glint-x, 34%) 0%, var(--static-rim) 0%, var(--static-inner) 36%, transparent 68%),
+      linear-gradient(180deg, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.04) 40%, rgba(255,255,255,0.02) 70%, rgba(255,255,255,0.22) 100%);
+  }
+  .phone-screen.is-dark .glass-optics {
+    background:
+      radial-gradient(110% 62% at var(--glint-x, 34%) 0%, rgba(255,255,255,0.26) 0%, var(--static-inner) 36%, transparent 68%),
+      linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.02) 42%, rgba(255,255,255,0.02) 72%, rgba(255,255,255,0.09) 100%);
+  }
+  .phone-screen[data-static="S5"]:not(.is-thinking) .glass-optics {
+    animation: s5RimBreathe calc(5.2s / var(--glow-speed, 1)) ease-in-out infinite;
+  }
+  @keyframes s5RimBreathe {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 1; }
+  }
+
+  /* ----------------------------------------------------------------
+     G3 INSIDE-CAPSULE APPLE MUSIC FLUID MESH SHADER (Real 60fps WebGL GLSL!)
+     Organic domain-warped curl fluid folding & swirling — ZERO mechanical bounce!
+     ---------------------------------------------------------------- */
+  .g3-inside-flow {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: 2;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 420ms ease;
+  }
+  .phone-screen.is-thinking[data-think="G3"] .g3-inside-flow { opacity: 0.62; }
+  .phone-screen.is-dark.is-thinking[data-think="G3"] .g3-inside-flow { opacity: 0.68; }
+  .g3-inside-flow canvas {
+    width: 100%; height: 100%; display: block;
+    filter: blur(1.5px) saturate(1.18);
+  }
+
+  /* Subtle internal glass edge glint line for G3 (both top & bottom!) */
+  .g3-inside-rim {
+    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow:
+      inset 0 1px 6px rgba(108, 186, 255, 0.26),
+      inset 0 -1px 6px rgba(250, 140, 126, 0.24);
+  }
+
+  .g3-sub-row {
+    display: none;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(24, 37, 48, 0.10);
+  }
+  .g3-sub-row.show { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .g3-sub-lbl { font-size: 11.3px; color: var(--studio-muted); font-weight: 600; margin-right: 2px; }
+
+  .speed-box {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(24, 37, 48, 0.10);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .speed-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.8px; color: var(--studio-muted); font-weight: 600;
+  }
+  .speed-val {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    color: var(--studio-accent);
+  }
+  .speed-slider-row {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .speed-range {
+    flex: 1; accent-color: var(--studio-accent); cursor: pointer; height: 5px;
+  }
+
+  /* Inner M2 Fluid Controls Stage */
+  .capsule-stage {
+    position: relative; z-index: 4; width: 100%; height: 54px;
+    transition: height var(--dur-m2) var(--ease-m2);
+  }
+  .input-slot {
+    position: absolute; top: 15px; left: 52px; right: 134px;
+    transition: top var(--dur-m2) var(--ease-m2), left var(--dur-m2) var(--ease-m2), right var(--dur-m2) var(--ease-m2);
+  }
+  .phone-screen.is-expanded .input-slot { top: 12px; left: 16px; right: 16px; }
+  .morph-input {
+    width: 100%; border: 0; outline: none; background: transparent;
+    color: var(--ink); font-family: var(--sans); font-size: 15.5px; line-height: 23px;
+    font-weight: 500; resize: none; padding: 0; margin: 0; height: 24px; max-height: 112px; display: block;
+    text-shadow: 0 1px 6px rgba(255, 255, 255, 0.65);
+  }
+  .phone-screen.is-dark .morph-input { text-shadow: 0 1px 6px rgba(10, 16, 24, 0.72); }
+  .morph-input::placeholder { color: var(--ink-secondary); opacity: 0.78; }
+  .phone-screen:not(.is-expanded) .morph-input { height: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .btn-orb {
+    position: absolute; bottom: 9px; width: 36px; height: 36px;
+    border-radius: 999px; border: 0; padding: 0; background: transparent; color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: left var(--dur-m2) var(--ease-m2), transform var(--dur-m2) var(--ease-m2), opacity 220ms ease, background 180ms ease;
+  }
+  .btn-orb.pale {
+    background: rgba(255, 255, 255, 0.56);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 4px rgba(24, 37, 48, 0.06);
+  }
+  .phone-screen.is-dark .btn-orb.pale {
+    background: rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  .orb-plus { left: 9px; }
+  .orb-model-reason { left: 221px; }
+  .phone-screen.is-expanded .orb-model-reason { left: 51px; }
+  .orb-clock {
+    left: 91px; width: 34px; height: 34px; bottom: 10px;
+    opacity: 0; pointer-events: none; transform: scale(0.76) translateX(-8px);
+  }
+  .phone-screen.is-expanded .orb-clock { opacity: 1; pointer-events: auto; transform: scale(1) translateX(0); transition-delay: 55ms; }
+  .orb-mic { right: 50px; width: 34px; height: 34px; bottom: 10px; }
+  .orb-send {
+    right: 9px; background: var(--send-bg); color: #ffffff;
+    box-shadow: 0 3px 10px rgba(24, 37, 48, 0.20);
+  }
+  .orb-send.dim { opacity: 0.62; }
+  .reason-ring-svg { position: absolute; inset: 0; width: 36px; height: 36px; pointer-events: none; }
+
+  .home-indicator {
+    width: 128px; height: 4.5px; border-radius: 999px;
+    background: var(--ink); opacity: 0.24; margin: 10px auto 0;
+  }
+
+  .stage-caption {
+    width: 393px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.2px; color: var(--studio-muted); padding: 0 8px;
+  }
+  .stage-caption strong { color: var(--studio-ink); }
+</style>
+</head>
+<body>
+
+<!-- Procedural SVG Liquid Glass Optical Refraction Filter -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <filter id="liquidGlassLens" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+      <feImage id="lensMapImage" x="0%" y="0%" width="100%" height="100%" preserveAspectRatio="none" result="lensMap" href="" />
+      <feDisplacementMap in="SourceGraphic" in2="lensMap" scale="16" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+
+<main class="workbench">
+  <aside class="controls">
+    <div class="panel-card">
+      <div class="eyebrow">光效精准修正 + 书房背景材质探索</div>
+      <h1>克制内敛 G3/G1 散射光效 · 8 款书房纸感与夜色材质</h1>
+      <p class="lead-note">已按你的反馈重写光效：<strong>G3</strong> 改为输入框<strong>内部实时流动</strong>的柔和棱镜光，外围仅留 ~5dp 极轻物理散射；<strong>G1</strong> 严格还原原版 <code>ComposerGlow.kt</code> 紧贴圆角边缘的透明双彗星刃，去除了多余大外环；气泡已锁定 <strong>U1</strong>。</p>
+    </div>
+
+    <div class="panel-card" style="display:flex;flex-direction:column;gap:11px;">
+      <div>
+        <div class="section-label"><span>1. 思考光效（Apple Music 流体着色器 G3 + 贴边刃 G1）</span></div>
+        <div class="pill-row" id="thinkPills">
+          <button class="ctrl-pill" data-mode="idle">非思考（静态光）</button>
+          <button class="ctrl-pill red active" data-mode="G3">G3 Apple Music 流体网格</button>
+          <button class="ctrl-pill red" data-mode="G1">G1 严格贴边双彗星刃</button>
+        </div>
+        <div class="g3-sub-row show" id="g3SubRow">
+          <span class="g3-sub-lbl">流体节奏：</span>
+          <button class="ctrl-pill active" data-fluid="swirl">旋涡水彩（推荐）</button>
+          <button class="ctrl-pill" data-fluid="tide">潮汐丝绸流</button>
+          <button class="ctrl-pill" data-fluid="aurora">深海极光脉动</button>
+        </div>
+        <div class="speed-box">
+          <div class="speed-head">
+            <span>光效流动速度（同步作用于 G3 / G1 / S5）</span>
+            <span class="speed-val" id="speedReadout">1.0×</span>
+          </div>
+          <div class="speed-slider-row">
+            <input class="speed-range" id="speedSlider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+          </div>
+          <div class="pill-row" id="speedPresets">
+            <button class="ctrl-pill" data-speed="0.5">0.5× 舒缓</button>
+            <button class="ctrl-pill active" data-speed="1.0">1.0× 标准</button>
+            <button class="ctrl-pill" data-speed="1.5">1.5× 灵动</button>
+            <button class="ctrl-pill" data-speed="2.0">2.0× 疾流</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">
+          <span>2. 静态默认光效（已定稿 S1 / S3 / S5）</span>
+          <label style="font-size:11.3px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:500;">
+            <input type="checkbox" id="autoPairChk" checked style="margin:0;" /> 随背景推荐自动配光
+          </label>
+        </div>
+        <div class="pill-row" id="staticPills">
+          <button class="ctrl-pill active" data-static="S1">S1 纯白冷玉光（默认）</button>
+          <button class="ctrl-pill" data-static="S3">S3 暖纸柔烛光</button>
+          <button class="ctrl-pill" data-static="S5">S5 呼吸珍珠白光</button>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        <button class="cta-btn" id="autoScrollBtn">自动滚动看折射与微散射</button>
+        <button class="cta-btn alt" id="toggleExpandBtn">切换 M2 展开 / 收起</button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label">
+        <span>3. 学习室背景颜色与材质（8 款大胆尝试）</span>
+        <span style="opacity:.75;">气泡已锁定 U1</span>
+      </div>
+
+      <div class="mat-group-title">日间 · 纸张与自然光材质（5 款）</div>
+      <div class="mat-grid" id="matGridDay">
+        <button class="mat-card active" data-bg="B1" data-dark="0" data-pair="S1">
+          <span class="swatch sw-b1"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B1 素白画布</span>
+            <span class="mat-sub">纯净自然白 · 配 S1</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B2" data-dark="0" data-pair="S3">
+          <span class="swatch sw-b2"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B2 古籍温纸 <span class="pair-tag">绝配 S3</span></span>
+            <span class="mat-sub">书页微纤维 + 暖台灯晕</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B3" data-dark="0" data-pair="S1">
+          <span class="swatch sw-b3"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B3 宣纸微格</span>
+            <span class="mat-sub">极淡点阵 · 折射超惊艳</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B4" data-dark="0" data-pair="S1">
+          <span class="swatch sw-b4"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B4 青瓷天光</span>
+            <span class="mat-sub">松烟护眼青白 · 静心</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B5" data-dark="0" data-pair="S5" style="grid-column: span 2;">
+          <span class="swatch sw-b5"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B5 晨曦冷压水彩纸</span>
+            <span class="mat-sub">米白水彩微齿 + 四角 5% 红蓝极淡霞晕 · 艺术书桌感</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="mat-group-title">夜间 · 暗色书桌与深空材质（3 款）</div>
+      <div class="mat-grid" id="matGridNight">
+        <button class="mat-card" data-bg="B6" data-dark="1" data-pair="S1">
+          <span class="swatch sw-b6"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B6 深海夜墨</span>
+            <span class="mat-sub">经典深蓝夜色基准</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B7" data-dark="1" data-pair="S3">
+          <span class="swatch sw-b7"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B7 古墨黑纸 <span class="pair-tag">绝配 S3</span></span>
+            <span class="mat-sub">暖炭黑纸 + 暖象牙墨字</span>
+          </span>
+        </button>
+
+        <button class="mat-card" data-bg="B8" data-dark="1" data-pair="S5" style="grid-column: span 2;">
+          <span class="swatch sw-b8"></span>
+          <span class="mat-copy">
+            <span class="mat-name">B8 星轨夜格（暗夜点阵）</span>
+            <span class="mat-sub">深空暗蓝 + 极淡星尘点阵 · 滚过液态玻璃曲面如星轨折光</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="phone-shell">
+      <div class="phone-screen" id="phone" data-bg="B1" data-static="S1" data-think="G3">
+        <!-- Procedural Background Material & Paper Grain Layers -->
+        <div class="bg-material-layer"></div>
+        <div class="bg-grain-layer" id="bgGrainLayer"></div>
+
+        <div class="status-layer">
+          <span>14:00</span>
+          <span>5G · 88%</span>
+        </div>
+
+        <header class="room-top">
+          <div class="room-header">
+            <button class="hdr-btn" title="左侧导航">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
+            </button>
+            <div class="top-timer-pill">
+              <span class="top-timer-dot"></span>
+              <span>14:32</span>
+              <span class="top-timer-bar"><i></i></span>
+            </div>
+            <button class="hdr-btn" title="更多操作">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="chat-scroll no-scrollbar" id="chatScroll">
+          <div class="user-msg-wrap">
+            <div class="user-msg-aura"></div>
+            <div class="user-msg">点一下 B2 古籍温纸配 S3 暖烛光，再试下 G3 内部流动光和 G1 严格贴边刃</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>这一版把两个毛病彻底治好了：先切到 <strong>G3</strong>，你会看到蓝、紫、朱红四团柔光在<strong>玻璃胶囊内部</strong>以不同周期持续流动游走，外围只有一层紧贴边缘、若有若无的物理散射微光。</p>
+            <div class="ai-quote">
+              再切到 <strong>G1</strong>：完全按原版 <code>ComposerGlow.kt</code> 的思路，双彗星光刃严丝合缝贴在胶囊 <code>27dp</code> 外边缘上巡航，中间留出干净的透明间隔，不再有任何莫名其妙的额外大光圈。
+            </div>
+          </article>
+
+          <div class="rich-card">
+            <div class="rich-card-tag">MATERIAL &amp; GLASS LAB · 材质与折射对比</div>
+            <div class="rich-card-title">古籍温纸 × 暖烛光 · 宣纸微格 × 液态折射</div>
+            <div class="rich-card-body">试试切到「B3 宣纸微格」或「B8 星轨夜格」，再点自动滚动——背景上极淡的点阵滑过输入胶囊上下曲面时，会像真正的水晶镇纸一样发生清晰的边缘折光！</div>
+          </div>
+
+          <div class="user-msg-wrap">
+            <div class="user-msg-aura"></div>
+            <div class="user-msg">古墨黑纸（B7）在晚上配 S3 暖光看着眼睛挺舒服的</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>夜间读长文时，纯冷蓝黑有时会偏锐；<strong>B7 古墨黑纸</strong>用暖炭底色配暖象牙墨字和微弱纸齿肌理，搭上 <strong>S3 暖纸柔烛光</strong>，就像深夜案头的一盏暖黄台灯。</p>
+            <p>在深睡阶段，大脑会以慢波的形式把白天的经历重新“播放”一遍，<strong>海马体里的临时记录被逐步转移到新皮层</strong>，转成更稳定的长期记忆。因此熬夜之后的记忆效果会明显变差，<strong>并不是因为你不努力，而是搬运环节被删掉了</strong>。</p>
+          </article>
+
+          <div class="code-sample">
+            <span class="code-kw">val</span> paperSurface = StudyMaterial.WarmBookPaper<br/>
+            <span class="code-kw">val</span> idleLight = StaticGlassLight.<span class="code-str">WarmCandle</span><br/>
+            <span class="code-kw">val</span> thinking = ThinkingGlow.<span class="code-str">InnerFluidG3</span>
+          </div>
+
+          <article class="ai-msg">
+            <p>鹦鹉螺属于头足纲，和章鱼、乌贼是近亲，但它在五亿年间外形几乎没有大变，因此常被称为“<strong>活化石</strong>”。它靠壳内一系列气室调节浮力，白天潜伏在数百米深处，<strong>夜间才上浮到浅水区</strong>。</p>
+          </article>
+        </div>
+
+        <!-- LIQUID GLASS COMPOSER WITH PRECISE G3 (INSIDE FLOW) & G1 (EXACT BORDER) -->
+        <div class="composer-dock">
+          <div class="composer-stack">
+            <div class="capsule-frame">
+              <!-- Whisper-tight physical edge scatter layers (NEVER bloated!) -->
+              <div class="scatter-static"></div>
+              <div class="scatter-g3"><canvas id="g3ScatterCanvas" width="192" height="56"></canvas></div>
+              <div class="scatter-g1"><div class="g1-comet-rotor"></div></div>
+
+              <!-- G1 Exact Outer-Edge Border Ribbon (Zero gap, zero extra ring!) -->
+              <div class="g1-exact-border"><div class="g1-comet-rotor"></div></div>
+
+              <!-- The Liquid Glass Capsule -->
+              <div class="liquid-capsule" id="capsule">
+                <div class="glass-optics" id="glassOptics"></div>
+
+                <!-- G3: Live 60fps Apple Music Fluid Mesh WebGL Shader INSIDE the Glass! -->
+                <div class="g3-inside-flow">
+                  <canvas id="g3FluidCanvas" width="360" height="108"></canvas>
+                  <div class="g3-inside-rim"></div>
+                </div>
+
+                <div class="capsule-stage" id="capsuleStage">
+                  <div class="input-slot">
+                    <textarea class="morph-input no-scrollbar" id="morphInput" rows="1" placeholder="输入消息"></textarea>
+                  </div>
+                  <button class="btn-orb pale orb-plus" title="更多工具">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                  </button>
+                  <button class="btn-orb orb-model-reason" title="模型与思考强度">
+                    <svg class="reason-ring-svg" viewBox="0 0 36 36" fill="none">
+                      <circle cx="18" cy="18" r="15.5" stroke="var(--line)" stroke-width="1.8" stroke-dasharray="61 37" stroke-linecap="round" transform="rotate(145 18 18)"/>
+                      <circle cx="18" cy="18" r="15.5" stroke="var(--red)" stroke-width="1.9" stroke-dasharray="46 60" stroke-linecap="round" transform="rotate(145 18 18)"/>
+                    </svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                    </svg>
+                  </button>
+                  <button class="btn-orb orb-clock" title="学习计时">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                  </button>
+                  <button class="btn-orb pale orb-mic" title="语音输入">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                  </button>
+                  <button class="btn-orb orb-send dim" id="sendBtn" title="发送">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-caption">
+      <span>背景：<strong id="captionBg">B1 素白画布</strong></span>
+      <span id="captionLight">静态 · S1 纯白冷玉光</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  // 1. Procedural Apple Liquid Glass 2D Capsule Bevel Normal Map
+  (function buildLiquidLensMap() {
+    const w = 348, h = 64, r = 27, bevel = 16;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const hw = w / 2, hh = h / 2, bx = hw - r, by = hh - r;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const px = x - hw, py = y - hh;
+        const qx = Math.abs(px) - bx, qy = Math.abs(py) - by;
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const sdf = Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
+        let nx = 0, ny = 0;
+        if (sdf <= 0 && sdf > -bevel) {
+          const t = 1 - (-sdf / bevel);
+          const curve = Math.sin(t * Math.PI * 0.5) * t;
+          let gx = 0, gy = 0;
+          if (ox > 0 || oy > 0) {
+            const len = Math.hypot(ox, oy) || 1;
+            gx = (ox / len) * Math.sign(px); gy = (oy / len) * Math.sign(py);
+          } else if (qx > qy) gx = Math.sign(px);
+          else gy = Math.sign(py);
+          nx = -gx * curve; ny = -gy * curve;
+        }
+        const i = (y * w + x) * 4;
+        d[i] = Math.round(128 + nx * 124);
+        d[i + 1] = Math.round(128 + ny * 124);
+        d[i + 2] = 128; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    document.getElementById('lensMapImage').setAttribute('href', c.toDataURL('image/png'));
+  })();
+
+  // 2. Fine Organic Paper Fiber Grain Texture (100% offline procedural PNG)
+  (function buildPaperGrain() {
+    const s = 128;
+    const c = document.createElement('canvas');
+    c.width = s; c.height = s;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(s, s);
+    const d = img.data;
+    let seed = 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.round(234 + (rand() - 0.5) * 32);
+      d[i] = v; d[i + 1] = v - 2; d[i + 2] = v - 5; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    document.getElementById('bgGrainLayer').style.backgroundImage = `url(${c.toDataURL('image/png')})`;
+  })();
+
+  const phone = document.getElementById('phone');
+  const chatScroll = document.getElementById('chatScroll');
+  const capsule = document.getElementById('capsule');
+  const stage = document.getElementById('capsuleStage');
+  const input = document.getElementById('morphInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const glassOptics = document.getElementById('glassOptics');
+  const captionBg = document.getElementById('captionBg');
+  const captionLight = document.getElementById('captionLight');
+  const autoPairChk = document.getElementById('autoPairChk');
+
+  const staticNames = { S1: 'S1 纯白冷玉光', S3: 'S3 暖纸柔烛光', S5: 'S5 呼吸珍珠白光' };
+  const bgNames = {
+    B1: 'B1 素白画布', B2: 'B2 古籍温纸', B3: 'B3 宣纸微格', B4: 'B4 青瓷天光',
+    B5: 'B5 晨曦水彩纸', B6: 'B6 深海夜墨', B7: 'B7 古墨黑纸', B8: 'B8 星轨夜格'
+  };
+
+  let thinkMode = 'G3';
+  let fluidStyle = 'swirl';
+  let glowSpeed = 1.0;
+  let staticMode = 'S1';
+  let expanded = false;
+  let autoScrolling = false;
+  let scrollRaf = 0;
+
+  const speedSlider = document.getElementById('speedSlider');
+  const speedReadout = document.getElementById('speedReadout');
+  const speedPresets = document.getElementById('speedPresets');
+  const g1Rotors = Array.from(document.querySelectorAll('.g1-comet-rotor'));
+
+  function setGlowSpeed(val) {
+    glowSpeed = Math.max(0.3, Math.min(2.5, Number(val) || 1.0));
+    const txt = glowSpeed.toFixed(1) + '×';
+    speedReadout.textContent = txt;
+    speedSlider.value = glowSpeed.toFixed(1);
+    phone.style.setProperty('--glow-speed', glowSpeed.toFixed(2));
+    speedPresets.querySelectorAll('.ctrl-pill').forEach(b => {
+      b.classList.toggle('active', Math.abs(Number(b.dataset.speed) - glowSpeed) < 0.05);
+    });
+  }
+  speedSlider.addEventListener('input', () => setGlowSpeed(speedSlider.value));
+  speedPresets.addEventListener('click', e => {
+    const b = e.target.closest('.ctrl-pill');
+    if (b) setGlowSpeed(b.dataset.speed);
+  });
+
+  // =========================================================================
+  // 3. REAL 60fps APPLE MUSIC FLUID MESH SHADER (WebGL GLSL + 2D Fallback)
+  // Smooth accumulated phase integration -> ZERO jump when adjusting speed!
+  // =========================================================================
+  (function initAppleMusicFluid() {
+    const mainCanvas = document.getElementById('g3FluidCanvas');
+    const scatterCanvas = document.getElementById('g3ScatterCanvas');
+    const scatterCtx = scatterCanvas.getContext('2d');
+    const gl = mainCanvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true });
+
+    const fluidCode = { swirl: 0, tide: 1, aurora: 2 };
+    let fluidPhase = 0;
+    let g1Angle = 0;
+    let lastNow = performance.now();
+
+    function advanceClocks(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastNow) * 0.001));
+      lastNow = now;
+      fluidPhase += dt * glowSpeed;
+      g1Angle = (g1Angle + dt * (360 / 3.2) * glowSpeed) % 360;
+      if (thinkMode === 'G1') {
+        const rot = `rotate(${g1Angle.toFixed(2)}deg)`;
+        for (const r of g1Rotors) r.style.transform = rot;
+      }
+      return fluidPhase;
+    }
+
+    if (gl) {
+      const vs = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+      const fs = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uDark;
+        uniform float uMode;
+
+        mat2 rot(float a) {
+          float s = sin(a), c = cos(a);
+          return mat2(c, -s, s, c);
+        }
+
+        // Smooth organic Apple Music fluid domain warp (no linear bounce!)
+        vec2 fluidWarp(vec2 p, float t) {
+          vec2 q = p;
+          if (uMode < 0.5) {
+            // Mode 0: Swirl Mesh (Apple Music Lyrics signature vortex fold)
+            q *= rot(t * 0.14);
+            q += 0.34 * vec2(sin(q.y * 2.4 + t * 0.85), cos(q.x * 2.1 - t * 0.72));
+            q += 0.24 * vec2(cos(q.y * 3.7 - t * 0.62 + q.x * 1.3), sin(q.x * 3.2 + t * 0.91 - q.y * 1.1));
+            q += 0.12 * vec2(sin(q.x * 5.0 + q.y * 2.5 - t * 1.1), cos(q.y * 4.6 - t * 0.8));
+          } else if (uMode < 1.5) {
+            // Mode 1: Silk Tide (Horizontal sweeping silk ribbons along capsule)
+            q.x -= t * 0.28;
+            q.y += 0.36 * sin(q.x * 2.8 + t * 0.95);
+            q.x += 0.28 * cos(q.y * 3.1 - t * 0.78);
+            q += 0.18 * vec2(sin(q.y * 4.2 + t * 1.15), cos(q.x * 3.6 - t * 0.88));
+          } else {
+            // Mode 2: Aurora Drift (Dreamy slow deep-sea caustic breath)
+            q *= rot(sin(t * 0.18) * 0.35);
+            q += 0.40 * vec2(sin(q.y * 1.9 + t * 0.52), cos(q.x * 1.7 + t * 0.44));
+            q += 0.22 * vec2(cos(q.x * 3.0 - q.y * 2.2 - t * 0.66), sin(q.y * 2.8 + t * 0.58));
+          }
+          return q;
+        }
+
+        void main() {
+          // Aspect-corrected coordinates centered in capsule
+          vec2 uv = vUv;
+          vec2 p = (uv - 0.5) * vec2(2.8, 1.15);
+          float t = uTime;
+
+          vec2 w1 = fluidWarp(p, t);
+          vec2 w2 = fluidWarp(p * 1.15 + vec2(0.7, -0.4), t * 0.82 + 2.1);
+
+          // 4 continuously orbiting chromatic fluid pools (Nautilus sapphire, cyan, iris-violet, coral-rose)
+          vec2 cBlue   = vec2(cos(t * 0.53) * 1.05, sin(t * 0.67) * 0.48);
+          vec2 cCoral  = vec2(cos(t * 0.47 + 2.4) * 1.08, sin(t * 0.59 + 1.1) * 0.46);
+          vec2 cIris   = vec2(sin(t * 0.41 + 4.1) * 0.92, cos(t * 0.53 + 2.8) * 0.44);
+          vec2 cPearl  = vec2(cos(t * 0.61 + 5.2) * 0.95, sin(t * 0.49 + 3.9) * 0.42);
+
+          float fBlue  = exp(-1.15 * length(w1 - cBlue));
+          float fCoral = exp(-1.12 * length(w2 - cCoral));
+          float fIris  = exp(-1.25 * length(w1 * 0.9 - cIris));
+          float fPearl = exp(-1.45 * length(w2 * 0.85 - cPearl));
+
+          // Soft caustic silk wave modulation
+          float silk = 0.5 + 0.5 * sin(w1.x * 2.6 + w2.y * 2.2 - t * 0.9);
+          fBlue  *= (0.78 + 0.34 * silk);
+          fCoral *= (0.78 + 0.34 * (1.0 - silk));
+
+          vec3 colBlue  = mix(vec3(0.28, 0.66, 0.99), vec3(0.35, 0.72, 1.00), uDark);
+          vec3 colCoral = mix(vec3(0.98, 0.48, 0.42), vec3(1.00, 0.52, 0.44), uDark);
+          vec3 colIris  = mix(vec3(0.62, 0.54, 0.96), vec3(0.68, 0.58, 0.98), uDark);
+          vec3 colPearl = mix(vec3(1.00, 0.99, 0.97), vec3(0.76, 0.90, 1.00), uDark);
+
+          float sum = fBlue + fCoral + fIris + fPearl + 0.25;
+          vec3 rgb = (colBlue * fBlue + colCoral * fCoral + colIris * fIris + colPearl * fPearl) / sum;
+
+          // Keep center slightly more translucent for crystal text clarity, gently richer toward curved edges
+          float edgeBoost = smoothstep(0.10, 0.95, length((uv - 0.5) * vec2(1.45, 1.85)));
+          float alpha = mix(0.36, 0.72, edgeBoost) * clamp(sum * 0.62, 0.28, 0.92);
+          gl_FragColor = vec4(rgb, alpha);
+        }
+      `;
+
+      function compile(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+      const uTime = gl.getUniformLocation(prog, 'uTime');
+      const uDark = gl.getUniformLocation(prog, 'uDark');
+      const uMode = gl.getUniformLocation(prog, 'uMode');
+
+      function frame(now) {
+        const t = advanceClocks(now);
+        gl.viewport(0, 0, mainCanvas.width, mainCanvas.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(uTime, t);
+        gl.uniform1f(uDark, phone.classList.contains('is-dark') ? 1.0 : 0.0);
+        gl.uniform1f(uMode, fluidCode[fluidStyle] || 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // Mirror softly into the tight outer physical scatter canvas
+        if (thinkMode === 'G3') {
+          scatterCtx.clearRect(0, 0, scatterCanvas.width, scatterCanvas.height);
+          scatterCtx.drawImage(mainCanvas, 0, 0, scatterCanvas.width, scatterCanvas.height);
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    } else {
+      // Pure Canvas 2D fallback if WebGL is disabled
+      const ctx = mainCanvas.getContext('2d');
+      function frame2d(now) {
+        const t = advanceClocks(now);
+        const w = mainCanvas.width, h = mainCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const blobs = [
+          [0.5 + 0.36 * Math.cos(t * 0.6), 0.5 + 0.34 * Math.sin(t * 0.78), 115, 'rgba(72,168,255,0.45)'],
+          [0.5 + 0.38 * Math.cos(t * 0.52 + 2.3), 0.5 + 0.32 * Math.sin(t * 0.66 + 1.2), 110, 'rgba(250,126,110,0.42)'],
+          [0.5 + 0.32 * Math.sin(t * 0.46 + 4.1), 0.5 + 0.35 * Math.cos(t * 0.58 + 2.7), 105, 'rgba(162,144,246,0.36)']
+        ];
+        for (const [bx, by, br, col] of blobs) {
+          const g = ctx.createRadialGradient(bx * w, by * h, 4, bx * w, by * h, br);
+          g.addColorStop(0, col); g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        }
+        scatterCtx.clearRect(0, 0, scatterCanvas.width, scatterCanvas.height);
+        scatterCtx.drawImage(mainCanvas, 0, 0, scatterCanvas.width, scatterCanvas.height);
+        requestAnimationFrame(frame2d);
+      }
+      requestAnimationFrame(frame2d);
+    }
+  })();
+
+  const SEND_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
+  const STOP_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+
+  const fluidNames = { swirl: '旋涡水彩', tide: '潮汐丝绸流', aurora: '深海极光脉动' };
+  const g3SubRow = document.getElementById('g3SubRow');
+
+  function syncLight() {
+    if (thinkMode === 'G3') captionLight.textContent = '思考 · G3 Apple Music ' + fluidNames[fluidStyle];
+    else if (thinkMode === 'G1') captionLight.textContent = '思考 · G1 严格贴边双彗星刃';
+    else captionLight.textContent = '静态 · ' + staticNames[staticMode];
+
+    g3SubRow.classList.toggle('show', thinkMode === 'G3');
+    const isThinking = thinkMode !== 'idle';
+    phone.classList.toggle('is-thinking', isThinking);
+    if (isThinking) phone.setAttribute('data-think', thinkMode);
+    sendBtn.innerHTML = isThinking ? STOP_SVG : SEND_SVG;
+    sendBtn.classList.toggle('dim', !isThinking && input.value.trim().length === 0);
+  }
+
+  g3SubRow.addEventListener('click', e => {
+    const btn = e.target.closest('.ctrl-pill');
+    if (!btn) return;
+    fluidStyle = btn.dataset.fluid;
+    g3SubRow.querySelectorAll('.ctrl-pill').forEach(b => b.classList.toggle('active', b === btn));
+    syncLight();
+  });
+
+  function selectStatic(s) {
+    staticMode = s;
+    phone.setAttribute('data-static', s);
+    document.querySelectorAll('#staticPills .ctrl-pill').forEach(b => b.classList.toggle('active', b.dataset.static === s));
+    syncLight();
+  }
+
+  document.getElementById('thinkPills').addEventListener('click', e => {
+    const btn = e.target.closest('.ctrl-pill');
+    if (!btn) return;
+    thinkMode = btn.dataset.mode;
+    document.querySelectorAll('#thinkPills .ctrl-pill').forEach(b => b.classList.toggle('active', b === btn));
+    syncLight();
+  });
+
+  document.getElementById('staticPills').addEventListener('click', e => {
+    const btn = e.target.closest('.ctrl-pill');
+    if (!btn) return;
+    if (thinkMode !== 'idle') {
+      thinkMode = 'idle';
+      document.querySelectorAll('#thinkPills .ctrl-pill').forEach(b => b.classList.toggle('active', b.dataset.mode === 'idle'));
+    }
+    selectStatic(btn.dataset.static);
+  });
+
+  document.querySelectorAll('.mat-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const bg = card.dataset.bg;
+      const dark = card.dataset.dark === '1';
+      phone.setAttribute('data-bg', bg);
+      phone.classList.toggle('is-dark', dark);
+      document.querySelectorAll('.mat-card').forEach(c => c.classList.toggle('active', c === card));
+      captionBg.textContent = bgNames[bg];
+      if (autoPairChk.checked && card.dataset.pair) {
+        selectStatic(card.dataset.pair);
+      }
+    });
+  });
+
+  // Scroll-reactive specular glint + top bar fade
+  let lastSt = 0, acc = 0;
+  chatScroll.addEventListener('scroll', () => {
+    const st = chatScroll.scrollTop;
+    const ratio = st / Math.max(1, chatScroll.scrollHeight - chatScroll.clientHeight);
+    glassOptics.style.setProperty('--glint-x', (24 + Math.sin(ratio * Math.PI * 3) * 28 + 18) + '%');
+
+    const diff = st - lastSt; lastSt = st;
+    if (st <= 14) { phone.classList.remove('header-hidden'); acc = 0; return; }
+    if ((diff > 0 && acc < 0) || (diff < 0 && acc > 0)) acc = 0;
+    acc += diff;
+    if (acc > 22) phone.classList.add('header-hidden');
+    else if (acc < -22) phone.classList.remove('header-hidden');
+  });
+
+  // Auto smooth scroll demo
+  const autoScrollBtn = document.getElementById('autoScrollBtn');
+  let dir = 1;
+  function stepScroll() {
+    if (!autoScrolling) return;
+    const max = chatScroll.scrollHeight - chatScroll.clientHeight;
+    chatScroll.scrollTop += dir * 1.05;
+    if (chatScroll.scrollTop >= max - 2) dir = -1;
+    else if (chatScroll.scrollTop <= 2) dir = 1;
+    scrollRaf = requestAnimationFrame(stepScroll);
+  }
+  autoScrollBtn.addEventListener('click', () => {
+    autoScrolling = !autoScrolling;
+    autoScrollBtn.classList.toggle('active', autoScrolling);
+    autoScrollBtn.textContent = autoScrolling ? '停止自动滚动' : '自动滚动看折射与微散射';
+    if (autoScrolling) { cancelAnimationFrame(scrollRaf); stepScroll(); }
+    else cancelAnimationFrame(scrollRaf);
+  });
+
+  // M2 Composer expand / collapse
+  function updateComposer() {
+    phone.classList.toggle('is-expanded', expanded);
+    if (!expanded) {
+      stage.style.height = '54px';
+      capsule.style.borderRadius = '27px';
+    } else {
+      input.style.height = '24px';
+      const th = Math.min(112, Math.max(24, input.scrollHeight));
+      input.style.height = th + 'px';
+      stage.style.height = Math.max(94, 12 + th + 54) + 'px';
+      capsule.style.borderRadius = '26px';
+    }
+    syncLight();
+  }
+  document.getElementById('toggleExpandBtn').addEventListener('click', () => {
+    expanded = !expanded;
+    input.value = expanded ? '看看这版 G3 内部流动光和古籍温纸搭不搭配，\n多行展开时边缘流光刃也完全贴合。' : '';
+    updateComposer();
+  });
+  input.addEventListener('focus', () => { expanded = true; updateComposer(); });
+  input.addEventListener('input', () => { expanded = true; updateComposer(); });
+  chatScroll.addEventListener('click', () => {
+    if (expanded && !input.value.trim()) { input.blur(); expanded = false; updateComposer(); }
+  });
+
+  syncLight();
+</script>
+</body>
+</html>

@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 全圆角输入胶囊方案预览（5 案交互对比）</title>
+<style>
+  :root {
+    --studio-bg: #eef2f6;
+    --studio-panel: rgba(255, 255, 255, 0.86);
+    --studio-ink: #16232e;
+    --studio-muted: #5a7082;
+    --studio-line: rgba(24, 37, 48, 0.10);
+    --studio-accent: #25557a;
+    --studio-red: #d73520;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    font-family: var(--sans);
+    background:
+      radial-gradient(900px 560px at 14% 8%, rgba(37, 85, 122, 0.08), transparent 65%),
+      radial-gradient(760px 520px at 88% 92%, rgba(215, 53, 32, 0.06), transparent 65%),
+      var(--studio-bg);
+    color: var(--studio-ink);
+  }
+
+  /* Hide scrollbars inside phone preview containers per mobile rule */
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .workbench {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 26px 24px 48px;
+    display: grid;
+    grid-template-columns: minmax(340px, 460px) 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  @media (max-width: 960px) {
+    .workbench {
+      grid-template-columns: 1fr;
+      padding: 16px 14px 36px;
+      gap: 20px;
+    }
+  }
+
+  /* Left Control Panel */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 22px;
+  }
+  @media (max-width: 960px) {
+    .controls { position: static; }
+  }
+
+  .panel-card {
+    background: var(--studio-panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--studio-line);
+    border-radius: 22px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 30px rgba(22, 35, 46, 0.05);
+  }
+
+  .eyebrow {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--studio-accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: 21px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+  }
+
+  .lead-note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.62;
+    color: var(--studio-muted);
+  }
+
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--studio-muted);
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Variant List */
+  .variant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .variant-btn {
+    width: 100%;
+    text-align: left;
+    border: 1px solid rgba(24, 37, 48, 0.09);
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 16px;
+    padding: 11px 14px;
+    cursor: pointer;
+    transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--studio-ink);
+  }
+
+  .variant-btn:hover {
+    background: #ffffff;
+    border-color: rgba(37, 85, 122, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .variant-btn.active {
+    background: #ffffff;
+    border-color: var(--studio-accent);
+    box-shadow: 0 6px 20px rgba(37, 85, 122, 0.12), inset 0 0 0 1px rgba(37, 85, 122, 0.16);
+  }
+
+  .variant-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .variant-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: rgba(37, 85, 122, 0.10);
+    color: var(--studio-accent);
+    flex-shrink: 0;
+  }
+  .variant-btn.active .variant-badge {
+    background: var(--studio-accent);
+    color: #ffffff;
+  }
+  .variant-btn[data-variant="legacy"] .variant-badge {
+    background: rgba(24, 37, 48, 0.08);
+    color: var(--studio-muted);
+  }
+  .variant-btn[data-variant="legacy"].active .variant-badge {
+    background: #475b6b;
+    color: #ffffff;
+  }
+
+  .variant-title {
+    font-size: 14px;
+    font-weight: 650;
+    flex: 1;
+  }
+
+  .variant-tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(37, 85, 122, 0.08);
+    color: var(--studio-accent);
+    font-weight: 600;
+  }
+  .variant-tag.rec {
+    background: rgba(215, 53, 32, 0.10);
+    color: var(--studio-red);
+  }
+
+  .variant-desc {
+    font-size: 12.2px;
+    line-height: 1.5;
+    color: var(--studio-muted);
+    padding-left: 30px;
+  }
+
+  /* Pill Switcher Controls */
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .ctrl-pill {
+    border: 1px solid rgba(24, 37, 48, 0.11);
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--studio-ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: all 150ms ease;
+    font-family: inherit;
+  }
+  .ctrl-pill:hover { border-color: rgba(37, 85, 122, 0.35); background: #fff; }
+  .ctrl-pill.active {
+    background: var(--studio-accent);
+    color: #ffffff;
+    border-color: var(--studio-accent);
+  }
+
+  .bug-callout {
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: rgba(37, 85, 122, 0.06);
+    border: 1px solid rgba(37, 85, 122, 0.12);
+    font-size: 12.3px;
+    line-height: 1.58;
+    color: #2c4355;
+  }
+  .bug-callout strong { color: #16232e; }
+
+  /* Right Stage: Phone Frame + Gallery Strip */
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+  }
+
+  /* Realistic Xiaomi 13 Phone Shell (393x852 logical) */
+  .phone-shell {
+    width: 393px;
+    height: 852px;
+    border-radius: 50px;
+    padding: 10px;
+    background: linear-gradient(155deg, #27313d 0%, #111720 48%, #202a36 100%);
+    box-shadow:
+      0 32px 72px rgba(15, 23, 34, 0.24),
+      0 8px 20px rgba(15, 23, 34, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .phone-screen {
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --card-elevated: #ffffff;
+    --ink: #182530;
+    --ink-secondary: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --blue: #25557a;
+    --red: #d73520;
+    --pale: rgba(37, 85, 122, 0.08);
+    --send-bg: #203445;
+    --glass-top: rgba(243, 236, 225, 0.84);
+    --glass-bot: rgba(232, 239, 246, 0.62);
+    --bubble-bg: #ffffff;
+    --bubble-plate: linear-gradient(130deg, rgba(215, 53, 32, 0.16), rgba(145, 134, 198, 0.18), rgba(37, 85, 122, 0.22));
+    --bubble-border: rgba(24, 37, 48, 0.08);
+    --header-fade: linear-gradient(to bottom, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.90) 70%, rgba(255,255,255,0) 100%);
+    --bottom-fade: linear-gradient(to top, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.82) 56%, rgba(255,255,255,0) 100%);
+
+    width: 100%;
+    height: 100%;
+    border-radius: 42px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    transition: background 240ms ease, color 240ms ease;
+  }
+
+  .phone-screen.night {
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --card-elevated: #1c2a3c;
+    --ink: #eef3f8;
+    --ink-secondary: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --pale: rgba(143, 198, 235, 0.12);
+    --send-bg: #66a3d2;
+    --glass-top: rgba(28, 42, 60, 0.84);
+    --glass-bot: rgba(23, 35, 51, 0.64);
+    --bubble-bg: #1c2a3c;
+    --bubble-plate: linear-gradient(130deg, rgba(255, 138, 118, 0.22), rgba(155, 146, 214, 0.20), rgba(143, 198, 235, 0.24));
+    --bubble-border: rgba(255, 255, 255, 0.10);
+    --header-fade: linear-gradient(to bottom, rgba(15,23,34,0.97) 0%, rgba(15,23,34,0.88) 70%, rgba(15,23,34,0) 100%);
+    --bottom-fade: linear-gradient(to top, rgba(15,23,34,0.96) 0%, rgba(15,23,34,0.82) 56%, rgba(15,23,34,0) 100%);
+  }
+
+  /* Status Bar + Room Header (Exact current formal app style) */
+  .room-top {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    background: var(--header-fade);
+    padding: 12px 18px 18px;
+    pointer-events: none;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0 4px 10px;
+    opacity: 0.86;
+  }
+
+  .status-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    pointer-events: auto;
+  }
+
+  .hdr-icon {
+    width: 34px; height: 34px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--ink);
+    border-radius: 999px;
+  }
+
+  .room-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+  }
+  .slash-red { color: var(--red); font-weight: 800; font-style: italic; }
+  .slash-blue { color: var(--blue); font-weight: 800; font-style: italic; }
+
+  /* Conversation Stream (Exact current formal reading style) */
+  .chat-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 94px 18px 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .user-msg-wrap {
+    align-self: flex-end;
+    position: relative;
+    max-width: 82%;
+  }
+
+  .user-msg-plate {
+    position: absolute;
+    inset: 4px -4px -4px 4px;
+    border-radius: 3px;
+    background: var(--bubble-plate);
+    z-index: 0;
+  }
+
+  .user-msg {
+    position: relative;
+    z-index: 1;
+    background: var(--bubble-bg);
+    border: 1px solid var(--bubble-border);
+    border-radius: 3px;
+    padding: 11px 15px;
+    font-family: var(--serif);
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: var(--ink);
+    box-shadow: 0 3px 12px rgba(24, 37, 48, 0.05);
+  }
+
+  .ai-msg {
+    font-family: var(--serif);
+    font-size: 15.5px;
+    line-height: 1.76;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ai-msg p { margin: 0; }
+  .ai-msg strong { font-weight: 700; }
+
+  .ai-quote {
+    border-left: 3px solid var(--blue);
+    padding-left: 11px;
+    color: var(--ink);
+  }
+
+  .think-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .reply-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 2px;
+    color: var(--muted);
+  }
+  .reply-actions svg { width: 16px; height: 16px; opacity: 0.85; }
+
+  /* Bottom Composer Dock Area */
+  .composer-dock {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    z-index: 30;
+    padding: 18px 12px 16px;
+    background: var(--bottom-fade);
+    pointer-events: none;
+  }
+
+  .composer-anchor {
+    position: relative;
+    pointer-events: auto;
+  }
+
+  /* Gesture Home Bar inside Phone */
+  .home-indicator {
+    width: 128px;
+    height: 4.5px;
+    border-radius: 999px;
+    background: var(--ink);
+    opacity: 0.24;
+    margin: 10px auto 0;
+  }
+
+  /* Shared Composer Internals */
+  .c-attach-row {
+    display: none;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 4px 6px;
+  }
+  .phone-screen.has-attach .c-attach-row { display: flex; }
+
+  .c-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 7px 4px 5px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .c-chip-thumb {
+    width: 24px; height: 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #346890, #8fc6eb 55%, #f0b2a5);
+    flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 10px; font-weight: 700;
+  }
+  .c-chip-thumb.doc {
+    background: var(--pale);
+    color: var(--blue);
+  }
+  .c-chip-x {
+    width: 18px; height: 18px;
+    border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .c-input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15.5px;
+    line-height: 22px;
+    resize: none;
+    padding: 4px 6px;
+    min-height: 30px;
+    max-height: 112px;
+    overflow-y: auto;
+    display: block;
+  }
+  .c-input::placeholder { color: var(--muted); opacity: 0.85; }
+
+  .c-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+  }
+  .c-spacer { flex: 1; }
+
+  /* Reusable Icon Buttons */
+  .btn-circle {
+    width: 34px; height: 34px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, opacity 160ms ease;
+    position: relative;
+    padding: 0;
+  }
+  .btn-circle:active { transform: scale(0.92); }
+  .btn-circle.pale { background: var(--pale); }
+  .phone-screen .btn-circle.plus-open {
+    background: var(--blue) !important;
+    color: var(--bg) !important;
+  }
+  .btn-circle.plus-open svg { transform: rotate(45deg); }
+  .btn-circle svg { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .btn-mic { width: 32px; height: 32px; }
+
+  .btn-send {
+    width: 34px; height: 34px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--send-bg);
+    color: #ffffff;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 160ms ease, background 180ms ease, opacity 180ms ease;
+    padding: 0;
+  }
+  .btn-send:active { transform: scale(0.92); }
+  .btn-send.dim { opacity: 0.44; }
+  .btn-send.interrupt { background: #d73520; opacity: 1; }
+
+  /* Inline Clock Running Chip */
+  .clock-running {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 9px 0 6px;
+    border-radius: 999px;
+    background: var(--pale);
+    color: var(--blue);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .phone-screen.has-timer .clock-idle { display: none; }
+  .phone-screen.has-timer .clock-running { display: inline-flex; }
+
+  /* Glow Layer (Softened for Capsules, Original G3 for Legacy) */
+  .glow-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 280ms ease;
+    z-index: 0;
+  }
+  .phone-screen.is-busy .glow-layer { opacity: 1; }
+
+  .glow-orb {
+    position: absolute;
+    bottom: -24px;
+    height: 44px;
+    border-radius: 999px;
+    filter: blur(18px);
+    animation: orbDrift 5.4s ease-in-out infinite alternate;
+  }
+  .glow-orb.o1 { left: 8%; width: 42%; background: rgba(88, 175, 255, 0.42); }
+  .glow-orb.o2 { right: 8%; width: 40%; background: rgba(250, 136, 122, 0.36); animation-delay: -2.2s; }
+  .glow-orb.o3 { left: 32%; width: 36%; background: rgba(168, 156, 242, 0.30); animation-delay: -3.6s; }
+  .glow-rim {
+    position: absolute;
+    left: 20px; right: 20px; bottom: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(110,186,255,0.75), rgba(255,255,255,0.9), rgba(250,146,134,0.72), transparent);
+  }
+  @keyframes orbDrift {
+    0% { transform: translateX(-10px) scaleX(0.95); }
+    100% { transform: translateX(12px) scaleX(1.08); }
+  }
+
+  /* ================================================================
+     COMPOSER VARIANTS
+     ================================================================ */
+  .composer-shell {
+    position: relative;
+    transition: all 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .composer-inner {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* LEGACY: Current 5dp sharp top / 28dp bottom */
+  [data-active="legacy"] .composer-shell {
+    border-radius: 5px 5px 28px 28px;
+    background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+  }
+  [data-active="legacy"] .composer-shell::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 4px; right: 4px; height: 1px;
+    background: rgba(255, 255, 255, 0.45);
+  }
+
+  /* ================================================================
+     OPTION A: 浮空瓷感双层胶囊 (Floating Porcelain Pill)
+     ================================================================ */
+  [data-active="A"] .composer-shell {
+    border-radius: 28px;
+    background: var(--card);
+    border: 1px solid rgba(37, 85, 122, 0.12);
+    padding: 10px 11px 8px 13px;
+    box-shadow:
+      0 10px 30px rgba(24, 37, 48, 0.085),
+      0 2px 6px rgba(24, 37, 48, 0.04);
+  }
+  .phone-screen.night[data-active="A"] .composer-shell {
+    background: #1a283a;
+    border-color: rgba(143, 198, 235, 0.16);
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  [data-active="A"] .c-input {
+    padding: 3px 5px 7px;
+  }
+  [data-active="A"] .btn-circle.pale {
+    background: rgba(37, 85, 122, 0.075);
+  }
+  .phone-screen.night[data-active="A"] .btn-circle.pale {
+    background: rgba(143, 198, 235, 0.12);
+  }
+
+  /* ================================================================
+     OPTION B: 液态玻璃单行伸缩胶囊 (Adaptive Stadium Pill)
+     Single-row 54px full stadium pill when empty/short,
+     smoothly expands to 28px 2-row capsule when multiline or attachments!
+     ================================================================ */
+  [data-active="B"] .composer-shell {
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(245,249,253,0.80));
+    backdrop-filter: blur(22px) saturate(1.45);
+    -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    border: 1px solid rgba(37, 85, 122, 0.14);
+    padding: 8px 9px;
+    box-shadow:
+      0 10px 28px rgba(24, 37, 48, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  .phone-screen.night[data-active="B"] .composer-shell {
+    background: linear-gradient(180deg, rgba(29,44,64,0.86), rgba(21,33,49,0.78));
+    border-color: rgba(143, 198, 235, 0.18);
+    box-shadow:
+      0 12px 30px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  [data-active="B"].b-expanded .composer-shell,
+  [data-active="B"].has-attach .composer-shell,
+  [data-active="B"].has-timer .composer-shell {
+    border-radius: 26px;
+    padding: 10px 11px 8px;
+  }
+
+  /* Single-line layout for Option B */
+  .b-compact-bar { display: none; align-items: center; gap: 6px; }
+  [data-active="B"]:not(.b-expanded):not(.has-attach):not(.has-timer) .default-composer-body { display: none; }
+  [data-active="B"]:not(.b-expanded):not(.has-attach):not(.has-timer) .b-compact-bar { display: flex; }
+
+  .b-inline-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-family: var(--sans);
+    font-size: 15.5px;
+    color: var(--ink);
+    padding: 0 4px;
+  }
+  .b-inline-input::placeholder { color: var(--muted); }
+
+  .b-model-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: var(--pale);
+    border: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* ================================================================
+     OPTION C: 分体双岛胶囊 (Split Orb + Main Pill)
+     Standalone circular '+' orb on left + rounded main capsule on right
+     ================================================================ */
+  .c-split-layout {
+    display: none;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  [data-active="C"] .composer-shell {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  [data-active="C"] .default-composer-body,
+  [data-active="C"] .glow-layer { display: none; }
+  [data-active="C"] .c-split-layout { display: flex; }
+
+  .c-orb-plus {
+    width: 48px; height: 48px;
+    border-radius: 999px;
+    border: 1px solid rgba(37, 85, 122, 0.13);
+    background: var(--card);
+    color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 22px rgba(24, 37, 48, 0.08), 0 1px 3px rgba(24, 37, 48, 0.04);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen.night .c-orb-plus {
+    background: #1a283a;
+    border-color: rgba(143, 198, 235, 0.16);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  }
+  .c-orb-plus.open {
+    background: var(--blue);
+    color: var(--bg);
+    border-color: var(--blue);
+  }
+  .c-orb-plus.open svg { transform: rotate(45deg); }
+  .c-orb-plus svg { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .c-main-pill {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    border-radius: 26px;
+    background: var(--card);
+    border: 1px solid rgba(37, 85, 122, 0.13);
+    padding: 9px 10px 7px 14px;
+    box-shadow: 0 8px 24px rgba(24, 37, 48, 0.08), 0 1px 3px rgba(24, 37, 48, 0.04);
+    overflow: hidden;
+  }
+  .phone-screen.night .c-main-pill {
+    background: #1a283a;
+    border-color: rgba(143, 198, 235, 0.16);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  }
+  .c-main-pill .glow-layer { display: block; }
+
+  /* ================================================================
+     OPTION D: 双阶温润嵌槽胶囊 (Nested Soft-Tray Capsule)
+     Soft cloud outer capsule cradling an inner pure-white text pill
+     ================================================================ */
+  [data-active="D"] .composer-shell {
+    border-radius: 30px;
+    background: #eff3f8;
+    border: 1px solid rgba(37, 85, 122, 0.08);
+    padding: 6px 7px 7px;
+    box-shadow: 0 8px 24px rgba(24, 37, 48, 0.06);
+  }
+  .phone-screen.night[data-active="D"] .composer-shell {
+    background: #141f2e;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  }
+  [data-active="D"] .c-input-wrap {
+    background: #ffffff;
+    border-radius: 23px;
+    padding: 7px 12px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 4px rgba(24, 37, 48, 0.045);
+  }
+  .phone-screen.night[data-active="D"] .c-input-wrap {
+    background: #1d2c40;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  [data-active="D"] .c-input { padding: 1px 2px; min-height: 26px; }
+  [data-active="D"] .c-toolbar { padding: 0 4px; }
+  [data-active="D"] .btn-circle.pale { background: rgba(255, 255, 255, 0.85); }
+  .phone-screen.night[data-active="D"] .btn-circle.pale { background: rgba(255, 255, 255, 0.08); }
+
+  /* ================================================================
+     OPTION E: 极简雾感轻盈胶囊 (Minimalist Mist Pill)
+     Zero-border sunken mist pill at rest, soft breathing halo on focus/busy
+     ================================================================ */
+  [data-active="E"] .composer-shell {
+    border-radius: 28px;
+    background: #f2f5f9;
+    border: 1px solid transparent;
+    padding: 9px 11px 7px 14px;
+    box-shadow: none;
+  }
+  .phone-screen.night[data-active="E"] .composer-shell {
+    background: #172334;
+    border-color: rgba(255, 255, 255, 0.05);
+  }
+  [data-active="E"].is-focused .composer-shell,
+  [data-active="E"].is-busy .composer-shell {
+    background: #ffffff;
+    border-color: rgba(37, 85, 122, 0.16);
+    box-shadow: 0 10px 28px rgba(37, 85, 122, 0.09);
+  }
+  .phone-screen.night[data-active="E"].is-focused .composer-shell,
+  .phone-screen.night[data-active="E"].is-busy .composer-shell {
+    background: #1c2a3e;
+    border-color: rgba(143, 198, 235, 0.22);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  }
+  [data-active="E"] .btn-circle.pale {
+    background: transparent;
+  }
+  [data-active="E"] .btn-circle.pale:hover {
+    background: var(--pale);
+  }
+  [data-active="E"] .btn-circle.plus-open {
+    background: var(--blue);
+    color: var(--bg);
+  }
+
+  /* ================================================================
+     '+' TOOL POPOVER (Rounded to harmonize with new capsules)
+     ================================================================ */
+  .plus-popover {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 10px);
+    width: 248px;
+    border-radius: 24px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: 0 16px 40px rgba(24, 37, 48, 0.16);
+    padding: 10px;
+    z-index: 40;
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+    transform-origin: bottom left;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen.night .plus-popover {
+    background: #1a283a;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+  }
+  .plus-popover.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .plus-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .plus-tile {
+    border-radius: 16px;
+    background: var(--surface);
+    padding: 9px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .plus-tile svg { color: var(--blue); }
+
+  .plus-divider {
+    height: 1px;
+    background: var(--line);
+    margin: 7px 2px;
+  }
+
+  .plus-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 38px;
+    padding: 0 6px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .plus-row:hover { background: var(--surface); }
+  .plus-row svg { color: var(--blue); flex-shrink: 0; }
+  .plus-row-label { flex: 1; }
+  .plus-row-badge {
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--blue);
+    font-weight: 550;
+  }
+  .plus-row-badge.fixed {
+    background: rgba(37, 85, 122, 0.10);
+    color: var(--blue);
+  }
+
+  /* Quick Preview Summary Bar under Phone */
+  .stage-caption {
+    width: 393px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--studio-muted);
+    padding: 0 8px;
+  }
+  .stage-caption strong { color: var(--studio-ink); }
+</style>
+</head>
+<body>
+<main class="workbench">
+  <!-- Left Studio Controls -->
+  <aside class="controls">
+    <div class="panel-card">
+      <div class="eyebrow">Nautilus · 视觉风格转向第一站</div>
+      <h1>全圆角输入胶囊 · 5 案交互预览</h1>
+      <p class="lead-note">告别此前上 5dp 尖肩的凌厉折角，保持学习室其余界面与阅读排版完全不变。点击下方方案即可在右侧小米 13 真机比例屏中实时体验，输入框支持直接打字测试单行/多行变化。</p>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label">
+        <span>选择胶囊方案</span>
+        <span style="font-weight:500;opacity:.75;">支持实时切换对照</span>
+      </div>
+      <div class="variant-list" id="variantList">
+        <button class="variant-btn active" data-variant="A">
+          <div class="variant-head">
+            <span class="variant-badge">A</span>
+            <span class="variant-title">浮空瓷感双层胶囊</span>
+            <span class="variant-tag rec">推荐</span>
+          </div>
+          <div class="variant-desc">统一 28dp 同心大圆角 + 纯白瓷面轻浮投影，去浊感、零尖角；工具栏常驻且按键与外框严格同心圆弧，稳重克制最耐看。</div>
+        </button>
+
+        <button class="variant-btn" data-variant="B">
+          <div class="variant-head">
+            <span class="variant-badge">B</span>
+            <span class="variant-title">液态玻璃单行伸缩胶囊</span>
+            <span class="variant-tag">最省屏</span>
+          </div>
+          <div class="variant-desc">空态为 52dp 真·全圆角单行药丸（多留一行阅读空间），点击输入或换行/加附件时丝滑舒展为 26dp 双层玻璃胶囊。</div>
+        </button>
+
+        <button class="variant-btn" data-variant="C">
+          <div class="variant-head">
+            <span class="variant-badge">C</span>
+            <span class="variant-title">分体双岛胶囊</span>
+            <span class="variant-tag">现代手感</span>
+          </div>
+          <div class="variant-desc">左侧独立 48dp 圆形「+」浮球 + 右侧 26dp 主输入胶囊，拇指区物理分区清晰，灵动轻盈（贴近新一代移动交互审美）。</div>
+        </button>
+
+        <button class="variant-btn" data-variant="D">
+          <div class="variant-head">
+            <span class="variant-badge">D</span>
+            <span class="variant-title">双阶温润嵌槽胶囊</span>
+            <span class="variant-tag">书卷温润</span>
+          </div>
+          <div class="variant-desc">30dp 柔雾外托盘包裹内嵌 23dp 纯白输入药丸，用纸面色阶替代描边，和「书卷衬线」阅读气质最契合。</div>
+        </button>
+
+        <button class="variant-btn" data-variant="E">
+          <div class="variant-head">
+            <span class="variant-badge">E</span>
+            <span class="variant-title">极简雾感轻盈胶囊</span>
+            <span class="variant-tag">低噪静谧</span>
+          </div>
+          <div class="variant-desc">静默时为无边框柔雾底色 + 无底衬轻图标，零视觉干扰；聚焦或思考生成时轻盈抬升并泛起柔光。</div>
+        </button>
+
+        <button class="variant-btn" data-variant="legacy">
+          <div class="variant-head">
+            <span class="variant-badge">旧</span>
+            <span class="variant-title">当前正式版（5dp 尖肩对照）</span>
+          </div>
+          <div class="variant-desc">现网 v103 样式（上 5dp / 下 28dp 折角玻璃），供直接切换对比前后气质差异。</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-card" style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <div class="section-label"><span>昼夜与状态演示</span></div>
+        <div class="pill-row">
+          <button class="ctrl-pill active" data-theme="day">日间</button>
+          <button class="ctrl-pill" data-theme="night">夜间</button>
+          <button class="ctrl-pill" id="togglePlus">展开「+」工具盘</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>交互场景</span></div>
+        <div class="pill-row" id="statePills">
+          <button class="ctrl-pill active" data-state="idle">静默空态</button>
+          <button class="ctrl-pill" data-state="multiline">多行输入</button>
+          <button class="ctrl-pill" data-state="attach">已附图片</button>
+          <button class="ctrl-pill" data-state="busy">思考生成中</button>
+          <button class="ctrl-pill" data-state="timer">专注计时中</button>
+        </div>
+      </div>
+
+      <div class="bug-callout">
+        <strong>顺带预览「对话资料」计数修正：</strong>点击 <strong>+</strong> 工具盘可见，「对话资料」在未勾选上下文时不再误标 <code>0 份</code>，改为如实显示 <code>共 2 份</code>（勾选部分后显示 <code>已选 1/2 份</code>）。
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Live Phone Stage -->
+  <section class="stage">
+    <div class="phone-shell">
+      <div class="phone-screen" id="phone" data-active="A">
+        <!-- Fixed Translucent Top Header (Exact Current Formal App) -->
+        <header class="room-top">
+          <div class="status-bar">
+            <span>11:33</span>
+            <span class="status-right">5G · 88%</span>
+          </div>
+          <div class="room-header">
+            <span class="hdr-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </span>
+            <span class="room-title"><span class="slash-red">/</span> 没出息 <span class="slash-blue">/</span></span>
+            <span class="hdr-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </span>
+          </div>
+        </header>
+
+        <!-- Real Study Room Conversation Stream -->
+        <div class="chat-scroll no-scrollbar">
+          <div class="user-msg-wrap">
+            <div class="user-msg-plate"></div>
+            <div class="user-msg">再来一段，用鹦鹉螺做个加粗示范</div>
+          </div>
+
+          <article class="ai-msg">
+            <div class="think-pill">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+              <span>思考了 4 秒</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+
+            <p>我可是<strong>鹦鹉螺</strong>，头足纲的。</p>
+
+            <div class="ai-quote">
+              鹦鹉螺属于头足纲，和章鱼、乌贼是近亲，但它在五亿年间外形几乎没有大变，因此常被称为“<strong>活化石</strong>”。它靠壳内一系列气室调节浮力：气室里的气体比例一变，就能在海水里缓缓升降。它的眼睛结构原始，<strong>没有晶状体</strong>，成像模糊，主要靠嗅觉和触觉觅食。白天它通常潜伏在数百米深处，<strong>夜间才上浮到浅水区</strong>。
+            </div>
+
+            <p>判断标准很简单：<strong>把加粗的字单独挑出来读一遍，如果它们自己就构成一段说得通的提纲，那加粗就到位了。</strong></p>
+
+            <div class="reply-actions">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </div>
+          </article>
+
+          <div class="user-msg-wrap">
+            <div class="user-msg-plate"></div>
+            <div class="user-msg">换成圆润一点的输入胶囊，看看整体协调不协调</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>好，现在整条底栏已经完全去掉了尖锐的折角。你可以在左侧自由切换 <strong>A–E 五种胶囊形态</strong>，也可以直接在下面打字，感受单行、多行、附带图片和思考流光时的状态。</p>
+          </article>
+        </div>
+
+        <!-- Bottom Composer Dock -->
+        <div class="composer-dock">
+          <div class="composer-anchor">
+            <!-- '+' Popover (Matching soft rounded language + fixed materials badge) -->
+            <div class="plus-popover" id="plusPopover">
+              <div class="plus-grid">
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                  <span>拍照</span>
+                </div>
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  <span>图片</span>
+                </div>
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                  <span>文件</span>
+                </div>
+              </div>
+              <div class="plus-divider"></div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span class="plus-row-label">联网搜索</span>
+                <span class="plus-row-badge">已关闭</span>
+              </div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>
+                <span class="plus-row-label">对话资料</span>
+                <span class="plus-row-badge fixed">共 2 份</span>
+              </div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span class="plus-row-label">已上传附件</span>
+              </div>
+            </div>
+
+            <!-- Composer Shell -->
+            <div class="composer-shell">
+              <div class="glow-layer">
+                <div class="glow-orb o1"></div>
+                <div class="glow-orb o2"></div>
+                <div class="glow-orb o3"></div>
+                <div class="glow-rim"></div>
+              </div>
+
+              <!-- Standard 2-Row Body (Used by A, D, E, Legacy, and Expanded B) -->
+              <div class="composer-inner default-composer-body">
+                <div class="c-attach-row no-scrollbar">
+                  <span class="c-chip">
+                    <span class="c-chip-thumb">图</span>
+                    <span>实验截图_01.png</span>
+                    <span class="c-chip-x">×</span>
+                  </span>
+                  <span class="c-chip">
+                    <span class="c-chip-thumb doc">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    </span>
+                    <span>电磁学笔记.pdf</span>
+                    <span class="c-chip-x">×</span>
+                  </span>
+                </div>
+
+                <div class="c-input-wrap">
+                  <textarea class="c-input no-scrollbar" id="mainInput" rows="1" placeholder="输入消息"></textarea>
+                </div>
+
+                <div class="c-toolbar">
+                  <button class="btn-circle pale js-plus-btn" title="更多工具">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                  </button>
+                  <button class="btn-circle" title="选择模型">
+                    <!-- Authentic DeepSeek Whale Brand SVG -->
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
+                      <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                    </svg>
+                  </button>
+                  <button class="btn-circle" title="思考强度">
+                    <!-- 225° Reasoning Dial -->
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                      <path d="M5.6 17.4a8.5 8.5 0 1 1 12.8 0" stroke="var(--line)" stroke-width="2.2" stroke-linecap="round"/>
+                      <path d="M5.6 17.4a8.5 8.5 0 0 1 11.4-11.2" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/>
+                      <path d="M12 13l4.2-4.2" stroke="var(--red)" stroke-width="1.9" stroke-linecap="round"/>
+                      <circle cx="12" cy="13" r="1.7" fill="var(--ink)"/>
+                    </svg>
+                  </button>
+                  <button class="btn-circle clock-idle" title="学习计时">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                  </button>
+                  <span class="clock-running">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                    <span>14:32</span>
+                  </span>
+                  <div class="c-spacer"></div>
+                  <button class="btn-circle btn-mic pale" title="语音输入">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                  </button>
+                  <button class="btn-send dim js-send-btn" title="发送">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Option B Compact Single-Line Stadium Pill -->
+              <div class="composer-inner b-compact-bar">
+                <button class="btn-circle pale js-plus-btn" title="更多工具">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                </button>
+                <input class="b-inline-input" id="bInlineInput" type="text" placeholder="输入消息" />
+                <button class="b-model-chip" id="bExpandBtn" title="展开模型与思考设置">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                  </svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M5.6 17.4a8.5 8.5 0 1 1 12.8 0" stroke="var(--line)" stroke-width="2.4" stroke-linecap="round"/>
+                    <path d="M5.6 17.4a8.5 8.5 0 0 1 11.4-11.2" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button class="btn-circle btn-mic pale" title="语音输入">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+                <button class="btn-send dim js-send-btn" title="发送">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                </button>
+              </div>
+
+              <!-- Option C Split Dual-Island Layout -->
+              <div class="c-split-layout">
+                <button class="c-orb-plus js-plus-btn" title="更多工具">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                </button>
+                <div class="c-main-pill">
+                  <div class="glow-layer">
+                    <div class="glow-orb o1"></div>
+                    <div class="glow-orb o2"></div>
+                    <div class="glow-orb o3"></div>
+                    <div class="glow-rim"></div>
+                  </div>
+                  <div class="composer-inner">
+                    <div class="c-attach-row no-scrollbar">
+                      <span class="c-chip">
+                        <span class="c-chip-thumb">图</span>
+                        <span>实验截图_01.png</span>
+                        <span class="c-chip-x">×</span>
+                      </span>
+                      <span class="c-chip">
+                        <span class="c-chip-thumb doc">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                        </span>
+                        <span>电磁学笔记.pdf</span>
+                        <span class="c-chip-x">×</span>
+                      </span>
+                    </div>
+                    <textarea class="c-input no-scrollbar" id="cInput" rows="1" placeholder="输入消息"></textarea>
+                    <div class="c-toolbar">
+                      <button class="btn-circle" title="选择模型">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
+                          <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                        </svg>
+                      </button>
+                      <button class="btn-circle" title="思考强度">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                          <path d="M5.6 17.4a8.5 8.5 0 1 1 12.8 0" stroke="var(--line)" stroke-width="2.2" stroke-linecap="round"/>
+                          <path d="M5.6 17.4a8.5 8.5 0 0 1 11.4-11.2" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/>
+                          <path d="M12 13l4.2-4.2" stroke="var(--red)" stroke-width="1.9" stroke-linecap="round"/>
+                          <circle cx="12" cy="13" r="1.7" fill="var(--ink)"/>
+                        </svg>
+                      </button>
+                      <button class="btn-circle clock-idle" title="学习计时">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                      </button>
+                      <span class="clock-running">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                        <span>14:32</span>
+                      </span>
+                      <div class="c-spacer"></div>
+                      <button class="btn-circle btn-mic pale" title="语音输入">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                      </button>
+                      <button class="btn-send dim js-send-btn" title="发送">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-caption">
+      <span>当前展示：<strong id="captionName">方案 A · 浮空瓷感双层胶囊</strong></span>
+      <span id="captionSpec">圆角 28dp · 瓷白浮影</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  const phone = document.getElementById('phone');
+  const mainInput = document.getElementById('mainInput');
+  const cInput = document.getElementById('cInput');
+  const bInlineInput = document.getElementById('bInlineInput');
+  const plusPopover = document.getElementById('plusPopover');
+  const togglePlusBtn = document.getElementById('togglePlus');
+  const captionName = document.getElementById('captionName');
+  const captionSpec = document.getElementById('captionSpec');
+
+  const meta = {
+    A: ['方案 A · 浮空瓷感双层胶囊', '圆角 28dp · 瓷白浮影'],
+    B: ['方案 B · 液态玻璃单行伸缩胶囊', '空态 52dp 全圆丸 ↔ 26dp 展开'],
+    C: ['方案 C · 分体双岛胶囊', '48dp 独立圆球 + 26dp 主胶囊'],
+    D: ['方案 D · 双阶温润嵌槽胶囊', '30dp 柔雾托盘 + 23dp 白丸'],
+    E: ['方案 E · 极简雾感轻盈胶囊', '28dp 无框柔雾 · 聚焦抬升'],
+    legacy: ['当前正式版（对照）', '上 5dp 尖肩 / 下 28dp 折角']
+  };
+
+  let currentState = 'idle';
+  let plusOpen = false;
+
+  const SEND_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
+  const STOP_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+  const ZAP_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(112, Math.max(30, el.scrollHeight)) + 'px';
+  }
+
+  function syncDraft(value) {
+    if (mainInput.value !== value) mainInput.value = value;
+    if (cInput.value !== value) cInput.value = value;
+    if (bInlineInput.value !== value) bInlineInput.value = value;
+    autoResize(mainInput);
+    autoResize(cInput);
+
+    const hasText = value.trim().length > 0;
+    const isBusy = phone.classList.contains('is-busy');
+    document.querySelectorAll('.js-send-btn').forEach(btn => {
+      btn.classList.remove('dim', 'interrupt');
+      if (isBusy && hasText) {
+        btn.classList.add('interrupt');
+        btn.innerHTML = ZAP_SVG;
+      } else if (isBusy) {
+        btn.innerHTML = STOP_SVG;
+      } else {
+        if (!hasText) btn.classList.add('dim');
+        btn.innerHTML = SEND_SVG;
+      }
+    });
+
+    if (value.includes('\n') || value.length > 18) {
+      phone.classList.add('b-expanded');
+    } else if (currentState === 'idle') {
+      phone.classList.remove('b-expanded');
+    }
+  }
+
+  function setPlus(open) {
+    plusOpen = open;
+    plusPopover.classList.toggle('open', open);
+    togglePlusBtn.classList.toggle('active', open);
+    document.querySelectorAll('.js-plus-btn').forEach(b => {
+      b.classList.toggle('plus-open', open && !b.classList.contains('c-orb-plus'));
+      b.classList.toggle('open', open && b.classList.contains('c-orb-plus'));
+    });
+  }
+
+  function applyState(state) {
+    currentState = state;
+    phone.classList.remove('has-attach', 'is-busy', 'has-timer', 'b-expanded', 'is-focused');
+    document.querySelectorAll('#statePills .ctrl-pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.state === state);
+    });
+    if (state === 'idle') {
+      syncDraft('');
+    } else if (state === 'multiline') {
+      phone.classList.add('b-expanded', 'is-focused');
+      syncDraft('帮我对比一下这五种全圆角输入胶囊的视觉重心，\n顺便看看夜间模式和键盘抬起时哪一款最顺眼。');
+    } else if (state === 'attach') {
+      phone.classList.add('has-attach', 'b-expanded', 'is-focused');
+      syncDraft('结合这两份资料帮我整理一下要点');
+    } else if (state === 'busy') {
+      phone.classList.add('is-busy');
+      syncDraft('');
+    } else if (state === 'timer') {
+      phone.classList.add('has-timer', 'b-expanded');
+      syncDraft('');
+    }
+  }
+
+  document.getElementById('variantList').addEventListener('click', e => {
+    const btn = e.target.closest('.variant-btn');
+    if (!btn) return;
+    const v = btn.dataset.variant;
+    phone.setAttribute('data-active', v);
+    document.querySelectorAll('.variant-btn').forEach(b => b.classList.toggle('active', b === btn));
+    captionName.textContent = meta[v][0];
+    captionSpec.textContent = meta[v][1];
+  });
+
+  document.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const night = btn.dataset.theme === 'night';
+      phone.classList.toggle('night', night);
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  document.getElementById('statePills').addEventListener('click', e => {
+    const pill = e.target.closest('.ctrl-pill');
+    if (!pill) return;
+    applyState(pill.dataset.state);
+  });
+
+  togglePlusBtn.addEventListener('click', () => setPlus(!plusOpen));
+  document.querySelectorAll('.js-plus-btn').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); setPlus(!plusOpen); });
+  });
+  document.addEventListener('click', e => {
+    if (plusOpen && !plusPopover.contains(e.target) && !e.target.closest('.js-plus-btn') && e.target !== togglePlusBtn) {
+      setPlus(false);
+    }
+  });
+
+  document.getElementById('bExpandBtn').addEventListener('click', () => {
+    phone.classList.add('b-expanded', 'is-focused');
+    setTimeout(() => mainInput.focus(), 40);
+  });
+
+  [mainInput, cInput, bInlineInput].forEach(el => {
+    el.addEventListener('focus', () => {
+      phone.classList.add('is-focused');
+      if (el === bInlineInput) {
+        phone.classList.add('b-expanded');
+        setTimeout(() => { mainInput.focus(); mainInput.setSelectionRange(mainInput.value.length, mainInput.value.length); }, 20);
+      }
+    });
+    el.addEventListener('blur', () => {
+      if (currentState === 'idle' && !mainInput.value.trim()) {
+        phone.classList.remove('is-focused');
+        if (phone.getAttribute('data-active') === 'B') phone.classList.remove('b-expanded');
+      }
+    });
+    el.addEventListener('input', () => syncDraft(el.value));
+  });
+
+  applyState('idle');
+</script>
+</body>
+</html>

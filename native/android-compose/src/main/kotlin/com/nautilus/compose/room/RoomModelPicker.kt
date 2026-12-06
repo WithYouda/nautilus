@@ -96,7 +96,8 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
 }
 
 @Composable internal fun RoomModelPicker(catalog: RoomModelCatalog,config: JsonObject?,busy: Boolean,close: () -> Unit,
-    openProviders: () -> Unit,select: (String?,String?) -> Unit) {
+    openProviders: () -> Unit, select: (String?,String?) -> Unit,
+    selectReasoning: (JsonObject, Boolean) -> Unit, modelChanging: Boolean = false) {
     val control = LocalAppControl.current
     val c = LocalNautilusColors.current
     val scope = rememberCoroutineScope()
@@ -109,10 +110,13 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
         modelPickerGroups(catalog.rows.orEmpty(), filter)
     }
     val pinned = remember(groups,favorites) { groups.values.flatten().filter { it.key in favorites } }
-    fun choose(row: ModelRow) { select(row.providerId,row.id) }
-    FloatingStudySheet(close,fixedHeight = true) {
-        val searchBox = RoundedCornerShape(10.dp)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+    fun choose(row: ModelRow) {
+        if (effective?.stringOrNull("provider_profile_id") != row.providerId ||
+            effective.stringOrNull("provider_model_id") != row.id) select(row.providerId, row.id)
+    }
+    RoomModelSheet(close) {
+        val searchBox = RoundedCornerShape(12.dp)
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).height(38.dp).background(c.surface, searchBox)
                 .border(1.dp, c.line, searchBox).padding(horizontal = 10.dp),
@@ -130,7 +134,7 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
                 Icon(StudyIcons.Settings, "模型提供方", Modifier.size(19.dp), tint = c.blue)
             }
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
             if (catalog.failed && catalog.rows.isNullOrEmpty()) item {
                 TextButton({ scope.launch { catalog.refresh() } }) { Text("读取失败，重试") }
             }
@@ -175,7 +179,7 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
                             drawRoundRect(c.red, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()),
                                 size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 8.dp.toPx()),
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
-                        } else Modifier).clickable(!busy) { if (active) close() else choose(item) }.padding(horizontal = 9.dp,vertical = 6.dp),
+                        } else Modifier).clickable(!busy) { choose(item) }.padding(horizontal = 9.dp,vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.size(32.dp),contentAlignment = Alignment.Center) {
                                 StaticBrandIcon(item.upstream,Modifier.size(24.dp))
@@ -202,7 +206,26 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
                 }
             }
         }
+        key(effective?.stringOrNull("provider_profile_id"), effective?.stringOrNull("provider_model_id")) {
+            ModelReasoningDock(effective, saving = busy, modelChanging = modelChanging, select = selectReasoning)
+        }
+    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun RoomModelSheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalNautilusColors.current
+    ModalBottomSheet(onDismissRequest = close, dragHandle = null, containerColor = c.card,
+        scrimColor = Color(0xFF0F1722).copy(alpha = .36f), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().height(minOf(maxHeight * .78f, 720.dp))) {
+                Spacer(Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp, bottom = 8.dp)
+                    .size(36.dp, 4.dp).background(c.line, CircleShape))
+                LocalToolError.current?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = c.red) }
+                content()
+            }
+        }
     }
 }
 

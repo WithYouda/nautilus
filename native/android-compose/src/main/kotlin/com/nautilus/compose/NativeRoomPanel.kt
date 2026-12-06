@@ -47,7 +47,8 @@ private class DestinationGateway(private val client: GatewayRuntimeClient, priva
 @Composable
 internal fun NativeRoomPanel(request: NativeRoomRequest, initialMessage: String?, gateway: GatewayRuntimeClient,
                              host: HostSessionPort, drafts: HostDraftPort, session: HostSessionSnapshot,
-                             onToggleImmersive: (Boolean) -> Unit, visible: Boolean, onClose: () -> Unit, openProviders: () -> Unit) {
+                             onToggleImmersive: (Boolean) -> Unit, visible: Boolean, onRoomRequest: (NativeRoomRequest) -> Unit,
+                             onSection: (RoomSection) -> Unit, onClose: () -> Unit, openProviders: () -> Unit) {
     key(request, gateway) {
         val history = remember { mutableStateListOf<RoomDestination>() }
         var current by remember { mutableStateOf(RoomDestination(request, initialMessage)) }
@@ -78,10 +79,14 @@ internal fun NativeRoomPanel(request: NativeRoomRequest, initialMessage: String?
             if (visible) holder.SaveableStateProvider("room") {
                 val clipboard = LocalClipboard.current
                 CompositionLocalProvider(LocalStudyReadingStyle provides session.readingStyle(), LocalPictureRoom provides model) {
-                    StudyRoomScreen(model, session, source.detail, current.messageId, ::navigate, ::close,
+                    com.nautilus.compose.theme.StudyRoomMaterialTheme(com.nautilus.compose.theme.studyRoomMaterial(session)) {
+                        StudyRoomScreen(model, session, source.detail, current.messageId, ::navigate, ::close,
                         onToggleImmersive = onToggleImmersive,
                         openProviders = { model.flushDraft(); openProviders() },
+                        onRoomRequest = { model.flushDraft(); onRoomRequest(it) },
+                        onSection = { model.flushDraft(); onSection(it) },
                         copy = { clipboard.copyText("学习室", it) })
+                    }
                 }
             }
         }

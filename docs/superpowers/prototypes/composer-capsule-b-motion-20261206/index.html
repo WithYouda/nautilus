@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 方案 B 液态玻璃胶囊动效与融合交互精修预览</title>
+<style>
+  :root {
+    --studio-bg: #edf1f6;
+    --studio-panel: rgba(255, 255, 255, 0.88);
+    --studio-ink: #16232e;
+    --studio-muted: #5a7082;
+    --studio-line: rgba(24, 37, 48, 0.10);
+    --studio-accent: #25557a;
+    --studio-red: #d73520;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: var(--sans);
+    background:
+      radial-gradient(960px 600px at 12% 10%, rgba(37, 85, 122, 0.085), transparent 64%),
+      radial-gradient(760px 520px at 88% 92%, rgba(215, 53, 32, 0.055), transparent 64%),
+      var(--studio-bg);
+    color: var(--studio-ink);
+  }
+
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .workbench {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+    display: grid;
+    grid-template-columns: minmax(360px, 470px) 1fr;
+    gap: 34px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .workbench { grid-template-columns: 1fr; padding: 14px; gap: 20px; }
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 20px;
+  }
+  @media (max-width: 960px) { .controls { position: static; } }
+
+  .panel-card {
+    background: var(--studio-panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--studio-line);
+    border-radius: 22px;
+    padding: 16px 18px;
+    box-shadow: 0 10px 30px rgba(22, 35, 46, 0.05);
+  }
+
+  .eyebrow {
+    font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em;
+    color: var(--studio-accent); margin-bottom: 5px;
+  }
+  h1 { margin: 0 0 7px; font-size: 20px; line-height: 1.3; font-weight: 700; }
+  .lead-note { margin: 0; font-size: 12.8px; line-height: 1.62; color: var(--studio-muted); }
+
+  .section-label {
+    font-size: 12px; font-weight: 650; color: var(--studio-muted);
+    margin: 0 0 9px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .motion-list { display: flex; flex-direction: column; gap: 7px; }
+
+  .motion-btn {
+    width: 100%; text-align: left;
+    border: 1px solid rgba(24, 37, 48, 0.09);
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 15px; padding: 10px 13px;
+    cursor: pointer; font-family: inherit; color: var(--studio-ink);
+    transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .motion-btn:hover { background: #fff; border-color: rgba(37, 85, 122, 0.28); transform: translateY(-1px); }
+  .motion-btn.active {
+    background: #fff; border-color: var(--studio-accent);
+    box-shadow: 0 6px 20px rgba(37, 85, 122, 0.12), inset 0 0 0 1px rgba(37, 85, 122, 0.15);
+  }
+
+  .m-head { display: flex; align-items: center; gap: 8px; }
+  .m-badge {
+    height: 21px; padding: 0 7px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    background: rgba(37, 85, 122, 0.10); color: var(--studio-accent);
+  }
+  .motion-btn.active .m-badge { background: var(--studio-accent); color: #fff; }
+  .m-title { font-size: 13.8px; font-weight: 650; flex: 1; }
+  .m-tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(37, 85, 122, 0.08); color: var(--studio-accent); font-weight: 600;
+  }
+  .m-tag.rec { background: rgba(215, 53, 32, 0.10); color: var(--studio-red); }
+  .m-desc { font-size: 12px; line-height: 1.5; color: var(--studio-muted); padding-left: 2px; }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .ctrl-pill {
+    border: 1px solid rgba(24, 37, 48, 0.11);
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--studio-ink); border-radius: 999px;
+    padding: 6px 12px; font-size: 12.3px; font-weight: 550;
+    cursor: pointer; transition: all 150ms ease; font-family: inherit;
+  }
+  .ctrl-pill:hover { border-color: rgba(37, 85, 122, 0.35); background: #fff; }
+  .ctrl-pill.active { background: var(--studio-accent); color: #fff; border-color: var(--studio-accent); }
+  .ctrl-pill.accent-red.active { background: var(--studio-red); border-color: var(--studio-red); }
+
+  .action-strip {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .primary-btn {
+    border: 0; border-radius: 14px; padding: 10px 12px;
+    font-size: 13px; font-weight: 650; cursor: pointer; font-family: inherit;
+    background: var(--studio-accent); color: #fff;
+    box-shadow: 0 6px 18px rgba(37, 85, 122, 0.22);
+    transition: transform 140ms ease, opacity 140ms ease;
+  }
+  .primary-btn:active { transform: scale(0.97); }
+  .secondary-btn {
+    border: 1px solid rgba(37, 85, 122, 0.22); border-radius: 14px; padding: 10px 12px;
+    font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+    background: rgba(255, 255, 255, 0.9); color: var(--studio-accent);
+    transition: transform 140ms ease, background 140ms ease;
+  }
+  .secondary-btn.active { background: rgba(215, 53, 32, 0.10); border-color: rgba(215, 53, 32, 0.35); color: var(--studio-red); }
+
+  /* Right Stage */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+  .phone-shell {
+    width: 393px; height: 852px; border-radius: 50px; padding: 10px;
+    background: linear-gradient(155deg, #27313d 0%, #111720 48%, #202a36 100%);
+    box-shadow:
+      0 32px 72px rgba(15, 23, 34, 0.24),
+      0 8px 20px rgba(15, 23, 34, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    position: relative; flex-shrink: 0;
+  }
+
+  .phone-screen {
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --ink: #182530;
+    --ink-secondary: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --blue: #25557a;
+    --red: #d73520;
+    --pale: rgba(37, 85, 122, 0.08);
+    --send-bg: #203445;
+    --bubble-bg: #ffffff;
+    --bubble-plate: linear-gradient(130deg, rgba(215, 53, 32, 0.16), rgba(145, 134, 198, 0.18), rgba(37, 85, 122, 0.22));
+    --bubble-border: rgba(24, 37, 48, 0.08);
+    --header-fade: linear-gradient(to bottom, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.90) 70%, rgba(255,255,255,0) 100%);
+    --bottom-fade: linear-gradient(to top, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.82) 56%, rgba(255,255,255,0) 100%);
+    --pill-bg: linear-gradient(180deg, rgba(255,255,255,0.90), rgba(244,248,253,0.82));
+    --pill-border: rgba(37, 85, 122, 0.14);
+    --pill-shadow: 0 10px 28px rgba(24, 37, 48, 0.09), 0 2px 6px rgba(24, 37, 48, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+
+    /* Motion Timing Scale (1x normal, 2.8x slow-mo) */
+    --t-scale: 1;
+    --dur-shell: calc(440ms * var(--t-scale));
+    --dur-orb: calc(460ms * var(--t-scale));
+    --dur-fade: calc(240ms * var(--t-scale));
+    --ease-shell: cubic-bezier(0.22, 1.14, 0.36, 1);
+    --ease-orb: cubic-bezier(0.20, 1.18, 0.34, 1);
+
+    width: 100%; height: 100%; border-radius: 42px; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    position: relative; display: flex; flex-direction: column;
+    transition: background 240ms ease, color 240ms ease;
+  }
+
+  .phone-screen.slow { --t-scale: 2.8; }
+
+  .phone-screen.night {
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --ink: #eef3f8;
+    --ink-secondary: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --pale: rgba(143, 198, 235, 0.12);
+    --send-bg: #66a3d2;
+    --bubble-bg: #1c2a3c;
+    --bubble-plate: linear-gradient(130deg, rgba(255, 138, 118, 0.22), rgba(155, 146, 214, 0.20), rgba(143, 198, 235, 0.24));
+    --bubble-border: rgba(255, 255, 255, 0.10);
+    --header-fade: linear-gradient(to bottom, rgba(15,23,34,0.97) 0%, rgba(15,23,34,0.88) 70%, rgba(15,23,34,0) 100%);
+    --bottom-fade: linear-gradient(to top, rgba(15,23,34,0.96) 0%, rgba(15,23,34,0.82) 56%, rgba(15,23,34,0) 100%);
+    --pill-bg: linear-gradient(180deg, rgba(30,46,67,0.88), rgba(21,34,50,0.82));
+    --pill-border: rgba(143, 198, 235, 0.18);
+    --pill-shadow: 0 14px 34px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  /* Motion Profile Curves */
+  .phone-screen[data-motion="M1"] {
+    --dur-shell: calc(440ms * var(--t-scale));
+    --dur-orb: calc(480ms * var(--t-scale));
+    --ease-shell: cubic-bezier(0.22, 1.13, 0.36, 1);
+    --ease-orb: cubic-bezier(0.19, 1.18, 0.32, 1);
+  }
+  .phone-screen[data-motion="M2"] {
+    --dur-shell: calc(420ms * var(--t-scale));
+    --dur-orb: calc(420ms * var(--t-scale));
+    --ease-shell: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-orb: cubic-bezier(0.19, 1, 0.22, 1);
+  }
+  .phone-screen[data-motion="M3"] {
+    --dur-shell: calc(460ms * var(--t-scale));
+    --dur-orb: calc(480ms * var(--t-scale));
+    --ease-shell: cubic-bezier(0.32, 1.28, 0.52, 1);
+    --ease-orb: cubic-bezier(0.32, 1.28, 0.52, 1);
+  }
+  .phone-screen[data-motion="M4"] {
+    --dur-shell: calc(350ms * var(--t-scale));
+    --dur-orb: calc(350ms * var(--t-scale));
+    --ease-shell: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-orb: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Header & Chat Stream (100% Faithful to Current Formal Study Room) */
+  .room-top {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+    background: var(--header-fade); padding: 12px 18px 18px; pointer-events: none;
+  }
+  .status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: var(--ink); padding: 0 4px 10px; opacity: 0.86;
+  }
+  .room-header { display: flex; align-items: center; justify-content: space-between; height: 40px; pointer-events: auto; }
+  .hdr-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+  .room-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16.5px; font-weight: 700; }
+  .slash-red { color: var(--red); font-weight: 800; font-style: italic; }
+  .slash-blue { color: var(--blue); font-weight: 800; font-style: italic; }
+
+  .chat-scroll {
+    flex: 1; overflow-y: auto; padding: 94px 18px 186px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .user-msg-wrap { align-self: flex-end; position: relative; max-width: 82%; }
+  .user-msg-plate { position: absolute; inset: 4px -4px -4px 4px; border-radius: 3px; background: var(--bubble-plate); z-index: 0; }
+  .user-msg {
+    position: relative; z-index: 1; background: var(--bubble-bg);
+    border: 1px solid var(--bubble-border); border-radius: 3px;
+    padding: 11px 15px; font-family: var(--serif); font-size: 15.5px; line-height: 1.65;
+    box-shadow: 0 3px 12px rgba(24, 37, 48, 0.05);
+  }
+  .ai-msg { font-family: var(--serif); font-size: 15.5px; line-height: 1.76; display: flex; flex-direction: column; gap: 10px; }
+  .ai-msg p { margin: 0; }
+  .ai-quote { border-left: 3px solid var(--blue); padding-left: 11px; }
+  .think-pill {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+    padding: 5px 11px; border-radius: 999px; background: var(--surface);
+    border: 1px solid var(--line); font-family: var(--sans); font-size: 12.5px; color: var(--ink-secondary);
+  }
+  .reply-actions { display: flex; align-items: center; gap: 14px; margin-top: 2px; color: var(--muted); }
+  .reply-actions svg { width: 16px; height: 16px; opacity: 0.85; }
+
+  /* ================================================================
+     BOTTOM COMPOSER DOCK & FLOATING TIMER MICRO-PILL
+     ================================================================ */
+  .composer-dock {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 26px 12px 14px;
+    background: var(--bottom-fade);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .composer-stack {
+    position: relative;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Floating Whisper-Timer Pill (NEVER forces input capsule to expand!) */
+  .timer-pill-wrap {
+    display: flex;
+    justify-content: flex-start;
+    padding: 0 6px;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    transform: translateY(10px) scale(0.92);
+    transform-origin: bottom left;
+    transition:
+      max-height var(--dur-shell) var(--ease-shell),
+      margin-bottom var(--dur-shell) var(--ease-shell),
+      opacity var(--dur-fade) ease,
+      transform var(--dur-shell) var(--ease-shell);
+  }
+  .phone-screen.has-timer .timer-pill-wrap {
+    max-height: 40px;
+    margin-bottom: 8px;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .timer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 7px 0 11px;
+    border-radius: 999px;
+    background: var(--pill-bg);
+    backdrop-filter: blur(20px) saturate(1.45);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    border: 1px solid var(--pill-border);
+    box-shadow: 0 6px 18px rgba(24, 37, 48, 0.08), inset 0 1px 0 rgba(255,255,255,0.85);
+    font-size: 12.2px;
+    color: var(--ink);
+    position: relative;
+    overflow: hidden;
+  }
+  .phone-screen.night .timer-pill {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255,255,255,0.10);
+  }
+  .timer-dot {
+    width: 7px; height: 7px; border-radius: 999px;
+    background: var(--blue);
+    box-shadow: 0 0 0 3px rgba(37, 85, 122, 0.16);
+    animation: timerPulse 2s ease-in-out infinite;
+  }
+  .timer-pill.paused .timer-dot { background: var(--muted); animation: none; box-shadow: none; }
+  @keyframes timerPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.22); opacity: 0.72; }
+  }
+  .timer-time {
+    font-family: var(--mono); font-weight: 700; font-size: 12.8px;
+    letter-spacing: 0.02em; color: var(--blue); font-variant-numeric: tabular-nums;
+  }
+  .timer-sep { width: 1px; height: 12px; background: var(--line); }
+  .timer-mini-btn {
+    width: 22px; height: 22px; border-radius: 999px; border: 0;
+    background: var(--pale); color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0; transition: transform 140ms ease;
+  }
+  .timer-mini-btn:active { transform: scale(0.88); }
+  .timer-mini-btn.stop { color: var(--red); background: rgba(215, 53, 32, 0.10); }
+  .timer-progress {
+    position: absolute; left: 10px; right: 10px; bottom: 0; height: 1.8px;
+    background: var(--line); border-radius: 999px; overflow: hidden;
+  }
+  .timer-progress-bar {
+    width: 62%; height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--red));
+    border-radius: 999px;
+  }
+
+  /* ================================================================
+     CONTINUOUS LIQUID-GLASS MORPHING CAPSULE (NO display:none SWAP!)
+     ================================================================ */
+  .liquid-capsule {
+    position: relative;
+    width: 100%;
+    min-height: 54px;
+    border-radius: 27px;
+    background: var(--pill-bg);
+    backdrop-filter: blur(24px) saturate(1.5);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    border: 1px solid var(--pill-border);
+    box-shadow: var(--pill-shadow);
+    overflow: hidden;
+    will-change: height, border-radius, transform;
+    transition:
+      border-radius var(--dur-shell) var(--ease-shell),
+      box-shadow var(--dur-shell) var(--ease-shell),
+      border-color var(--dur-shell) var(--ease-shell),
+      transform var(--dur-shell) var(--ease-shell);
+  }
+
+  /* M3 micro-cushion bounce pulse on state change */
+  .phone-screen[data-motion="M3"] .liquid-capsule.pulse-open {
+    animation: cushionOpen calc(460ms * var(--t-scale)) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen[data-motion="M3"] .liquid-capsule.pulse-close {
+    animation: cushionClose calc(420ms * var(--t-scale)) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes cushionOpen {
+    0% { transform: scale(0.985, 0.96); }
+    45% { transform: scale(1.008, 1.018); }
+    100% { transform: scale(1, 1); }
+  }
+  @keyframes cushionClose {
+    0% { transform: scale(1.004, 1.01); }
+    55% { transform: scale(1.012, 0.98); }
+    100% { transform: scale(1, 1); }
+  }
+
+  /* Specular Liquid Sheen Sweep during morph */
+  .liquid-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(110deg, transparent 22%, rgba(255,255,255,0.52) 48%, transparent 74%);
+    transform: translateX(-120%);
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+  }
+  .phone-screen.night .liquid-sheen {
+    background: linear-gradient(110deg, transparent 22%, rgba(143,198,235,0.18) 48%, transparent 74%);
+  }
+  .liquid-capsule.sheen-run .liquid-sheen {
+    animation: sheenSweep calc(560ms * var(--t-scale)) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes sheenSweep {
+    0% { transform: translateX(-115%); opacity: 0; }
+    25% { opacity: 0.9; }
+    100% { transform: translateX(125%); opacity: 0; }
+  }
+
+  /* Thinking Prism Glow Layer */
+  .glow-layer {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; overflow: hidden; opacity: 0; z-index: 0;
+    transition: opacity 300ms ease;
+  }
+  .phone-screen.is-busy .glow-layer { opacity: 1; }
+  .glow-orb {
+    position: absolute; bottom: -22px; height: 42px; border-radius: 999px;
+    filter: blur(18px); animation: orbDrift 5.2s ease-in-out infinite alternate;
+  }
+  .glow-orb.o1 { left: 8%; width: 42%; background: rgba(88, 175, 255, 0.44); }
+  .glow-orb.o2 { right: 8%; width: 40%; background: rgba(250, 136, 122, 0.38); animation-delay: -2.2s; }
+  .glow-orb.o3 { left: 32%; width: 36%; background: rgba(168, 156, 242, 0.30); animation-delay: -3.5s; }
+  .glow-rim {
+    position: absolute; left: 22px; right: 22px; bottom: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(110,186,255,0.82), rgba(255,255,255,0.92), rgba(250,146,134,0.78), transparent);
+  }
+  @keyframes orbDrift {
+    0% { transform: translateX(-10px) scaleX(0.94); }
+    100% { transform: translateX(12px) scaleX(1.08); }
+  }
+
+  /* Inner Geometry Stage (Height smoothly interpolated via JS + CSS transition) */
+  .capsule-stage {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    height: 54px; /* Dynamically interpolated between 54px and expanded height! */
+    transition: height var(--dur-shell) var(--ease-shell);
+  }
+
+  /* Attachment Row inside top of expanded capsule */
+  .attach-tray {
+    position: absolute;
+    top: 10px; left: 12px; right: 12px;
+    height: 32px;
+    display: flex; align-items: center; gap: 6px;
+    overflow-x: auto;
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+    pointer-events: none;
+    transition:
+      opacity var(--dur-fade) ease,
+      transform var(--dur-shell) var(--ease-shell);
+  }
+  .phone-screen.has-attach .attach-tray {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .c-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 8px 3px 4px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: 12px; color: var(--ink); flex-shrink: 0;
+  }
+  .c-chip-thumb {
+    width: 24px; height: 24px; border-radius: 999px;
+    background: linear-gradient(135deg, #346890, #8fc6eb 55%, #f0b2a5);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 10px; font-weight: 700;
+  }
+  .c-chip-thumb.doc { background: var(--pale); color: var(--blue); }
+
+  /* Continuous Textarea Slot: glides smoothly from center-between-icons -> full-width top! */
+  .input-slot {
+    position: absolute;
+    top: 15px;
+    left: 52px;
+    right: 134px;
+    transition:
+      top var(--dur-shell) var(--ease-shell),
+      left var(--dur-shell) var(--ease-shell),
+      right var(--dur-shell) var(--ease-shell);
+  }
+  .phone-screen:not(.is-expanded) .morph-input {
+    height: 24px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .phone-screen.is-expanded .input-slot {
+    top: 12px;
+    left: 16px;
+    right: 16px;
+  }
+  .phone-screen.has-attach .input-slot {
+    top: 48px;
+    left: 16px;
+    right: 16px;
+  }
+
+  .morph-input {
+    width: 100%; border: 0; outline: none; background: transparent;
+    color: var(--ink); font-family: var(--sans);
+    font-size: 15.5px; line-height: 23px;
+    resize: none; padding: 0; margin: 0;
+    height: 24px; max-height: 112px;
+    overflow-y: auto; display: block;
+  }
+  .morph-input::placeholder { color: var(--muted); opacity: 0.85; }
+
+  /* Anchored Bottom Control Rail (Always bottom: 9px — ZERO vertical jump!) */
+  .btn-orb {
+    position: absolute;
+    bottom: 9px;
+    width: 36px; height: 36px;
+    border-radius: 999px; border: 0; padding: 0;
+    background: transparent; color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition:
+      transform var(--dur-orb) var(--ease-orb),
+      left var(--dur-orb) var(--ease-orb),
+      background 180ms ease,
+      color 180ms ease,
+      opacity var(--dur-fade) ease;
+  }
+  .btn-orb:active { scale: 0.91; }
+  .btn-orb.pale { background: var(--pale); }
+
+  /* 1. '+' Button: Rock-steady anchor at bottom-left */
+  .orb-plus { left: 9px; }
+  .orb-plus.open { background: var(--blue) !important; color: var(--bg) !important; }
+  .orb-plus svg { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .orb-plus.open svg { transform: rotate(45deg); }
+
+  /* 2. Unified Model + Reasoning Button!
+     Collapsed: sits cleanly next to Mic (left: 221px, 6px gap to Mic at 263px)
+     Expanded (M1/M2/M3): glides smoothly like mercury to right next to '+' (left: 51px)!
+     Expanded (M4): stays rock-steady at left: 221px (zero horizontal jump)! */
+  .orb-model-reason {
+    left: 221px;
+    width: 36px; height: 36px;
+  }
+  .phone-screen.is-expanded:not([data-motion="M4"]) .orb-model-reason {
+    left: 51px;
+  }
+  /* M2 adds subtle breathe scale during glide */
+  .phone-screen[data-motion="M2"] .orb-model-reason.gliding {
+    transform: scale(0.90);
+  }
+
+  /* Subtle Reasoning Arc Ring around Model Icon (R1) vs Corner Dot (R2) */
+  .reason-ring-svg {
+    position: absolute; inset: 0; width: 36px; height: 36px;
+    pointer-events: none;
+    transition: opacity 200ms ease, transform 240ms ease;
+  }
+  .reason-dot {
+    position: absolute; top: 4px; right: 4px;
+    width: 7px; height: 7px; border-radius: 999px;
+    border: 1.5px solid var(--card);
+    background: var(--red);
+    opacity: 0; transform: scale(0.6);
+    pointer-events: none;
+    transition: opacity 200ms ease, transform 200ms ease, background 200ms ease;
+  }
+  .phone-screen[data-reason-style="R2"] .reason-ring-svg { opacity: 0; transform: scale(0.85); }
+  .phone-screen[data-reason-style="R2"] .reason-dot { opacity: 1; transform: scale(1); }
+
+  /* 3. Secondary Clock Quick Button (Blooms softly when expanded; always accessible in '+' when collapsed) */
+  .orb-clock {
+    left: 91px;
+    width: 34px; height: 34px; bottom: 10px;
+    opacity: 0; pointer-events: none;
+    transform: scale(0.72) translateX(-10px);
+    transition:
+      opacity var(--dur-fade) ease,
+      transform var(--dur-orb) var(--ease-orb),
+      left var(--dur-orb) var(--ease-orb);
+  }
+  .phone-screen[data-motion="M4"] .orb-clock {
+    left: 51px;
+  }
+  .phone-screen.is-expanded .orb-clock {
+    opacity: 1; pointer-events: auto;
+    transform: scale(1) translateX(0);
+    transition-delay: calc(55ms * var(--t-scale));
+  }
+
+  /* 4. Mic Button: Rock-steady anchor */
+  .orb-mic {
+    right: 50px; width: 34px; height: 34px; bottom: 10px;
+  }
+
+  /* 5. Send / Stop / Interrupt Button: Rock-steady anchor at bottom-right */
+  .orb-send {
+    right: 9px;
+    background: var(--send-bg);
+    color: #ffffff;
+  }
+  .orb-send.dim { opacity: 0.44; }
+  .orb-send.interrupt { background: #d73520; opacity: 1; }
+
+  /* Home Indicator */
+  .home-indicator {
+    width: 128px; height: 4.5px; border-radius: 999px;
+    background: var(--ink); opacity: 0.24; margin: 10px auto 0;
+  }
+
+  /* ================================================================
+     '+' TOOL POPOVER (Includes 学习计时 + fixed 对话资料 共 2 份)
+     ================================================================ */
+  .plus-popover {
+    position: absolute; left: 0; bottom: calc(100% + 10px);
+    width: 248px; border-radius: 24px;
+    background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 18px 42px rgba(24, 37, 48, 0.16);
+    padding: 10px; z-index: 45;
+    opacity: 0; transform: translateY(8px) scale(0.95);
+    transform-origin: bottom left; pointer-events: none;
+    transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen.night .plus-popover { background: #1a283a; box-shadow: 0 20px 44px rgba(0,0,0,0.48); }
+  .plus-popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+
+  .plus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .plus-tile {
+    border-radius: 16px; background: var(--surface); padding: 9px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 12.5px; color: var(--ink); cursor: pointer;
+  }
+  .plus-tile svg { color: var(--blue); }
+  .plus-divider { height: 1px; background: var(--line); margin: 7px 2px; }
+  .plus-row {
+    display: flex; align-items: center; gap: 9px; height: 38px;
+    padding: 0 6px; border-radius: 12px; font-size: 13.5px; color: var(--ink); cursor: pointer;
+  }
+  .plus-row:hover { background: var(--surface); }
+  .plus-row svg { color: var(--blue); flex-shrink: 0; }
+  .plus-row-label { flex: 1; }
+  .plus-row-badge {
+    font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+    background: var(--surface); color: var(--blue); font-weight: 550;
+  }
+
+  /* ================================================================
+     UNIFIED MODEL + REASONING QUICK POPOVER (Hidden Reasoning lives here!)
+     ================================================================ */
+  .model-sheet {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 10px);
+    border-radius: 26px;
+    background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 20px 48px rgba(24, 37, 48, 0.18);
+    padding: 14px 14px 12px; z-index: 46;
+    opacity: 0; transform: translateY(10px) scale(0.96);
+    transform-origin: bottom center; pointer-events: none;
+    transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone-screen.night .model-sheet { background: #1a283a; box-shadow: 0 22px 50px rgba(0,0,0,0.52); }
+  .model-sheet.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+
+  .ms-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding: 0 4px;
+  }
+  .ms-provider { font-size: 13px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 7px; }
+  .ms-balance { font-family: var(--mono); font-size: 12px; font-weight: 650; color: var(--red); }
+
+  .ms-models { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .ms-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; border-radius: 14px; cursor: pointer;
+    font-size: 13.5px; color: var(--ink);
+    transition: background 140ms ease;
+  }
+  .ms-row:hover { background: var(--surface); }
+  .ms-row.active { background: var(--pale); font-weight: 650; color: var(--blue); }
+
+  .ms-reason-box {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .ms-reason-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.2px; color: var(--muted); margin-bottom: 8px; padding: 0 2px;
+  }
+  .ms-reason-head strong { color: var(--ink); font-size: 12.8px; }
+
+  .reason-seg {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    background: var(--surface); border-radius: 999px; padding: 3px;
+  }
+  .reason-opt {
+    border: 0; border-radius: 999px; padding: 6px 0;
+    font-size: 12px; font-weight: 600; font-family: inherit;
+    background: transparent; color: var(--muted); cursor: pointer;
+    transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .reason-opt.active {
+    background: var(--card); color: var(--red);
+    box-shadow: 0 2px 8px rgba(24, 37, 48, 0.10);
+  }
+  .phone-screen.night .reason-opt.active { background: #263952; }
+
+  .stage-caption {
+    width: 393px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.3px; color: var(--studio-muted); padding: 0 8px;
+  }
+  .stage-caption strong { color: var(--studio-ink); }
+</style>
+</head>
+<body>
+<main class="workbench">
+  <aside class="controls">
+    <div class="panel-card">
+      <div class="eyebrow">方案 B · 深度打磨</div>
+      <h1>液态玻璃胶囊 · 4 套丝滑动效与交互融合</h1>
+      <p class="lead-note">去掉了上一版切换 DOM 导致的生硬跳变，全部改为<strong>同节点连续插值形变</strong>；思考强度已收入模型入口；学习计时独立为悬浮微胶囊，<strong>绝不强撑输入框</strong>。</p>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label">
+        <span>1. 挑选展开 / 收起动效</span>
+        <span style="opacity:.75;">点「慢动作」可逐帧细看</span>
+      </div>
+      <div class="motion-list" id="motionList">
+        <button class="motion-btn active" data-motion="M1">
+          <div class="m-head">
+            <span class="m-badge">M1</span>
+            <span class="m-title">水银滑轨弹性（Mercury Glide）</span>
+            <span class="m-tag rec">推荐</span>
+          </div>
+          <div class="m-desc">输入胶囊轻弹舒展的同时，模型图标像一滴水银沿底轨从右侧丝滑滑到「+」旁，伴随一道极轻的玻璃扫光；收起时原路滑回。</div>
+        </button>
+
+        <button class="motion-btn" data-motion="M2">
+          <div class="m-head">
+            <span class="m-badge">M2</span>
+            <span class="m-title">液态丝绸无回弹（iOS Fluid Silk）</span>
+            <span class="m-tag">极静谧</span>
+          </div>
+          <div class="m-desc">零过冲指数缓出（无弹簧回弹），底缘钉死零位移，上沿如丝绸般顺滑抬升，计时小图标延迟 55ms 错峰浮现。</div>
+        </button>
+
+        <button class="motion-btn" data-motion="M3">
+          <div class="m-head">
+            <span class="m-badge">M3</span>
+            <span class="m-title">气垫微弹伸缩（Tactile Cushion）</span>
+            <span class="m-tag">有弹性</span>
+          </div>
+          <div class="m-desc">触碰展开带轻微气垫按压回弹，收拢回 52dp 单行药丸时有柔和的收腰落位感，把玩手感最 Q 弹。</div>
+        </button>
+
+        <button class="motion-btn" data-motion="M4">
+          <div class="m-head">
+            <span class="m-badge">M4</span>
+            <span class="m-title">原位不动·纯向上生长（Zero-Shift）</span>
+            <span class="m-tag">零位移</span>
+          </div>
+          <div class="m-desc">模型、语音、发送键全程原地不动（0px 横向位移），只有胶囊顶棚顺滑向上抬起给多行文字让位，肌肉记忆最稳。</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-card" style="display:flex;flex-direction:column;gap:13px;">
+      <div class="action-strip">
+        <button class="primary-btn" id="toggleExpandBtn">切换展开 / 收起</button>
+        <button class="secondary-btn" id="autoLoopBtn">自动循环演示动效</button>
+      </div>
+
+      <div>
+        <div class="section-label"><span>2. 模型键隐藏「思考强度」的表现形式</span></div>
+        <div class="pill-row" id="reasonStylePills">
+          <button class="ctrl-pill active" data-rstyle="R1">R1 微弧光环（推荐）</button>
+          <button class="ctrl-pill" data-rstyle="R2">R2 极简角标色点</button>
+          <button class="ctrl-pill" id="openModelSheetBtn">点开模型+思考面板</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>3. 计时不撑开 · 场景与速度开关</span></div>
+        <div class="pill-row">
+          <button class="ctrl-pill" id="toggleTimerBtn">开启悬浮计时（保持单行）</button>
+          <button class="ctrl-pill" id="toggleAttachBtn">已附图片</button>
+          <button class="ctrl-pill" id="toggleBusyBtn">思考流光</button>
+          <button class="ctrl-pill accent-red" id="toggleSlowBtn">0.35× 慢动作细看</button>
+          <button class="ctrl-pill" id="toggleNightBtn">夜间模式</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="phone-shell">
+      <div class="phone-screen" id="phone" data-motion="M1" data-reason-style="R1">
+        <!-- Exact Current Formal Top Bar -->
+        <header class="room-top">
+          <div class="status-bar">
+            <span>11:53</span>
+            <span>5G · 86%</span>
+          </div>
+          <div class="room-header">
+            <span class="hdr-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            </span>
+            <span class="room-title"><span class="slash-red">/</span> 没出息 <span class="slash-blue">/</span></span>
+            <span class="hdr-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </span>
+          </div>
+        </header>
+
+        <!-- Exact Current Formal Conversation Stream -->
+        <div class="chat-scroll no-scrollbar">
+          <div class="user-msg-wrap">
+            <div class="user-msg-plate"></div>
+            <div class="user-msg">再来一段，用鹦鹉螺做个加粗示范</div>
+          </div>
+
+          <article class="ai-msg">
+            <div class="think-pill">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+              <span>思考了 4 秒</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+
+            <p>我可是<strong>鹦鹉螺</strong>，头足纲的。</p>
+
+            <div class="ai-quote">
+              鹦鹉螺属于头足纲，和章鱼、乌贼是近亲，但它在五亿年间外形几乎没有大变，因此常被称为“<strong>活化石</strong>”。它靠壳内一系列气室调节浮力：气室里的气体比例一变，就能在海水里缓缓升降。它的眼睛结构原始，<strong>没有晶状体</strong>，成像模糊，主要靠嗅觉和触觉觅食。白天它通常潜伏在数百米深处，<strong>夜间才上浮到浅水区</strong>。
+            </div>
+
+            <p>判断标准很简单：<strong>把加粗的字单独挑出来读一遍，如果它们自己就构成一段说得通的提纲，那加粗就到位了。</strong></p>
+
+            <div class="reply-actions">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </div>
+          </article>
+
+          <div class="user-msg-wrap">
+            <div class="user-msg-plate"></div>
+            <div class="user-msg">点下面的输入栏、鲸鱼图标，或者开一个计时看看</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>试着<strong>点一下输入框</strong>体验连续丝滑展开，再点空白处收起；点<strong>鲸鱼图标</strong>可一站调模型和思考强度（外围微弧实时同步）；开启<strong>专注计时</strong>时，输入栏会继续保持轻盈单行。</p>
+          </article>
+        </div>
+
+        <!-- Bottom Composer Stack -->
+        <div class="composer-dock">
+          <div class="composer-stack">
+            <!-- Floating Translucent Study Timer Micro-Pill (Independent of Input Expansion!) -->
+            <div class="timer-pill-wrap">
+              <div class="timer-pill" id="timerPill">
+                <span class="timer-dot"></span>
+                <span>专注中</span>
+                <span class="timer-time" id="timerReadout">14:32</span>
+                <span class="timer-sep"></span>
+                <button class="timer-mini-btn" id="timerPauseBtn" title="暂停/继续">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                </button>
+                <button class="timer-mini-btn stop" id="timerStopBtn" title="结束计时">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+                </button>
+                <div class="timer-progress"><div class="timer-progress-bar"></div></div>
+              </div>
+            </div>
+
+            <!-- '+' Popover (Now also carries 学习计时 for single-row reach!) -->
+            <div class="plus-popover" id="plusPopover">
+              <div class="plus-grid">
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                  <span>拍照</span>
+                </div>
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  <span>图片</span>
+                </div>
+                <div class="plus-tile">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                  <span>文件</span>
+                </div>
+              </div>
+              <div class="plus-divider"></div>
+              <div class="plus-row" id="plusTimerRow">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                <span class="plus-row-label">学习计时</span>
+                <span class="plus-row-badge" id="plusTimerBadge">25 分钟</span>
+              </div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span class="plus-row-label">联网搜索</span>
+                <span class="plus-row-badge">已关闭</span>
+              </div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>
+                <span class="plus-row-label">对话资料</span>
+                <span class="plus-row-badge">共 2 份</span>
+              </div>
+              <div class="plus-row">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span class="plus-row-label">已上传附件</span>
+              </div>
+            </div>
+
+            <!-- Unified Model + Reasoning Sheet -->
+            <div class="model-sheet" id="modelSheet">
+              <div class="ms-head">
+                <span class="ms-provider">DeepSeek 官方</span>
+                <span class="ms-balance">¥ 42.80</span>
+              </div>
+              <div class="ms-models">
+                <div class="ms-row active"><span>deepseek-reasoner</span><span style="font-size:11.5px;opacity:.8;">当前</span></div>
+                <div class="ms-row"><span>deepseek-chat</span></div>
+              </div>
+              <div class="ms-reason-box">
+                <div class="ms-reason-head">
+                  <strong>思考强度</strong>
+                  <span id="reasonLabel">高 · 深度推理</span>
+                </div>
+                <div class="reason-seg" id="reasonSeg">
+                  <button class="reason-opt" data-level="0">关闭</button>
+                  <button class="reason-opt" data-level="1">轻度</button>
+                  <button class="reason-opt active" data-level="2">高</button>
+                  <button class="reason-opt" data-level="3">极深</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- The Continuous Morphing Liquid Glass Pill -->
+            <div class="liquid-capsule" id="capsule">
+              <div class="liquid-sheen"></div>
+              <div class="glow-layer">
+                <div class="glow-orb o1"></div>
+                <div class="glow-orb o2"></div>
+                <div class="glow-orb o3"></div>
+                <div class="glow-rim"></div>
+              </div>
+
+              <div class="capsule-stage" id="capsuleStage">
+                <!-- Attachments Tray (top inside expanded capsule) -->
+                <div class="attach-tray no-scrollbar">
+                  <span class="c-chip">
+                    <span class="c-chip-thumb">图</span>
+                    <span>实验截图_01.png</span>
+                  </span>
+                  <span class="c-chip">
+                    <span class="c-chip-thumb doc">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    </span>
+                    <span>电磁学笔记.pdf</span>
+                  </span>
+                </div>
+
+                <!-- Single Persistent Textarea (Glides seamlessly from middle to top full-width!) -->
+                <div class="input-slot">
+                  <textarea class="morph-input no-scrollbar" id="morphInput" rows="1" placeholder="输入消息"></textarea>
+                </div>
+
+                <!-- 1. Anchored '+' Button -->
+                <button class="btn-orb pale orb-plus" id="plusBtn" title="更多工具">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                </button>
+
+                <!-- 2. Unified Model + Reasoning Button (Glides on M1/M2/M3, stays put on M4) -->
+                <button class="btn-orb orb-model-reason" id="modelReasonBtn" title="模型与思考强度">
+                  <!-- Subtle 225° Reasoning Arc around the model icon (R1) -->
+                  <svg class="reason-ring-svg" viewBox="0 0 36 36" fill="none">
+                    <circle cx="18" cy="18" r="15.5" stroke="var(--line)" stroke-width="1.8"
+                            stroke-dasharray="61 37" stroke-linecap="round" transform="rotate(145 18 18)"/>
+                    <circle id="reasonArc" cx="18" cy="18" r="15.5" stroke="var(--red)" stroke-width="1.9"
+                            stroke-dasharray="44 60" stroke-linecap="round" transform="rotate(145 18 18)"
+                            style="transition: stroke-dasharray 260ms cubic-bezier(0.22,1,0.36,1), stroke 220ms ease;"/>
+                  </svg>
+                  <!-- Authentic DeepSeek Whale -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                  </svg>
+                  <!-- Minimal Corner Dot Alternative (R2) -->
+                  <span class="reason-dot" id="reasonDot"></span>
+                </button>
+
+                <!-- 3. Clock Shortcut (Blooms softly when expanded) -->
+                <button class="btn-orb orb-clock" id="clockBtn" title="学习计时">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                </button>
+
+                <!-- 4. Anchored Mic Button -->
+                <button class="btn-orb pale orb-mic" title="语音输入">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+
+                <!-- 5. Anchored Send / Stop / Interrupt Button -->
+                <button class="btn-orb orb-send dim" id="sendBtn" title="发送">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-caption">
+      <span>当前动效：<strong id="captionMotion">M1 · 水银滑轨弹性</strong></span>
+      <span id="captionState">单行药丸 54dp</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  const phone = document.getElementById('phone');
+  const capsule = document.getElementById('capsule');
+  const stage = document.getElementById('capsuleStage');
+  const input = document.getElementById('morphInput');
+  const plusBtn = document.getElementById('plusBtn');
+  const plusPopover = document.getElementById('plusPopover');
+  const modelReasonBtn = document.getElementById('modelReasonBtn');
+  const modelSheet = document.getElementById('modelSheet');
+  const sendBtn = document.getElementById('sendBtn');
+  const reasonArc = document.getElementById('reasonArc');
+  const reasonDot = document.getElementById('reasonDot');
+  const reasonLabel = document.getElementById('reasonLabel');
+  const captionMotion = document.getElementById('captionMotion');
+  const captionState = document.getElementById('captionState');
+  const timerPill = document.getElementById('timerPill');
+  const timerReadout = document.getElementById('timerReadout');
+  const plusTimerBadge = document.getElementById('plusTimerBadge');
+
+  const motionNames = {
+    M1: 'M1 · 水银滑轨弹性',
+    M2: 'M2 · 液态丝绸无回弹',
+    M3: 'M3 · 气垫微弹伸缩',
+    M4: 'M4 · 原位不动·纯向上生长'
+  };
+
+  let expanded = false;
+  let hasAttach = false;
+  let hasTimer = false;
+  let timerPaused = false;
+  let timerSeconds = 14 * 60 + 32;
+  let isBusy = false;
+  let autoLoopTimer = null;
+
+  const SEND_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
+  const STOP_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+  const ZAP_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+  function computeHeight() {
+    if (!expanded && !hasAttach) return 54;
+    input.style.height = '24px';
+    const textH = Math.min(112, Math.max(24, input.scrollHeight));
+    input.style.height = textH + 'px';
+    const topPad = hasAttach ? 48 : 12;
+    const bottomToolbar = 54; // 36px buttons + 9px bottom + 9px gap
+    return Math.max(94, topPad + textH + bottomToolbar);
+  }
+
+  function updateLayout(triggerAnim = false) {
+    const isExp = expanded || hasAttach;
+    phone.classList.toggle('is-expanded', isExp);
+    phone.classList.toggle('has-attach', hasAttach);
+    phone.classList.toggle('has-timer', hasTimer);
+    phone.classList.toggle('is-busy', isBusy);
+
+    const h = computeHeight();
+    stage.style.height = h + 'px';
+    capsule.style.borderRadius = isExp ? '26px' : '27px';
+    captionState.textContent = isExp
+      ? `展开胶囊 ${h}dp` + (hasTimer ? ' · 悬浮计时' : '')
+      : `单行药丸 54dp` + (hasTimer ? ' · 悬浮计时' : '');
+
+    if (triggerAnim) {
+      capsule.classList.remove('sheen-run', 'pulse-open', 'pulse-close');
+      void capsule.offsetWidth;
+      capsule.classList.add('sheen-run');
+      capsule.classList.add(isExp ? 'pulse-open' : 'pulse-close');
+
+      modelReasonBtn.classList.add('gliding');
+      setTimeout(() => modelReasonBtn.classList.remove('gliding'), 220);
+    }
+
+    const hasText = input.value.trim().length > 0;
+    sendBtn.classList.remove('dim', 'interrupt');
+    if (isBusy && hasText) {
+      sendBtn.classList.add('interrupt');
+      sendBtn.innerHTML = ZAP_SVG;
+    } else if (isBusy) {
+      sendBtn.innerHTML = STOP_SVG;
+    } else {
+      if (!hasText) sendBtn.classList.add('dim');
+      sendBtn.innerHTML = SEND_SVG;
+    }
+  }
+
+  function setExpanded(next, fillDemo = false) {
+    if (next === expanded && !fillDemo) return;
+    expanded = next;
+    if (fillDemo) {
+      input.value = next ? '帮我用更生活化的比喻解释一下麦克斯韦位移电流，\n顺便给一个直观的例子。' : '';
+    }
+    updateLayout(true);
+  }
+
+  // Motion selector
+  document.getElementById('motionList').addEventListener('click', e => {
+    const btn = e.target.closest('.motion-btn');
+    if (!btn) return;
+    const m = btn.dataset.motion;
+    phone.setAttribute('data-motion', m);
+    document.querySelectorAll('.motion-btn').forEach(b => b.classList.toggle('active', b === btn));
+    captionMotion.textContent = motionNames[m];
+    // Immediately demo one smooth transition when picking a new motion
+    setExpanded(!expanded, false);
+  });
+
+  // Expand / collapse button
+  document.getElementById('toggleExpandBtn').addEventListener('click', () => {
+    stopAutoLoop();
+    setExpanded(!expanded, true);
+  });
+
+  // Auto loop demo
+  const autoLoopBtn = document.getElementById('autoLoopBtn');
+  function stopAutoLoop() {
+    if (autoLoopTimer) { clearInterval(autoLoopTimer); autoLoopTimer = null; }
+    autoLoopBtn.classList.remove('active');
+    autoLoopBtn.textContent = '自动循环演示动效';
+  }
+  autoLoopBtn.addEventListener('click', () => {
+    if (autoLoopTimer) { stopAutoLoop(); return; }
+    autoLoopBtn.classList.add('active');
+    autoLoopBtn.textContent = '停止循环演示';
+    setExpanded(!expanded, !expanded);
+    const interval = phone.classList.contains('slow') ? 2400 : 1250;
+    autoLoopTimer = setInterval(() => {
+      setExpanded(!expanded, !expanded);
+    }, interval);
+  });
+
+  // Reason style pills
+  document.querySelectorAll('[data-rstyle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      phone.setAttribute('data-reason-style', btn.dataset.rstyle);
+      document.querySelectorAll('[data-rstyle]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  // Unified Model + Reasoning sheet
+  function setModelSheet(open) {
+    modelSheet.classList.toggle('open', open);
+    document.getElementById('openModelSheetBtn').classList.toggle('active', open);
+    if (open) setPlus(false);
+  }
+  modelReasonBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setModelSheet(!modelSheet.classList.contains('open'));
+  });
+  document.getElementById('openModelSheetBtn').addEventListener('click', () => {
+    setModelSheet(!modelSheet.classList.contains('open'));
+  });
+
+  // Reasoning level live update on the arc & dot
+  const reasonMap = [
+    { dash: '0 100', color: 'var(--muted)', label: '已关闭', dot: 'var(--muted)' },
+    { dash: '22 80', color: 'var(--blue)', label: '轻度 · 快速响应', dot: 'var(--blue)' },
+    { dash: '44 60', color: 'var(--red)', label: '高 · 深度推理', dot: 'var(--red)' },
+    { dash: '61 40', color: 'var(--red)', label: '极深 · 完整推演', dot: '#d73520' }
+  ];
+  document.getElementById('reasonSeg').addEventListener('click', e => {
+    const opt = e.target.closest('.reason-opt');
+    if (!opt) return;
+    const lvl = Number(opt.dataset.level);
+    document.querySelectorAll('.reason-opt').forEach(o => o.classList.toggle('active', o === opt));
+    reasonArc.setAttribute('stroke-dasharray', reasonMap[lvl].dash);
+    reasonArc.setAttribute('stroke', reasonMap[lvl].color);
+    reasonDot.style.background = reasonMap[lvl].dot;
+    reasonLabel.textContent = reasonMap[lvl].label;
+  });
+
+  // '+' Popover
+  function setPlus(open) {
+    plusPopover.classList.toggle('open', open);
+    plusBtn.classList.toggle('open', open);
+    if (open) setModelSheet(false);
+  }
+  plusBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setPlus(!plusPopover.classList.contains('open'));
+  });
+
+  // Timer toggle (Notice: NEVER expands the input capsule!)
+  const toggleTimerBtn = document.getElementById('toggleTimerBtn');
+  function setTimer(on) {
+    hasTimer = on;
+    toggleTimerBtn.classList.toggle('active', on);
+    toggleTimerBtn.textContent = on ? '关闭悬浮计时' : '开启悬浮计时（保持单行）';
+    plusTimerBadge.textContent = on ? '计时中' : '25 分钟';
+    updateLayout(false);
+  }
+  toggleTimerBtn.addEventListener('click', () => setTimer(!hasTimer));
+  document.getElementById('plusTimerRow').addEventListener('click', () => { setPlus(false); setTimer(!hasTimer); });
+  document.getElementById('clockBtn').addEventListener('click', () => setTimer(!hasTimer));
+  document.getElementById('timerStopBtn').addEventListener('click', () => setTimer(false));
+  document.getElementById('timerPauseBtn').addEventListener('click', () => {
+    timerPaused = !timerPaused;
+    timerPill.classList.toggle('paused', timerPaused);
+    document.getElementById('timerPauseBtn').innerHTML = timerPaused
+      ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+      : '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+  });
+  setInterval(() => {
+    if (!hasTimer || timerPaused) return;
+    timerSeconds = Math.max(0, timerSeconds - 1);
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const s = String(timerSeconds % 60).padStart(2, '0');
+    timerReadout.textContent = `${m}:${s}`;
+  }, 1000);
+
+  // Attach / Busy / Slow / Night toggles
+  document.getElementById('toggleAttachBtn').addEventListener('click', e => {
+    hasAttach = !hasAttach;
+    e.currentTarget.classList.toggle('active', hasAttach);
+    if (hasAttach) expanded = true;
+    updateLayout(true);
+  });
+  document.getElementById('toggleBusyBtn').addEventListener('click', e => {
+    isBusy = !isBusy;
+    e.currentTarget.classList.toggle('active', isBusy);
+    updateLayout(false);
+  });
+  document.getElementById('toggleSlowBtn').addEventListener('click', e => {
+    const slow = phone.classList.toggle('slow');
+    e.currentTarget.classList.toggle('active', slow);
+    if (autoLoopTimer) { stopAutoLoop(); autoLoopBtn.click(); }
+  });
+  document.getElementById('toggleNightBtn').addEventListener('click', e => {
+    const night = phone.classList.toggle('night');
+    e.currentTarget.classList.toggle('active', night);
+  });
+
+  // Live typing & tap-to-expand / tap-outside-to-collapse
+  input.addEventListener('focus', () => {
+    stopAutoLoop();
+    if (!expanded) setExpanded(true, false);
+  });
+  input.addEventListener('input', () => {
+    if (!expanded && input.value.length > 0) expanded = true;
+    updateLayout(false);
+  });
+  document.querySelector('.chat-scroll').addEventListener('click', () => {
+    setPlus(false);
+    setModelSheet(false);
+    if (expanded && !hasAttach && !input.value.trim()) {
+      input.blur();
+      setExpanded(false, false);
+    }
+  });
+  document.addEventListener('click', e => {
+    if (!plusPopover.contains(e.target) && !plusBtn.contains(e.target)) setPlus(false);
+    if (!modelSheet.contains(e.target) && !modelReasonBtn.contains(e.target) && e.target.id !== 'openModelSheetBtn') setModelSheet(false);
+  });
+
+  updateLayout(false);
+</script>
+</body>
+</html>

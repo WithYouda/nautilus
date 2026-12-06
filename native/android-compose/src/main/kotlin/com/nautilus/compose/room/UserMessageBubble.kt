@@ -12,9 +12,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.*
 import com.nautilus.compose.data.RoomMessage
 import com.nautilus.compose.theme.LocalNautilusColors
 import com.nautilus.compose.theme.LocalStudyReadingStyle
+import com.nautilus.compose.theme.LocalStudyRoomMaterial
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -43,26 +45,32 @@ private fun UserBubble(night: Boolean, modifier: Modifier, editing: Boolean = fa
                        interaction: Modifier = Modifier, content: @Composable (TextStyle) -> Unit) {
     val c = LocalNautilusColors.current
     val reading = LocalStudyReadingStyle.current
-    val shape = RoundedCornerShape(3.dp)
-    val shadowColor = if (night) Color(0x66000000) else Color(0x24162A40)
+    val material = LocalStudyRoomMaterial.current
+    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomEnd = 7.dp, bottomStart = 22.dp)
+    val aura = remember(material) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader {
+                // CSS 130deg is measured clockwise from the upward vertical.
+                val direction = Offset(.76604444f, .6427876f)
+                val half = direction * ((size.width * direction.x + size.height * direction.y) / 2f)
+                val middle = Offset(size.width / 2f, size.height / 2f)
+                return LinearGradientShader(middle - half, middle + half,
+                    listOf(material.auraWarm, material.auraMiddle, material.auraCool))
+            }
+        }
+    }
     Box(modifier.padding(end = userBubbleEndInset, bottom = 5.dp)
-        .drawBehind {
-            val offset = Offset(5.dp.toPx(), 5.dp.toPx())
-            // CSS 130deg is measured clockwise from the upward vertical.
-            val direction = Offset(.76604444f, .6427876f)
-            val radius = direction * ((size.width * direction.x + size.height * direction.y) / 2f)
-            val middle = center + offset
-            val gradient = Brush.linearGradient(
-                0f to if (night) Color(0x5CEF442D) else Color(0x29EF442D),
-                .52f to if (night) Color(0x567886C4) else Color(0x2E7886C4),
-                1f to if (night) Color(0x597CBAE8) else Color(0x3825557A),
-                start = middle - radius, end = middle + radius)
-            drawRoundRect(gradient, topLeft = offset, size = size, cornerRadius = CornerRadius(3.dp.toPx()))
-        }) {
-        Box(Modifier.graphicsLayer { this.shape = shape; shadowElevation = (6f + 8f * lift()).dp.toPx(); ambientShadowColor = shadowColor; spotShadowColor = shadowColor }
-            .background(if (night) Color(0xFF1C2A3C) else Color.White, shape)
-            .border(1.dp, if (editing) c.blue.copy(alpha = .45f) else if (night) Color.White.copy(alpha = .14f) else Color(0x1725557A), shape)
-            .then(interaction).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        .dropShadow(shape, Shadow(radius = 8.dp, brush = aura, offset = DpOffset(3.dp, 3.5.dp), alpha = .72f))
+        .dropShadow(shape, Shadow(radius = 16.dp, color = Color(0x0D182530), offset = DpOffset(0.dp, 4.dp)))) {
+        Box(Modifier.graphicsLayer {
+            this.shape = shape
+            shadowElevation = (8f * lift()).dp.toPx()
+            ambientShadowColor = if (night) Color.Black else material.auraCool
+            spotShadowColor = ambientShadowColor
+        }.background(material.bubbleBg, shape)
+            .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White.copy(alpha = .35f), offset = DpOffset(0.dp, 1.dp)))
+            .border(1.dp, if (editing) c.blue.copy(alpha = .45f) else material.bubbleBorder, shape)
+            .clip(shape).then(interaction).padding(horizontal = 16.dp, vertical = 11.dp)) {
             content(LocalTextStyle.current.copy(color = c.ink, fontFamily = reading.fontFamily,
                 fontSize = reading.sizeSp.sp, letterSpacing = reading.trackSp.sp,
                 lineHeight = (reading.sizeSp * reading.leading).sp))
@@ -82,7 +90,7 @@ internal fun UserMessageRow(message: RoomMessage, night: Boolean, lifted: Boolea
             reportBottom(it.positionInWindow().y + it.size.height)
         }, horizontalAlignment = Alignment.End) {
             if (editing == null) {
-                UserBubble(night, Modifier.widthIn(max = rowWidth * .84f)
+                UserBubble(night, Modifier.widthIn(max = rowWidth * .82f)
                     .onGloballyPositioned { origin = it.positionInWindow().y }.alpha(if (lifted) 0f else 1f),
                     interaction = Modifier.combinedClickable(onClick = {}, onLongClickLabel = "复制全文",
                         onLongClick = { copy(message.content) }, onDoubleClick = if (canLift) ({ awaken(origin) }) else null)) {
@@ -122,7 +130,7 @@ internal fun ImmersiveUserBubbleOverlay(message: RoomMessage, origin: Int, night
         }
         val bubbleLimit = (maxHeight - 100.dp).coerceAtLeast(0.dp)
         Column(Modifier.width(available), horizontalAlignment = userDockEdge) {
-            UserBubble(night, Modifier.align(Alignment.End).widthIn(max = available * .84f), lift = { lift.value }) {
+            UserBubble(night, Modifier.align(Alignment.End).widthIn(max = available * .82f), lift = { lift.value }) {
                 Box(Modifier.heightIn(max = bubbleLimit).verticalScroll(rememberScrollState())) {
                     SelectionContainer { Text(message.content, style = it) }
                 }

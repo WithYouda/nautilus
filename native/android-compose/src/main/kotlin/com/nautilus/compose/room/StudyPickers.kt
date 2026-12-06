@@ -42,7 +42,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun FloatingStudySheet(close: () -> Unit, fixedHeight: Boolean = false,
+@Composable internal fun FloatingStudySheet(close: () -> Unit,
     halfScreen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalNautilusColors.current
     ModalBottomSheet(onDismissRequest = close, dragHandle = null, containerColor = Color.Transparent,
@@ -50,7 +50,6 @@ import kotlinx.coroutines.coroutineScope
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val panelHeight = when {
                 halfScreen -> Modifier.heightIn(min = maxHeight * .42f, max = maxHeight * .62f)
-                fixedHeight -> Modifier.height(minOf(maxHeight * .75f, 720.dp))
                 else -> Modifier
             }
             Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).then(panelHeight)
@@ -58,69 +57,12 @@ import kotlinx.coroutines.coroutineScope
                 .padding(horizontal = 15.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.align(Alignment.CenterHorizontally).size(34.dp, 4.dp).background(c.line, CircleShape))
-                Column(if (fixedHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LocalToolError.current?.let { Text(it, color = c.red) }
                     content()
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun ReasoningSheet(config: JsonObject?,busy: Boolean,close: () -> Unit,select: (JsonObject,Boolean) -> Unit) {
-    val c = LocalNautilusColors.current
-    val cap = config?.obj("reasoning_capability")
-    val choices = remember(cap) { buildList {
-        if (cap?.stringOrNull("state") == "available") {
-            if (cap.stringOrNull("supports_off") == "true") add(fields("mode" to "off"))
-            add(fields("mode" to "default"))
-            if (cap.strings("efforts").isEmpty() && cap.stringOrNull("supports_on") == "true") add(fields("mode" to "on"))
-            for (effort in cap.strings("efforts")) add(fields("mode" to "effort","effort" to effort))
-        }
-    } }
-    var index by remember(config?.stringOrNull("provider_model_id"), choices) { mutableFloatStateOf(choices.indexOf(config?.obj("reasoning")).takeIf { it >= 0 }?.toFloat()
-        ?: choices.indexOfFirst { it.stringOrNull("mode") == "default" }.coerceAtLeast(0).toFloat()) }
-    var asDefault by remember { mutableStateOf(false) }
-    val enabled = !busy && config?.stringOrNull("provider_model_id") != null
-    FloatingStudySheet(close) {
-        if (choices.isNotEmpty()) {
-            val nearest = choices[index.roundToInt()]
-            val lower = index.toInt()
-            val fraction = index - lower
-            val progress = (reasoningLevel(choices[lower])*(1-fraction) + reasoningLevel(choices[ceil(index).toInt()])*fraction)/6f
-            fun label(item: JsonObject) = if (item.stringOrNull("mode") == "default") "自动" else reasoningLabel(item)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("思考强度", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-                    Text(label(nearest),fontSize = 31.sp,fontWeight = FontWeight.Bold,color = c.ink)
-                }
-                ReasoningRoute(progress)
-            }
-            if (choices.size > 1) Slider(index,{ index = it },enabled = enabled,valueRange = 0f..choices.lastIndex.toFloat(),
-                onValueChangeFinished = { index = index.roundToInt().toFloat(); select(choices[index.toInt()],asDefault) },
-                thumb = { Spacer(Modifier.size(22.dp).background(Color.White,CircleShape).border(2.dp,routeColor(progress),CircleShape)) },
-                track = { Box(Modifier.fillMaxWidth().height(5.dp).background(c.line,CircleShape)) {
-                    Spacer(Modifier.fillMaxWidth(index/choices.lastIndex).fillMaxHeight().background(routeColor(progress),CircleShape))
-                } })
-            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                choices.forEachIndexed { i,item ->
-                    Text(label(item),Modifier.clickable(enabled) { index = i.toFloat(); select(item,asDefault) }.padding(vertical = 5.dp),
-                        fontSize = 12.sp,color = if (item == nearest) c.red else c.muted)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("设为此模型默认值",Modifier.weight(1f),fontSize = 13.sp)
-                Switch(asDefault,{ asDefault = it },enabled = enabled)
-            }
-        } else Text("当前模型没有可调思考强度。",color = c.muted)
-        cap?.obj("budget")?.let { budget ->
-            var amount by remember { mutableStateOf(config.obj("reasoning")?.stringOrNull("budget_tokens") ?: budget["min"].asString) }
-            OutlinedTextField(amount,{ amount = it },label = { Text("自定义预算（Token）") },singleLine = true)
-            val n = amount.toIntOrNull(); val max = budget.stringOrNull("max")?.toIntOrNull() ?: Int.MAX_VALUE
-            TextButton({ select(fields("mode" to "budget").apply { addProperty("budget_tokens",n) },asDefault) },
-                enabled = enabled && n != null && n in budget["min"].asInt..max) { Text("应用预算") }
         }
     }
 }

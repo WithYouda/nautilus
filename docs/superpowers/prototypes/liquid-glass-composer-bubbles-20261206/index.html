@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · Apple 液态玻璃输入胶囊 · 双思考光效 · 静态白光 · 圆润气泡预览</title>
+<style>
+  :root {
+    --studio-bg: #e9eef4;
+    --studio-panel: rgba(255, 255, 255, 0.88);
+    --studio-ink: #16232e;
+    --studio-muted: #596f81;
+    --studio-line: rgba(24, 37, 48, 0.10);
+    --studio-accent: #25557a;
+    --studio-red: #d73520;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: var(--sans);
+    background:
+      radial-gradient(960px 600px at 10% 8%, rgba(37, 85, 122, 0.09), transparent 64%),
+      radial-gradient(760px 540px at 90% 90%, rgba(215, 53, 32, 0.055), transparent 64%),
+      var(--studio-bg);
+    color: var(--studio-ink);
+  }
+
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .workbench {
+    max-width: 1350px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: grid;
+    grid-template-columns: minmax(360px, 490px) 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .workbench { grid-template-columns: 1fr; padding: 14px; gap: 20px; }
+  }
+
+  .controls { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
+  @media (max-width: 980px) { .controls { position: static; } }
+
+  .panel-card {
+    background: var(--studio-panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--studio-line);
+    border-radius: 22px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(22, 35, 46, 0.05);
+  }
+
+  .eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.05em; color: var(--studio-accent); margin-bottom: 4px; }
+  h1 { margin: 0 0 6px; font-size: 19px; line-height: 1.3; font-weight: 700; }
+  .lead-note { margin: 0; font-size: 12.5px; line-height: 1.58; color: var(--studio-muted); }
+
+  .section-label {
+    font-size: 12px; font-weight: 650; color: var(--studio-muted);
+    margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctrl-pill {
+    border: 1px solid rgba(24, 37, 48, 0.11);
+    background: rgba(255, 255, 255, 0.86);
+    color: var(--studio-ink); border-radius: 999px;
+    padding: 6px 11px; font-size: 12.1px; font-weight: 550;
+    cursor: pointer; transition: all 150ms ease; font-family: inherit;
+  }
+  .ctrl-pill:hover { border-color: rgba(37, 85, 122, 0.36); background: #fff; }
+  .ctrl-pill.active { background: var(--studio-accent); color: #fff; border-color: var(--studio-accent); }
+  .ctrl-pill.red.active { background: var(--studio-red); border-color: var(--studio-red); }
+
+  .choice-list { display: flex; flex-direction: column; gap: 6px; }
+  .choice-btn {
+    width: 100%; text-align: left;
+    border: 1px solid rgba(24, 37, 48, 0.09);
+    background: rgba(255, 255, 255, 0.76);
+    border-radius: 14px; padding: 8.5px 12px;
+    cursor: pointer; font-family: inherit; color: var(--studio-ink);
+    transition: all 160ms cubic-bezier(0.19, 1, 0.22, 1);
+    display: flex; flex-direction: column; gap: 2.5px;
+  }
+  .choice-btn:hover { background: #fff; border-color: rgba(37, 85, 122, 0.28); }
+  .choice-btn.active {
+    background: #fff; border-color: var(--studio-accent);
+    box-shadow: 0 5px 16px rgba(37, 85, 122, 0.11), inset 0 0 0 1px rgba(37, 85, 122, 0.14);
+  }
+  .c-head { display: flex; align-items: center; gap: 7px; }
+  .c-badge {
+    height: 19px; padding: 0 7px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.8px; font-weight: 700;
+    background: rgba(37, 85, 122, 0.10); color: var(--studio-accent);
+  }
+  .choice-btn.active .c-badge { background: var(--studio-accent); color: #fff; }
+  .c-title { font-size: 13.2px; font-weight: 650; flex: 1; }
+  .c-tag {
+    font-size: 10.5px; padding: 1.5px 7px; border-radius: 999px;
+    background: rgba(215, 53, 32, 0.10); color: var(--studio-red); font-weight: 600;
+  }
+  .c-desc { font-size: 11.7px; line-height: 1.45; color: var(--studio-muted); }
+
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cta-btn {
+    border: 0; border-radius: 13px; padding: 9px 10px;
+    font-size: 12.5px; font-weight: 650; cursor: pointer; font-family: inherit;
+    background: var(--studio-accent); color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 85, 122, 0.20);
+  }
+  .cta-btn.alt {
+    background: rgba(255, 255, 255, 0.92); color: var(--studio-accent);
+    border: 1px solid rgba(37, 85, 122, 0.22); box-shadow: none;
+  }
+  .cta-btn.active { background: var(--studio-red); color: #fff; border-color: var(--studio-red); }
+
+  /* ================================================================
+     RIGHT STAGE: XIAOMI 13 PHONE SHELL
+     ================================================================ */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+  .phone-shell {
+    width: 393px; height: 852px; border-radius: 50px; padding: 10px;
+    background: linear-gradient(155deg, #27313d 0%, #111720 48%, #202a36 100%);
+    box-shadow:
+      0 32px 72px rgba(15, 23, 34, 0.25),
+      0 8px 20px rgba(15, 23, 34, 0.12),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    position: relative; flex-shrink: 0;
+  }
+
+  .phone-screen {
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --ink: #182530;
+    --ink-secondary: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --blue: #25557a;
+    --red: #d73520;
+    --pale: rgba(37, 85, 122, 0.09);
+    --send-bg: #203445;
+    --header-fade: linear-gradient(to bottom, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.78) 65%, rgba(255,255,255,0) 100%);
+    --ease-m2: cubic-bezier(0.19, 1, 0.22, 1);
+    --dur-m2: 420ms;
+
+    /* Dynamic Static Light Color Tokens (S1-S5) */
+    --static-halo-1: rgba(255, 255, 255, 0.92);
+    --static-halo-2: rgba(235, 244, 255, 0.65);
+    --static-rim: rgba(255, 255, 255, 0.96);
+    --static-wash: rgba(255, 255, 255, 0.34);
+    --glass-fill: rgba(255, 255, 255, 0.22);
+    --glass-stroke: rgba(255, 255, 255, 0.78);
+    --glass-outer-stroke: rgba(24, 37, 48, 0.10);
+
+    width: 100%; height: 100%; border-radius: 42px; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    position: relative; display: flex; flex-direction: column;
+    transition: background 240ms ease, color 240ms ease;
+  }
+
+  .phone-screen.night {
+    --bg: #0e1621;
+    --surface: #152030;
+    --card: #172333;
+    --ink: #eef3f8;
+    --ink-secondary: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.13);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --pale: rgba(143, 198, 235, 0.14);
+    --send-bg: #66a3d2;
+    --header-fade: linear-gradient(to bottom, rgba(14,22,33,0.94) 0%, rgba(14,22,33,0.78) 65%, rgba(14,22,33,0) 100%);
+
+    --static-halo-1: rgba(255, 255, 255, 0.42);
+    --static-halo-2: rgba(210, 232, 255, 0.22);
+    --static-rim: rgba(255, 255, 255, 0.56);
+    --static-wash: rgba(255, 255, 255, 0.14);
+    --glass-fill: rgba(26, 40, 58, 0.28);
+    --glass-stroke: rgba(255, 255, 255, 0.28);
+    --glass-outer-stroke: rgba(255, 255, 255, 0.12);
+  }
+
+  /* ================================================================
+     STATIC AMBIENT LIGHT PRESETS (Active whenever NOT thinking!)
+     S1: 纯白冷玉光 | S2: 冰蓝晨雾光 | S3: 暖纸柔烛光 | S4: 虹彩折光 | S5: 呼吸白光
+     ================================================================ */
+  .phone-screen[data-static="S2"] {
+    --static-halo-1: rgba(114, 186, 240, 0.48);
+    --static-halo-2: rgba(168, 214, 250, 0.36);
+    --static-rim: rgba(145, 206, 255, 0.90);
+    --static-wash: rgba(185, 224, 255, 0.24);
+  }
+  .phone-screen.night[data-static="S2"] {
+    --static-halo-1: rgba(124, 196, 248, 0.42);
+    --static-halo-2: rgba(88, 162, 228, 0.22);
+    --static-rim: rgba(143, 198, 235, 0.65);
+    --static-wash: rgba(120, 192, 245, 0.16);
+  }
+
+  .phone-screen[data-static="S3"] {
+    --static-halo-1: rgba(246, 214, 174, 0.54);
+    --static-halo-2: rgba(255, 236, 212, 0.40);
+    --static-rim: rgba(255, 232, 202, 0.94);
+    --static-wash: rgba(255, 238, 215, 0.26);
+  }
+  .phone-screen.night[data-static="S3"] {
+    --static-halo-1: rgba(245, 196, 144, 0.34);
+    --static-halo-2: rgba(238, 176, 128, 0.18);
+    --static-rim: rgba(252, 214, 174, 0.54);
+    --static-wash: rgba(245, 196, 144, 0.14);
+  }
+
+  .phone-screen[data-static="S4"] {
+    --static-halo-1: rgba(120, 190, 255, 0.40);
+    --static-halo-2: rgba(244, 146, 134, 0.34);
+    --static-rim: rgba(255, 255, 255, 0.94);
+    --static-wash: rgba(246, 240, 255, 0.24);
+  }
+  .phone-screen.night[data-static="S4"] {
+    --static-halo-1: rgba(110, 184, 255, 0.36);
+    --static-halo-2: rgba(250, 138, 124, 0.28);
+    --static-rim: rgba(255, 255, 255, 0.52);
+    --static-wash: rgba(200, 192, 255, 0.14);
+  }
+
+  /* ================================================================
+     TOP BAR (Liquid Glass Top Timer T1 + Sidebar Button + Scroll Fade)
+     ================================================================ */
+  .status-layer {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 28;
+    padding: 12px 22px 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    background: linear-gradient(to bottom, var(--bg) 68%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .room-top {
+    position: absolute; top: 32px; left: 0; right: 0; z-index: 25;
+    padding: 4px 14px 12px;
+    transform: translateY(0); opacity: 1;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    pointer-events: none;
+  }
+  .phone-screen.header-hidden .room-top { transform: translateY(-118%); opacity: 0; }
+
+  .room-header { display: flex; align-items: center; justify-content: space-between; height: 42px; pointer-events: auto; }
+  .hdr-btn {
+    width: 38px; height: 38px; border-radius: 999px; border: 0;
+    background: var(--glass-fill);
+    backdrop-filter: blur(10px) saturate(1.6);
+    -webkit-backdrop-filter: blur(10px) saturate(1.6);
+    box-shadow: inset 0 1px 0 var(--glass-stroke), 0 4px 14px rgba(15, 23, 34, 0.08);
+    color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  .top-timer-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 13px; border-radius: 999px;
+    background: var(--glass-fill);
+    backdrop-filter: blur(12px) saturate(1.7);
+    -webkit-backdrop-filter: blur(12px) saturate(1.7);
+    border: 1px solid var(--glass-outer-stroke);
+    box-shadow: inset 0 1px 0 var(--glass-stroke), 0 6px 18px rgba(15, 23, 34, 0.09);
+    font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--blue);
+    position: relative; overflow: hidden;
+  }
+  .top-timer-dot {
+    width: 7px; height: 7px; border-radius: 999px; background: var(--blue);
+    box-shadow: 0 0 0 3px rgba(37, 85, 122, 0.16);
+  }
+  .top-timer-bar {
+    position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
+    background: var(--line); border-radius: 999px; overflow: hidden;
+  }
+  .top-timer-bar i { display: block; width: 62%; height: 100%; background: linear-gradient(90deg, var(--blue), var(--red)); }
+
+  /* ================================================================
+     SCROLLABLE CONTENT STREAM (Flows DIRECTLY under the Liquid Glass!)
+     ================================================================ */
+  .chat-scroll {
+    flex: 1; overflow-y: auto; padding: 88px 18px 140px;
+    display: flex; flex-direction: column; gap: 18px;
+    position: relative; z-index: 1;
+  }
+
+  /* ================================================================
+     ROUNDED USER MESSAGE BUBBLES (3 Refined Soft Variants: U1 / U2 / U3)
+     ================================================================ */
+  .user-msg-wrap { align-self: flex-end; position: relative; max-width: 82%; }
+
+  /* U1 (Recommended): Soft 22px pill-rounded bubble + diffused concentric warm-cool aura halo */
+  .user-msg-aura {
+    position: absolute; inset: 3px -2px -4px 4px;
+    border-radius: 22px 22px 8px 22px;
+    background: linear-gradient(130deg, rgba(215, 53, 32, 0.22), rgba(145, 134, 198, 0.24), rgba(37, 85, 122, 0.28));
+    filter: blur(8px);
+    opacity: 0.72;
+    z-index: 0;
+    transition: all 240ms ease;
+  }
+  .phone-screen.night .user-msg-aura {
+    background: linear-gradient(130deg, rgba(255, 138, 118, 0.28), rgba(155, 146, 214, 0.26), rgba(143, 198, 235, 0.30));
+    opacity: 0.65;
+  }
+
+  .user-msg {
+    position: relative; z-index: 1;
+    font-family: var(--serif); font-size: 15.5px; line-height: 1.65; color: var(--ink);
+    padding: 11px 16px;
+    transition: all 240ms var(--ease-m2);
+  }
+
+  /* U1 styling */
+  .phone-screen[data-bubble="U1"] .user-msg {
+    background: #ffffff;
+    border-radius: 22px 22px 7px 22px;
+    border: 1px solid rgba(37, 85, 122, 0.11);
+    box-shadow: 0 4px 16px rgba(24, 37, 48, 0.05), inset 0 1px 0 rgba(255,255,255,0.95);
+  }
+  .phone-screen.night[data-bubble="U1"] .user-msg {
+    background: #1b2a3d;
+    border-color: rgba(143, 198, 235, 0.16);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  /* U2: Pure symmetrical 24px soft cloud pill (Zero backplate, serene) */
+  .phone-screen[data-bubble="U2"] .user-msg-aura { opacity: 0; }
+  .phone-screen[data-bubble="U2"] .user-msg {
+    background: #f1f5f9;
+    border-radius: 24px;
+    border: 1px solid rgba(37, 85, 122, 0.07);
+    box-shadow: 0 2px 8px rgba(24, 37, 48, 0.03);
+  }
+  .phone-screen.night[data-bubble="U2"] .user-msg {
+    background: #1b293b;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* U3: Soft Liquid-Porcelain Tinted Bubble (22px symmetrical + subtle inner top specular) */
+  .phone-screen[data-bubble="U3"] .user-msg-aura { opacity: 0; }
+  .phone-screen[data-bubble="U3"] .user-msg {
+    background: linear-gradient(145deg, rgba(244, 249, 254, 0.94), rgba(253, 246, 244, 0.90));
+    border-radius: 24px 24px 10px 24px;
+    border: 1px solid rgba(37, 85, 122, 0.13);
+    box-shadow: 0 5px 18px rgba(37, 85, 122, 0.07), inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+  }
+  .phone-screen.night[data-bubble="U3"] .user-msg {
+    background: linear-gradient(145deg, rgba(31, 49, 71, 0.92), rgba(40, 36, 54, 0.88));
+    border-color: rgba(143, 198, 235, 0.20);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  /* AI Message Prose + Rich Visual Cards (So you clearly see refraction & light-on-text!) */
+  .ai-msg { font-family: var(--serif); font-size: 15.5px; line-height: 1.78; display: flex; flex-direction: column; gap: 11px; }
+  .ai-msg p { margin: 0; }
+  .ai-quote { border-left: 3px solid var(--blue); padding-left: 11px; }
+
+  .rich-card {
+    border-radius: 18px;
+    padding: 14px 15px;
+    background: linear-gradient(135deg, #1b3d5d 0%, #2c5b82 48%, #a63d35 100%);
+    color: #ffffff;
+    font-family: var(--sans);
+    box-shadow: 0 8px 22px rgba(24, 37, 48, 0.12);
+  }
+  .rich-card-tag { font-size: 11px; letter-spacing: 0.06em; opacity: 0.82; margin-bottom: 5px; }
+  .rich-card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .rich-card-body { font-size: 12.8px; line-height: 1.55; opacity: 0.92; }
+
+  .code-sample {
+    border-radius: 14px; padding: 11px 13px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.6; color: var(--ink);
+  }
+  .code-kw { color: var(--blue); font-weight: 600; }
+  .code-str { color: var(--red); }
+
+  /* ================================================================
+     APPLE LIQUID GLASS COMPOSER DOCK (NO OPAQUE WALL BLOCKING CONTENT!)
+     Text & cards flow DIRECTLY under the glass + light halo!
+     ================================================================ */
+  .composer-dock {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 18px 12px 14px;
+    /* Whisper-light bottom edge only below the pill — NEVER blocks text behind the glass! */
+    background: linear-gradient(to top, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.0) 36%);
+    pointer-events: none;
+  }
+  .phone-screen.night .composer-dock {
+    background: linear-gradient(to top, rgba(14,22,33,0.52) 0%, rgba(14,22,33,0.0) 36%);
+  }
+
+  .composer-stack { position: relative; pointer-events: auto; }
+  .capsule-frame { position: relative; }
+
+  /* ================================================================
+     OUTER LIGHT HALO LAYER (Casts real light onto the background text!)
+     Interacts visually with scrolling prose & dark cards underneath!
+     ================================================================ */
+  .ambient-back-aura {
+    position: absolute;
+    inset: -14px -10px -12px -10px;
+    border-radius: 40px;
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity 360ms ease, filter 360ms ease;
+  }
+
+  /* 1. STATIC IDLE LIGHT AURA (Default: Pure White Crystal Light, customizable S1-S5) */
+  .static-aura {
+    position: absolute; inset: 4px 2px;
+    border-radius: 36px;
+    background:
+      radial-gradient(ellipse 85% 95% at 50% 50%, var(--static-halo-1) 0%, var(--static-halo-2) 48%, transparent 78%);
+    filter: blur(14px);
+    opacity: 0.92;
+    transition: opacity 340ms ease, background 340ms ease;
+  }
+  .phone-screen[data-static="S4"] .static-aura {
+    background:
+      radial-gradient(ellipse 56% 90% at 24% 48%, var(--static-halo-1) 0%, transparent 72%),
+      radial-gradient(ellipse 56% 90% at 76% 52%, var(--static-halo-2) 0%, transparent 72%);
+  }
+  .phone-screen[data-static="S5"] .static-aura {
+    animation: pearlBreathe 4.8s ease-in-out infinite;
+  }
+  @keyframes pearlBreathe {
+    0%, 100% { opacity: 0.62; transform: scale(0.985); }
+    50% { opacity: 1; transform: scale(1.025); }
+  }
+  .phone-screen.is-thinking .static-aura { opacity: 0.15; }
+
+  /* 2. THINKING OUTER AURA — G3 FULL-ENVELOPE PRISM (Top + Sides + Bottom, NOT sunken!) */
+  .think-aura-g3 {
+    position: absolute; inset: -4px -4px;
+    border-radius: 38px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 380ms ease;
+    filter: blur(18px);
+  }
+  .phone-screen.is-thinking[data-think="G3"] .think-aura-g3 { opacity: 1; }
+
+  .g3-blob {
+    position: absolute; border-radius: 999px;
+    animation: g3Orbit 6.4s ease-in-out infinite alternate;
+  }
+  /* Distributed across TOP-LEFT, TOP-RIGHT, BOTTOM-LEFT, BOTTOM-RIGHT so whole pill glows evenly! */
+  .g3-blob.b1 { top: -6px; left: 6%; width: 46%; height: 64%; background: rgba(74, 168, 255, 0.56); }
+  .g3-blob.b2 { top: -8px; right: 6%; width: 44%; height: 62%; background: rgba(250, 122, 108, 0.52); animation-delay: -2.1s; }
+  .g3-blob.b3 { bottom: -6px; left: 18%; width: 44%; height: 62%; background: rgba(164, 144, 246, 0.48); animation-delay: -3.7s; }
+  .g3-blob.b4 { bottom: -6px; right: 16%; width: 42%; height: 60%; background: rgba(102, 206, 255, 0.46); animation-delay: -4.9s; }
+  @keyframes g3Orbit {
+    0% { transform: translate(-10px, -4px) scale(0.94); }
+    50% { transform: translate(8px, 4px) scale(1.07); }
+    100% { transform: translate(12px, -3px) scale(0.98); }
+  }
+
+  /* 3. THINKING OUTER AURA — G1 OUTER PERIMETER FLOWING RIBBON (Hollow 3px ring around clear glass!) */
+  .think-ring-g1 {
+    position: absolute;
+    inset: -3px;
+    padding: 3px;
+    border-radius: 30px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0;
+    transition: opacity 320ms ease, border-radius var(--dur-m2) var(--ease-m2);
+    overflow: hidden;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .phone-screen.is-expanded .think-ring-g1 { border-radius: 29px; }
+  .phone-screen.is-thinking[data-think="G1"] .think-ring-g1 { opacity: 1; }
+
+  /* Soft outer bloom cast onto underlying text by G1 orbiting beam (also hollow ring so center stays crystal glass!) */
+  .think-ring-g1-bloom {
+    position: absolute;
+    inset: -8px;
+    padding: 12px;
+    border-radius: 38px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    filter: blur(13px);
+    overflow: hidden;
+    transition: opacity 340ms ease;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .phone-screen.is-thinking[data-think="G1"] .think-ring-g1-bloom { opacity: 0.92; }
+
+  .g1-spinner {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 440px; height: 440px;
+    margin-left: -220px; margin-top: -220px;
+    background: conic-gradient(
+      from 0deg,
+      rgba(88, 175, 255, 0.08) 0deg,
+      rgba(88, 175, 255, 0.96) 56deg,
+      rgba(255, 255, 255, 1.0) 88deg,
+      rgba(164, 144, 246, 0.65) 128deg,
+      rgba(250, 128, 114, 0.08) 180deg,
+      rgba(250, 128, 114, 0.96) 236deg,
+      rgba(255, 255, 255, 1.0) 268deg,
+      rgba(88, 175, 255, 0.45) 316deg,
+      rgba(88, 175, 255, 0.08) 360deg
+    );
+    animation: g1Spin 3.0s linear infinite;
+  }
+  @keyframes g1Spin { to { transform: rotate(360deg); } }
+
+  /* Mask center of G1 sharp ring so only a crisp 3px glowing glass rim wraps OUTSIDE the capsule */
+  .think-ring-g1::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 27.5px;
+    background: transparent;
+  }
+
+  /* ================================================================
+     AUTHENTIC APPLE LIQUID GLASS CAPSULE BODY
+     Uses REAL SVG displacement-map optical edge lensing + low-haze crystal clarity
+     + chromatic specular meniscus + scroll-reactive top glint!
+     ================================================================ */
+  .liquid-capsule {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    min-height: 54px;
+    border-radius: 27px;
+    /* TRUE CLEAR LIQUID GLASS: low opacity fill + real optical lens filter + saturate! */
+    background: var(--glass-fill);
+    backdrop-filter: url(#liquidGlassLens) blur(3.5px) saturate(1.85) brightness(1.03);
+    -webkit-backdrop-filter: blur(10px) saturate(1.85) brightness(1.03);
+    border: 1px solid var(--glass-outer-stroke);
+    box-shadow:
+      /* Multi-layer Apple Liquid Glass Bevel Specular Meniscus */
+      inset 0 1.5px 1.2px var(--static-rim),
+      inset 0 -1.5px 2px rgba(255, 255, 255, 0.48),
+      inset 1.5px 0 1.5px rgba(255, 255, 255, 0.56),
+      inset -1.5px 0 1.5px rgba(255, 255, 255, 0.46),
+      /* Crisp glass depth shadow */
+      0 10px 28px rgba(15, 23, 34, 0.11),
+      0 2px 6px rgba(15, 23, 34, 0.06);
+    overflow: hidden;
+    transition:
+      border-radius var(--dur-m2) var(--ease-m2),
+      box-shadow 320ms ease,
+      background 280ms ease;
+  }
+
+  .phone-screen.night .liquid-capsule {
+    backdrop-filter: url(#liquidGlassLens) blur(4.5px) saturate(1.75) brightness(1.12);
+    -webkit-backdrop-filter: blur(12px) saturate(1.75) brightness(1.12);
+    box-shadow:
+      inset 0 1.5px 1.2px var(--static-rim),
+      inset 0 -1.2px 1.5px rgba(143, 198, 235, 0.24),
+      inset 1.2px 0 1.5px rgba(255, 255, 255, 0.22),
+      inset -1.2px 0 1.5px rgba(255, 255, 255, 0.18),
+      0 14px 36px rgba(0, 0, 0, 0.48);
+  }
+
+  /* Optical Glass Curvature Sheen + Luminous Wash (Lights up background text through the glass!) */
+  .glass-optics {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    /* Top curved glass reflection + subtle lower caustic + luminous background-light wash */
+    background:
+      radial-gradient(120% 65% at var(--glint-x, 34%) 0%, var(--static-rim) 0%, var(--static-wash) 34%, transparent 66%),
+      linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.06) 38%, rgba(255,255,255,0.02) 68%, rgba(255,255,255,0.28) 100%);
+    transition: opacity 260ms ease;
+  }
+  .phone-screen.night .glass-optics {
+    background:
+      radial-gradient(120% 65% at var(--glint-x, 34%) 0%, rgba(255,255,255,0.28) 0%, var(--static-wash) 36%, transparent 68%),
+      linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.02) 40%, rgba(143,198,235,0.03) 72%, rgba(255,255,255,0.12) 100%);
+  }
+
+  /* Inner FULL-ENVELOPE G3 Caustic Wash (Lights TOP + SIDES + BOTTOM evenly inside the glass!) */
+  .inner-g3-prism {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: 1; opacity: 0;
+    transition: opacity 340ms ease;
+    background:
+      radial-gradient(85% 90% at 18% 18%, rgba(88, 175, 255, 0.34), transparent 62%),
+      radial-gradient(85% 90% at 84% 20%, rgba(250, 128, 114, 0.32), transparent 62%),
+      radial-gradient(80% 90% at 52% 92%, rgba(168, 150, 248, 0.30), transparent 65%);
+    mix-blend-mode: screen;
+  }
+  .phone-screen:not(.night) .inner-g3-prism { mix-blend-mode: normal; opacity: 0; }
+  .phone-screen.is-thinking[data-think="G3"] .inner-g3-prism { opacity: 1; }
+
+  /* Inner G1 crisp glass rim edge reflection */
+  .inner-g1-rim {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: 2; opacity: 0;
+    transition: opacity 280ms ease;
+    box-shadow:
+      inset 0 0 16px rgba(110, 186, 255, 0.28),
+      inset 0 0 6px rgba(255, 255, 255, 0.65);
+  }
+  .phone-screen.is-thinking[data-think="G1"] .inner-g1-rim { opacity: 1; }
+
+  /* Chromatic glass edge highlight for S4 */
+  .s4-chromatic-rim {
+    position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; z-index: 2; opacity: 0;
+    box-shadow:
+      inset 2px 1px 4px rgba(102, 186, 255, 0.45),
+      inset -2px -1px 4px rgba(248, 136, 124, 0.42);
+    transition: opacity 260ms ease;
+  }
+  .phone-screen[data-static="S4"]:not(.is-thinking) .s4-chromatic-rim { opacity: 1; }
+
+  /* Inner M2 Fluid Controls Stage */
+  .capsule-stage {
+    position: relative; z-index: 4; width: 100%; height: 54px;
+    transition: height var(--dur-m2) var(--ease-m2);
+  }
+
+  .input-slot {
+    position: absolute; top: 15px; left: 52px; right: 134px;
+    transition: top var(--dur-m2) var(--ease-m2), left var(--dur-m2) var(--ease-m2), right var(--dur-m2) var(--ease-m2);
+  }
+  .phone-screen.is-expanded .input-slot { top: 12px; left: 16px; right: 16px; }
+  .morph-input {
+    width: 100%; border: 0; outline: none; background: transparent;
+    color: var(--ink); font-family: var(--sans); font-size: 15.5px; line-height: 23px;
+    font-weight: 500;
+    resize: none; padding: 0; margin: 0; height: 24px; max-height: 112px; display: block;
+    text-shadow: 0 1px 6px rgba(255, 255, 255, 0.72);
+  }
+  .phone-screen.night .morph-input { text-shadow: 0 1px 6px rgba(10, 16, 24, 0.75); }
+  .morph-input::placeholder { color: var(--ink-secondary); opacity: 0.76; }
+  .phone-screen:not(.is-expanded) .morph-input { height: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .btn-orb {
+    position: absolute; bottom: 9px; width: 36px; height: 36px;
+    border-radius: 999px; border: 0; padding: 0; background: transparent; color: var(--blue);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: left var(--dur-m2) var(--ease-m2), transform var(--dur-m2) var(--ease-m2), opacity 220ms ease, background 180ms ease;
+  }
+  .btn-orb.pale {
+    background: rgba(255, 255, 255, 0.56);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 4px rgba(24, 37, 48, 0.06);
+  }
+  .phone-screen.night .btn-orb.pale {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .orb-plus { left: 9px; }
+  .orb-model-reason { left: 221px; }
+  .phone-screen.is-expanded .orb-model-reason { left: 51px; }
+  .orb-clock {
+    left: 91px; width: 34px; height: 34px; bottom: 10px;
+    opacity: 0; pointer-events: none; transform: scale(0.76) translateX(-8px);
+  }
+  .phone-screen.is-expanded .orb-clock { opacity: 1; pointer-events: auto; transform: scale(1) translateX(0); transition-delay: 55ms; }
+  .orb-mic { right: 50px; width: 34px; height: 34px; bottom: 10px; }
+  .orb-send {
+    right: 9px; background: var(--send-bg); color: #ffffff;
+    box-shadow: 0 3px 10px rgba(24, 37, 48, 0.22);
+  }
+  .orb-send.dim { opacity: 0.62; }
+  .reason-ring-svg { position: absolute; inset: 0; width: 36px; height: 36px; pointer-events: none; }
+
+  .home-indicator {
+    width: 128px; height: 4.5px; border-radius: 999px;
+    background: var(--ink); opacity: 0.24; margin: 10px auto 0;
+  }
+
+  .stage-caption {
+    width: 393px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.2px; color: var(--studio-muted); padding: 0 8px;
+  }
+  .stage-caption strong { color: var(--studio-ink); }
+</style>
+</head>
+<body>
+
+<!-- Procedural SVG Liquid Glass Optical Refraction Filter (Real Capsule Bevel Displacement Map!) -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <filter id="liquidGlassLens" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+      <feImage id="lensMapImage" x="0%" y="0%" width="100%" height="100%" preserveAspectRatio="none" result="lensMap" href="" />
+      <feDisplacementMap in="SourceGraphic" in2="lensMap" scale="16" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+
+<main class="workbench">
+  <aside class="controls">
+    <div class="panel-card">
+      <div class="eyebrow">Apple Liquid Glass 光学折射 + 全周光效 + 圆润气泡</div>
+      <h1>真·液态玻璃胶囊、静态/思考双光效与圆润气泡</h1>
+      <p class="lead-note">参照 Apple WWDC25 Liquid Glass 光学原理：去掉不透明白雾遮挡，让<strong>正文/色块直接从玻璃胶囊背后流过</strong>；曲面边缘产生真实<strong>光学折射形变 + 随滚动流动的高光</strong>，光晕同时向外照亮背后文字。</p>
+    </div>
+
+    <div class="panel-card" style="display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <div class="section-label">
+          <span>1. 思考态双光效（全周覆盖，不再沉底）</span>
+        </div>
+        <div class="pill-row" id="thinkPills">
+          <button class="ctrl-pill active" data-mode="idle">非思考（静态光效）</button>
+          <button class="ctrl-pill red" data-mode="G3">思考 · 全周棱镜流彩 (G3)</button>
+          <button class="ctrl-pill red" data-mode="G1">思考 · 外围环绕流光刃 (G1)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">
+          <span>2. 静态默认光效（非思考时可自定义）</span>
+        </div>
+        <div class="pill-row" id="staticPills">
+          <button class="ctrl-pill active" data-static="S1">S1 纯白冷玉光（默认）</button>
+          <button class="ctrl-pill" data-static="S2">S2 冰蓝晨雾光</button>
+          <button class="ctrl-pill" data-static="S3">S3 暖纸柔烛光</button>
+          <button class="ctrl-pill" data-static="S4">S4 红蓝虹彩折光</button>
+          <button class="ctrl-pill" data-static="S5">S5 呼吸珍珠白光</button>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        <button class="cta-btn" id="autoScrollBtn">自动滚动看玻璃折射与光效</button>
+        <button class="cta-btn alt" id="toggleNightBtn">切换 夜间 / 日间</button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label">
+        <span>3. 配套圆润用户气泡（告别旧版 3dp 尖角）</span>
+      </div>
+      <div class="choice-list" id="bubbleList">
+        <button class="choice-btn active" data-bubble="U1">
+          <div class="c-head">
+            <span class="c-badge">U1</span>
+            <span class="c-title">柔圆主卡 + 柔雾红蓝托影</span>
+            <span class="c-tag">推荐</span>
+          </div>
+          <div class="c-desc">22dp 大圆角（右下角微收 7dp 对话弧尾），把旧版锐利偏置底板柔化成淡淡同心红蓝弥散光影，保留学海无涯辨识度又彻底柔和。</div>
+        </button>
+
+        <button class="choice-btn" data-bubble="U2">
+          <div class="c-head">
+            <span class="c-badge">U2</span>
+            <span class="c-title">全对称纯净云泡（24dp）</span>
+          </div>
+          <div class="c-desc">去掉一切背影装饰，纯对称 24dp 浅雾云朵气泡，零视觉负担，最克制耐看。</div>
+        </button>
+
+        <button class="choice-btn" data-bubble="U3">
+          <div class="c-head">
+            <span class="c-badge">U3</span>
+            <span class="c-title">微光瓷釉柔彩气泡</span>
+          </div>
+          <div class="c-desc">极淡的冷蓝→暖瓷渐变底色 + 顶部微高光边，和底栏液态玻璃质感轻度呼应、又不抢正文主次。</div>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="phone-shell">
+      <div class="phone-screen" id="phone" data-static="S1" data-think="G3" data-bubble="U1">
+        <div class="status-layer">
+          <span>12:43</span>
+          <span>5G · 88%</span>
+        </div>
+
+        <header class="room-top">
+          <div class="room-header">
+            <button class="hdr-btn" title="左侧导航">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
+            </button>
+            <div class="top-timer-pill">
+              <span class="top-timer-dot"></span>
+              <span>14:32</span>
+              <span class="top-timer-bar"><i></i></span>
+            </div>
+            <button class="hdr-btn" title="更多操作">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Rich Scrollable Stream: scroll text & colored cards RIGHT BEHIND the Liquid Glass capsule! -->
+        <div class="chat-scroll no-scrollbar" id="chatScroll">
+          <div class="user-msg-wrap">
+            <div class="user-msg-aura"></div>
+            <div class="user-msg">把输入胶囊做成真正的 Apple 液态玻璃，顺便把我的消息气泡也改圆润一点</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>现在你直接<strong>上下滑动这一页</strong>（或者点左侧「自动滚动看玻璃折射与光效」），仔细盯住底部输入胶囊的<strong>上下边缘和内透区域</strong>：</p>
+            <div class="ai-quote">
+              当黑字、粗体字和下面的深蓝朱红卡片滚到胶囊背后时，玻璃边缘会像真正的曲面透镜一样把笔画微微折射弯曲，同时胶囊四周的纯白光（或思考态的全周 G3 / 外围 G1 光环）会直接柔和照亮贴近它的文字。
+            </div>
+          </article>
+
+          <div class="rich-card">
+            <div class="rich-card-tag">OPTICAL REFRACTION TEST · 滚到玻璃胶囊背后看折射</div>
+            <div class="rich-card-title">液态玻璃边缘透镜 · 曲面折光与色散高光</div>
+            <div class="rich-card-body">把这张红蓝渐变卡片缓缓滑进底部输入胶囊背后，可以最直观地看到中心清晰可读、四周曲面玻璃边带真实折射与白光晕染的层次感。</div>
+          </div>
+
+          <div class="user-msg-wrap">
+            <div class="user-msg-aura"></div>
+            <div class="user-msg">静态纯白光和两种思考光效（全周流彩 / 外围流光刃）对比一下</div>
+          </div>
+
+          <article class="ai-msg">
+            <p>1. <strong>非思考态默认纯白冷玉光（S1）</strong>：整圈纯净白光沿着液态玻璃曲面轻柔发散，支持自定义成冰蓝晨雾、暖纸柔烛、红蓝虹彩或呼吸白光。</p>
+            <p>2. <strong>思考态 G3（全周棱镜流彩）</strong>：不再只沉在底边，蓝、紫、朱红三股柔光环绕整个胶囊的<strong>顶部、两侧与底缘</strong>，同时向外晕染照亮背后文字。</p>
+            <p>3. <strong>思考态 G1（外围环绕流光刃）</strong>：两道高光彗星光带沿圆角胶囊<strong>外围 360° 丝滑巡航</strong>，同步在背后正文上投出流动的柔和光晕。</p>
+          </article>
+
+          <div class="code-sample">
+            <span class="code-kw">val</span> liquidGlass = Modifier<br/>
+            &nbsp;&nbsp;.refractionLens(bevelDp = <span class="code-str">14.dp</span>, radius = <span class="code-str">27.dp</span>)<br/>
+            &nbsp;&nbsp;.ambientLight(mode = <span class="code-str">"PureWhite"</span>)<br/>
+            &nbsp;&nbsp;.thinkingAura(style = <span class="code-str">"G1 | G3"</span>)
+          </div>
+
+          <article class="ai-msg">
+            <p>在深睡阶段，大脑会以慢波的形式把白天的经历重新“播放”一遍，<strong>海马体里的临时记录被逐步转移到新皮层</strong>，转成更稳定的长期记忆。因此熬夜之后的记忆效果会明显变差，<strong>并不是因为你不努力，而是搬运环节被删掉了</strong>。</p>
+            <p>鹦鹉螺属于头足纲，和章鱼、乌贼是近亲，但它在五亿年间外形几乎没有大变，因此常被称为“<strong>活化石</strong>”。它靠壳内一系列气室调节浮力，白天潜伏在数百米深处，<strong>夜间才上浮到浅水区</strong>。</p>
+          </article>
+        </div>
+
+        <!-- TRUE APPLE LIQUID GLASS COMPOSER -->
+        <div class="composer-dock">
+          <div class="composer-stack">
+            <div class="capsule-frame">
+            <!-- Outer Optical Halo (Illuminates background text behind & around the glass!) -->
+            <div class="ambient-back-aura">
+              <div class="static-aura"></div>
+              <div class="think-aura-g3">
+                <div class="g3-blob b1"></div>
+                <div class="g3-blob b2"></div>
+                <div class="g3-blob b3"></div>
+                <div class="g3-blob b4"></div>
+              </div>
+              <div class="think-ring-g1-bloom"><div class="g1-spinner"></div></div>
+            </div>
+
+            <!-- G1 Crisp Outer Perimeter Flowing Ribbon -->
+            <div class="think-ring-g1"><div class="g1-spinner"></div></div>
+
+            <!-- The True Liquid Glass Capsule -->
+            <div class="liquid-capsule" id="capsule">
+              <div class="glass-optics" id="glassOptics"></div>
+              <div class="inner-g3-prism"></div>
+              <div class="inner-g1-rim"></div>
+              <div class="s4-chromatic-rim"></div>
+
+              <div class="capsule-stage" id="capsuleStage">
+                <div class="input-slot">
+                  <textarea class="morph-input no-scrollbar" id="morphInput" rows="1" placeholder="输入消息"></textarea>
+                </div>
+                <button class="btn-orb pale orb-plus" title="更多工具">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                </button>
+                <button class="btn-orb orb-model-reason" title="模型与思考强度">
+                  <svg class="reason-ring-svg" viewBox="0 0 36 36" fill="none">
+                    <circle cx="18" cy="18" r="15.5" stroke="var(--line)" stroke-width="1.8" stroke-dasharray="61 37" stroke-linecap="round" transform="rotate(145 18 18)"/>
+                    <circle cx="18" cy="18" r="15.5" stroke="var(--red)" stroke-width="1.9" stroke-dasharray="46 60" stroke-linecap="round" transform="rotate(145 18 18)"/>
+                  </svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"/>
+                  </svg>
+                </button>
+                <button class="btn-orb orb-clock" title="学习计时">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+                </button>
+                <button class="btn-orb pale orb-mic" title="语音输入">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+                <button class="btn-orb orb-send dim" id="sendBtn" title="发送">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                </button>
+              </div>
+            </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-caption">
+      <span>光效状态：<strong id="captionLight">静态 · S1 纯白冷玉光</strong></span>
+      <span id="captionBubble">气泡：U1 柔圆+柔雾托影</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  // 1. Generate a REAL 2D Capsule Bevel Optical Normal Map for SVG feDisplacementMap!
+  // Center of the pill is flat (R=128, G=128 -> zero distortion so UI stays razor crisp);
+  // Curved outer meniscus bends rays smoothly like real Apple iOS 26 Liquid Glass!
+  (function buildLiquidLensMap() {
+    const w = 348, h = 64, r = 27, bevel = 16;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const hw = w / 2, hh = h / 2;
+    const bx = hw - r, by = hh - r;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const px = x - hw, py = y - hh;
+        const qx = Math.abs(px) - bx;
+        const qy = Math.abs(py) - by;
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const sdf = Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r; // <= 0 inside capsule
+        let nx = 0, ny = 0;
+        if (sdf <= 0 && sdf > -bevel) {
+          // Smooth convex meniscus slope increasing toward glass rim
+          const t = 1 - (-sdf / bevel); // 0 at inner bevel, 1 at outer edge
+          const curve = Math.sin(t * Math.PI * 0.5) * t;
+          // Approximate outward gradient of rounded-box SDF
+          let gx = 0, gy = 0;
+          if (ox > 0 || oy > 0) {
+            const len = Math.hypot(ox, oy) || 1;
+            gx = (ox / len) * Math.sign(px);
+            gy = (oy / len) * Math.sign(py);
+          } else if (qx > qy) {
+            gx = Math.sign(px);
+          } else {
+            gy = Math.sign(py);
+          }
+          nx = -gx * curve;
+          ny = -gy * curve;
+        }
+        const i = (y * w + x) * 4;
+        d[i]     = Math.round(128 + nx * 124);
+        d[i + 1] = Math.round(128 + ny * 124);
+        d[i + 2] = 128;
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    document.getElementById('lensMapImage').setAttribute('href', c.toDataURL('image/png'));
+  })();
+
+  const phone = document.getElementById('phone');
+  const chatScroll = document.getElementById('chatScroll');
+  const capsule = document.getElementById('capsule');
+  const stage = document.getElementById('capsuleStage');
+  const input = document.getElementById('morphInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const glassOptics = document.getElementById('glassOptics');
+  const captionLight = document.getElementById('captionLight');
+  const captionBubble = document.getElementById('captionBubble');
+
+  const staticNames = {
+    S1: 'S1 纯白冷玉光',
+    S2: 'S2 冰蓝晨雾光',
+    S3: 'S3 暖纸柔烛光',
+    S4: 'S4 红蓝虹彩折光',
+    S5: 'S5 呼吸珍珠白光'
+  };
+  const bubbleNames = {
+    U1: '气泡：U1 柔圆+柔雾托影',
+    U2: '气泡：U2 全对称纯净云泡',
+    U3: '气泡：U3 微光瓷釉柔彩'
+  };
+
+  let thinkMode = 'idle';
+  let staticMode = 'S1';
+  let expanded = false;
+  let autoScrolling = false;
+  let scrollRaf = 0;
+
+  const SEND_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>';
+  const STOP_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+
+  function syncLightCaption() {
+    if (thinkMode === 'G3') captionLight.textContent = '思考态 · 全周棱镜流彩 (G3)';
+    else if (thinkMode === 'G1') captionLight.textContent = '思考态 · 外围环绕流光刃 (G1)';
+    else captionLight.textContent = '静态 · ' + staticNames[staticMode];
+
+    const isThinking = thinkMode !== 'idle';
+    phone.classList.toggle('is-thinking', isThinking);
+    if (isThinking) phone.setAttribute('data-think', thinkMode);
+    sendBtn.innerHTML = isThinking ? STOP_SVG : SEND_SVG;
+    sendBtn.classList.toggle('dim', !isThinking && input.value.trim().length === 0);
+  }
+
+  document.getElementById('thinkPills').addEventListener('click', e => {
+    const btn = e.target.closest('.ctrl-pill');
+    if (!btn) return;
+    thinkMode = btn.dataset.mode;
+    document.querySelectorAll('#thinkPills .ctrl-pill').forEach(b => b.classList.toggle('active', b === btn));
+    syncLightCaption();
+  });
+
+  document.getElementById('staticPills').addEventListener('click', e => {
+    const btn = e.target.closest('.ctrl-pill');
+    if (!btn) return;
+    staticMode = btn.dataset.static;
+    phone.setAttribute('data-static', staticMode);
+    document.querySelectorAll('#staticPills .ctrl-pill').forEach(b => b.classList.toggle('active', b === btn));
+    // Switch back to idle so user immediately sees their selected static light!
+    if (thinkMode !== 'idle') {
+      thinkMode = 'idle';
+      document.querySelectorAll('#thinkPills .ctrl-pill').forEach(b => b.classList.toggle('active', b.dataset.mode === 'idle'));
+    }
+    syncLightCaption();
+  });
+
+  document.getElementById('bubbleList').addEventListener('click', e => {
+    const btn = e.target.closest('.choice-btn');
+    if (!btn) return;
+    const b = btn.dataset.bubble;
+    phone.setAttribute('data-bubble', b);
+    document.querySelectorAll('#bubbleList .choice-btn').forEach(x => x.classList.toggle('active', x === btn));
+    captionBubble.textContent = bubbleNames[b];
+  });
+
+  document.getElementById('toggleNightBtn').addEventListener('click', e => {
+    const on = phone.classList.toggle('night');
+    e.currentTarget.classList.toggle('active', on);
+  });
+
+  // Scroll-reactive specular glint & top bar fade
+  let lastSt = 0, acc = 0;
+  chatScroll.addEventListener('scroll', () => {
+    const st = chatScroll.scrollTop;
+    const ratio = st / Math.max(1, chatScroll.scrollHeight - chatScroll.clientHeight);
+    // Subtle specular glint shifts horizontally across the glass meniscus as content scrolls!
+    glassOptics.style.setProperty('--glint-x', (24 + Math.sin(ratio * Math.PI * 3) * 28 + 18) + '%');
+
+    const diff = st - lastSt; lastSt = st;
+    if (st <= 14) { phone.classList.remove('header-hidden'); acc = 0; return; }
+    if ((diff > 0 && acc < 0) || (diff < 0 && acc > 0)) acc = 0;
+    acc += diff;
+    if (acc > 22) phone.classList.add('header-hidden');
+    else if (acc < -22) phone.classList.remove('header-hidden');
+  });
+
+  // Auto smooth scroll demo so user can sit back and watch text & colorful card refract through the Liquid Glass!
+  const autoScrollBtn = document.getElementById('autoScrollBtn');
+  let dir = 1;
+  function stepScroll() {
+    if (!autoScrolling) return;
+    const max = chatScroll.scrollHeight - chatScroll.clientHeight;
+    chatScroll.scrollTop += dir * 1.1;
+    if (chatScroll.scrollTop >= max - 2) dir = -1;
+    else if (chatScroll.scrollTop <= 2) dir = 1;
+    scrollRaf = requestAnimationFrame(stepScroll);
+  }
+  autoScrollBtn.addEventListener('click', () => {
+    autoScrolling = !autoScrolling;
+    autoScrollBtn.classList.toggle('active', autoScrolling);
+    autoScrollBtn.textContent = autoScrolling ? '停止滚动演示' : '自动滚动看玻璃折射与光效';
+    if (autoScrolling) { cancelAnimationFrame(scrollRaf); stepScroll(); }
+    else cancelAnimationFrame(scrollRaf);
+  });
+
+  // M2 Composer expand / collapse
+  function updateComposer() {
+    phone.classList.toggle('is-expanded', expanded);
+    if (!expanded) {
+      stage.style.height = '54px';
+      capsule.style.borderRadius = '27px';
+    } else {
+      input.style.height = '24px';
+      const th = Math.min(112, Math.max(24, input.scrollHeight));
+      input.style.height = th + 'px';
+      stage.style.height = Math.max(94, 12 + th + 54) + 'px';
+      capsule.style.borderRadius = '26px';
+    }
+    syncLightCaption();
+  }
+  input.addEventListener('focus', () => { expanded = true; updateComposer(); });
+  input.addEventListener('input', () => { expanded = true; updateComposer(); });
+  chatScroll.addEventListener('click', () => {
+    if (expanded && !input.value.trim()) { input.blur(); expanded = false; updateComposer(); }
+  });
+
+  // Start scrolled slightly so the rich red-blue card sits right behind the Liquid Glass capsule on first glance!
+  requestAnimationFrame(() => {
+    chatScroll.scrollTop = 96;
+  });
+  syncLightCaption();
+</script>
+</body>
+</html>

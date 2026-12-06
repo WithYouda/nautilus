@@ -2,7 +2,13 @@ package com.nautilus.compose.room
 
 import android.os.SystemClock
 import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import com.nautilus.compose.home.reducedMotion
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -117,20 +123,53 @@ internal class RoomClock(
     return RoomClock(state,seconds.toLong().coerceAtLeast(0),state != null && !busy && pending == null,error,::retry,::change)
 }
 
-@Composable internal fun ClockToolbar(clock: RoomClock, open: () -> Unit) {
-    val status = clock.reading?.status
-    if (status == null) CompactAction(StudyIcons.Clock3,"学习计时",iconSize = 20.dp,action = open)
-    else {
-        val paused = status == "paused"
-        CompactAction(if (paused) StudyIcons.Play else StudyIcons.Pause,if (paused) "继续计时" else "暂停计时",clock.enabled,18.dp) {
-            clock.change(if (paused) "resume" else "pause",null)
+internal fun showRoomTimer(status: String?, hidden: Boolean) = !hidden && (status == "running" || status == "paused")
+
+@Composable internal fun TopRoomTimer(clock: RoomClock, haze: HazeState, expanded: Boolean,
+                                     visible: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalNautilusColors.current
+    val reduce = reducedMotion()
+    val paused = clock.reading?.status == "paused"
+    val pulse = if (!paused && visible && !reduce) rememberInfiniteTransition(label = "计时指示").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1050, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "呼吸") else null
+    val s = clock.seconds
+    val time = if (s < 3600) "%02d:%02d".format(Locale.ROOT, s/60, s%60)
+        else "%02d:%02d:%02d".format(Locale.ROOT, s/3600, s/60%60, s%60)
+    Box(modifier.height(32.dp).headerGlass(haze)) {
+        Row(Modifier.fillMaxHeight().clickable(enabled = visible, onClickLabel = "计时控制", onClick = toggle)
+            .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.size(7.dp).graphicsLayer {
+                val t = pulse?.value ?: 0f
+                scaleX = 1f + .24f*t
+                scaleY = scaleX
+                alpha = 1f - .3f*t
+            }.background(if (paused) c.muted else c.blue, CircleShape))
+            Text(time, color = c.blue, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                style = TextStyle(fontFeatureSettings = "tnum"))
+            AnimatedVisibility(expanded, enter = expandHorizontally(tween(if (reduce) 0 else 360, easing = roomSilk)) + fadeIn(),
+                exit = shrinkHorizontally(tween(if (reduce) 0 else 360, easing = roomSilk)) + fadeOut()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(c.blue.copy(alpha = .10f))
+                        .clickable(clock.enabled && visible) { clock.change(if (paused) "resume" else "pause", null) },
+                        contentAlignment = Alignment.Center) {
+                        Icon(if (paused) StudyIcons.Play else StudyIcons.Pause, if (paused) "继续计时" else "暂停计时",
+                            Modifier.size(12.dp), tint = c.blue)
+                    }
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(c.red.copy(alpha = .11f))
+                        .clickable(clock.enabled && visible) { clock.change("finish", null) }, contentAlignment = Alignment.Center) {
+                        Icon(StudyIcons.SquareFilled, "结束计时", Modifier.size(10.dp), tint = c.red)
+                    }
+                }
+            }
         }
-        CompactAction(StudyIcons.Square,"结束计时",clock.enabled,15.dp) { clock.change("finish",null) }
-        val s = clock.seconds
-        val time = if (s < 3600) "%02d:%02d".format(Locale.ROOT,s/60,s%60)
-            else "%02d:%02d:%02d".format(Locale.ROOT,s/3600,s/60%60,s%60)
-        Text(time,Modifier.clickable(onClick = open), style = TextStyle(fontFeatureSettings = "tnum"),fontSize = 12.sp,
-            color = if (paused) Color(0xFF8B9DA7) else LocalNautilusColors.current.blue)
+        clock.reading?.durationSeconds?.takeIf { it > 0 }?.let { duration ->
+            Box(Modifier.matchParentSize().padding(horizontal = 10.dp), contentAlignment = Alignment.BottomStart) {
+                Spacer(Modifier.fillMaxWidth().height(2.dp).background(c.blue.copy(alpha = .10f)))
+                Spacer(Modifier.fillMaxWidth((1f - s.toFloat()/duration).coerceIn(0f,1f)).height(2.dp)
+                    .background(Brush.horizontalGradient(listOf(c.blue, c.red)), CircleShape))
+            }
+        }
     }
 }
 
