@@ -2,6 +2,13 @@
 
 每条记录说明作者看到的问题、应避免的做法、下次怎样做，以及怎样看出已经改好。同类纠正更新原条目，可复用规则同步到仓库根目录的 [AGENTS.md](../../AGENTS.md)。
 
+## 2026-12-06 · v104 真机冷启动偏慢且首页可见后立即点击仍卡「学习服务正在启动」
+
+- **作者反馈**　打开软件加载时间太长，且即使启动动画播完看到主页后立刻点击，仍需反应/等待一段时间才能进去。
+- **根因与避免**　① 迁往原生 Jetpack Compose 后，[ComposeHostBridge.kt](../../native/android-runtime/src/main/kotlin/com/nautilus/pythonprobe/ComposeHostBridge.kt) 将 Cookie 仅保存在内存且 [LocalAppActivity.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LocalAppActivity.java) 直到整个 Python/FastAPI 启动完成（`1,175ms`）+ 串行 `GET /api/auth/status` 后才把 `ready` 翻为 `true`，完全绕开了已有的 Route B `NativeGatewayServer` + `NativeFastApi`（`1–3ms` 即就绪）；同时 [NautilusRootApp.kt](../../native/android-compose/src/main/kotlin/com/nautilus/compose/NautilusRootApp.kt) 在 `ready == false` 时仅弹「学习服务正在启动」并丢弃点击；② [warm_projection.py](../../backend/app/warm_projection.py) 与 [NativeFastApi.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/NativeFastApi.java) 仍停留在旧前端路径 `/api/learning/home/conversations`，漏掉了 Compose 学习室实际请求的 `/api/learning/home/conversation-hub`、`/api/learning/verifications` 与 `/api/profiles`；③ [local_home_theme.xml](../../native/android-runtime/src/main/res/values-v31/local_home_theme.xml) 的 `windowSplashScreenAnimationDuration` 设为 `1000ms`，[ComposeHostBridge.kt](../../native/android-runtime/src/main/kotlin/com/nautilus/pythonprobe/ComposeHostBridge.kt) 在挂 `ComposeView` 前多等了一轮帧提交，[LocalRuntimeService.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LocalRuntimeService.java) 沿用旧 WebView 时代的 `THREAD_PRIORITY_BACKGROUND` 把 `Python.start()` 压到小核、又在 `t=0ms` 启动 Node.js 争抢冷启 CPU。
+- **应做**　① 用 AndroidKeyStore AES-GCM 封装 `sessionSealed`（登出/切档/导入强制清除、冷启实时核验 SQLite `sessions.revoked_at IS NULL`）让 Compose 在 `onCreate` 入口即接入 `NativeGatewayServer` + `NativeFastApi`，`ui-ready-fast` 早于首页揭示完成，Python 附着后原地静默升级 Cookie 不递增 `generation`、不中断页面，并在 `NautilusRootApp` 保留 `pendingAction` 兜底不吞点击；② 新增 Compose 页面首屏 GET 接口时同步覆盖 `warm_projection.py` 与 `NativeFastApi.java`；③ 启动关键路径禁止把 `Python.start()` 降为 `THREAD_PRIORITY_BACKGROUND` 或在 `t=0ms` 提前拉起 Node.js 争抢 CPU。
+- **验收**　小米 13 真机 `am force-stop` 确认旧 PID 消失后冷启：`Displayed +200ms`、`ui-ready-fast ~135ms`、`home-revealed ~165ms`，首页首帧 `继续 →` 即亮，冷启 `400ms`（远早于 Python 附着）立即实点学习室/计划/学习库/设置/继续学习全部瞬开真实数据、零「学习服务正在启动」提示。
+
 ## 2026-12-04 · v96 真机 6 项体验反馈：重新生成置顶、内置生图提示词时机、生成中切模调档、选图上传提速、原版联网搜索还原与红色手掌停止提示
 
 - **作者反馈**　① 重新生成回答时应像新问题一样把对应用户气泡重新置顶到视口顶部；② Astra 6.2 调用生图工具时点开抽屉在生成期间不显示提示词、要等图片生成后才显示，而 DeepSeek 无此问题；③ 回答尚未停止时不能切换模型和思考强度（老毛病须彻底修掉）；④ 点击拍照/图片/文件加载偏慢且输入框顶部弹出进度条，排查原因并提速；⑤ 联网搜索弹窗被过度简陋化，须恢复原版精工界面；⑥ 「生成已停止。」太丑，改为红色字体居中显示并在文字左侧配红色手掌图标。

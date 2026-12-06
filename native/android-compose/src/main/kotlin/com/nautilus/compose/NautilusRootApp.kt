@@ -94,7 +94,16 @@ fun NautilusRootApp(
     }
     val ready = runtimeReady && session.origin.isNotBlank() && session.ownerId != null
     var showRuntimeStatus by remember { mutableStateOf(false) }
-    LaunchedEffect(ready) { if (ready) showRuntimeStatus = false }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(ready) {
+        if (ready) {
+            showRuntimeStatus = false
+            pendingAction?.let { pending ->
+                pendingAction = null
+                pending()
+            }
+        }
+    }
 
     val identity = remember(host) { HomeIdentity(session) }
     val uiEpoch = identity.epoch + if (resetHomeIdentity(identity.previous, session)) 1 else 0
@@ -122,7 +131,10 @@ fun NautilusRootApp(
                 }
 
                 fun withRuntime(action: () -> Unit) {
-                    if (ready) action() else showRuntimeStatus = true
+                    if (ready) action() else {
+                        pendingAction = action
+                        showRuntimeStatus = true
+                    }
                 }
                 fun openRoom(id: String?, title: String?, scope: String, target: String?, new: Boolean) {
                     withRuntime {

@@ -25,9 +25,11 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import java.lang.ref.WeakReference;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Android lifecycle, permissions and private service binding for the native workspace. */
@@ -88,15 +90,69 @@ public class LocalAppActivity extends ComponentActivity {
         voice = new NativeVoiceInput(this, event -> host.voiceEvent(event));
         host = new ComposeHostBridge(this, night);
         current = new WeakReference<>(this);
-        host.mount();
-        replies = new Messenger(new Handler(Looper.getMainLooper(), this::onReply));
-        if (!getPackageName().equals("com.nautilus.pythonprobe")) {
-            background.execute(() -> LocalRuntimeService.warmupHarness(getApplicationContext(), launchStartedMs));
+
+        boolean useGateway = !getPackageName().equals("com.nautilus.pythonprobe");
+        boolean legacyPending = LegacyBrowserState.hasPendingMigration(this);
+        if (useGateway && !legacyPending) {
+            // Kick off Chaquopy + local_runtime boot immediately without waiting for bindService IPC.
+            LocalRuntimeService.prewarm(getApplicationContext(), launchStartedMs);
         }
+        // Start fast-boot gateway + authenticated Home snapshot prefetch in parallel BEFORE Compose mounts.
+        CompletableFuture<String> prefetchedSnapshot = startFastBootPrefetch(useGateway && !legacyPending);
+
+        host.mount(prefetchedSnapshot);
+        replies = new Messenger(new Handler(Looper.getMainLooper(), this::onReply));
         // Existing remote-host installations may have drafts requiring the one-time isolated archive.
         // Its callback runs immediately when no archive is pending; ordinary launches never start a renderer.
         legacy = new LegacyBrowserState(this);
         preserveThenConnect();
+    }
+
+    private CompletableFuture<String> startFastBootPrefetch(boolean allowFastAuth) {
+        CompletableFuture<String> future = new CompletableFuture<>();
+        android.content.Context app = getApplicationContext();
+        long startedAt = launchStartedMs;
+        background.execute(() -> {
+            String snapshotJson = null;
+            try {
+                if (allowFastAuth) {
+                    String origin = LocalRuntimeService.ensureGateway(app);
+                    String sealed = app.getSharedPreferences("home-access", MODE_PRIVATE).getString("sessionSealed", "");
+                    String token = ProtectedCredentials.unwrapText(sealed);
+                    if (token != null && !token.isEmpty()) {
+                        String cookie = "nautilus_session=" + token;
+                        NativeFastApi.FastBootResult fast = new NativeFastApi(app).readFastBoot(cookie);
+                        if (fast != null) {
+                            snapshotJson = fast.bootJson;
+                            LocalRuntimeService.recordHostTime("fast-boot-ready", SystemClock.elapsedRealtime() - startedAt);
+                            main.post(() -> {
+                                if (live()) host.bindFastBoot(origin, cookie, fast.profileId, fast.ownerId);
+                            });
+                        }
+                    }
+                }
+                if (snapshotJson == null) {
+                    HomeReadModel home = HomeReadModel.read(app);
+                    if (home != null) {
+                        HomeReadModel.Statistics week = home.week;
+                        snapshotJson = new JSONObject()
+                            .put("teacher", home.teacher).put("timezone", home.timezone)
+                            .put("todaySummary", home.todaySummary).put("todayTitle", home.todayTitle)
+                            .put("resumeSummary", home.resumeSummary).put("teacherSummary", home.teacherSummary)
+                            .put("week", new JSONObject().put("first", week.first).put("last", week.last)
+                                .put("seconds", week.seconds).put("days", week.days)
+                                .put("bins", new JSONArray(week.bins))
+                                .put("segments", new JSONArray(week.segments)))
+                            .toString();
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Cold-start fallback stays silent; live binding resolves full home data.
+            } finally {
+                future.complete(snapshotJson);
+            }
+        });
+        return future;
     }
 
     private void preserveThenConnect() {
@@ -211,7 +267,9 @@ public class LocalAppActivity extends ComponentActivity {
             if (result.containsKey("error")) throw new IllegalStateException();
             JSONObject launch = new JSONObject(result.getString("launch"));
             authenticating = true;
-            host.bindLaunch(launch.getString("origin"), launch.getString("cookie"));
+            String profileId = launch.isNull("profile_id") ? null : launch.optString("profile_id", null);
+            String ownerId = launch.isNull("owner_id") ? null : launch.optString("owner_id", null);
+            host.bindLaunch(launch.getString("origin"), launch.getString("cookie"), profileId, ownerId);
             if (!launch.isNull("notice")) Toast.makeText(this, launch.getString("notice"), Toast.LENGTH_LONG).show();
         } catch (Exception failure) { sessionFailed(); }
         return true;
@@ -279,10 +337,27 @@ public class LocalAppActivity extends ComponentActivity {
     }
 
     void rememberHomeSession(String cookie) {
+        String token = homeSessionToken(cookie);
         String hash = homeSessionHash(cookie);
         android.content.SharedPreferences.Editor edit = getSharedPreferences("home-access", MODE_PRIVATE).edit();
-        if (hash.isEmpty()) edit.remove("sessionHash"); else edit.putString("sessionHash", hash);
+        if (hash.isEmpty()) {
+            edit.remove("sessionHash").remove("sessionSealed");
+        } else {
+            edit.putString("sessionHash", hash);
+            String sealed = ProtectedCredentials.wrapText(token);
+            if (!sealed.isEmpty()) edit.putString("sessionSealed", sealed);
+            else edit.remove("sessionSealed");
+        }
         edit.apply();
+    }
+
+    private static String homeSessionToken(String cookies) {
+        if (cookies == null) return "";
+        for (String item : cookies.split(";")) {
+            String pair = item.trim();
+            if (pair.startsWith("nautilus_session=")) return pair.substring("nautilus_session=".length()).trim();
+        }
+        return "";
     }
 
     private static String homeSessionHash(String cookies) {

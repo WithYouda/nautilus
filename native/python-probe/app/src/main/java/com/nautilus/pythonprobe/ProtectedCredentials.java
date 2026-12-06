@@ -17,18 +17,52 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** Host-only key wrapping. No WebView JavaScript interface exposes this class. */
 final class ProtectedCredentials {
-    static synchronized byte[] load(File directory) throws Exception {
-        KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
-        String alias = "nautilus.local-runtime.credentials";
-        File wrapped = new File(directory, "android-master.enc"), legacy = new File(directory, "master.key");
-        if (!store.containsAlias(alias)) {
-            if (wrapped.exists()) throw new IllegalStateException("本机凭据密钥不可用。");
+    private static final String ALIAS = "nautilus.local-runtime.credentials";
+
+    private static SecretKey getOrCreateKey(boolean allowCreate) throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (!store.containsAlias(ALIAS)) {
+            if (!allowCreate) throw new IllegalStateException("本机凭据密钥不可用。");
             KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
-            generator.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            generator.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
             generator.generateKey();
         }
-        SecretKey key = (SecretKey) store.getKey(alias, null);
+        return (SecretKey) store.getKey(ALIAS, null);
+    }
+
+    static synchronized String wrapText(String plaintext) {
+        if (plaintext == null || plaintext.isEmpty()) return "";
+        try {
+            SecretKey key = getOrCreateKey(true);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key);
+            byte[] encrypted = cipher.doFinal(plaintext.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            byte[] iv = cipher.getIV();
+            byte[] combined = new byte[iv.length + encrypted.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
+            return Base64.encodeToString(combined, Base64.NO_WRAP);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    static synchronized String unwrapText(String wrappedBase64) {
+        if (wrappedBase64 == null || wrappedBase64.isEmpty()) return "";
+        try {
+            SecretKey key = getOrCreateKey(false);
+            byte[] raw = decrypt(key, Base64.decode(wrappedBase64, Base64.NO_WRAP));
+            return new String(raw, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    static synchronized byte[] load(File directory) throws Exception {
+        File wrapped = new File(directory, "android-master.enc"), legacy = new File(directory, "master.key");
+        SecretKey key = getOrCreateKey(!wrapped.exists());
         byte[] raw;
         if (wrapped.exists()) raw = decrypt(key, Files.readAllBytes(wrapped.toPath()));
         else {

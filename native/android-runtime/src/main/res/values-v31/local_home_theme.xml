@@ -5,7 +5,7 @@
         <item name="android:windowDisablePreview">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/nautilus_splash_c4</item>
-        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenAnimationDuration">250</item>
     </style>
     <style name="LocalHomeLaunch" parent="LocalHomeBase">
         <!-- Retain the launcher until the first data-backed frame; the content itself is opaque. -->
@@ -16,7 +16,7 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/nautilus_splash_c4</item>
         <item name="android:windowSplashScreenBackground">@android:color/white</item>
-        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenAnimationDuration">250</item>
     </style>
     <style name="LocalWorkspaceNight" parent="LocalWorkspace">
         <item name="android:windowBackground">#0F1722</item>

@@ -26,8 +26,10 @@ MAX_ENTRY_BYTES = 512 * 1024
 
 EXACT_CACHEABLE = frozenset({
     "/api/preferences",
+    "/api/profiles",
     "/api/learning/home/overview",
     "/api/learning/home/conversations",
+    "/api/learning/home/conversation-hub",
     "/api/learning/coach",
     "/api/learning/coach/reminders",
     "/api/learning/coach/reminders/settings",
@@ -35,6 +37,7 @@ EXACT_CACHEABLE = frozenset({
     "/api/learning/coach/settings",
     "/api/learning/state",
     "/api/learning/records",
+    "/api/learning/verifications",
     "/api/learning/delayed-follow-ups",
     "/api/materials/library",
     "/api/ai/provider",
@@ -301,6 +304,7 @@ class WarmProjection:
                 return None
 
         prefs = capture("/api/preferences", lambda: state.preferences.get(owner))
+        capture("/api/profiles", lambda: state.profiles.listing())
         tz = None
         if isinstance(prefs, dict):
             tz = prefs.get("statistics_timezone")
@@ -324,6 +328,8 @@ class WarmProjection:
                 )
         capture("/api/learning/home/overview", lambda: home_router.overview(fake_req, timezone=default_tz, identity=identity))
         hub = capture("/api/learning/home/conversations", lambda: home_router.conversations(fake_req, identity=identity))
+        from .conversation_hub import Hub
+        capture("/api/learning/home/conversation-hub", lambda: Hub(state, identity).list())
         capture("/api/learning/coach?scope=global", lambda: state.background_coach.view(identity, "global", None))
         capture("/api/learning/coach", lambda: state.background_coach.view(identity, "global", None))
         capture("/api/learning/coach/settings", lambda: state.background_coach.get_settings(identity))
@@ -348,6 +354,7 @@ class WarmProjection:
 
         records_svc = LearningRecords(state.verification)
         records = capture("/api/learning/records", lambda: records_svc.list(identity))
+        capture("/api/learning/verifications", lambda: state.verification.list(identity))
         if isinstance(records, list):
             for item in records[:10]:
                 did = item.get("id")

@@ -106,12 +106,14 @@ def _authorize_active(state):
         if (state is None or state is not _state or state.get('stopping') or 'error' in state
                 or not state['ready'].is_set() or not state['thread'].is_alive()):
             raise RuntimeError('本机服务暂时无法授权。')
-        session, _ = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
+        session, identity = state['application'].state.auth.authorize(state['application'].state.auth.runtime_access_token)
         cookie = f"{state['settings'].cookie_name}={session}; Path=/; HttpOnly; SameSite=Strict"
         return json.dumps({
             'origin': state['origin'],
             'backend_port': state.get('backend_port', 0),
             'cookie': cookie,
+            'profile_id': state.get('profile_id', 'default'),
+            'owner_id': identity['id'],
             'notice': state.pop('notice', None),
         })
 

@@ -435,6 +435,46 @@ final class NativeFastApi {
         }
     }
 
+    static final class FastBootResult {
+        final String profileId;
+        final String ownerId;
+        final String bootJson;
+        FastBootResult(String profileId, String ownerId, String bootJson) {
+            this.profileId = profileId;
+            this.ownerId = ownerId;
+            this.bootJson = bootJson;
+        }
+    }
+
+    /**
+     * Authenticate the saved fast-boot session cookie in one read-only SQLite pass and
+     * build the complete non-secret Home snapshot (overview with resolved=true, stats,
+     * preferences, coach) so Compose can become interactive before Python finishes booting.
+     */
+    FastBootResult readFastBoot(String cookieHeader) {
+        try {
+            if (cookieHeader == null || !cookieHeader.contains("nautilus_session=")) return null;
+            File base = context.getFilesDir().getCanonicalFile();
+            File root = HomeReadModel.resolveWorkspace(base);
+            if (root == null) return null;
+            File mainFile = child(root, "nautilus.sqlite3");
+            File learningFile = child(root, "learning.sqlite3");
+            if (!mainFile.isFile() || !learningFile.isFile()) return null;
+            if (!dbReady(root, mainFile) || !dbReady(root, learningFile)) return null;
+            String profileId = HomeReadModel.activeProfileId(base);
+
+            try (SQLiteDatabase main = openReadOnly(mainFile)) {
+                JSONObject identity = authenticate(main, cookieHeader);
+                if (identity == null) return null;
+                String owner = identity.getString("id");
+                String bootJson = buildBootPayloadFor(root, mainFile, learningFile, main, identity, owner);
+                return new FastBootResult(profileId, owner, bootJson);
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /**
      * Build a strictly non-secret initial home bootstrap JSON payload for direct
      * inline injection into index.html during cold boot, eliminating sequential
@@ -457,68 +497,73 @@ final class NativeFastApi {
                 JSONObject identity = authenticate(main, cookieHeader);
                 if (identity == null) return null;
                 String owner = identity.getString("id");
-                File credDir = child(root, "runtime/credentials");
-
-                JSONObject prefObj = null;
-                ApiResponse prefWarm = readWarmCache(root, mainFile, learningFile, owner, "/api/preferences", "");
-                if (prefWarm != null && prefWarm.status == 200 && prefWarm.body != null) {
-                    prefObj = new JSONObject(new String(prefWarm.body, StandardCharsets.UTF_8));
-                } else {
-                    prefObj = readPreferencesLive(credDir, owner);
-                }
-
-                String deviceTz = ZoneId.systemDefault().getId();
-                String prefTz = prefObj.isNull("statistics_timezone") ? "" : prefObj.optString("statistics_timezone", "");
-                String statsTz = !prefTz.isEmpty() ? prefTz : deviceTz;
-                ZoneId statsZone;
-                try { statsZone = ZoneId.of(statsTz); } catch (Exception e) { statsZone = ZoneId.systemDefault(); statsTz = statsZone.getId(); }
-                String anchor = LocalDate.now(statsZone).toString();
-
-                JSONObject overviewObj = null;
-                ApiResponse overviewWarm = readWarmCache(root, mainFile, learningFile, owner,
-                    "/api/learning/home/overview", "timezone=" + queryEncode(deviceTz));
-                if (overviewWarm != null && overviewWarm.status == 200 && overviewWarm.body != null) {
-                    overviewObj = new JSONObject(new String(overviewWarm.body, StandardCharsets.UTF_8));
-                }
-
-                JSONObject coachObj = null;
-                ApiResponse coachWarm = readWarmCache(root, mainFile, learningFile, owner,
-                    "/api/learning/coach", "scope=global");
-                if (coachWarm != null && coachWarm.status == 200 && coachWarm.body != null) {
-                    coachObj = new JSONObject(new String(coachWarm.body, StandardCharsets.UTF_8));
-                }
-
-                JSONObject statsObj;
-                try (SQLiteDatabase learning = openReadOnly(learningFile)) {
-                    if (overviewObj == null) {
-                        overviewObj = readHomeOverviewLive(main, learning, owner, deviceTz);
-                    }
-                    if (coachObj == null) {
-                        coachObj = readCoachViewMinimal(learning, owner);
-                    }
-                    Map<String, String> statsParams = new HashMap<>();
-                    statsParams.put("kind", "week");
-                    statsParams.put("anchor", anchor);
-                    statsParams.put("timezone", statsTz);
-                    ApiResponse statsRes = handleStatistics(learning, owner, statsParams);
-                    if (statsRes == null || statsRes.status != 200 || statsRes.body == null) return null;
-                    statsObj = new JSONObject(new String(statsRes.body, StandardCharsets.UTF_8));
-                }
-
-                JSONObject boot = new JSONObject()
-                    .put("device_zone", deviceTz)
-                    .put("stats_zone", statsTz)
-                    .put("anchor", anchor)
-                    .put("auth", new JSONObject().put("authenticated", true).put("identity", identity))
-                    .put("preferences", prefObj)
-                    .put("overview", overviewObj)
-                    .put("stats", statsObj);
-                if (coachObj != null) boot.put("coach", coachObj);
-                return boot.toString();
+                return buildBootPayloadFor(root, mainFile, learningFile, main, identity, owner);
             }
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private String buildBootPayloadFor(File root, File mainFile, File learningFile,
+                                       SQLiteDatabase main, JSONObject identity, String owner) throws Exception {
+        File credDir = child(root, "runtime/credentials");
+
+        JSONObject prefObj = null;
+        ApiResponse prefWarm = readWarmCache(root, mainFile, learningFile, owner, "/api/preferences", "");
+        if (prefWarm != null && prefWarm.status == 200 && prefWarm.body != null) {
+            prefObj = new JSONObject(new String(prefWarm.body, StandardCharsets.UTF_8));
+        } else {
+            prefObj = readPreferencesLive(credDir, owner);
+        }
+
+        String deviceTz = ZoneId.systemDefault().getId();
+        String prefTz = prefObj.isNull("statistics_timezone") ? "" : prefObj.optString("statistics_timezone", "");
+        String statsTz = !prefTz.isEmpty() ? prefTz : deviceTz;
+        ZoneId statsZone;
+        try { statsZone = ZoneId.of(statsTz); } catch (Exception e) { statsZone = ZoneId.systemDefault(); statsTz = statsZone.getId(); }
+        String anchor = LocalDate.now(statsZone).toString();
+
+        JSONObject overviewObj = null;
+        ApiResponse overviewWarm = readWarmCache(root, mainFile, learningFile, owner,
+            "/api/learning/home/overview", "timezone=" + queryEncode(deviceTz));
+        if (overviewWarm != null && overviewWarm.status == 200 && overviewWarm.body != null) {
+            overviewObj = new JSONObject(new String(overviewWarm.body, StandardCharsets.UTF_8));
+        }
+
+        JSONObject coachObj = null;
+        ApiResponse coachWarm = readWarmCache(root, mainFile, learningFile, owner,
+            "/api/learning/coach", "scope=global");
+        if (coachWarm != null && coachWarm.status == 200 && coachWarm.body != null) {
+            coachObj = new JSONObject(new String(coachWarm.body, StandardCharsets.UTF_8));
+        }
+
+        JSONObject statsObj;
+        try (SQLiteDatabase learning = openReadOnly(learningFile)) {
+            if (overviewObj == null) {
+                overviewObj = readHomeOverviewLive(main, learning, owner, deviceTz);
+            }
+            if (coachObj == null) {
+                coachObj = readCoachViewMinimal(learning, owner);
+            }
+            Map<String, String> statsParams = new HashMap<>();
+            statsParams.put("kind", "week");
+            statsParams.put("anchor", anchor);
+            statsParams.put("timezone", statsTz);
+            ApiResponse statsRes = handleStatistics(learning, owner, statsParams);
+            if (statsRes == null || statsRes.status != 200 || statsRes.body == null) return null;
+            statsObj = new JSONObject(new String(statsRes.body, StandardCharsets.UTF_8));
+        }
+
+        JSONObject boot = new JSONObject()
+            .put("device_zone", deviceTz)
+            .put("stats_zone", statsTz)
+            .put("anchor", anchor)
+            .put("auth", new JSONObject().put("authenticated", true).put("identity", identity))
+            .put("preferences", prefObj)
+            .put("overview", overviewObj)
+            .put("stats", statsObj);
+        if (coachObj != null) boot.put("coach", coachObj);
+        return boot.toString();
     }
 
     ApiResponse handle(String method, String path, String query, Map<String, String> headers, byte[] body) {
@@ -561,6 +606,9 @@ final class NativeFastApi {
                 }
                 if ("GET".equals(method) && "/api/sync/revision".equals(path)) {
                     return ApiResponse.json(200, "{\"revision\":\"native-fast-path\"}");
+                }
+                if ("GET".equals(method) && "/api/study-questions".equals(path)) {
+                    return ApiResponse.json(200, "{\"items\":[]}");
                 }
                 if ("POST".equals(method) && "/api/ai/balance-tick".equals(path)) {
                     return ApiResponse.json(200, "{\"next_seconds\":15,\"providers\":[]}");
@@ -774,6 +822,9 @@ final class NativeFastApi {
         if ("/api/learning/home/conversations".equals(path)) {
             return ApiResponse.json(200, readHomeConversationsLive(main, learning, owner).toString());
         }
+        if ("/api/learning/home/conversation-hub".equals(path)) {
+            return ApiResponse.json(200, readConversationHubLive(main, learning, owner).toString());
+        }
         if (path.startsWith("/api/learning/home/resume/")) {
             String cid = urlDecode(path.substring("/api/learning/home/resume/".length()));
             JSONObject resolved = resolveResumeLive(main, learning, owner, cid, true);
@@ -815,6 +866,9 @@ final class NativeFastApi {
             if (rest.endsWith("/config")) {
                 String cid = urlDecode(rest.substring(0, rest.length() - "/config".length()));
                 return ApiResponse.json(200, new JSONObject().put("config", readConversationConfigLive(main, owner, cid)).toString());
+            }
+            if (rest.endsWith("/title-run")) {
+                return ApiResponse.json(200, "{\"title_run\":null}");
             }
         }
         if (path.startsWith("/api/conversation-state/conversation/")) {
@@ -1204,6 +1258,121 @@ final class NativeFastApi {
         JSONArray arr = new JSONArray();
         for (JSONObject item : items) arr.put(item);
         return new JSONObject().put("items", arr);
+    }
+
+    private JSONObject readConversationHubLive(SQLiteDatabase main, SQLiteDatabase learning, String owner) throws Exception {
+        Map<String, JSONObject> meta = new HashMap<>();
+        try (Cursor c = learning.rawQuery(
+                "SELECT source, item_id, category_id, pinned, rank, archived, trashed, purged_at FROM learning_hub_item WHERE owner_id=?",
+                new String[]{owner})) {
+            while (c.moveToNext()) {
+                JSONObject row = new JSONObject()
+                    .put("category_id", c.isNull(2) ? JSONObject.NULL : c.getString(2))
+                    .put("pinned", c.getInt(3) != 0)
+                    .put("rank", c.isNull(4) ? JSONObject.NULL : c.getInt(4))
+                    .put("archived", c.getInt(5) != 0)
+                    .put("trashed", c.getInt(6) != 0)
+                    .put("purged", !c.isNull(7));
+                meta.put(c.getString(0) + ":" + c.getString(1), row);
+            }
+        } catch (Throwable ignored) {}
+        Map<String, Boolean> coachPurged = new HashMap<>();
+        try (Cursor c = learning.rawQuery(
+                "SELECT conversation_id, purged_at FROM learning_coach_conversation WHERE owner_id=?",
+                new String[]{owner})) {
+            while (c.moveToNext()) coachPurged.put(c.getString(0), !c.isNull(1));
+        } catch (Throwable ignored) {}
+        Set<String> tasks = new HashSet<>();
+        try (Cursor c = learning.rawQuery(
+                "SELECT conversation_id FROM learning_room_conversation WHERE owner_id=?",
+                new String[]{owner})) {
+            while (c.moveToNext()) tasks.add(c.getString(0));
+        } catch (Throwable ignored) {}
+
+        JSONArray items = new JSONArray();
+        try (Cursor c = main.rawQuery(
+                "SELECT id, title, context_scope, status, last_message_at, created_at, deleted_at FROM conversation "
+                        + "WHERE identity_id=? ORDER BY rowid DESC",
+                new String[]{owner})) {
+            while (c.moveToNext()) {
+                String id = c.getString(0);
+                JSONObject itemMeta = meta.get("conversation:" + id);
+                if (Boolean.TRUE.equals(coachPurged.get(id)) || (itemMeta != null && itemMeta.optBoolean("purged"))) continue;
+                String scope = c.getString(2);
+                String kind = coachPurged.containsKey(id) ? "coach"
+                    : (tasks.contains(id) || "task".equals(scope)) ? "task"
+                    : "plan".equals(scope) ? "plan" : "independent";
+                boolean archived = "archived".equals(c.getString(3));
+                boolean trashed = !c.isNull(6);
+                String createdAt = c.getString(5);
+                String lastAt = c.isNull(4) ? createdAt : c.getString(4);
+                items.put(new JSONObject()
+                    .put("id", id)
+                    .put("source", "conversation")
+                    .put("kind", kind)
+                    .put("title", c.getString(1))
+                    .put("status", archived ? "archived" : "active")
+                    .put("collection", trashed ? "trash" : archived ? "archive" : "inbox")
+                    .put("created_at", createdAt)
+                    .put("last_at", lastAt)
+                    .put("category_id", itemMeta != null ? itemMeta.opt("category_id") : JSONObject.NULL)
+                    .put("pinned", itemMeta != null && itemMeta.optBoolean("pinned"))
+                    .put("rank", itemMeta != null ? itemMeta.opt("rank") : JSONObject.NULL));
+            }
+        }
+        try (Cursor c = learning.rawQuery(
+                "SELECT d.id, d.title, d.created_at, MAX(COALESCE(t.finished_at, t.created_at)) AS last_at "
+                        + "FROM learning_question_discussion d LEFT JOIN learning_discussion_turn t ON t.discussion_id=d.id AND t.status!='purged' "
+                        + "WHERE d.owner_id=? AND d.purged_at IS NULL GROUP BY d.id",
+                new String[]{owner})) {
+            while (c.moveToNext()) {
+                String id = c.getString(0);
+                JSONObject itemMeta = meta.get("discussion:" + id);
+                if (itemMeta != null && itemMeta.optBoolean("purged")) continue;
+                String title = c.isNull(1) || c.getString(1).isEmpty() ? "题目讨论" : c.getString(1);
+                String createdAt = c.getString(2);
+                String lastAt = c.isNull(3) ? createdAt : c.getString(3);
+                boolean archived = itemMeta != null && itemMeta.optBoolean("archived");
+                boolean trashed = itemMeta != null && itemMeta.optBoolean("trashed");
+                items.put(new JSONObject()
+                    .put("id", id)
+                    .put("source", "discussion")
+                    .put("kind", "discussion")
+                    .put("title", title)
+                    .put("status", archived ? "archived" : "active")
+                    .put("collection", trashed ? "trash" : archived ? "archive" : "inbox")
+                    .put("created_at", createdAt)
+                    .put("last_at", lastAt)
+                    .put("category_id", itemMeta != null ? itemMeta.opt("category_id") : JSONObject.NULL)
+                    .put("pinned", itemMeta != null && itemMeta.optBoolean("pinned"))
+                    .put("rank", itemMeta != null ? itemMeta.opt("rank") : JSONObject.NULL));
+            }
+        } catch (Throwable ignored) {}
+
+        JSONArray categories = new JSONArray();
+        try (Cursor c = learning.rawQuery(
+                "SELECT id, name FROM learning_hub_category WHERE owner_id=? ORDER BY rowid",
+                new String[]{owner})) {
+            while (c.moveToNext()) {
+                categories.put(new JSONObject().put("id", c.getString(0)).put("name", c.getString(1)));
+            }
+        } catch (Throwable ignored) {}
+
+        Object filtersObj = JSONObject.NULL;
+        try (Cursor c = learning.rawQuery(
+                "SELECT selection FROM learning_hub_filter WHERE owner_id=?",
+                new String[]{owner})) {
+            if (c.moveToFirst() && !c.isNull(0)) {
+                JSONObject f = new JSONObject(c.getString(0));
+                f.remove("categories_initialized");
+                if (f.length() > 0) filtersObj = f;
+            }
+        } catch (Throwable ignored) {}
+
+        return new JSONObject()
+            .put("items", items)
+            .put("categories", categories)
+            .put("filters", filtersObj);
     }
 
     private JSONObject resolveResumeLive(SQLiteDatabase main, SQLiteDatabase learning, String owner, String cid, boolean preview) throws Exception {

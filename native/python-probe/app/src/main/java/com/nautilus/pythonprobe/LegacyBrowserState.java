@@ -26,6 +26,32 @@ public final class LegacyBrowserState {
     private boolean reading;
     public LegacyBrowserState(Context context) { this.context = context; }
 
+    public static boolean hasPendingMigration(Context context) {
+        String source = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).getString("service", "");
+        if (source == null || source.isEmpty()) return false;
+        try {
+            Uri uri = Uri.parse(source);
+            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null
+                    || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
+                    || !(uri.getPath().isEmpty() || "/".equals(uri.getPath()))) return true;
+            int port = uri.getPort();
+            if (port == 0 || port > 65535) return true;
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
+            if (host.contains(":") && !host.startsWith("[")) host = "[" + host + "]";
+            boolean defaultPort = port == -1 || ("https".equals(uri.getScheme()) ? port == 443 : port == 80);
+            String resolved = uri.getScheme() + "://" + host + (defaultPort ? "" : ":" + port);
+            String prior = context.getSharedPreferences("device-drafts", Context.MODE_PRIVATE)
+                .getString("nautilus.legacy-browser-source:" + digest(resolved), null);
+            if (prior != null) {
+                JSONObject saved = new JSONObject(prior);
+                if (resolved.equals(saved.getString("origin")) && saved.getBoolean("complete")) return false;
+            }
+            return true;
+        } catch (Exception error) {
+            return true;
+        }
+    }
+
     public void preserve(java.util.function.Consumer<Runnable> whenRendererReady, Completion completion) {
         this.completion = completion;
         String source = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).getString("service", "");

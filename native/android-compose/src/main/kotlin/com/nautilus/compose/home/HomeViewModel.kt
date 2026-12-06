@@ -39,6 +39,22 @@ internal class HomeViewModel(
 
     private var connected = false
 
+    init {
+        val deviceZone = ZoneId.systemDefault()
+        val initial = try {
+            homePort.peekHomeSnapshotJson()?.let { HomeSnapshotParser.snapshot(it, deviceZone) }
+        } catch (_: Exception) { null }
+        if (initial != null) {
+            snapshotRead = true
+            zone = initial.zone
+            overview = initial.overview
+            cache[Triple(HomePeriod.Week, LocalDate.now(zone), zone)] = initial.stats
+            if (period == HomePeriod.Week) stats = initial.stats
+            initial.teacher?.let { teacher = it }
+            initial.suggestion?.let { suggestion = it }
+        }
+    }
+
     fun connect(client: GatewayRuntimeClient, ready: Boolean) {
         gateway = client
         connected = ready

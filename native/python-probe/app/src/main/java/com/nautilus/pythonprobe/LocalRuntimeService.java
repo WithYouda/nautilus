@@ -48,11 +48,75 @@ public class LocalRuntimeService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String generations = "[]";
     private boolean foreground;
-    private volatile boolean pythonServing;
+    private static volatile boolean pythonServing;
+    private static volatile String prewarmedLaunchJson;
+    private static volatile long prewarmedEpoch = -1L;
+    private static final ExecutorService harnessWarmup = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "nautilus-harness-warmup");
+        t.setDaemon(true);
+        return t;
+    });
 
     // Service instances share one embedded interpreter. Finish a previous instance's
     // queued stop before a replacement instance attaches a new listener.
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
+
+    /**
+     * Start gateway + Chaquopy + local_runtime immediately from LocalAppActivity.onCreate()
+     * in the same process, avoiding ~100ms bindService/Messenger IPC latency before Python starts.
+     */
+    public static void prewarm(Context context, long launchEpochMs) {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        if (application == null) application = app;
+        if (app.getPackageName().equals("com.nautilus.pythonprobe")) return;
+        worker.execute(() -> {
+            try {
+                NativeGatewayServer gw = ensureGatewayInstance(app);
+                gw.prepareRetry();
+                if (pythonServing && gw.isBackendAttached() && loopbackAlive(gw.backendPort())) return;
+                String launchJson = startBackendOnWorker(app, gw, null, launchEpochMs);
+                prewarmedLaunchJson = launchJson;
+                prewarmedEpoch = launchEpochMs;
+            } catch (Throwable failure) {
+                android.util.Log.w("NautilusRuntime", "prewarm failed (" + failure.getClass().getSimpleName() + ")");
+                prewarmedLaunchJson = null;
+                prewarmedEpoch = -1L;
+            }
+        });
+    }
+
+    private static String startBackendOnWorker(Context ctx, NativeGatewayServer gw, Messenger reply, long launchEpoch) throws Exception {
+        boolean lostListener = gw != null && pythonServing && gw.isBackendAttached();
+        if (lostListener) {
+            gw.detachBackend();
+            pythonServing = false;
+        }
+        long started = SystemClock.elapsedRealtime();
+        File assets = prepareBundledAssets(ctx);
+        started = recordStartupTimeStatic("assets", started);
+        if (reply != null) notifyLaunchPhaseStatic(reply, 1);
+        if (!Python.isStarted()) Python.start(new AndroidPlatform(ctx));
+        started = recordStartupTimeStatic("python-start", started);
+        if (reply != null) notifyLaunchPhaseStatic(reply, 2);
+        String moduleName = ctx.getPackageName().equals("com.nautilus.pythonprobe") ? "device_app" : "local_runtime";
+        com.chaquo.python.PyObject host = Python.getInstance().getModule(moduleName);
+        started = recordStartupTimeStatic("host-module", started);
+        if (lostListener) host.callAttr("stop");
+        String launchJson = gw != null
+            ? host.callAttr("start", ctx.getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), null, gw.origin()).toString()
+            : host.callAttr("start", ctx.getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString();
+        if (gw != null && !gw.origin().equals(new JSONObject(launchJson).getString("origin"))) {
+            // Python can outlive a replaced gateway and retain its former public origin.
+            host.callAttr("stop");
+            launchJson = host.callAttr("start", ctx.getFilesDir().getAbsolutePath(),
+                assets.getAbsolutePath(), null, gw.origin()).toString();
+        }
+        recordStartupTimeStatic("host-start-total", started);
+        attachPythonBackendStatic(ctx, gw, launchJson, launchEpoch);
+        return launchJson;
+    }
+
     private final Messenger requests = new Messenger(new Handler(Looper.getMainLooper(), message -> {
         if (instance != this) return true;
         Messenger reply = message.replyTo;
@@ -72,12 +136,20 @@ public class LocalRuntimeService extends Service {
                 if (kind == 1 && pythonServing && gw != null && gw.isBackendAttached()
                         && loopbackAlive(gw.backendPort())) {
                     stage = "existing-host";
-                    data.putString("launch", Python.getInstance().getModule(hostModule()).callAttr("reauthorize").toString());
+                    String cached = (prewarmedLaunchJson != null && prewarmedEpoch == launchEpoch)
+                        ? prewarmedLaunchJson : null;
+                    prewarmedLaunchJson = null;
+                    prewarmedEpoch = -1L;
+                    data.putString("launch", cached != null ? cached
+                        : Python.getInstance().getModule(hostModule()).callAttr("reauthorize").toString());
                 } else if (kind == 5) {
                     stage = "profile-switch";
+                    prewarmedLaunchJson = null;
+                    prewarmedEpoch = -1L;
                     File assets = prepareBundledAssets(this);
                     // A kill between changing the registry and installing the new cookie must wait for Python.
-                    if (!getSharedPreferences("home-access", MODE_PRIVATE).edit().remove("sessionHash").commit()) {
+                    if (!getSharedPreferences("home-access", MODE_PRIVATE).edit()
+                            .remove("sessionHash").remove("sessionSealed").commit()) {
                         throw new IOException("Could not invalidate fast boot session");
                     }
                     if (gw != null) gw.detachBackend();
@@ -93,9 +165,13 @@ public class LocalRuntimeService extends Service {
                         JSONObject restored = new JSONObject(host.callAttr("reauthorize").toString());
                         launchJson = restored.put("notice", "用户切换失败，已重新打开当前用户。").toString();
                     }
-                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    attachPythonBackendStatic(this, gw, launchJson, launchEpoch);
                     data.putString("launch", launchJson);
                 } else if (kind == 3) {
+                    prewarmedLaunchJson = null;
+                    prewarmedEpoch = -1L;
+                    getSharedPreferences("home-access", MODE_PRIVATE).edit()
+                        .remove("sessionHash").remove("sessionSealed").commit();
                     if (gw != null) gw.detachBackend();
                     pythonServing = false;
                     File assets = prepareBundledAssets(this);
@@ -105,47 +181,17 @@ public class LocalRuntimeService extends Service {
                             getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId, gw.origin()).toString()
                         : Python.getInstance().getModule("local_runtime").callAttr("restart_for_import",
                             getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), requestId).toString();
-                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    attachPythonBackendStatic(this, gw, launchJson, launchEpoch);
                     data.putString("launch", launchJson);
                 } else if (kind == 2) {
                     stage = "reauthorize";
                     if (!Python.isStarted()) throw new IllegalStateException();
                     data.putString("launch", Python.getInstance().getModule("local_runtime").callAttr("reauthorize").toString());
                 } else {
-                    boolean lostListener = gw != null && pythonServing && gw.isBackendAttached();
-                    if (lostListener) {
-                        gw.detachBackend();
-                        pythonServing = false;
-                    }
-                    // Keep Python startup at background priority during cold boot so Chromium UI,
-                    // NativeGatewayServer, and libharness_runner.so get uncontended foreground CPU.
-                    try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
-                    catch (Throwable ignored) {}
-                    long started = SystemClock.elapsedRealtime();
-                    File assets = prepareBundledAssets(this);
-                    started = recordStartupTime("assets", started);
-                    notifyLaunchPhase(reply, 1);
-                    stage = "python";
-                    if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
-                    started = recordStartupTime("python-start", started);
-                    notifyLaunchPhase(reply, 2);
-                    try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT); }
-                    catch (Throwable ignored) {}
                     stage = "host";
-                    com.chaquo.python.PyObject host = Python.getInstance().getModule(hostModule());
-                    started = recordStartupTime("host-module", started);
-                    if (lostListener) host.callAttr("stop");
-                    String launchJson = gw != null
-                        ? host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath(), null, gw.origin()).toString()
-                        : host.callAttr("start", getFilesDir().getAbsolutePath(), assets.getAbsolutePath()).toString();
-                    if (gw != null && !gw.origin().equals(new JSONObject(launchJson).getString("origin"))) {
-                        // Python can outlive a replaced gateway and retain its former public origin.
-                        host.callAttr("stop");
-                        launchJson = host.callAttr("start", getFilesDir().getAbsolutePath(),
-                            assets.getAbsolutePath(), null, gw.origin()).toString();
-                    }
-                    recordStartupTime("host-start-total", started);
-                    attachPythonBackend(gw, launchJson, launchEpoch);
+                    prewarmedLaunchJson = null;
+                    prewarmedEpoch = -1L;
+                    String launchJson = startBackendOnWorker(this, gw, reply, launchEpoch);
                     data.putString("launch", launchJson);
                 }
             } catch (Throwable failure) {
@@ -165,7 +211,7 @@ public class LocalRuntimeService extends Service {
         return true;
     }));
 
-    private void attachPythonBackend(NativeGatewayServer gw, String launchJson, long launchEpoch) throws Exception {
+    private static void attachPythonBackendStatic(Context ctx, NativeGatewayServer gw, String launchJson, long launchEpoch) throws Exception {
         NativeFastApi.backendAttached();
         pythonServing = true;
         flushPendingNativeData();
@@ -176,6 +222,9 @@ public class LocalRuntimeService extends Service {
                 gw.attachBackend(backendPort);
                 recordHostTime("python-attached", SystemClock.elapsedRealtime() - launchEpoch);
             }
+            // Pre-warm Node.js harness AFTER Python attaches so cold-start CPU stays uncontended.
+            Context app = ctx.getApplicationContext();
+            harnessWarmup.execute(() -> warmupHarness(app, launchEpoch));
         }
     }
 
@@ -228,8 +277,7 @@ public class LocalRuntimeService extends Service {
     }
 
     static boolean isPythonServing() {
-        LocalRuntimeService service = instance;
-        return service != null && service.pythonServing;
+        return pythonServing;
     }
 
     static boolean needsRecovery() {
@@ -296,12 +344,12 @@ public class LocalRuntimeService extends Service {
         }
     }
 
-    private void notifyLaunchPhase(Messenger reply, int phase) {
+    private static void notifyLaunchPhaseStatic(Messenger reply, int phase) {
         try { reply.send(Message.obtain(null, 4, phase, 0)); }
         catch (android.os.RemoteException ignored) { /* Activity closed during startup. */ }
     }
 
-    private long recordStartupTime(String stage, long started) {
+    private static long recordStartupTimeStatic(String stage, long started) {
         long now = SystemClock.elapsedRealtime();
         recordHostTime(stage, now - started);
         return now;
@@ -536,6 +584,8 @@ public class LocalRuntimeService extends Service {
     @Override public void onDestroy() {
         if (instance == this) instance = null;
         pythonServing = false;
+        prewarmedLaunchJson = null;
+        prewarmedEpoch = -1L;
         main.removeCallbacksAndMessages(null);
         WarmHarnessPool.shutdown();
         NativeGatewayServer gw;

@@ -125,6 +125,7 @@ interface HostExportPort {
 
 interface HostHomePort {
     fun firstContentReady() {}
+    fun peekHomeSnapshotJson(): String? = null
     suspend fun readHomeSnapshotJson(): String?
 }
 

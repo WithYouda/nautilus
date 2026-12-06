@@ -37,6 +37,7 @@ import java.net.Proxy
 import java.net.URI
 import java.net.URL
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import kotlin.math.roundToInt
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
@@ -69,8 +70,12 @@ internal class ComposeHostBridge(
 
     private var launchCover: FrameLayout? = null
     private var revealing = false
+    @Volatile private var prefetchedSnapshot: CompletableFuture<String>? = null
+    private val createdAtMs = android.os.SystemClock.elapsedRealtime()
 
-    fun mount() {
+    @JvmOverloads
+    fun mount(snapshotFuture: CompletableFuture<String>? = null) {
+        prefetchedSnapshot = snapshotFuture
         val base = if (current.value.isNight) 0xff0f1722.toInt() else android.graphics.Color.WHITE
         val art = activity.resources.getIdentifier("nautilus_splash_c4", "drawable", activity.packageName)
         fun launchSurface(): android.graphics.drawable.Drawable {
@@ -85,10 +90,7 @@ internal class ComposeHostBridge(
         }
 
         // The window and first native frame carry the same C4 artwork as Android's splash.
-        // Submit that inexpensive frame before Compose measures the full home and its charts.
         activity.window.setBackgroundDrawable(launchSurface())
-        // Android removes its starting window over the already painted cover. An exit
-        // listener transfers the system icon surface and briefly leaves it empty.
         val root = FrameLayout(activity)
         val cover = FrameLayout(activity).apply {
             background = launchSurface()
@@ -109,12 +111,8 @@ internal class ComposeHostBridge(
             }
             root.addView(compose, 0, FrameLayout.LayoutParams(-1, -1))
         }
-        root.post {
-            if (Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
-                root.viewTreeObserver.registerFrameCommitCallback(attachHome)
-                root.invalidate()
-            } else root.postOnAnimation { root.postOnAnimation(attachHome) }
-        }
+        // Attach ComposeView on the next UI message without waiting an extra frame-commit roundtrip.
+        root.post(attachHome)
     }
 
     override fun firstContentReady() {
@@ -127,6 +125,7 @@ internal class ComposeHostBridge(
             (cover.parent as? ViewGroup)?.removeView(cover)
             launchCover = null
             activity.window.setBackgroundDrawable(ColorDrawable(if (current.value.isNight) 0xff0f1722.toInt() else android.graphics.Color.WHITE))
+            LocalRuntimeService.recordHostTime("home-revealed", android.os.SystemClock.elapsedRealtime() - createdAtMs)
         }
         if (Build.VERSION.SDK_INT >= 29 && decor.isHardwareAccelerated) {
             decor.viewTreeObserver.registerFrameCommitCallback(reveal)
@@ -145,6 +144,7 @@ internal class ComposeHostBridge(
 
     @Synchronized fun invalidate() {
         allowColdSnapshot = false
+        prefetchedSnapshot = null
         sessionJobs.cancel()
         sessionJobs = SupervisorJob(lifecycle.coroutineContext[Job])
         activity.studyVoice().cancel()
@@ -157,7 +157,29 @@ internal class ComposeHostBridge(
 
     fun failed() { runtimeFailed = true }
 
-    fun bindLaunch(origin: String, cookie: String) {
+    /**
+     * Immediately bind to the in-process NativeGatewayServer using the verified sealed
+     * fast-boot session cookie so every screen and tap works before Python finishes booting.
+     */
+    fun bindFastBoot(origin: String, cookie: String, profileId: String, ownerId: String) {
+        val url = runCatching { URL(origin) }.getOrNull() ?: return
+        if (url.protocol != "http" || url.host != "127.0.0.1" || url.port !in 1..65535 ||
+            origin != "http://127.0.0.1:${url.port}") return
+        val jar = mutableMapOf<String, HttpCookie>()
+        acceptCookies(jar, listOf(cookie))
+        if (!jar.containsKey("nautilus_session")) return
+        synchronized(this) {
+            if (!allowColdSnapshot || connected) return
+            cookies[origin] = jar
+            if (drafts == null) drafts = DeviceDraftStore(activity)
+            current.value = withAppearance(current.value.copy(origin = origin, profileId = profileId,
+                ownerId = ownerId, generation = generation + 1))
+        }
+        LocalRuntimeService.recordHostTime("ui-ready-fast", android.os.SystemClock.elapsedRealtime() - createdAtMs)
+    }
+
+    @JvmOverloads
+    fun bindLaunch(origin: String, cookie: String, binderProfileId: String? = null, binderOwnerId: String? = null) {
         val url = URL(origin)
         require(url.protocol == "http" && url.host == "127.0.0.1" && url.port in 1..65535 &&
             origin == "http://127.0.0.1:${url.port}")
@@ -165,6 +187,24 @@ internal class ComposeHostBridge(
         acceptCookies(jar, listOf(cookie))
         require(jar.containsKey("nautilus_session"))
         val epoch = generation
+        if (!binderProfileId.isNullOrBlank() && !binderOwnerId.isNullOrBlank()) {
+            // Trusted private Binder reply already supplies verified identity + profile; skip extra HTTP roundtrip.
+            synchronized(this) {
+                if (generation != epoch) return
+                cookies[origin] = jar
+                activity.rememberHomeSession(header(jar))
+                if (drafts == null) drafts = DeviceDraftStore(activity)
+                val cur = current.value
+                val sameSession = cur.origin == origin && cur.profileId == binderProfileId && cur.ownerId == binderOwnerId
+                if (!sameSession) {
+                    current.value = withAppearance(cur.copy(origin = origin, profileId = binderProfileId,
+                        ownerId = binderOwnerId, generation = epoch + 1))
+                }
+            }
+            LocalRuntimeService.recordHostTime("ui-ready-live", android.os.SystemClock.elapsedRealtime() - createdAtMs)
+            activity.sessionReady()
+            return
+        }
         lifecycle.launch(sessionJobs) {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -187,9 +227,14 @@ internal class ComposeHostBridge(
                     cookies[origin] = jar
                     activity.rememberHomeSession(header(jar))
                     drafts = result.third
-                    current.value = withAppearance(current.value.copy(origin = origin, profileId = result.first,
-                        ownerId = result.second, generation = epoch + 1))
+                    val cur = current.value
+                    val sameSession = cur.origin == origin && cur.profileId == result.first && cur.ownerId == result.second
+                    if (!sameSession) {
+                        current.value = withAppearance(cur.copy(origin = origin, profileId = result.first,
+                            ownerId = result.second, generation = epoch + 1))
+                    }
                 }
+                LocalRuntimeService.recordHostTime("ui-ready-live", android.os.SystemClock.elapsedRealtime() - createdAtMs)
                 activity.sessionReady()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (generation == epoch) activity.sessionFailed() }
@@ -225,12 +270,28 @@ internal class ComposeHostBridge(
     @Synchronized override fun readDraft(key: String) = drafts?.read(key)
     @Synchronized override fun writeDraft(key: String, value: String) = drafts?.write(key, value) == true
 
-    override suspend fun readHomeSnapshotJson(): String? {
-        val epoch = synchronized(this) {
+    override fun peekHomeSnapshotJson(): String? {
+        val future = synchronized(this) {
             if (!allowColdSnapshot && !connected) return null
-            generation
+            prefetchedSnapshot
+        } ?: return null
+        return if (future.isDone) runCatching { future.getNow(null) }.getOrNull() else null
+    }
+
+    override suspend fun readHomeSnapshotJson(): String? {
+        val (epoch, future) = synchronized(this) {
+            if (!allowColdSnapshot && !connected) return null
+            generation to prefetchedSnapshot
         }
         return withContext(Dispatchers.IO) {
+            if (future != null) {
+                val prefetched = runCatching { future.get() }.getOrNull()
+                if (prefetched != null) {
+                    return@withContext synchronized(this@ComposeHostBridge) {
+                        prefetched.takeIf { allowColdSnapshot || generation == epoch }
+                    }
+                }
+            }
             val home = HomeReadModel.read(activity) ?: return@withContext null
             val week = home.week
             val json = JSONObject().put("teacher", home.teacher).put("timezone", home.timezone)
@@ -239,7 +300,7 @@ internal class ComposeHostBridge(
                 .put("week", JSONObject().put("first", week.first).put("last", week.last)
                     .put("seconds", week.seconds).put("days", week.days).put("bins", JSONArray(week.bins))
                     .put("segments", JSONArray(week.segments))).toString()
-            synchronized(this@ComposeHostBridge) { json.takeIf { generation == epoch } }
+            synchronized(this@ComposeHostBridge) { json.takeIf { allowColdSnapshot || generation == epoch } }
         }
     }
 
