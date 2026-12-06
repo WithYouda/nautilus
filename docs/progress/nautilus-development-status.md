@@ -1,4 +1,12 @@
-## 当前交付 · 12-06 v105 极致冷启动提速与主页首帧即刻可点（Lead 直接定位与修复，已无线更新至小米 13）
+## 当前交付 · 12-06 v106 完整冷启动动画时长恢复 + 极致预加载与主页首帧即刻可点（Lead 直接定位与修复，已无线更新至小米 13）
+
+在 v105 极速启动改造（原生 Route B 极速网关 + 全入口热缓存 + 进程内预热 Python + 防吞点击）基础上，按作者实机体验反馈恢复原版 `1000ms` 完整启动动画时长：
+- **完整播完 C4 三环共振与涟漪动效 + 主页揭示瞬间全链路就绪。** [local_home_theme.xml](../../native/android-runtime/src/main/res/values-v31/local_home_theme.xml) 恢复 `windowSplashScreenAnimationDuration` 为 `1000ms`；[ComposeHostBridge.kt](../../native/android-runtime/src/main/kotlin/com/nautilus/pythonprobe/ComposeHostBridge.kt) 按系统动画倍率保留至少 `960ms`（覆盖三环收敛 `755ms` 与锁定涟漪 `~1020ms`；系统开启「减少动态效果 / 动画缩放为 0」时自动归零立即揭示）再以 `140ms` 淡出（淡出即刻解除点击拦截）。
+- **小米 13 真机复测（`am force-stop` 确认旧 PID 消失）。** `gateway-ready 1ms`、`fast-boot-ready 79ms`、`ui-ready-fast 134ms`、`home-revealed 1,112ms`、`python-attached 1,144ms`、`ui-ready-live 1,137ms`——启动动画完整丝滑播完，且主页刚显露瞬间极速通道与完整 Python 后端几乎同时全部就绪，点击任意读写操作均零等待。
+- **验证与交付。** 离线 `:runtime:assembleRelease`、`:runtime:lintVitalRelease`、16 KB `zipalign` 与 APK v2 同证书签验全过；已无线保数据覆盖安装至小米 13（`2211133C`，`versionCode=106`，`2026.12.06.106`，`firstInstallTime=2026-11-17 02:17:40` 完整保留）。
+- **Android 安装包。** Windows `Downloads/Nautilus/学海无涯-20261206-v106-独立运行.apk`，ARM64，**148,225,237 字节**，SHA-256 `02355b3899e218d044486041b31acde7adfba189beac3eb9136ff1f67ffa463b`（构建产物与 Downloads 副本一致，旧包 v105 已清理）。
+
+## 12-06 v105 极致冷启动提速与主页首帧即刻可点（Lead 直接定位与修复，已无线更新至小米 13）
 
 针对作者在小米 13 实测 v104 时指出的「打开加载时间偏长、动画播完看到主页后立刻点击仍需等待/弹出『学习服务正在启动』且吞掉点击」问题，Lead 按指示直接排查全链路并修复（实机冷启动逐阶段耗时剖析与修复后复测均在小米 13 真机完成）：
 1. **接通 Compose 与 Route B 原生网关极速启动（根治主页可见后仍需等 Python 1.2s+ 与吞点击）。** [ProtectedCredentials.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/ProtectedCredentials.java)、[LocalAppActivity.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/LocalAppActivity.java)、[ComposeHostBridge.kt](../../native/android-runtime/src/main/kotlin/com/nautilus/pythonprobe/ComposeHostBridge.kt) 与 [NativeFastApi.java](../../native/python-probe/app/src/main/java/com/nautilus/pythonprobe/NativeFastApi.java)：复用现有 AndroidKeyStore AES-256-GCM 硬件密钥在 `home-access` 中密文封装 `sessionSealed`（登出/切档案/导入时同步强制清除，并在每次冷启以 SQLite `sessions.revoked_at IS NULL` 与 `dbReady` 实时核验），在 `onCreate` 入口即拉起 `NativeGatewayServer`（`1–3ms`）并单次只读直出完整首页快照与认证态（`fast-boot-ready 89ms`、`ui-ready-fast 131–136ms`，早于首页揭示），首页首帧 `继续 →` 即亮起可点；后端 Python 附着后由 [local_runtime.py](../../native/python-probe/app/src/main/python/local_runtime.py) 随私有 Binder 返回 `profile_id`/`owner_id` 跳过额外 `/api/auth/status` HTTP 往返，并在会话身份一致时原地静默升级 Cookie、不递增 `generation` 零打断在途页面。

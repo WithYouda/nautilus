@@ -72,6 +72,16 @@ internal class ComposeHostBridge(
     private var revealing = false
     @Volatile private var prefetchedSnapshot: CompletableFuture<String>? = null
     private val createdAtMs = android.os.SystemClock.elapsedRealtime()
+    private var coverStartedAtMs = createdAtMs
+
+    private fun splashMinDurationMs(): Long {
+        val scale = runCatching {
+            Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        if (scale <= 0f) return 0L
+        // Let C4 harmonic rings snap-in (755ms) + lock-in ripple (~1000ms) play completely before revealing Home.
+        return (960f * scale.coerceIn(0.25f, 1.5f)).roundToInt().toLong()
+    }
 
     @JvmOverloads
     fun mount(snapshotFuture: CompletableFuture<String>? = null) {
@@ -100,6 +110,7 @@ internal class ComposeHostBridge(
         launchCover = cover
         root.addView(cover, FrameLayout.LayoutParams(-1, -1))
         activity.setContentView(root)
+        coverStartedAtMs = android.os.SystemClock.elapsedRealtime()
         ((cover.background as? LayerDrawable)?.getDrawable(1) as? Animatable)?.start()
         val attachHome = Runnable {
             if (activity.isDestroyed || activity.isFinishing) return@Runnable
@@ -120,17 +131,30 @@ internal class ComposeHostBridge(
         if (revealing) return
         revealing = true
         val decor = activity.window.decorView
-        val reveal = Runnable {
+        val finishReveal = Runnable {
+            if (launchCover !== cover) return@Runnable
             ((cover.background as? LayerDrawable)?.getDrawable(1) as? Animatable)?.stop()
             (cover.parent as? ViewGroup)?.removeView(cover)
             launchCover = null
             activity.window.setBackgroundDrawable(ColorDrawable(if (current.value.isNight) 0xff0f1722.toInt() else android.graphics.Color.WHITE))
             LocalRuntimeService.recordHostTime("home-revealed", android.os.SystemClock.elapsedRealtime() - createdAtMs)
         }
+        val startReveal = Runnable {
+            if (launchCover !== cover || activity.isDestroyed || activity.isFinishing) return@Runnable
+            val minMs = splashMinDurationMs()
+            val remaining = (coverStartedAtMs + minMs) - android.os.SystemClock.elapsedRealtime()
+            val fadeOut = Runnable {
+                if (launchCover !== cover || activity.isDestroyed || activity.isFinishing) return@Runnable
+                cover.isClickable = false
+                if (minMs == 0L) finishReveal.run()
+                else cover.animate().alpha(0f).setDuration(140L).withLayer().withEndAction(finishReveal).start()
+            }
+            if (remaining > 0L) decor.postDelayed(fadeOut, remaining) else fadeOut.run()
+        }
         if (Build.VERSION.SDK_INT >= 29 && decor.isHardwareAccelerated) {
-            decor.viewTreeObserver.registerFrameCommitCallback(reveal)
+            decor.viewTreeObserver.registerFrameCommitCallback(startReveal)
             decor.invalidate()
-        } else decor.postOnAnimation { decor.postOnAnimation(reveal) }
+        } else decor.postOnAnimation { decor.postOnAnimation(startReveal) }
     }
 
     fun voiceEvent(e: JSONObject) {
