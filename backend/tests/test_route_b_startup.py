@@ -68,6 +68,8 @@ def test_warm_projection_stamps_and_non_secret_capture(tmp_path: Path) -> None:
     assert is_cacheable_path("/api/learning/state")
     assert is_cacheable_path("/api/materials/library")
     assert is_cacheable_path("/api/ai/conversations/abc-123")
+    assert is_cacheable_path("/api/ai/conversations/abc-123/context")
+    assert not is_cacheable_path("/api/ai/conversations/abc-123/context/compact")
     assert not is_cacheable_path("/api/auth/status")
     assert not is_cacheable_path("/api/me")
     assert not is_cacheable_path("/api/sync/revision")

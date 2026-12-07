@@ -73,7 +73,7 @@ internal class RoomSettingWrites {
     var reload by remember { mutableIntStateOf(0) }
     suspend fun refreshConfig(id: String?) {
         config = api.config(id)
-        model.composerModelId = config?.obj("effective")?.stringOrNull("model_id")
+        model.composerModel(config?.obj("effective"))
     }
     LaunchedEffect(state.id,reload) {
         try {

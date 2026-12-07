@@ -37,6 +37,8 @@ def erase(c, owner, source, identifier, now, *, enrolled=False):
             return False
         if not c.execute('SELECT 1 FROM conversation WHERE identity_id=? AND id=?',(owner,identifier)).fetchone():
             return False
+        from .context_compaction import forget_for_purge
+        forget_for_purge(c, owner, [identifier])
         if enrolled:
             # Sync proofs need the original row identities. The eraser masks every
             # owned row. The independent trash tombstone prevents later restore.

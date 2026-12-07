@@ -55,6 +55,11 @@ class GenerationRecorder:
         request = self.usage_requests.setdefault(sequence, {})
         request.update(fields)
         request['generation_ms'] = max(request.get('generation_ms', 0), round(elapsed_ms))
+        latest = self.usage_requests[max(self.usage_requests)]
+        if all(type(latest.get(key)) is int for key in ('input_tokens', 'output_tokens')):
+            self.trace['last_provider_usage'] = {key: latest[key] for key in ('input_tokens', 'output_tokens')}
+        else:
+            self.trace.pop('last_provider_usage', None)
         requests = list(self.usage_requests.values())
         # A missing step is not zero; never present a partial sum as a full-answer total.
         self.trace['usage'] = {
@@ -83,6 +88,22 @@ class GenerationRecorder:
                 self._close(part)
         self._close(self.active)
         self.active = None
+        self.flush(force=True)
+
+    def start_compaction(self, before_tokens):
+        self._close(self.active)
+        self.active = None
+        part = self._new('activity', name='context_compaction', label='正在压缩较早上下文…',
+                         before_tokens=before_tokens)
+        self.flush(force=True)
+        return part
+
+    def end_compaction(self, part, after_tokens=None):
+        self._close(part, 'failed' if after_tokens is None else 'succeeded')
+        if after_tokens is None:
+            part['label'] = '上下文压缩失败'
+        else:
+            part.update(label=f"已压缩上下文 · {part['duration_ms'] / 1000:.1f}s", after_tokens=after_tokens)
         self.flush(force=True)
 
     def observe(self, chunk):

@@ -214,6 +214,8 @@ def erase_ordinary(c, owner, material_id, now, source_run_ids=()):
         return []
     runs = _ordinary_targets(c,owner,material_id,source_run_ids)
     affected = [run['id'] for run in runs]
+    from .context_compaction import forget_for_purge
+    forget_for_purge(c, owner, {run['conversation_id'] for run in runs})
     affected_messages = {mid for run in runs for mid in (run['request_message_id'],run['response_message_id']) if mid}
     for run in runs:
         c.execute('''UPDATE ai_run SET status='canceled',config_snapshot_json=?,error_kind='content_purged',

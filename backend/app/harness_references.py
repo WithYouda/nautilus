@@ -54,6 +54,11 @@ class PromptReference:
             references.admit(value, {'kind': 'run_prompt', 'run_id': self.run_id,
                 'component': 'history', 'index': index}, sources=self.sources)
 
+    def refresh(self, references):
+        """Rebind the frozen prompt after rejection of the first, unstarted turn."""
+        self._basis = None
+        self.admit(references)
+
 
 class HarnessReferences:
     def __init__(self, resolvers, *, check):

@@ -75,14 +75,19 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
 
 @Composable internal fun StudyProcessCard(message: RoomMessage, immersiveBodyMaxHeight: Dp? = null) {
     val trace = message.fields.obj("generation_trace")
-    val parts = remember(message) { processRows(message) }
+    val rows = remember(message) { processRows(message) }
+    val compaction = rows.firstOrNull { it.stringOrNull("name") == "context_compaction" }
+    val parts = if (compaction != null && immersiveBodyMaxHeight == null) {
+        ContextProcessStep(compaction)
+        rows.filterNot { it === compaction }
+    } else rows
     var selectedTool by remember(message.id) { mutableStateOf<String?>(null) }
     val failed = message.status in setOf("failed","canceled","interrupted") || trace?.stringOrNull("status") in setOf("failed","canceled","interrupted")
     val timeline = trace?.rows("parts").orEmpty()
     val last = timeline.lastOrNull()
     val activeProcess = last?.stringOrNull("type") in setOf("tool","reasoning","code") && last?.stringOrNull("status") == "running"
     val live = message.status == "streaming" && !failed && (message.content.isEmpty() || activeProcess)
-    if (parts.isEmpty() && !live) return
+    if (parts.isEmpty() && (!live || compaction?.stringOrNull("status") == "running")) return
     val model = message.fields.obj("model_config")?.stringOrNull("model_id")
     val c = LocalNautilusColors.current
     var expanded by remember(live,failed) { mutableStateOf(processExpanded(live,failed)) }
@@ -211,16 +216,41 @@ private fun ProcessSteps(parts: List<JsonObject>, live: Boolean, model: String?,
                 when (part.stringOrNull("type")) {
                     "reasoning","code" -> Thought(part, live && part.stringOrNull("status") == "running", model, immersive)
                     "tool" -> ToolStep(part, live) { onTool(stepId) }
-                    else -> Row(Modifier.heightIn(min = 35.dp), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.size(21.dp, 35.dp), contentAlignment = Alignment.Center) {
-                            Icon(StudyIcons.Clock3, null, Modifier.size(15.dp), tint = c.muted)
-                        }
-                        Text(part.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: part.stringOrNull("label") ?: "等待回复",
-                            Modifier.padding(start = 6.dp, top = 7.dp, bottom = 7.dp), color = c.muted, fontSize = 13.sp)
-                    }
+                    "activity" -> if (part.stringOrNull("name") == "context_compaction") ContextProcessStep(part)
+                        else ProcessActivity(part)
+                    else -> ProcessActivity(part)
                 }
             }
         }
+    }
+}
+
+@Composable private fun ContextProcessStep(part: JsonObject) {
+    val c = contextColors()
+    val status = part.stringOrNull("status")
+    val color = if (status == "failed") c.red else c.blue
+    val label = when (status) {
+        "running" -> "正在压缩较早上下文…"
+        "succeeded" -> part.stringOrNull("duration_ms")?.toLongOrNull()?.let { "已压缩上下文 · ${seconds(it)}" } ?: "已压缩上下文"
+        else -> part.stringOrNull("label") ?: "上下文压缩未完成"
+    }
+    Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(50)).background(c.sheet)
+        .border(1.dp, lerp(c.line, color, .32f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (status == "running") CircularProgressIndicator(Modifier.size(11.dp), color = color,
+            strokeWidth = 1.8.dp, trackColor = color.copy(alpha = .26f))
+        ContextText(label, 12.0, color)
+    }
+}
+
+@Composable private fun ProcessActivity(part: JsonObject) {
+    val c = LocalNautilusColors.current
+    Row(Modifier.heightIn(min = 35.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(21.dp, 35.dp), contentAlignment = Alignment.Center) {
+            Icon(StudyIcons.Clock3, null, Modifier.size(15.dp), tint = c.muted)
+        }
+        Text(part.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: part.stringOrNull("label") ?: "等待回复",
+            Modifier.padding(start = 6.dp, top = 7.dp, bottom = 7.dp), color = c.muted, fontSize = 13.sp)
     }
 }
 

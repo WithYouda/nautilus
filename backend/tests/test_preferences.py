@@ -3,7 +3,7 @@ import json
 import pytest
 
 from app.credentials import CredentialStore
-from app.preferences import DEFAULT_PROMPTS, PreferencesError, PreferencesService
+from app.preferences import DEFAULT_COMPACTION, DEFAULT_PROMPTS, PreferencesError, PreferencesService
 from app.search_adapters import SearchError
 from app.search_service import SearchService
 
@@ -16,7 +16,7 @@ def service(tmp_path):
 
 def test_owner_defaults_are_private_and_persist(tmp_path):
     preferences, store, search = service(tmp_path)
-    assert preferences.get("owner-a") == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
+    assert preferences.get("owner-a") == {"context_compaction": DEFAULT_COMPACTION, "conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
     service_id = search.get("owner-a")["selected_service_id"]
     saved = preferences.save("owner-a", {"conflict_policy": "materials", "search": {"mode": "external", "service_id": service_id}})
     assert saved == preferences.get("owner-a")
@@ -42,8 +42,8 @@ def test_preferences_route_requires_identity_and_saves_owner_defaults(client):
     assert client.get("/api/preferences").status_code == 401
     token = client.app.state.settings.runtime_token_path.read_text(encoding="utf-8")
     assert client.post("/api/auth/authorize", json={"access_token": token}).status_code == 200
-    assert client.get("/api/preferences").json() == {"conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
-    updated = {"conflict_policy": "balanced", "search": {"mode": "native"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
+    assert client.get("/api/preferences").json() == {"context_compaction": DEFAULT_COMPACTION, "conflict_policy": "ask", "search": {"mode": "off"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
+    updated = {"context_compaction": DEFAULT_COMPACTION, "conflict_policy": "balanced", "search": {"mode": "native"}, "teaching_mode": "stepwise", "teacher_display_name": "老师", "statistics_timezone": None, "show_answer_metrics": False, "suggestion_model": None, "title_model": None, "prompts": dict.fromkeys(DEFAULT_PROMPTS), "default_prompts": DEFAULT_PROMPTS}
     assert client.put("/api/preferences", json=updated).json() == updated
     assert client.get("/api/preferences").json() == updated
     assert client.put("/api/preferences", json={**updated, "unknown": True}).status_code == 422

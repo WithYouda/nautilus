@@ -223,9 +223,12 @@ async def test_parallel_calls_cannot_close_with_another_calls_receipt():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(('capacity','reject','expected_attempts','projected'),[
-    (None,False,3,False),(100,False,3,True),(None,True,4,True)])
-async def test_normal_window_only_activates_under_provider_pressure(capacity,reject,expected_attempts,projected):
+@pytest.mark.parametrize(('capacity','policy','reject','expected_attempts','projected'),[
+    (None,None,False,3,False),(100,None,False,3,True),(None,None,True,4,True),
+    (100,{'version':2,'limit_tokens':None},False,3,False),
+    (1000,{'version':2,'limit_tokens':96},False,3,True),
+    (100,{'version':2,'limit_tokens':97},False,3,False)])
+async def test_normal_window_only_activates_under_provider_pressure(capacity,policy,reject,expected_attempts,projected):
     requests = []
     receipts = []
     def handle(req):
@@ -244,7 +247,7 @@ async def test_normal_window_only_activates_under_provider_pressure(capacity,rej
         return LARGE if len(receipts)==1 else 'small'
     provider=build_provider(ProviderConfig('https://fixture.test/v1','fixture','fixture-secret'),transport=httpx.MockTransport(handle))
     model=HarnessModelSession(provider,CONTEXT,[HarnessTool(SCHEMA,validate,read)],check=lambda:None,
-        max_model_steps=5,window_bytes=2048,pressure_only=True,context_tokens=capacity)
+        max_model_steps=5,window_bytes=2048,pressure_only=True,context_tokens=capacity,pressure_policy=policy)
     result=await run_harness(model,executable=NODE,script=SCRIPT)
     assert result['status']=='succeeded',result
     assert len(requests)==expected_attempts and result['model_steps']==expected_attempts and len(receipts)==2

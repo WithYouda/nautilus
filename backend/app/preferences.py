@@ -46,6 +46,26 @@ class PreferencesError(ValueError):
     pass
 
 
+DEFAULT_COMPACTION = {"mode": "ratio", "ratio": 0.8, "fixed_tokens": None,
+                      "keep_recent_turns": 2, "summary_model": None}
+
+
+def validate_compaction(raw):
+    if not isinstance(raw, dict) or raw.keys() - DEFAULT_COMPACTION.keys():
+        raise PreferencesError("上下文压缩设置格式不正确")
+    value = {**DEFAULT_COMPACTION, **raw}
+    mode, ratio, fixed = value['mode'], value['ratio'], value['fixed_tokens']
+    keep, model = value['keep_recent_turns'], value['summary_model']
+    if (mode not in ('ratio', 'fixed', 'off') or type(ratio) not in (int, float) or not 0.2 <= ratio <= 0.85
+            or fixed is not None and (type(fixed) is not int or not 10000 <= fixed <= 2147483647)
+            or mode == 'fixed' and fixed is None or type(keep) is not int or not 0 <= keep <= 6):
+        raise PreferencesError("上下文压缩设置取值不正确")
+    if model is not None and (not isinstance(model, dict) or set(model) != {'provider_profile_id', 'provider_model_id'}
+                              or any(not isinstance(v, str) or not v.strip() for v in model.values())):
+        raise PreferencesError("请选择有效的压缩摘要模型")
+    return copy.deepcopy(value)
+
+
 class PreferencesService:
     def __init__(self, credentials: CredentialStore, search: SearchService):
         self.credentials = credentials
@@ -74,19 +94,22 @@ class PreferencesService:
             previous = self.get(owner)
             if isinstance(payload, dict):
                 preserved = ('teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics',
-                             'suggestion_model', 'title_model', 'prompts')
+                             'suggestion_model', 'title_model', 'prompts', 'context_compaction')
                 payload = {**{key: previous[key] for key in preserved}, **payload}
                 payload.pop('default_prompts', None)
             value = self._validate(owner, payload)
             for key in ('suggestion_model', 'title_model'):
                 if value[key] is not None and value[key] != previous[key] and self.model_control is not None:
                     self.model_control.runtime(owner, 'global', 'default', {'model': value[key]})
+            summary_model = value['context_compaction']['summary_model']
+            if summary_model and summary_model != previous['context_compaction']['summary_model'] and self.model_control:
+                self.model_control.runtime(owner, 'global', 'default', {'model': summary_model})
             self.credentials.set(f"learning-preferences:{owner}", json.dumps(value, ensure_ascii=False))
             return {**value, "default_prompts": copy.deepcopy(DEFAULT_PROMPTS)}
 
     def _validate(self, owner: str, payload: dict, *, verify_service: bool = True) -> dict:
         if (not isinstance(payload, dict) or not {'conflict_policy', 'search'} <= set(payload)
-                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics', 'suggestion_model', 'title_model', 'prompts'}):
+                or not set(payload) <= {'conflict_policy', 'search', 'teaching_mode', 'teacher_display_name', 'statistics_timezone', 'show_answer_metrics', 'suggestion_model', 'title_model', 'prompts', 'context_compaction'}):
             raise PreferencesError("学习设置格式不正确")
         overrides = payload.get('prompts', {})
         if not isinstance(overrides, dict) or overrides.keys() - DEFAULT_PROMPTS.keys():
@@ -98,7 +121,7 @@ class PreferencesService:
             if not isinstance(text, str) or len(text) > 8000:
                 raise PreferencesError("每项提示词最多 8000 字")
             prompts[key] = text
-        models = {}
+        models = {'context_compaction': validate_compaction(payload.get('context_compaction', {}))}
         for key in ('suggestion_model', 'title_model'):
             choice = payload.get(key)
             if choice is not None and (not isinstance(choice, dict)

@@ -663,10 +663,19 @@ final class NativeFastApi {
                 boolean needsLiveLearning = ("GET".equals(method) && ("/api/learning/home/clock".equals(path) || "/api/learning/home/statistics".equals(path)));
                 boolean isPendingConv = ("GET".equals(method) && path.startsWith("/api/ai/conversations/") && !path.substring("/api/ai/conversations/".length()).contains("/")
                     && hasPendingForConversation(urlDecode(path.substring("/api/ai/conversations/".length()))));
-                if ("GET".equals(method) && !needsLiveLearning && !isPendingConv) {
+                boolean isContextRead = "GET".equals(method) && path.matches("/api/ai/conversations/[^/]+/context");
+                boolean hasCheckpointFile = false;
+                if (isContextRead) {
+                    String cid = path.substring("/api/ai/conversations/".length(), path.length() - "/context".length());
+                    hasCheckpointFile = !cid.matches("[A-Za-z0-9_-]+")
+                            || child(root, "runtime/compactions/" + owner + "/" + cid + ".json").exists();
+                }
+                if ("GET".equals(method) && !needsLiveLearning && !isPendingConv && !hasCheckpointFile) {
                     ApiResponse cached = readWarmCache(root, mainFile, learningFile, owner, path, query);
                     if (cached != null) return cached;
                 }
+
+                if (isContextRead) return ApiResponse.error(503, "正在读取对话上下文");
 
                 // Open learning.sqlite3 lazily only for routes that actually require it
                 try (SQLiteDatabase learning = openReadOnly(learningFile)) {
@@ -2021,6 +2030,13 @@ final class NativeFastApi {
             }
         }
 
+        // A nonempty branch needs the live compaction policy, checkpoints and overflow recovery.
+        if (!payload.isNull("parent_message_id")
+                || exists(main, "SELECT 1 FROM message WHERE conversation_id=? LIMIT 1", convId)) return null;
+        for (FastRun prior : FAST_RUNS.values()) {
+            if (!prior.committed && convId.equals(prior.conversationId)) return null;
+        }
+
         // Resolve provider & model
         File credDir = child(root, "runtime/credentials");
         ResolvedRuntime rt = resolveChatRuntime(main, credDir, owner, convId, payload.optJSONObject("model_override"));
@@ -2029,29 +2045,8 @@ final class NativeFastApi {
             return ApiResponse.error(400, "请先保存提供方 API 密钥");
         }
 
-        JSONArray existingMsgs = listMessagesLive(main, convId);
-        int nextSeq = 0;
-        String lastMsgId = null;
+        JSONArray existingMsgs = new JSONArray();
         List<JSONObject> history = new ArrayList<>();
-        for (int i = 0; i < existingMsgs.length(); i++) {
-            JSONObject m = existingMsgs.getJSONObject(i);
-            nextSeq = Math.max(nextSeq, m.optInt("sequence", 0) + 1);
-            lastMsgId = m.optString("id", lastMsgId);
-            if ("complete".equals(m.optString("status")) && !m.optString("content", "").isEmpty()) {
-                history.add(new JSONObject().put("role", m.getString("role")).put("content", m.getString("content")));
-            }
-        }
-        for (FastRun prev : FAST_RUNS.values()) {
-            if (!prev.committed && convId.equals(prev.conversationId) && owner.equals(prev.ownerId)) {
-                nextSeq = Math.max(nextSeq, prev.userSequence + 2);
-                lastMsgId = prev.assistantMessageId;
-                history.add(new JSONObject().put("role", "user").put("content", prev.userContent));
-                if ("succeeded".equals(prev.status) && prev.content.length() > 0) {
-                    history.add(new JSONObject().put("role", "assistant").put("content", prev.content.toString()));
-                }
-            }
-        }
-        String parentId = payload.isNull("parent_message_id") ? lastMsgId : payload.optString("parent_message_id", lastMsgId);
         history.add(new JSONObject().put("role", "user").put("content", text));
 
         String runId = UUID.randomUUID().toString();
@@ -2059,7 +2054,7 @@ final class NativeFastApi {
         String asstMsgId = UUID.randomUUID().toString();
         FastRun run = new FastRun(
             runId, owner, convId, newConv, convTitle, clientMsgId, userMsgId, asstMsgId,
-            parentId, text, nextSeq, rt.providerProfileId, rt.providerModelId,
+            null, text, 0, rt.providerProfileId, rt.providerModelId,
             rt.protocol, rt.model, utcNow(), root
         );
         FAST_RUNS.put(runId, run);

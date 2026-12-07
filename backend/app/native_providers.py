@@ -377,6 +377,8 @@ class _NativeProvider:
                                         raise ProviderError("提供方流式事件无法解析", kind="protocol_error") from error
                                     if not isinstance(parsed, dict):
                                         raise ProviderError("提供方流式事件格式不正确", kind="protocol_error")
+                                    if 'error' in parsed and context_limit_error(parsed):
+                                        raise ProviderError(CONTEXT_LIMIT_MESSAGE, kind='context_limit')
                                     diagnostic = getattr(self, 'diagnostics', None)
                                     if diagnostic:
                                         diagnostic.capture_usage(parsed)
@@ -475,7 +477,7 @@ class OpenAIResponsesProvider(_NativeProvider):
                         raise ProviderError("模型服务报告已达到输出长度上限，回答没有生成完整。", kind="output_truncated")
                     if reason == "content_filter":
                         raise ProviderError("模型服务停止了本次内容输出。", kind="content_filtered")
-                    if error_code == "context_length_exceeded":
+                    if context_limit_error(response.get('error') or body):
                         raise ProviderError(CONTEXT_LIMIT_MESSAGE, kind="context_limit")
                     if error_code == "rate_limit_exceeded":
                         raise ProviderError("模型服务限制了请求频率，请稍后重试。", kind="rate_limited")

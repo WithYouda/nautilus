@@ -181,6 +181,20 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
                            (json.dumps({'executor': executor}), state.run_id, state.identity_id))
     state.harness_journal = journal
 
+    async def recover_prompt():
+        nonlocal initial
+        from .conversations import ConversationError
+        from .providers import ProviderError
+        try:
+            updated = await state.recover_context()
+        except ConversationError as error:
+            raise ProviderError(str(error), kind='context_compaction') from error
+        if updated is None:
+            return None
+        initial = toolset.replace_prompt(updated) if toolset else updated
+        prompt.refresh(references)
+        return initial
+
     def trace():
         check()
         output_run = getattr(state, 'continuation_output_run_id', None) or state.run_id
@@ -204,6 +218,8 @@ def prepare(chats, state, provider, messages, toolset, check, checker=None, *, p
             'pending_delivery': (state.artifact_revision.stop_correction if artifact and checked_work
                                  and correct_revision_stop else None),
             'context_tokens':((snapshot.get('model') or {}).get('capabilities') or {}).get('max_context_tokens'),
+            'pressure_policy':snapshot.get('context_pressure_policy'),
+            'recover_prompt':recover_prompt if getattr(state, 'recover_context', None) else None,
             'journal': journal, 'scope_kind': 'conversation', 'scope_id': state.conversation_id,
             'sources': restored['sources'], 'prompt_reference': prompt, 'restore_trace': trace,
             'binding': {'application_run_id': state.run_id,

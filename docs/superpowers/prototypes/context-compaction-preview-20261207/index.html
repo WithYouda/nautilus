@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学海无涯 · 上下文长度显示与压缩机制交互预览</title>
+<style>
+  :root {
+    --studio-bg: #e9eef3;
+    --studio-panel: rgba(255, 255, 255, 0.90);
+    --studio-ink: #16232e;
+    --studio-muted: #5a6f81;
+    --studio-line: rgba(22, 35, 46, 0.10);
+    --blue: #26547c;
+    --red: #d73520;
+    --amber: #b06526;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: var(--sans);
+    background:
+      radial-gradient(920px 580px at 10% 8%, rgba(38, 84, 124, 0.085), transparent 64%),
+      radial-gradient(760px 540px at 92% 92%, rgba(215, 53, 32, 0.055), transparent 64%),
+      var(--studio-bg);
+    color: var(--studio-ink);
+  }
+
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .workbench {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: grid;
+    grid-template-columns: minmax(360px, 470px) 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .workbench { grid-template-columns: 1fr; padding: 14px; gap: 20px; }
+  }
+
+  .controls { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
+  @media (max-width: 980px) { .controls { position: static; } }
+
+  .panel-card {
+    background: var(--studio-panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--studio-line);
+    border-radius: 20px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 28px rgba(22, 35, 46, 0.05);
+  }
+
+  .eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.05em; color: var(--blue); margin-bottom: 4px; }
+  h1 { margin: 0 0 6px; font-size: 18.5px; line-height: 1.32; font-weight: 700; }
+  .lead-note { margin: 0; font-size: 12.4px; line-height: 1.6; color: var(--studio-muted); }
+
+  .section-label {
+    font-size: 11.8px; font-weight: 650; color: var(--studio-muted);
+    margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctrl-pill {
+    border: 1px solid rgba(22, 35, 46, 0.11);
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--studio-ink); border-radius: 999px;
+    padding: 6px 11px; font-size: 12px; font-weight: 550;
+    cursor: pointer; transition: all 150ms ease; font-family: inherit;
+  }
+  .ctrl-pill:hover { border-color: rgba(38, 84, 124, 0.36); background: #fff; }
+  .ctrl-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .ctrl-pill.red.active { background: var(--red); border-color: var(--red); }
+  .ctrl-pill.amber.active { background: var(--amber); border-color: var(--amber); }
+
+  .spec-list { margin: 0; padding-left: 16px; font-size: 12.1px; line-height: 1.65; color: var(--studio-muted); }
+  .spec-list li + li { margin-top: 3px; }
+  .spec-list strong { color: var(--studio-ink); font-weight: 650; }
+
+  /* Phone Stage */
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding-top: 4px; }
+
+  .phone {
+    width: 393px;
+    height: 836px;
+    border-radius: 44px;
+    padding: 10px;
+    background: #141a21;
+    box-shadow: 0 26px 64px rgba(15, 23, 34, 0.24), 0 2px 10px rgba(15, 23, 34, 0.14);
+    position: relative;
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 35px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    --bg: #ffffff;
+    --surface: #f4f6f9;
+    --card: #ffffff;
+    --ink: #16232e;
+    --ink-2: #5b6d7c;
+    --muted: #7c8d9c;
+    --line: rgba(22, 35, 46, 0.10);
+    --line-strong: rgba(22, 35, 46, 0.17);
+    --c-blue: #26547c;
+    --c-red: #d73520;
+    --c-amber: #b06526;
+    --glass-bg: rgba(255, 255, 255, 0.80);
+    --glass-border: rgba(22, 35, 46, 0.12);
+    --bubble-bg: rgba(255, 255, 255, 0.94);
+    --bubble-border: rgba(38, 84, 124, 0.13);
+    --bubble-shadow: 0 6px 18px rgba(38, 84, 124, 0.08), 0 2px 6px rgba(215, 53, 32, 0.04);
+    --sheet-bg: #ffffff;
+    --backdrop: rgba(15, 23, 34, 0.34);
+    background: var(--bg);
+    color: var(--ink);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  .screen.mat-b2 {
+    --bg: #f8f3e8;
+    --surface: #efe8d8;
+    --card: #fcf9f2;
+    --glass-bg: rgba(250, 245, 234, 0.82);
+    --glass-border: rgba(112, 86, 52, 0.14);
+    --bubble-bg: rgba(254, 251, 244, 0.94);
+    --bubble-border: rgba(140, 102, 56, 0.18);
+    --sheet-bg: #fbf8f1;
+  }
+
+  .screen.night {
+    --bg: #0f1722;
+    --surface: #182332;
+    --card: #151f2d;
+    --ink: #ecf2f8;
+    --ink-2: #98aab9;
+    --muted: #788b9c;
+    --line: rgba(236, 242, 248, 0.11);
+    --line-strong: rgba(236, 242, 248, 0.20);
+    --c-blue: #66a3d2;
+    --c-red: #ff7a6b;
+    --c-amber: #e2a164;
+    --glass-bg: rgba(22, 33, 48, 0.78);
+    --glass-border: rgba(236, 242, 248, 0.14);
+    --bubble-bg: rgba(25, 37, 53, 0.92);
+    --bubble-border: rgba(102, 163, 210, 0.24);
+    --bubble-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+    --sheet-bg: #151f2d;
+    --backdrop: rgba(0, 0, 0, 0.56);
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    flex-shrink: 0; position: relative; z-index: 25;
+  }
+  .status-icons { display: flex; align-items: center; gap: 5px; opacity: 0.85; font-size: 11px; }
+
+  /* Views */
+  .view { position: relative; flex: 1; min-height: 0; display: none; flex-direction: column; }
+  .view.active { display: flex; }
+
+  /* ================= STUDY ROOM VIEW ================= */
+  .room-top-bar {
+    position: absolute; top: 0; left: 0; right: 0; height: 58px;
+    padding: 4px 10px 10px;
+    display: flex; align-items: center; gap: 6px;
+    z-index: 20;
+    background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 72%, transparent 100%);
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  }
+  .room-top-bar.hidden-scroll {
+    transform: translateY(-115%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .glass-circle-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(15, 23, 34, 0.06);
+  }
+  .plain-icon-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: none; background: transparent; color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .plain-icon-btn:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+
+  .top-center {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    bottom: 10px;
+    transform: translateX(-50%);
+    display: flex; justify-content: center; align-items: center;
+    pointer-events: none;
+  }
+  .top-center > * { pointer-events: auto; }
+  .top-spacer { flex: 1; }
+
+  /* T1 Top Timer Pill (exact v104/v106 companion check) */
+  .timer-pill {
+    height: 32px; padding: 0 11px; border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600; font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink); cursor: pointer;
+    box-shadow: 0 3px 10px rgba(15, 23, 34, 0.06);
+  }
+  .timer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c-red); }
+
+  /* NEW: Top-Right Minimal Context Ring Capsule (left of …) */
+  .ctx-pill {
+    height: 32px;
+    padding: 0 9px 0 7px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    display: inline-flex; align-items: center; gap: 5.5px;
+    cursor: pointer; flex-shrink: 0;
+    color: var(--ink);
+    box-shadow: 0 3px 10px rgba(15, 23, 34, 0.05);
+    transition: border-color 180ms ease, background-color 180ms ease, transform 140ms ease;
+    font-family: inherit;
+  }
+  .ctx-pill:active { transform: scale(0.96); }
+  .ctx-pill[data-tone="warn"] {
+    border-color: color-mix(in srgb, var(--c-amber) 34%, var(--glass-border));
+  }
+  .ctx-pill[data-tone="high"] {
+    border-color: color-mix(in srgb, var(--c-red) 38%, var(--glass-border));
+    background: color-mix(in srgb, var(--c-red) 7%, var(--glass-bg));
+  }
+  .ctx-ring-svg { width: 16px; height: 16px; flex-shrink: 0; transform: rotate(-90deg); }
+  .ctx-ring-track { fill: none; stroke: var(--line-strong); stroke-width: 2.2; }
+  .ctx-ring-fill {
+    fill: none; stroke: var(--c-blue); stroke-width: 2.2;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 420ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease;
+  }
+  .ctx-pill[data-tone="warn"] .ctx-ring-fill { stroke: var(--c-amber); }
+  .ctx-pill[data-tone="high"] .ctx-ring-fill { stroke: var(--c-red); }
+
+  .ctx-pill-text {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.4px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    color: var(--ink-2);
+    line-height: 1;
+  }
+  .ctx-pill[data-tone="warn"] .ctx-pill-text { color: var(--c-amber); }
+  .ctx-pill[data-tone="high"] .ctx-pill-text { color: var(--c-red); }
+
+  /* Chat Stream */
+  .chat-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 64px 15px 96px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .user-row { display: flex; justify-content: flex-end; }
+  .user-bubble {
+    max-width: 82%;
+    padding: 10px 14px;
+    border-radius: 22px 22px 7px 22px;
+    background: var(--bubble-bg);
+    border: 1px solid var(--bubble-border);
+    box-shadow: var(--bubble-shadow);
+    font-size: 14.5px; line-height: 1.56; color: var(--ink);
+  }
+
+  .assistant-block {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* Compact Process Pill (matches formal StudyProcessCard) */
+  .process-pill {
+    align-self: flex-start;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    font-size: 12px; color: var(--ink-2);
+    transition: opacity 220ms ease;
+  }
+  .process-pill.compacting {
+    border-color: color-mix(in srgb, var(--c-blue) 32%, var(--line));
+    color: var(--c-blue);
+  }
+  .spin-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 1.8px solid color-mix(in srgb, var(--c-blue) 26%, transparent);
+    border-top-color: var(--c-blue);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .prose {
+    font-family: var(--serif);
+    font-size: 15.2px;
+    line-height: 1.76;
+    color: var(--ink);
+  }
+  .prose p { margin: 0 0 8px; }
+  .prose p:last-child { margin-bottom: 0; }
+  .prose strong { font-weight: 700; }
+
+  .reply-actions {
+    display: flex; align-items: center; gap: 14px;
+    padding-top: 2px; color: var(--muted);
+  }
+  .reply-actions svg { width: 15px; height: 15px; opacity: 0.78; }
+
+  /* Minimal Compaction Hairline Divider (Hidden in Immersive Mode!) */
+  .compact-divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 4px 0;
+    padding: 4px 2px;
+    cursor: pointer;
+    border: none; background: transparent; width: 100%;
+    font-family: inherit;
+    opacity: 0.82;
+    transition: opacity 160ms ease;
+  }
+  .compact-divider:hover { opacity: 1; }
+  .compact-divider::before,
+  .compact-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line-strong);
+  }
+  .compact-divider span {
+    font-size: 11.2px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    font-weight: 500;
+  }
+
+  /* Immersive mode strictly hides the compaction divider, process pills, and reply actions */
+  .screen.immersive .compact-divider,
+  .screen.immersive .process-pill:not(.compacting),
+  .screen.immersive .reply-actions {
+    display: none;
+  }
+
+  /* Liquid Glass M2 Capsule Composer (matches v106) */
+  .composer-dock {
+    position: absolute; left: 10px; right: 10px; bottom: 10px;
+    z-index: 18;
+  }
+  .capsule {
+    height: 54px;
+    border-radius: 27px;
+    padding: 0 7px 0 8px;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      0 8px 26px rgba(15, 23, 34, 0.09),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  .screen.night .capsule {
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .cap-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: none; background: transparent; color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .cap-input {
+    flex: 1; min-width: 0; border: none; background: transparent;
+    color: var(--ink); font-size: 14.5px; font-family: inherit;
+    outline: none;
+  }
+  .cap-input::placeholder { color: var(--muted); }
+  .cap-model-ring {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    position: relative; flex-shrink: 0;
+  }
+  .cap-send {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: none; background: #6b7682; color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    transition: background-color 160ms ease;
+  }
+  .cap-send.ready { background: var(--c-blue); }
+
+  /* ================= BOTTOM SHEET (Context & Compaction) ================= */
+  .sheet-backdrop {
+    position: absolute; inset: 0;
+    background: var(--backdrop);
+    opacity: 0; pointer-events: none;
+    transition: opacity 220ms ease;
+    z-index: 30;
+  }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    max-height: 78%;
+    background: var(--sheet-bg);
+    border-radius: 26px 26px 0 0;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -16px 40px rgba(15, 23, 34, 0.16);
+    transform: translateY(104%);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 35;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .sheet.open { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 36px; height: 4px; border-radius: 999px;
+    background: var(--line-strong);
+    margin: 10px auto 6px; flex-shrink: 0;
+  }
+
+  .sheet-body {
+    overflow-y: auto;
+    padding: 6px 18px 22px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  .sheet-header {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .sheet-model-row { display: flex; align-items: center; gap: 8px; }
+  .sheet-model-name { font-size: 15.5px; font-weight: 700; color: var(--ink); }
+  .sheet-sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sheet-pct {
+    font-family: var(--mono); font-size: 20px; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: var(--c-blue); line-height: 1.1;
+    text-align: right;
+  }
+  .sheet-pct[data-tone="warn"] { color: var(--c-amber); }
+  .sheet-pct[data-tone="high"] { color: var(--c-red); }
+  .sheet-pct-sub { font-size: 11px; color: var(--muted); text-align: right; margin-top: 2px; }
+
+  /* Dual-Scale Meter Track */
+  .meter-wrap { display: flex; flex-direction: column; gap: 7px; }
+  .meter-axis-top {
+    position: relative; height: 18px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+  }
+  .meter-trigger-tag {
+    position: absolute; top: 0; transform: translateX(-50%);
+    color: var(--c-red); font-weight: 650; white-space: nowrap;
+    background: color-mix(in srgb, var(--c-red) 9%, var(--sheet-bg));
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .meter-track {
+    position: relative; height: 10px; border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    overflow: visible;
+  }
+  .meter-segments {
+    position: absolute; inset: 0; border-radius: 999px; overflow: hidden;
+    display: flex;
+  }
+  .seg-sys { background: color-mix(in srgb, var(--c-blue) 42%, transparent); transition: width 360ms ease; }
+  .seg-sum { background: #6c5b8c; transition: width 360ms ease; }
+  .seg-his { background: var(--c-blue); transition: width 360ms ease; }
+  .meter-track[data-tone="warn"] .seg-his { background: var(--c-amber); }
+  .meter-track[data-tone="high"] .seg-his { background: var(--c-red); }
+
+  .meter-tick {
+    position: absolute; top: -4px; bottom: -4px; width: 2px;
+    background: var(--c-red); border-radius: 2px;
+    transform: translateX(-50%);
+    transition: left 240ms ease;
+  }
+
+  .meter-legend {
+    display: flex; flex-wrap: wrap; gap: 10px 14px;
+    font-size: 11.4px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 7px; height: 7px; border-radius: 2px; }
+
+  .divider-hairline { height: 1px; background: var(--line); }
+
+  /* Trigger Threshold Quick Config */
+  .field-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .field-title { font-size: 13px; font-weight: 650; color: var(--ink); }
+  .field-hint { font-size: 11.3px; color: var(--muted); }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 6px 11px; border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink); font-size: 12px; font-weight: 550;
+    cursor: pointer; font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    transition: all 150ms ease;
+  }
+  .chip.active {
+    background: var(--c-blue); border-color: var(--c-blue); color: #fff;
+  }
+
+  .custom-limit-row {
+    margin-top: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .text-input {
+    flex: 1; height: 38px; border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink);
+    padding: 0 11px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  .text-input:focus { border-color: var(--c-blue); }
+  .text-input.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  .guard-note {
+    margin-top: 6px; font-size: 11.5px; color: var(--c-amber); line-height: 1.45;
+  }
+
+  .action-btn-primary {
+    width: 100%; height: 42px; border-radius: 13px;
+    border: none; background: var(--c-blue); color: #fff;
+    font-size: 13.8px; font-weight: 650; cursor: pointer;
+    font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: opacity 150ms ease, transform 140ms ease;
+  }
+  .action-btn-primary:active { transform: scale(0.985); }
+  .action-btn-primary:disabled { opacity: 0.55; cursor: default; }
+
+  .checkpoint-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 13px;
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .cp-info { font-size: 12px; color: var(--ink-2); }
+  .cp-info strong { color: var(--ink); font-weight: 650; }
+  .cp-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .link-btn {
+    border: none; background: transparent; padding: 4px 6px;
+    font-size: 12.2px; font-weight: 620; color: var(--c-blue);
+    cursor: pointer; font-family: inherit;
+  }
+  .link-btn.danger { color: var(--c-red); }
+
+  /* Summary Editor Sub-view inside Sheet */
+  .summary-textarea {
+    width: 100%; min-height: 170px; border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink);
+    padding: 10px 12px; font-size: 12.8px; line-height: 1.6;
+    font-family: var(--sans); resize: none; outline: none;
+  }
+  .summary-textarea:focus { border-color: var(--c-blue); }
+
+  /* ================= SETTINGS VIEWS (Exact Formal Style) ================= */
+  .settings-top {
+    height: 52px; padding: 0 8px;
+    display: flex; align-items: center; gap: 4px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .settings-slash { color: var(--c-red); font-size: 20px; font-weight: 700; margin-left: 2px; }
+  .settings-title { font-size: 18px; font-weight: 700; margin-left: 4px; color: var(--ink); }
+
+  .settings-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 14px 16px 26px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .seg-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 4px; border-radius: 12px; background: var(--surface);
+  }
+  .seg-tab {
+    height: 32px; border-radius: 9px; border: none;
+    background: transparent; color: var(--ink-2);
+    font-size: 12.6px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .seg-tab.active {
+    background: var(--card); color: var(--ink);
+    box-shadow: 0 2px 6px rgba(15, 23, 34, 0.08);
+  }
+
+  .form-block { display: flex; flex-direction: column; gap: 7px; }
+  .form-label { font-size: 12.4px; font-weight: 650; color: var(--ink-2); }
+  .form-select {
+    height: 40px; border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background: var(--card); color: var(--ink);
+    padding: 0 11px; font-size: 13.2px; font-family: inherit;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0; font-size: 13.4px; color: var(--ink);
+  }
+  .switch-pill {
+    width: 40px; height: 22px; border-radius: 999px;
+    background: var(--line-strong); position: relative;
+    transition: background-color 160ms ease; cursor: pointer; flex-shrink: 0;
+  }
+  .switch-pill.on { background: var(--c-blue); }
+  .switch-pill::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    transition: transform 160ms ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch-pill.on::after { transform: translateX(18px); }
+
+  .new-highlight {
+    border: 1px solid color-mix(in srgb, var(--c-blue) 30%, var(--line));
+    background: color-mix(in srgb, var(--c-blue) 4.5%, var(--card));
+    border-radius: 14px;
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .new-tag {
+    font-size: 10.6px; font-weight: 650; color: var(--c-blue);
+    background: color-mix(in srgb, var(--c-blue) 12%, transparent);
+    padding: 2px 7px; border-radius: 999px;
+  }
+
+  .sec-num {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    color: var(--c-red); margin-right: 6px;
+  }
+  .sec-heading { font-size: 13.5px; font-weight: 700; color: var(--ink); display: flex; align-items: center; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%) translateY(10px);
+    background: var(--ink); color: var(--bg);
+    padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 550; white-space: nowrap;
+    opacity: 0; pointer-events: none;
+    transition: opacity 200ms ease, transform 200ms ease;
+    z-index: 50;
+  }
+  .toast.show { opacity: 0.94; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="workbench">
+  <!-- LEFT: Interactive Preview Controls -->
+  <div class="controls">
+    <div class="panel-card">
+      <div class="eyebrow">NAUTILUS · CONTEXT &amp; COMPACTION PREVIEW</div>
+      <h1>上下文长度显示与压缩机制预览</h1>
+      <p class="lead-note">
+        覆盖直接改动的 3 处界面（学习室顶栏与对话流、模型编辑「能力」页、默认模型与全局压缩设置），其余控件严格保持 v106 现有样式。可直接点击手机内顶栏环形胶囊、「已压缩」横线、或「立即压缩上下文」体验全流程。
+      </p>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label"><span>切换预览页面（仅直接牵涉页）</span></div>
+      <div class="pill-row">
+        <button class="ctrl-pill active" data-view="room">学习室 · 顶栏与弹层</button>
+        <button class="ctrl-pill" data-view="model-editor">模型编辑 · 能力页</button>
+        <button class="ctrl-pill" data-view="global-settings">全局默认规则</button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label"><span>外观与学习室状态</span></div>
+      <div class="pill-row" style="margin-bottom:8px;">
+        <button class="ctrl-pill active" data-theme="day">白天 B1</button>
+        <button class="ctrl-pill" data-theme="warm">温纸 B2</button>
+        <button class="ctrl-pill" data-theme="night">夜间 B6</button>
+      </div>
+      <div class="pill-row">
+        <button class="ctrl-pill" id="btnImmersive">沉浸简洁模式：关</button>
+        <button class="ctrl-pill" id="btnTimer">顶栏计时药丸：开</button>
+        <button class="ctrl-pill" id="btnHideTop">模拟下滑收起顶栏</button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label"><span>演练上下文水位（1M 窗口 · 560k 触发线）</span></div>
+      <div class="pill-row">
+        <button class="ctrl-pill" data-scenario="calm">清爽 42k</button>
+        <button class="ctrl-pill amber" data-scenario="warn">渐近 468k</button>
+        <button class="ctrl-pill red active" data-scenario="high">触线 568k</button>
+        <button class="ctrl-pill" data-scenario="compacted">压缩后 52k</button>
+      </div>
+      <div class="pill-row" style="margin-top:8px;">
+        <button class="ctrl-pill" id="btnOpenSheet">打开上下文弹层</button>
+        <button class="ctrl-pill" id="btnSimAuto">模拟发消息触发自动压缩</button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="section-label"><span>已确认细节核对</span></div>
+      <ul class="spec-list">
+        <li><strong>顶栏位置</strong>：位于右上「<code>…</code>」左侧，与顶栏及 T1 计时药丸同步下滑淡出，底栏液态玻璃保持纯净。</li>
+        <li><strong>聊天分隔线</strong>：标准模式仅显示极简「<code>—— 已压缩 ——</code>」横线（点按可查摘要/撤销）；<strong>沉浸简洁模式自动隐藏</strong>。</li>
+        <li><strong>阈值分层（类 Codex）</strong>：全局默认（<code>80%</code> 或固定 Token）+ 单模型覆盖（如 <code>560k</code>）+ 弹层内即时修改；自动留出安全余量防压缩本身爆窗。</li>
+        <li><strong>保留尾巴</strong>：默认保留最近 <strong>2 轮（4 条）完整问答</strong>，原消息绝不删除，支持分支独立生效与随时撤销。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- RIGHT: Interactive Phone Stage -->
+  <div class="stage">
+    <div class="phone">
+      <div class="screen" id="phoneScreen">
+        <div class="status-bar">
+          <span>23:18</span>
+          <div class="status-icons"><span>5G</span><span>Wi‑Fi</span><span>86%</span></div>
+        </div>
+
+        <!-- ==================== VIEW 1: STUDY ROOM ==================== -->
+        <div class="view active" id="view-room">
+          <!-- Top Bar -->
+          <div class="room-top-bar" id="roomTopBar">
+            <button class="glass-circle-btn" aria-label="侧边栏">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="11" y2="17"/></svg>
+            </button>
+            <div class="top-spacer"></div>
+            <div class="top-center">
+              <button class="timer-pill" id="topTimerPill">
+                <span class="timer-dot"></span>
+                <span>24:18</span>
+              </button>
+            </div>
+            <!-- NEW: Minimal Context Ring Capsule -->
+            <button class="ctx-pill" id="ctxPill" data-tone="high" aria-label="上下文占用与压缩">
+              <svg class="ctx-ring-svg" viewBox="0 0 20 20">
+                <circle class="ctx-ring-track" cx="10" cy="10" r="7.5" />
+                <circle class="ctx-ring-fill" id="ctxRingFill" cx="10" cy="10" r="7.5" stroke-dasharray="47.12" stroke-dashoffset="20.4" />
+              </svg>
+              <span class="ctx-pill-text" id="ctxPillText">568k</span>
+            </button>
+            <button class="plain-icon-btn" aria-label="更多">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            </button>
+          </div>
+
+          <!-- Chat Stream -->
+          <div class="chat-scroll no-scrollbar" id="chatScroll">
+            <div class="user-row">
+              <div class="user-bubble">把 Transformer 论文里 Scaled Dot-Product Attention 除以 √d_k 的方差推导再捋一遍。</div>
+            </div>
+            <div class="assistant-block">
+              <div class="process-pill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <span>思考了 4 秒</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <div class="prose">
+                <p>假设向量 <strong>q</strong> 与 <strong>k</strong> 的各分量独立同分布，均值为 0、方差为 1，则点积 <strong>q·k</strong> 是 d_k 个均值为 0、方差为 1 的随机变量之和，总方差正好放大到 <strong>d_k</strong>。</p>
+                <p>当 d_k 较大时，点积绝对值会落入 Softmax 的极平饱和区，梯度趋近于 0；除以 <strong>√d_k</strong> 后方差重新归一化为 1，训练梯度就稳定下来了。</p>
+              </div>
+              <div class="reply-actions">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </div>
+            </div>
+
+            <!-- Minimal Compaction Divider (Hidden in Immersive Mode!) -->
+            <button class="compact-divider" id="compactDivider" style="display:none;" title="点按查看或撤销压缩">
+              <span>已压缩</span>
+            </button>
+
+            <div class="user-row">
+              <div class="user-bubble">那 RoPE 旋转位置编码为什么天然具备相对位置衰减性质？</div>
+            </div>
+
+            <!-- Auto-compacting timeline step (shown during simulated auto-compaction) -->
+            <div class="assistant-block" id="autoCompactBlock" style="display:none;">
+              <div class="process-pill compacting" id="autoCompactPill">
+                <span class="spin-dot" id="autoCompactSpin"></span>
+                <span id="autoCompactLabel">正在压缩较早上下文…</span>
+              </div>
+            </div>
+
+            <div class="assistant-block">
+              <div class="process-pill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <span>思考了 6 秒</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+              <div class="prose">
+                <p>核心在于二维旋转矩阵满足正交群性质：<strong>R(m)ᵀ R(n) = R(n − m)</strong>。内积结果只依赖相对距离 <strong>n − m</strong>，与绝对位置无关。</p>
+                <p>由于不同维度采用了几何级数递减的频率 θ_i，当距离增大时，各高频分量的余弦项发生相消干涉，按 Abel 分部求和即可推得注意力上界随距离整体平滑衰减。</p>
+              </div>
+              <div class="reply-actions">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pure Liquid Glass M2 Capsule Composer (Untouched!) -->
+          <div class="composer-dock">
+            <div class="capsule">
+              <button class="cap-btn" aria-label="附件">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <input class="cap-input" id="composerInput" placeholder="输入消息" />
+              <div class="cap-model-ring" aria-label="模型与思考强度">
+                <svg width="32" height="32" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="var(--line-strong)" stroke-width="2" stroke-dasharray="60 40" stroke-dashoffset="-15" stroke-linecap="round" />
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="var(--c-red)" stroke-width="2.1" stroke-dasharray="42 60" stroke-dashoffset="-15" stroke-linecap="round" />
+                  <circle cx="18" cy="18" r="6" fill="none" stroke="var(--ink)" stroke-width="1.7"/>
+                </svg>
+              </div>
+              <button class="cap-btn" aria-label="语音">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </button>
+              <button class="cap-send" id="capSendBtn" aria-label="发送">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Context & Compaction Bottom Sheet -->
+          <div class="sheet-backdrop" id="sheetBackdrop"></div>
+          <div class="sheet" id="contextSheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-body no-scrollbar" id="sheetMainBody">
+              <div class="sheet-header">
+                <div>
+                  <div class="sheet-model-row">
+                    <span class="sheet-model-name">gpt-6.2-astra</span>
+                  </div>
+                  <div class="sheet-sub" id="sheetSubLine">568.4k / 1M · 已达到自动压缩线（560k）</div>
+                </div>
+                <div>
+                  <div class="sheet-pct" id="sheetPct" data-tone="high">56.8%</div>
+                  <div class="sheet-pct-sub" id="sheetPctSub">窗口占比</div>
+                </div>
+              </div>
+
+              <!-- Dual-Scale Meter -->
+              <div class="meter-wrap">
+                <div class="meter-axis-top">
+                  <span style="position:absolute;left:0;">0</span>
+                  <span class="meter-trigger-tag" id="meterTriggerTag" style="left:56%;">压缩线 560k</span>
+                  <span style="position:absolute;right:0;">1M</span>
+                </div>
+                <div class="meter-track" id="meterTrack" data-tone="high">
+                  <div class="meter-segments">
+                    <div class="seg-sys" id="segSys" style="width:3.2%;"></div>
+                    <div class="seg-sum" id="segSum" style="width:0%;"></div>
+                    <div class="seg-his" id="segHis" style="width:53.6%;"></div>
+                  </div>
+                  <div class="meter-tick" id="meterTick" style="left:56%;"></div>
+                </div>
+                <div class="meter-legend">
+                  <span class="leg-item"><i class="leg-dot" style="background:color-mix(in srgb, var(--c-blue) 45%, transparent);"></i><span id="legSys">系统与资料 32k</span></span>
+                  <span class="leg-item" id="legSumWrap" style="display:none;"><i class="leg-dot" style="background:#6c5b8c;"></i><span id="legSum">压缩摘要 14k</span></span>
+                  <span class="leg-item"><i class="leg-dot" id="legHisDot" style="background:var(--c-blue);"></i><span id="legHis">对话历史 536k</span></span>
+                </div>
+              </div>
+
+              <div class="divider-hairline"></div>
+
+              <!-- Quick Per-Model Trigger Limit (Codex Style) -->
+              <div>
+                <div class="field-head">
+                  <span class="field-title">自动压缩触发上限</span>
+                  <span class="field-hint">仅作用于当前模型</span>
+                </div>
+                <div class="chip-row" id="limitChips">
+                  <button class="chip" data-limit="default">默认 (800k)</button>
+                  <button class="chip" data-limit="200000">200k</button>
+                  <button class="chip active" data-limit="560000">560k</button>
+                  <button class="chip" data-limit="custom">自定义</button>
+                  <button class="chip" data-limit="off">关闭</button>
+                </div>
+                <div class="custom-limit-row" id="customLimitRow" style="display:none;">
+                  <input class="text-input mono" id="customLimitInput" placeholder="输入 Token，如 560000 或 560k" value="560000" />
+                  <button class="ctrl-pill active" id="applyCustomLimit" style="height:38px;border-radius:11px;">应用</button>
+                </div>
+                <div class="guard-note" id="guardNote" style="display:none;"></div>
+              </div>
+
+              <!-- Manual Compaction -->
+              <div>
+                <div class="field-head">
+                  <span class="field-title">手动压缩上下文</span>
+                  <span class="field-hint">保留最近 2 轮完整问答</span>
+                </div>
+                <input class="text-input" id="focusHintInput" placeholder="可选：补充本次压缩希望重点保留的内容…" style="width:100%;margin-bottom:10px;" />
+                <button class="action-btn-primary" id="btnCompactNow">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                  <span id="btnCompactText">立即压缩上下文</span>
+                </button>
+              </div>
+
+              <!-- Active Checkpoint Info (visible once compacted) -->
+              <div class="checkpoint-bar" id="checkpointBar" style="display:none;">
+                <div class="cp-info">
+                  已浓缩 <strong>18 条</strong> 较早消息（原消息完整保留）
+                </div>
+                <div class="cp-actions">
+                  <button class="link-btn" id="btnViewSummary">查看摘要</button>
+                  <button class="link-btn danger" id="btnUndoCompact">撤销</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-view: View / Edit Compaction Summary -->
+            <div class="sheet-body no-scrollbar" id="sheetSummaryBody" style="display:none;">
+              <div class="sheet-header">
+                <div>
+                  <div class="sheet-model-name">压缩接续摘要</div>
+                  <div class="sheet-sub">仅影响发给模型的精简背景，原聊天记录保持不变</div>
+                </div>
+                <button class="link-btn" id="btnBackToMain">返回</button>
+              </div>
+              <textarea class="summary-textarea no-scrollbar" id="summaryText">【学习目标】系统梳理 Transformer 核心注意力与位置编码数学机制。
+【已确认要点】
+1. Scaled Dot-Product Attention 除以 √d_k 将点积方差由 d_k 归一回 1，避免 Softmax 进入梯度饱和区。
+2. Multi-Head Attention 将特征投影到 h 个低维子空间并行捕获不同依赖关系。
+【用户薄弱点与偏好】偏好先给直觉几何解释，再补严格方差/矩阵推导。
+【待继续问题】对比 RoPE 与 ALiBi 在外推长度上的差异。</textarea>
+              <div style="display:flex;gap:10px;">
+                <button class="action-btn-primary" id="btnSaveSummary" style="flex:1;">保存摘要</button>
+                <button class="ctrl-pill" id="btnUndoFromSummary" style="height:42px;border-radius:13px;padding:0 16px;color:var(--c-red);border-color:color-mix(in srgb,var(--c-red) 35%,var(--line));">撤销压缩</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toast" id="roomToast"></div>
+        </div>
+
+        <!-- ==================== VIEW 2: MODEL EDITOR (能力页) ==================== -->
+        <div class="view" id="view-model-editor">
+          <div class="settings-top">
+            <button class="plain-icon-btn" data-jump="room">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <span class="settings-slash">／</span>
+            <span class="settings-title">编辑模型</span>
+          </div>
+          <div class="settings-scroll no-scrollbar">
+            <div class="seg-tabs">
+              <button class="seg-tab">基础</button>
+              <button class="seg-tab active">能力</button>
+              <button class="seg-tab">内置工具</button>
+            </div>
+
+            <div class="form-block">
+              <div class="form-label">输入模态</div>
+              <div class="chip-row">
+                <span class="chip active">文本</span><span class="chip active">图片</span><span class="chip">视频</span><span class="chip">音频</span>
+              </div>
+              <div style="font-size:11.6px;color:var(--muted);">文件输入　支持</div>
+            </div>
+
+            <div class="form-block">
+              <div class="form-label">输出模态</div>
+              <div class="chip-row">
+                <span class="chip active">文本</span><span class="chip">图片</span>
+              </div>
+            </div>
+
+            <div class="switch-row"><span>工具调用</span><div class="switch-pill on"></div></div>
+            <div class="switch-row"><span>推理</span><div class="switch-pill on"></div></div>
+            <div style="font-size:13px;color:var(--ink-2);">模型内置联网搜索　可用</div>
+
+            <!-- Existing Context Length Control -->
+            <div class="form-block">
+              <div class="form-label">上下文长度</div>
+              <div class="form-select">
+                <span>1M (1,000,000)</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+
+            <!-- NEW: Per-Model Auto-Compact Limit -->
+            <div class="new-highlight">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span class="form-label" style="color:var(--ink);">自动压缩触发上限</span>
+                <span class="new-tag">新增</span>
+              </div>
+              <div class="chip-row" id="editorLimitChips">
+                <button class="chip" data-ed-limit="inherit">沿用全局默认</button>
+                <button class="chip" data-ed-limit="200000">200K</button>
+                <button class="chip active" data-ed-limit="560000">560K</button>
+                <button class="chip" data-ed-limit="custom">自定义</button>
+                <button class="chip" data-ed-limit="off">关闭</button>
+              </div>
+              <div class="custom-limit-row" id="editorCustomRow" style="margin-top:0;">
+                <input class="text-input mono" id="editorLimitInput" value="560000" placeholder="Token 数量，如 560000" />
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-2);line-height:1.5;">
+                对话上下文达到该值时自动浓缩较早历史；若高于模型窗口的 85%，将自动预留余量用于生成摘要。
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px;">
+              <button class="link-btn" style="color:var(--ink-2);" data-jump="room">取消</button>
+              <button class="ctrl-pill active" style="padding:8px 18px;border-radius:11px;" id="btnSaveModelEditor">保存模型</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 3: GLOBAL DEFAULT SETTINGS ==================== -->
+        <div class="view" id="view-global-settings">
+          <div class="settings-top">
+            <button class="plain-icon-btn" data-jump="room">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <span class="settings-slash">／</span>
+            <span class="settings-title">默认模型和提示词</span>
+          </div>
+          <div class="settings-scroll no-scrollbar">
+            <div class="sec-heading"><span class="sec-num">01</span>功能默认模型</div>
+            <div class="form-block">
+              <div class="form-label">建议生成模型</div>
+              <div class="form-select"><span>deepseek-chat</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+            </div>
+            <div class="form-block">
+              <div class="form-label">标题生成模型</div>
+              <div class="form-select"><span>deepseek-chat</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+            </div>
+
+            <!-- NEW: Global Context Compaction Defaults -->
+            <div class="new-highlight">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div class="sec-heading"><span class="sec-num">02</span>上下文自动压缩（全局默认）</div>
+                <span class="new-tag">新增</span>
+              </div>
+              <div class="form-block">
+                <div class="form-label">默认触发方式</div>
+                <div class="chip-row" id="globalModeChips">
+                  <button class="chip active" data-gmode="ratio">按窗口比例 80%</button>
+                  <button class="chip" data-gmode="fixed">固定 Token 上限</button>
+                  <button class="chip" data-gmode="off">关闭</button>
+                </div>
+              </div>
+              <div class="form-block" id="globalFixedRow" style="display:none;">
+                <div class="form-label">全局固定触发上限（Token）</div>
+                <input class="text-input mono" value="560000" />
+              </div>
+              <div class="form-block">
+                <div class="form-label">压缩时保留最近原文</div>
+                <div class="chip-row" id="tailChips">
+                  <button class="chip" data-tail="1">最近 1 轮</button>
+                  <button class="chip active" data-tail="2">最近 2 轮（推荐）</button>
+                  <button class="chip" data-tail="3">最近 3 轮</button>
+                  <button class="chip" data-tail="0">全部压缩</button>
+                </div>
+              </div>
+              <div class="form-block">
+                <div class="form-label">压缩摘要模型</div>
+                <div class="form-select">
+                  <span>沿用当前对话模型（默认）</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-2);line-height:1.5;">
+                单个模型在「编辑模型 → 能力」或学习室上下文弹层中设置的上限，会优先覆盖此处的全局规则。
+              </div>
+            </div>
+
+            <button class="action-btn-primary" id="btnSaveGlobal">保存设置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const WINDOW_TOKENS = 1000000; // 1M model window
+  const CIRC = 2 * Math.PI * 7.5; // 47.1238
+
+  const state = {
+    view: 'room',
+    theme: 'day',
+    immersive: false,
+    timerOn: true,
+    topHidden: false,
+    limitMode: '560000', // 'default' | '200000' | '560000' | 'custom' | 'off'
+    triggerLimit: 560000,
+    sysTokens: 32000,
+    summaryTokens: 0,
+    historyTokens: 536400,
+    compacted: false,
+    sheetOpen: false,
+    summaryEditing: false,
+    busyCompacting: false,
+  };
+
+  const screen = document.getElementById('phoneScreen');
+  const roomTopBar = document.getElementById('roomTopBar');
+  const topTimerPill = document.getElementById('topTimerPill');
+  const ctxPill = document.getElementById('ctxPill');
+  const ctxRingFill = document.getElementById('ctxRingFill');
+  const ctxPillText = document.getElementById('ctxPillText');
+  const compactDivider = document.getElementById('compactDivider');
+  const autoCompactBlock = document.getElementById('autoCompactBlock');
+  const autoCompactSpin = document.getElementById('autoCompactSpin');
+  const autoCompactLabel = document.getElementById('autoCompactLabel');
+  const sheetBackdrop = document.getElementById('sheetBackdrop');
+  const contextSheet = document.getElementById('contextSheet');
+  const sheetMainBody = document.getElementById('sheetMainBody');
+  const sheetSummaryBody = document.getElementById('sheetSummaryBody');
+  const sheetSubLine = document.getElementById('sheetSubLine');
+  const sheetPct = document.getElementById('sheetPct');
+  const meterTriggerTag = document.getElementById('meterTriggerTag');
+  const meterTrack = document.getElementById('meterTrack');
+  const meterTick = document.getElementById('meterTick');
+  const segSys = document.getElementById('segSys');
+  const segSum = document.getElementById('segSum');
+  const segHis = document.getElementById('segHis');
+  const legSys = document.getElementById('legSys');
+  const legSumWrap = document.getElementById('legSumWrap');
+  const legSum = document.getElementById('legSum');
+  const legHis = document.getElementById('legHis');
+  const customLimitRow = document.getElementById('customLimitRow');
+  const customLimitInput = document.getElementById('customLimitInput');
+  const guardNote = document.getElementById('guardNote');
+  const checkpointBar = document.getElementById('checkpointBar');
+  const btnCompactNow = document.getElementById('btnCompactNow');
+  const btnCompactText = document.getElementById('btnCompactText');
+  const composerInput = document.getElementById('composerInput');
+  const capSendBtn = document.getElementById('capSendBtn');
+  const roomToast = document.getElementById('roomToast');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    roomToast.textContent = msg;
+    roomToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => roomToast.classList.remove('show'), 2200);
+  }
+
+  function fmtK(n) {
+    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
+    if (n >= 10000) return Math.round(n / 1000) + 'k';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+    return String(n);
+  }
+
+  function fmtPreciseK(n) {
+    if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+    return String(n);
+  }
+
+  function effectiveLimit() {
+    if (state.limitMode === 'off') return null;
+    const hardCap = Math.round(WINDOW_TOKENS * 0.85);
+    return Math.min(state.triggerLimit, hardCap);
+  }
+
+  function render() {
+    // Theme & Immersive
+    screen.classList.toggle('night', state.theme === 'night');
+    screen.classList.toggle('mat-b2', state.theme === 'warm');
+    screen.classList.toggle('immersive', state.immersive);
+
+    // Views
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + state.view).classList.add('active');
+
+    // Top bar visibility & timer
+    roomTopBar.classList.toggle('hidden-scroll', state.topHidden);
+    topTimerPill.style.display = state.timerOn ? 'inline-flex' : 'none';
+
+    // Divider (strictly hidden in immersive mode; shown in standard mode when compacted)
+    compactDivider.style.display = (state.compacted && !state.immersive) ? 'flex' : 'none';
+
+    // Context calculations
+    const total = state.sysTokens + state.summaryTokens + state.historyTokens;
+    const ratioWindow = Math.min(1, total / WINDOW_TOKENS);
+    const limit = effectiveLimit();
+    const ratioTrigger = limit ? total / limit : ratioWindow;
+    const tone = ratioTrigger >= 0.95 || ratioWindow >= 0.85 ? 'high'
+      : ratioTrigger >= 0.72 || ratioWindow >= 0.65 ? 'warn' : 'calm';
+
+    // Top-bar pill
+    ctxPill.dataset.tone = tone;
+    ctxPillText.textContent = fmtK(total);
+    const ringRatio = Math.max(0.05, Math.min(1, limit ? total / limit : ratioWindow));
+    ctxRingFill.style.strokeDashoffset = (CIRC * (1 - ringRatio)).toFixed(2);
+
+    // Sheet header
+    sheetPct.dataset.tone = tone;
+    sheetPct.textContent = (ratioWindow * 100).toFixed(1) + '%';
+    if (limit) {
+      const rem = limit - total;
+      sheetSubLine.textContent = rem > 0
+        ? `${fmtPreciseK(total)} / ${fmtK(WINDOW_TOKENS)} · 距自动压缩还剩 ${fmtPreciseK(rem)}`
+        : `${fmtPreciseK(total)} / ${fmtK(WINDOW_TOKENS)} · 已达自动压缩线（${fmtK(limit)}）`;
+      const tickPct = Math.max(8, Math.min(92, (limit / WINDOW_TOKENS) * 100));
+      meterTriggerTag.style.display = 'inline-block';
+      meterTriggerTag.style.left = tickPct + '%';
+      meterTriggerTag.textContent = `压缩线 ${fmtK(limit)}`;
+      meterTick.style.display = 'block';
+      meterTick.style.left = tickPct + '%';
+    } else {
+      sheetSubLine.textContent = `${fmtPreciseK(total)} / ${fmtK(WINDOW_TOKENS)} · 自动压缩已关闭`;
+      meterTriggerTag.style.display = 'none';
+      meterTick.style.display = 'none';
+    }
+
+    // Segments
+    meterTrack.dataset.tone = tone;
+    segSys.style.width = ((state.sysTokens / WINDOW_TOKENS) * 100).toFixed(2) + '%';
+    segSum.style.width = ((state.summaryTokens / WINDOW_TOKENS) * 100).toFixed(2) + '%';
+    segHis.style.width = ((state.historyTokens / WINDOW_TOKENS) * 100).toFixed(2) + '%';
+
+    legSys.textContent = `系统与资料 ${fmtK(state.sysTokens)}`;
+    legSumWrap.style.display = state.summaryTokens > 0 ? 'inline-flex' : 'none';
+    legSum.textContent = `压缩摘要 ${fmtK(state.summaryTokens)}`;
+    legHis.textContent = `对话历史 ${fmtK(state.historyTokens)}`;
+    document.getElementById('legHisDot').style.background =
+      tone === 'high' ? 'var(--c-red)' : tone === 'warn' ? 'var(--c-amber)' : 'var(--c-blue)';
+
+    // Guardrail note
+    if (state.limitMode !== 'off' && state.triggerLimit > WINDOW_TOKENS * 0.85) {
+      guardNote.style.display = 'block';
+      guardNote.textContent = `设定值 ${fmtK(state.triggerLimit)} 过近窗口上限，已自动按安全护栏生效为 ${fmtK(limit)}（预留 15% 供摘要生成）。`;
+    } else {
+      guardNote.style.display = 'none';
+    }
+
+    // Sheet open & subview
+    sheetBackdrop.classList.toggle('open', state.sheetOpen);
+    contextSheet.classList.toggle('open', state.sheetOpen);
+    sheetMainBody.style.display = state.summaryEditing ? 'none' : 'flex';
+    sheetSummaryBody.style.display = state.summaryEditing ? 'flex' : 'none';
+    checkpointBar.style.display = state.compacted ? 'flex' : 'none';
+    customLimitRow.style.display = state.limitMode === 'custom' ? 'flex' : 'none';
+
+    // Composer send ready
+    capSendBtn.classList.toggle('ready', composerInput.value.trim().length > 0);
+  }
+
+  function applyScenario(name) {
+    autoCompactBlock.style.display = 'none';
+    if (name === 'calm') {
+      state.sysTokens = 14000; state.summaryTokens = 0; state.historyTokens = 28200; state.compacted = false;
+    } else if (name === 'warn') {
+      state.sysTokens = 28000; state.summaryTokens = 0; state.historyTokens = 440000; state.compacted = false;
+    } else if (name === 'high') {
+      state.sysTokens = 32000; state.summaryTokens = 0; state.historyTokens = 536400; state.compacted = false;
+    } else if (name === 'compacted') {
+      state.sysTokens = 24000; state.summaryTokens = 14200; state.historyTokens = 13800; state.compacted = true;
+    }
+    document.querySelectorAll('[data-scenario]').forEach(b => b.classList.toggle('active', b.dataset.scenario === name));
+    render();
+  }
+
+  function runCompaction({ fromAuto = false } = {}) {
+    if (state.busyCompacting) return;
+    state.busyCompacting = true;
+    btnCompactNow.disabled = true;
+    btnCompactText.textContent = '正在压缩上下文…';
+    if (fromAuto) {
+      state.sheetOpen = false;
+      autoCompactBlock.style.display = 'flex';
+      autoCompactSpin.style.display = 'inline-block';
+      autoCompactLabel.textContent = '正在压缩较早上下文…';
+      render();
+    }
+    setTimeout(() => {
+      state.sysTokens = 24000;
+      state.summaryTokens = 14200;
+      state.historyTokens = 13800;
+      state.compacted = true;
+      state.busyCompacting = false;
+      btnCompactNow.disabled = false;
+      btnCompactText.textContent = '立即压缩上下文';
+      if (fromAuto) {
+        autoCompactSpin.style.display = 'none';
+        autoCompactLabel.textContent = '已压缩上下文 · 1.4 秒';
+      } else {
+        state.sheetOpen = false;
+      }
+      document.querySelectorAll('[data-scenario]').forEach(b => b.classList.toggle('active', b.dataset.scenario === 'compacted'));
+      render();
+      showToast('已压缩较早上下文（568k → 52k）');
+    }, 850);
+  }
+
+  // Workbench bindings
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.view = btn.dataset.view;
+      state.sheetOpen = false;
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-jump]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.view = btn.dataset.jump;
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.theme = btn.dataset.theme;
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+  });
+
+  document.getElementById('btnImmersive').addEventListener('click', (e) => {
+    state.immersive = !state.immersive;
+    e.currentTarget.classList.toggle('active', state.immersive);
+    e.currentTarget.textContent = '沉浸简洁模式：' + (state.immersive ? '开' : '关');
+    render();
+  });
+
+  document.getElementById('btnTimer').addEventListener('click', (e) => {
+    state.timerOn = !state.timerOn;
+    e.currentTarget.classList.toggle('active', state.timerOn);
+    e.currentTarget.textContent = '顶栏计时药丸：' + (state.timerOn ? '开' : '关');
+    render();
+  });
+
+  document.getElementById('btnHideTop').addEventListener('click', (e) => {
+    state.topHidden = !state.topHidden;
+    e.currentTarget.classList.toggle('active', state.topHidden);
+    e.currentTarget.textContent = state.topHidden ? '恢复顶栏显示' : '模拟下滑收起顶栏';
+    render();
+  });
+
+  document.querySelectorAll('[data-scenario]').forEach(btn => {
+    btn.addEventListener('click', () => applyScenario(btn.dataset.scenario));
+  });
+
+  document.getElementById('btnOpenSheet').addEventListener('click', () => {
+    state.view = 'room';
+    state.summaryEditing = false;
+    state.sheetOpen = true;
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'room'));
+    render();
+  });
+
+  document.getElementById('btnSimAuto').addEventListener('click', () => {
+    state.view = 'room';
+    applyScenario('high');
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'room'));
+    runCompaction({ fromAuto: true });
+  });
+
+  // Phone UI bindings
+  ctxPill.addEventListener('click', () => {
+    state.summaryEditing = false;
+    state.sheetOpen = true;
+    render();
+  });
+  compactDivider.addEventListener('click', () => {
+    state.summaryEditing = true;
+    state.sheetOpen = true;
+    render();
+  });
+  sheetBackdrop.addEventListener('click', () => {
+    state.sheetOpen = false;
+    state.summaryEditing = false;
+    render();
+  });
+
+  document.querySelectorAll('#limitChips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      state.limitMode = ch.dataset.limit;
+      document.querySelectorAll('#limitChips .chip').forEach(b => b.classList.toggle('active', b === ch));
+      if (state.limitMode === 'default') state.triggerLimit = Math.round(WINDOW_TOKENS * 0.8);
+      else if (state.limitMode === '200000') state.triggerLimit = 200000;
+      else if (state.limitMode === '560000') state.triggerLimit = 560000;
+      render();
+    });
+  });
+
+  document.getElementById('applyCustomLimit').addEventListener('click', () => {
+    const raw = customLimitInput.value.trim().toLowerCase().replace(/,/g, '');
+    let val = parseFloat(raw);
+    if (raw.endsWith('m')) val *= 1000000;
+    else if (raw.endsWith('k')) val *= 1000;
+    if (!Number.isFinite(val) || val < 10000) {
+      showToast('请输入有效的 Token 上限（至少 10k）');
+      return;
+    }
+    state.triggerLimit = Math.round(val);
+    render();
+    showToast(`已设为 ${fmtK(effectiveLimit())} 自动压缩`);
+  });
+
+  btnCompactNow.addEventListener('click', () => runCompaction({ fromAuto: false }));
+  document.getElementById('btnViewSummary').addEventListener('click', () => { state.summaryEditing = true; render(); });
+  document.getElementById('btnBackToMain').addEventListener('click', () => { state.summaryEditing = false; render(); });
+  document.getElementById('btnSaveSummary').addEventListener('click', () => {
+    state.summaryEditing = false;
+    state.sheetOpen = false;
+    render();
+    showToast('已更新压缩摘要');
+  });
+
+  function undoCompact() {
+    state.sysTokens = 32000;
+    state.summaryTokens = 0;
+    state.historyTokens = 536400;
+    state.compacted = false;
+    state.summaryEditing = false;
+    state.sheetOpen = false;
+    autoCompactBlock.style.display = 'none';
+    document.querySelectorAll('[data-scenario]').forEach(b => b.classList.toggle('active', b.dataset.scenario === 'high'));
+    render();
+    showToast('已撤销压缩，恢复完整上下文');
+  }
+  document.getElementById('btnUndoCompact').addEventListener('click', undoCompact);
+  document.getElementById('btnUndoFromSummary').addEventListener('click', undoCompact);
+
+  composerInput.addEventListener('input', render);
+  capSendBtn.addEventListener('click', () => {
+    if (!composerInput.value.trim()) return;
+    composerInput.value = '';
+    const limit = effectiveLimit();
+    const total = state.sysTokens + state.summaryTokens + state.historyTokens;
+    if (limit && total >= limit) runCompaction({ fromAuto: true });
+    else showToast('已发送消息');
+  });
+
+  // Model Editor & Global Settings interactivity
+  document.querySelectorAll('#editorLimitChips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      document.querySelectorAll('#editorLimitChips .chip').forEach(b => b.classList.toggle('active', b === ch));
+      const v = ch.dataset.edLimit;
+      const row = document.getElementById('editorCustomRow');
+      const inp = document.getElementById('editorLimitInput');
+      if (v === '200000' || v === '560000') { inp.value = v; row.style.display = 'flex'; }
+      else if (v === 'custom') { row.style.display = 'flex'; inp.focus(); }
+      else { row.style.display = 'none'; }
+    });
+  });
+
+  document.querySelectorAll('#globalModeChips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      document.querySelectorAll('#globalModeChips .chip').forEach(b => b.classList.toggle('active', b === ch));
+      document.getElementById('globalFixedRow').style.display = ch.dataset.gmode === 'fixed' ? 'flex' : 'none';
+    });
+  });
+
+  document.querySelectorAll('#tailChips .chip').forEach(ch => {
+    ch.addEventListener('click', () => {
+      document.querySelectorAll('#tailChips .chip').forEach(b => b.classList.toggle('active', b === ch));
+    });
+  });
+
+  document.querySelectorAll('.switch-pill').forEach(sw => {
+    sw.addEventListener('click', () => sw.classList.toggle('on'));
+  });
+
+  document.getElementById('btnSaveModelEditor').addEventListener('click', () => showToast('模型配置已保存'));
+  document.getElementById('btnSaveGlobal').addEventListener('click', () => showToast('全局压缩规则已保存'));
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -73,7 +73,7 @@ def is_cacheable_path(path: str) -> bool:
         return True
     if path.startswith("/api/ai/conversations/"):
         parts = path.split("/")
-        return len(parts) == 5 or (len(parts) == 6 and parts[5] == "config")
+        return len(parts) == 5 or (len(parts) == 6 and parts[5] in ("config", "context"))
     if path.startswith("/api/conversation-state/") and path.count("/") == 4:
         return True
     if path.startswith("/api/model-config/") and path.count("/") == 4:
@@ -379,9 +379,20 @@ class WarmProjection:
                 cid = chat.get("id")
                 if not cid:
                     continue
-                capture(f"/api/ai/conversations/{cid}", lambda c=cid: state.conversations.conversation_detail(owner, c))
+                detail = capture(f"/api/ai/conversations/{cid}", lambda c=cid: state.conversations.conversation_detail(owner, c))
                 capture(f"/api/ai/conversations/{cid}/config", lambda c=cid: {"config": state.conversations.conversation_config_public(owner, c)})
-                capture(f"/api/conversation-state/conversation/{cid}", lambda c=cid: state.conversation_state.get(identity, "conversation", c))
+                selection = capture(f"/api/conversation-state/conversation/{cid}", lambda c=cid: state.conversation_state.get(identity, "conversation", c))
+                # Summary files change independently of database stamps. The native host
+                # defers rooms with a checkpoint file to Python, including after an undo.
+                if not (self.root / "runtime" / "compactions" / owner / f"{cid}.json").exists():
+                    context_key = f"/api/ai/conversations/{cid}/context"
+                    messages = (detail or {}).get("messages") or []
+                    leaf = (selection or {}).get("leaf_id") or (messages[-1]["id"] if messages else None)
+                    if leaf:
+                        key = canonical_cache_key(context_key, urlencode({"leaf_id": leaf}))
+                        capture(key, lambda c=cid, l=leaf: state.conversations.context_compaction.status(owner, c, l))
+                    else:
+                        capture(context_key, lambda c=cid: state.conversations.context_compaction.status(owner, c))
                 capture(f"/api/model-config/conversation/{cid}", lambda c=cid: state.model_control.get(owner, "conversation", c))
                 capture(f"/api/materials/conversation/{cid}", lambda c=cid: state.materials.list(identity, "conversation", c))
 

@@ -115,7 +115,7 @@ class HarnessModelSession:
                  max_parallel_tools: int = 4, available_tools: Callable[[], list[dict]] | None = None,
                  runtime_checkpoint=None, restore_runtime=None, state_contract=None, retry_interrupted_read=None, window_bytes=None,
                  pressure_only=False, context_tokens=None, resume_state=None, scoped_receipts=False, whole_steps=False,
-                 search_sources=False, pending_delivery=None):
+                 search_sources=False, pending_delivery=None, pressure_policy=None, recover_prompt=None):
         if type(max_model_steps) is not int or max_model_steps < 1:
             raise ValueError("A positive host-owned model-step budget is required")
         if type(max_parallel_tools) is not int or max_parallel_tools < 1:
@@ -137,11 +137,12 @@ class HarnessModelSession:
         self.pending_delivery = pending_delivery
         self.corrected_stop = False
         self.resume_state = resume_state
+        self.recover_prompt = recover_prompt
         self.scoped_receipts = scoped_receipts
         self.session = ToolSession(provider, messages)
         self.window = (ResultWindow(window_bytes, journal.references if journal else None,
                                     pressure_only=pressure_only, context_tokens=context_tokens, whole_steps=whole_steps,
-                                    search_sources=search_sources)
+                                    search_sources=search_sources, pressure_policy=pressure_policy)
                        if window_bytes is not None else None)
         if self.window:
             tools = [*tools,self.recall_tool()]
@@ -258,7 +259,7 @@ class HarnessModelSession:
                        'concurrent_safe': tool.concurrent_safe} for tool in self.tools.values()],
             'max_model_steps': self.max_model_steps, 'max_parallel_tools': self.max_parallel_tools,
             'binding': self.binding, **({'result_window_bytes':self.window.threshold} if self.window else {}),
-            **({'pressure_policy':{'version':1,'context_tokens':self.window.context_tokens}} if self.window and self.window.pressure_only else {}),
+            **({'pressure_policy': self.window.pressure_policy} if self.window and self.window.pressure_only else {}),
             **({'revision_stop_correction': 1} if self.pending_delivery else {}),
             **({'resume_state_contract':'artifact-progress/1'} if self.resume_state else {}),
             **({'artifact_receipt_ids':'step-and-call/1'} if self.scoped_receipts else {}),
@@ -534,6 +535,22 @@ class HarnessModelSession:
                 async for event in attempt:
                     yield event
         except ProviderError as error:
+            if error.kind == 'context_limit' and self.recover_prompt and self.steps == 1:
+                if self.blocks or self.partial or self.pending or self.tool_executions or self.resuming:
+                    raise
+                self.check()
+                messages = await self.recover_prompt()
+                if messages is None:
+                    raise
+                previous = self.session
+                self.session = ToolSession(self.provider, messages)
+                self.session.on_code_preview = previous.on_code_preview
+                self.session.web = previous.web
+                self.retry_credits += 1
+                async with aclosing(self._model_attempt(None)) as attempt:
+                    async for event in attempt:
+                        yield event
+                return
             # A stream can disappear after the provider has sent reasoning but
             # before the model turn is admitted.  No tool call has been
             # accepted at this point, so replaying this exact turn is safe.

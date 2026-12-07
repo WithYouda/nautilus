@@ -141,7 +141,7 @@ class GenerativeUIService:
         # human/assistant messages, no system prompt, source bundle, images or secrets.
         context = []
         for message in messages:
-            if message.get('role') not in ('user', 'assistant'):
+            if message.get('role') not in ('user', 'assistant') or message.get('_context_compaction'):
                 continue
             content = message.get('content', '')
             if isinstance(content, list):

@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from collections import OrderedDict
-from contextlib import nullcontext, suppress
+from contextlib import aclosing, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from typing import Any, AsyncIterator
 
@@ -69,12 +69,14 @@ class RunState:
     artifact_publication: dict | None = None
     continuation_source_run_id: str | None = None
     continuation_output_run_id: str | None = None
+    recover_context: Any = None
     model_attempt_content_start: int = 0
     model_attempt_reasoning_start: int = 0
     started_at: float = field(default_factory=time.monotonic)
     progress: dict = field(default_factory=lambda: {'phase': 'queued', 'timings': {}})
 
     def release_harness(self):
+        self.recover_context = None
         self.wait_for_user = nullcontext
         self.harness_journal = None
         self.artifact_revision = None
@@ -182,7 +184,7 @@ class AiRunManager:
                 state.teaching_stream = TeachingStream(teaching)
             state.task = asyncio.create_task(
                 self._execute(state, messages, prepared["provider_config"], prepared.get("search_run"),
-                              prepared.get('frozen_scope'))
+                              prepared.get('frozen_scope'), prepared=prepared)
             )
         except Exception as error:
             self._finish(
@@ -282,6 +284,7 @@ class AiRunManager:
         search_run=None,
         frozen_scope=None,
         continuation_source_run_id=None,
+        prepared=None,
     ) -> None:
         stream: AsyncIterator[ProviderChunk] | None = None
         diagnostic = ProviderDiagnostics(getattr(self.conversations, 'diagnostics', None),
@@ -348,6 +351,20 @@ class AiRunManager:
                             'conversation', state.conversation_id, frozen_scope)
                         if knowledge:
                             knowledge.check()
+                    state.recover_context = None
+                    if (prepared and getattr(self.conversations, 'context_compaction', None)
+                            and not snapshot.get('coach')):
+                        from .conversation_prompt import RunCompaction, assemble, reload as reload_prompt
+                        compaction = RunCompaction(self.conversations, state, prepared)
+                        if compaction.assess(messages, snapshot) and await compaction.attempt('automatic', check_request):
+                            messages = add_generative_prompt(assemble(self.conversations, state.identity_id, prepared),
+                                presentation, decision, snapshot.get('interactive_attempt'))
+
+                        async def recover_context():
+                            if await compaction.attempt('overflow', check_request):
+                                return reload_prompt(self.conversations, state.identity_id, state.run_id)['messages']
+                            return None
+                        state.recover_context = recover_context
                     if not state.coach_stream and (frozen_scope or {}).get('mode') != 'only':
                         from .model_extras import attach_hosted_tools
                         if state.teaching_stream and state.teaching_stream.output == 'json':
@@ -402,16 +419,19 @@ class AiRunManager:
                                                             **({'coach_contract': 1} if snapshot.get('coach') else {})}}), state.run_id))
                             stream = self.harness.stream(provider, messages, check=check_request, toolset=toolset,
                                                          conversation=(self.conversations, state))
-                    elif knowledge or (search_run is not None and search_run.selection["mode"] == "external"):
-                        stream = external_stream(self.conversations.search_service, search_run, messages, provider,
-                            lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
-                            strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge))
                     else:
-                        async def direct_stream():
+                        async def direct_stream(prompt):
                             yield ProviderChunk('model_start', '')
-                            async for chunk in provider.stream_chat(messages):
+                            async for chunk in provider.stream_chat(prompt):
                                 yield chunk
-                        stream = direct_stream()
+
+                        def dispatch(prompt):
+                            if knowledge or (search_run and search_run.selection['mode'] == 'external'):
+                                return external_stream(self.conversations.search_service, search_run, prompt, provider,
+                                    lambda trace: self._publish_search(state, trace), outbound=outbound, knowledge=knowledge,
+                                    strict_only=bool(frozen_scope and frozen_scope['mode'] == 'only' and knowledge))
+                            return direct_stream(prompt)
+                        stream = self._stream_with_context_recovery(state, messages, dispatch)
                     chunks = state.coach_stream.filter(stream) if state.coach_stream else state.teaching_stream.filter(stream) if state.teaching_stream else stream
                     async def visible_chunks(source):
                         async for item in source:
@@ -498,6 +518,9 @@ class AiRunManager:
         except ProviderError as error:
             failure = error
             self._finish(state, "failed", kind=error.kind, message=str(error))
+        except ConversationError as error:
+            failure = error
+            self._finish(state, 'failed', kind='context_compaction', message=str(error))
         except HarnessJournalError as error:
             failure = error
             self._finish(state, 'failed', kind='journal_' + error.code,
@@ -516,6 +539,28 @@ class AiRunManager:
                     await stream.aclose()
             if state.status in {'succeeded', 'failed', 'canceled'}:
                 diagnostic.finish(state.status, failure, state.error_kind)
+
+    @staticmethod
+    async def _stream_with_context_recovery(state, messages, dispatch):
+        can_retry = True
+        try:
+            async with aclosing(dispatch(messages)) as source:
+                async for chunk in source:
+                    if chunk.kind != 'model_start':
+                        can_retry = False
+                    yield chunk
+        except ProviderError as error:
+            if error.kind != 'context_limit' or not can_retry or not state.recover_context:
+                raise
+            # Hosted tools can publish receipts directly, outside this iterator.
+            if any(part['type'] == 'tool' for part in state.recorder.trace['parts']):
+                raise
+            smaller = await state.recover_context()
+            if smaller is None:
+                raise
+            async with aclosing(dispatch(smaller)) as retry:
+                async for chunk in retry:
+                    yield chunk
 
     def _publish_timing(self, state, name, elapsed):
         if state.finished:

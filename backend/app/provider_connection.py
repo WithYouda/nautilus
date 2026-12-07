@@ -23,6 +23,8 @@ class ProviderModelOptions(BaseModel):
     abilities: list[Literal['tools', 'reasoning']]
     ability_overrides: dict[Literal['tools', 'reasoning'], bool] | None = None
     context: int | None = Field(default=None, gt=0, le=2147483647)
+    auto_compact_mode: Literal['inherit', 'fixed', 'off'] = 'inherit'
+    auto_compact_tokens: int | None = Field(default=None, strict=True, ge=10000, le=2147483647)
     route: ModelRouting | None = None
     headers: dict[str, str | None] = Field(default_factory=dict)
     body: dict = Field(default_factory=dict)
@@ -104,11 +106,15 @@ def model_options(raw, previous):
     for model, data in raw.items():
         if not isinstance(model, str) or not 0 < len(model.strip()) <= 120:
             raise ValueError("模型 ID 无效")
+        old = previous.get(model, {})
+        if isinstance(data, dict):
+            data = {**{k: old[k] for k in ('auto_compact_mode', 'auto_compact_tokens') if k in old}, **data}
         try:
             options = ProviderModelOptions.model_validate(data).model_dump()
         except ValidationError:
             raise ValueError("模型设置格式不正确") from None
-        old = previous.get(model, {})
+        if options['auto_compact_mode'] == 'fixed' and options['auto_compact_tokens'] is None:
+            raise ValueError("请填写自动压缩触发上限")
         options['headers'] = validated_connection({'headers': options['headers']},
                                                   {'headers': old.get('headers', {})})['headers']
         route = options['route']

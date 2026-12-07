@@ -85,7 +85,8 @@ private val modelLabels = linkedMapOf(
 internal val promptLabels = linkedMapOf("title" to "标题生成提示词", "chat" to "聊天回复提示词",
     "suggestion" to "建议生成提示词", "ocr" to "OCR 识别提示词")
 
-internal data class DefaultChoices(val models: Map<String, String>, val prompts: Map<String,String?>, val defaults: Map<String,String>) {
+internal data class DefaultChoices(val models: Map<String, String>, val prompts: Map<String,String?>, val defaults: Map<String,String>,
+                                  val context: ContextDefaults = ContextDefaults()) {
     fun prompt(key: String) = prompts[key] ?: defaults[key].orEmpty()
     fun editPrompt(key: String, text: String) = copy(prompts = prompts + (key to text.takeIf { it.isNotBlank() && it != defaults[key] }))
 }
@@ -96,11 +97,12 @@ internal fun defaultChoices(prefs: JsonObject, image: JsonObject, ocr: JsonObjec
         selection?.toolText("provider_model_id").orEmpty()
     },
     promptLabels.keys.associateWith { prefs.obj("prompts")?.stringOrNull(it) },
-    promptLabels.keys.associateWith { prefs.obj("default_prompts")?.toolText(it).orEmpty() })
+    promptLabels.keys.associateWith { prefs.obj("default_prompts")?.toolText(it).orEmpty() }, contextDefaults(prefs))
 
 internal fun mergeDefaultPreferences(latest: JsonObject, before: DefaultChoices, after: DefaultChoices,
                                      models: List<ToolModel>): JsonObject = latest.edited {
     remove("default_prompts")
+    if (before.context != after.context) add("context_compaction", after.context.json())
     for (key in listOf("suggestion_model", "title_model")) {
         if (before.models[key] != after.models[key]) add(key, models.find { it.id == after.models[key] }?.selection() ?: JsonNull.INSTANCE)
     }
@@ -162,6 +164,7 @@ private data class DefaultData(val models: List<ToolModel>, val choices: Default
                 }
             }
         }
+        GlobalCompactSettings(draft.context, data.models, !request.busy) { draft = draft.copy(context = it) }
         ToolSection("提示词")
         promptLabels.forEach { (key, label) ->
             ToolCard {
@@ -185,13 +188,13 @@ private data class DefaultData(val models: List<ToolModel>, val choices: Default
         }
         if (dirty) Button({
             request.run("修改未全部保存，请重试。") {
-                if (baseline.prompts != draft.prompts || listOf("suggestion_model", "title_model").any { baseline.models[it] != draft.models[it] }) {
+                if (baseline.context != draft.context || baseline.prompts != draft.prompts || listOf("suggestion_model", "title_model").any { baseline.models[it] != draft.models[it] }) {
                     val latest = api.get(PreferencesPath).asJsonObject
                     val saved = api.put(PreferencesPath, mergeDefaultPreferences(latest, baseline, draft, data.models)).asJsonObject
                     val choices = defaultChoices(saved, JsonObject(), JsonObject())
                     val updated = choices.models.filterKeys { it == "suggestion_model" || it == "title_model" }
-                    baseline = baseline.copy(prompts = choices.prompts, models = baseline.models + updated)
-                    draft = draft.copy(prompts = choices.prompts, models = draft.models + updated)
+                    baseline = baseline.copy(context = choices.context, prompts = choices.prompts, models = baseline.models + updated)
+                    draft = draft.copy(context = choices.context, prompts = choices.prompts, models = draft.models + updated)
                 }
                 for ((key, path) in listOf("image" to ImageModelPath, "ocr" to OcrModelPath)) {
                     if (baseline.models[key] != draft.models[key]) {
@@ -202,7 +205,7 @@ private data class DefaultData(val models: List<ToolModel>, val choices: Default
                 }
                 request.message = "已保存修改。"
             }
-        }, enabled = !request.busy) { Text("保存修改") }
+        }, enabled = !request.busy && draft.context.valid) { Text("保存设置") }
     }
     ToolStatus(request)
 }

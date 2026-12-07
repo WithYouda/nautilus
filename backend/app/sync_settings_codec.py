@@ -95,7 +95,7 @@ def _request_map(value):
 
 
 _LEARNING_BUSINESS = {"conflict_policy", "teaching_mode", "teacher_display_name", "statistics_timezone", "search"}
-_LEARNING_LOCAL = {"prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
+_LEARNING_LOCAL = {"context_compaction", "prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
 _SEARCH_BUSINESS = {"result_size", "max_requests", "knowledge_max_requests"}
 _SEARCH_LOCAL = {"revision", "selected_service_id", "timeout_seconds", "services"}
 _SEARCH_PARAMETER_FIELDS = {
@@ -171,6 +171,12 @@ def _search_parameters(value):
 
 def _learning_local(value):
     _object(value, _LEARNING_LOCAL)
+    if "context_compaction" in value:
+        from .preferences import PreferencesError, validate_compaction
+        try:
+            validate_compaction(value["context_compaction"])
+        except PreferencesError:
+            _fail()
     if "prompts" in value:
         from .preferences import DEFAULT_PROMPTS
         _object(value["prompts"], DEFAULT_PROMPTS)

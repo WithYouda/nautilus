@@ -158,7 +158,12 @@ def create_app(
         conversation_service.outbound = outbound_approvals
         conversation_service.search_service = search_service
         preferences_service = PreferencesService(credential_store, search_service)
+        preferences_service._lock = workspace_gate.lock
         conversation_service.preferences = preferences_service
+        from .context_compaction import ContextCompaction
+        conversation_service.context_compaction = ContextCompaction(
+            conversation_service, app_settings.data_dir, transport=provider_transport
+        )
         adaptive_service = AdaptivePreferencesService(conversation_service, learning_database, credential_store)
         conversation_service.adaptive_preferences = adaptive_service
         material_service = MaterialService(learning_service, conversation_service, preferences_service)

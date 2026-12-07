@@ -9,6 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.gson.*
+import com.nautilus.compose.room.limitChoice
+import com.nautilus.compose.room.parseContextLimit
 
 internal fun modelEditorTabs(type: String): List<String> =
     if (type == "chat") listOf("基础", "能力", "内置工具") else listOf("基础", "能力")
@@ -41,6 +43,11 @@ internal fun modelEditorTabs(type: String): List<String> =
     var outputs by remember { mutableStateOf(initialOutputs) }
     val initialContext = initial.pText("context", caps.pText("max_context_tokens", if (existing.isEmpty()) "128000" else ""))
     var contextTokens by remember { mutableStateOf(initialContext) }
+    val initialLimit = initial.pText("auto_compact_tokens")
+    val initialChoice = limitChoice(initial.pText("auto_compact_mode"), initialLimit.toIntOrNull())
+    var compactChoice by remember { mutableStateOf(initialChoice) }
+    var compactInput by remember { mutableStateOf(initialLimit) }
+    val compactDirty = compactChoice != initialChoice || compactInput != initialLimit
     val initialOverrides = remember(initial) {
         if (hasOptions && initial.get("ability_overrides")?.isJsonObject != true) JsonObject().apply {
             listOf("tools", "reasoning").forEach { addProperty(it, it in initial.pStrings("abilities")) }
@@ -56,7 +63,7 @@ internal fun modelEditorTabs(type: String): List<String> =
     val action = providerAction()
     SettingsDirtyGuard(upstream != existing || name != initial.pText("name", record.pText("display_name", existing)) ||
         type != initialType || enabled != record.pBool("enabled", true) || inputs != initialInputs || outputs != initialOutputs ||
-        contextTokens != initialContext || abilityOverrides != initialOverrides || route != initialRoute ||
+        contextTokens != initialContext || compactDirty || abilityOverrides != initialOverrides || route != initialRoute ||
         headers != initial.pObject("headers").providerPairs() || bodyFields != initial.pObject("body").providerPairs(body = true))
     ProviderRead(api, { api.get("/api/ai/model-ability-specs").asJsonObject }) { specs ->
         val modelName = upstream.trim()
@@ -137,6 +144,13 @@ internal fun modelEditorTabs(type: String): List<String> =
                         if (!customLength) contextTokens = it
                     }
                     if (customLength) ProviderField("自定义长度（Token）", contextTokens, { contextTokens = it }, number = true)
+                    ModelCompactSettings(compactChoice, compactInput, !action.busy, choose = { choice ->
+                        compactChoice = choice
+                        if (choice == "560000" || choice == "200000") compactInput = choice
+                    }, edit = {
+                        compactInput = it
+                        compactChoice = limitChoice("fixed", parseContextLimit(it))
+                    })
                     SavedModelReasoning(api, provider, record, modelName)
                     ProviderTeachingSupport(api, provider, record)
                 }
@@ -149,6 +163,9 @@ internal fun modelEditorTabs(type: String): List<String> =
             Button({ action.run {
                 providerRequire(modelName.isNotBlank() && name.isNotBlank()) { "请填写模型 ID 和显示名称" }
                 providerRequire(contextTokens.isBlank() || (contextTokens.toIntOrNull() ?: 0) > 0) { "请输入有效的上下文长度" }
+                val compactMode = if (compactChoice == "off" || compactChoice == "inherit") compactChoice else "fixed"
+                val compactTokens = parseContextLimit(compactInput)
+                providerRequire(type != "chat" || compactMode != "fixed" || compactTokens != null) { "请输入有效的 Token 上限（至少 10k）" }
                 providerRequire(route?.pText("url")?.isBlank() != true) { "请填写重写地址" }
                 val providerId = provider.pText("id")
                 val path = providerPath(providerId)
@@ -161,6 +178,10 @@ internal fun modelEditorTabs(type: String): List<String> =
                     add("inputs", inputs.pArray()); add("outputs", outputs.pArray())
                     add("abilities", listOf("tools", "reasoning").filter { ability(it) == true }.pArray())
                     add("ability_overrides", abilityOverrides); addProperty("context", contextTokens.toIntOrNull())
+                    if (type == "chat" && compactDirty) {
+                        addProperty("auto_compact_mode", compactMode)
+                        if (compactMode == "fixed") addProperty("auto_compact_tokens", compactTokens) else remove("auto_compact_tokens")
+                    }
                     add("route", route ?: JsonNull.INSTANCE); add("headers", headers.providerObject("headers"))
                     add("body", bodyFields.providerObject("body"))
                 }

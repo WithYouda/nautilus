@@ -115,7 +115,8 @@ def create_branch(self, identity_id, conversation_id, message_id, request_key):
                 revision = snapshot['artifact_revision']
                 revision['parent_answer_id'] = ids.get(revision['parent_answer_id'], revision['parent_answer_id'])
             # The copied answer is historical. Its source run owns all local execution bindings.
-            for local_field in ('executor', 'prompt_history_message_ids', 'prompt_schema_version', 'prompt_replay_tools'):
+            for local_field in ('executor', 'prompt_history_message_ids', 'prompt_schema_version', 'prompt_replay_tools',
+                                'context_compaction', 'context_pressure_policy'):
                 snapshot.pop(local_field, None)
             context_id = run['context_snapshot_id']
             if context_id:

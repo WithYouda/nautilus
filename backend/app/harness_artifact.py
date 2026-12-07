@@ -13,7 +13,8 @@ def select_artifact(snapshot, messages):
     if attempt and attempt.get('version') != 2:
         return None
     answer_id = attempt.get('answer_id') or snapshot.get('reply', {}).get('parent_answer_id')
-    if answer_id not in snapshot.get('prompt_history_message_ids', []):
+    history_key = 'source_history_message_ids' if snapshot.get('context_compaction') else 'prompt_history_message_ids'
+    if answer_id not in snapshot.get(history_key, []):
         return None
     answer = messages.get(answer_id) or {}
     for definition in answer.get('interactive', []):

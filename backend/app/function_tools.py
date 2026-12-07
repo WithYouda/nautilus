@@ -15,7 +15,7 @@ import httpx
 from .artifact_code_preview import CodePreview
 from .providers import ProviderChunk, ProviderError, _ThinkStreamParser, _teaching_opening
 from .native_providers import NativeSearchStream
-from .providers import deepseek_flash_web
+from .providers import CONTEXT_LIMIT_MESSAGE, context_limit_error, deepseek_flash_web
 from .provider_network import timeout_message
 from .provider_messages import encode_message, message_images
 from .teaching_wire import apply_json_output, output_kind, uses_json
@@ -413,6 +413,8 @@ class ToolSession:
                 terminal = True
                 continue
             if "error" in event:
+                if context_limit_error(event):
+                    raise ProviderError(CONTEXT_LIMIT_MESSAGE, kind='context_limit')
                 raise ProviderError("提供方流式请求失败", kind="upstream_error")
             choices = event.get("choices")
             if not isinstance(choices, list) or not choices:

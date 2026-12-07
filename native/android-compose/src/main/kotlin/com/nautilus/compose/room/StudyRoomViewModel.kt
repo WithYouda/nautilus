@@ -21,6 +21,7 @@ internal data class RoomState(
     val id: String?, val title: String, val draft: String, val messages: List<RoomMessage> = emptyList(),
     val selectionState: JsonObject? = null, val attachments: Map<String,String> = emptyMap(),
     val unselectedAttachments: Set<String> = emptySet(),
+    val contextModelKey: Pair<String?, String?>? = null,
     val teachingMode: String? = null, val titleBusy: Boolean = false, val titleFailed: Boolean = false,
     val ready: Boolean = false, val busy: Boolean = false, val runId: String? = null,
     val pendingInWeb: Boolean = false, val pinTurnNonce: Int = 0, val changed: Boolean = false, val error: String? = null,
@@ -145,6 +146,11 @@ internal class StudyRoomViewModel(
     }
     private var operation: Job? = null
     var composerModelId: String? = null
+    fun composerModel(config: JsonObject?) {
+        composerModelId = config?.stringOrNull("model_id")
+        val key = config?.let { it.stringOrNull("provider_profile_id") to it.stringOrNull("provider_model_id") }
+        if (key != now.contextModelKey) mutable.value = now.copy(contextModelKey = key)
+    }
     private var draftWrite: Job? = null
     @Volatile private var draftVersion = 0L
     private var cancelJob: Job? = null

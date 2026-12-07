@@ -38,16 +38,16 @@ class ProviderError(RuntimeError):
 CONTEXT_LIMIT_MESSAGE = '本次完整内容超过当前模型的上下文容量。原文已保留且未静默截断；请明确缩小本次范围或选择容量更大的模型后重试。'
 
 
-def context_limit_error(body: bytes) -> bool:
+def context_limit_error(body: bytes | dict) -> bool:
     """Classify the vendor's error without exposing any echoed private text."""
     try:
-        value = json.loads(body)
-        error = value.get('error', value) if isinstance(value, dict) else {}
+        value = json.loads(body) if isinstance(body, bytes) else body
+        error = value.get('error', value) if isinstance(value, dict) else value
         text = json.dumps(error, ensure_ascii=False).lower()
     except (ValueError, UnicodeError):
-        return False
+        text = body.decode('utf-8', errors='replace').lower()
     return any(marker in text for marker in (
-        'context_length_exceeded', 'maximum context length', 'context window exceeded',
+        'context_length', 'maximum context length', 'context window exceeded', 'too many tokens',
         'prompt is too long', 'input is too long', 'input token count exceeds',
         'exceeds the maximum number of tokens', 'exceeds the model context'))
 
@@ -452,6 +452,8 @@ class OpenAICompatibleProvider:
         if not isinstance(event, dict):
             raise ProviderError("提供方返回了无效的流数据", kind="protocol_error")
         if "error" in event:
+            if context_limit_error(event):
+                raise ProviderError(CONTEXT_LIMIT_MESSAGE, kind='context_limit')
             detail = event.get("error")
             if isinstance(detail, dict):
                 detail = detail.get("message", "")

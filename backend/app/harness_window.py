@@ -78,11 +78,14 @@ def shorten_result(content, entry, step, terms):
 
 class ResultWindow:
     def __init__(self, threshold, references=None, *, pressure_only=False, context_tokens=None, whole_steps=False,
-                 search_sources=False):
+                 search_sources=False, pressure_policy=None):
         self.threshold = threshold
         self.references = references
         self.pressure_only = pressure_only
         self.context_tokens = context_tokens if type(context_tokens) is int and context_tokens > 0 else None
+        self.pressure_policy = pressure_policy or {'version': 1, 'context_tokens': self.context_tokens}
+        self.limit_tokens = (pressure_policy.get('limit_tokens') if pressure_policy is not None
+                             else self.context_tokens * 0.8 if self.context_tokens else None)
         self.groups = []
         self.released = set()
         self.archive = StepArchive(references, MIN_RESULT_BYTES) if whole_steps else None
@@ -151,7 +154,7 @@ class ResultWindow:
         if self.pressure_only and not overflow and not self.has_recall:
             recent = usage[-1] if usage and usage[-1] else {}
             occupied = recent.get('prompt_tokens', 0) + recent.get('output_tokens', 0)
-            if not self.context_tokens or occupied < self.context_tokens * 0.8:
+            if self.limit_tokens is None or occupied < self.limit_tokens:
                 return None
         if self.archive:
             self.archive.index_prior(session)

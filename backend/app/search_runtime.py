@@ -185,6 +185,11 @@ class SearchToolset:
         context = {'role': 'system', 'content': self.policy}
         return [messages[0], context, *messages[1:]] if messages and messages[0]['role'] == 'system' else [context, *messages]
 
+    def replace_prompt(self, messages):
+        self._input_messages = messages
+        self.messages = self.prompt_with(messages)
+        return self.messages
+
     def _notify_change(self):
         if self.on_change is not None:
             self.on_change()
@@ -294,7 +299,7 @@ class SearchToolset:
     def readable_urls(self):
         allowed = {item["url"] for item in self._trace["items"]}
         for message in self._input_messages:
-            if message["role"] == "user":
+            if message["role"] == "user" and not message.get('_context_compaction'):
                 allowed.update(url.rstrip('。，,.;；!?！？)）]') for url in re.findall(r'https?://[^\s<>"\x27]+', message["content"]))
         return allowed
 

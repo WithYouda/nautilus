@@ -76,6 +76,34 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
     val c = LocalNautilusColors.current
     val haze = rememberHazeState(blurEnabled = Build.VERSION.SDK_INT >= 31)
     val gateway = LocalGateway.current
+    var contextOpen by rememberSaveable(model) { mutableStateOf(false) }
+    var contextEditing by rememberSaveable(model) { mutableStateOf(false) }
+    var contextRefresh by remember(model) { mutableIntStateOf(0) }
+    var contextCreationError by remember(model) { mutableStateOf(false) }
+    val contextLeaf = if (state.busy && state.runId == null) state.selectionState?.stringOrNull("leaf_id")
+        else state.messages.lastOrNull()?.id
+    val context = remember(gateway, state.id, contextLeaf, state.contextModelKey, state.selectionState?.obj("source_scope")) {
+        RoomContext(gateway, state.id, contextLeaf)
+    }
+    val trace = state.messages.lastOrNull()?.fields?.obj("generation_trace")
+    val compressionStage = if (state.busy) trace?.getAsJsonArray("parts")?.firstOrNull {
+        it.isJsonObject && it.asJsonObject.stringOrNull("name") == "context_compaction"
+    }?.asJsonObject?.stringOrNull("status") else null
+    LaunchedEffect(context, state.ready, state.busy, compressionStage, contextRefresh) {
+        if (state.ready && state.id != null) context.load()
+    }
+    LaunchedEffect(model, contextOpen, contextRefresh) {
+        if (contextOpen && state.id == null) {
+            contextCreationError = false
+            try { model.ensureId() } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { contextCreationError = true }
+        }
+    }
+    fun openContext(editor: Boolean) {
+        contextEditing = editor
+        contextOpen = true
+        if (state.id != null && !context.loading) contextRefresh++
+    }
     var sidebar by remember { mutableStateOf(false) }
     var clockSheet by rememberSaveable { mutableStateOf(false) }
     val clock = rememberRoomClock(gateway, onStarted = { clockSheet = false }, onError = { clockSheet = true })
@@ -224,6 +252,8 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                                     focus.clearFocus()
                                     lifted = LiftedMessage(m.id, (top - roomTop).roundToInt())
                                 }
+                                if (showContextDivider(session.immersiveMode, m.id, context.status?.checkpoint?.anchor))
+                                    CompactionDivider { openContext(true) }
                                 if (detail != null) BranchOriginBanner(detail, m) { id, message -> navigate(id, message, m.id) }
                             }
                         }
@@ -251,7 +281,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                     }
                     StudyRoomTopBar(state, detail, model, close, header.hidden, clock, controls,
                         { controls = !controls }, { timerBounds = it }, haze, { focus.clearFocus(); sidebar = true },
-                        Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
+                        context.status, { focus.clearFocus(); openContext(false) }, Modifier.align(Alignment.TopCenter), session.immersiveMode, onToggleImmersive) { mapOpen = true }
                     val dockVisibility by animateFloatAsState(if (editing) 0f else 1f,
                         tween(if (reduce) 0 else 180, easing = overlayEase), label = "输入栏")
                     Box(Modifier.align(Alignment.BottomCenter).imePadding().clipToBounds()) {
@@ -294,6 +324,8 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
             }
         }
     }
+    if (contextOpen) ContextSheet(context, contextEditing, { contextEditing = it }, state.busy, { contextRefresh++ },
+        contextCreationError, close = { contextOpen = false })
     if (clockSheet) StudyClockSheet(clock) { clockSheet = false }
     val id = state.id
     if (mapOpen && id != null) androidx.compose.ui.window.Dialog(
@@ -311,7 +343,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
 private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model: StudyRoomViewModel, close: () -> Unit, hidden: Boolean,
                             clock: RoomClock, controls: Boolean, toggle: () -> Unit, bounds: (Rect) -> Unit,
                             haze: HazeState, openSidebar: () -> Unit,
-                            modifier: Modifier, immersiveMode: Boolean, onToggleImmersive: (Boolean) -> Unit, showMap: () -> Unit) {
+                            context: ContextStatus?, openContext: () -> Unit, modifier: Modifier, immersiveMode: Boolean, onToggleImmersive: (Boolean) -> Unit, showMap: () -> Unit) {
     val c = LocalNautilusColors.current
     var menu by remember { mutableStateOf(false) }
     val reduce = reducedMotion()
@@ -323,20 +355,24 @@ private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model
     val gradient = Brush.verticalGradient(0f to c.bg.copy(alpha = .97f),
         .70f to c.bg.copy(alpha = if (LocalStudyRoomMaterial.current.night) .88f else .90f),
         1f to c.bg.copy(alpha = 0f))
-    Row(modifier.fillMaxWidth().height(66.dp).graphicsLayer { translationY = size.height * translate; alpha = fade }
-        .background(gradient).padding(start = 8.dp, end = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        SidebarGlassButton(haze, !hidden, openSidebar)
-        Box(Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().height(66.dp).graphicsLayer { translationY = size.height * translate; alpha = fade }
+        .background(gradient).padding(start = 8.dp, end = 8.dp, bottom = 14.dp)) {
+        Box(Modifier.align(Alignment.CenterStart)) { SidebarGlassButton(haze, !hidden, openSidebar) }
+        Box(Modifier.align(Alignment.Center).graphicsLayer { scaleX = scale; scaleY = scale }) {
             if (clock.reading?.status in listOf("running", "paused")) {
                 TopRoomTimer(clock, haze, controls, !hidden, toggle, Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) })
             }
         }
-        Box(Modifier.size(38.dp)) {
-            IconButton(onClick = { menu = true }, enabled = !hidden, modifier = Modifier.fillMaxSize()) {
-                Icon(StudyIcons.Ellipsis, "更多", tint = c.ink)
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ContextRingPill(context, haze, !hidden, openContext)
+            Box(Modifier.size(38.dp)) {
+                IconButton(onClick = { menu = true }, enabled = !hidden, modifier = Modifier.fillMaxSize()) {
+                    Icon(StudyIcons.Ellipsis, "更多", tint = c.ink)
+                }
+                if (menu && !hidden) StudyRoomMenu(state, detail, model, immersiveMode, onToggleImmersive,
+                    onExit = close, dismiss = { menu = false }, showMap = { menu = false; showMap() })
             }
-            if (menu && !hidden) StudyRoomMenu(state, detail, model, immersiveMode, onToggleImmersive,
-                onExit = close, dismiss = { menu = false }, showMap = { menu = false; showMap() })
         }
     }
 }

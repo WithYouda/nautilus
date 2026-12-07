@@ -388,7 +388,8 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
                          tools=(), available_work_tools=None, result_window=False, pressure_only=False, context_tokens=None, toolset=None, journal=None, scope_kind=None, scope_id=None,
                          sources=(), binding=None, continue_authorized=False,
                          prompt_reference=None, restore_trace=None, resume_state=None, read_completed=False, scoped_receipts=False,
-                         whole_steps=False, search_tool_version='2', event_queue=None, edit_file_name=None, pending_delivery=None):
+                         whole_steps=False, search_tool_version='2', event_queue=None, edit_file_name=None, pending_delivery=None,
+                         pressure_policy=None, recover_prompt=None):
     if journal and toolset and (journal.references is None or prompt_reference is None or not callable(restore_trace)):
         raise ValueError('Durable source-backed tools require prompt references and an owned trace resolver')
     queue = event_queue if event_queue is not None else asyncio.Queue()
@@ -403,8 +404,12 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
     content_before_model = False
     step_content = False
     study_called = False
+    provider_activity = False
 
     def publish(chunk):
+        nonlocal provider_activity
+        if chunk.kind != 'model_start':
+            provider_activity = True
         if chunk.kind in {'tool_start', 'tool_end'}:
             info = json.loads(chunk.text)
             (published_starts if chunk.kind == 'tool_start' else published_ends).add(info['call_id'])
@@ -670,12 +675,17 @@ async def harness_stream(provider, messages, *, executable, script, check, max_m
         toolset.allow_interrupted_read_retry(name, public_parameters(params) if search_sources and name in WEB_TOOLS else params)
 
     frozen_binding = {**(binding or {}), **({'tool_policy_time': toolset.policy_time} if durable_tools else {})}
+    async def first_overflow():
+        if provider_activity or any_content or pending_starts or published_starts:
+            return None
+        return await recover_prompt()
     from .harness_window import WINDOW_BYTES
     session = HarnessModelSession(provider, toolset.messages if toolset else messages,
         [*tools, *(adapt(schema) for schema in toolset.tools)] if toolset else list(tools),
         check=scoped_check, max_model_steps=max_model_steps, journal=journal, binding=frozen_binding,
         window_bytes=WINDOW_BYTES if result_window and journal else None,
         pressure_only=pressure_only, context_tokens=context_tokens, resume_state=resume_state, scoped_receipts=scoped_receipts,
+        pressure_policy=pressure_policy, recover_prompt=first_overflow if recover_prompt else None,
         whole_steps=whole_steps, pending_delivery=pending_delivery,
         search_sources=search_sources,
         available_tools=available if toolset or available_work_tools or unavailable else None,

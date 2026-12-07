@@ -109,6 +109,7 @@ class ConversationService:
         self.model_control = None
         self.coach_conversations = None
         self.harness_runtime = None
+        self.context_compaction = None
         self._teaching_checks = set()
 
     def teaching_output(self, owner, profile, config, *, search=None, scope=None):
@@ -1629,6 +1630,8 @@ class ConversationService:
 
             if retain_state:
                 return
+            from .context_compaction import forget_for_purge
+            forget_for_purge(connection, identity_id, [conversation_id])
             connection.execute(
                 "UPDATE ai_run SET config_snapshot_json=json_remove(config_snapshot_json, '$.learning_position') WHERE conversation_id=?",
                 (conversation_id,),
@@ -2289,16 +2292,21 @@ class ConversationService:
                         raise ConversationError(str(error)) from error
                 history_items = [item for item in teaching_path
                                  if item['status'] == 'complete' and item['content']]
+                # Source clearing and teaching can still depend on the entire scoped path.
+                config_snapshot['source_history_message_ids'] = [item['id'] for item in (history_items if coach else teaching_path)]
+                if self.context_compaction and not coach:
+                    from .conversation_prompt import apply_checkpoint
+                    checkpoint = self.context_compaction.active(identity_id, conversation_id, teaching_path)
+                    if checkpoint:
+                        history_items = apply_checkpoint(config_snapshot, history_items, checkpoint)
+                    else:
+                        config_snapshot['context_compaction'] = None
                 replay_tools = bool(search_run and search_run.selection['mode'] == 'external'
                                     and not (frozen and frozen['mode'] == 'only' and frozen.get('knowledge_base')))
                 history = [self._history_message(connection, item, replay_tools)
                            for item in history_items]
                 config_snapshot.update(prompt_schema_version=1,
                     prompt_history_message_ids=[item['id'] for item in history_items], prompt_replay_tools=replay_tools)
-                # Teaching checkpoints can refer to an earlier step even when
-                # the ordinary text context is trimmed. Retain that dependency
-                # for source clearing, without copying older user content.
-                config_snapshot['source_history_message_ids'] = [item['id'] for item in (history_items if coach else teaching_path)]
                 from .teaching_runtime import freeze as freeze_teaching
                 from .coach_signals import context as coach_context
                 teaching_output = self.teaching_output(identity_id, profile, config,
@@ -2429,6 +2437,7 @@ class ConversationService:
             "created": True,
             "run": self.owned_run(identity_id, run_id),
             "history": history,
+            "source_path": teaching_path,
             "context": context,
             "provider_config": config,
             "search_run": search_run,

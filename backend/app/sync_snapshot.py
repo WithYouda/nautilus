@@ -278,6 +278,7 @@ def _generation_part(value):
 _GENERATION_TRACE = _object({
     "version": I, "status": S, "started_at": S, "updated_at": S, "finished_at": S,
     "elapsed_ms": I, "parts": _array(_generation_part),
+    "last_provider_usage": _object({"input_tokens": I, "output_tokens": I}),
     "usage": _object({"input_tokens": NI, "output_tokens": NI, "cached_tokens": NI,
                        "generation_ms": I, "requests": I}),
 })
@@ -353,6 +354,8 @@ _RUN_SNAPSHOT = _object({
         "policy_time": NS, "policy_query": NS, "client_tools": SS, "artifact_contract": S, "creation_contract": S,
         "artifact_source": _object({"kind": S, "answer_id": S, "digest": S})}),
     "prompt_schema_version": I, "prompt_history_message_ids": SS, "prompt_replay_tools": B,
+    "context_compaction": _nullable(_object({"id": S, "anchor_message_id": S, "summary": S})),
+    "context_pressure_policy": _object({"version": I, "limit_tokens": NI}),
     "provider": _object({"id": S, "kind": S, "base_url": S, "config_version": I}, omit={"base_url"}),
     "model": _object({"id": S, "model_id": S, "display_name": S, "capabilities": _CAPABILITIES}),
     "effective": _object({"timeout_seconds": I, "idle_timeout_seconds": _number, "conversation_config_version": I}),
@@ -380,7 +383,9 @@ _RUN_SNAPSHOT = _object({
     "model_turn": _extension('model_turn'), "python_runs": _extension('python_runs'),
     "branch_material_version_ids": _extension('branch_material_version_ids'),
     "knowledge_references": _extension('knowledge_references'),
-}, omit={"chat_prompt", "auto_ocr_fallback", "auto_ocr_pages", "credential", "model_override", "executor", "prompt_schema_version", "prompt_history_message_ids", "prompt_replay_tools"})
+}, omit={"chat_prompt", "auto_ocr_fallback", "auto_ocr_pages", "credential", "model_override", "executor",
+         "prompt_schema_version", "prompt_history_message_ids", "prompt_replay_tools", "context_compaction",
+         "context_pressure_policy"})
 
 
 def export_run_snapshot(snapshot: dict) -> dict:

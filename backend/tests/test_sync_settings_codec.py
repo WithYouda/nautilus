@@ -103,7 +103,8 @@ def test_field_classification_is_explicit(settings_samples):
     learning, local = split_settings("learning-preferences:" + OWNER, settings_samples["learning-preferences"])
     assert learning == {"conflict_policy": "materials", "search": {"mode": "external"},
                         "teaching_mode": "adaptive", "teacher_display_name": "合成老师", "statistics_timezone": "Asia/Shanghai"}
-    assert set(local) == {"prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
+    assert set(local) == {"context_compaction", "prompts", "show_answer_metrics", "suggestion_model", "title_model", "search"}
+    assert local["context_compaction"] == settings_samples["learning-preferences"]["context_compaction"]
     search, local = split_settings("search-settings:" + OWNER, settings_samples["search-settings"])
     assert search == {"result_size": 17, "max_requests": 5, "knowledge_max_requests": 6}
     assert set(local) == {"revision", "services", "selected_service_id", "timeout_seconds"}

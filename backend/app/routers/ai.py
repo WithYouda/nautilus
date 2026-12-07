@@ -533,6 +533,82 @@ def create_conversation(
         _raise(error)
 
 
+class CompactRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    leaf_id: str | None = None
+    focus_hint: str | None = Field(default=None, max_length=2000)
+
+
+class CheckpointEdit(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    leaf_id: str | None = None
+    summary: str = Field(min_length=1, max_length=32000)
+
+
+class CompactLimit(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    leaf_id: str | None = None
+    mode: Literal['inherit', 'fixed', 'off']
+    tokens: int | None = Field(default=None, strict=True, ge=10000, le=2147483647)
+
+
+@router.get('/conversations/{conversation_id}/context')
+def conversation_context_status(conversation_id: str, request: Request, response: Response,
+                                leaf_id: str | None = None, identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return conversation_service(request).context_compaction.status(identity['id'], conversation_id, leaf_id)
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.post('/conversations/{conversation_id}/context/compact')
+async def compact_conversation(conversation_id: str, payload: CompactRequest, request: Request, response: Response,
+                               identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    service = conversation_service(request).context_compaction
+    owner = identity['id']
+    try:
+        async with ai_run_manager(request)._provider_slots:
+            await service.compact(owner, conversation_id, payload.leaf_id, focus_hint=payload.focus_hint)
+        return service.status(owner, conversation_id, payload.leaf_id)
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.put('/conversations/{conversation_id}/context/checkpoint/{checkpoint_id}')
+def edit_context_checkpoint(conversation_id: str, checkpoint_id: str, payload: CheckpointEdit, request: Request,
+                            response: Response, identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return conversation_service(request).context_compaction.change_checkpoint(
+            identity['id'], conversation_id, checkpoint_id, payload.leaf_id, payload.summary)
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.delete('/conversations/{conversation_id}/context/checkpoint/{checkpoint_id}')
+def undo_context_checkpoint(conversation_id: str, checkpoint_id: str, request: Request, response: Response,
+                            leaf_id: str | None = None, identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return conversation_service(request).context_compaction.change_checkpoint(
+            identity['id'], conversation_id, checkpoint_id, leaf_id, None)
+    except ConversationError as error:
+        _raise(error)
+
+
+@router.put('/conversations/{conversation_id}/context/limit')
+def change_compaction_limit(conversation_id: str, payload: CompactLimit, request: Request, response: Response,
+                            identity=Depends(current_identity)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        return conversation_service(request).context_compaction.set_limit(
+            identity['id'], conversation_id, payload.mode, payload.tokens, payload.leaf_id)
+    except ConversationError as error:
+        _raise(error)
+
+
 @router.get("/conversations/{conversation_id}")
 def get_conversation(
     conversation_id: str,

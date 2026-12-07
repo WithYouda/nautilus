@@ -218,6 +218,14 @@ def _generation_part(value):
                             "status": _s, "started_at": _s, "finished_at": _s, "duration_ms": _nonnegative},
                     required=("id", "type", "call_id", "text", "offset", "started_at", "status", "duration_ms"))
     if value.get("type") == "activity":
+        if value.get('name') == 'context_compaction':
+            label = _s(value.get('label'))
+            if label not in ('正在压缩较早上下文…', '上下文压缩失败') and not re.fullmatch(r'已压缩上下文 · [0-9]+\.[0-9]s', label):
+                _fail()
+            return _obj(value, {"id": _s, "type": _enum("activity"), "name": _enum("context_compaction"),
+                                "label": _s, "status": _s, "started_at": _s, "finished_at": _s,
+                                "before_tokens": _nonnegative, "after_tokens": _nonnegative, "duration_ms": _nonnegative},
+                        required=("id", "type", "name", "label", "status", "started_at", "duration_ms", "before_tokens"))
         return _obj(value, {"id": _s, "type": _enum("activity"), "label": _enum("模型调用", "本轮未完成", "联网内容核对"),
                             "status": _s, "started_at": _s, "finished_at": _s, "message": _s,
                             "duration_ms": _nonnegative},

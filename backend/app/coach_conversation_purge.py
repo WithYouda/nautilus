@@ -66,6 +66,8 @@ def erase_ordinary(c,owner,now,*,conversations=(),run_ids=(),plan_id=None):
     conversations=[identifier for identifier in conversations if c.execute('SELECT 1 FROM conversation WHERE id=? AND identity_id=?',(identifier,owner)).fetchone()]
     messages={r['response_message_id'] for r in rows if r['response_message_id']}
     chats={r['conversation_id'] for r in rows}|set(conversations)
+    from .context_compaction import forget_for_purge
+    forget_for_purge(c, owner, chats)
     for identifier in conversations:
         messages.update(r[0] for r in c.execute('SELECT id FROM message WHERE conversation_id=?',(identifier,)))
         c.execute("UPDATE conversation SET title='学习教练',deleted_at=?,updated_at=?,title_revision=title_revision+1,title_source='placeholder',title_generation_status='idle',title_generated_at=NULL WHERE identity_id=? AND id=?",(now,now,owner,identifier))
