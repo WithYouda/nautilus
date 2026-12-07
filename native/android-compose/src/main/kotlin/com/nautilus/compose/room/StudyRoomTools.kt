@@ -29,20 +29,34 @@ internal class StudyRoomTools(val gateway: GatewayRuntimeClient) {
         val effective = config.getAsJsonObject("effective")
         val provider = effective["provider_profile_id"].asString
         val model = effective["provider_model_id"].asString
-        if (asDefault) {
+        if (asDefault && choice.stringOrNull("mode") != "default") {
             val path = arrayOf("providers",provider,"models",model,"reasoning-support")
             val support = gateway.exchange("ai",*path).asJsonObject
             val body = fields("expected_revision" to support["revision"].asString,
-                "profile_id" to support.stringOrNull("configured_profile_id")).apply { add("default_choice",if (choice.stringOrNull("mode") == "default") JsonNull.INSTANCE else choice) }
+                "profile_id" to support.stringOrNull("configured_profile_id")).apply { add("default_choice", choice) }
             gateway.exchange("ai",*path,method = "PUT",json = body)
-        } else {
-            val override = config.getAsJsonObject("override").deepCopy().apply {
-                add("reasoning",choice)
-                add("reasoning_model",fields("provider_profile_id" to provider,"provider_model_id" to model))
+            if (config.obj("sources")?.obj("reasoning")?.stringOrNull("kind") == "conversation") {
+                val fresh = config(id)
+                val target = fresh.obj("effective")
+                if (target?.stringOrNull("provider_profile_id") == provider && target.stringOrNull("provider_model_id") == model &&
+                    fresh.obj("override")?.get("reasoning") == config.obj("override")?.get("reasoning")) {
+                    saveConversationReasoning(id, fresh, fields("mode" to "default"))
+                }
             }
-            gateway.exchange("model-config","conversation",id,method = "PUT",
-                json = fields("expected_revision" to config["revision"].asString).apply { add("override",override) })
+        } else {
+            saveConversationReasoning(id, config, choice)
         }
+    }
+
+    private suspend fun saveConversationReasoning(id: String, config: JsonObject, choice: JsonObject) {
+        val effective = config.getAsJsonObject("effective")
+        val override = config.getAsJsonObject("override").deepCopy().apply {
+            add("reasoning", choice)
+            add("reasoning_model", fields("provider_profile_id" to effective.stringOrNull("provider_profile_id"),
+                "provider_model_id" to effective.stringOrNull("provider_model_id")))
+        }
+        gateway.exchange("model-config", "conversation", id, method = "PUT",
+            json = fields("expected_revision" to config["revision"].asString).apply { add("override", override) })
     }
     suspend fun selection(id: String, field: String, value: JsonElement, current: JsonObject): JsonObject {
         val body = JsonObject()

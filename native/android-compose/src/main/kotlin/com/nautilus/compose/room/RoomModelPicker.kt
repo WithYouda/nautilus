@@ -97,7 +97,8 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
 
 @Composable internal fun RoomModelPicker(catalog: RoomModelCatalog,config: JsonObject?,busy: Boolean,close: () -> Unit,
     openProviders: () -> Unit, select: (String?,String?) -> Unit,
-    selectReasoning: (JsonObject, Boolean) -> Unit, modelChanging: Boolean = false) {
+    selectReasoning: (String, String, JsonObject, Boolean) -> Unit, modelChanging: Boolean = false,
+    completedWrites: Int = 0) {
     val control = LocalAppControl.current
     val c = LocalNautilusColors.current
     val scope = rememberCoroutineScope()
@@ -149,65 +150,64 @@ internal class RoomModelCatalog(private val api: StudyRoomTools) {
                             .border(1.dp, if (active) c.red.copy(.25f) else c.line, CircleShape)
                             .clickable(!busy) { choose(item) }.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            StaticBrandIcon(item.upstream, Modifier.size(15.dp))
+                            StaticBrandIcon(item.upstream, Modifier.size(15.dp), displayName = item.name, providerName = item.providerName,
+                                baseUrl = item.provider.stringOrNull("base_url"), apiProtocol = item.provider.stringOrNull("api_protocol"))
                             Text(item.name, fontSize = 12.sp, color = if (active) c.red else c.ink, maxLines = 1)
                         }
                     }
                 }
             }
-            for ((providerId,group) in groups) {
+            for ((groupIndex, entry) in groups.entries.withIndex()) {
+                val (providerId, group) = entry
                 item(key = "provider:$providerId") {
                     val balance = catalog.balances[providerId]
-                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp, horizontal = 4.dp),
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp,
+                        top = if (groupIndex == 0) 7.dp else 14.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(group.first().providerName, fontSize = 12.5.sp, color = c.blue,
-                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(
-                                listOf(c.line, if (balance == null) Color.Transparent else c.line))))
-                        }
+                        Text(group.first().providerName, Modifier.weight(1f), fontSize = 12.5.sp, color = c.blue,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (balance != null) Text(balance, fontSize = 12.sp, color = c.red,
                             fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
                     }
                 }
-                itemsIndexed(group,key = { _,item -> item.key }) { index,item ->
-                    Column {
-                        val active = effective?.stringOrNull("provider_profile_id") == item.providerId && effective.stringOrNull("provider_model_id") == item.id
-                        val brush = Brush.horizontalGradient(listOf(c.red.copy(.08f), c.blue.copy(.06f), Color.Transparent))
-                        Row(Modifier.fillMaxWidth().then(if (active) Modifier.background(brush).drawBehind {
-                            drawRoundRect(c.red, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()),
-                                size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 8.dp.toPx()),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
-                        } else Modifier).clickable(!busy) { choose(item) }.padding(horizontal = 9.dp,vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(32.dp),contentAlignment = Alignment.Center) {
-                                StaticBrandIcon(item.upstream,Modifier.size(24.dp))
-                            }
-                            Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(item.name,maxLines = 1,overflow = TextOverflow.Ellipsis, color = if (active) c.red else c.ink,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 14.5.sp)
-                                ModelTags(item)
-                            }
-                            val pinnedItem = item.key in favorites
-                            Box(Modifier.size(30.dp).clickable(!busy) {
-                                val next = if (pinnedItem) favorites - item.key else favorites + item.key
-                                control.writeNativePreference(favoritesKey,next.jsonArray().toString())
-                                favorites = next
-                            },contentAlignment = Alignment.Center) {
-                                Icon(if (pinnedItem) StudyIcons.StarFilled else StudyIcons.Star,
-                                    if (pinnedItem) "取消常用" else "设为常用",Modifier.size(15.dp),tint = if (pinnedItem) c.red else c.muted)
-                            }
-                            if (active) Icon(StudyIcons.Check,"当前模型",Modifier.size(16.dp),tint = c.red)
+                items(group, key = { it.key }) { item ->
+                    val active = effective?.stringOrNull("provider_profile_id") == item.providerId && effective.stringOrNull("provider_model_id") == item.id
+                    val brush = Brush.horizontalGradient(listOf(c.red.copy(.08f), c.blue.copy(.06f), Color.Transparent))
+                    Row(Modifier.fillMaxWidth().then(if (active) Modifier.background(brush).drawBehind {
+                        drawRoundRect(c.red, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 8.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                    } else Modifier).clickable(!busy) { choose(item) }.padding(horizontal = 9.dp,vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(32.dp),contentAlignment = Alignment.Center) {
+                            StaticBrandIcon(item.upstream, Modifier.size(24.dp), displayName = item.name, providerName = item.providerName,
+                                baseUrl = item.provider.stringOrNull("base_url"), apiProtocol = item.provider.stringOrNull("api_protocol"))
                         }
-                        if (index < group.lastIndex) HorizontalDivider(Modifier.padding(start = 51.dp, end = 16.dp),
-                            thickness = 1.dp, color = c.line.copy(alpha = .55f))
+                        Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(item.name,maxLines = 1,overflow = TextOverflow.Ellipsis, color = if (active) c.red else c.ink,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 14.5.sp)
+                            ModelTags(item)
+                        }
+                        val pinnedItem = item.key in favorites
+                        Box(Modifier.size(30.dp).clickable(!busy) {
+                            val next = if (pinnedItem) favorites - item.key else favorites + item.key
+                            control.writeNativePreference(favoritesKey,next.jsonArray().toString())
+                            favorites = next
+                        },contentAlignment = Alignment.Center) {
+                            Icon(if (pinnedItem) StudyIcons.StarFilled else StudyIcons.Star,
+                                if (pinnedItem) "取消常用" else "设为常用",Modifier.size(15.dp),tint = if (pinnedItem) c.red else c.muted)
+                        }
+                        if (active) Icon(StudyIcons.Check,"当前模型",Modifier.size(16.dp),tint = c.red)
                     }
                 }
             }
         }
-        key(effective?.stringOrNull("provider_profile_id"), effective?.stringOrNull("provider_model_id")) {
-            ModelReasoningDock(effective, saving = busy, modelChanging = modelChanging, select = selectReasoning)
+        val providerId = effective?.stringOrNull("provider_profile_id")
+        val modelId = effective?.stringOrNull("provider_model_id")
+        key(providerId, modelId) {
+            ModelReasoningDock(effective, saving = busy, modelChanging = modelChanging, completedWrites = completedWrites) { choice, asDefault ->
+                if (providerId != null && modelId != null) selectReasoning(providerId, modelId, choice, asDefault)
+            }
         }
     }
 }

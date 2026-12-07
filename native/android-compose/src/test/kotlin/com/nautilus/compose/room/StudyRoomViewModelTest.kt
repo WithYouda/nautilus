@@ -300,7 +300,7 @@ class StudyRoomViewModelTest {
         model.edit("继续写草稿")
         model.attachment("saved", "草稿附件", pending = true)
         val oldNonce = model.state.value.pinTurnNonce
-        model.composerModelId = "deepseek-chat"
+        model.composerModel(fields("model_id" to "deepseek-chat"))
         model.editMessage("u", "  改写的问题  ")
         val queued = model.state.value
         assertEquals(listOf("改写的问题", ""), queued.messages.map { it.content })

@@ -250,7 +250,7 @@ private val searchModes = listOf("off" to "关闭", "native" to "模型内置", 
                         Text(if (mode == "off") "关闭联网" else if (mode == "native") "模型内置" else "外部服务",
                             Modifier.weight(1f), fontSize = 23.sp, lineHeight = 31.sp, letterSpacing = (-.6).sp,
                             fontWeight = FontWeight.Bold, color = c.ink)
-                        if (mode == "native") StaticBrandIcon(modelId, Modifier.padding(horizontal = 14.dp).size(58.dp))
+                        if (mode == "native") StaticBrandIcon(effective?.modelBrand(), Modifier.padding(horizontal = 14.dp).size(58.dp))
                         else SearchModeArt(mode)
                     }
                     Spacer(Modifier.height(16.dp))

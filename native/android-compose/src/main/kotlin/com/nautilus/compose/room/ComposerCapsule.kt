@@ -103,7 +103,7 @@ private val silkEase = CubicBezierEasing(.19f, 1f, .22f, 1f)
             .size(36.dp).clip(CircleShape).clickable(canConfigure, onClick = models)
             .semantics { contentDescription = "选择模型与思考强度" }, contentAlignment = Alignment.Center) {
             ModelReasoningArc(effective)
-            StaticBrandIcon(modelId, Modifier.size(20.dp).graphicsLayer { rotationY = brandFlip.value })
+            StaticBrandIcon(effective?.modelBrand(), Modifier.size(20.dp).graphicsLayer { rotationY = brandFlip.value })
         }
         val clockTarget = if (expanded && visible) Modifier.clickable(onClick = clock).semantics { contentDescription = "学习计时" }
             else Modifier.clearAndSetSemantics {}

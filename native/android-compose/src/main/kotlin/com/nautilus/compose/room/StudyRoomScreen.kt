@@ -239,7 +239,7 @@ internal fun StudyRoomScreen(model: StudyRoomViewModel, session: HostSessionSnap
                             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                                 MessageCard(m, session.isNight, canRegenerate, { model.regenerate(m.id) }, copy,
                                     canBranch, { fork(m) }, session.immersiveMode, selected?.id == m.id,
-                                    state.selectionState?.obj("model_config")?.stringOrNull("model_id"),
+                                    state.selectionState?.obj("model_config")?.modelBrand(),
                                     !state.busy && editingMessageId == null,
                                     editValue.takeIf { editingMessageId == m.id }, { editValue = it },
                                     { focus.clearFocus(); editingMessageId = null }, {
@@ -380,7 +380,7 @@ private fun StudyRoomTopBar(state: RoomState, detail: ConversationDetail?, model
 @Composable
 private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boolean, retry: () -> Unit, copy: (String) -> Unit,
                         canBranch: Boolean, createBranch: () -> Unit, immersiveMode: Boolean,
-                        lifted: Boolean, selectedModelId: String?, canLiftUser: Boolean,
+                        lifted: Boolean, selectedModelBrand: String?, canLiftUser: Boolean,
                         editing: TextFieldValue?, onEditChange: (TextFieldValue) -> Unit,
                         cancelEdit: () -> Unit, sendEdit: () -> Unit, reportBottom: (Float) -> Unit, awaken: (Float) -> Unit) {
     val c = LocalNautilusColors.current
@@ -404,8 +404,8 @@ private fun MessageCard(message: RoomMessage, night: Boolean, canRegenerate: Boo
                     fadeOut(tween(if (reduced) 0 else 260)) +
                     scaleOut(tween(if (reduced) 0 else 380, easing = overlayEase), targetScale = .74f)) {
                 Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
-                    val modelId = message.fields.obj("model_config")?.stringOrNull("model_id") ?: selectedModelId
-                    StudyBrand(modelId, playing = true, Modifier.size(40.dp))
+                    val brand = message.fields.obj("model_config")?.let { it.modelBrand() } ?: selectedModelBrand
+                    StudyBrand(brand, playing = true, Modifier.size(40.dp))
                 }
             }
             if (message.content.isNotEmpty()) StudyMarkdown(message, immersiveMode, copy = copy)

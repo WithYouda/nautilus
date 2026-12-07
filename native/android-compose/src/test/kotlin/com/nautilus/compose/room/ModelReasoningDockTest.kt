@@ -7,6 +7,24 @@ import org.junit.Test
 class ModelReasoningDockTest {
     private fun json(value: String) = JsonParser.parseString(value).asJsonObject
 
+    @Test fun matchesExplicitDefaultsAcrossModesAndIgnoresKeyOrderAndAbsentNulls() {
+        val explicit = fields()
+        for (choice in listOf("""{"mode":"on"}""", """{"mode":"off"}""",
+            """{"mode":"effort","effort":"xhigh"}""", """{"mode":"budget","budget_tokens":4096}""")) {
+            val current = json(choice)
+            assertFalse(isChoiceSavedModelDefault(null, current))
+            explicit.add("reasoning_default_configured", current)
+            assertFalse(isChoiceSavedModelDefault(explicit, null))
+            assertTrue(isChoiceSavedModelDefault(explicit, current.deepCopy()))
+        }
+        assertTrue(isChoiceSavedModelDefault(explicit, json("""{"effort":null,"budget_tokens":4096,"mode":"budget"}""")))
+        assertFalse(isChoiceSavedModelDefault(explicit, json("""{"mode":"budget","budget_tokens":2048}""")))
+        explicit.add("reasoning_default_configured", fields("mode" to "effort", "effort" to "xhigh"))
+        assertFalse(isChoiceSavedModelDefault(explicit, fields("mode" to "effort", "effort" to "low")))
+        explicit.add("reasoning_default", explicit.remove("reasoning_default_configured"))
+        assertFalse(isChoiceSavedModelDefault(explicit, explicit.obj("reasoning_default")))
+    }
+
     @Test fun showsOnlyTheLevelsSupportedByThisProviderAndSelectsTheEffectiveValue() {
         val effective = json("""{"provider_model_id":"m","reasoning":{"mode":"effort","effort":"high"},
             "reasoning_capability":{"state":"available","efforts":["low","high","max"],"supports_off":true}}""")

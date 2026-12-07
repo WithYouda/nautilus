@@ -184,8 +184,9 @@ class ModelControlService:
         protocol = self.chats._protocol(profile, model['model_id']) if profile and model else None
         support = capability(profile, model, protocol) if profile and model else None
         parameters = {}
+        default = configured = None
         if support:
-            default, _, required = model_default(model, support)
+            default, configured, required = model_default(model, support)
             choice = layers[-1]['override'] if kind in {'conversation', 'discussion'} else {}
             selected_choice = choice.get('reasoning')
             selected_binding = choice.get('reasoning_model') or persistent_model
@@ -234,6 +235,7 @@ class ModelControlService:
             provider_display_name=profile['display_name'] if profile else None,
             model_id=model['model_id'] if model else None, model_display_name=model['display_name'] if model else None,
             provider_kind=protocol, reasoning=values['reasoning'] or {'mode': 'default'},
+            reasoning_default=default, reasoning_default_configured=configured,
             reasoning_capability=support, reasoning_parameters=parameters,
             timeout_seconds=values['timeout_seconds'], timeout_policy=timeout_policy,
             provider_config_version=profile['config_version'] if profile else None,

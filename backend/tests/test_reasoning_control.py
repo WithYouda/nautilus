@@ -303,3 +303,38 @@ def test_040_to_041_preserves_old_columns_rows_and_backups(tmp_path):
         assert connection.execute('SELECT COUNT(*) FROM learning_model_defaults').fetchone() == (0,)
         assert connection.execute('PRAGMA integrity_check').fetchone() == ('ok',)
         assert connection.execute('PRAGMA foreign_key_check').fetchall() == []
+
+
+def test_explicit_model_default_is_visible_and_inherited_across_chats_and_switches(tmp_path):
+    with make_client(tmp_path, RecordingProvider()) as client:
+        authorize(client)
+        first = configure_provider(client)
+        bind(client, first)
+        cid = new_chat(client)
+        implicit = view(client, 'conversation', cid)['effective']
+        assert implicit['reasoning_default'] == effort('high')
+        assert implicit['reasoning_default_configured'] is None
+
+        def assert_inherits(kind, scope_id, level):
+            result = view(client, kind, scope_id)
+            assert result['sources']['reasoning']['kind'] == 'model'
+            for field in ('reasoning', 'reasoning_default', 'reasoning_default_configured'):
+                assert result['effective'][field] == effort(level)
+
+        bind(client, first, default_choice=effort('xhigh'))
+        assert_inherits('conversation', cid, 'xhigh')
+        assert_inherits('global', 'default', 'xhigh')
+        assert_inherits('conversation', new_chat(client), 'xhigh')
+        second = another_provider(client)
+        bind(client, second, default_choice=effort('medium'))
+        save(client, 'conversation', cid, {'model': selection(second)})
+        assert_inherits('conversation', cid, 'medium')
+        save(client, 'conversation', cid, {'model': selection(first)})
+        assert_inherits('conversation', cid, 'xhigh')
+        custom = save(client, 'conversation', cid, {'reasoning': effort('low')})
+        assert custom['effective']['reasoning'] == effort('low')
+        assert custom['effective']['reasoning_default_configured'] == effort('xhigh')
+        save(client, 'conversation', cid, {'reasoning': {'mode': 'default'}})
+        assert_inherits('conversation', cid, 'xhigh')
+        bind(client, first, default_choice=effort('medium'))
+        assert_inherits('conversation', cid, 'medium')

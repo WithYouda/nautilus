@@ -145,9 +145,9 @@ internal class StudyRoomViewModel(
         }
     }
     private var operation: Job? = null
-    var composerModelId: String? = null
+    private var composerModelConfig: JsonObject? = null
     fun composerModel(config: JsonObject?) {
-        composerModelId = config?.stringOrNull("model_id")
+        composerModelConfig = config
         val key = config?.let { it.stringOrNull("provider_profile_id") to it.stringOrNull("provider_model_id") }
         if (key != now.contextModelKey) mutable.value = now.copy(contextModelKey = key)
     }
@@ -288,7 +288,7 @@ internal class StudyRoomViewModel(
         val token = UUID.randomUUID().toString()
         val user = RoomMessage(token, "user", content, "", "complete", JsonObject())
         val pendingFields = JsonObject().apply {
-            composerModelId?.let { add("model_config", fields("model_id" to it)) }
+            composerModelConfig?.let { add("model_config", it.deepCopy()) }
         }
         val pending = RoomMessage("$token-answer", "assistant", "", "", "streaming", pendingFields)
         val optimistic = when {

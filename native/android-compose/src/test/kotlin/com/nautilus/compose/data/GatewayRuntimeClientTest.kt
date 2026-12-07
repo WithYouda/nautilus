@@ -234,6 +234,38 @@ class GatewayRuntimeClientTest {
         assertEquals(choice,objectOf(server.takeRequest().body.readUtf8()).obj("default_choice"))
     }
 
+    @Test fun savingModelDefaultReleasesConversationOverrideWithFreshRevisionAndAutoOnlyClears() = runBlocking {
+        val config = objectOf("""{"revision":1,"effective":{"provider_profile_id":"p","provider_model_id":"m"},
+            "sources":{"reasoning":{"kind":"conversation"}},"override":{"reasoning":{"mode":"on"}}}""")
+        val choice = fields("mode" to "effort", "effort" to "xhigh")
+        val auto = fields("mode" to "default")
+        val fresh = config.deepCopy().apply { addProperty("revision", 2) }
+        reply("""{"revision":"r","configured_profile_id":"openai_gpt54"}""")
+        reply("{}")
+        reply(fresh.toString())
+        reply("{}")
+        tools.reasoning("c", config, choice, true)
+        val supportPath = "/api/ai/providers/p/models/m/reasoning-support"
+        val conversationPath = "/api/model-config/conversation/c"
+        assertEquals(supportPath, server.takeRequest().path)
+        val modelWrite = server.takeRequest()
+        assertEquals(supportPath, modelWrite.path)
+        assertEquals(choice, objectOf(modelWrite.body.readUtf8()).obj("default_choice"))
+        assertEquals(conversationPath, server.takeRequest().path)
+        val clear = server.takeRequest()
+        assertEquals(conversationPath, clear.path)
+        val body = objectOf(clear.body.readUtf8())
+        assertEquals(2, body["expected_revision"].asInt)
+        assertEquals(auto, body.obj("override")?.obj("reasoning"))
+
+        reply("{}")
+        tools.reasoning("c", fresh, auto, true)
+        val only = server.takeRequest()
+        assertEquals(conversationPath, only.path)
+        assertEquals(auto, objectOf(only.body.readUtf8()).obj("override")?.obj("reasoning"))
+        assertEquals(5, server.requestCount)
+    }
+
     @Test fun searchAndMaterialsShareStateWithoutLosingTheBranchOrRevision() = runBlocking {
         val snapshot = objectOf("""{"leaf_id":"a","paths":{"a":"b"},"source_scope":{"mode":"reference","version_ids":["v"]},"search_override":null,"revision":8}""")
         val choice = fields("mode" to "external","service_id" to "s")

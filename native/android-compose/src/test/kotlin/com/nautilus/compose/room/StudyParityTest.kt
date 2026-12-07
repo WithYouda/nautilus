@@ -28,9 +28,13 @@ class StudyParityTest {
             fields("id" to upstream, "model_id" to upstream), fields("name" to name), null)
         val a = row("常用", "日常学习", "deepseek-chat")
         val b = row("备用", "图像", "vision")
-        val rows = listOf(a, b)
+        val sibling = row("常用", "其他模型", "alias")
+        val picker = java.io.File("src/main/kotlin/com/nautilus/compose/room/RoomModelPicker.kt").readText()
+        assertFalse(picker.contains("HorizontalDivider("))
+        val rows = listOf(a, b, sibling)
+        assertEquals(listOf(a, sibling), modelPickerGroups(rows, "")["常用"])
         assertEquals(listOf("常用", "备用"), modelPickerGroups(rows, "").keys.toList())
-        for (query in listOf("常用", "学习", "DEEPSEEK"))
+        for (query in listOf("学习", "DEEPSEEK"))
             assertEquals(mapOf("常用" to listOf(a)), modelPickerGroups(rows, query))
     }
 

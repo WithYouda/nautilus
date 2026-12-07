@@ -358,3 +358,17 @@
 - **应做**　① `G3` 以**输入框内部**持续柔和流动的多团异步微光（全周轻盈游走）为主体，外围仅留极克制的物理边缘微散射（约 `4–7dp` 低不透明度羽化）；② `G1` 严格按原版 `ComposerGlow.kt` 精确贴合圆角胶囊边缘（双彗星弧间留透明间隙、沿边缘顺滑巡航），外围仅保留若有若无的紧贴散射微光；③ 为学习室提供多套昼夜阅读背景色与微肌理材质（含温润书页、宣纸微格、青瓷天光、暖炭黑纸等）并验证其与液态玻璃折射及 `S1 / S3 / S5` 的搭配效果。
 - **验收**　预览中实测 `G3` 内部光团真实流动且外散射克制、`G1` 严格紧贴胶囊边界零多余外环、多套背景材质在玻璃折射下文字始终清晰可读，作者审阅拍板后再落地正式代码。
 - **补充（2026-12-06 · G3 流动感对齐 Apple Music 流体网格）**　作者指出仅靠简单直线往返位移动画的 `G3` 光团缺乏真实流体感，要求参考 **Apple Music** 歌词页的有机流体网格感。禁用简单 `alternate` 直线往返色块；改用**连续无折返的多谐波域扭曲流体着色器**（HTML 预览用 WebGL GLSL、Android 正式版用原生 AGSL `RuntimeShader` 1:1 映射），使红/蓝/紫/珍珠白在胶囊内部像液态水彩般持续卷曲、拉伸、融合，并驱动边缘极克制物理微散射。
+
+## 2026-12-08 · 模型选单彻底去横线（供应商行与模型间均用留白分组）+ `chat-latest` 品牌图标误落 CPU 根因
+
+- **发生了什么**　作者实测 v107 模型选择抽屉后指出两点：① 每个供应商名称行右侧仍有一条渐隐横线（`RoomModelPicker.kt:167`），且同供应商内各模型行之间也用了 `HorizontalDivider` 横线隔开（`RoomModelPicker.kt:203`），线条过多显杂乱；② `chat-latest` 明明是 OpenAI 的模型，图标却显示错了——排查 `StudyBrand.kt:61-68, 118-136` 与 `RoomModelPicker.kt:152, 185` 确认双重根因：(a) 品牌匹配只检查 `openai`/`gpt`/`^o[134]`，漏掉了 `chat-latest`、`chatgpt`、`codex` 与带前缀的 `openai/o3` 等 OpenAI 模型 ID；(b) 调用方只传了 `model_id` 字符串、未透传当前模型的提供方上下文（提供方名称 / 官方域名 / 协议类型），导致不含显式厂商词的模型（如 `chat-latest`）直接落回通用 `Cpu` 芯片图标（思考动画落回 `nautilus`）。
+- **避免**　不要在模型选择抽屉的供应商名称行加右侧横线，也不要在同供应商内的模型之间加 `HorizontalDivider`；不要只按少量硬编码模型前缀识别品牌而漏掉 `chat-latest`/`chatgpt`/`codex`，也不要在模型 ID 未命中明确品牌时忽略所属提供方线索（但严禁让第三方 `openai_compatible` 中转站把旗下 Claude/Gemini/DeepSeek 模型误判成 OpenAI）。
+- **应做**　① 供应商名称行删去渐变横线改为纯弹性留白，同供应商模型间删去 `HorizontalDivider`，依靠适度组间距与行距表达层级；② 统一 `resolveModelBrand` 识别优先级：先按模型 ID / 显示名精确匹配显式品牌（补全 `chat-latest`、`chatgpt`、`codex` 及带前缀 `o1`/`o3`/`o4` 归属 OpenAI），仅当模型名无显式品牌时再按提供方线索兜底（提供方显示名、`api.openai.com` 等官方主机名、`openai_responses`/`anthropic`/`google` 专用协议）；所有调用点（模型选单、常用行、输入栏模型键、思考动画与提供方详情）共用同一解析函数。
+- **验收**　先交可交互 HTML 预览（含改动前后对比与昼夜切换，确认供应商行和模型间 0 条横线、`chat-latest` 正确渲染 OpenAI 图标、且中转站下 Claude/DeepSeek 仍保留各自原图标），作者确认后再落地正式代码并补单测与实屏验收。
+
+## 2026-12-08 · 「设为此模型默认」开关下次打开未回显与对话覆盖未清除
+
+- **发生了什么**　作者实测指出模型选单右下角「设为此模型默认」打开后，下次点开选单并未保持选中，且不确定后续是否真正默认该思考强度。排查 `ModelReasoningDock.kt:137`、`RoomComposer.kt:329-335`、`StudyRoomTools.kt:32-37` 与 `backend/app/model_control.py:188,236` 确认多重根因：① `asDefault` 硬编码为局部瞬态 `remember { mutableStateOf(false) }`，从未读取服务端已保存的模型默认思考强度，每次关闭重开抽屉或切换模型必定归零为未选中；② `GET /api/model-config/...` 的 `effective` 未返回 `reasoning_default_configured`（`model_default()` 已有但未透出），前端无从判断当前档位是否已设为模型默认；③ 用户先在对话里切到某档位（写入 `sources.reasoning.kind = "conversation"` 覆盖）再打开「设为此模型默认」时，`RoomComposer.kt:333` 未清除该对话覆盖，导致该对话后续不会跟随模型默认变化；④ 对「自动（`mode=default`）」或无 `high` 档的模型触发保存时可能发送 `default_choice=null` 触发 400 且未回滚开关视觉态。
+- **避免**　不要把持久化设置的开关状态仅保存在 `remember { mutableStateOf(false) }` 中不与后端真相同步；不要在用户将当前档位设为模型默认后仍残留同值的对话级覆盖；不要在后端保存失败后让开关停留在虚假的选中态。
+- **应做**　① `backend/app/model_control.py` 在 `effective` 中透出 `reasoning_default` 与 `reasoning_default_configured`；② `ModelReasoningDock` 根据 `configuredDefault != null && choice == configuredDefault` 初始化并同步「设为此模型默认」开关状态（切走本地关闭用于单对话临时覆盖时不擦除模型默认，保存失败时回滚到服务端真实状态）；③ `RoomComposer` 在 `asDefault = true` 且保存具体档位成功后清除冗余对话覆盖（恢复 `sources.reasoning.kind = "model"`），并跳过对 `mode=default` 发送非法 `default_choice=null`。
+- **验收**　后端与 Compose 单测覆盖「设为此模型默认 → 重开选单保持选中 → 切走再切回/新建对话自动继承该思考强度 → 取消开关仅改当前对话不破坏模型默认 → 原对话覆盖被清除」。

@@ -164,5 +164,6 @@ internal data class ToolOption(val id: String, val label: String, val enabled: B
 }
 
 @Composable private fun ModelOptionIcon(model: ToolModel) {
-    com.nautilus.compose.room.StudyBrand(model.remote.ifBlank { model.providerName }, false, Modifier.size(24.dp))
+    com.nautilus.compose.room.StudyBrand(model.remote, false, Modifier.size(24.dp),
+        displayName = model.label, providerName = model.providerName, baseUrl = model.baseUrl, apiProtocol = model.protocol)
 }

@@ -56,15 +56,62 @@ internal fun motionFrameIndex(elapsedMs: Long, durationMs: Int, frameCount: Int)
     })
 }
 
-@Composable internal fun StudyBrand(model: String?, playing: Boolean, modifier: Modifier = Modifier.size(30.dp)) {
-    val id = model.orEmpty().lowercase()
-    val brand = when {
-        "deepseek" in id -> "deepseek"
-        "claude" in id || "anthropic" in id -> "claude"
-        "gemini" in id || "gemma" in id -> "gemini"
-        "kimi" in id || "moonshot" in id -> "kimi"
-        "gpt" in id || "openai" in id || Regex("^o[134]").containsMatchIn(id) -> "openai"
-        else -> "nautilus"
+private val openAiSeries = Regex("(^|[/:_-])o[134](?:-|$)")
+
+private fun brandInName(value: String?, modelName: Boolean): String? {
+    val name = value?.lowercase() ?: return null
+    return when {
+        "gemini" in name || "google" in name || modelName && "gemma" in name -> "gemini"
+        "claude" in name || "anthropic" in name -> "claude"
+        "deepseek" in name || "深度求索" in name -> "deepseek"
+        "openai" in name || modelName && ("gpt" in name || "chat-latest" in name ||
+            "codex" in name || openAiSeries.containsMatchIn(name)) -> "openai"
+        "qwen" in name || "通义" in name || "千问" in name -> "qwen"
+        "kimi" in name || "moonshot" in name || "月之暗面" in name -> "kimi"
+        "minimax" in name -> "minimax"
+        "doubao" in name || "豆包" in name -> "doubao"
+        "grok" in name || "xai" in name || "x.ai" in name -> "grok"
+        "zhipu" in name || "智谱" in name || modelName && "glm" in name -> "zhipu"
+        else -> null
+    }
+}
+
+internal fun resolveModelBrand(model: String?, displayName: String? = null, providerName: String? = null,
+                               baseUrl: String? = null, apiProtocol: String? = null): String? {
+    brandInName(model, true)?.let { return it }
+    brandInName(displayName, true)?.let { return it }
+    brandInName(providerName, false)?.let { return it }
+    return when (baseUrl?.let { runCatching { java.net.URI(it).host?.lowercase() }.getOrNull() }) {
+        "api.openai.com" -> "openai"
+        "api.deepseek.com" -> "deepseek"
+        "api.anthropic.com" -> "claude"
+        "generativelanguage.googleapis.com" -> "gemini"
+        "api.moonshot.cn", "api.moonshot.ai" -> "kimi"
+        "api.x.ai" -> "grok"
+        "dashscope.aliyuncs.com" -> "qwen"
+        "open.bigmodel.cn" -> "zhipu"
+        else -> when (apiProtocol) {
+            "openai_responses" -> "openai"
+            "anthropic" -> "claude"
+            "google" -> "gemini"
+            else -> null
+        }
+    }
+}
+
+internal fun com.google.gson.JsonObject.modelBrand() = resolveModelBrand(
+    stringOrNull("model_id"), stringOrNull("model_display_name"), stringOrNull("provider_display_name"),
+    stringOrNull("base_url"), stringOrNull("provider_kind") ?: stringOrNull("api_protocol")
+)
+
+@Composable internal fun StudyBrand(model: String?, playing: Boolean, modifier: Modifier = Modifier.size(30.dp),
+    displayName: String? = null, providerName: String? = null, baseUrl: String? = null, apiProtocol: String? = null) {
+    val brand = resolveModelBrand(model, displayName, providerName, baseUrl, apiProtocol) ?: "nautilus"
+    when (brand) {
+        "qwen", "minimax", "doubao", "grok", "zhipu" -> {
+            StaticBrandIcon(brand, modifier)
+            return
+        }
     }
     val ctx = LocalContext.current.applicationContext
     val motion by key(brand) {
@@ -115,19 +162,19 @@ internal fun motionFrameIndex(elapsedMs: Long, durationMs: Int, frameCount: Int)
 }
 private val moons = listOf("🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘")
 
-@Composable internal fun StaticBrandIcon(model: String?, modifier: Modifier) {
-    val id = model.orEmpty().lowercase()
-    val mark = when {
-        "gemini" in id || "gemma" in id || "google" in id -> R.drawable.ic_brand_gemini
-        "claude" in id || "anthropic" in id -> R.drawable.ic_brand_claude
-        "openai" in id || "gpt" in id || Regex("^o[134](?:-|$)").containsMatchIn(id) -> R.drawable.ic_brand_openai
-        "qwen" in id || "通义" in id || "千问" in id -> R.drawable.ic_brand_qwen
-        "kimi" in id || "moonshot" in id || "月之暗面" in id -> if (LocalNautilusColors.current.card == androidx.compose.ui.graphics.Color.White) R.drawable.ic_brand_kimi else R.drawable.ic_brand_kimi_dark
-        "minimax" in id -> R.drawable.ic_brand_minimax
-        "doubao" in id || "豆包" in id -> R.drawable.ic_brand_doubao
-        "deepseek" in id || "深度求索" in id -> R.drawable.ic_brand_deepseek
-        "grok" in id || "xai" in id || "x.ai" in id -> R.drawable.ic_brand_grok
-        "zhipu" in id || "glm" in id || "智谱" in id -> R.drawable.ic_brand_zhipu
+@Composable internal fun StaticBrandIcon(model: String?, modifier: Modifier, displayName: String? = null,
+    providerName: String? = null, baseUrl: String? = null, apiProtocol: String? = null) {
+    val mark = when (resolveModelBrand(model, displayName, providerName, baseUrl, apiProtocol)) {
+        "gemini" -> R.drawable.ic_brand_gemini
+        "claude" -> R.drawable.ic_brand_claude
+        "openai" -> R.drawable.ic_brand_openai
+        "qwen" -> R.drawable.ic_brand_qwen
+        "kimi" -> if (LocalNautilusColors.current.card == androidx.compose.ui.graphics.Color.White) R.drawable.ic_brand_kimi else R.drawable.ic_brand_kimi_dark
+        "minimax" -> R.drawable.ic_brand_minimax
+        "doubao" -> R.drawable.ic_brand_doubao
+        "deepseek" -> R.drawable.ic_brand_deepseek
+        "grok" -> R.drawable.ic_brand_grok
+        "zhipu" -> R.drawable.ic_brand_zhipu
         else -> null
     }
     val ink = LocalNautilusColors.current.ink

@@ -88,7 +88,7 @@ internal fun processRows(msg: RoomMessage): List<JsonObject> {
     val activeProcess = last?.stringOrNull("type") in setOf("tool","reasoning","code") && last?.stringOrNull("status") == "running"
     val live = message.status == "streaming" && !failed && (message.content.isEmpty() || activeProcess)
     if (parts.isEmpty() && (!live || compaction?.stringOrNull("status") == "running")) return
-    val model = message.fields.obj("model_config")?.stringOrNull("model_id")
+    val model = message.fields.obj("model_config")?.modelBrand()
     val c = LocalNautilusColors.current
     var expanded by remember(live,failed) { mutableStateOf(processExpanded(live,failed)) }
     val started = instant(trace?.stringOrNull("started_at")) ?: instant(message.fields.stringOrNull("created_at"))

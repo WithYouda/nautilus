@@ -737,6 +737,11 @@ final class NativeFastApi {
                         int st = c.getInt(0);
                         String ct = c.getString(1);
                         String body = c.getString(2);
+                        if (path.startsWith("/api/model-config/") && st == 200) {
+                            JSONObject effective = new JSONObject(body).optJSONObject("effective");
+                            if (effective == null || !effective.has("reasoning_default")
+                                    || !effective.has("reasoning_default_configured")) return null;
+                        }
                         return new ApiResponse(st, ct + "; charset=utf-8",
                             body.getBytes(StandardCharsets.UTF_8),
                             Collections.singletonMap("Cache-Control", "no-store"));

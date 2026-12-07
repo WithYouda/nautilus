@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学海无涯 · 模型选单去横线与图标修正预览</title>
+<style>
+  :root {
+    --stage-bg: #eef2f6;
+    --stage-ink: #182530;
+    --stage-muted: #5a6d7e;
+    --stage-card: #ffffff;
+    --stage-line: #d8e1ea;
+    --accent-blue: #25557a;
+    --accent-red: #d73520;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    background: var(--stage-bg);
+    color: var(--stage-ink);
+    min-height: 100vh;
+  }
+
+  body.stage-night {
+    --stage-bg: #0b1119;
+    --stage-ink: #edf3f8;
+    --stage-muted: #8ea3b6;
+    --stage-card: #131d2b;
+    --stage-line: rgba(255, 255, 255, 0.1);
+    --accent-blue: #8fc6eb;
+    --accent-red: #ff8a76;
+  }
+
+  /* ── Top Workbench Bar ── */
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 14px 24px;
+    background: color-mix(in srgb, var(--stage-card) 88%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--stage-line);
+  }
+
+  .bar-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .bar-title h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .bar-title span {
+    font-size: 12.5px;
+    color: var(--stage-muted);
+  }
+
+  .bar-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--stage-ink) 6%, transparent);
+    border: 1px solid var(--stage-line);
+    gap: 2px;
+  }
+
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--stage-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    font-family: inherit;
+  }
+
+  .seg button.active {
+    background: var(--stage-card);
+    color: var(--stage-ink);
+    box-shadow: 0 1px 4px rgba(15, 23, 34, 0.12);
+  }
+
+  /* ── Main Canvas ── */
+  .stage {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 26px 20px 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .phones {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 36px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .phone-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phone-col[hidden] {
+    display: none;
+  }
+
+  .col-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--stage-ink);
+  }
+
+  .col-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .col-pill.before {
+    background: color-mix(in srgb, var(--stage-muted) 15%, transparent);
+    color: var(--stage-muted);
+  }
+
+  .col-pill.after {
+    background: color-mix(in srgb, var(--accent-blue) 14%, transparent);
+    color: var(--accent-blue);
+  }
+
+  /* ── Phone Shell (393x852 logical px) ── */
+  .phone {
+    --bg: #ffffff;
+    --surface: #f5f8fb;
+    --card: #ffffff;
+    --card-elev: #ffffff;
+    --ink: #182530;
+    --ink2: #3d5568;
+    --muted: #607687;
+    --line: #dfe7ee;
+    --blue: #25557a;
+    --red: #d73520;
+    --scrim: rgba(15, 23, 34, 0.36);
+    --dock-top: #f5f8fb;
+    --dock-bot: #ffffff;
+    --dock-shade: rgba(24, 37, 48, 0.05);
+    --active-grad: linear-gradient(90deg, rgba(215, 53, 32, 0.08), rgba(37, 85, 122, 0.06), transparent);
+    --fav-bg: rgba(215, 53, 32, 0.06);
+    --fav-bd: rgba(215, 53, 32, 0.25);
+    --room-msg-bg: #ffffff;
+    --room-user-shadow: linear-gradient(130deg, rgba(215, 53, 32, 0.14), rgba(140, 108, 175, 0.16), rgba(37, 85, 122, 0.18));
+
+    position: relative;
+    width: 393px;
+    height: 824px;
+    border-radius: 46px;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    box-shadow:
+      0 28px 70px -24px rgba(15, 23, 34, 0.35),
+      0 0 0 8px #181f27,
+      0 0 0 9.5px rgba(255, 255, 255, 0.12);
+    user-select: none;
+  }
+
+  .phone.night {
+    --bg: #0f1722;
+    --surface: #152030;
+    --card: #172333;
+    --card-elev: #1c2a3c;
+    --ink: #eef3f8;
+    --ink2: #c6d3df;
+    --muted: #93a7b9;
+    --line: rgba(255, 255, 255, 0.12);
+    --blue: #8fc6eb;
+    --red: #ff8a76;
+    --scrim: rgba(5, 9, 15, 0.56);
+    --dock-top: #172334;
+    --dock-bot: #131e2c;
+    --dock-shade: rgba(0, 0, 0, 0.32);
+    --active-grad: linear-gradient(90deg, rgba(255, 138, 118, 0.11), rgba(143, 198, 235, 0.08), transparent);
+    --fav-bg: rgba(255, 138, 118, 0.09);
+    --fav-bd: rgba(255, 138, 118, 0.32);
+    --room-msg-bg: #1c2a3c;
+    --room-user-shadow: linear-gradient(130deg, rgba(255, 138, 118, 0.16), rgba(138, 108, 185, 0.18), rgba(143, 198, 235, 0.2));
+  }
+
+  /* Hide all native scrollbars inside phone */
+  .phone, .phone * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .phone::-webkit-scrollbar,
+  .phone *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* ── Study Room Backdrop behind Sheet ── */
+  .room-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  .status-bar {
+    height: 44px;
+    padding: 12px 26px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .punch-hole {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #090c10;
+  }
+
+  .room-header {
+    padding: 8px 18px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--ink);
+  }
+
+  .room-header .rh-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .room-messages {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .user-bubble-wrap {
+    align-self: flex-end;
+    position: relative;
+    max-width: 82%;
+  }
+
+  .user-bubble-shadow {
+    position: absolute;
+    inset: 4px -4px -4px 4px;
+    border-radius: 16px;
+    background: var(--room-user-shadow);
+    filter: blur(4px);
+  }
+
+  .user-bubble {
+    position: relative;
+    padding: 11px 15px;
+    border-radius: 16px;
+    background: var(--room-msg-bg);
+    border: 1px solid var(--line);
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  .ai-preview-line {
+    font-size: 14.5px;
+    line-height: 1.75;
+    color: var(--ink2);
+  }
+
+  /* ── Scrim + Bottom Sheet ── */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 676px;
+    border-radius: 28px 28px 0 0;
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -10px 36px rgba(15, 23, 34, 0.22);
+  }
+
+  .drag-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    margin: 9px auto 8px;
+    flex: none;
+  }
+
+  /* ── Search Bar + Settings Gear ── */
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px 8px;
+    flex: none;
+  }
+
+  .search-box {
+    flex: 1;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .search-box svg {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .search-box input {
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    width: 100%;
+    font-family: inherit;
+  }
+
+  .search-box input::placeholder {
+    color: var(--muted);
+  }
+
+  .gear-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+    padding: 0;
+  }
+
+  .gear-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  /* ── Scrollable Model List ── */
+  .list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px 14px;
+  }
+
+  .fav-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    overflow-x: auto;
+  }
+
+  .fav-label {
+    font-size: 11px;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .fav-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.25;
+    cursor: pointer;
+    flex: none;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+
+  .fav-chip.active {
+    background: var(--fav-bg);
+    border-color: var(--fav-bd);
+    color: var(--red);
+  }
+
+  .fav-chip .brand-svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+
+  /* ── Provider Group Header ── */
+  .provider-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* After mode: pure whitespace separation between provider groups */
+  .phone[data-mode="after"] .provider-group + .provider-group {
+    margin-top: 12px;
+  }
+
+  .provider-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 4px;
+  }
+
+  .phone[data-mode="after"] .provider-header {
+    padding: 8px 4px 5px;
+  }
+
+  .provider-left {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .provider-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--blue);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ONLY in BEFORE mode: the horizontal gradient line on provider row */
+  .provider-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--line), transparent);
+  }
+
+  .provider-line.has-balance {
+    background: var(--line);
+  }
+
+  .phone[data-mode="after"] .provider-line {
+    display: none;
+  }
+
+  .provider-balance {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--red);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  /* ── Model Rows ── */
+  .model-item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .model-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 140ms ease;
+  }
+
+  .phone[data-mode="after"] .model-row {
+    padding: 7px 9px;
+  }
+
+  .model-row.active {
+    background: var(--active-grad);
+    border-radius: 4px;
+  }
+
+  .model-row.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 1.5px;
+    background: var(--red);
+  }
+
+  .model-icon-slot {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .model-icon-slot .brand-svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .model-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .model-name {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+
+  .model-row.active .model-name {
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .model-tags {
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+  }
+
+  .model-tags svg {
+    width: 11.5px;
+    height: 11.5px;
+    flex: none;
+  }
+
+  .model-tags svg.arrow {
+    width: 10px;
+    height: 10px;
+  }
+
+  .tag-dot {
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 50%;
+    background: var(--muted);
+    margin: 0 1px;
+    flex: none;
+  }
+
+  .star-btn {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .star-btn.pinned {
+    color: var(--red);
+  }
+
+  .star-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .check-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--red);
+    flex: none;
+  }
+
+  /* ONLY in BEFORE mode: inter-model horizontal divider */
+  .model-divider {
+    height: 1px;
+    margin: 0 16px 0 51px;
+    background: var(--line);
+    opacity: 0.55;
+  }
+
+  .phone[data-mode="after"] .model-divider {
+    display: none;
+  }
+
+  /* ── Bottom Fixed Reasoning Dock (ModelReasoningDock.kt) ── */
+  .dock {
+    position: relative;
+    flex: none;
+    height: 118px;
+    padding: 13px 18px 20px;
+    background: linear-gradient(180deg, var(--dock-top), var(--dock-bot));
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .dock::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -16px;
+    height: 16px;
+    background: linear-gradient(180deg, transparent, var(--dock-shade));
+    pointer-events: none;
+  }
+
+  .dock-empty {
+    text-align: center;
+    font-size: 12.8px;
+    color: var(--muted);
+  }
+
+  .dock-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dock-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    flex: none;
+  }
+
+  .dock-pill-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dock-pill {
+    display: inline-block;
+    font-size: 11.8px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  .dock-switch-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    flex: none;
+  }
+
+  .dock-switch-row span {
+    font-size: 11.8px;
+    color: var(--muted);
+  }
+
+  .mini-switch {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: var(--line);
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    transition: background 200ms ease;
+  }
+
+  .mini-switch.on {
+    background: var(--blue);
+  }
+
+  .mini-switch i {
+    display: block;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    transform: translateX(0);
+    transition: transform 220ms cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  .mini-switch.on i {
+    transform: translateX(13px);
+  }
+
+  .rail-wrap {
+    position: relative;
+    height: 30px;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .rail-track {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 22%, transparent);
+  }
+
+  .rail-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    transition: width 260ms cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  .rail-dot {
+    position: absolute;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--card);
+    border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent);
+    pointer-events: none;
+  }
+
+  .rail-thumb {
+    position: absolute;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: #ffffff;
+    box-shadow: 0 2px 7px rgba(15, 23, 34, 0.24);
+    transition: left 260ms cubic-bezier(0.19, 1, 0.22, 1), border-color 220ms ease;
+    pointer-events: none;
+  }
+
+  .rail-labels {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 2px;
+    margin-top: 1px;
+  }
+
+  .rail-labels button {
+    border: 0;
+    background: transparent;
+    padding: 2px 0;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+    transition: color 180ms ease;
+  }
+
+  .rail-labels button.active {
+    font-weight: 700;
+  }
+
+  /* ── Subtle Callout Strip under Phones ── */
+  .notes {
+    max-width: 822px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  .note-card {
+    background: var(--stage-card);
+    border: 1px solid var(--stage-line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--stage-muted);
+  }
+
+  .note-card strong {
+    display: block;
+    color: var(--stage-ink);
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-title">
+      <h1>模型选择抽屉 · 去横线与图标修正预览</h1>
+      <span>可点击切换模型、收藏常用、搜索过滤及滑动思考强度</span>
+    </div>
+    <div class="bar-controls">
+      <div class="seg" role="group" aria-label="对比视图">
+        <button type="button" data-view="compare" class="active">修改前后对比</button>
+        <button type="button" data-view="after">仅看修改后</button>
+      </div>
+      <div class="seg" role="group" aria-label="昼夜主题">
+        <button type="button" data-theme="day" class="active">白天</button>
+        <button type="button" data-theme="night">夜间</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="phones">
+      <div class="phone-col" id="col-before">
+        <div class="col-label">
+          <span>修改前</span>
+          <span class="col-pill before">有供应商横线 + 模型间横线 + chat-latest 误落芯片图标</span>
+        </div>
+        <div class="phone" id="phone-before" data-mode="before"></div>
+      </div>
+
+      <div class="phone-col" id="col-after">
+        <div class="col-label">
+          <span>修改后</span>
+          <span class="col-pill after">零横线留白分组 + chat-latest 正确显示 OpenAI 图标</span>
+        </div>
+        <div class="phone" id="phone-after" data-mode="after"></div>
+      </div>
+    </section>
+
+    <section class="notes">
+      <div class="note-card">
+        <strong>1. 彻底去掉两处横线</strong>
+        供应商名称行右侧渐隐横线与同供应商模型之间的细分隔线全部移除，靠适度组间留白与蓝色加粗组名自然分层。
+      </div>
+      <div class="note-card">
+        <strong>2. 修正 chat-latest 品牌图标</strong>
+        原版仅匹配 <code>gpt</code>/<code>openai</code>/<code>o1/o3/o4</code>，未覆盖 <code>chat-latest</code> 等模型名且未读取提供方线索，因此落回通用芯片图标。
+      </div>
+      <div class="note-card">
+        <strong>3. 中转站多品牌不误判</strong>
+        优先按模型名识别显式品牌（如中转站下的 Claude、DeepSeek、Gemini 仍各自显示原标），仅在模型名无显式品牌时参考所属提供方。
+      </div>
+    </section>
+  </main>
+
+<script>
+// Exact SVG vector marks extracted directly from native/android-compose/src/main/res/drawable/ic_brand_*.xml
+const BRAND_SVGS = {
+  openai: `<svg class="brand-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797 .797 0 0 0 -.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433 .433 0 0 1 .476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 0 1 4.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432 .432 0 0 1 -.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 0 0 5.827 -4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0 0 10.205 0a5.947 5.947 0 0 0 -5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 0 0 4.162 1.713z"/></svg>`,
+  deepseek: `<svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4D6BFE" d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 0 1 -1.736 -1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 0 0 -.689 -.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 0 1 -.465 .137 9.597 9.597 0 0 0 -2.883 -.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 0 0 1.545 -.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 0 1 1.529 -.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306 .306 0 0 1 .415 -.287 .302 .302 0 0 1 .2 .288 .306 .306 0 0 1 -.31 .307 .303 .303 0 0 1 -.304 -.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 0 1 -.798 -.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 0 1 .016 -.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559 .559 0 0 1 -.254 -.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"/></svg>`,
+  claude: `<svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#D97757" d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 0 1 -.104 -.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"/></svg>`,
+  gemini: `<svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gem-g" x1="7" y1="15.5" x2="11" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#08B962"/><stop offset="1" stop-color="#08B962" stop-opacity="0"/></linearGradient><linearGradient id="gem-r" x1="8" y1="5.5" x2="11.5" y2="11" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F94543"/><stop offset="1" stop-color="#F94543" stop-opacity="0"/></linearGradient><linearGradient id="gem-y" x1="3.5" y1="13.5" x2="17.5" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FABC12"/><stop offset="0.46" stop-color="#FABC12" stop-opacity="0"/></linearGradient></defs><path fill="#3186FF" d="M20.616 10.835a14.147 14.147 0 0 1 -4.45 -3.001 14.111 14.111 0 0 1 -3.678 -6.452 .503 .503 0 0 0 -.975 0 14.134 14.134 0 0 1 -3.679 6.452 14.155 14.155 0 0 1 -4.45 3.001c-.65.28-1.318.505-2.002.678a.502 .502 0 0 0 0 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 0 1 4.45 3.001 14.112 14.112 0 0 1 3.679 6.453 .502 .502 0 0 0 .975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 0 1 3.001 -4.45 14.113 14.113 0 0 1 6.453 -3.678 .503 .503 0 0 0 0 -.975 13.245 13.245 0 0 1 -2.003 -.678z"/><path fill="url(#gem-g)" d="M20.616 10.835a14.147 14.147 0 0 1 -4.45 -3.001 14.111 14.111 0 0 1 -3.678 -6.452 .503 .503 0 0 0 -.975 0 14.134 14.134 0 0 1 -3.679 6.452 14.155 14.155 0 0 1 -4.45 3.001c-.65.28-1.318.505-2.002.678a.502 .502 0 0 0 0 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 0 1 4.45 3.001 14.112 14.112 0 0 1 3.679 6.453 .502 .502 0 0 0 .975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 0 1 3.001 -4.45 14.113 14.113 0 0 1 6.453 -3.678 .503 .503 0 0 0 0 -.975 13.245 13.245 0 0 1 -2.003 -.678z"/><path fill="url(#gem-r)" d="M20.616 10.835a14.147 14.147 0 0 1 -4.45 -3.001 14.111 14.111 0 0 1 -3.678 -6.452 .503 .503 0 0 0 -.975 0 14.134 14.134 0 0 1 -3.679 6.452 14.155 14.155 0 0 1 -4.45 3.001c-.65.28-1.318.505-2.002.678a.502 .502 0 0 0 0 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 0 1 4.45 3.001 14.112 14.112 0 0 1 3.679 6.453 .502 .502 0 0 0 .975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 0 1 3.001 -4.45 14.113 14.113 0 0 1 6.453 -3.678 .503 .503 0 0 0 0 -.975 13.245 13.245 0 0 1 -2.003 -.678z"/><path fill="url(#gem-y)" d="M20.616 10.835a14.147 14.147 0 0 1 -4.45 -3.001 14.111 14.111 0 0 1 -3.678 -6.452 .503 .503 0 0 0 -.975 0 14.134 14.134 0 0 1 -3.679 6.452 14.155 14.155 0 0 1 -4.45 3.001c-.65.28-1.318.505-2.002.678a.502 .502 0 0 0 0 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 0 1 4.45 3.001 14.112 14.112 0 0 1 3.679 6.453 .502 .502 0 0 0 .975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 0 1 3.001 -4.45 14.113 14.113 0 0 1 6.453 -3.678 .503 .503 0 0 0 0 -.975 13.245 13.245 0 0 1 -2.003 -.678z"/></svg>`,
+  cpu: `<svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`
+};
+
+const UI_ICONS = {
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  starFill: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+  check: `<svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+  chat: `<svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+  inArrow: `<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg>`,
+  outArrow: `<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></svg>`,
+  text: `<svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>`,
+  image: `<svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+  wrench: `<svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+  brain: `<svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>`
+};
+
+const PROVIDERS = [
+  {
+    id: "p-openai",
+    name: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    protocol: "openai_responses",
+    balance: "$18.42",
+    models: [
+      { id: "chat-latest", name: "chat-latest", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: true, stops: ["off", "default", "low", "medium", "high", "xhigh"] },
+      { id: "gpt-5.4", name: "gpt-5.4", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: true, stops: ["off", "default", "low", "medium", "high", "xhigh"] },
+      { id: "o4-mini", name: "o4-mini", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: true, stops: ["default", "low", "medium", "high"] }
+    ]
+  },
+  {
+    id: "p-deepseek",
+    name: "DeepSeek 官方",
+    baseUrl: "https://api.deepseek.com",
+    protocol: "openai_compatible",
+    balance: "¥42.60",
+    models: [
+      { id: "deepseek-reasoner", name: "deepseek-reasoner", inputs: ["text"], outputs: ["text"], tools: true, reasoning: true, stops: ["off", "default", "on"] },
+      { id: "deepseek-chat", name: "deepseek-chat", inputs: ["text"], outputs: ["text"], tools: true, reasoning: false, stops: [] }
+    ]
+  },
+  {
+    id: "p-relay",
+    name: "常用中转站",
+    baseUrl: "https://relay.example.com/v1",
+    protocol: "openai_compatible",
+    balance: "¥126.00",
+    models: [
+      { id: "claude-sonnet-4-6", name: "claude-sonnet-4-6", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: true, stops: ["off", "default", "low", "medium", "high"] },
+      { id: "gemini-2.5-pro", name: "gemini-2.5-pro", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: true, stops: ["off", "default", "low", "high"] },
+      { id: "chatgpt-4o-latest", name: "chatgpt-4o-latest", inputs: ["text", "image"], outputs: ["text"], tools: true, reasoning: false, stops: [] }
+    ]
+  }
+];
+
+// Mirrors StudyBrand.kt BEFORE vs AFTER brand resolution
+function resolveBrandBefore(modelId) {
+  const id = (modelId || "").toLowerCase();
+  if (id.includes("gemini") || id.includes("gemma") || id.includes("google")) return "gemini";
+  if (id.includes("claude") || id.includes("anthropic")) return "claude";
+  if (id.includes("openai") || id.includes("gpt") || /^o[134](?:-|$)/.test(id)) return "openai";
+  if (id.includes("deepseek") || id.includes("深度求索")) return "deepseek";
+  return "cpu";
+}
+
+function resolveBrandAfter(modelId, provider) {
+  const id = (modelId || "").toLowerCase();
+  // 1. Explicit model brand first (safe for multi-brand relays!)
+  if (id.includes("gemini") || id.includes("gemma") || id.includes("google")) return "gemini";
+  if (id.includes("claude") || id.includes("anthropic")) return "claude";
+  if (id.includes("deepseek") || id.includes("深度求索")) return "deepseek";
+  if (
+    id.includes("openai") ||
+    id.includes("gpt") ||
+    id.includes("chatgpt") ||
+    id.includes("chat-latest") ||
+    id.includes("codex") ||
+    /(^|[/:_-])o[134](?:-|$)/.test(id)
+  ) return "openai";
+
+  // 2. Fallback to provider hints only when model ID has no explicit brand
+  const pName = (provider.name || "").toLowerCase();
+  const host = (provider.baseUrl || "").toLowerCase();
+  const proto = (provider.protocol || "").toLowerCase();
+  if (pName.includes("openai") || host.includes("api.openai.com") || proto === "openai_responses") return "openai";
+  if (pName.includes("deepseek") || host.includes("api.deepseek.com")) return "deepseek";
+  if (pName.includes("anthropic") || pName.includes("claude") || host.includes("api.anthropic.com") || proto === "anthropic") return "claude";
+  if (pName.includes("google") || pName.includes("gemini") || host.includes("googleapis.com") || proto === "google") return "gemini";
+  return "cpu";
+}
+
+const STOP_META = {
+  off:     { short: "关闭", pill: "关闭 · 直接作答", color: "#7c8f9f", tint: "rgba(124,143,159,0.16)", grad: "linear-gradient(90deg,#9fb0be,#7c8f9f)" },
+  default: { short: "自动", pill: "模型默认",       color: "#4a7fa8", tint: "rgba(74,127,168,0.15)", grad: "linear-gradient(90deg,#7fb3d9,#4a7fa8)" },
+  on:      { short: "开启", pill: "开启思考",       color: "#25557a", tint: "rgba(37,85,122,0.15)",  grad: "linear-gradient(90deg,#62a4d4,#25557a)" },
+  low:     { short: "轻度", pill: "轻度 · 快速思考", color: "#4a7fa8", tint: "rgba(74,127,168,0.15)", grad: "linear-gradient(90deg,#7fb3d9,#4a7fa8)" },
+  medium:  { short: "中等", pill: "中等 · 均衡推演", color: "#25557a", tint: "rgba(37,85,122,0.15)",  grad: "linear-gradient(90deg,#62a4d4,#25557a)" },
+  high:    { short: "高",   pill: "高 · 深度推理",   color: "#c94c38", tint: "rgba(215,53,32,0.12)",  grad: "linear-gradient(90deg,#5c90b8,#376c96 40%,#cf5746 78%,#d73520)" },
+  xhigh:   { short: "极深", pill: "极深 · 完整推演", color: "#d73520", tint: "rgba(215,53,32,0.16)",  grad: "linear-gradient(90deg,#4f88b5,#8a5ca8 44%,#d73520 82%,#f05a3a)" }
+};
+
+const state = {
+  theme: "day",
+  view: "compare",
+  filter: "",
+  activeKey: "p-openai:chat-latest",
+  favorites: new Set(["p-openai:chat-latest", "p-deepseek:deepseek-reasoner"]),
+  reasoningIndexByKey: {
+    "p-openai:chat-latest": 4, // high
+    "p-openai:gpt-5.4": 4,
+    "p-openai:o4-mini": 2,
+    "p-deepseek:deepseek-reasoner": 2,
+    "p-relay:claude-sonnet-4-6": 3,
+    "p-relay:gemini-2.5-pro": 3
+  },
+  asDefault: false
+};
+
+function findModel(key) {
+  for (const p of PROVIDERS) {
+    for (const m of p.models) {
+      if (`${p.id}:${m.id}` === key) return { provider: p, model: m };
+    }
+  }
+  return { provider: PROVIDERS[0], model: PROVIDERS[0].models[0] };
+}
+
+function renderTags(model) {
+  const ins = model.inputs.map(k => k === "image" ? UI_ICONS.image : UI_ICONS.text).join("");
+  const outs = model.outputs.map(k => k === "image" ? UI_ICONS.image : UI_ICONS.text).join("");
+  const abilities = (model.tools || model.reasoning)
+    ? `<span class="tag-dot"></span>${model.tools ? UI_ICONS.wrench : ""}${model.reasoning ? UI_ICONS.brain : ""}`
+    : "";
+  return `<div class="model-tags">${UI_ICONS.chat}<span class="tag-dot"></span>${UI_ICONS.inArrow}${ins}${UI_ICONS.outArrow}${outs}${abilities}</div>`;
+}
+
+function renderPhone(el, mode) {
+  el.classList.toggle("night", state.theme === "night");
+  const q = state.filter.trim().toLowerCase();
+
+  const filteredGroups = PROVIDERS.map(p => ({
+    provider: p,
+    models: p.models.filter(m =>
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      m.name.toLowerCase().includes(q) ||
+      m.id.toLowerCase().includes(q)
+    )
+  })).filter(g => g.models.length > 0);
+
+  const favItems = [];
+  for (const g of filteredGroups) {
+    for (const m of g.models) {
+      const k = `${g.provider.id}:${m.id}`;
+      if (state.favorites.has(k)) favItems.push({ provider: g.provider, model: m, key: k });
+    }
+  }
+
+  const brandOf = (m, p) => mode === "before" ? resolveBrandBefore(m.id) : resolveBrandAfter(m.id, p);
+
+  const favHtml = favItems.length ? `
+    <div class="fav-strip">
+      <span class="fav-label">常用</span>
+      ${favItems.map(({ provider, model, key }) => {
+        const active = key === state.activeKey;
+        const brand = brandOf(model, provider);
+        return `<button type="button" class="fav-chip ${active ? "active" : ""}" data-select="${key}" data-brand="${brand}">
+          ${BRAND_SVGS[brand]}<span>${model.name}</span>
+        </button>`;
+      }).join("")}
+    </div>
+  ` : "";
+
+  const groupsHtml = filteredGroups.map(({ provider, models }) => {
+    const lineClass = provider.balance ? "provider-line has-balance" : "provider-line";
+    const rowsHtml = models.map((m, idx) => {
+      const key = `${provider.id}:${m.id}`;
+      const active = key === state.activeKey;
+      const pinned = state.favorites.has(key);
+      const brand = brandOf(m, provider);
+      const divider = idx < models.length - 1 ? `<div class="model-divider"></div>` : "";
+      return `
+        <div class="model-item">
+          <div class="model-row ${active ? "active" : ""}" data-select="${key}" data-model-id="${m.id}" data-brand="${brand}">
+            <div class="model-icon-slot">${BRAND_SVGS[brand]}</div>
+            <div class="model-meta">
+              <div class="model-name">${m.name}</div>
+              ${renderTags(m)}
+            </div>
+            <button type="button" class="star-btn ${pinned ? "pinned" : ""}" data-star="${key}" aria-label="${pinned ? "取消常用" : "设为常用"}">
+              ${pinned ? UI_ICONS.starFill : UI_ICONS.star}
+            </button>
+            ${active ? UI_ICONS.check : ""}
+          </div>
+          ${divider}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="provider-group" data-provider="${provider.id}">
+        <div class="provider-header">
+          <div class="provider-left">
+            <span class="provider-name">${provider.name}</span>
+            <span class="${lineClass}"></span>
+          </div>
+          ${provider.balance ? `<span class="provider-balance">${provider.balance}</span>` : ""}
+        </div>
+        ${rowsHtml}
+      </div>
+    `;
+  }).join("");
+
+  // Bottom reasoning dock
+  const { model: activeModel } = findModel(state.activeKey);
+  let dockHtml = "";
+  if (!activeModel.stops.length) {
+    dockHtml = `<div class="dock-empty">当前所选模型不支持调节思考强度</div>`;
+  } else {
+    const idx = Math.min(state.reasoningIndexByKey[state.activeKey] ?? 1, activeModel.stops.length - 1);
+    const stopKey = activeModel.stops[idx];
+    const meta = STOP_META[stopKey] || STOP_META.default;
+    const pct = activeModel.stops.length > 1 ? (idx / (activeModel.stops.length - 1)) * 100 : 0;
+    const nightBoostColor = state.theme === "night" && stopKey === "medium" ? "#8fc6eb"
+      : state.theme === "night" && stopKey === "high" ? "#ff8a76"
+      : state.theme === "night" && stopKey === "xhigh" ? "#ff8a76"
+      : meta.color;
+
+    dockHtml = `
+      <div class="dock-top">
+        <span class="dock-title">思考强度</span>
+        <div class="dock-pill-wrap">
+          <span class="dock-pill" style="background:${meta.tint};color:${nightBoostColor}">${meta.pill}</span>
+        </div>
+        <div class="dock-switch-row" data-toggle-default="1">
+          <span>设为此模型默认</span>
+          <span class="mini-switch ${state.asDefault ? "on" : ""}"><i></i></span>
+        </div>
+      </div>
+      <div class="rail-wrap" data-rail="1">
+        <div class="rail-track">
+          <div class="rail-fill" style="width:${pct}%;background:${meta.grad}"></div>
+          ${activeModel.stops.map((_, i) => {
+            const p = (i / (activeModel.stops.length - 1)) * 100;
+            return `<span class="rail-dot" style="left:${p}%"></span>`;
+          }).join("")}
+          <span class="rail-thumb" style="left:${pct}%;border:2.5px solid ${nightBoostColor}"></span>
+        </div>
+      </div>
+      <div class="rail-labels">
+        ${activeModel.stops.map((s, i) => {
+          const sm = STOP_META[s] || STOP_META.default;
+          const active = i === idx;
+          return `<button type="button" class="${active ? "active" : ""}" data-stop="${i}" style="${active ? `color:${nightBoostColor}` : ""}">${sm.short}</button>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  el.innerHTML = `
+    <div class="room-bg">
+      <div class="status-bar">
+        <span>00:38</span>
+        <span class="punch-hole"></span>
+        <span>5G 94%</span>
+      </div>
+      <div class="room-header">
+        <span class="rh-title">线代特征值直觉梳理</span>
+      </div>
+      <div class="room-messages">
+        <div class="user-bubble-wrap">
+          <div class="user-bubble-shadow"></div>
+          <div class="user-bubble">帮我用几何直觉解释一下实对称矩阵为什么一定能正交对角化？</div>
+        </div>
+        <div class="ai-preview-line">从几何上看，实对称矩阵代表的线性变换不会产生“剪切扭转”，它只会沿着彼此垂直的主轴方向做纯拉伸或压缩……</div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet" role="dialog" aria-label="选择模型">
+      <div class="drag-handle"></div>
+      <div class="search-row">
+        <div class="search-box">
+          ${UI_ICONS.search}
+          <input type="text" value="${state.filter.replace(/"/g, "&quot;")}" placeholder="搜索模型或提供方" data-search="1" />
+        </div>
+        <button type="button" class="gear-btn" title="模型提供方" aria-label="模型提供方">
+          ${UI_ICONS.settings}
+        </button>
+      </div>
+      <div class="list-scroll">
+        ${favHtml}
+        ${groupsHtml || `<div style="padding:28px 8px;text-align:center;font-size:13px;color:var(--muted)">没有匹配的模型</div>`}
+      </div>
+      <div class="dock">${dockHtml}</div>
+    </div>
+  `;
+
+  // Wire interactions
+  const input = el.querySelector("[data-search]");
+  if (input) {
+    input.addEventListener("input", (e) => {
+      const pos = e.target.selectionStart;
+      state.filter = e.target.value;
+      renderAll(el, pos);
+    });
+  }
+
+  el.querySelectorAll("[data-select]").forEach(node => {
+    node.addEventListener("click", (e) => {
+      if (e.target.closest("[data-star]")) return;
+      state.activeKey = node.getAttribute("data-select");
+      renderAll();
+    });
+  });
+
+  el.querySelectorAll("[data-star]").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const key = btn.getAttribute("data-star");
+      if (state.favorites.has(key)) state.favorites.delete(key);
+      else state.favorites.add(key);
+      renderAll();
+    });
+  });
+
+  const defBtn = el.querySelector("[data-toggle-default]");
+  if (defBtn) {
+    defBtn.addEventListener("click", () => {
+      state.asDefault = !state.asDefault;
+      renderAll();
+    });
+  }
+
+  el.querySelectorAll("[data-stop]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.reasoningIndexByKey[state.activeKey] = Number(btn.getAttribute("data-stop"));
+      renderAll();
+    });
+  });
+
+  const rail = el.querySelector("[data-rail]");
+  if (rail && activeModel.stops.length > 1) {
+    rail.addEventListener("click", (e) => {
+      const rect = rail.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      state.reasoningIndexByKey[state.activeKey] = Math.round(ratio * (activeModel.stops.length - 1));
+      renderAll();
+    });
+  }
+}
+
+function renderAll(refocusPhone, caretPos) {
+  document.body.classList.toggle("stage-night", state.theme === "night");
+  document.getElementById("col-before").hidden = state.view === "after";
+  renderPhone(document.getElementById("phone-before"), "before");
+  renderPhone(document.getElementById("phone-after"), "after");
+  if (refocusPhone) {
+    const inp = refocusPhone.querySelector("[data-search]");
+    if (inp) {
+      inp.focus();
+      if (typeof caretPos === "number") inp.setSelectionRange(caretPos, caretPos);
+    }
+  }
+}
+
+document.querySelectorAll("[data-theme]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.theme = btn.getAttribute("data-theme");
+    document.querySelectorAll("[data-theme]").forEach(b => b.classList.toggle("active", b === btn));
+    renderAll();
+  });
+});
+
+document.querySelectorAll("[data-view]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.view = btn.getAttribute("data-view");
+    document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b === btn));
+    renderAll();
+  });
+});
+
+renderAll();
+</script>
+</body>
+</html>

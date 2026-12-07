@@ -36,6 +36,8 @@ internal class RoomSettingWrites {
     private val mutex = Mutex()
     private var pending by mutableIntStateOf(0)
     val saving get() = pending > 0
+    var completedWrites by mutableIntStateOf(0)
+        private set
 
     suspend fun withCurrentSettings(action: suspend () -> Unit) = mutex.withLock { action() }
 
@@ -46,6 +48,7 @@ internal class RoomSettingWrites {
                 mutex.withLock { action() }
             } finally {
                 pending--
+                if (pending == 0) completedWrites++
             }
         }
     }
@@ -317,28 +320,22 @@ internal class RoomSettingWrites {
                     model.markChanged()
                     refreshConfig(conv)
                 }
-            }, selectReasoning = { choice, asDefault ->
+            }, selectReasoning = { providerId, modelId, choice, asDefault ->
                 work(close = false, queue = true, allowWhileBusy = true) {
                     val conv = model.ensureId()
                     val current = api.config(conv)
-                    val currentEffective = current.obj("effective")
-                    check(listOf("provider_profile_id", "provider_model_id").all {
-                        currentEffective?.stringOrNull(it) == effective?.stringOrNull(it)
-                    })
                     try {
-                        if (asDefault) api.reasoning(conv, current, choice, true)
-                        // Inherited choices follow the model default automatically. An explicit
-                        // conversation override has precedence and must track the new choice.
-                        val usesOverride = current.obj("sources")?.obj("reasoning")?.stringOrNull("kind") == "conversation"
-                        if (!asDefault || usesOverride && currentEffective?.obj("reasoning") != choice) {
-                            api.reasoning(conv, current, choice, false)
+                        if (current.obj("effective")?.let {
+                                it.stringOrNull("provider_profile_id") == providerId && it.stringOrNull("provider_model_id") == modelId
+                            } == true) {
+                            api.reasoning(conv, current, choice, asDefault)
+                            model.markChanged()
                         }
-                        model.markChanged()
                     } finally {
                         refreshConfig(conv)
                     }
                 }
-            }, modelChanging = changingModel)
+            }, modelChanging = changingModel, completedWrites = writes.completedWrites)
             Panel.Search -> SearchModeSheet(api, chosen, effective, saving, state.selectionState?.obj("search_override") != null,
                 { panel = null }, { panel = null; model.flushDraft(); openSearchSettings() },
                 { setSearch(JsonNull.INSTANCE) }, ::setSearch)

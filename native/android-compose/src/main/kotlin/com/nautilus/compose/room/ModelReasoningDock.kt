@@ -98,6 +98,12 @@ private fun valueLabel(choice: JsonObject) = when (choice.stringOrNull("mode")) 
     else -> stopLabel(choice)
 }
 
+internal fun isChoiceSavedModelDefault(effective: JsonObject?, choice: JsonObject?): Boolean {
+    val configured = effective?.obj("reasoning_default_configured") ?: return false
+    if (choice?.stringOrNull("mode") == null) return false
+    return listOf("mode", "effort", "budget_tokens").all { choice.stringOrNull(it) == configured.stringOrNull(it) }
+}
+
 internal fun modelReasoningIndex(stops: List<JsonObject>, choice: JsonObject?): Int =
     stops.indexOfFirst { stop ->
         stop.stringOrNull("mode") == (choice?.stringOrNull("mode") ?: "default") &&
@@ -125,7 +131,7 @@ internal fun modelReasoningIndex(stops: List<JsonObject>, choice: JsonObject?): 
 }
 
 @Composable internal fun ModelReasoningDock(
-    effective: JsonObject?, saving: Boolean, modelChanging: Boolean, select: (JsonObject, Boolean) -> Unit,
+    effective: JsonObject?, saving: Boolean, modelChanging: Boolean, completedWrites: Int, select: (JsonObject, Boolean) -> Unit,
 ) {
     val c = LocalNautilusColors.current
     val night = c.card.luminance() < .5f
@@ -134,13 +140,15 @@ internal fun modelReasoningIndex(stops: List<JsonObject>, choice: JsonObject?): 
     val current = effective?.obj("reasoning")
     val savedIndex = modelReasoningIndex(stops, current)
     var preview by remember { mutableStateOf<Int?>(null) }
-    var asDefault by remember { mutableStateOf(false) }
+    var userOverrideAsDefault by remember { mutableStateOf<Boolean?>(null) }
+    var lastCompletedWrite by remember { mutableIntStateOf(completedWrites) }
     var editingBudget by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     var pulse by remember { mutableIntStateOf(0) }
     val pendingIndex = preview?.takeIf { it in stops.indices && (dragging || saving || editingBudget) }
     val index = pendingIndex ?: savedIndex
     val choice = stops.getOrNull(index)
+    val asDefault = userOverrideAsDefault ?: isChoiceSavedModelDefault(effective, current)
     val enabled = !modelChanging && effective?.stringOrNull("provider_model_id") != null
     val burst = remember { Animatable(1f) }
     LaunchedEffect(pulse) {
@@ -150,7 +158,15 @@ internal fun modelReasoningIndex(stops: List<JsonObject>, choice: JsonObject?): 
         }
     }
     // A completed write may resolve "自动" to a model default or restore the previous choice on failure.
-    LaunchedEffect(saving, dragging, editingBudget) { if (!saving && !dragging && !editingBudget) preview = null }
+    LaunchedEffect(saving, dragging, editingBudget, completedWrites) {
+        if (!saving && !dragging && !editingBudget) {
+            preview = null
+            if (lastCompletedWrite != completedWrites) {
+                lastCompletedWrite = completedWrites
+                userOverrideAsDefault = null
+            }
+        }
+    }
     fun showLevel(next: Int) {
         if (preview != next && index != next) pulse++
         preview = next
@@ -195,8 +211,16 @@ internal fun modelReasoningIndex(stops: List<JsonObject>, choice: JsonObject?): 
                             color = ink.value, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(Modifier.toggleable(asDefault, enabled, role = Role.Switch) { on ->
-                        asDefault = on
-                        if (on && current != null && choice != null) select(choice, true)
+                        if (on) {
+                            val concrete = (choice?.takeUnless { it.stringOrNull("mode") == "default" } ?: current)
+                                ?.takeUnless { it.stringOrNull("mode") == "default" }
+                            if (concrete != null) {
+                                userOverrideAsDefault = true
+                                select(concrete, true)
+                            }
+                        } else {
+                            userOverrideAsDefault = false
+                        }
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("设为此模型默认", color = c.muted, fontSize = 11.8.sp, lineHeight = 16.sp)
                         val offset = animateDpAsState(if (asDefault) 13.dp else 0.dp, tween(220, easing = cometEase), label = "默认开关")

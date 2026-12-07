@@ -134,7 +134,8 @@ private data class ProviderRow(val key: String, val name: String, val profile: J
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = !sorting) { open("provider/${row.key}") },
                         verticalAlignment = Alignment.CenterVertically) {
-                        StudyBrand(provider?.pText("model") ?: if (row.name == "Google") "gemini" else row.name, false)
+                        StudyBrand(provider?.pText("model"), false, displayName = provider?.pObject("default_model")?.pText("display_name"),
+                            providerName = row.name, baseUrl = provider?.pText("base_url"), apiProtocol = provider?.pText("api_protocol"))
                         Column(Modifier.padding(horizontal = 10.dp).weight(1f)) {
                             Text(row.name, style = MaterialTheme.typography.titleMedium)
                             if (provider != null && !sorting) Text(provider.pObject("default_model").pText("display_name", provider.pText("model")),
@@ -345,7 +346,8 @@ private val providerTabs = listOf("配置", "模型", "高级设置")
                 val upstream = record.pText("model_id")
                 Row(Modifier.fillMaxWidth().clickable(enabled = !new) { editModel(upstream) }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    StudyBrand(upstream, false)
+                    StudyBrand(upstream, false, displayName = record.pText("display_name"),
+                        providerName = name, baseUrl = url, apiProtocol = protocol)
                     Column(Modifier.padding(start = 8.dp).weight(1f)) {
                         Text(record.pText("display_name", upstream))
                         Text(if (upstream in selected) "已启用" else "已停用", style = MaterialTheme.typography.bodySmall)
